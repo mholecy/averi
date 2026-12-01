@@ -1315,7 +1315,7 @@ export class FlowEngine {
       if (spec.keypad) {
         const { id_pattern, text_pattern } = spec.keypad;
         for (const digit of pin) {
-          // The schema holds exactly one pattern, and it holds `{digit}` (flow/config.ts STEP_KINDS.type_pin).
+          // The schema admits exactly one pattern, and one that holds `{digit}` (flow/config.ts#keypadPattern).
           const key: ElementSpec = id_pattern !== undefined
             ? { id: id_pattern.replace('{digit}', digit) }
             : { text: text_pattern!.replace('{digit}', digit) };
