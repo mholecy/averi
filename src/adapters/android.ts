@@ -214,7 +214,7 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   /**
-   * adb itself, for its own subcommands (`install`, `get-state`, `logcat`).
+   * adb itself, for its own subcommands (`install`, `get-state`).
    * NOT for anything the device's shell runs: that is `shell`, `execOut` or
    * `rawShell` below — for `shell` adb joins the arguments with a space for
    * the device's `sh -c` unescaped, so `shell` quotes them (adb-shell.ts);
@@ -259,10 +259,10 @@ export class AndroidAdapter implements DeviceAdapter {
 
   /**
    * `adb shell <line>`, unquoted, for a command whose shell syntax is the point — a
-   * pipe, `|| true` — sent as ONE argument and run by the device's sh as
-   * written. The named exception to `shell`: the caller owns the line, and
-   * any word in it that did not come from this file goes through
-   * `shellCommandLine` first.
+   * pipe, `|| true`, an arithmetic expansion — sent as ONE argument and run by the
+   * device's sh as written. The named exception to `shell`: the caller owns the
+   * line, and any word in it that did not come from this file goes through
+   * `shellCommandLine` first (logs' duration: a whole number, checked).
    */
   private rawShell(line: string, opts: AdbCallOptions = {}) {
     return this.adb(['shell', line], opts);
@@ -1140,9 +1140,19 @@ export class AndroidAdapter implements DeviceAdapter {
     return stdout.toString('utf8').trim() !== '';
   }
 
-  async logs(sinceMs: number): Promise<string[]> {
-    const seconds = (sinceMs / 1000).toFixed(3);
-    const { stdout } = await this.adb(['logcat', '-d', '-T', seconds]);
+  /**
+   * The last `lastSeconds` seconds of logcat, the start computed by the device's sh from the device's clock in the same
+   * call — a host epoch is off by however far the two clocks drift (host sleep, a snapshot load, a clock set by hand).
+   * rawShell, so the `$(( ))` reaches the device unexpanded: exec adds no shell on the host. The `.000` is load-bearing:
+   * logcat reads a bare number after `-T` as a line COUNT (measured on emulator-5554, API 33: `-T <epoch>` dumped every
+   * line since boot). The device's sh (mksh) does its arithmetic in 32 bits, which holds an epoch until 2038-01-19.
+   * Whole seconds only, rounded up so the window is never shorter than asked; the number is checked before it is put
+   * into the line.
+   */
+  async logs(lastSeconds: number): Promise<string[]> {
+    const back = Math.ceil(lastSeconds);
+    if (!Number.isSafeInteger(back) || back < 0) throw new RangeError(`logs: lastSeconds must be a finite number of seconds, 0 or more, not ${lastSeconds}`);
+    const { stdout } = await this.rawShell(`logcat -d -T "$(($(date +%s) - ${back})).000"`);
     return stdout.toString('utf8').split('\n').filter((l) => l.trim() !== '');
   }
 }

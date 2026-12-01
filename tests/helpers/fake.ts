@@ -162,6 +162,8 @@ export class FakeAdapter implements DeviceAdapter {
    */
   nextScreenshot: Buffer = Buffer.from('fake:screen');
   logLines: string[] = [];
+  /** Every `logs` read, as the duration it asked for (types.ts#DeviceAdapter.logs: the last N seconds). */
+  readonly logReads: number[] = [];
   /** Assignable: the window manager's word (types.ts#DeviceAdapter.focusedWindow) — absent, as on iOS, unless a test sets it. */
   focusedWindow?: () => Promise<FocusedWindow>;
 
@@ -323,7 +325,8 @@ export class FakeAdapter implements DeviceAdapter {
     return this.nextScreenshot;
   }
 
-  async logs(): Promise<string[]> {
+  async logs(lastSeconds: number): Promise<string[]> {
+    this.logReads.push(lastSeconds);
     return this.logLines;
   }
 

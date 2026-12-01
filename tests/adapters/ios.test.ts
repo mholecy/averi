@@ -1433,3 +1433,24 @@ describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)',
     );
   });
 });
+
+// A91: the adapter is handed a duration (types.ts#DeviceAdapter.logs). The simulator's clock is the host's, so iOS
+// counts the start back from the host's now — `log show --start` in local time.
+describe('IosAdapter.logs — the last N seconds as a `log show --start`', () => {
+  it('starts N seconds before the host\'s now', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 30));
+      const calls: string[] = [];
+      const exec: ExecFn = async (cmd, args) => {
+        if (cmd === 'xcrun' && args[0] === '--find') return { stdout: Buffer.from('/x/simctl\n'), stderr: '' };
+        calls.push(args.join(' '));
+        return { stdout: Buffer.from('one\n\ntwo\n'), stderr: '' };
+      };
+      expect(await new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).logs(60)).toEqual(['one', 'two']);
+      expect(calls).toEqual(['simctl spawn AAAA-1111 log show --style compact --start 2026-12-01 11:59:30']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

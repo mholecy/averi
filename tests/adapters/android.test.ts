@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { PNG as Pngjs } from 'pngjs';
@@ -1516,5 +1517,74 @@ describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)',
     const typing = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-9998', exec }).typeText('h');
     await expect(typing).rejects.toThrow(/^Command failed \(exit 1\): adb -s emulator-9998 shell input text <typed text>\nadb: device 'emulator-9998' not found$/);
     await expect(typing).rejects.toMatchObject({ command: 'adb -s emulator-9998 shell input text <typed text>' });
+  });
+});
+
+/**
+ * The log window starts on the DEVICE's clock (A91): a start the host computed is wrong by however far the two clocks
+ * have drifted (host sleep, a snapshot load, a phone set by hand), and a host running ahead skips the newest lines —
+ * the crash appHealth was asked about. So the adapter sends the duration and the device's sh does the subtraction.
+ */
+describe('AndroidAdapter.logs — the last N seconds by the device clock', () => {
+  const LINE = 'logcat -d -T "$(($(date +%s) - 60)).000"';
+
+  function recording() {
+    const argvs: string[][] = [];
+    const fn: ExecFn = async (_cmd, args) => {
+      argvs.push(args);
+      return { stdout: Buffer.from('a\n\nb\n'), stderr: '' };
+    };
+    return { fn, argvs };
+  }
+
+  it('one adb call, the subtraction sent as ONE shell word for the device sh to expand — never the host\'s', async () => {
+    const { fn, argvs } = recording();
+    expect(await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(60)).toEqual(['a', 'b']);
+    expect(argvs).toEqual([['-s', 'e', 'shell', LINE]]);
+  });
+
+  it('the same command whatever the host clock says', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const sent: string[][] = [];
+      for (const now of [0, Date.UTC(2026, 11, 1), Date.UTC(2031, 0, 1)]) {
+        vi.setSystemTime(now);
+        const { fn, argvs } = recording();
+        await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(60);
+        sent.push(...argvs);
+      }
+      expect(sent).toEqual([0, 1, 2].map(() => ['-s', 'e', 'shell', LINE]));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // logcat reads a bare number after -T as a line COUNT ("count is pure numerical, time is … 'sssss.mmm…'", logcat
+  // -h); measured on emulator-5554, API 33: `-T <epoch>` dumped all 43,364 lines since boot, `-T <epoch>.000` the 333
+  // of the last minute. The `.000` makes the device's number a time.
+  it('the device sh turns the line into `logcat -d -T <device epoch − N>.000`', async () => {
+    const { fn, argvs } = recording();
+    await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(60);
+    const device = spawnSync('/bin/sh', ['-c', `date() { echo 1796163014; }\nlogcat() { printf '%s\\n' "$@"; }\n${argvs[0][3]}`], {
+      env: { PATH: '/nonexistent-averi' },
+    });
+    expect({ stdout: device.stdout.toString(), stderr: device.stderr.toString() }).toEqual({
+      stdout: '-d\n-T\n1796162954.000\n',
+      stderr: '',
+    });
+  });
+
+  it('a part of a second reads one whole second more, so the window is never shorter than asked', async () => {
+    const { fn, argvs } = recording();
+    await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(0.25);
+    expect(argvs[0][3]).toBe('logcat -d -T "$(($(date +%s) - 1)).000"');
+  });
+
+  it('a duration that is no whole count of seconds once rounded up never reaches the device line', async () => {
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1e21]) {
+      const { fn, argvs } = recording();
+      await expect(new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(bad)).rejects.toThrow(RangeError);
+      expect(argvs).toEqual([]);
+    }
   });
 });

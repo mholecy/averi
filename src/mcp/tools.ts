@@ -758,7 +758,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     async ({ platform: p, sinceSeconds, grep, maxLines, configPath: cp }) => {
       refuseNegative('sinceSeconds', sinceSeconds);
       const { adapter } = await serve(p, TOOL_CONFIG.get_logs(p), cp);
-      const all = await adapter.logs(Date.now() - sinceSeconds * 1000);
+      const all = await adapter.logs(sinceSeconds);
       return text(formatLogExcerpt(all, grep, maxLines));
     },
   );
