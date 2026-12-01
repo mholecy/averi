@@ -1050,18 +1050,51 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     expect(result).toMatchObject({ role: 'textfield', cleared: 7, readBack: { kind: 'landed' }, notInput: undefined });
   });
 
-  it('a field that MOVED after focus is not found by identity: the read-back stays NOT verified rather than guessing', async () => {
-    const fake = idbFloatingLabelFake('IBAN*', null);
-    fake.onTap = (_id, self) => {
+  describe('a field that MOVED on focus (the keyboard pushed the form up)', () => {
+    const pushedUp: FakeAdapter['onTap'] = (_id, self) => {
       const input = self.live().children.find((n) => n.role === 'textfield');
-      if (input !== undefined) input.rect = { ...input.rect, y: 200 }; // the keyboard pushed the form up
+      if (input !== undefined) input.rect = { ...input.rect, y: 200 };
     };
-    const result = await fillField(fake, 'role:textfield', 'abc', FAST);
-    expect(result).toMatchObject({ role: 'textfield', readBack: { kind: 'landed' } }); // a role selector still matches the moved field
-    const byValue = idbFloatingLabelFake('IBAN*', 'XX');
-    byValue.onTap = fake.onTap;
-    const moved = await fillField(byValue, 'role:textfield value:"XX"', 'abc', { ...FAST, clear: true });
-    expect(moved).toMatchObject({ readBack: { kind: 'lost', why: 'unmatched' } }); // not found — not "exposes no value"
+
+    it('a role selector still matches the moved field: verified', async () => {
+      const fake = idbFloatingLabelFake('IBAN*', null);
+      fake.onTap = pushedUp;
+      expect(await fillField(fake, 'role:textfield', 'abc', FAST)).toMatchObject({ role: 'textfield', readBack: { kind: 'landed' } });
+    });
+
+    it('by its placeholder, typed without a clear: the read after focus finds it moved, and the twin is looked for there once the text no longer matches — verified', async () => {
+      resetLayout();
+      const fake = new FakeAdapter(
+        { form: screen(node({ role: 'textfield', identifier: 'TextFieldWithComponentStyle', value: 'Email', placeholder: 'Email', rect: { x: 26, y: 366, width: 350, height: 30 } })) },
+        'form',
+      );
+      fake.platform = 'ios';
+      fake.keyboard = undefined;
+      fake.onTap = pushedUp;
+      fake.typeText = async (text: string) => {
+        fake.typed.push(text);
+        const f = fake.focused!;
+        f.value = (f.value === f.placeholder ? '' : (f.value ?? '')) + text; // the placeholder goes with the first key
+      };
+      const result = await fillField(fake, 'role:textfield text:"Email"', 'abc', FAST);
+      expect(fake.focused?.value).toBe('abc');
+      expect(result).toMatchObject({ readBack: { kind: 'landed' } });
+    });
+
+    it('a clear alone by its old value: the read after focus finds it moved, the read after the delete finds it there — cleared, nothing lost', async () => {
+      const fake = idbFloatingLabelFake('IBAN*', 'XX');
+      fake.onTap = pushedUp;
+      const result = await fillField(fake, 'role:textfield value:"XX"', '', { ...FAST, clear: true });
+      expect(fake.deletes).toEqual([2]);
+      expect(result).toMatchObject({ cleared: 2, readBack: { kind: 'nothing-typed' } });
+    });
+
+    it('a value typed after a clear, by its old value: no read finds it before the value changes (the clear counts off the pre-tap read) — NOT verified rather than guessing', async () => {
+      const fake = idbFloatingLabelFake('IBAN*', 'XX');
+      fake.onTap = pushedUp;
+      const moved = await fillField(fake, 'role:textfield value:"XX"', 'abc', { ...FAST, clear: true });
+      expect(moved).toMatchObject({ readBack: { kind: 'lost', why: 'unmatched' } }); // not found — not "exposes no value"
+    });
   });
 
   it('a node of another role whose value TOOK the text is an input whatever its role: no not-input finding', async () => {
