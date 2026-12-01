@@ -1,7 +1,11 @@
 # 20. The truth outranks a hand-written expectation
 
-Status: proposed, 2026-10-15 (phase 0 of docs/plans/2026-10-15-ground-truth-lab-app.md: "Q3 in code, principle in an
-ADR"; written on review round 1 of the lab branch, for the owner to accept).
+Status: accepted, 2026-12-01 (owner; backlog row A59).
+Proposed 2026-10-15 (phase 0 of docs/plans/2026-10-15-ground-truth-lab-app.md: "Q3 in code, principle in an ADR";
+written on review round 1 of the lab branch).
+Amended 2026-11-09 (A14: four reads of a reply stay in live-forms.ts — see the first amendment below) and 2026-12-01 (D32:
+a known row is pinned by its reply too, and a lab check does not judge with the code under test — see the second
+amendment below).
 
 ## Context
 
@@ -107,6 +111,25 @@ MISMATCH's why-text only. None is a phrase to pin: moving them would add a wrapp
 Every other read of the live forms and turn judges moved to replies.ts, its words pinned to the src file that writes
 them (`LIVE_REPLY_WORDS`, tests/truth/replies.test.ts). live-forms.ts's header names the four. The decision is
 unchanged.
+
+## Amendment: a known row is pinned by its reply too (D32, 2026-12-01)
+
+Two things the code does are not in §1-§4; the owner accepted both with the ADR (backlog row A59).
+
+**A known row is pinned by its reply.** §2's "wording stays the OLD/NEW differential's business" holds for judging, not
+for accepted rows. A known mismatch (§4) carries its full reply in tests/differential/golden/pins.json, written by
+`golden.ts --pin` (scripts/differential/golden.ts); a reply that differs from its pin is a re-pin, so a rewording of an
+accepted row shows in review as a line of that JSON's diff. Replays are deterministic (a virtual clock, a fake device),
+so the pin is exact. A check carrying a harness fault (an error of the harness, an UNMODELLED command) fails, green or
+red: it is evidence about nothing. The CLI exits 1 on a new, drifted or re-pin row, a fault or a broken target
+(`exitCode`, scripts/differential/ratchet.ts); a fixed row and a stale pin do not fail it, but a fixed row fails
+tests/differential/golden.test.ts and Gate A's "Strike 0" (docs/release.md). `--against` prints what changed since an
+earlier `--json` run, in scripts/differential/golden-diff.ts.
+
+**A lab check does not judge with the code under test.** A corollary of §1: the truth outranks a hand-written
+expectation only if what measures it is not the code it is measuring. A check of the lab judges with the harness's own
+reader, never with a reader of src whose behaviour it is checking; what is src's and no judge is reused, not copied
+(TL5, backlog A22: scripts/truth/batch/lab-chooser.ts, held by tests/truth/batch/lab-chooser-oracle.test.ts; ADR 0041).
 
 ## Bug note
 
