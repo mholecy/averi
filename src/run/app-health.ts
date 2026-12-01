@@ -74,7 +74,7 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
   if (running) return 'appAlive: true';
   // Inside a promise, so a read that throws before it returns one costs the excerpt as a rejected one does.
   const lines = await Promise.resolve()
-    .then(() => adapter.logs(Date.now() - 60_000))
+    .then(() => adapter.logs(60))
     .catch(() => [] as string[]);
   const crashes = scanForCrashes(lines, adapter.platform).slice(0, 24);
   return (

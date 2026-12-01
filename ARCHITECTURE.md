@@ -380,7 +380,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     keyboard?: KeyboardOracle         // Android: state(), witness(), touchable() — never throw
     keyboardAdvice?: string           // iOS: why this adapter cannot hide a keyboard, quoted verbatim
     dragSpeed?, treeReadSettles?, settleCadenceMs?, typingDelivery?   // measured platform facts
-    logs(since): string[]
+    logs(lastSeconds): string[]       // counted back on the device's clock (Android: one logcat, its sh does the sum)
     isAppRunning(appId): boolean      // the appAlive line (§8)
     dispose?()                        // the adapter's hop of the shutdown chain
 }

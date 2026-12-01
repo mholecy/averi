@@ -951,8 +951,9 @@ export class IosAdapter implements DeviceAdapter {
     return stdout.toString('utf8').includes(`UIKitApplication:${bundleId}[`);
   }
 
-  async logs(sinceMs: number): Promise<string[]> {
-    const start = formatLogDate(new Date(sinceMs));
+  /** The simulator's clock is the host's, so the start is the host's now less the duration. */
+  async logs(lastSeconds: number): Promise<string[]> {
+    const start = formatLogDate(new Date(Date.now() - lastSeconds * 1000));
     const { stdout } = await this.simctl(
       ['spawn', this.udid, 'log', 'show', '--style', 'compact', '--start', start],
       60_000,

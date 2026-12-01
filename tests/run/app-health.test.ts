@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Platform } from '../../src/adapters/types.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { appHealth } from '../../src/run/app-health.js';
@@ -47,6 +47,24 @@ describe('appHealth', () => {
     expect(health).toContain('appAlive: false — com.example.app is not running!');
     expect(health).toContain('Crash excerpt:');
     expect(health).toContain('Main.kt:42');
+  });
+
+  // A91: a duration, never a start the host clock computed — the device counts it back on its own clock.
+  it('reads the last 60 s of logs, asked as a duration, on either platform', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const platform of ['android', 'ios'] as const) {
+        for (const now of [0, Date.UTC(2031, 0, 1)]) {
+          vi.setSystemTime(now);
+          const dead = fake(platform);
+          dead.appRunning = false;
+          await appHealth(dead, CFG);
+          expect(dead.logReads).toEqual([60]);
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says so plainly when the app died without a crash signature', async () => {

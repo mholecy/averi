@@ -1346,8 +1346,12 @@ export interface DeviceAdapter {
    */
   focusedWindow?(): Promise<FocusedWindow>;
 
-  /** logcat / os_log excerpt for crash detection. */
-  logs(sinceMs: number): Promise<string[]>;
+  /**
+   * logcat / os_log excerpt for crash detection: the last `lastSeconds` seconds, counted back on the DEVICE's clock — a
+   * duration, never a start, because a start the host computed misses the newest lines whenever the host's clock runs
+   * ahead of the device's (Android: adapters/android.ts#AndroidAdapter.logs; iOS: the simulator's clock is the host's).
+   */
+  logs(lastSeconds: number): Promise<string[]>;
 
   isAppRunning(appId: string): Promise<boolean>;
 

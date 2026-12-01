@@ -1608,6 +1608,24 @@ describe('a regex that does not compile is refused at parse, before a device is 
   });
 });
 
+// A91: the adapter is asked for the last N seconds, never a start the host clock computed — on Android the device
+// counts back on its own clock (adapters/android.ts#AndroidAdapter.logs).
+describe('get_logs asks the adapter for a duration', () => {
+  it('sinceSeconds as given, 60 by default, whatever the host clock says', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.UTC(2031, 0, 1));
+      const { call, fakes } = await connect();
+      fakes.android!.logLines = ['x'];
+      expect((await call('get_logs', { platform: 'android', sinceSeconds: 15 })).text).toContain('x');
+      await call('get_logs', { platform: 'android' });
+      expect(fakes.android!.logReads).toEqual([15, 60]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 /**
  * A87: what the arguments alone show is wrong is refused before the handler's `serve` — no averi.yaml read, no device
  * listed or bound, no tree read. A selector that does not parse (its grammar, or a `~` regex that does not compile) is
