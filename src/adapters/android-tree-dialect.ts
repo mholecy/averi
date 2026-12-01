@@ -15,6 +15,7 @@ const ROLE_MAP: Record<string, string> = {
   TextView: 'text',
   EditText: 'textfield',
   AutoCompleteTextView: 'textfield',
+  MultiAutoCompleteTextView: 'textfield',
   ImageView: 'image',
   CheckBox: 'checkbox',
   Switch: 'switch',
@@ -290,7 +291,9 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     (className === 'HorizontalScrollView' || className === 'ScrollView') &&
     raw.focusable === 'true' &&
     raw['long-clickable'] === 'true';
-  const isTextInput = className.endsWith('EditText') || composeTextInput;
+  // Classic inputs by class suffix, so a library's subclass (TextInputEditText, MaterialAutoCompleteTextView — the
+  // Material exposed dropdown) reads as the input it is; ROLE_MAP names only the platform's own classes.
+  const isTextInput = className.endsWith('EditText') || className.endsWith('AutoCompleteTextView') || composeTextInput;
   const { rect, clippedOut } = nodeBounds(raw.bounds, around.parent);
   const clips = raw.scrollable === 'true';
   const inProvider = around.inProvider || providesNodes(raw, rawChildren);
