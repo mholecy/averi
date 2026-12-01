@@ -430,7 +430,13 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
   session, and nothing is spawned, listed or killed. So `spawnedOnPort` means a port that was free when we spawned. A
   `/status` 200 whose body is cut short (the connection went, or the budget ran out mid-body) is a miss; a complete
   body that is not JSON (a dev server's page: `ionic serve` defaults to 8100) is a stranger, refused as not
-  WebDriverAgent. The restart is unaffected: it drains first, so the port it respawns onto refuses.
+  WebDriverAgent. The port is asked twice: before any build (a WebDriverAgent or other server answering is refused at
+  once) and again just before the spawn (`WdaServer.claimFreePort`), since a first build takes minutes. A drain waits
+  up to 300 ms after its SIGKILL for the port to refuse (the socket closes with the process's teardown; 600 + 150 +
+  300 + 300 ms stays inside shutdown's 1.5 s), so the restart respawns onto its own runner's freed port. A port still
+  held after our own drain is refused as ours ("still held by this session's WebDriverAgent": the runner did not go,
+  or lsof could not list it), never blamed on another session. Our own leftover runner (its `xcodebuild` exited, the
+  runner stayed on the port) is drained and the port asked again before any refusal.
 - **A body that cannot be read** (cut short, timed out, not JSON) fails naming the route, the port, the udid and the
   log, with no restart: the server answered.
 - **Known limit, not changed.** After `/source` runs out its 30 s, the two probes wait behind the walk WDA is still
@@ -444,8 +450,10 @@ Tests: tests/adapters/wda.test.ts (a single `/status` miss on our up server star
 a start that timed out, or whose `xcodebuild` exited, drains at the failure and `shutdown()` lists nothing more, while
 a spawn that never started drains nothing; a foreign server mid-poll then `shutdown()` probes, lists and kills
 nothing; a `/status` 200 whose body is cut short is a miss, one with a whole non-JSON body is refused with nothing
-spawned or listed, and a port held by a listener that does not answer is refused the same way; two drains at once
-share one; a body that cannot be read
+spawned or listed, and a port held by a listener that does not answer is refused the same way; a port taken during
+the first build is refused before the spawn; a SIGKILL that frees the port 50 ms later still gets the restart's
+respawn; a port our drain could not free is refused as ours; our own leftover runner is drained and replaced; two
+drains at once share one; a body that cannot be read
 names the port and the log and restarts nothing; the restart drains before it respawns, and a read during the drain
 shares its one start; `shutdown()` while a start waits on the drain stops it, with no second spawn and no typing; a
 refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);

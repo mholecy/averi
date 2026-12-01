@@ -441,10 +441,10 @@ describe('WdaServer.ensureRunning', () => {
     const fetcher = fakeFetch((url) => {
       if (!url.endsWith('/status')) return { status: 200, body: {} };
       statusCalls++;
-      if (statusCalls <= 2) return 'refused'; // attempt 1, pre-spawn: the probe, then the free-port check
-      if (statusCalls === 3) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
-      if (statusCalls <= 5) return 'refused'; // attempt 2, pre-spawn: the probe, then the free-port check
-      if (statusCalls === 6) {
+      if (statusCalls <= 3) return 'refused'; // attempt 1, pre-spawn: the probe, then the free-port check's two
+      if (statusCalls === 4) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
+      if (statusCalls <= 7) return 'refused'; // attempt 2, pre-spawn: the probe, then the free-port check's two
+      if (statusCalls === 8) {
         // child 1's SIGTERM finally lands mid-way through attempt 2's polling
         spawner.children[0].exit.forEach((l) => l());
         return 'refused';
@@ -1257,6 +1257,127 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     await expect(second).resolves.toEqual({ value: { type: 'Application' } });
     expect(events).toEqual(['spawn', 'SIGTERM', 'lsof', 'SIGKILL 66260', 'spawn']);
     server.stop();
+    errSpy.mockRestore();
+  }, 5_000);
+
+  /**
+   * Our runner wedges on the first /source; what the SIGKILL of its listener does is the case's: frees the port
+   * `lagMs` later (a SIGKILL is asynchronous: the socket closes on the process's teardown), or never reaches it
+   * because lsof cannot list it.
+   */
+  async function restartCase(opts: { lagMs: number; lsofFails?: boolean }) {
+    const { dd } = await tempDerivedData(true);
+    const events: string[] = [];
+    let oldRunner: 'answering' | 'wedged' | 'gone' = 'answering';
+    const base = fakeSpawn();
+    const spawnFn: typeof base.fn = (cmd, args, o) => {
+      events.push('spawn');
+      const child = base.fn(cmd, args, o);
+      return { ...child, kill: (signal) => { events.push(signal ?? 'SIGTERM'); return child.kill(signal); } };
+    };
+    const exec: ExecFn = async (cmd) => {
+      if (cmd !== 'lsof') return { stdout: Buffer.alloc(0), stderr: '' };
+      events.push('lsof');
+      if (opts.lsofFails) throw new ExecError('lsof', null, 'lsof timed out', true);
+      return { stdout: Buffer.from('66260\n'), stderr: '' };
+    };
+    const fetcher = fakeFetch((url): Reply => {
+      if (base.spawns.length === 0) return 'refused';
+      if (base.spawns.length === 1) {
+        if (oldRunner === 'answering') {
+          if (url.endsWith('/status')) return { status: 200, body: WDA_STATUS };
+          oldRunner = 'wedged';
+          return 'timeout';
+        }
+        return oldRunner === 'wedged' ? 'timeout' : 'refused';
+      }
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn, derivedDataPath: dd, pollIntervalMs: 5,
+      killProcess: (pid, signal) => {
+        events.push(`${signal} ${pid}`);
+        setTimeout(() => { oldRunner = 'gone'; }, opts.lagMs);
+      },
+    });
+    return { server, events, spawns: base.spawns };
+  }
+
+  it('the restart waits for the SIGKILL to free the port: a kill that lands 50 ms later still gets its one respawn', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { server, events } = await restartCase({ lagMs: 50 });
+    await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
+    expect(events).toEqual(['spawn', 'SIGTERM', 'lsof', 'SIGKILL 66260', 'spawn']);
+    server.stop();
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('a port our own drain could not free is said as ours — never another session\'s — and nothing is respawned onto it', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { server, events, spawns } = await restartCase({ lagMs: 0, lsofFails: true });
+    const err = await server.source().then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(/^Port \d+ is still held by this session's WebDriverAgent \(udid AAAA-1111\): averi stopped it/);
+    expect(err?.message).toContain('`pkill -f WebDriverAgentRunner`');
+    expect(err?.message).not.toContain('another averi session');
+    expect(spawns).toHaveLength(1);
+    expect(events).toEqual(['spawn', 'SIGTERM', 'lsof']);
+    server.stop();
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('our own leftover runner (xcodebuild exited, the runner wedged on the port) is drained and replaced, not refused as a stranger', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    let runner: 'up' | 'wedged' | 'gone' = 'up';
+    const { exec, killProcess } = seams(() => (runner === 'gone' ? [] : [66260]), events);
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (spawner.spawns.length === 1 && runner !== 'up') return runner === 'wedged' ? 'timeout' : 'refused';
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
+      killProcess: (pid, signal) => { killProcess(pid, signal); runner = 'gone'; },
+    });
+    await server.ensureRunning();
+    runner = 'wedged';
+    spawner.children[0].exit.forEach((l) => l()); // xcodebuild exits; its runner stays on the port, wedged
+    expect(server.upGeneration()).toBeUndefined();
+    await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+    expect(spawner.spawns).toHaveLength(2);
+    server.stop();
+  }, 5_000);
+
+  // The first build takes minutes; the port is asked again just before the spawn.
+  it.each([
+    ['a WebDriverAgent that began answering', { status: 200, body: WDA_STATUS } as const, /this session did not start it/],
+    ['a listener that holds it without answering', 'timeout' as const, /^Port \d+ is held by a listener that does not answer \/status/],
+  ])('a port taken during the first build (%s) is refused before the spawn: nothing spawned, listed or killed', async (_what, reply, refusal) => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd, products } = await tempDerivedData();
+    let built = false;
+    const events: string[] = [];
+    const lsofSeams = seams(() => [4242], events);
+    const exec: ExecFn = async (cmd, args) => {
+      if (cmd === 'xcodebuild' && args[0] === 'build-for-testing') {
+        await mkdir(products, { recursive: true });
+        await writeFile(join(products, 'WebDriverAgentRunner_iphonesimulator26.5-arm64.xctestrun'), '');
+        built = true;
+      }
+      return lsofSeams.exec(cmd, args);
+    };
+    const spawner = fakeSpawn();
+    const fetcher = fakeFetch((): Reply => (built ? reply : 'refused'));
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess: lsofSeams.killProcess,
+      derivedDataPath: dd, readyTimeoutMs: 200, pollIntervalMs: 5,
+    });
+    await expect(server.ensureRunning()).rejects.toThrow(refusal);
+    expect(built).toBe(true);
+    expect(spawner.spawns).toEqual([]);
+    expect(events).toEqual([]);
     errSpy.mockRestore();
   }, 5_000);
 });
