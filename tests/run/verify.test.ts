@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
@@ -319,6 +319,34 @@ describe('a leg whose tree read no wait cures', () => {
     expect(out.sections[0]).toContain('2/2 asserts FAILED');
     expect(out.sections[0]).toContain('idb cannot read the UI tree: wedged until a reboot');
     expect(out.sections[0]).toContain('appAlive: true');
+    expect(out.screenshots).toHaveLength(1);
+  });
+});
+
+// A86: a stored baseline that does not decode (corrupt, or a Git LFS pointer never pulled) fails its one assert, and
+// the leg keeps its trace, its other asserts, its final frame and its health line — it is not rejected whole.
+describe('a leg whose screenshot baseline does not decode', () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'averi-baselines-'));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('keeps the trace, the other assert, the final frame and the health line', async () => {
+    await mkdir(join(dir, 'android'), { recursive: true });
+    await writeFile(join(dir, 'android', 'dash.png'), 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a2146\nsize 12345\n');
+    const cfg = parseConfig(
+      ['app:', '  android: { package: com.example.app }', 'states:', '  home:', '    detect: { element: { id: card } }'].join('\n'),
+    );
+    const out = await runVerification(
+      request({ platforms: ['android'], cfg, state: 'home', baselineDir: dir, specs: [{ screenshot: { baseline: 'dash' } }, { element: { id: 'card' } }] }),
+      async () => fake('android'),
+    );
+    expect(out.sections[0]).toMatch(
+      /^## android\nstate home: already active\n1\/2 asserts FAILED\nFAIL {2}screenshot matches baseline "dash" \(threshold 1%\) — baseline .+ does not decode .+\nPASS {2}element id:"card" exists\nappAlive: true$/,
+    );
     expect(out.screenshots).toHaveLength(1);
   });
 });

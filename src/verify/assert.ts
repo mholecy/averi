@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix, win32 } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
@@ -25,7 +25,7 @@ import { pollPixels, screenshotFailed } from './pixel-poll.js';
 import { asRound, notFound, pollVerdicts, type PollVerdict, type RoundVerdict, type TimedOut } from './poll-verdict.js';
 import { colorSampleRect, DEFAULT_TOLERANCE_DE, evaluateColorAssert, normalizeHex, type ColorExpectation } from './color-parity.js';
 import { ocrEngineFor, type OcrEngineChoice } from './ocr.js';
-import { decodePng } from './png.js';
+import { decodePng, type RawImage } from './png.js';
 import { DEFAULT_TOLERANCE_PCT, evaluateRectAssert, type RectExpectation } from './rect-parity.js';
 import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
@@ -40,11 +40,38 @@ import { textHint } from './text-hint.js';
  * `screenshot` output itself.
  */
 
+/**
+ * Why `name` cannot name a baseline file, or undefined when it can. The name is a relative path the screenshot assert
+ * joins under the platform's baseline directory (`Verifier#screenshotVerdict`): a subdirectory stays (`flows/login`),
+ * but a name that would leave that directory (`..` as a segment, an absolute path), write a file named only `.png`
+ * (empty), or carry a control character into a file name is refused when the spec is parsed — the MCP call's
+ * arguments, before any device is bound. A refinement rather than a schema `regex`: the assert specs reach the tool
+ * surface as `unknown[]` (mcp/tools.ts#assertsInput), so either would list no bytes there, and the reasons read
+ * better one by one.
+ */
+function baselineNameProblem(name: string): string | undefined {
+  if (name === '') return 'it is empty';
+  if ([...name].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f)) return 'it holds a control character';
+  if (posix.isAbsolute(name) || win32.isAbsolute(name)) return 'it is an absolute path';
+  if (name.split(/[\\/]/).includes('..')) return 'it has a ".." segment';
+  return undefined;
+}
+
+const baselineName = z.string().superRefine((name, ctx) => {
+  const problem = baselineNameProblem(name);
+  if (problem !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `not a baseline name: ${problem} — name a file under the platform's baseline directory, e.g. "checkout" or "flows/checkout"`,
+    });
+  }
+});
+
 const screenshotAssert = z
   .object({
     screenshot: z
       .object({
-        baseline: z.string().describe('Baseline name; stored under .averi/baselines/<platform>/'),
+        baseline: baselineName.describe('Baseline name; stored under .averi/baselines/<platform>/'),
         threshold: z.number().min(0).max(1).optional(),
       })
       .strict(),
@@ -656,8 +683,9 @@ export class Verifier {
   }
 
   /**
-   * The screenshot assert's run: it reads no tree, and a capture the adapter refuses fails it closed — so nothing it
-   * does meets the persistentRead policy, though it runs through `decided` like every assert.
+   * The screenshot assert's run: it reads no tree, and a capture the adapter refuses fails it closed, as does a
+   * baseline file or png the host cannot read, decode or write — so nothing it does meets the persistentRead policy,
+   * though it runs through `decided` like every assert.
    */
   private async screenshotVerdict(name: string, threshold: number): Promise<PollVerdict> {
     const path = join(this.baselineDir, this.adapter.platform, `${name}.png`);
@@ -688,34 +716,39 @@ export class Verifier {
     // `captureFrame` — the settled pair alone, with its `⚠ frame:` note — so
     // only the once-per-baseline path pays the window.
     // docs/bugs/2026-10-06-whole-screen-stability-aliases-a-blinking-caret.md
-    // A read that fails for any reason means "create". Reading first makes
+    //
+    // Only a MISSING file (ENOENT) means "create". Any other read error — a
+    // directory at the path (EISDIR), a permission refused — fails closed,
+    // capturing nothing: creating there either cannot write or would replace
+    // a file no one could read. Reading first makes
     // the read-to-write window the whole creation capture, ≈3 s on the
     // Android emulator: two concurrent first runs of the same baseline can
     // both find no file and both write, the later write winning. Each writes
     // a confirmed still frame, so nothing unexamined is stored; no lock is
     // taken.
+    //
+    // What fails on the host — the file, its decode, the device png's decode,
+    // the write — fails THIS assert closed in its own sentence, and assertAll
+    // goes on: thrown, it would reject the batch and, with it, a verify leg's
+    // trace, earlier asserts, final frame and health line (run/verify.ts).
     let baseline: Buffer;
     try {
       baseline = await readFile(path);
-    } catch {
-      // A capture the adapter refuses fails THIS assert, closed, and assertAll
-      // goes on — pixel-poll.ts's header has the rule.
-      let candidate: BaselineFrame;
-      try {
-        candidate = await captureBaselineFrame(this.adapter);
-      } catch (e) {
-        return { pass: false, detail: screenshotFailed(errorHeadline(e), 'baseline match') };
-      }
-      // Fail closed: ONLY a confirmed window creates. Refusing on
-      // `confirmed === false` alone would store unexamined a frame without
-      // the field — `unjudged`, which a deadline on this path would produce.
-      // Each refusal is worded for what was actually seen.
-      if (candidate.confirmed !== true) {
-        return { pass: false, detail: `baseline not created: ${baselineRefusal(candidate)}` };
-      }
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, await candidate.shot.png());
-      return { pass: true, detail: `baseline created at ${path}` };
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return this.createdBaseline(path);
+      return { pass: false, detail: failClosed(`could not read baseline ${path}: ${errorHeadline(e)}`, 'baseline match') };
+    }
+    // Decoded before the capture: a baseline that cannot be compared (corrupt,
+    // or a Git LFS pointer never pulled) spends no capture. It is left on disk,
+    // since deleting it is the user's call.
+    let a: RawImage;
+    try {
+      a = decodePng(baseline);
+    } catch (e) {
+      return {
+        pass: false,
+        detail: failClosed(`baseline ${path} does not decode (${errorHeadline(e)}) — delete it to re-baseline`, 'baseline match'),
+      };
     }
     let frame: Frame;
     try {
@@ -726,8 +759,14 @@ export class Verifier {
     const note = unsettledNote(frame);
     const withNote = (detail: string): string => (note === undefined ? detail : `${detail}\n${note}`);
 
-    const a = decodePng(baseline);
-    const b = frame.shot.decode();
+    let b: RawImage;
+    try {
+      b = frame.shot.decode();
+    } catch (e) {
+      // It started like a png, or the adapter would have refused it (adapters/screenshot-bytes.ts).
+      const reason = `the device's png does not decode (${errorHeadline(e)}) — re-run; if it repeats, capture one by hand on the device and open it`;
+      return { pass: false, detail: withNote(screenshotFailed(reason, 'baseline match')) };
+    }
     if (a.width !== b.width || a.height !== b.height) {
       return {
         pass: false,
@@ -745,6 +784,35 @@ export class Verifier {
       pass: ratio <= threshold,
       detail: withNote(`${pct}% of pixels differ${band > 0 ? ` (status band excluded: the top ${band} px rows)` : ''}`),
     };
+  }
+
+  /**
+   * The screenshot assert with no baseline file yet: store a confirmed still frame as the baseline (`screenshotVerdict`
+   * says why this capture differs from a diff's). A capture the adapter refuses fails it closed, as pixel-poll.ts's
+   * header has it, and so does a write the host refuses.
+   */
+  private async createdBaseline(path: string): Promise<PollVerdict> {
+    let candidate: BaselineFrame;
+    try {
+      candidate = await captureBaselineFrame(this.adapter);
+    } catch (e) {
+      return { pass: false, detail: screenshotFailed(errorHeadline(e), 'baseline match') };
+    }
+    // Fail closed: ONLY a confirmed window creates. Refusing on
+    // `confirmed === false` alone would store unexamined a frame without
+    // the field — `unjudged`, which a deadline on this path would produce.
+    // Each refusal is worded for what was actually seen.
+    if (candidate.confirmed !== true) {
+      return { pass: false, detail: `baseline not created: ${baselineRefusal(candidate)}` };
+    }
+    const png = await candidate.shot.png();
+    try {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, png);
+    } catch (e) {
+      return { pass: false, detail: `baseline not created: could not write ${path}: ${errorHeadline(e)}` };
+    }
+    return { pass: true, detail: `baseline created at ${path}` };
   }
 }
 
