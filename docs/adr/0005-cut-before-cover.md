@@ -1,6 +1,9 @@
 # 5. Cut before cover, for every verb (D1)
 
-Status: accepted, 2026-10-12 (owner).
+Status: accepted, 2026-10-12 (owner). Amended 2026-12-01 (A96): the two claims below about the pixel assert (it never
+judges off the screen) and the `fully` stop (it judges no sliver) are superseded. The pixel assert judges off the screen
+and a sliver too thin to measure (ADR 0010, its off-screen amendment), and the `fully` stop is its own purpose
+(`ui-tree/standing.ts#Scene`, ADR 0018); the order for the tap and the plain stop stands.
 
 ## Context
 

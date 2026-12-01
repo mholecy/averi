@@ -40,7 +40,7 @@ const SCRIPTS = filesUnder('scripts').filter((f) => f.endsWith('.ts'));
 /** Every source a possessive may name. */
 const SOURCES = [...SRC, ...SCRIPTS, ...TESTS];
 // The scripts' and the tests' prose too, except this file's own, whose examples (`a.ts#x`) name nothing.
-const PROSE = [...SRC, ...SCRIPTS, ...TESTS.filter((f) => f !== 'tests/docs/references.test.ts'), 'ARCHITECTURE.md', ...filesUnder('skill').filter((f) => f.endsWith('.md')), ...filesUnder('docs/adr').filter((f) => f.endsWith('.md'))];
+const PROSE = [...SRC, ...SCRIPTS, ...TESTS.filter((f) => f !== 'tests/docs/references.test.ts'), 'ARCHITECTURE.md', 'README.md', 'SETUP.md', 'AGENTS.md', 'CLAUDE.md', 'docs/release.md', 'docs/verification.md', ...filesUnder('skill').filter((f) => f.endsWith('.md')), ...filesUnder('docs/adr').filter((f) => f.endsWith('.md'))];
 
 const text = new Map<string, string>();
 const read = (file: string): string => {
@@ -161,6 +161,8 @@ describe('references in the prose', () => {
           if (bare && (last === undefined || !/[\s`/,]/.test(text[m.index - 1] ?? ''))) continue;
           const owner = m[1] ?? last!;
           last = owner;
+          // CLAUDE.md's own example of the spelling (`path.ts#symbol`) names nothing.
+          if (file === 'CLAUDE.md' && m[0] === 'path.ts#symbol') continue;
           if (!resolves(owner, m[2], file)) out.push(`${file}:${line}  ${bare ? `${owner} … ${m[0]}` : m[0]}`);
         }
         return out;

@@ -196,9 +196,9 @@ apart (falling back to the whole screen when the region cannot be checked), so "
 not settle" usually means the element's own region kept changing — a spinner or fade inside it.
 A round whose element is overlapped by the soft keyboard (Android: the window state's band and,
 since 2026-10-08, a floating keyboard's panel read from the keyboard window's touchable region;
-iOS under `treeSource: wda`: the tree's keyboard band) is a fail-closed miss that names both rects and
+iOS under `treeSource: wda`: the tree's keyboard band; under idb, the band read by its shape) is a fail-closed miss that names both rects and
 captures nothing; the poll keeps going, so a keyboard that hides before the deadline costs a
-round, not the verdict.
+round, not the verdict. A colour or ocr assert fails closed the same way on what else lies over its element (the status and navigation bars, a cover, a presented screen) or outside the screen or its scroll view; the rules are in [skill/references/tools.md](../skill/references/tools.md#assert).
 
 Screen width per platform is the WINDOW's width, read from the whole tree (the id-less
 root/window node), and the device screen witnesses it. Both the `rect` assert and the rect

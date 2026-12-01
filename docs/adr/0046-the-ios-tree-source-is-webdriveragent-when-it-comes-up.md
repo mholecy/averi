@@ -8,6 +8,7 @@ its build cached) — see the amendment below. Amended 2026-11-12 (A44: the prob
 `clearState` launch last; an unproven required part makes the report INCONCLUSIVE) — its section. Amended 2026-11-13
 (A40: residual 4 is kept; idb gets no non-ASCII path) — its section. Amended 2026-11-13 (A41d: a launch awaits
 WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — the last section.
+Amended 2026-11-17 (A72: the tree source owns its start, its fallback and its typing) — its section.
 
 ## Context
 
@@ -49,8 +50,8 @@ read is idb's for the adapter's life, and every reply that claims what it read c
   fill), `scroll_until`, `assert`, `run_flow`, `ensure_state` and `verify`. The line is added in the run layer
   (`run/claims.ts#claimed`, `claimedError`): by the compositions for `assert`, `ensure_state`, `run_flow` and
   `verify`, and around the interaction's reply for `tap`, the fill and `scroll_until`. A failed engine run's error
-  (`run_flow`, `ensure_state`) carries it too, as a new error with the caught one as its cause: it lists the ✓ lines
-  of the taps and fills before the step that failed. A failed flow inside `verify` is a section of its reply, which
+  (`run_flow`, `ensure_state`) carries it too, as a new error with the caught one as its cause: it carries the engine's trace,
+  the lines of the steps before the one that failed. A failed flow inside `verify` is a section of its reply, which
   the line closes. The refusal of a value only WDA types after a fallback carries the line as well (Typing, below).
   Any other refusal claims nothing and gets no note. Nothing is refused for the fallback itself.
 - The retry is `select_device` of the same simulator. `registry.ts#select` drops a cached adapter that fell back

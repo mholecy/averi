@@ -12,6 +12,9 @@ Amended 2026-11-12 (A41a: `IosAdapter.typeable` is asked of the tree source per 
 fallback to idb, idb's after it, and a fill checks the value again after its first read; ADR 0046).
 Amended 2026-11-13 (A40: the pasteboard route stays rejected for idb, with the reasons found and the bar a reopening
 must meet — the pasteboard entry under Rejected; ADR 0046's A40 amendment).
+Amended 2026-11-17 (A72: the tree source owns typing — `IosTreeSource.typeWide` replaced the optional
+`IosTreeSource.typeText`, and `TreeSourceFallback` replaced `claimNote` and `fellBack`; ADR 0046's A72 amendment). The
+names below are as they were when written.
 
 ## Context
 
