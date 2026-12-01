@@ -367,6 +367,16 @@ flows:
   // unwrapped for this platform (engine.ts#FlowEngine.platformVariant): probed within optionalTimeoutMs, one slow read
   // and not the tap budget's three, and skipped naming its selector. An override with no variant for this platform is
   // still the override's own `skip`, and reads nothing.
+  /** A flow `dismiss` of one `optional:` holding `step`. */
+  const dismissFlow = (step: string) => parseConfig(`
+app:
+  android: { package: md.bank.app }
+flows:
+  dismiss:
+    steps:
+      - optional:
+          - ${step}
+`);
   describe('an optional platform override tap', () => {
     const slowReads = (fake: FakeAdapter) => {
       const counter = { reads: 0 };
@@ -378,20 +388,11 @@ flows:
       };
       return counter;
     };
-    const flow = (step: string) => parseConfig(`
-app:
-  android: { package: md.bank.app }
-flows:
-  dismiss:
-    steps:
-      - optional:
-          - ${step}
-`);
 
     it('absent: skipped after a single slow tree read, its skip line naming the selector', async () => {
       const fake = new FakeAdapter(buildScreens(), 'dashboard');
       const counter = slowReads(fake);
-      const trace = await FlowEngine.run(flow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      const trace = await FlowEngine.run(dismissFlow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
       expect(fake.taps).toEqual([]);
       expect(counter.reads).toBe(1);
       expect(trace.filter((t) => t.action === 'optional')).toEqual([{ action: 'optional', detail: 'skipped id:"promo_close" (not present)' }]);
@@ -401,14 +402,14 @@ flows:
       const fake = new FakeAdapter(buildScreens(), 'promo', (id, self) => {
         if (id === 'promo_close') self.current = 'dashboard';
       });
-      await FlowEngine.run(flow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      await FlowEngine.run(dismissFlow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
       expect(fake.taps).toEqual(['promo_close']);
     });
 
     it('no variant for this platform: still the override\'s skip, no read, no optional line', async () => {
       const fake = new FakeAdapter(buildScreens(), 'promo');
       const counter = slowReads(fake);
-      const trace = await FlowEngine.run(flow('ios: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      const trace = await FlowEngine.run(dismissFlow('ios: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
       expect(fake.taps).toEqual([]);
       expect(counter.reads).toBe(0);
       expect(trace.slice(1, -1)).toEqual([{ action: 'skip', detail: 'no android variant for platform-specific step' }]);
@@ -417,8 +418,8 @@ flows:
 
   // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, which
   // runOptionalSteps probes without runStep, its ✗ line is the tap's, as a nested step's would be — not the enclosing
-  // `✗ optional`. The override row pins that its tap, now probed on the same path, stays `✗ tap` (through runStep it
-  // already was).
+  // `✗ optional`. The override row pins the same line for a platform override's tap, which is probed on that path too
+  // (engine.ts#FlowEngine.platformVariant).
   it.each([
     ['an optional tap', 'tap: { id: promo_close }'],
     ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],
@@ -427,16 +428,7 @@ flows:
     fake.uiTree = boundReads(1, async () => {
       throw new PersistentReadError('wedged until a reboot');
     });
-    const cfg = parseConfig(`
-app:
-  android: { package: md.bank.app }
-flows:
-  dismiss:
-    steps:
-      - optional:
-          - ${step}
-`);
-    const error = (await FlowEngine.run(cfg, fake, FAST, { flow: 'dismiss' }).catch((e: unknown) => e)) as FlowError;
+    const error = (await FlowEngine.run(dismissFlow(step), fake, FAST, { flow: 'dismiss' }).catch((e: unknown) => e)) as FlowError;
     expect(error).toBeInstanceOf(FlowError);
     expect(error.trace.filter((t) => t.action.startsWith('✗') || t.action === 'optional')).toEqual([
       { action: '✗ tap id:"promo_close"', detail: 'failed — wedged until a reboot' },
