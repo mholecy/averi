@@ -44,10 +44,18 @@ describe('exec', () => {
   });
 
   it('a child that closes its stdin unread is answered by its exit: a 1 MB stdin\'s EPIPE takes nothing down (A93)', async () => {
-    await expect(exec('sh', ['-c', 'exec 0<&-; exit 3'], { stdin: 'x'.repeat(1024 * 1024) })).rejects.toMatchObject({
-      name: 'ExecError',
-      exitCode: 3,
-    });
+    const uncaught = vi.fn();
+    process.prependListener('uncaughtException', uncaught);
+    try {
+      await expect(exec('sh', ['-c', 'exec 0<&-; exit 3'], { stdin: 'x'.repeat(1024 * 1024) })).rejects.toMatchObject({
+        name: 'ExecError',
+        exitCode: 3,
+      });
+      await new Promise((settle) => setImmediate(settle));
+      expect(uncaught).not.toHaveBeenCalled();
+    } finally {
+      process.removeListener('uncaughtException', uncaught);
+    }
   });
 
   it('a child killed from outside is no timeout: its stderr stays and the signal is named (A93)', async () => {

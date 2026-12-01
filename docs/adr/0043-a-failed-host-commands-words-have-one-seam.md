@@ -240,9 +240,9 @@ and only an input's label can be its own text.
 
 exec read `timedOut` as node's own kill or any SIGKILL, so a `kill -9` from outside (the user, the OS) read `Command
 timed out: <argv>` and its stderr was dropped. `ExecError` carries the `signal` that ended a command (null when it
-exited), and `timedOut` is node's own kill alone (`err.killed`), its timeout's. A command a signal ended otherwise reads
-`Command failed (killed by SIGKILL): <argv>⏎<stderr>` (`failure-text.ts#commandFailureText`, and `lastResortText`'s
-`Command failed (killed by SIGKILL): <tool>`); every other failure is byte-identical. The readers that took
+exited), and `timedOut` is node's own kill alone (`err.killed`), its timeout's. A command another signal ended (from
+outside, or a crash) reads `Command failed (killed by SIGKILL): <argv>⏎<stderr>` (`failure-text.ts#commandFailureText`,
+and `lastResortText`'s `Command failed (killed by SIGKILL): <tool>`); every other failure is byte-identical. The readers that took
 `timedOut` for "did not answer" take a signal as well, so a killed probe still caches nothing:
 `verify/ocr.ts#probeDidNotAnswer` (a killed `swiftc --version` is not the compiler's answer, which the process would
 keep) and `ios-liveness.ts#pgrepVerdict` (`no-answer`, ADR 0039's amendment). `android.ts`'s status band keeps a

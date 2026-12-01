@@ -658,8 +658,8 @@ export class AndroidAdapter implements DeviceAdapter {
    * per device for the MCP server's life (mcp/registry.ts), so whatever is
    * kept here is kept that long unless something drops it.
    * - A call that FAILED FAST (adb exited non-zero, could not be spawned,
-   *   was killed by a signal from outside: exec's `timedOut` is its own
-   *   timeout alone) is not an answer: nothing is kept, and the next `viewport()` asks
+   *   was killed by a signal from outside or crashed: exec's `timedOut` is
+   *   its own timeout alone) is not an answer: nothing is kept, and the next `viewport()` asks
    *   again — until one answers (kept as "no band", a failed first read
    *   would let a tap under the bar through for the server's life). Retried
    *   every call, by choice: such a failure costs

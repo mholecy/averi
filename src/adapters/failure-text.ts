@@ -7,7 +7,7 @@ export interface CommandFailure {
   exitCode: number | null;
   stderr: string;
   timedOut: boolean;
-  /** The signal that ended the command (ExecError.signal); without `timedOut`, one from outside. */
+  /** The signal that ended the command (ExecError.signal); without `timedOut`, one from outside or a crash. */
   signal?: NodeJS.Signals | null;
   note?: string;
 }
@@ -146,10 +146,10 @@ export function lastResortText(failure: CommandFailure): string {
 
 /**
  * The message of a failed host command (D70, ADR 0043). exec's shape, `Command failed (exit N): <argv>⏎<stderr>` (or
- * `(killed by SIGNAL)` for a command a signal from outside ended, A93) or `Command timed out: <argv>`, byte for byte,
- * except that a Python traceback shrinks to one line and host paths leave the whole text. The argv is quoted as given:
- * a typed text is out of it already (shownCommand, A17). `home` is a parameter so this stays pure: ExecError passes the
- * host's.
+ * `(killed by SIGNAL)` for a command another signal ended, from outside or a crash, A93) or `Command timed out:
+ * <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave the whole text. The
+ * argv is quoted as given: a typed text is out of it already (shownCommand, A17). `home` is a parameter so this stays
+ * pure: ExecError passes the host's.
  */
 export function commandFailureText(failure: CommandFailure, home: string): string {
   const { command, stderr, timedOut, note } = failure;

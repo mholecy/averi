@@ -151,12 +151,6 @@ describe("pgrepReason — pgrep's own words for the stderr line, not its command
     expect(pgrepReason(execErrorLikeExec(cmd, null, ''), NO_HOME)).toBe('no exit code');
   });
 
-  it('killed by a signal, with nothing on stderr: the signal (A93)', () => {
-    const killed = (stderr: string) => new ExecError(cmd, null, stderr, false, Buffer.alloc(0), { signal: 'SIGKILL' });
-    expect(pgrepReason(killed(`Command failed: ${cmd}\n`), NO_HOME)).toBe('killed by SIGKILL');
-    expect(pgrepReason(killed('pgrep: said\n'), NO_HOME)).toBe('pgrep: said');
-  });
-
   it("another error: its message's first line", () => {
     expect(pgrepReason(new Error('boom\nmore'), NO_HOME)).toBe('boom');
     expect(pgrepReason('odd', NO_HOME)).toBe('odd');

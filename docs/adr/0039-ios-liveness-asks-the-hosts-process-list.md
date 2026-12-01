@@ -155,7 +155,7 @@ all four: a `verify` leg cannot keep its asserts without a per-leg catch of its 
 
 ## Amendment: a pgrep killed from outside is no answer (2026-12-01, backlog A93)
 
-exec's `timedOut` is its own timeout alone now (ADR 0043's A93 amendment), and a pgrep a signal from outside ended has
-no exit code. Read as a spawn failure, it would turn the host list unreadable for the adapter's life. `pgrepVerdict`'s
-`timeout` is `no-answer`: a timeout or a kill, launchctl for this check only, as a timeout was before. `pgrepReason`
-names the signal (`killed by SIGKILL`) where a killed pgrep wrote nothing.
+exec's `timedOut` is its own timeout alone now (ADR 0043's A93 amendment), and a pgrep a signal ended (from outside, or
+a crash) has no exit code. Read as a spawn failure, it would turn the host list unreadable for the adapter's life.
+`pgrepVerdict`'s `timeout` is `no-answer`: a timeout or a kill, launchctl for this check only, as a timeout was
+before.

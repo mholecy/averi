@@ -77,9 +77,9 @@ function helperKind(args: readonly string[]): 'read' | 'input' | undefined {
  * so gen_main was running it, and the HID event may or may not have reached the simulator — fb-idb sends it over the
  * companion's gRPC before it answers, and a death between the two is indistinguishable from one before. Not retried:
  * a tap repeated is two taps, a `ui text` repeated types the text twice. (A request the helper never took is `unsent`
- * and runs on the CLI.) Thrown in exec's shape — an ExecError, exit `null` as a CLI killed by a signal reads, not
- * timed out — so the first line is exec's, `Command failed (exit null): idb ui tap 120 640 --udid U` (the command
- * as shown: shownCommand), and INPUT_LOST stands where the CLI's stderr would. The one error text the helper adds
+ * and runs on the CLI.) Thrown in exec's shape — an ExecError, exit `null` and no signal, as a CLI that ended without
+ * an exit code reads, not timed out — so the first line is exec's, `Command failed (exit null): idb ui tap 120 640
+ * --udid U` (the command as shown: shownCommand), and INPUT_LOST stands where the CLI's stderr would. The one error text the helper adds
  * (ADR 0032, D7b); nothing in averi matches idb's input errors by text.
  */
 export const INPUT_LOST =

@@ -50,8 +50,8 @@ function ereEscape(text: string): string {
 
 /**
  * What pgrep's outcome says (undefined = it exited 0): `yes` a process
- * matched; `no` none did (exit 1); `no-answer` it timed out or a signal from
- * outside killed it (this call only); `unreadable` anything else — exit 2
+ * matched; `no` none did (exit 1); `no-answer` it timed out or a signal
+ * killed it (from outside, or a crash: this call only); `unreadable` anything else — exit 2
  * (usage, a regex error), exit 3 (it could not get the process list:
  * measured inside the Claude Code sandbox, 2026-11-02), no exit code and no
  * signal (spawn failed) or an error that is not exec's.
@@ -69,9 +69,9 @@ export function pgrepVerdict(error: unknown): 'yes' | 'no' | 'no-answer' | 'unre
  * message, whose head is the whole command line with its long pattern.
  * exec puts node's "Command failed: <cmd>" in stderr when the child wrote
  * nothing; that line is dropped (`exit N` alone). No exit code (a spawn
- * failure, a kill): the line alone, or the signal. Not exec's error: its
- * message's first line. Host paths leave the line; `home` is the
- * caller's, as this leaf reads nothing.
+ * failure): the line alone. Not exec's error: its message's first line.
+ * Host paths leave the line; `home` is the caller's, as this leaf reads
+ * nothing.
  */
 export function pgrepReason(error: unknown, home: string): string {
   if (!(error instanceof ExecError)) return errorHeadline(error);
@@ -81,6 +81,6 @@ export function pgrepReason(error: unknown, home: string): string {
     .filter((l) => l !== '' && !l.startsWith('Command failed:'))
     .at(-1);
   const line = last === undefined ? undefined : withoutHostPaths(last, home);
-  if (error.exitCode === null) return line ?? (error.signal === null ? 'no exit code' : `killed by ${error.signal}`);
+  if (error.exitCode === null) return line ?? 'no exit code';
   return line === undefined ? `exit ${error.exitCode}` : `exit ${error.exitCode}: ${line}`;
 }

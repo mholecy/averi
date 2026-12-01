@@ -66,8 +66,8 @@ function failureMessage(failure: CommandFailure): string {
 export class ExecError extends Error {
   /**
    * The signal that ended the command, or null when it exited (or never started). exec's own timeout kills with
-   * SIGKILL and says so in `timedOut` as well; a signal without `timedOut` came from outside (a `kill -9`, the OS): the
-   * command did not answer, and its stderr is kept.
+   * SIGKILL and says so in `timedOut` as well; a signal without `timedOut` came from outside (a `kill -9`, the OS) or
+   * from a crash: the command did not answer, and its stderr is kept.
    */
   readonly signal: NodeJS.Signals | null;
 
@@ -88,7 +88,7 @@ export class ExecError extends Error {
      * monkey stdout tail), and the error it re-reads as `cause`. It is given
      * HERE, to a new error, never appended to a thrown one's `message`: V8
      * writes `stack`'s header once, at construction, so a message extended
-     * afterwards is missing from every logged stack. `signal` is the field's.
+     * afterwards is missing from every logged stack. `signal` sets the `signal` field.
      */
     options: { note?: string; cause?: unknown; signal?: NodeJS.Signals | null } = {},
   ) {
@@ -125,7 +125,8 @@ export const exec: ExecFn = (cmd, args, opts = {}) =>
           // node's message for a silent child is `Command failed: <argv>`, its own join of the argv: the shown one
           // stands there.
           const nodeLineShown = err.message.split([cmd, ...args].join(' ')).join(command);
-          // `killed` is node's own kill, the timeout's: a signal from outside is no timeout, and its stderr is kept.
+          // `killed` is node's own kill, the timeout's: any other signal (from outside, a crash) is no timeout, and its
+          // stderr is kept.
           const timedOut = err.killed === true;
           const exitCode = typeof err.code === 'number' ? err.code : null;
           reject(new ExecError(command, exitCode, stderrText || nodeLineShown, timedOut, stdout, { signal: err.signal ?? null }));
