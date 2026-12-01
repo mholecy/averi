@@ -232,13 +232,29 @@ flows:
     );
 
     it.each([
-      ['a keypad with both patterns', '- type_pin: { value: "1", keypad: { id_pattern: k, text_pattern: t } }', 'flows.f.steps.0.type_pin.keypad: keypad needs exactly one of: id_pattern, text_pattern'],
+      ['a keypad with both patterns', '- type_pin: { value: "1", keypad: { id_pattern: "k{digit}", text_pattern: "t{digit}" } }', 'flows.f.steps.0.type_pin.keypad: keypad needs exactly one of: id_pattern, text_pattern'],
       ['a keypad with neither', '- type_pin: { value: "1", keypad: {} }', 'flows.f.steps.0.type_pin.keypad: keypad needs exactly one of: id_pattern, text_pattern'],
+      // A pattern without {digit} taps one key for every digit and passes; an empty one met a TypeError mid-flow.
+      ['an empty id_pattern', '- type_pin: { value: "1", keypad: { id_pattern: "" } }', 'flows.f.steps.0.type_pin.keypad.id_pattern: id_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
+      ['an id_pattern without {digit}', '- type_pin: { value: "1", keypad: { id_pattern: pin_key } }', 'flows.f.steps.0.type_pin.keypad.id_pattern: id_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
+      ['a text_pattern without {digit}', '- type_pin: { value: "1", keypad: { text_pattern: "{digits}" } }', 'flows.f.steps.0.type_pin.keypad.text_pattern: text_pattern must hold {digit}, where each digit goes — without it every digit would tap the same key'],
+      // `all: []` held on every screen (the ladder never ran), `any: []` on none.
+      ['an empty all:', '- branch: [ { when: { all: [] }, do: [] } ]', 'flows.f.steps.0.branch.0.when.all: all needs at least one condition'],
+      ['an empty any:', '- branch: [ { when: { all: [ { any: [] } ] }, do: [] } ]', 'flows.f.steps.0.branch.0.when.all.0.any: any needs at least one condition'],
       ['a wait on both', '- wait: { element: { id: x }, state: s }', 'flows.f.steps.0.wait: wait needs exactly one of: element, state'],
       ['a wait on neither', '- wait: { timeout: 2s }', 'flows.f.steps.0.wait: wait needs exactly one of: element, state'],
       ['a swipe of no times', '- swipe: { direction: up, times: 0 }', 'flows.f.steps.0.swipe.times: Number must be greater than or equal to 1'],
     ])('a kind\'s own refinement is said at the kind (%s)', (_, stepYaml, line) => {
       expect(load(stepYaml)).toThrow(only(line));
+    });
+
+    it('a state\'s detect of an empty all: or any: is refused at its path — an empty all: would be reached on every screen', () => {
+      expect(() => parseConfig('app: {}\nstates:\n  s: { detect: { all: [] } }\n')).toThrow(
+        only('states.s.detect.all: all needs at least one condition'),
+      );
+      expect(() => parseConfig('app: {}\nstates:\n  s: { detect: { any: [] } }\n')).toThrow(
+        only('states.s.detect.any: any needs at least one condition'),
+      );
     });
 
     it('each kind\'s valid forms still parse', () => {

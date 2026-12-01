@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -119,6 +119,27 @@ describe('envBeside — the environment a project runs in', () => {
     const { env, contributed } = await envBeside(path, { ONLY: 'real' });
     expect(contributed).toEqual({});
     expect(env).toEqual({ ONLY: 'real' });
+  });
+
+  // A name is the shell's only when the shell holds it as its own: `constructor` is inherited by every object, and
+  // was read as shadowed, so the file's value never reached the run.
+  it('a name an object inherits is contributed like any other: constructor=x, __proto__=y', async () => {
+    const path = await project('constructor=x\n__proto__=y\ntoString=z\n');
+    const { env, contributed } = await envBeside(path, {});
+    expect(Object.keys(contributed)).toEqual(['constructor', '__proto__', 'toString']);
+    expect(Object.hasOwn(env, 'constructor') && env.constructor).toBe('x');
+    expect(Object.hasOwn(env, '__proto__') && env['__proto__']).toBe('y');
+    expect(Object.hasOwn(env, 'toString') && env.toString).toBe('z');
+    // the shell's own value still wins
+    expect(Object.keys((await envBeside(path, { constructor: 'shell' })).contributed)).toEqual(['__proto__', 'toString']);
+  });
+
+  // Only a MISSING file contributes nothing. One averi cannot read was swallowed as empty, and every variable in it
+  // was then refused as "not set — set it in .env.averi", the file the user had just set it in.
+  it('a .env.averi that cannot be read is refused naming the file and why, not read as empty', async () => {
+    const path = await project();
+    await mkdir(join(dir, '.env.averi'));
+    await expect(envBeside(path, {})).rejects.toThrow(`Cannot read ${join(dir, '.env.averi')}: EISDIR`);
   });
 });
 

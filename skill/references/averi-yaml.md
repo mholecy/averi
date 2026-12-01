@@ -31,6 +31,7 @@ flows: { … }
 ```
 
 Values come from the environment or from the gitignored `.env.averi` beside the yaml; real environment variables win. A flow refers to a credential as `$name`.
+A step value that starts with `$` is always a credential name, so a literal `$100` is refused as an unknown credential; a `${` whose name is not letters, digits and `_` (no leading digit) is refused too, never typed as written.
 
 ## States
 
