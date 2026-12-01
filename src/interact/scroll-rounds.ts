@@ -795,10 +795,13 @@ function observe(s: Mutable<State>, current: Since, now: ThisRead, best: Judged 
       ? listed()
       : undefined;
   const ends = proof?.kind === 'ends' ? proof.view : undefined;
-  const exhausted =
-    offFrame && (streaks.all >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
+  // Either way, only on a read that answers for a stroke (UNMOVED_STROKES_EXHAUST: a confirming read sent none): any
+  // other read keeps the streaks the last stroke left, which a presented hold's confirming read must not answer with.
+  const exhausted = !strokeRead
+    ? undefined
+    : offFrame && (streaks.all >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
       ? 'matches'
-      : strokeRead && found.length === 0 && (streaks.tree >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
+      : found.length === 0 && (streaks.tree >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
         ? 'tree'
         : undefined;
   return {

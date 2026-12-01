@@ -546,16 +546,20 @@ const otherWayText = (otherWay: Extract<ScrollOutcome, { kind: 'stuck' }>['other
 
 /**
  * `, and the next swipe would touch down at (x,y) on <the surface>` — where the `presented` stop's held-back stroke
- * would have landed (`next`); empty when it was judged in the frame. A touch-down outside where the surface reaches is
- * said to land on the dim outside it: Android's dialog window, listed alone, reaches only its own rect, and a touch
- * beside it lands on the dim the dialog lays around it (which dismisses it) —
- * docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md. Exported because the
+ * would have landed (`next`, `landingText`); empty when it was judged in the frame. Exported because the
  * troubleshooting reference quotes its rendering of the dim.
  */
-export const touchDownText = (next: PresentedTouchDown | undefined): string =>
-  next === undefined
-    ? ''
-    : `, and the next swipe would touch down at ${pointText(next.touchDown)} on ${containsPoint(next.reach, next.touchDown) ? '' : 'the dim outside '}${coverText(next.surface, next.reach)}`;
+export const touchDownText = (next: PresentedTouchDown | undefined): string => (next === undefined ? '' : `, and the next swipe would touch down at ${landingText(next)}`);
+
+/**
+ * `(x,y) on [the dim outside ]<the surface>` — where a held-back stroke touches down on a presented screen, for the
+ * `presented` stop (`touchDownText`) and the bound alike. A touch-down outside where the surface reaches is said to
+ * land on the dim outside it: Android's dialog window, listed alone, reaches only its own rect, and a touch beside it
+ * lands on the dim the dialog lays around it (which dismisses it) —
+ * docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md.
+ */
+const landingText = ({ touchDown, surface, reach }: PresentedTouchDown): string =>
+  `${pointText(touchDown)} on ${containsPoint(reach, touchDown) ? '' : 'the dim outside '}${coverText(surface, reach)}`;
 
 const pointText = (p: Point): string => `(${p.x},${p.y})`;
 
@@ -800,7 +804,7 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
       const presented =
         o.presented === undefined
           ? ''
-          : `. The next swipe would have touched down at ${pointText(o.presented.touchDown)} on ${coverText(o.presented.surface, o.presented.reach)} — ${presentedRemedy('touch', o.presented.layer)}`;
+          : `. The next swipe would have touched down at ${landingText(o.presented)} — ${presentedRemedy('touch', o.presented.layer)}`;
       return { message: `scroll_until ${describe} failed ${boundText(o.by, o.swipes, remedy)} — ${shortText(o.short)}${turned}${shown}${unlocated}${presented}`, absence: o.evidence };
     }
     case 'changed':
