@@ -106,22 +106,27 @@ export interface HostPaths {
   tmp: readonly string[];
 }
 
-const withoutSlashes = (folder: string): string => folder.replace(/\/+$/, '');
+const withoutTrailingSlashes = (folder: string): string => folder.replace(/\/+$/, '');
 
 /** A folder of two segments or more is the user's alone, so it goes anywhere; `/tmp` or `/root` may end any device path, so it goes at a word's start. */
 const startOf = (folder: string): string => (folder.split('/').length > 2 ? '' : WORD_START);
 
 function withoutOwnHome(text: string, home: string): string {
-  const folder = withoutSlashes(home);
+  const folder = withoutTrailingSlashes(home);
   if (!folder.startsWith('/')) return text;
   return text.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?![\\w.-])`, 'gm'), '~');
 }
 
-/** What stands for a temporary folder and what is under it: its last word, as HOST_FOLDERS gives the known ones. */
-const tmpMark = (_whole: string, rest: string | undefined): string => {
-  const last = rest?.split('/').filter((part) => part !== '').at(-1);
-  return last === undefined ? '<tmp>' : `<tmp>/${last}`;
-};
+/** The replacer of a folder that PATH_REST ends: `mark`, and the path's last word under it when there is a path. */
+const markWithLast =
+  (mark: string) =>
+  (_whole: string, rest: string | undefined): string => {
+    const last = rest?.split('/').filter((part) => part !== '').at(-1);
+    return last === undefined ? mark : `${mark}/${last}`;
+  };
+
+/** What stands for an own temporary folder and what is under it, as HOST_FOLDERS gives the known ones. */
+const tmpMark = markWithLast('<tmp>');
 
 /** The host's own temporary folders, as the rules that take them out: over the whole text, or word by word. */
 interface OwnTmp {
@@ -131,14 +136,15 @@ interface OwnTmp {
 
 /**
  * Each own temporary folder as a rule: the folder with what stands under it, or the bare folder, which ends at a mark or
- * a sentence's dot, not at a word (`/scratch/T: denied`, not `/scratch/T2` or `/scratch/T.old`). The root, a folder that is the home and one that holds it are no
- * temporary folder: they would take the whole disk, or all of home. The longest goes first, since a resolved folder holds
+ * a sentence's dot, not at a word (`/scratch/T: denied`, not `/scratch/T2` or `/scratch/T.old`: a dot that no word
+ * character follows ends a sentence, where the own home's boundary, `(?![\w.-])`, treats any dot as part of the name). The
+ * root, a folder that is the home and one that holds it are no temporary folder: they would take the whole disk, or all of home. The longest goes first, since a resolved folder holds
  * the given one's text (`/private/var/…` holds `/var/…`). Two segments or more go over the whole text, as the home does; a
  * one-segment one (`/tmp`) goes word by word, behind the URL rule.
  */
 function ownTmp({ home, tmp }: HostPaths): OwnTmp {
-  const own = withoutSlashes(home);
-  const folders = tmp.map(withoutSlashes).filter((folder) => folder.startsWith('/') && folder !== own && !own.startsWith(`${folder}/`));
+  const own = withoutTrailingSlashes(home);
+  const folders = tmp.map(withoutTrailingSlashes).filter((folder) => folder.startsWith('/') && folder !== own && !own.startsWith(`${folder}/`));
   const rules = [...new Set(folders)]
     .sort((a, b) => b.length - a.length)
     .map((folder) => ({ folder, rule: new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?:${PATH_REST}|(?![\\w-]|\\.[\\w-]))`, 'gm') }));
@@ -152,12 +158,7 @@ const URL_WORD = /(?<![a-z0-9+.-])(?!file:)[a-z][a-z0-9+.-]*:\/\/|^(?!file:)[a-z
 function wordWithoutHostFolders(word: string, own: readonly RegExp[]): string {
   if (URL_WORD.test(word)) return word;
   let out = own.reduce((replaced, folder) => replaced.replace(folder, tmpMark), word).replace(ANY_HOME, '~');
-  for (const [folder, mark] of HOST_FOLDERS) {
-    out = out.replace(folder, (_whole, rest: string | undefined) => {
-      const last = rest?.split('/').filter((part) => part !== '').at(-1);
-      return last === undefined ? mark : `${mark}/${last}`;
-    });
-  }
+  for (const [folder, mark] of HOST_FOLDERS) out = out.replace(folder, markWithLast(mark));
   return out;
 }
 
