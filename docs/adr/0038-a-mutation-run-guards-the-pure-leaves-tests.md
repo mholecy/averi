@@ -2155,35 +2155,41 @@ test import a module of a group before its own in GROUPS, and its one named case
 (lab's tests/truth/replies.test.ts also imports core's src/ leaves). A new case there pins the families: core holds
 src/ modules only, batch scripts/truth/batch/'s only, 14 of them, and every other module of that folder is lab's.
 
-Measured cold, with no other Stryker on the machine, one group after the other on a5196811
-(`npm run mutate -- --group <g> --force`): **core 378 s** (load 1 → 21), **batch 69 s** (4 → 11), android 24 s
-(4 → 11), scene 149 s (4 → 27), lab 299 s (4 → 10). Every module is at or above its floor. Each mutant's status in
-the new core and batch runs was compared with 991537b4's cold core run (by file, mutator, replacement and place): 7 418
-read the same; 233 belong to failure-text.ts and ios-liveness.ts, whose code changed since (A93, A94), and match none;
-30 moved between Killed and Timeout, both detected; 2 of ios-typing.ts's went from Killed to a runtime error, which
-no score counts. 27 went from Killed to Survived, every one of them
-"Test timed out in 5000ms" in the earlier run, killed by tests/interact/fill-landing.test.ts's small-alphabet sweep (the
-invariants over every reading of eight characters, about 117 000 readingOf calls): 11 in fill-reformat.ts, 9 in
-fill-landing.ts, 5 in selectors.ts and 2 in draw-order.ts. Not the split: the test and those mutants are core's in
-both runs. On a loaded host the sweep under a mutant passes vitest's 5 s test timeout, which Stryker counts as a kill;
-on this run it ran to its end and the mutants survive. So the earlier group figures of those modules were inflated by
-load, and this run's equal A28's narrowed ones (fill-reformat.ts 94.80 %, fill-landing.ts 97.43 %). selectors.ts's
-floor sat on its inflated 80.88 %, 0.43 under this run's 78.43 %, and goes to 76, two under the score's whole number
-(the reason is in its baseline). The other floors stay. The sweep's load sensitivity is left as it is: a timeout of
-its own, or a smaller sweep, is a row of its own.
+Measured cold, with no other Stryker on the machine, one group after the other on a5196811 (`npm run mutate --
+--group <g> --force`): **core 378 s** (load 1 → 21), **batch 69 s** (4 → 11), android 24 s (4 → 11), scene 149 s
+(4 → 27), lab 299 s (4 → 10). Every module is at or above its floor. Each mutant's status in the new core and batch
+runs was compared with 991537b4's cold core run (by file, mutator, replacement and place): 7 418 read the same; 233
+belong to failure-text.ts and ios-liveness.ts, whose code changed since (A93, A94), and match none; 31 moved between
+Killed and Timeout, both detected; 2 of ios-typing.ts's went from Killed to a runtime error, which no score counts.
+27 went from Killed to Survived (7 711 in all), every one of them "Test timed out in 5000ms" in the earlier run,
+killed by tests/interact/fill-landing.test.ts's small-alphabet sweep (the invariants over every reading of eight
+characters, about 117 000 readingOf calls): 11 in fill-reformat.ts, 9 in fill-landing.ts, 5 in selectors.ts and 2 in
+draw-order.ts. Not the split: the test and those mutants are core's in both runs. On a loaded host the sweep under a
+mutant passes vitest's 5 s test timeout, which Stryker counts as a kill; on this run it ran to its end and the
+mutants survive. So the earlier group figures of those modules were inflated by load, and this run's equal A28's
+narrowed ones (fill-reformat.ts 94.80 %, fill-landing.ts 97.43 %). selectors.ts's floor 78 sat on its inflated
+80.88 %, 0.43 under this run's 78.43 %. Its five were real gaps in its own tests: tests/ui-tree/selectors.test.ts
+never called selectorString (only tests/mcp/tools.test.ts did) and never asked isInteractive of the textfield,
+switch, checkbox or radiobutton roles. Review round 1 added those cases; a narrowed cold run of the module
+(`--mutate`, with the core group's tests) scores 86.76 % (204 mutants, 27 survived, none without coverage, the 12
+uncovered before among the kills), and its floor rises to 84. The other floors stay. The sweep's load sensitivity is
+left as it is: a timeout of its own, or a smaller sweep, is a row of its own.
 
 Two modules the round's rows changed joined `core` with placeholder floors and are measured here: A92's
 src/mcp/lifecycle.ts (tests/mcp/lifecycle.test.ts) 79.17 % (24 mutants, 3 survived, 2 without coverage), floor 77,
-and A93's src/adapters/exec.ts (tests/adapters/exec.test.ts) 75.36 % (69 mutants, 13 survived, 4 without coverage),
-floor 73. exec.test.ts first ran under Stryker here, and its dry run failed: os.homedir() reads the process's own
-$HOME, which a worker thread's process.env only copies, so its `vi.stubEnv('HOME', …)` cases failed in Stryker's thread
-pool. The file now mocks node:os's homedir to read process.env.HOME, as tests/adapters/exec-home.test.ts mocks it to
-throw; it passes in both pools. failure-text.ts, changed by A94, scores 98.43 % (256 mutants), its floor 97 kept.
+and A93's src/adapters/exec.ts 75.36 % on tests/adapters/exec.test.ts (69 mutants, 13 survived, 4 without coverage).
+Review round 1 added tests/adapters/exec-home.test.ts to exec.ts's tests: it covers hostHome's catch, and a narrowed
+cold run scores 78.26 % (13 survived, 2 without coverage), floor 76. exec.test.ts first ran under Stryker here, and
+its dry run failed: os.homedir() reads the process's own $HOME, which a worker thread's process.env only copies, so
+its `vi.stubEnv('HOME', …)` cases failed in Stryker's thread pool. The file now mocks node:os's homedir to read
+process.env.HOME, as tests/adapters/exec-home.test.ts mocks it to throw; it passes in both pools. failure-text.ts,
+changed by A94, scores 98.43 % (256 mutants), its floor 97 kept.
 
 scripts/truth/batch/lab-run.ts scored 93.41 % at v1.0.0, 0.41 over its floor. tests/truth/batch/lab-run.test.ts now
-kills three more of its mutants: the chooser block's own open refused after its needs were met, B_BUILD carried to
-the Android build's bound, and leftLine's tail found at the line's start. It scores 95.60 %; its floor stays 93. What
-survives cannot be reached through labRun (its baseline says why).
+kills three more of its mutants: the chooser block's own open refused after its needs were met, B_BUILD carried to the
+Android build's bound, and leftLine's tail found at the line's start (`at <= 0`, which T24's baseline called equivalent:
+no real line starts with its tail, but a synthetic one does). It scores 95.60 %; its floor stays 93. What survives
+cannot be reached through labRun (its baseline says why).
 
 The six baselines that still told of runs before a merge (A28's four fill modules, A34's lab-run.ts and standing.ts)
 are this run's now, their old texts moved to docs/mutation-ledger.md by the A32 rule. The ledger holds one section per

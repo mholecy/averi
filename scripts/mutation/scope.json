@@ -98,8 +98,8 @@
   "src/ui-tree/selectors.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/selectors.test.ts"],
-    "floor": 76,
-    "baseline": "78.43 % on 2026-12-01 (A98, the code as A87's run had it, a comment aside; the same A98 core run): 204 mutants, 155 killed, 5 timeouts (counted killed), 32 survived, 12 without coverage. A87's 80.88 % counted five more as killed (selectorString's refinement emptied and four of INTERACTIVE_ROLES' names: static mutants, which every covering test runs against): tests/interact/fill-landing.test.ts's small-alphabet sweep passed vitest's 5 s test timeout on that loaded run, and Stryker reads a failed test as a kill; here the sweep ran to its end and they survive. Floor 76 (was 78), two under this score's whole number: 78 sat on the inflated figure, 0.43 below this one (ADR 0038's A98 amendment)"
+    "floor": 84,
+    "baseline": "86.76 % on 2026-12-02 (A98 review round 1: tests/ui-tree/selectors.test.ts now calls selectorString — a refused selector its own issue, '' refused unless orEmpty — and pins INTERACTIVE_ROLES and isInteractive; `npm run mutate -- --group core --force --mutate src/ui-tree/selectors.ts`, cold, alone, 27 s at load 1, the core group's tests): 204 mutants, 172 killed, 5 timeouts (counted killed), 27 survived, 0 without coverage. A98's first core run scored 78.43 % (155 killed, 32 survived, 12 without coverage): A87's 80.88 % had counted five of those survivors killed (selectorString's refinement emptied and four of INTERACTIVE_ROLES' names, static mutants that every test of the group runs against) only because tests/interact/fill-landing.test.ts's small-alphabet sweep passed vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment); the new cases kill them and the 12 uncovered. Floor 84 (was 78), two under the score's whole number"
   },
   "src/ui-tree/standing.ts": {
     "group": "scene",
@@ -139,9 +139,9 @@
   },
   "src/adapters/exec.ts": {
     "group": "core",
-    "tests": ["tests/adapters/exec.test.ts"],
-    "floor": 73,
-    "baseline": "75.36 % on 2026-12-01 (A93, joined: a closed stdin no crash, an outside kill no timeout; the same A98 core run): 69 mutants, 52 killed, 13 survived, 4 without coverage — execOptions' shape (an undefined key kept: the tests pin behaviour, this ADR's Consequences), the stdin guard and its optional chains, `encoding: 'buffer'` emptied, the cause's undefined arm, hostTmp's empty read, and hostHome's catch (a home that cannot be read is tests/adapters/exec-home.test.ts's, not in this list). tests/adapters/exec.test.ts's HOME stubs read process.env through a node:os mock, so they hold under Stryker's worker threads (ADR 0038's A98 amendment). Floor 73, two under the score's whole number"
+    "tests": ["tests/adapters/exec.test.ts", "tests/adapters/exec-home.test.ts"],
+    "floor": 76,
+    "baseline": "78.26 % on 2026-12-02 (A93, joined: a closed stdin no crash, an outside kill no timeout; tests/adapters/exec-home.test.ts joins its tests in A98's review round 1; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts`, cold, alone, 25 s at load 2, the core group's tests): 69 mutants, 54 killed, 13 survived, 2 without coverage — execOptions' shape (an undefined key kept: the tests pin behaviour, this ADR's Consequences), the stdin guard and its optional chains, `encoding: 'buffer'` emptied, the cause's undefined arm, a non-numeric exit code read as one, and hostTmp's empty read. Without exec-home.test.ts (A98's first core run) 75.36 %: hostHome's catch uncovered. tests/adapters/exec.test.ts's HOME stubs read process.env through a node:os mock, so they hold under Stryker's worker threads (ADR 0038's A98 amendment). Floor 76, two under the score's whole number"
   },
   "src/util/regex.ts": {
     "group": "core",
@@ -351,7 +351,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/lab-run.test.ts"],
     "floor": 93,
-    "baseline": "95.60 % on 2026-12-01 (A98: the chooser block's own open refused after its needs were met, B_BUILD carried to the Android build's bound, and leftLine's tail at index 0, killed by tests/truth/batch/lab-run.test.ts; `npm run mutate -- --group lab --force`, cold, alone, 299 s at load 4 → 10, on test/a98-mutation-batch-group a5196811): 183 mutants, 174 killed, 3 survived, 5 without coverage, 1 runtime error — v1.0.0's Gate A had it at 93.41 %, 0.41 over its floor. What is left cannot be killed through labRun: the chooser block's no-APK guard (its condition and two strings, 4 mutants: the android need's check sets the pulled APK before any block it lets run), ACCEPTED's empty list given an entry no preferred block holds, and the CLI entry (3). The floor stays"
+    "baseline": "95.60 % on 2026-12-01 (A98: the chooser block's own open refused after its needs were met, B_BUILD carried to the Android build's bound, and leftLine's tail at index 0 (`at < 0` as `at <= 0`, which T24's baseline in the ledger called equivalent: no real line starts with its tail, a synthetic one does; T24 had the B_BUILD bound untested and `!opened.ok` unreachable under the fakes), killed by tests/truth/batch/lab-run.test.ts; `npm run mutate -- --group lab --force`, cold, alone, 299 s at load 4 → 10, on test/a98-mutation-batch-group a5196811): 183 mutants, 174 killed, 3 survived, 5 without coverage, 1 runtime error — v1.0.0's Gate A had it at 93.41 %, 0.41 over its floor. What is left cannot be killed through labRun: the chooser block's no-APK guard (its condition and two strings, 4 mutants: the android need's check sets the pulled APK before any block it lets run), ACCEPTED's empty list given an entry no preferred block holds, and the CLI entry (3). The floor stays"
   },
   "scripts/truth/batch/lab-run-ios.ts": {
     "group": "lab",
