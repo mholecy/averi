@@ -1,6 +1,8 @@
 # 5. Cut before cover, for every verb (D1)
 
-Status: accepted, 2026-10-12 (owner).
+Status: accepted, 2026-10-12 (owner). Amended 2026-12-01 (A96): the claim below that the pixel assert never judges off
+the screen is superseded by ADR 0010 (its off-screen amendment: it judges off the screen and a sliver too thin to
+measure); the order for the tap and the plain stop stands.
 
 ## Context
 

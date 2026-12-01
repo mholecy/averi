@@ -3,7 +3,7 @@
 Status: accepted 2026-11-12 (backlog row A44, docs/plans/2026-10-30-performance-backlog.md). Golden unchanged: no
 recording launches with `clearState`. Reply words unchanged.
 
-No earlier ADR covers `clearState`. Its contract is ARCHITECTURE.md §6's `launch_app` row: wipe first, count the wipe.
+No earlier ADR covers `clearState`. Its contract is ARCHITECTURE.md §5's `launch_app` row: wipe first, count the wipe.
 This ADR records how iOS wipes.
 
 ## Context

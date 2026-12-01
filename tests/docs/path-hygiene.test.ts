@@ -20,8 +20,8 @@ import { asOwner, filesUnder, folded, hitsIn, HOME_RULE, homeRule, OWNER, OWNER_
 
 /** The committed live records: every file under them, the raw diagnosis folders included. */
 const RECORDS = 'docs/truth/live-records';
-/** The trees held to the path rules: the notes (the records among them), the skill, the tests and their fixtures, the batch module's code. */
-const HELD_TREES = ['docs', 'skill', 'README.md', 'ARCHITECTURE.md', 'tests', 'scripts/truth/batch'];
+/** The trees held to the path rules: the notes (the records among them and the top-level README, ARCHITECTURE, SETUP, CLAUDE and AGENTS), the skill, the tests and their fixtures, the batch module's code. */
+const HELD_TREES = ['docs', 'skill', 'README.md', 'ARCHITECTURE.md', 'SETUP.md', 'CLAUDE.md', 'AGENTS.md', 'tests', 'scripts/truth/batch'];
 /** A file outside tests/, for the rules' own tests: no sample struck. */
 const NOTE_PATH = 'docs/x.md';
 const user = userInfo().username;
@@ -32,7 +32,7 @@ describe('path hygiene: the notes, the live records, the skill, the tests and th
     expect(held.filter((f) => f.startsWith(`${RECORDS}/`)).length).toBeGreaterThan(200);
     expect(held.filter((f) => f.startsWith('docs/bugs/')).length).toBeGreaterThan(30);
     expect(held.filter((f) => f.startsWith('skill/')).length).toBeGreaterThan(0);
-    expect(held).toEqual(expect.arrayContaining(['README.md', 'ARCHITECTURE.md', 'tests/helpers/simctl-appinfo.ts', 'tests/docs/path-hygiene.test.ts', 'tests/helpers/path-hygiene.ts']));
+    expect(held).toEqual(expect.arrayContaining(['README.md', 'ARCHITECTURE.md', 'SETUP.md', 'CLAUDE.md', 'AGENTS.md', 'tests/helpers/simctl-appinfo.ts', 'tests/docs/path-hygiene.test.ts', 'tests/helpers/path-hygiene.ts']));
     expect(held.filter((f) => f.startsWith('tests/fixtures/truth/')).length).toBeGreaterThan(0);
     expect(held.some((f) => f.startsWith('scripts/truth/batch/'))).toBe(true);
   });

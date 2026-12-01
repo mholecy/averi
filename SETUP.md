@@ -232,7 +232,8 @@ step reference is in the skill you installed in step 3.
 > read through idb, which drops container ids: under the default `auto` that means WebDriverAgent
 > could not come up (the replies carry a `⚠` line naming the reason). Fix what it names, or add
 > `app.ios.treeSource: wda` to `averi.yaml` to pin WebDriverAgent and fail loudly instead (one
-> line; taps/typing stay on idb, only the tree read routes through WebDriverAgent; first WDA
+> line; taps and ASCII typing stay on idb; the tree read and a non-ASCII value WebDriverAgent types (through its
+> `/wda/keys`, ADR 0037) route through WebDriverAgent; first WDA
 > build per Xcode version takes minutes; it needs the optional `appium-webdriveragent` package,
 > see step 0). Details: https://github.com/mholecy/averi/blob/main/docs/plans/ios-wda-tree-source.md.
 > Through WebDriverAgent averi also sees the iOS soft keyboard: a tap on an element it covers is

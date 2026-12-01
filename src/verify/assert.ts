@@ -531,8 +531,9 @@ export class Verifier {
       const { engine, unavailable } = (this.ocr ??= ocrEngineFor());
       if (unavailable !== undefined) return { pass: false, detail: failClosed(unavailable, 'rendered text') };
       // The rect is the FIRST match's (the pixel poll's rule, the same as
-      // rect-parity's). The whole-screen text table deliberately does the
-      // opposite; here the caller named ONE element and gets that element's rect.
+      // rect-parity's). The whole-screen text table's tree text deliberately does
+      // the opposite (text-parity.ts#renderedTextFromTree reads every node carrying
+      // the id), but its OCR crops the first match's rect too (text-parity.ts#ocrRegionsFor).
       return pollPixels(this.adapter, {
         element,
         timeoutMs,
