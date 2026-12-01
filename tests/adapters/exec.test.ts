@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { exec, ExecError, hostHome, hostPaths, hostPathsOut } from '../../src/adapters/exec.js';
 
 describe('exec', () => {
@@ -122,6 +124,20 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
       expect(hostPathsOut('see /opt/me/scratch/T/x/a.apk and /opt/me/b')).toBe('see <tmp>/a.apk and ~/b');
       vi.stubEnv('TMPDIR', '/scratch/run1/T');
       expect(hostPathsOut('/scratch/run1/T/x/a.apk')).toBe('<tmp>/a.apk');
+    });
+
+    it('holds a temporary folder that is a link as given and as resolved (A94)', () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'a94-')));
+      try {
+        mkdirSync(join(root, 'real', 'T'), { recursive: true });
+        symlinkSync(join(root, 'real', 'T'), join(root, 'link'));
+        vi.stubEnv('HOME', '/opt/me');
+        vi.stubEnv('TMPDIR', join(root, 'link'));
+        expect(hostPaths().tmp).toEqual([join(root, 'link'), join(root, 'real', 'T')]);
+        expect(hostPathsOut(`${join(root, 'real', 'T')}/x/a.apk`)).toBe('<tmp>/a.apk');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     });
 
     it('hostHome reads it too, and hostPathsOut asks it', () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { commandFailureText, lastResortText, shownCommand, withoutHostPaths, type HostPaths } from '../../src/adapters/failure-text.js';
 
 const HOME = '/Users/me';
-/** The host as a test has it: a home, and no temporary folder of its own. */
+/** The host as a test has it: a home, and the temporary folders given (none by default). */
 const hostOf = (home: string, ...tmp: string[]): HostPaths => ({ home, tmp });
 /** Roots tests/docs/path-hygiene.test.ts strikes in a committed file, spelled apart: here they are the subject, no machine's. */
 const USERS = ['', 'Users'].join('/');
@@ -314,6 +314,23 @@ describe("withoutHostPaths: the host's own temporary folder (A94)", () => {
 
   it('a folder that is no tmp takes nothing: the root, home itself, a relative or an empty one', () => {
     expect(out('/Users/me/a /sdcard/a', '/Users/me', '/', '/Users/me', '/Users/me/', 'T', '')).toBe('~/a /sdcard/a');
+  });
+
+  it('a one-folder tmp goes by word rules: a URL word keeps its path', () => {
+    for (const url of ['myapp://o/p,/tmp/q', 'myapp:open?next=/tmp/x', 'https://x.y/a,/tmp/b']) {
+      expect(out(url, '/Users/me', '/tmp', `${PRIVATE}/tmp`)).toBe(url);
+    }
+    expect(out('/tmp/x file:///tmp/y', '/Users/me', '/tmp', `${PRIVATE}/tmp`)).toBe('<tmp>/x file://<tmp>/y');
+  });
+
+  it('a bare folder ends at a mark after it, and a lookalike stays', () => {
+    expect(out('rm: /scratch/run1/T: Permission denied', '/Users/me', '/scratch/run1/T')).toBe('rm: <tmp>: Permission denied');
+    expect(out('/scratch/T. /scratch/T; /scratch/T! /scratch/T?', '/Users/me', '/scratch/T')).toBe('<tmp>. <tmp>; <tmp>! <tmp>?');
+    expect(out('/scratch/T2 /scratch/T.old /scratch/T-1', '/Users/me', '/scratch/T')).toBe('/scratch/T2 /scratch/T.old /scratch/T-1');
+  });
+
+  it('a folder that holds home is no tmp', () => {
+    expect(out('/h/me/a /h/you/b', '/h/me', '/h')).toBe('~/a /h/you/b');
   });
 
   it('a path that only starts like it stays, and a failure takes it out through commandFailureText', () => {

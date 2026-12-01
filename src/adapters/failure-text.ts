@@ -117,32 +117,41 @@ function withoutOwnHome(text: string, home: string): string {
   return text.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?![\\w.-])`, 'gm'), '~');
 }
 
+/** What stands for a temporary folder and what is under it: its last word, as HOST_FOLDERS gives the known ones. */
+const tmpMark = (_whole: string, rest: string | undefined): string => {
+  const last = rest?.split('/').filter((part) => part !== '').at(-1);
+  return last === undefined ? '<tmp>' : `<tmp>/${last}`;
+};
+
+/** The host's own temporary folders, as the rules that take them out: over the whole text, or word by word. */
+interface OwnTmp {
+  whole: RegExp[];
+  words: RegExp[];
+}
+
 /**
- * The host's own temporary folders, each with what stands under it reduced to `<tmp>/` and its last word, as HOST_FOLDERS
- * does the known ones. Before the home: a temporary folder may sit under it. The longest goes first, since a resolved
- * folder holds the given one's text (`/private/var/…` holds `/var/…`). The root, and a folder that is the home, are no
- * temporary folder: they would take the whole disk, or all of home.
+ * Each own temporary folder as a rule: the folder with what stands under it, or the bare folder, which ends at a mark or
+ * a sentence's dot, not at a word (`/scratch/T: denied`, not `/scratch/T2` or `/scratch/T.old`). The root, a folder that is the home and one that holds it are no
+ * temporary folder: they would take the whole disk, or all of home. The longest goes first, since a resolved folder holds
+ * the given one's text (`/private/var/…` holds `/var/…`). Two segments or more go over the whole text, as the home does; a
+ * one-segment one (`/tmp`) goes word by word, behind the URL rule.
  */
-function withoutOwnTmp(text: string, { home, tmp }: HostPaths): string {
-  const folders = tmp.map(withoutSlashes).filter((folder) => folder.startsWith('/') && folder !== withoutSlashes(home));
-  return [...new Set(folders)]
+function ownTmp({ home, tmp }: HostPaths): OwnTmp {
+  const own = withoutSlashes(home);
+  const folders = tmp.map(withoutSlashes).filter((folder) => folder.startsWith('/') && folder !== own && !own.startsWith(`${folder}/`));
+  const rules = [...new Set(folders)]
     .sort((a, b) => b.length - a.length)
-    .reduce(
-      (out, folder) =>
-        out.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}${PATH_REST}`, 'gm'), (_whole, rest: string | undefined) => {
-          const last = rest?.split('/').filter((part) => part !== '').at(-1);
-          return last === undefined ? '<tmp>' : `<tmp>/${last}`;
-        }),
-      text,
-    );
+    .map((folder) => ({ folder, rule: new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?:${PATH_REST}|(?![\\w-]|\\.[\\w-]))`, 'gm') }));
+  const whole = (folder: string): boolean => startOf(folder) === '';
+  return { whole: rules.filter((r) => whole(r.folder)).map((r) => r.rule), words: rules.filter((r) => !whole(r.folder)).map((r) => r.rule) };
 }
 
 /** A word holding `scheme://` or starting `scheme:`: what looks like a path inside it is the URL's. `file:`'s is the host's. */
 const URL_WORD = /(?<![a-z0-9+.-])(?!file:)[a-z][a-z0-9+.-]*:\/\/|^(?!file:)[a-z][a-z0-9+.-]*:/i;
 
-function wordWithoutHostFolders(word: string): string {
+function wordWithoutHostFolders(word: string, own: readonly RegExp[]): string {
   if (URL_WORD.test(word)) return word;
-  let out = word.replace(ANY_HOME, '~');
+  let out = own.reduce((replaced, folder) => replaced.replace(folder, tmpMark), word).replace(ANY_HOME, '~');
   for (const [folder, mark] of HOST_FOLDERS) {
     out = out.replace(folder, (_whole, rest: string | undefined) => {
       const last = rest?.split('/').filter((part) => part !== '').at(-1);
@@ -155,10 +164,12 @@ function wordWithoutHostFolders(word: string): string {
 /**
  * `text` with its host paths out: the rule of every quote of a host command's words, a reader that quotes `stderr`
  * itself included. The own temporary folder goes first, then the own home, each over the whole text, since a home may hold
- * a space; every other rule goes word by word.
+ * a space (a one-segment temporary folder goes word by word, with the rules below); every other rule goes word by word.
  */
 export function withoutHostPaths(text: string, host: HostPaths): string {
-  return withoutOwnHome(withoutOwnTmp(text, host), host.home).replace(/\S+/g, wordWithoutHostFolders);
+  const { whole, words } = ownTmp(host);
+  const tmpOut = whole.reduce((out, folder) => out.replace(folder, tmpMark), text);
+  return withoutOwnHome(tmpOut, host.home).replace(/\S+/g, (word) => wordWithoutHostFolders(word, words));
 }
 
 /** The longest a tool's name is read: a near-maximal argv must not make the last resort throw as well. */
