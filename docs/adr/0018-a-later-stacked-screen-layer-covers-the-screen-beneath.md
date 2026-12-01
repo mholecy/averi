@@ -64,7 +64,8 @@ not-found names the soft keyboard where its keys are read up by shape — see th
 tap and fill miss" below; residual 20 narrowed for those waits). Amended again 2026-11-12 (backlog A38a, from Gate C
 on main 8e60cb2b): idb's flat list marks an unlabelled, id-less element over the whole screen, not listed first, a
 `backdrop` that covers what the list lists AFTER it — residual 9 closed on idb for the unhidden backdrop (see
-"Amendment: idb's backdrop" below).
+"Amendment: idb's backdrop" below). Amended again 2026-12-02 (backlog A102): scroll_until's CallWindow asks once more a
+word that marked nothing of its read, then keeps it (Decision 3).
 
 ## Context
 
@@ -1259,9 +1260,9 @@ launcher's and another app's activity windows listed `isVisible=false`). One she
    `wait:` (flow/engine.ts#pollUntil) — and by `scroll_until` before a stroke for a
    target its read does not hold, once per window (`CallWindow`: later reads of the same root bounds marked by the same
    word; a read of other bounds asked again; a word that marked nothing of its read — `unknown`, a frame not the
-   root's, either may be transient — asked once more on the next read of that window, that second word kept). A flow's detect probe does not ask: it words no miss. A found target
-   costs nothing; a miss one adb call of about 26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto
-   a dialog.
+   root's, either may be transient — asked once more on the next read of that window, that second word kept). A
+   flow's detect probe does not ask: it words no miss. A found target costs nothing; a miss one adb call of about
+   26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto a dialog.
 
 4. **A presented window that holds a scroll view of its own: the scroll first.** A target missing from such a window
    may be a row of its list not laid out yet — a lazy list composes only what shows: form-picker's country.ST, which

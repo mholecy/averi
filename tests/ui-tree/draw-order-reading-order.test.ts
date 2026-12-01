@@ -359,6 +359,22 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     expect(tagged(exposure.covers)).toEqual([{ node: p2, order: 'seenOver', presented: false }]);
     expect(drawOrder(root).exposure(t, IPHONE).covers.map((c) => c.node)).toEqual([p1, p2]);
   });
+
+  it('P1 listed before T holding its centre, seen under it; P2 listed before T over its corner, untold: P2 stays an untold cover, P1 none', () => {
+    const t = node({ role: 'button', identifier: 't', rect: { x: 51, y: 448, width: 300, height: 64 } });
+    const p1 = node({ role: 'button', identifier: 'p1', rect: { x: 0, y: 460, width: 250, height: 40 } });
+    const p2 = node({ role: 'button', identifier: 'p2', rect: { x: 300, y: 420, width: 100, height: 40 } });
+    const root = { ...node({ role: 'container', rect: IPHONE, children: [p1, p2, t] }), readingOrder: true as const };
+    // The eyes answered of P1 only (seen under T); P2 is absent from the fake SeenOrder.
+    const seen: SeenOrder = {
+      between(a, b) {
+        if (a === p1 && b === t) return { seen: 'under', ...HEX };
+        if (a === t && b === p1) return { seen: 'over', ...HEX };
+        return undefined;
+      },
+    };
+    expect(tagged(drawOrder(root, seen).exposure(t, IPHONE).covers)).toEqual([{ node: p2, order: 'untold', presented: false }]);
+  });
 });
 
 /**

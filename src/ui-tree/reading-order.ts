@@ -189,7 +189,8 @@ function headingsOver(order: readonly Placed[], target: Placed): Placed[] {
  * holds no part of its centre stays the draw order's, D84): the lab's W, seen over C. A peer seen OVER it stays the
  * cover the listing made it, named `seenOver` instead of `unordered`: C, under W. One seen under that holds the centre
  * still puts the peers listed before in play (`before`'s gate asks every peer): the eyes dropped that one pair, not a
- * peer seen over the target beside it. An untold pair is as with no screenshot.
+ * peer seen over the target beside it; an untold one beside it stays untold, as with no screenshot (ADR 0024). An
+ * untold pair is as with no screenshot.
  */
 function peersOf(
   order: readonly Placed[],
