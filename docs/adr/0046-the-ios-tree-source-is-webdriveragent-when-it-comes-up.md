@@ -7,8 +7,8 @@ Amended 2026-11-12 (A41b: a launch pre-warms WebDriverAgent just after `simctl l
 its build cached) — see the amendment below. Amended 2026-11-12 (A44: the probe's cadence before auto-tap, its
 `clearState` launch last; an unproven required part makes the report INCONCLUSIVE) — its section. Amended 2026-11-13
 (A40: residual 4 is kept; idb gets no non-ASCII path) — its section. Amended 2026-11-13 (A41d: a launch awaits
-WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its section. Amended 2026-11-17 (A72: the tree
-source owns its start, its fallback and its typing) — its section.
+WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its section. Amended
+2026-11-17 (A72: the tree source owns its start, its fallback and its typing) — its section.
 
 ## Context
 

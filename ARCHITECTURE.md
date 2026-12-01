@@ -482,7 +482,7 @@ app:
   ios:
     bundleId: md.victoriabank.myvb.dev
     app: build/Debug-iphonesimulator/MyVB.app
-    # treeSource: wda                 # optional: RN / SwiftUI container ids (§3); keyboardDismiss needs WDA reading the tree (wda, or auto)
+    # treeSource: wda                 # optional: RN / SwiftUI container ids (§3); keyboardDismiss needs WDA reading the tree (wda, or auto once it came up)
     keyboardDismiss:                  # optional, ordered (§8): how to hide the soft keyboard when it covers a tap target —
       - tap: { id: login_title }      #   a NON-interactive element (a title, a label) whose tap hides it without submitting,
       - accessory: true               #   or the input-accessory toolbar's trailing button (the "Done" above a number pad)
