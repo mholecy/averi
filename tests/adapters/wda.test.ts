@@ -441,10 +441,10 @@ describe('WdaServer.ensureRunning', () => {
     const fetcher = fakeFetch((url) => {
       if (!url.endsWith('/status')) return { status: 200, body: {} };
       statusCalls++;
-      if (statusCalls <= 3) return 'refused'; // attempt 1, pre-spawn: the probe, then the free-port check's two
-      if (statusCalls === 4) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
-      if (statusCalls <= 7) return 'refused'; // attempt 2, pre-spawn: the probe, then the free-port check's two
-      if (statusCalls === 8) {
+      if (statusCalls <= 2) return 'refused'; // attempt 1, pre-spawn: the port claimed before the build and before the spawn
+      if (statusCalls === 3) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
+      if (statusCalls <= 5) return 'refused'; // attempt 2, pre-spawn: the same two claims
+      if (statusCalls === 6) {
         // child 1's SIGTERM finally lands mid-way through attempt 2's polling
         spawner.children[0].exit.forEach((l) => l());
         return 'refused';
@@ -1350,6 +1350,73 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     server.stop();
   }, 5_000);
 
+  it('our own leftover runner still ANSWERING /status (xcodebuild exited) is drained and replaced, not refused as "did not start it"', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    let runner: 'up' | 'gone' = 'up';
+    const { exec, killProcess } = seams(() => (runner === 'gone' ? [] : [66260]), events);
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (spawner.spawns.length === 1 && runner === 'gone') return 'refused';
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
+      killProcess: (pid, signal) => { killProcess(pid, signal); runner = 'gone'; },
+    });
+    await server.ensureRunning();
+    spawner.children[0].exit.forEach((l) => l()); // xcodebuild exits; its runner stays and keeps answering
+    expect(server.upGeneration()).toBeUndefined();
+    await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+    expect(spawner.spawns).toHaveLength(2);
+    server.stop();
+  }, 5_000);
+
+  it('a stranger on the port after our runner died is disowned by source()\'s probes: the restart lists and kills nothing and refuses it', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    let stranger = false;
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (stranger) return url.endsWith('/status') ? { status: 200, body: IMPOSTER_STATUS } : 'refused';
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    stranger = true; // our runner died inside the simulator; another server bound the port
+    await expect(server.source()).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    expect(spawner.spawns).toHaveLength(1);
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('a stranger on the port after our xcodebuild exited is refused and disowned, never drained: nothing listed or killed, even by shutdown()', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    let stranger = false;
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (stranger) return { status: 200, body: IMPOSTER_STATUS };
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    stranger = true;
+    spawner.children[0].exit.forEach((l) => l()); // our xcodebuild is gone, and a dev server holds the port
+    await expect(server.source()).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    expect(spawner.spawns).toHaveLength(1);
+  }, 5_000);
+
   // The first build takes minutes; the port is asked again just before the spawn.
   it.each([
     ['a WebDriverAgent that began answering', { status: 200, body: WDA_STATUS } as const, /this session did not start it/],
@@ -1431,7 +1498,7 @@ describe('WdaServer.shutdown — real lsof (integration)', () => {
           setTimeout(() => reject(new Error('other client did not connect')), 5_000);
         });
         // Through shutdown(), not the private helper: the bare listener accepts
-        // and never replies, so the REAL fetch times out → portState() 'held' →
+        // and never replies, so the REAL fetch times out → lookAt() 'held' →
         // the loop waits its 600 ms → the real lsof → killProcess. One test, two
         // proofs: a genuinely wedged socket is escalated, and only the listener
         // is targeted.
@@ -1441,7 +1508,7 @@ describe('WdaServer.shutdown — real lsof (integration)', () => {
         const server = new WdaServer({ udid: 'REAL-LSOF', port, killProcess: (pid) => { killed.push(pid); } });
         // Deliberate private reach (a rename is caught only at runtime): mark the
         // port as one this server spawned onto, exactly as a start of ours does.
-        (server as unknown as { spawnedOnPort: boolean }).spawnedOnPort = true;
+        (server as unknown as { portClaim: string }).portClaim = 'spawned';
         const t0 = Date.now();
         await server.shutdown();
         const took = Date.now() - t0;
