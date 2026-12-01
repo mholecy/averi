@@ -75,7 +75,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts"],
     "floor": 84,
-    "baseline": "89.56 % on 2026-11-11 (D84: draw-order.ts unchanged, its behaviour moved through reading-order.ts#peersOf; tests/verify/eyes-views-drawn-over.test.ts joins its tests; `npm run mutate -- --group core --force --mutate src/ui-tree/draw-order.ts`, cold): 948 mutants, 818 killed, 31 timeouts (counted killed — they inflate it: 86.29 % without them), 96 survived (as many as before the new test file joined), 3 without coverage; the floor stays"
+    "baseline": "90.16 % on 2026-12-01 (A98, draw-order.ts as A27, A38a, A45, A67 and A75 and the comment rows since D84 left it, its baseline not refreshed by their runs; the same A98 core run as ios-liveness.ts's): 925 mutants, 805 killed, 29 timeouts (counted killed — 89.84 % without them), 91 survived, 0 without coverage. 991537b4's cold core run had 2 of these survivors killed, PEER_ROWS' filter emptied and made false (static mutants, run against every test of the group): only by tests/interact/fill-landing.test.ts's small-alphabet sweep passing vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment). The floor stays 84, as D45 and D84 left it: its timeouts move with the host's load"
   },
   "src/ui-tree/dialect.ts": {
     "group": "core",
@@ -159,7 +159,7 @@
     "group": "core",
     "tests": ["tests/adapters/ios-liveness.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-11-06 (D70 review round 1, pgrepReason's line through withoutHostPaths; cold): 73 mutants, 0 survived"
+    "baseline": "100 % on 2026-12-01 (A93: pgrepVerdict's `no-answer` for a timeout or an outside signal, pgrepReason's dead signal branch gone; A94: pgrepReason takes the host's paths, its temporary folder among them; A98's `npm run mutate -- --group core --force`, cold, alone, 378 s at load 1 → 21, on test/a98-mutation-batch-group a5196811): 75 mutants, 71 killed, 4 timeouts (counted killed), 0 survived. The floor stays"
   },
   "src/adapters/ios-data-container.ts": {
     "group": "core",

@@ -78,6 +78,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/draw-order.ts
 
+- 89.56 % on 2026-11-11 (D84: draw-order.ts unchanged, its behaviour moved through reading-order.ts#peersOf; tests/verify/eyes-views-drawn-over.test.ts joins its tests; `npm run mutate -- --group core --force --mutate src/ui-tree/draw-order.ts`, cold): 948 mutants, 818 killed, 31 timeouts (counted killed — they inflate it: 86.29 % without them), 96 survived (as many as before the new test file joined), 3 without coverage; the floor stays
 - 86.60 % on 2026-11-09 (D75, comments only; `npm run mutate -- --group core --force` at 0a52f450, cold): 948 mutants, 821 killed, 124 survived, 3 without coverage
 - 86.60 % on 2026-11-02 (D45, direct tests of paintsOver, drawnOverAt, drawnOverStrip, ofKeyboardBand): 948 mutants, 124 survived, 3 without coverage
 - 77.22 % on 2026-11-01 (D36)
@@ -148,6 +149,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/ios-liveness.ts
 
+- 100 % on 2026-11-06 (D70 review round 1, pgrepReason's line through withoutHostPaths; cold): 73 mutants, 0 survived
 - 100 % on 2026-11-02 (D33 after review, pgrepReason and the case-free UDID added): 70 mutants, 0 survived, 0 without coverage — after a test killed the first run's one survivor (the ExecError check) and covered one string
 
 ## src/adapters/ios-data-container.ts
