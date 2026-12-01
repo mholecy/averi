@@ -6,6 +6,8 @@ tree is unacceptable). Implemented on `perf/d3-read-handoff`: `844076de`
 (the hand-off, `pollTree`'s first round, the settle's first sample), `a77c1451` (the asserts), `9461eee8` (the engine,
 the `verify` leg, ARCHITECTURE.md §8), `8a76f5c5` (review: one `watching` helper, `detects`' options); measured on
 the lab emulator (below).
+Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the optional tap's probe produces and takes
+through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 
 ## Context
 
@@ -25,7 +27,8 @@ the lab emulator (below).
 an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll asks for it by name, once.
 
 - **Eligible read**, all of: taken inside a PRODUCER (`ReadHandOff.producing`: the engine's detect probe, a `wait:`
-  step, every `Verifier` assert); no action since the read STARTED; at most `HANDOFF_MAX_AGE_MS` (1 s) since it ENDED
+  step, every `Verifier` assert — amended, A84: the optional tap's presence probe and `branch:`'s arm poll too); no
+  action since the read STARTED; at most `HANDOFF_MAX_AGE_MS` (1 s) since it ENDED
   when taken. Any read outside a producer, and any failed read, empties the slot: what is kept is the last read or
   nothing.
 - **Actions**: the adapter is wrapped (`ReadHandOff.watch`, a Proxy) and every DeviceAdapter member is classified in
@@ -34,8 +37,9 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
   `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
   declare — bump an epoch before and after they run.
-- **One-shot**: `take` empties the slot whatever it returns. The keyboard guard's re-look inside the same tap, the
-  next assert, the late read of a run of one: all read fresh.
+- **One-shot** (amended, A84: one exception, the optional probe's `forVerdict`): `take` empties the slot whatever it
+  returns. The keyboard guard's re-look inside the same tap, the next assert, the late read of a run of one: all read
+  fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
   (`verify/poll-verdict.ts#pollVerdicts`). A miss, `Undecided` or a predicate's throw is discarded; `treesRead`,
@@ -43,7 +47,7 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   as if the handed read had been this poll's previous round (`pauseAfterRead` of its duration, less what has passed
   since it ended, ADR 0029). A predicate that keeps a tally across rounds is told `handedOn` and keeps the handed
   round out of it.
-- **Takers**:
+- **Takers** (amended, A84: a fourth, the optional tap's presence probe, as a sighting only):
   1. The ladder's re-detect after a rung (`detects(state.detect, grace)`), as a `yes` only, and only when the
      detect asks no absence (`flow/condition.ts#asksAbsence`, through the states it names). The handed round never
      counts as rendered or bare, so the probe's `no`/`bare`/`unknown` — what the ladder escalates and refuses a wipe
@@ -53,7 +57,8 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   3. A flow's `tap:` and `fill:` (and a `type_pin` keypad key), as the settle's FIRST sample: `resolveSettled`
      takes the handed rect as the one the first fresh read must match; it is not a sighting, not a run, and never
      the tree returned. So the settle always needs one fresh read that agrees with it.
-- **Producers**, so where a taker can find one: the detect probe — the entry probe, the second look, the post-rung
+- **Producers** (amended, A84: also the optional tap's presence probe and `branch:`'s arm poll), so where a taker can
+  find one: the detect probe — the entry probe, the second look, the post-rung
   re-detect, the salvage and recovery probes (the entry probe's read → the rung's first tap; a re-detect's `yes` →
   the flow's first tap or, in `verify`, the leg's first element assert) — a `wait:`, an assert. The ladder's final
   wait for the state after the last rung (`waitFor`, an engine poll outside `detects`) is not a producer: a state
@@ -62,8 +67,9 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   the same kind — a look at a screen with no action since — and its taker is the same first sample.
 - **Scope**: one per engine run (`FlowEngine.run`), shared with that run's `assert:` steps; one per `Verifier`; one per
   `verify` leg, shared by its engine run and its asserts (`run/verify.ts`). Never module-level, never across tool
-  calls: the agent acts between two calls and nothing here sees it. Not taken: the entry probe, the second look,
-  the salvage and recovery probes, a `wait:`, a `branch:`, an `optional:` probe, `scroll_until`, the final frame.
+  calls: the agent acts between two calls and nothing here sees it. Not taken (amended, A84: the optional tap's
+  presence probe takes, as a sighting only): the entry probe, the second look, the salvage and recovery probes, a
+  `wait:`, a `branch:`, `scroll_until`, the final frame.
 
 ## Why it is safe
 
@@ -143,3 +149,43 @@ b7: `adb input text` refuses `Š` and `’`, known), 3 SKIP (kf1–kf3: the keyb
 verdict, and every reply line, the same case for case.
 
 Raw runs: the session's `scratchpad/d3-live/` (baseline-base/branch .json and .log, live-base/branch .log).
+
+## Amendment: A84 — the optional tap's presence probe and `branch:`'s arm poll (2026-12-01)
+
+Decided by the orchestrator on the owner's delegation (performance backlog row A84, from the 2026-12-01 audit).
+
+**Context.** An `optional:` tap is a presence probe (`interact/resolve.ts#resolvePresent`, one sighting within
+`optionalTimeoutMs`) and then the committed tap (`resolveSettled`, two agreeing reads). The probe was neither a
+producer nor a taker, and its read emptied the slot: `wait:` → `optional: [tap]` on a present element read 4 times
+(wait 1, probe 1, settle 2) where the wait's read showed the element, and an optional tap as the first step read 3.
+A `branch:`'s arm poll was not a producer either: `wait:` → `branch:` → `tap:` read 4. A platform override's tap
+(`{android: {tap}}`) now takes the probe's path too (A84's other half, `flow/engine.ts#FlowEngine.platformVariant`),
+so without this its present case went from 2 reads to 4.
+
+**Decision.**
+- **Producers** gain the optional tap's presence probe (a bare tap, or a platform override's variant for this
+  platform) and `branch:`'s arm poll. Both are read-only looks with no action since; the `do:` steps of the chosen
+  arm are not inside the poll.
+- **Takers** gain the optional tap's presence probe, as a sighting only. A handed round ends the probe only on a
+  sighting (`pollTree`'s rule); a miss, `Undecided` or a throw on it is discarded and at least one fresh read
+  follows, so "(not present)" always rests on a fresh read.
+- **One-shot** gains one stated exception: the probe takes through `ReadHandOff.forVerdict`, which applies `take`'s
+  epoch and age checks and leaves the slot as it was. On a handed pass the probe read and sent nothing, so the handed
+  read is still the last read when that same step's tap settles, and the settle's own `take` empties it. Any read or
+  action in between empties or replaces it as before. Only the optional probe uses it.
+- **`branch:` is never a taker.** An arm is chosen only when every earlier arm is `no`, and a `no` on a handed tree
+  is an absence on an old tree. The Decision's "Not taken" list keeps `branch:` and drops the `optional:` probe.
+
+**Expected gain** on Android (~2.3 s a dump): `wait:` → optional tap, present, 4 → 2 reads; an optional tap as the
+first step, present, 3 → 2; a platform override's optional tap, present, 2 → 2 (it had read 2 through `runStep`) and
+absent ~3 → 1; `wait:` → `branch:` → `tap:` 4 → 3. Pinned in tests/flow/read-handoff.test.ts and
+tests/ui-tree/read-handoff.test.ts.
+
+**Cost.** C1's pause, paid when the handed round misses (`wait:` → an optional tap whose element is absent, or
+appears only after the wait's read).
+
+**Residual.** R1 applies to the handed sighting: an interstitial that leaves between the wait's read and the tap is
+sighted on the handed read and then not found by the settle — still a skip, worded with the tap's own timeout (the
+failure came after finding). Such a skip costs the committed tap's budget (tapTimeoutMs) instead of
+`optionalTimeoutMs`, as a fresh sighting that then leaves always did; the handed read widens the window in which the
+interstitial can leave by up to its age.

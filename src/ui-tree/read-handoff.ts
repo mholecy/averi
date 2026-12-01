@@ -21,14 +21,16 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  *
  * What makes a read eligible, all three:
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
- *   `wait:`, an assert, the ladder's detect. A read anywhere else (a tap's settle, a fill's read-back, a scroll's
- *   rounds, an `optional:` probe) is not kept, and it drops what was kept: the kept read is the LAST read or nothing.
+ *   `wait:`, an assert, the ladder's detect, an optional tap's presence probe, a `branch:`'s arm poll. A read anywhere
+ *   else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops what was kept: the kept
+ *   read is the LAST read or nothing.
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
  *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
  *   older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken.
  * And it is handed on once: `take` empties the slot whatever it returns, so a second poll — the keyboard guard's
- * re-look inside the same tap, the next assert — reads fresh.
+ * re-look inside the same tap, the next assert — reads fresh. The one exception is `forVerdict`, the optional tap's
+ * presence probe's take, which leaves the slot for the settle of that step's own tap (see there).
  *
  * Scope: one per engine run (flow/engine.ts) and one per Verifier — the `verify` tool's leg shares one between its
  * engine run and its asserts (run/verify.ts), the engine's in-flow asserts share the engine's. Never module-level,
@@ -93,8 +95,22 @@ export class ReadHandOff implements FirstSample {
 
   /** The kept read, when it is still eligible — and the slot emptied either way: a read is handed on once. */
   take(): HandedRead | undefined {
-    const kept = this.kept;
+    const handed = this.eligible();
     this.kept = undefined;
+    return handed;
+  }
+
+  /**
+   * The one exception to "handed on once" (ADR 0030, amendment A84): the kept read under `take`'s checks, the slot
+   * left as it was. For the optional tap's presence probe alone (flow/engine.ts#FlowEngine.runOptionalSteps), whose
+   * pass on a handed read reads and sends nothing — so the read is still the last read when that step's own tap
+   * settles, and the settle's `take` empties the slot. Any read or action in between empties or replaces it as ever.
+   */
+  readonly forVerdict: FirstSample = { take: () => this.eligible() };
+
+  /** The kept read when no action began or ended since it started and it ended at most HANDOFF_MAX_AGE_MS ago. */
+  private eligible(): HandedRead | undefined {
+    const kept = this.kept;
     if (kept === undefined || kept.epoch !== this.epoch) return undefined;
     if (Date.now() - kept.endedAt > HANDOFF_MAX_AGE_MS) return undefined;
     return { tree: kept.tree, startedAt: kept.startedAt, endedAt: kept.endedAt };
