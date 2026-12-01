@@ -169,7 +169,7 @@ question:
 - **Standing** — `standing.ts`: the one answer to "can this target be used where it stands?", shared by the tap,
   `scroll_until`'s stop and the pixel assert, over a tree's scene (`sceneOf`: draw order and clip facts, derived once).
   Its order per purpose is its contract, `ui-tree/standing.ts#Scene` (ADR 0005, ADR 0010). A node not reachable gets
-  one `Remedy` (`ui-tree/standing.ts#Remedy`, whose cases are the list) with ONE precedence, a
+  one `Remedy` (`ui-tree/standing.ts#Remedy`, whose `of` cases are the remedies) with ONE precedence, a
   presented screen first. `standing.ts` decides and words nothing. `usable-screen.ts` (`UsableScreen`: the one screen
   every judgement reads and the box a swipe strokes in), `system-bar.ts` (each system bar's name, band and words),
   `remedy-text.ts` (the remedy clauses more than one verb quotes, `presentedRemedy`).
@@ -349,7 +349,8 @@ one cached adapter per device; **`configPath`** — where the call's averi.yaml 
 #### util (`util/`)
 
 Leaves every layer may reach: `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
-`count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once), `regex.ts` (a regex field validated where it is parsed), `sleep.ts` (one owner, so
+`count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once),
+`regex.ts` (a regex field validated where it is parsed), `sleep.ts` (one owner, so
 "waits, not sleeps" stays a rule), `version.ts` (the package version, read at runtime).
 
 
@@ -481,7 +482,7 @@ app:
   ios:
     bundleId: md.victoriabank.myvb.dev
     app: build/Debug-iphonesimulator/MyVB.app
-    # treeSource: wda                 # optional: RN / SwiftUI container ids (§3); keyboardDismiss acts only while WDA reads the tree (wda, or auto once it came up)
+    # treeSource: wda                 # optional: RN / SwiftUI container ids (§3); keyboardDismiss needs WDA reading the tree (wda, or auto)
     keyboardDismiss:                  # optional, ordered (§8): how to hide the soft keyboard when it covers a tap target —
       - tap: { id: login_title }      #   a NON-interactive element (a title, a label) whose tap hides it without submitting,
       - accessory: true               #   or the input-accessory toolbar's trailing button (the "Done" above a number pad)
