@@ -18,7 +18,7 @@ import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, t
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
 import { MIN_STROKE_BOX, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type TouchedOn } from './stroke-plan.js';
-import { axisOf, EDGE_TOWARD, OPPOSITE, type Direction } from './swipe.js';
+import { axisOf, EDGE_TOWARD, OPPOSITE, TOUCH_SLOP, type Direction } from './swipe.js';
 import { isRect, WithinRefusedError, type Within, type WithinRefusal } from './within.js';
 import { cutSliverText, hideClause, hideKeyboardBriefly, hideKeyboardHow, hideKeyboardInFlow, pastSideText, ridingKeyboard, underKeyboardText, untriedSideText, type KeyboardUp } from './target-text.js';
 import { stuckCutText, touchRemedyText } from './touch-remedy.js';
@@ -927,21 +927,27 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
 
 /**
  * D80: why the named scroll view had no room for the round's stroke (within.ts#WithinRefusal's `noRoom`), after
- * `within <it> `: the keyboard over it, from its top (a vertical stroke's), and the length left of it — under
- * MIN_STROKE_BOX, or at least that and cut under it by what is drawn over it — then the way out, in `remedy`'s form
+ * `within <it> `: the keyboard over it, from its top, and the length left of it — under MIN_STROKE_BOX, or at least
+ * that and cut under it by what is drawn over it; for a sideways stroke the keyboard stops, the height left above the
+ * keyboard, under the TOUCH_SLOP its line needs (stroke-plan.ts#NoRoomFacts) — then the way out, in `remedy`'s form
  * (the MCP tool's calls, a flow's steps): more of the scroll view brought on screen, or, when the keyboard covers it,
  * the keyboard hidden first — how, by what the adapter hides it with (target-text.ts#hideClause: the MCP tools'
  * `press_key back` or a neutral tap, a flow's step before this one), and where no key hides it the adapter's own
  * advice after — then scrolled again.
  */
 function noRoomText({ rect, toward, room, keyboard }: Extract<WithinRefusal, { of: 'noRoom' }>, remedy: WithinRemedy): string {
-  const side = axisOf(toward) === 'vertical' ? 'height' : 'width';
+  // A sideways stroke's room is its width, unless the keyboard leaves its line no room: then `room` is the height above
+  // the keyboard, and the floor TOUCH_SLOP.
+  const sidewaysCovered = axisOf(toward) === 'horizontal' && keyboard !== undefined;
+  const side = sidewaysCovered ? 'height above the keyboard' : axisOf(toward) === 'vertical' ? 'height' : 'width';
+  const floor = sidewaysCovered ? TOUCH_SLOP : MIN_STROKE_BOX;
+  const needs = `${floor} a ${sidewaysCovered ? 'sideways ' : ''}swipe needs`;
   const covers = keyboard === undefined ? '' : `the keyboard covers it from y ${keyboard.lineY}, `;
-  // Too short by itself (under MIN_STROKE_BOX), or long enough and cut under it by what is drawn over it — each said
-  // with the keyboard's cover first when it cuts the scroll view.
+  // Too short by itself (under the floor), or long enough and cut under it by what is drawn over it — each said with
+  // the keyboard's cover first when it cuts the scroll view.
   const tooShort = covers === '' ? `${room} of its ${side} lies on the screen` : `${covers}leaving ${room} of its ${side}`;
   const cut = covers === '' ? `what is drawn over it leaves too little of the ${room} of its ${side} on the screen` : `${covers}and what is drawn over it leaves too little of the ${room} of its ${side} left`;
-  const short = room < MIN_STROKE_BOX ? `${tooShort}, under the ${MIN_STROKE_BOX} a swipe needs` : cut;
+  const short = room < floor ? `${tooShort}, under the ${needs}` : cut;
   const way =
     keyboard === undefined
       ? `${remedy.showMore}, then ${remedy.again}`

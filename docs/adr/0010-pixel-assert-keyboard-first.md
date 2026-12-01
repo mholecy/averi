@@ -807,6 +807,9 @@ the stroke on the gesture box, above the keyboard's top for a vertical stroke, 0
 `keyboard` (a `src/interact/target-text.ts#KeyboardUp`: its top and the adapter's remedy) when the keyboard cuts that
 part; the plan gives the top (`NamedNoRoom.keyboardTop`), the round adds the remedy. **Superseded 2026-11-17 (A70)**
 (below, "the plan's no-room carries the whole keyboard"): the plan gives the whole `KeyboardUp`, the round adds nothing.
+**Narrowed 2026-12-01 (A89)** (below, "a sideways stroke needs room above the keyboard line"): the keyboard counts for
+a sideways stroke too: one whose line it leaves under TOUCH_SLOP of the part's height has no room, `room` that height
+and `keyboard` set.
 Raised through the same `src/interact/within.ts#WithinRefusedError`, so a flow sees the kind.
 
 (d) Its words (`src/interact/scroll-text.ts#noRoomText`), one sentence, the whole way out in the caller's form
@@ -818,7 +821,8 @@ of the scroll view shows, or hide the keyboard first (`` `dismissKeyboard: true`
 run the flow again` — steps, not tool calls, the no-keyboard case too. No keyboard over it: `54 of its height lies on
 the screen, under the 80 a swipe needs`, the hide clause dropped. Room of 80 or more cut by what is drawn over it: `what
 is drawn over it leaves too little of the N of its height` (`… left` after the keyboard clause). A sideways stroke: `of
-its width`. How to hide the keyboard follows the platform's `KeyboardRemedy` (review round 1, MAJOR-1), one source: the
+its width` (and, since A89, below, the keyboard's: `leaving N of its height above the keyboard, under the 24 a
+sideways swipe needs`). How to hide the keyboard follows the platform's `KeyboardRemedy` (review round 1, MAJOR-1), one source: the
 round carries the applied cover's remedy (`lastCover`) into the refusal (**superseded 2026-11-17, A70**: the plan's
 `noRoom` carries it, below), and `hideKeyboard` words it by `dismissal`
 through the shared helpers — the MCP tool's `src/interact/target-text.ts#hideKeyboardBriefly` (`press_key back`, or a
@@ -980,7 +984,8 @@ vertically is stroked over the part on it. A swipe-action cell or a slider in th
 drag. The old screen-box stroke had the same exposure, but on whatever row lay at mid-screen. The row is not narrowed
 for it. The region box (residual 6) can break `swipeVectorAbove`'s precondition the same way: a sideways stroke over a
 region lying below the keyboard line hands it a keyboard top outside the box, because a sideways stroke's room is
-judged on width alone. That is out of scope here.
+judged on width alone. That is out of scope here. **Closed 2026-12-01 (A89)** (below): a sideways stroke's room needs
+the row's TOUCH_SLOP above the keyboard line, for the region and every told scroll view alike.
 
 ## Amendment: A70 — the plan's no-room carries the whole keyboard (2026-11-17)
 
@@ -1009,6 +1014,49 @@ still reached the adapter after the handler had bound a device, and so did `get_
 `scroll_until`'s `timeoutMs` is, because that would add bytes to the listed tool surface
 (tests/mcp/tool-surface-budget.test.ts, 2 bytes free). A zero is still handed over. What a device makes of a
 positive one stays the adapter's question.
+
+## Amendment: A89 — a sideways stroke needs room above the keyboard line (2026-12-01)
+
+**Context.** The 2026-12-01 audit (docs/architecture-reviews/2026-12-01-ten-agent-audit.md, B-10).
+`src/interact/stroke-plan.ts#roomIn` judged a sideways stroke's room on the box's width alone, and
+`src/interact/stroke-plan.ts#roomOfNamed` did the same, as D80 (c) wrote it ("above the keyboard's top for a vertical
+stroke"). So a told carousel wholly below the keyboard line had room, and `src/interact/swipe.ts#swipeVectorAbove` was
+handed a keyboard top above the box it strokes in, a box of negative height above the keyboard. On Android a carousel at
+`0,1700 1080x180` under a keyboard at 1300 was stroked `(864,1620) → (216,1620)`, 320 px into the IME. Such a stroke
+may swipe-type into the focused field, and the round then reports the content exhausted. The A38b residual above named
+this for the motion ledger's region on idb. The same held for every told scroll view on Android and WDA.
+
+**Decision.** (a) One rule for every sideways stroke box, A38b's rule for the target's row
+(`src/interact/stroke-plan.ts#sidewaysHeight`): where the keyboard line cuts or touches the box, at least TOUCH_SLOP
+(24) of the box must lie above it, or the box has no room. A box wholly below the line has none. A box no line cuts
+keeps its room however thin, since the stroke's line runs through its middle. `roomIn` applies it to every candidate
+and to the region, and `rowOf` to the row. The width still has to be MIN_STROKE_BOX. With TOUCH_SLOP above the line,
+`swipeVectorAbove`'s touch-down lies above the keyboard and inside the box. A candidate the rule refuses falls to the
+next one, then to the gesture box above the keyboard, as any candidate without room does. The `fully: true` probe
+(`planProbe`) is not sent.
+
+(b) A named scroll view (`within`) the rule refuses stops the scroll `noRoom` (D80), with the keyboard. Its `room` is
+the height left above the keyboard's top (0 when none), not the width
+(`src/interact/stroke-plan.ts#NoRoomFacts`). The keyboard is said only when it is the reason. A carousel the keyboard
+cuts but leaves TOUCH_SLOP of is judged on its width as before. The words (`src/interact/scroll-text.ts#noRoomText`):
+`within <it> names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y
+1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of
+the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again`. A strip both narrower than
+MIN_STROKE_BOX and covered says the keyboard, because hiding it is part of the way out.
+
+**Residuals.** Not measured on a device. The rule fails closed: a stroke that was sent on the keys is now sent over
+the screen box above them, or not sent at all. Whether a sideways stroke above the keyboard, but outside a carousel
+below it, moves anything is the old fallback's question, unchanged.
+
+**Golden.** Changed 0. No recorded truth tree strokes sideways under a keyboard.
+
+**Tests.** tests/interact/stroke-plan.test.ts: the repro gives the screen box above the keys. A carousel the keyboard
+cuts has room at 24 above the line and none at 23. A thin one no keyboard cuts keeps its room. The flush probe over
+the carousel below the line is none. The invariant: every stroke with a cover touches down above it and inside its
+box, over told scroll views of both axes around the line, in every direction, for the plan's stroke, the flush
+probe's and a named scroll view's. A region below the line gives the row. The named carousel gives `noRoom` 0 and 23 with the keyboard,
+none at 24, and the keyboard is said first for a narrow strip. tests/interact/scroll-rounds.test.ts: the named
+carousel stops before any swipe, with the whole sentence.
 
 ## Bug note
 
