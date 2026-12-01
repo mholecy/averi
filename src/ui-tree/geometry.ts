@@ -763,10 +763,10 @@ export const flatListBarLine = (screen: Rect): number => screen.y + screen.heigh
 
 /**
  * The screen as a host is sized against it: the root's rect, or the tree's largest rect when the root has none
- * (bare-tree.ts's `wrapperBySize` notion; idb's synthetic 0×0 root). Only rects on layout are candidates, as in
- * `walkExtent` and unlike `wrapperBySize`: idb lists a medium-detent sheet's two PopoverDismissRegion scrims at the
- * pixel-scale {-402,-874} 1206x2622 beside the 402x874 Application (sheet-medium.idb.json), and the scrim, the larger,
- * would be the screen. The largest of all when nothing on layout has area; the empty root when nothing has.
+ * (idb's synthetic 0×0 root). Only rects on layout are candidates, as in `walkExtent` and unlike bare-tree.ts's
+ * `wrapperBySize`: idb lists a medium-detent sheet's two PopoverDismissRegion scrims at the pixel-scale {-402,-874}
+ * 1206x2622 beside the 402x874 Application (sheet-medium.idb.json), and the scrim, the larger, would be the screen. The
+ * largest of all when nothing on layout has area; the empty root when nothing has.
  */
 export function screenOf(tree: UiNode): Rect {
   if (rectArea(tree.rect) > 0) return tree.rect;

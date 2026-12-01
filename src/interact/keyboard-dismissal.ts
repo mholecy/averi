@@ -350,7 +350,7 @@ async function blankPoint({ look, screen, target }: DismissalGround): Promise<Bl
   const scroller = path[at];
   const standing = await tapStandings(look, target, screen).full();
   if (standing.kind !== 'reachable') return { skipped: `the target cannot be tapped where it stands (${whyNotTapped(standing, target) ?? standing.kind})` };
-  // The area is bounded by the judged screen's box even where the touch fails open (a root of no area: the largest node).
+  // The area is bounded by the judged screen's box even where the touch fails open (a root of no area: the largest on-layout node, geometry.ts#screenOf).
   const judged = judgedScreen(screen, look.tree);
   const box = judged.box;
   const top = Math.max(box.y, judged.statusBand ?? box.y);

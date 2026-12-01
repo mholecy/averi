@@ -92,7 +92,7 @@ export interface WindowUsableScreen extends ScreenBoxes {
 export interface TreeUsableScreen extends ScreenBoxes {
   readonly from: 'tree';
   /**
-   * The root has no area (idb's synthetic 0x0 root): `box` is only the largest node, and nothing is refused as off it
+   * The root has no area (idb's synthetic 0x0 root): `box` is only the largest on-layout node (geometry.ts#screenOf), and nothing is refused as off it
    * (`treeScreen`) — a touch judges no point off it, and the pixel assert reads the node's own rect uncut and places
    * no region off it.
    */
