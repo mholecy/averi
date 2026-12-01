@@ -538,6 +538,28 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     expect((await verifier.assert({ element: { id: 'pin' }, text: '2580' })).detail).toBe('element found but content was: "••••"');
   });
 
+  it("says a partly masked value beside its label by its length, a fully masked one quoted (A103)", async () => {
+    // Android's show-the-last-character password field (`•••••t`) holds a character of what was typed; a whole mask
+    // (WDA's SecureTextField "Heslo") holds none.
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        s: screen(
+          el({ role: 'textfield', identifier: 'login_password', label: 'Heslo', value: '••••••••', secure: true }),
+          el({ role: 'textfield', identifier: 'password', label: 'Password', value: '•••••t', secure: true }),
+        ),
+      },
+      's',
+    );
+    const verifier = new Verifier(fake, FAST);
+    expect((await verifier.assert({ element: { id: 'login_password' }, text: 'hunter22' })).detail).toBe(
+      'element found but content was: "Heslo" (value "••••••••")',
+    );
+    const partly = await verifier.assert({ element: { id: 'password' }, text: 'secret' });
+    expect(partly.detail).toBe('element found but content was: "Password" (value <6 characters>)');
+    expect(partly.detail).not.toContain('t)');
+  });
+
   it("names the field that CONTAINS the text — a labelled field's value as value= (A103)", async () => {
     // The assert's own subject is quoted, its value included (ADR 0043, A66); the hint names the field that holds the
     // text, not the label beside it.

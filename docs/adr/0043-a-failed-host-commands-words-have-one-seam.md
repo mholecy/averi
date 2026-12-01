@@ -2,7 +2,8 @@
 
 Status: accepted 2026-11-06 (performance backlog rows D70 and D65, docs/plans/2026-10-30-performance-backlog.md). The
 kinds of reply below change on purpose, listed below with their bytes and pinned. Every other failure is byte-identical. No
-tool description changes. Amended 2026-12-01 (A94): the host's own temporary folder.
+tool description changes. Amended 2026-12-01 (A94): the host's own temporary folder. Amended 2026-12-02 (A103): an
+assert's content line says a labelled input's value.
 
 ## Context
 
@@ -216,7 +217,10 @@ own text — an Android EditText with no content-desc — by that text's length 
 characters> at 0,40 100x10`: a second match appearing while a fill re-reads its field quoted the value just typed. An
 assert's contains-hint over the whole tree (its spec matched nothing, `verify/text-hint.ts`) lists other nodes by the
 same rule (`ui-tree/node-words.ts#listedText`, backlog A66); an assert quotes its own subject, in its content line and
-its hint, since that content is what it was asked about. A folded hint (`foldedTextHint`) quotes in either scope: its
+its hint, since that content is what it was asked about. Its content line quotes a labelled input's value beside its
+label, `"Amount" (value "1 234,56")`, and says a partly masked one by its length, `(value <6 characters>)`, since
+Android's show-the-last-character mask keeps a typed character (2026-12-02, backlog A103); the residual: a revealed
+(non-secure) password field's plain value is quoted, as an unlabelled input's always was. A folded hint (`foldedTextHint`) quotes in either scope: its
 node differs from the expected text only in recognizer readings, which the hint names. That covers averi's own derivation; a label the app built around the text (another case, the first keys, digits regrouped)
 is not recognisable, so once the focus tap has landed a re-read's refusal lists every label by its length and rect,
 `label=<18 characters> at 0,60 100x10` (`ResolveOptions.naming` `every-label`, passed by `fill-refetch.ts`). The cost: an

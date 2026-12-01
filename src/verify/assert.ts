@@ -31,6 +31,8 @@ import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import { absenceVerdict, bareTimeoutNote } from '../ui-tree/verdict.js';
 import { textHint } from './text-hint.js';
+import { hasBullet, isMaskedValue } from '../ui-tree/masked-value.js';
+import { charactersText } from '../util/count.js';
 
 /**
  * Declarative checks (ARCHITECTURE.md §5, the `assert` tool), cheapest
@@ -242,11 +244,15 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
  * toggle holds the asserted value in its value; one text when they agree or only one is there. Quoted, value
  * included: the line is about the assert's own subject, which docs/adr/0043-a-failed-host-commands-words-have-one-seam.md
- * (the A54 amendment) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText.
+ * (the A54 amendment) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText. A value masked in
+ * part (ui-tree/masked-value.ts#hasBullet, Android's show-the-last-character `•••••t`) holds typed characters, so it
+ * is said by its length, `(value <6 characters>)`; a whole mask (`••••`) holds none and stays quoted.
  */
 function contentWords(n: UiNode): string {
   const said = JSON.stringify(n.label ?? n.value);
-  return n.label !== null && n.value !== null && n.value !== n.label ? `${said} (value ${JSON.stringify(n.value)})` : said;
+  if (n.label === null || n.value === null || n.value === n.label) return said;
+  const value = hasBullet(n.value) && !isMaskedValue(n.value) ? `<${charactersText(n.value.length)}>` : JSON.stringify(n.value);
+  return `${said} (value ${value})`;
 }
 
 export interface VerifierOptions {
