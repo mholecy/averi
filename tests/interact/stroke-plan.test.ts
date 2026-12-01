@@ -5,8 +5,8 @@ import { everyNode, type Point, type Rect, type UiNode } from '../../src/adapter
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type StrokeMemory } from '../../src/interact/stroke-plan.js';
-import { shortenStroke, swipeVector, swipeVectorAbove, type Direction } from '../../src/interact/swipe.js';
-import { containsPoint } from '../../src/ui-tree/geometry.js';
+import { shortenStroke, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
+import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
@@ -106,6 +106,52 @@ describe('room — a box under MIN_STROKE_BOX along the stroke is no stroke box:
     const underTree = screenOf([scroller(SETTINGS, [scroller(under, [inner])])]);
     expect(planOn(underTree, 'up', { target: inner }).stroke.box).toEqual(under);
     expect(planOn(underTree, 'up', { target: inner, keyboardTop: 1398 }).stroke).toMatchObject({ box: SETTINGS, coverTop: 1398 }); // the cover the stroke keeps clear of, with the box
+  });
+});
+
+// A89: a sideways stroke's room was judged on the width alone, so a told carousel wholly below the keyboard line had
+// room, and swipe.ts#swipeVectorAbove was handed a keyboard top above the box: the stroke ran 320 px into the IME, where
+// it may swipe-type into the focused field. A sideways stroke's line needs TOUCH_SLOP of the box above the keyboard.
+describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line needs TOUCH_SLOP of the box above the keyboard line', () => {
+  const carousel = (rect: Rect): UiNode => screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...rect } })]);
+  const BELOW: Rect = { x: 0, y: 1700, width: 1080, height: 180 };
+
+  it('a told carousel wholly below the keyboard (0,1700 1080x180, the keyboard at 1300) has none: the screen box above the keys, not (864,1620) → (216,1620) on them', () => {
+    const plan = planOn(carousel(BELOW), 'right', { keyboardTop: 1300 });
+    expect(plan.stroke).toEqual({ kind: 'full', toward: 'right', reach: 1, coverTop: 1300, box: BOX, points: swipeVectorAbove(BOX, 1300, 'right', 'content') });
+    expect(plan.stroke.points?.from.y).toBeLessThan(1300);
+  });
+
+  it(`one the keyboard cuts keeps its room while TOUCH_SLOP (${TOUCH_SLOP}) of it lies above the line: stroked inside it, above the keys; under that, the screen box`, () => {
+    const cut: Rect = { x: 0, y: 1200, width: 1080, height: 180 };
+    expect(planOn(carousel(cut), 'left', { keyboardTop: 1200 + TOUCH_SLOP }).stroke).toMatchObject({ box: cut, coverTop: 1224, points: swipeVectorAbove(cut, 1224, 'left', 'content') });
+    expect(planOn(carousel(cut), 'left', { keyboardTop: 1200 + TOUCH_SLOP - 1 }).stroke).toMatchObject({ box: BOX, coverTop: 1223 });
+    // A keyboard below it, or none, leaves it whole — however thin: its line lies inside it.
+    const thin: Rect = { x: 0, y: 1200, width: 1080, height: 10 };
+    expect(planOn(carousel(thin), 'left', { keyboardTop: 1300 }).stroke.box).toEqual(thin);
+    expect(planOn(carousel(thin), 'left').stroke.box).toEqual(thin);
+  });
+
+  it('every stroke with a cover touches down above it, inside its box: told scroll views of either axis around the keyboard line, every direction', () => {
+    const views: Array<{ rect: Rect; axis: 'horizontal' | 'vertical' }> = [
+      { rect: { x: 0, y: 200, width: 1080, height: 180 }, axis: 'horizontal' },
+      { rect: { x: 0, y: 1150, width: 1080, height: 180 }, axis: 'horizontal' },
+      { rect: { x: 0, y: 1290, width: 1080, height: 180 }, axis: 'horizontal' },
+      { rect: BELOW, axis: 'horizontal' },
+      { rect: { x: 0, y: 1250, width: 1080, height: 900 }, axis: 'vertical' },
+    ];
+    for (const { rect, axis } of views) {
+      const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: axis, rect: { ...rect } })]);
+      for (const keyboardTop of [1000, 1300, 1310, 1314, 1500, 2000]) {
+        for (const toward of ['up', 'down', 'left', 'right'] as const) {
+          const { stroke } = planOn(tree, toward, { keyboardTop });
+          const said = `${axis} ${rectText(rect)}, keyboard ${keyboardTop}, ${toward}`;
+          expect(stroke.coverTop, said).toBeDefined();
+          expect(stroke.points!.from.y, said).toBeLessThan(stroke.coverTop!);
+          expect(stroke.points!.from.y, said).toBeGreaterThanOrEqual(stroke.box!.y);
+        }
+      }
+    }
   });
 });
 
@@ -740,7 +786,7 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     expect(planStroke(keyboardAt(1100, named), { ...ask(bounded), gesture: undefined }).noRoom).toBeUndefined();
   });
 
-  it('…a sideways stroke is judged on the width, whatever the keyboard: a 60-wide named strip has 60', () => {
+  it('…a sideways stroke is judged on the width while the keyboard leaves its line room: a 60-wide named strip the keyboard cuts 300 below its top has 60', () => {
     const STRIP: Rect = { x: 500, y: 400, width: 60, height: 600 };
     const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...STRIP } })]);
     const named = seeRead(nameScrollView(startStrokes(), factsOf(tree), STRIP), { facts: factsOf(tree), keyboard: { lineY: 700, remedy: BACK }, target: undefined });
@@ -749,6 +795,31 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
     const PAST: Rect = { x: 1050, y: 400, width: 200, height: 600 };
     const past = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...PAST } })]);
     expect(planStroke(nameScrollView(startStrokes(), factsOf(past), PAST), { kind: 'full', toward: 'right', reach: 1, gesture: BOX, read: { facts: factsOf(past), target: undefined } }).noRoom).toEqual({ rect: PAST, toward: 'right', room: 30 });
+  });
+
+  it(`…a sideways stroke over one the keyboard leaves under TOUCH_SLOP (${TOUCH_SLOP}) of its height: \`noRoom\` with that height and the keyboard — never a stroke on the keys`, () => {
+    const CAROUSEL: Rect = { x: 0, y: 1700, width: 1080, height: 180 };
+    const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...CAROUSEL } })]);
+    const sideways = (keyboardTop: number) =>
+      planStroke(seeRead(nameScrollView(startStrokes(), factsOf(tree), CAROUSEL), { facts: factsOf(tree), keyboard: { lineY: keyboardTop, remedy: BACK }, target: undefined }), {
+        kind: 'full',
+        toward: 'right',
+        reach: 1,
+        gesture: BOX,
+        read: { facts: factsOf(tree), target: undefined },
+      });
+    // Wholly below the keyboard: none of its height above it.
+    expect(sideways(1300).noRoom).toEqual({ rect: CAROUSEL, toward: 'right', room: 0, keyboard: { lineY: 1300, remedy: BACK } });
+    expect(sideways(1700 + TOUCH_SLOP - 1).noRoom).toEqual({ rect: CAROUSEL, toward: 'right', room: TOUCH_SLOP - 1, keyboard: { lineY: 1723, remedy: BACK } });
+    // TOUCH_SLOP above it is room: the stroke inside it, above the keys.
+    const roomy = sideways(1700 + TOUCH_SLOP);
+    expect(roomy.noRoom).toBeUndefined();
+    expect(roomy.stroke).toMatchObject({ box: CAROUSEL, coverTop: 1724 });
+    // Narrow as well as covered: the keyboard said first — hiding it is part of the way out.
+    const STRIP: Rect = { x: 500, y: 1700, width: 60, height: 180 };
+    const strip = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...STRIP } })]);
+    const named = seeRead(nameScrollView(startStrokes(), factsOf(strip), STRIP), { facts: factsOf(strip), keyboard: { lineY: 1300, remedy: BACK }, target: undefined });
+    expect(planStroke(named, { kind: 'full', toward: 'left', reach: 1, gesture: BOX, read: { facts: factsOf(strip), target: undefined } }).noRoom).toEqual({ rect: STRIP, toward: 'left', room: 0, keyboard: { lineY: 1300, remedy: BACK } });
   });
 
   it('…room cut by what is drawn over it: the named one\'s 120 above the keyboard is enough by itself, a bar over its lower half leaves too little — `noRoom` with the 120', () => {
@@ -955,6 +1026,16 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
     const ask = { kind: 'full', toward: 'left', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: c } } as const;
     expect(planStroke(memory, ask).stroke.box).toEqual(region);
     expect(planStroke(memory, { ...ask, toward: 'right', screenBox: true }).stroke.box).toEqual(ROW);
+  });
+
+  it('a region lying below the keyboard line has no room for a sideways stroke (A89): the row above the keys takes it, never the region on them', () => {
+    const tree = idb();
+    const c = byId(tree, 'lab.carousel-in-list.C');
+    const region: Rect = { x: 24, y: 600, width: 354, height: 80 };
+    const memory = seeRead(startStrokes(), { facts: factsOf(tree), keyboard: { lineY: 500, remedy: BACK }, target: c, region: { rect: region, axis: 'horizontal' } });
+    const plan = planStroke(memory, { kind: 'full', toward: 'left', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: c } });
+    expect(plan.stroke).toMatchObject({ box: ROW, coverTop: 500, points: swipeVectorAbove(ROW, 500, 'left', 'content') });
+    expect(plan.stroke.points?.from.y).toBeLessThan(500);
   });
 
   it('a tree that tells the target\'s scroll view is untouched: WDA\'s carousel-in-list strokes inside the carousel', async () => {

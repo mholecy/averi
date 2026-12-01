@@ -3484,4 +3484,21 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     );
     expect(named(R, { toward: 'right', room: 60 })).toContain('which has no room for a swipe right: 60 of its width lies on the screen, under the 80 a swipe needs — swipe the screen');
   });
+
+  /**
+   * A89: a named carousel wholly below the keyboard line has no room for a sideways stroke — its width is no measure of
+   * room there: a stroke over it would run on the keys (stroke-plan.ts#sidewaysHeight). Stopped `noRoom`, the keyboard
+   * said, before any swipe.
+   */
+  it('a named carousel the keyboard covers whole, stroked sideways: stopped before any swipe, `noRoom` with the height left above the keyboard — no swipe on the keys', () => {
+    const CAROUSEL: Rect = { x: 0, y: 1700, width: 1080, height: 180 };
+    const tree = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...CAROUSEL } })] });
+    const ime = coverOver({ x: 0, y: 1300, width: 1080, height: 920 });
+    const played = play({ ...ANDROID, direction: 'right', maxSwipes: 6, timeoutMs: 15_000, within: CAROUSEL }, [{ tree, cover: ime }]);
+    expect(strokesOf(played)).toEqual([]);
+    expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within: CAROUSEL, refused: { of: 'noRoom', rect: CAROUSEL, toward: 'right', room: 0, keyboard: { lineY: 1300, remedy: BACK } } });
+    expect(failureOf(played, 'id:x').message).toBe(
+      'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above it, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
+    );
+  });
 });
