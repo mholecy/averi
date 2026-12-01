@@ -146,7 +146,10 @@ export interface FillVerdict {
   did: 'filled' | 'typed' | 'cleared' | 'focused';
   /** The length of the text typed — a length, never content. */
   typed: number;
-  /** Absent when no delete went out (`cleared` undefined, 0 or `'unmeasured'`, and no `clearDeletes`). */
+  /**
+   * Absent when no delete went out (`cleared` undefined, 0 or `'unmeasured'`, and no `clearDeletes`), or when the fill
+   * is verified and its clear was not seen to end empty (the success line stays quiet).
+   */
   sent?: Sent;
   /** `[]` ⇔ `did === 'filled'` — the only way to say "verified". */
   reasons: Reason[];
