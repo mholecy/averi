@@ -1204,8 +1204,10 @@ export class FlowEngine {
       // an `optional:` (runOptionalSteps rethrows it), so it gets its ✗ on
       // the step that raised it, not on the enclosing `optional`. Nor is a
       // tap refused on a PRESENT element inside one: it becomes the terminal
-      // OptionalNotSkipped here, on the innermost step — a platform
-      // override's tap, a fill's focus tap, a tap in a `branch:` — nor a fill
+      // OptionalNotSkipped here, on the innermost step — a fill's focus tap, a
+      // tap in a `branch:` (the `optional:`'s own tap, bare or a platform
+      // override's, is not run through here: runOptionalSteps gives it its
+      // ✗ line, terminal or refused, the same way) — nor a fill
       // whose value did not land or was refused (FillValueFailure).
       throw this.failed(step, this.swallowDepth > 0 && notSkippable(e) ? new OptionalNotSkipped(e) : e);
     }
@@ -1250,9 +1252,20 @@ export class FlowEngine {
   }
 
   private async runPlatformOverride(step: Step): Promise<void> {
-    const override = (step as { android?: Step; ios?: Step })[this.adapter.platform];
-    if (override) await this.dispatchStep(override); // the ✗ line is the outer step's (it names the variant)
+    const variant = this.platformVariant(step);
+    if (variant) await this.dispatchStep(variant); // the ✗ line is the outer step's (it names the variant)
     else this.log('skip', `no ${this.adapter.platform} variant for platform-specific step`);
+  }
+
+  /**
+   * The step this platform runs for `step`: a platform override unwrapped to its variant for this platform (through
+   * any override nested in it), undefined when it declares none; any other step, itself. Shared by
+   * runPlatformOverride and runOptionalSteps, so an optional override's tap is the same probed tap as a bare one.
+   */
+  private platformVariant(step: Step): Step | undefined {
+    if (!('android' in step || 'ios' in step)) return step;
+    const variant = (step as { android?: Step; ios?: Step })[this.adapter.platform];
+    return variant === undefined ? undefined : this.platformVariant(variant);
   }
 
   private async runLaunch(spec: StepPayload<'launch'>): Promise<void> {
@@ -1516,8 +1529,12 @@ export class FlowEngine {
     for (const s of steps) {
       // Kept outside the try: the catch reads `tap`. Its `timeout:` cannot be
       // malformed here — durationSchema refused that when averi.yaml loaded
-      // (A19) — so the split cannot throw.
-      const tap = 'tap' in s ? splitTapSpec(s.tap) : undefined;
+      // (A19) — so the split cannot throw. A platform override's tap
+      // (`{android: {tap}}`) is unwrapped first (platformVariant) and is this
+      // same probed tap; an override with no variant for this platform runs
+      // through runStep, which logs its `skip`.
+      const variant = this.platformVariant(s);
+      const tap = variant !== undefined && 'tap' in variant ? splitTapSpec(variant.tap) : undefined;
       // Set from interact's answer, not deduced: resolvePresent returned a
       // sighting. After it, an ElementNotFoundError from the committed tap
       // (the element left before it could settle) is a failure after
@@ -1554,7 +1571,10 @@ export class FlowEngine {
         // with nothing sent) is the interstitial itself, so the step fails the
         // flow instead of being skipped; so is a fill whose value did not land
         // or was refused (FillValueFailure, wrapped by runStep).
-        if (isTerminal(e)) throw e;
+        // A probed tap's terminal error gets its ✗ here, on the tap, as runStep
+        // gives a nested step's; rethrown bare, the enclosing step would log it
+        // as `✗ optional`.
+        if (isTerminal(e)) throw tap ? this.failed(s, e) : e;
         // Why it was skipped: "(not present)" only when the interaction
         // module says the element was never found (ElementNotFoundError,
         // interact/resolve.ts) — the presence poll's own miss (never the

@@ -363,6 +363,85 @@ flows:
     expect(trace.some((t) => t.action === 'optional' && t.detail?.includes('skipped'))).toBe(true);
   });
 
+  // A platform override's tap (`{android: {tap}}`, the shape SETUP.md recommends) is the same optional tap once
+  // unwrapped for this platform (engine.ts#FlowEngine.platformVariant): probed within optionalTimeoutMs, one slow read
+  // and not the tap budget's three, and skipped naming its selector. An override with no variant for this platform is
+  // still the override's own `skip`, and reads nothing.
+  describe('an optional platform override tap', () => {
+    const slowReads = (fake: FakeAdapter) => {
+      const counter = { reads: 0 };
+      const slowRead = fake.uiTree.bind(fake);
+      fake.uiTree = async () => {
+        counter.reads++;
+        vi.setSystemTime(Date.now() + FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+        return slowRead();
+      };
+      return counter;
+    };
+    const flow = (step: string) => parseConfig(`
+app:
+  android: { package: md.bank.app }
+flows:
+  dismiss:
+    steps:
+      - optional:
+          - ${step}
+`);
+
+    it('absent: skipped after a single slow tree read, its skip line naming the selector', async () => {
+      const fake = new FakeAdapter(buildScreens(), 'dashboard');
+      const counter = slowReads(fake);
+      const trace = await FlowEngine.run(flow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      expect(fake.taps).toEqual([]);
+      expect(counter.reads).toBe(1);
+      expect(trace.filter((t) => t.action === 'optional')).toEqual([{ action: 'optional', detail: 'skipped id:"promo_close" (not present)' }]);
+    });
+
+    it('present: tapped', async () => {
+      const fake = new FakeAdapter(buildScreens(), 'promo', (id, self) => {
+        if (id === 'promo_close') self.current = 'dashboard';
+      });
+      await FlowEngine.run(flow('android: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      expect(fake.taps).toEqual(['promo_close']);
+    });
+
+    it('no variant for this platform: still the override\'s skip, no read, no optional line', async () => {
+      const fake = new FakeAdapter(buildScreens(), 'promo');
+      const counter = slowReads(fake);
+      const trace = await FlowEngine.run(flow('ios: { tap: { id: promo_close } }'), fake, FAST, { flow: 'dismiss' });
+      expect(fake.taps).toEqual([]);
+      expect(counter.reads).toBe(0);
+      expect(trace.slice(1, -1)).toEqual([{ action: 'skip', detail: 'no android variant for platform-specific step' }]);
+    });
+  });
+
+  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On a direct optional tap,
+  // which runOptionalSteps runs without runStep, its ✗ line is the tap's, as a nested step's would be — not the
+  // enclosing `✗ optional`.
+  it.each([
+    ['an optional tap', 'tap: { id: promo_close }'],
+    ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],
+  ])('a wedged read on %s: ONE ✗ line on the tap, no skip line', async (_name, step) => {
+    const fake = new FakeAdapter(buildScreens(), 'promo');
+    fake.uiTree = boundReads(1, async () => {
+      throw new PersistentReadError('wedged until a reboot');
+    });
+    const cfg = parseConfig(`
+app:
+  android: { package: md.bank.app }
+flows:
+  dismiss:
+    steps:
+      - optional:
+          - ${step}
+`);
+    const error = (await FlowEngine.run(cfg, fake, FAST, { flow: 'dismiss' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    expect(error.trace.filter((t) => t.action.startsWith('✗') || t.action === 'optional')).toEqual([
+      { action: '✗ tap id:"promo_close"', detail: 'failed — wedged until a reboot' },
+    ]);
+  });
+
   // A network-gated interstitial can take far longer than optionalTimeoutMs
   // to exist at all. `timeout:` on the tap widens the presence window; without
   // it the same late element is (correctly, per the default budget) skipped.
