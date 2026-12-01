@@ -6,7 +6,7 @@ import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { treeScreen } from '../../src/ui-tree/usable-screen.js';
-import { seenOrderOf, type OrderSeen } from '../../src/ui-tree/seen-order.js';
+import { seenOrderOf, type OrderSeen, type SeenOrder } from '../../src/ui-tree/seen-order.js';
 import { coverNodes, tagged } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { screenOf } from '../../src/ui-tree/geometry.js';
@@ -330,6 +330,34 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const listed = drawOrder(t).exposure(w, IPHONE);
     expect(told).toEqual(listed);
     expect(tagged(listed.covers)).toEqual([{ node: c, order: 'untold', presented: false }]);
+  });
+
+  /**
+   * The peers listed before the target are in play when one of them holds its centre — any of them, the one seen under
+   * it too (reading-order.ts#peersOf): P1, holding T's centre, seen UNDER T is no cover; P2, over T's corner, seen OVER
+   * it stays the cover the eyes saw, not dropped with P1.
+   */
+  it('P1 listed before T holding its centre, seen under it; P2 listed before T over its corner, seen over it: P2 a seenOver cover, P1 none', () => {
+    const t = node({ role: 'button', identifier: 't', rect: { x: 51, y: 448, width: 300, height: 64 } });
+    const p1 = node({ role: 'button', identifier: 'p1', rect: { x: 0, y: 460, width: 250, height: 40 } });
+    const p2 = node({ role: 'button', identifier: 'p2', rect: { x: 300, y: 420, width: 100, height: 40 } });
+    const root = { ...node({ role: 'container', rect: IPHONE, children: [p1, p2, t] }), readingOrder: true as const };
+    // The eyes' answers about T, from the peer's side and from T's, as a fake SeenOrder.
+    const ofPeer = new Map<UiNode, 'over' | 'under'>([
+      [p1, 'under'],
+      [p2, 'over'],
+    ]);
+    const flip = { over: 'under', under: 'over' } as const;
+    const seen: SeenOrder = {
+      between(a, b) {
+        if (b === t && ofPeer.has(a)) return { seen: ofPeer.get(a)!, ...HEX };
+        if (a === t && ofPeer.has(b)) return { seen: flip[ofPeer.get(b)!], ...HEX };
+        return undefined;
+      },
+    };
+    const exposure = drawOrder(root, seen).exposure(t, IPHONE);
+    expect(tagged(exposure.covers)).toEqual([{ node: p2, order: 'seenOver', presented: false }]);
+    expect(drawOrder(root).exposure(t, IPHONE).covers.map((c) => c.node)).toEqual([p1, p2]);
   });
 });
 

@@ -1258,7 +1258,8 @@ launcher's and another app's activity windows listed `isVisible=false`). One she
    (interact/resolve.ts#notFound), every assert's (verify/assert.ts#Verifier.treePoll, verify/pixel-poll.ts), a flow's
    `wait:` (flow/engine.ts#pollUntil) — and by `scroll_until` before a stroke for a
    target its read does not hold, once per window (`CallWindow`: later reads of the same root bounds marked by the same
-   word; a read of other bounds asked again). A flow's detect probe does not ask: it words no miss. A found target
+   word; a read of other bounds asked again; a word that marked nothing of its read — `unknown`, a frame not the
+   root's, either may be transient — asked once more on the next read of that window, that second word kept). A flow's detect probe does not ask: it words no miss. A found target
    costs nothing; a miss one adb call of about 26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto
    a dialog.
 

@@ -1231,7 +1231,8 @@ function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: j
 
 /**
  * What both stops judge first, in their frame (`Scene`'s contract): `box`
- * cut above the keyboard line when one applies and to the drawn frame, its
+ * cut above the keyboard line when one applies (`aboveLine`: a line at or
+ * below its bottom cuts nothing) and to the drawn frame, its
  * covers judged below the status band on the box's own shape. `outside` is
  * the answer when nothing of the node lies in that frame — the line at or
  * above the box's top leaves no frame at all; else `offScreen` naming its
@@ -1246,7 +1247,7 @@ function inStopFrame(judged: Judged, box: Rect, bands: JudgedBoxes | undefined, 
     const facts: StandingFacts = { centre, screen: { ...box, height: 0 }, visible: 0, clipped: [], covers: [], centreExcused: [], shows: 0 };
     return { facts, outside: { facts, kind: 'underKeyboard', line } };
   }
-  const above = line === undefined ? { ...box } : { ...box, height: line.y - box.y };
+  const above = aboveLine(box, line);
   const frame = drawnFrame(judged, above);
   // Its covers below the status band; what shows keeps the node's own part in the band (`bandShows`).
   // docs/adr/0008-scroll-until-exposure-box-below-status-band.md
