@@ -14,8 +14,9 @@ import { CATALOG, FakeSeam, FOCUS_CHOOSER, LAB_SERIAL, labWorld, PREFERRED_WITH_
 // (lab-fakes.ts) and a fake process seam that answers git and live.ts — its `--groups` run and its `--rejudge`, the
 // rejudge's failure reasons written where `--failures` names (lab-fakes.ts#rejudgeWith) — with real files in a temp
 // dir, a fixed clock and pid. The blocks' order and the device calls' order; `--groups` as the selection; the refusals
-// (no serial, a group that is none, a dirty state file) and the lab guard's; the --check before and after the chooser
-// group, a default the run left failing the batch by name; the exit codes 0, 1, 2, 3, 130. What summarize itself
+// (no serial, a group that is none, a dirty state file) and the lab guard's; the build's bound (B_BUILD); the chooser
+// block's own open refused; the --check before and after the chooser group, a default the run left failing the batch by
+// name; the exit codes 0, 1, 2, 3, 130. What summarize itself
 // names (the hedged ceiling, a LOUD that fails nothing, a stale premise) is standing.test.ts's: live-cases.ts stays out
 // of this file's imports, which the lab group's cold mutation run pays for every mutant (ADR 0038's A21 amendment).
 // Every call is checked for the VIOLATIONs lab-fakes.ts records (b11-dry's, made exact; afterEach). No device.
@@ -46,6 +47,9 @@ class RunSeam extends FakeSeam {
   stopFailsOnce = false;
   /** What each group's live.ts run does. */
   live: Record<string, LiveScript> = {};
+  /** How many of the lab guard's reads (`emu avd name`) the emulator answers before it is gone (all, unless given). */
+  guardAnswers = Infinity;
+  private guardReads = 0;
   private readonly asked = new Map<string, string>();
   constructor(world: LabWorld) {
     super(world, HEAD);
@@ -61,6 +65,9 @@ class RunSeam extends FakeSeam {
       if (script.noRecord === true) return { code: script.code ?? 0, out: '', err: '' };
       writeFileSync(at('--record'), '{"results":[]}');
       return { code: script.code ?? 0, out: `${script.logLine === undefined ? '' : `${script.logLine}\n`}${summaryOf(GROUP_CASES[group])}`, err: '' };
+    }
+    if (cmd === 'adb' && args.slice(2).join(' ') === 'emu avd name' && ++this.guardReads > this.guardAnswers) {
+      return { code: 1, out: '', err: 'error: no emulator' };
     }
     if (cmd.endsWith('gradlew') && args.includes('--stop') && this.stopFailsOnce) {
       this.stopFailsOnce = false;
@@ -386,9 +393,44 @@ describe('the refusals and the lab guard: nothing done to a device that is not t
     ]);
   });
 
+  /** Each Gradle build's bound, as lab/android-calls.jsonl records it: the android need asks the build (lab-build.ts#checkDevice). */
+  const buildSecs = () =>
+    readFileSync(join(dirOf('lab'), 'android-calls.jsonl'), 'utf8')
+      .split('\n')
+      .filter((l) => l !== '')
+      .map((l) => JSON.parse(l) as { cmd: string; args: string[]; secs: number })
+      .filter((c) => c.cmd === 'gradlew' && c.args.includes('assembleDebug'))
+      .map((c) => c.secs);
+
+  it('the Android build\'s bound: B_BUILD\'s default, or B_BUILD given — read before the build is asked', async () => {
+    expect(await go(['--groups', 'forms'])).toBe(0);
+    expect(buildSecs()).toEqual([KNOBS.counts.B_BUILD.default]);
+    rmSync(out, { recursive: true, force: true });
+    expect(await go(['--groups', 'forms'], { B_BUILD: '900' })).toBe(0);
+    expect(buildSecs()).toEqual([900]);
+  });
+
   it('a bad knob refuses the run: exit 2', async () => {
     expect(await go([], { B_LIVE: '5' })).toBe(2);
     expect(seam.words).toEqual([]);
+  });
+});
+
+describe('the chooser block\'s own open: the emulator gone after its needs were met', () => {
+  it('the guard refusing the block\'s open: the block INCONCLUSIVE in the open\'s own words, no --check, no chooser run; exit 3', async () => {
+    // The guard's reads up to the block: the android and handlers needs' checks (the lab block), then their rechecks
+    // before the chooser block. The next one is the block's own open.
+    seam.guardAnswers = 4;
+    expect(await go(['--groups', 'chooser'])).toBe(3);
+    const s = summary();
+    expect(s.filter((l) => l.startsWith('chooser verdict:'))).toEqual([
+      `chooser verdict: INCONCLUSIVE — the lab guard refused ${LAB_SERIAL} (nothing was done to it): ${LAB_SERIAL} is no emulator adb can name (adb: error: no emulator), not the lab's averi_lab: refused`,
+    ]);
+    expect(liveGroups()).toEqual([]);
+    expect(seam.words.filter((w) => w.includes('emu avd name'))).toHaveLength(5);
+    // Its needs were met before it: no recheck failed, so the line is the block's own, not the runner's.
+    expect(s.some((l) => l.includes('rechecked before'))).toBe(false);
+    expect(seam.words.some((w) => w.includes('dumpsys package preferred'))).toBe(false);
   });
 });
 
@@ -492,6 +534,8 @@ describe('the --check after and the chooser block\'s state file', () => {
     expect(leftLine({ line: 'chooser check after: FAIL — words; first: x; cleared: done', check })).toBe(`chooser check after: FAIL — ${said}; cleared: done`);
     expect(leftLine({ line: 'chooser check after: FAIL — w; NOT cleared: no; cleared: inner', check })).toBe(`chooser check after: FAIL — ${said}; NOT cleared: no; cleared: inner`);
     expect(leftLine({ line: 'chooser check after: FAIL — another wording', check })).toBe('chooser check after: FAIL — another wording');
+    // A tail found at the line's very start is still a tail: the after check's FAIL in leftLine's words, not the line.
+    expect(leftLine({ line: '; cleared: done', check })).toBe(`chooser check after: FAIL — ${said}; cleared: done`);
   });
 
   it('stateHand: the chooser state file\'s hand line — the serial given, or where to give it; the run\'s pulled APK; the file written clean last', () => {
