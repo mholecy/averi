@@ -130,6 +130,7 @@ A row sharing a file with a row in flight waits: A84 and A97 both touch `engine.
 | 2 | A91 | measure the host-vs-guest `date +%s` gap first | `tests/adapters/android.test.ts`, `tests/mcp/tools.test.ts`, app-health tests | 0 | not scoped | emulator-5554: one check |
 | 3 | A95 | after A84 and A87; tools.ts budget (§5) | pins in `tests/mcp/tool-descriptions.test.ts` (row lists them) | n/a | n/a | no |
 | 3 | A96 | — | widen `tests/docs/references.test.ts` PROSE and `path-hygiene.test.ts` HELD_TREES | n/a | n/a | no |
+| 3 | A59 | owner accepted 2026-12-01: ADR 0020 status lines + one amendment (D32 pins, TL5 corollary); no citation edits | `tests/docs` (references.test.ts resolves the amendment's `file.ts#symbol`), `npm run lint` | n/a | n/a | no |
 | 4 | A97 | — | `tests/flow/engine.test.ts`, `credentials.test.ts`, `load.test.ts`, `config.test.ts`, `condition.test.ts` | 0 | not scoped | no |
 | 4 | A99 | `npm ci` after the lockfile change; Gate A `release:smoke` | `tests/release/pack-files.test.ts`, `tests/util/duration.test.ts` | 0 | lab, pack-files 96 | no |
 | 4 | A100 | — | `tests/adapters/discovery.test.ts`, `android.test.ts` | 0 | android | no |
@@ -159,9 +160,9 @@ A row sharing a file with a row in flight waits: A84 and A97 both touch `engine.
    the amendment in the branch and get the owner's yes before the merge.
 3. **A105** (keypad `type_pin`, ~N+1 dumps instead of 2N): crosses ADR 0030's "no action since" rule. Do not start it
    until the owner decides.
-4. **ADR 0020's "Status: proposed"** is backlog row **A59**, analysed 2026-12-01: accept with a D32 amendment (and the
-   "lab check does not judge with the code under test" corollary). Once the owner says yes, it is an S docs loop as A59
-   spells it out; do not start it before that.
+4. **ADR 0020's "Status: proposed"**: decided. The owner accepted it on 2026-12-01, with the D32 amendment and
+   the "lab check does not judge with the code under test" corollary. It is backlog row **A59**, an S docs loop in
+   wave 3 beside A96, done exactly as A59 spells it out.
 
 ## 6. At the end of the list
 
