@@ -415,9 +415,10 @@ flows:
     });
   });
 
-  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On a direct optional tap,
-  // which runOptionalSteps runs without runStep, its ✗ line is the tap's, as a nested step's would be — not the
-  // enclosing `✗ optional`.
+  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, which
+  // runOptionalSteps probes without runStep, its ✗ line is the tap's, as a nested step's would be — not the enclosing
+  // `✗ optional`. The override row pins that its tap, now probed on the same path, stays `✗ tap` (through runStep it
+  // already was).
   it.each([
     ['an optional tap', 'tap: { id: promo_close }'],
     ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],

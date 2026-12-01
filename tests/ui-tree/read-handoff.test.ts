@@ -168,6 +168,84 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeUndefined();
   });
 
+  // The optional tap's presence probe (flow/engine.ts#FlowEngine.runOptionalSteps) takes through `forVerdict`: the
+  // same read, under the same epoch and age checks, but the slot stays full for the settle of that step's own tap.
+  describe('forVerdict — the take that leaves the read kept', () => {
+    it('hands on the kept read and leaves it: the plain take still gets it, once', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      const tree = await handOff.producing(() => adapter.uiTree());
+      expect(handOff.forVerdict.take()?.tree).toBe(tree);
+      expect(handOff.forVerdict.take()?.tree).toBe(tree);
+      expect(handOff.take()?.tree).toBe(tree);
+      expect(handOff.take()).toBeUndefined();
+      expect(handOff.forVerdict.take()).toBeUndefined();
+    });
+
+    it('a read outside a producer after it drops the read', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      await handOff.producing(() => adapter.uiTree());
+      expect(handOff.forVerdict.take()).toBeDefined();
+      await adapter.uiTree();
+      expect(handOff.forVerdict.take()).toBeUndefined();
+      expect(handOff.take()).toBeUndefined();
+    });
+
+    it('a producer\'s read after it replaces the read', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      const first = await handOff.producing(() => adapter.uiTree());
+      expect(handOff.forVerdict.take()?.tree).toBe(first);
+      const second = await handOff.producing(() => adapter.uiTree());
+      expect(second).not.toBe(first);
+      expect(handOff.take()?.tree).toBe(second);
+    });
+
+    it('a failed read after it drops the read', async () => {
+      const handOff = new ReadHandOff();
+      const f = fake();
+      const adapter = handOff.watch(f);
+      await handOff.producing(() => adapter.uiTree());
+      expect(handOff.forVerdict.take()).toBeDefined();
+      f.uiTree = async () => {
+        throw new Error('null root node');
+      };
+      await expect(handOff.producing(() => adapter.uiTree())).rejects.toThrow('null root node');
+      expect(handOff.take()).toBeUndefined();
+    });
+
+    it('an action after it drops the read', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      await handOff.producing(() => adapter.uiTree());
+      expect(handOff.forVerdict.take()).toBeDefined();
+      await adapter.tap(5, 5);
+      expect(handOff.forVerdict.take()).toBeUndefined();
+      expect(handOff.take()).toBeUndefined();
+    });
+
+    it('the age bound runs from when the read ended, not from the verdict take', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      await handOff.producing(() => adapter.uiTree());
+      vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS);
+      expect(handOff.forVerdict.take()).toBeDefined();
+      vi.setSystemTime(Date.now() + 1);
+      expect(handOff.take()).toBeUndefined();
+    });
+
+    it('refuses a read past its age as the plain take does', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      await handOff.producing(() => adapter.uiTree());
+      vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS + 1);
+      expect(handOff.forVerdict.take()).toBeUndefined();
+    });
+  });
+
   it('a second hand-off over the same adapter keeps nothing of the first one', async () => {
     const f = fake();
     const first = new ReadHandOff();

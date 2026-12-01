@@ -509,11 +509,12 @@ export class FlowEngine {
   private readonly eyes: Eyes;
   /**
    * The run's hand-off of its last read (ui-tree/read-handoff.ts, ADR 0030). PRODUCERS here: the detect probe, a
-   * `wait:` step, an `assert:` step (its Verifier shares this hand-off). TAKERS, each only as the hand-off's rules
-   * allow: the ladder's re-detect after a rung (a positive verdict, and only on a detect that asks no absence), a
-   * flow's tap and fill (the settle's first sample), an `assert:` step's element asserts (a positive verdict).
-   * Nothing else is handed anything — the entry probe, the second look, a `wait:`, a `branch:`, an `optional:` probe
-   * and a scroll read fresh.
+   * `wait:` step, an `assert:` step (its Verifier shares this hand-off), an optional tap's presence probe, a
+   * `branch:`'s arm poll. TAKERS, each only as the hand-off's rules allow: the ladder's re-detect after a rung (a
+   * positive verdict, and only on a detect that asks no absence), a flow's tap and fill (the settle's first sample),
+   * an `assert:` step's element asserts (a positive verdict), an optional tap's presence probe (a sighting only,
+   * through `forVerdict`, which leaves the read for that tap's settle). Nothing else is handed anything — the entry
+   * probe, the second look, a `wait:`, a `branch:` and a scroll read fresh.
    */
   private readonly handOff: ReadHandOff;
   /**
@@ -1471,18 +1472,26 @@ export class FlowEngine {
    * nothing — not even a later arm that is `yes` on the same tree (an arm
    * on the decor's own `content` is) — and the poll goes on; the timeout
    * says when that was the last tree.
+   *
+   * The poll produces (ADR 0030, amendment A84): it is a read-only look, so
+   * the read that chose the arm is the first sample of a tap that opens it.
+   * It never takes: an arm is chosen only when every earlier arm is `no`, and
+   * a `no` on a handed tree is an absence on an old tree. The `do:` steps are
+   * not inside it.
    */
   private async runBranch(arms: StepPayload<'branch'>): Promise<void> {
-    const arm = await this.pollUntil(
-      async (tree) => {
-        for (const a of arms) {
-          const round = pollOnVerdict(await this.evaluate(a.when, tree), a);
-          if (round !== undefined) return round;
-        }
-        return undefined;
-      },
-      this.waitTimeoutMs,
-      `any branch condition (${arms.map((a) => describeCondition(a.when)).join(' | ')})`,
+    const arm = await this.handOff.producing(() =>
+      this.pollUntil(
+        async (tree) => {
+          for (const a of arms) {
+            const round = pollOnVerdict(await this.evaluate(a.when, tree), a);
+            if (round !== undefined) return round;
+          }
+          return undefined;
+        },
+        this.waitTimeoutMs,
+        `any branch condition (${arms.map((a) => describeCondition(a.when)).join(' | ')})`,
+      ),
     );
     this.log('branch', `matched ${describeCondition(arm.when)}`);
     for (const s of arm.do) await this.runStep(s);
@@ -1515,6 +1524,11 @@ export class FlowEngine {
    * resolvePresent sighted that then leaves for the whole committed tap
    * budget WAS there: the failure came after finding, so the skip quotes the
    * tap's own timeout ("found" failures stay other errors).
+   *
+   * The presence check shares reads with its neighbours (ADR 0030, amendment
+   * A84): it may sight the tap's target on the read the step before handed on,
+   * and the read it ends on is the first sample of the committed tap's settle.
+   * A miss on a handed read is never an absence: a fresh read follows it.
    */
   private async runOptional(steps: StepPayload<'optional'>): Promise<void> {
     this.swallowDepth++;
@@ -1545,7 +1559,20 @@ export class FlowEngine {
           // Presence = "something actionable is in the tree": the same policy
           // the committed tap will apply, one-shot per round (resolvePresent),
           // so a ghost zero-area node cannot commit a tap that then cannot land.
-          await resolvePresent(this.adapter, tap.spec, { ...this.acting, timeoutMs: tap.timeoutMs ?? this.optionalTimeoutMs });
+          // A producer and a taker of the hand-off (ADR 0030, amendment A84),
+          // through the verdict take that leaves the read kept: a sighting on
+          // the handed read reads and sends nothing, so that read is still the
+          // last one when tapSpec's settle takes it as its first sample. A
+          // miss on it is discarded and a fresh read follows (pollTree), so a
+          // "(not present)" below rests on a fresh read; that read is kept for
+          // the settle the same way.
+          await this.handOff.producing(() =>
+            resolvePresent(this.adapter, tap.spec, {
+              ...this.acting,
+              timeoutMs: tap.timeoutMs ?? this.optionalTimeoutMs,
+              first: this.handOff.forVerdict,
+            }),
+          );
           sighted = true;
           await this.tapSpec(tap.spec, this.tapTimeoutMs);
         } else {

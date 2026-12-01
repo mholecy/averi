@@ -130,3 +130,112 @@ describe('FlowEngine — the read hand-off', () => {
     expect(fake.launches).toEqual([]);
   });
 });
+
+// The optional tap's presence probe and `branch:`'s arm poll produce (ADR 0030, amendment A84): both are read-only
+// looks. The probe also takes the kept read, as a sighting only and through the verdict take that leaves it kept
+// (ReadHandOff.forVerdict), so the settle of that step's own tap takes the same read as its first sample. A miss on
+// the handed tree is discarded and a fresh read follows, so "(not present)" rests on a fresh read. A branch takes
+// nothing: its arm is chosen only when every earlier arm is `no`, and a `no` on a handed tree is an absence on an
+// old tree. Totals include the `wait:`'s read. A budget of 0 makes the probe's fresh look exactly one read.
+describe('FlowEngine — the optional probe and branch: produce', () => {
+  const flowOf = (...steps: string[]) =>
+    parseConfig(`
+app:
+  android: { package: com.example.app }
+flows:
+  f:
+    steps:
+${steps.map((s) => `      - ${s}`).join('\n')}
+`);
+  const runFlow = (fake: FakeAdapter, ...steps: string[]) =>
+    FlowEngine.run(flowOf(...steps), fake, { ...OPTS, optionalTimeoutMs: 0, session: new EngineSession() }, { flow: 'f' });
+  const optionalLines = (trace: { action: string; detail?: string }[]) => trace.filter((t) => t.action === 'optional');
+  /** `counted()`, whose screen moves on to `home` by itself — no action — right after its first read. */
+  const movesOnAfterFirstRead = () => {
+    const c = counted();
+    const counting = c.fake.uiTree;
+    c.fake.uiTree = async () => {
+      const tree = await counting();
+      if (c.reads() === 1) c.fake.current = 'home';
+      return tree;
+    };
+    return c;
+  };
+
+  it('wait → optional tap, present: the probe and the settle take the wait\'s read — 2 reads (wait 1, settle 1)', async () => {
+    const { fake, reads } = counted();
+    await runFlow(fake, 'wait: { element: { id: go } }', 'optional: [ { tap: { id: go } } ]');
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(2);
+  });
+
+  it('wait → optional platform override tap, present: 2 reads, as a bare one', async () => {
+    const { fake, reads } = counted();
+    await runFlow(fake, 'wait: { element: { id: go } }', 'optional: [ { android: { tap: { id: go } } } ]');
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(2);
+  });
+
+  it('optional tap, present, as the first step: the settle takes the probe\'s read — 2 reads (probe 1, settle 1)', async () => {
+    const { fake, reads } = counted();
+    await runFlow(fake, 'optional: [ { tap: { id: go } } ]');
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(2);
+  });
+
+  it('optional tap, absent, as the first step: 1 read, skipped (not present) naming its selector', async () => {
+    const { fake, reads } = counted();
+    const trace = await runFlow(fake, 'optional: [ { tap: { id: promo } } ]');
+    expect(fake.taps).toEqual([]);
+    expect(reads()).toBe(1);
+    expect(optionalLines(trace)).toEqual([{ action: 'optional', detail: 'skipped id:"promo" (not present)' }]);
+  });
+
+  it('wait → optional tap, absent: the handed miss is discarded and a fresh read decides — 2 reads, never 1', async () => {
+    const { fake, reads } = counted();
+    const trace = await runFlow(fake, 'wait: { element: { id: go } }', 'optional: [ { tap: { id: promo } } ]');
+    expect(fake.taps).toEqual([]);
+    expect(reads()).toBe(2);
+    expect(optionalLines(trace)).toEqual([{ action: 'optional', detail: 'skipped id:"promo" (not present)' }]);
+  });
+
+  it('wait → optional tap missing from the handed tree, present on the fresh read: tapped — 3 reads (wait 1, probe 1, settle 1)', async () => {
+    const { fake, reads } = movesOnAfterFirstRead();
+    await runFlow(fake, 'wait: { element: { id: go } }', 'optional: [ { tap: { id: home } } ]');
+    expect(fake.taps).toEqual(['home']);
+    expect(reads()).toBe(3);
+  });
+
+  it('an optional platform override with no variant for this platform: 0 reads, its `skip`', async () => {
+    const { fake, reads } = counted();
+    const trace = await runFlow(fake, 'optional: [ { ios: { tap: { id: go } } } ]');
+    expect(reads()).toBe(0);
+    expect(trace).toContainEqual({ action: 'skip', detail: 'no android variant for platform-specific step' });
+    expect(optionalLines(trace)).toEqual([]);
+  });
+
+  it('wait → branch → tap: the branch reads fresh and its read is the tap\'s first sample — 3 reads (wait 1, branch 1, settle 1)', async () => {
+    const { fake, reads } = counted();
+    await runFlow(fake, 'wait: { element: { id: go } }', 'branch: [ { when: { element: { id: go } }, do: [ { tap: { id: go } } ] } ]');
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(3);
+  });
+
+  it('branch → tap as the first step: 2 reads (branch 1, settle 1)', async () => {
+    const { fake, reads } = counted();
+    await runFlow(fake, 'branch: [ { when: { element: { id: go } }, do: [ { tap: { id: go } } ] } ]');
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(2);
+  });
+
+  it('a branch never decides on a handed tree: the screen moved on after the wait\'s read, and the branch matches what it reads fresh', async () => {
+    const { fake } = movesOnAfterFirstRead();
+    const trace = await runFlow(
+      fake,
+      'wait: { element: { id: go } }',
+      'branch: [ { when: { element: { id: go } }, do: [ { tap: { id: go } } ] }, { when: { element: { id: home } }, do: [ { tap: { id: home } } ] } ]',
+    );
+    expect(trace).toContainEqual({ action: 'branch', detail: 'matched element id:"home"' });
+    expect(fake.taps).toEqual(['home']);
+  });
+});

@@ -186,9 +186,9 @@ export interface SettleOptions extends ResolveOptions {
   pollMs?: number;
   /**
    * A read handed on from the step before (ui-tree/read-handoff.ts;
-   * docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md). Asked once, by resolveSettled
-   * only, as the FIRST of the two samples the settle compares: the second is always a fresh read. resolvePresent
-   * ignores it.
+   * docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md). Asked once. resolveSettled
+   * takes it as the FIRST of the two samples the settle compares: the second is always a fresh read. resolvePresent
+   * takes it as a sighting only: pollTree discards a miss on it and reads fresh, so a timeout rests on fresh reads.
    */
   first?: FirstSample;
 }
@@ -445,7 +445,9 @@ function keyboardMissNote(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdv
  * presence check only, because a settle needs two reads and one Android dump
  * alone can outlast an optional step's budget.
  * pollTree always completes one read before its deadline is checked, so a
- * budget shorter than one read still gets one honest look.
+ * budget shorter than one read still gets one honest look. A handed-on read
+ * (`opts.first`, ADR 0030) may be the sighting; a miss on it is discarded and
+ * that fresh look still follows, so a never-found error rests on fresh reads.
  */
 export async function resolvePresent(
   adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice'>,
@@ -453,7 +455,11 @@ export async function resolvePresent(
   opts: SettleOptions,
 ): Promise<Resolved> {
   const timeoutMs = opts.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS;
-  const outcome = await pollTree(adapter, (tree) => resolveNow(tree, target, opts), { timeoutMs, pollMs: opts.pollMs ?? DEFAULT_POLL_MS });
+  const outcome = await pollTree(adapter, (tree) => resolveNow(tree, target, opts), {
+    timeoutMs,
+    pollMs: opts.pollMs ?? DEFAULT_POLL_MS,
+    ...(opts.first !== undefined && { first: opts.first }),
+  });
   if (!outcome.timedOut) return outcome.value;
   throw await notFound(adapter, target, timeoutMs, outcome);
 }
