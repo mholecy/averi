@@ -189,14 +189,16 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
   /**
    * Every `${VAR}` in `template` replaced by its value. A `${` the name pattern does not match (`${APP-PASS}`, `${1ST}`,
    * an unclosed `${OPEN`) is refused, naming what was written: left as it stands it would be typed literally, and
-   * logged `***` as a secret. A name is read only as the environment's OWN: `${toString}` must not reach the object
-   * prototype and type a function's source.
+   * logged `***` as a secret. Named up to its `}`; an unclosed one only as `${` and the name-like characters after it,
+   * so the rest of a literal that merely holds `${` never reaches an error. A name is read only as the environment's
+   * OWN: `${toString}` must not reach the object prototype and type a function's source.
    */
   const expand = (template: string, credential?: string): string => {
     for (let at = template.indexOf('${'); at !== -1; at = template.indexOf('${', at + 2)) {
       if (VARIABLE.test(template.slice(at))) continue;
       const close = template.indexOf('}', at);
-      const written = template.slice(at, close === -1 ? undefined : close + 1);
+      const written =
+        close === -1 ? `\${${/^[A-Za-z0-9_]*/.exec(template.slice(at + 2))?.[0] ?? ''}` : template.slice(at, close + 1);
       throw new SetupError(
         `"${written}" is not a variable reference${neededFor(credential)} — a \${VAR} name is letters, digits and _, ` +
           'not starting with a digit; correct it in averi.yaml, and retry',

@@ -211,6 +211,8 @@ credentials:
       ['${APP-PASS}', '${APP-PASS}'],
       ['pre ${1ST} post', '${1ST}'],
       ['${OPEN', '${OPEN'],
+      // unclosed: only `${` and the name-like characters after it, never the rest of a literal that holds it
+      ['pa${ss!w0rd', '${ss'],
       ['${APP_PASS}-${}', '${}'],
     ] as const) {
       const refused = (): unknown => creds.resolve(raw);

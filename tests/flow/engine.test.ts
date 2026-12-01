@@ -1673,6 +1673,8 @@ describe('secrets', () => {
   it.each([
     ['one secret the prefix of another', { A: '1234', B: '123456' }, 'code 123456 refused', 'code *** refused'],
     ['two secrets that overlap', { A: 'abcd', B: 'cdef' }, 'got abcdef back', 'got *** back'],
+    // Matches that only touch are two secrets side by side, starred apart.
+    ['two secrets that only touch', { A: 'ab', B: 'cd' }, 'got abcd back', 'got ****** back'],
     ['a short secret inside a long one', { A: '23', B: '12345' }, 'saw 12345 twice', 'saw *** twice'],
     ['a secret overlapping itself', { A: 'aa', B: 'zz' }, 'aaa|zz zz', '***|*** ***'],
   ])('a message that holds secrets is redacted whole (%s)', async (_, env, typedError, redacted) => {

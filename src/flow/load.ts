@@ -210,7 +210,8 @@ async function readEnvFile(envPath: string): Promise<string> {
     return await readFile(envPath, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    throw new Error(`Cannot read ${envPath}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    // The code, not the message: an EACCES message names the path again.
+    throw new Error(`Cannot read ${envPath}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`, { cause: err });
   }
 }
 
