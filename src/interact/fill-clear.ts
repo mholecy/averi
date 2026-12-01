@@ -62,7 +62,7 @@ export type ClearStep =
  *   ignores deletes: what is left is unknown), or deleted into the
  *   placeholder from a reading that started with it. FillResult.cleared.
  * - `deletes`: every delete sent, all rounds — what a clear nothing saw end
- *   empty is said in. FillResult.clearDeletes.
+ *   empty is said in when the fill is not verified. FillResult.clearDeletes.
  * - `end`, how it stopped:
  *   - `empty`: the last reading holds nothing. `placeholder` is set when
  *     that reading was EXACTLY the named placeholder — `shown`: before any

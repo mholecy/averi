@@ -165,14 +165,14 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   });
 
   // A104: 5 of 7 deletes landed, the field was lost, the typing followed — nobody saw the clear end empty.
-  it('a clear nobody saw end empty is said in the deletes it sent on both media, typed after it or verified', () => {
+  it('a clear nobody saw end empty is said in the deletes it sent on both media when the fill is not verified, and not at all when it is', () => {
     expect(both('role:textfield value:"XX12345"', fact({ typed: 4, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 7 }), 'DE89')).toEqual({
       reply: 'Typed 4 characters into role:textfield value:"XX12345" (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
       flow: [['⚠ fill', 'role:textfield value:"XX12345" = DE89 (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)']],
     });
     expect(both('id:last_name', fact({ typed: 5, readBack: landed, cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 10 }), 'Probe')).toEqual({
-      reply: 'Filled id:last_name (5 characters, 10 deletes sent)',
-      flow: [['fill', 'id:last_name = Probe (10 deletes sent)']],
+      reply: 'Filled id:last_name (5 characters)',
+      flow: [['fill', 'id:last_name = Probe']],
     });
   });
 

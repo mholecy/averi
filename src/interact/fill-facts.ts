@@ -110,8 +110,9 @@ export interface FillResult {
   clearUnchanged?: { shows: number };
   /**
    * With `clear` on an input only: every delete the clear sent, all rounds
-   * (0 when none) — what a clear that nothing saw end empty is said in, the
-   * unchanged round included, which deleted nothing anyone saw
+   * (0 when none) — what a clear that nothing saw end empty is said in when
+   * the fill is not verified (fill-verdict.ts#judgeFill), the unchanged
+   * round included, which deleted nothing anyone saw
    * (fill-clear.ts#ClearFacts `deletes`).
    */
   clearDeletes?: number;

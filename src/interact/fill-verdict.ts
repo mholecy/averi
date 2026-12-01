@@ -32,13 +32,15 @@
  * - `sent` is present ⇔ there is something true to say: characters the
  *   clear was seen to delete (`cleared` > 0, only of a clear a read saw end
  *   empty), or deletes that went out (`clearDeletes`, all rounds, else
- *   `cleared`). It counts `characters` ⇔ there are some and the fill typed
- *   or was verified; `deletes` otherwise — always when `did === 'cleared'`
- *   (nothing typed after it and nothing seen empty, so "cleared … first"
- *   would claim both a result and a sequel that never came), and of a fill
- *   whose clear nobody saw end empty (lost, unchanged, deleted into a
- *   placeholder it started with: "cleared 7 characters first" was said when
- *   5 deletes landed).
+ *   `cleared`) of a fill that is NOT verified. It counts `characters` ⇔
+ *   there are some and the fill typed or was verified; `deletes` otherwise
+ *   — always when `did === 'cleared'` (nothing typed after it and nothing
+ *   seen empty, so "cleared … first" would claim both a result and a sequel
+ *   that never came), and of an unverified fill whose clear nobody saw end
+ *   empty (lost, unchanged, deleted into a placeholder it started with:
+ *   "cleared 7 characters first" was said when 5 deletes landed). A
+ *   verified fill whose clear nobody saw end empty has no `sent`: the
+ *   read-back proved the field, and the success line stays quiet.
  * - `reasons` order is render order: the read-back's reason (`no-value`,
  *   `not-taken`, `lost`, `placeholder`) first, then the clear's
  *   (`clear-unmeasured`, `clear-unchanged`, `clear-no-length` — at most
@@ -170,8 +172,9 @@ export function judgeFill(r: FillResult): FillVerdict {
   const { readBack, role, cleared, typed } = r;
   // Characters: what the clear was SEEN to delete (`cleared`, only of a clear
   // a read saw end empty), said of a fill that typed or was verified.
-  // Deletes: what went out, all rounds — said wherever the characters are
-  // not: a clear nobody saw end empty, and an unverified clear alone.
+  // Deletes: what went out, all rounds — said only of an unverified fill
+  // whose characters are not (a clear nobody saw end empty), where they help
+  // tell what happened; a verified fill says nothing of such a clear.
   const characters = typeof cleared === 'number' ? cleared : 0;
   const deletes = r.clearDeletes ?? characters;
   const reasons: Reason[] = [];
@@ -188,7 +191,7 @@ export function judgeFill(r: FillResult): FillVerdict {
   const sent: Sent | undefined =
     characters > 0 && (typed > 0 || verified)
       ? { what: 'characters', n: characters }
-      : deletes > 0
+      : deletes > 0 && !verified
         ? { what: 'deletes', n: deletes }
         : undefined;
   const caveats: Caveat[] = [];

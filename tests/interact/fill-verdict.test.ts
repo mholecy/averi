@@ -138,7 +138,7 @@ describe('judgeFill — what the facts mean', () => {
 
   // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md: the
   // clear stopped on deletes that changed nothing — a hint, or a deaf field.
-  it('clear-unchanged: a reason only when the read-back did not land; the clear is said in deletes, a clear alone `cleared`', () => {
+  it('clear-unchanged: a reason only when the read-back did not land; an unverified clear is said in deletes, a clear alone `cleared`', () => {
     const stuck = { clearUnchanged: { shows: 9 }, clearDeletes: 9 };
     // The first round was the unchanged one: nothing seen deleted (cleared 0), 9 deletes sent.
     expect(judgeFill(fact({ typed: 0, readBack: nothingTyped, cleared: 0, ...stuck }))).toEqual({
@@ -149,8 +149,8 @@ describe('judgeFill — what the facts mean', () => {
       caveats: [],
     });
     // With a value whose exact read-back landed, the field shows the value: verified — and nothing saw the clear end
-    // empty, so no characters are claimed, only the deletes it sent.
-    expect(judgeFill(fact({ typed: 5, readBack: landed, cleared: 0, ...stuck }))).toEqual({ did: 'filled', typed: 5, sent: { what: 'deletes', n: 9 }, reasons: [], caveats: [] });
+    // empty, so no characters are claimed, and a verified fill says no deletes either.
+    expect(judgeFill(fact({ typed: 5, readBack: landed, cleared: 0, ...stuck }))).toEqual({ did: 'filled', typed: 5, reasons: [], caveats: [] });
     // A clear alone over several rounds counts every delete sent, not the first round's.
     expect(judgeFill(fact({ typed: 0, readBack: nothingTyped, cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 14 })).sent).toEqual({ what: 'deletes', n: 14 });
     // An unchanged clear on a no-value read-back is not "gave no length": it gave one, and deleted it.
@@ -164,7 +164,7 @@ describe('judgeFill — what the facts mean', () => {
 
   // A104: a clear nothing saw end empty (lost, unchanged after more rounds, into a placeholder it started with) claims
   // no characters (`cleared` 0); what it did is its deletes, all rounds (`clearDeletes`), whatever follows it.
-  it('a clear nothing saw end empty is said in deletes — typed after, or verified by the read-back — never as characters cleared', () => {
+  it('a clear nothing saw end empty is never said as characters cleared: in deletes when the fill is not verified, not at all when the read-back verified it', () => {
     const lost = { kind: 'lost', why: 'unmatched' } as const;
     // 5 of 7 deletes landed and the field was lost: "cleared 7 characters first" would claim what nobody saw.
     expect(judgeFill(fact({ typed: 4, readBack: lost, cleared: 0, clearDeletes: 9 }))).toEqual({
@@ -174,11 +174,10 @@ describe('judgeFill — what the facts mean', () => {
       reasons: [{ code: 'lost', why: 'unmatched' }],
       caveats: [],
     });
-    // The exact read-back landed: verified, and the clear still said as what it sent.
+    // The exact read-back landed: verified, and the success path stays quiet — no characters claimed, no deletes aside.
     expect(judgeFill(fact({ typed: 5, readBack: landed, cleared: 0, clearDeletes: 10, clearUnchanged: { shows: 9 } }))).toEqual({
       did: 'filled',
       typed: 5,
-      sent: { what: 'deletes', n: 10 },
       reasons: [],
       caveats: [],
     });
@@ -191,7 +190,7 @@ describe('judgeFill — what the facts mean', () => {
 
   // What `sent` says, case by case — expected values, not the formula
   // (a loop that restated judgeFill's own rule would prove nothing).
-  it('sent: characters seen deleted of a fill that typed or was verified; every delete sent of a clear nobody saw end empty, or of an unverified clear alone; nothing else', () => {
+  it('sent: characters seen deleted of a fill that typed or was verified; every delete sent of an unverified fill whose clear nobody saw end empty; nothing else', () => {
     const lost = { kind: 'lost', why: 'unmatched' } as const;
     const stuck = { shows: 9 };
     const rows: [Partial<FillResult> & Pick<FillResult, 'readBack' | 'typed'>, FillVerdict['sent']][] = [
@@ -200,11 +199,11 @@ describe('judgeFill — what the facts mean', () => {
       [{ typed: 4, readBack: landed, cleared: 0, clearDeletes: 0 }, undefined],
       [{ typed: 4, readBack: landed, cleared: 3 }, { what: 'characters', n: 3 }],
       [{ typed: 4, readBack: landed, cleared: 3, clearDeletes: 5 }, { what: 'characters', n: 3 }],
-      [{ typed: 4, readBack: landed, cleared: 0, clearUnchanged: stuck, clearDeletes: 12 }, { what: 'deletes', n: 12 }],
+      [{ typed: 4, readBack: landed, cleared: 0, clearUnchanged: stuck, clearDeletes: 12 }, undefined],
       [{ typed: 4, readBack: lost, cleared: 3, clearDeletes: 3 }, { what: 'characters', n: 3 }],
       [{ typed: 4, readBack: lost, cleared: 0, clearUnchanged: stuck, clearDeletes: 12 }, { what: 'deletes', n: 12 }],
       [{ typed: 4, readBack: lost, cleared: 0, clearDeletes: 9 }, { what: 'deletes', n: 9 }],
-      [{ typed: 4, readBack: landed, cleared: 0, clearPlaceholder: 'prefix', clearDeletes: 10 }, { what: 'deletes', n: 10 }],
+      [{ typed: 4, readBack: landed, cleared: 0, clearPlaceholder: 'prefix', clearDeletes: 10 }, undefined],
       [{ typed: 0, readBack: nothingTyped, cleared: 3 }, { what: 'characters', n: 3 }],
       [{ typed: 0, readBack: lost, cleared: 3 }, { what: 'deletes', n: 3 }],
       [{ typed: 0, readBack: lost, cleared: 0, clearDeletes: 7 }, { what: 'deletes', n: 7 }],
@@ -227,8 +226,8 @@ describe('judgeFill — what the facts mean', () => {
       [{ typed: 0, readBack: nothingTyped, cleared: 0, clearDeletes: 10, clearPlaceholder: 'prefix' }, { did: 'cleared', sent: { what: 'deletes', n: 10 }, reasons: [{ code: 'placeholder' }] }],
       // Deleted INTO the placeholder from `Zed`: seen empty.
       [{ typed: 0, readBack: nothingTyped, cleared: 3, clearPlaceholder: 'other' }, { did: 'filled', sent: { what: 'characters', n: 3 }, reasons: [] }],
-      // With a value the exact read-back decides, whatever the clear ended on — said in the deletes nobody saw land.
-      [{ typed: 4, readBack: landed, cleared: 0, clearDeletes: 10, clearPlaceholder: 'prefix' }, { did: 'filled', sent: { what: 'deletes', n: 10 }, reasons: [] }],
+      // With a value the exact read-back decides, whatever the clear ended on — verified, and quiet about a clear nobody saw end empty.
+      [{ typed: 4, readBack: landed, cleared: 0, clearDeletes: 10, clearPlaceholder: 'prefix' }, { did: 'filled', sent: undefined, reasons: [] }],
       [{ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearPlaceholder: 'shown' }, { did: 'focused', sent: undefined, reasons: [{ code: 'lost', why: 'unmatched' }] }],
     ];
     for (const [f, v] of rows) expect([f, judgeFill(fact(f))]).toMatchObject([f, v]);
@@ -250,8 +249,10 @@ describe('judgeFill — what the facts mean', () => {
             // Characters only of a clear seen to end empty (`cleared` > 0) that a typing followed or a read-back verified.
             if (v.sent?.what === 'characters') expect([typeof cleared === 'number' && cleared > 0, typed > 0 || v.did === 'filled']).toEqual([true, true]);
             if (v.did === 'cleared') expect(v.sent?.what).toBe('deletes');
-            // Nobody saw it end empty (`cleared` 0) and deletes went out: said in deletes, whatever followed.
-            if (cleared === 0 && (clearDeletes ?? 0) > 0) expect(v.sent).toEqual({ what: 'deletes', n: clearDeletes });
+            // Nobody saw it end empty (`cleared` 0) and deletes went out: said in deletes when not verified, not at all when verified.
+            if (cleared === 0 && (clearDeletes ?? 0) > 0) expect(v.sent).toEqual(v.did === 'filled' ? undefined : { what: 'deletes', n: clearDeletes });
+            // Deletes are said only of an unverified fill.
+            if (v.sent?.what === 'deletes') expect(v.did).not.toBe('filled');
             if (readBack.kind === 'landed') expect(v.reasons).toEqual([]);
             expect(v.reasons.filter((r) => r.code.startsWith('clear-')).length).toBeLessThanOrEqual(1);
             if (clearUnchanged !== undefined && readBack.kind !== 'landed') expect(v.reasons.at(-1)).toEqual({ code: 'clear-unchanged', shows: 9 });

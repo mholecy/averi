@@ -76,8 +76,9 @@ export interface FillStepText {
  * - `filled`: `Filled <selector> (N characters[, <sent>])`
  * - `typed`: `Typed N characters into <selector>[ (<sent>)] — NOT verified:
  *   <reasons>` — a different verb, so "Filled" never stands for a fill
- *   nobody saw; `<sent>` is `cleared M characters first`, or `M deletes
- *   sent` of a clear nobody saw end empty (judgeFill's `sent`);
+ *   nobody saw; `<sent>` is `cleared M characters first`, or — on `typed`
+ *   only — `M deletes sent` of a clear nobody saw end empty (judgeFill's
+ *   `sent`);
  * - `cleared` (a clear alone, deletes sent, not seen to land):
  *   `Cleared <selector> (N deletes sent) — NOT verified: …`;
  * - `focused` (nothing typed, nothing deleted, not verified):

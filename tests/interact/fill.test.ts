@@ -1462,9 +1462,9 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       expect(fake.typed).toEqual(['Probe']);
       expect(real()).toBe('Probe');
       // Landed: the field shows the value. Nothing saw the clear end empty (the hint, or a field ignoring deletes), so
-      // it is said in the deletes it sent, never as "cleared 1 character first" (A104).
+      // no "cleared 1 character first" (A104); a verified fill says no deletes either.
       expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 10, readBack: { kind: 'landed' } });
-      expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters, 10 deletes sent)');
+      expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters)');
     });
 
     it('a clear ALONE on the EMPTY field: no throw — a clear that sent its deletes, NOT verified, naming hint and deaf field alike', async () => {
@@ -1966,13 +1966,13 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     expect(result.clearUnchanged).toBeUndefined();
   });
 
-  it('J: clear + value on an EMPTY hinted field (the headline device case): nothing claimed deleted — the deletes that went into the empty field said as deletes', async () => {
+  it('J: clear + value on an EMPTY hinted field (the headline device case): nothing claimed deleted — the deletes went into an empty field', async () => {
     const { fake } = hintedField('');
     const result = await fillField(fake, { id: 'last_name' }, 'Probe', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([9]); // one round, then the re-read — no second round into the empty field
     expect(fake.typed).toEqual(['Probe']);
     expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 9, readBack: { kind: 'landed' } });
-    expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters, 9 deletes sent)'); // no character claimed, the deletes said
+    expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters)'); // no character claimed, and verified: no deletes said
   });
 
   it('E: a short first round, then the hint (not a shortening of what was left): one more round, and the unchanged rule decides', async () => {
@@ -2312,9 +2312,8 @@ describe('fillField — a field that drops the tail of the typing gets the tail 
     expect(cleared.deletes).toEqual([placeholder.length]);
     expect(cleared.typed).toEqual([value]);
     expect(cleared.focused?.value).toBe(value);
-    // `clear-unchanged` is a reason only of a read-back that did not land (fill-verdict.ts): a Filled, the clear said in
-    // the deletes it sent (nothing saw it end empty)
-    expect(fillReply(result, 'id:amount_input')).toBe(`Filled id:amount_input (${value.length} characters, ${placeholder.length === 1 ? '1 delete' : `${placeholder.length} deletes`} sent)`);
+    // `clear-unchanged` is a reason only of a read-back that did not land (fill-verdict.ts): a plain Filled
+    expect(fillReply(result, 'id:amount_input')).toBe(`Filled id:amount_input (${value.length} characters)`);
   });
 
   /** Two auto-advancing one-digit code boxes and a note under them: a box that has its digit moves the focus on. */
