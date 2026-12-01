@@ -5,7 +5,7 @@ import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
 
 /**
- * Selector syntax (ARCHITECTURE.md §3): space-separated conditions, all must match.
+ * Selector syntax (ARCHITECTURE.md §3): whitespace-separated conditions, all must match.
  *   id:login_pin_field
  *   text:"Continue"
  *   role:button label~"Pay.*"

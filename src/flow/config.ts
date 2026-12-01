@@ -115,7 +115,7 @@ export interface ScrollUntilSpec {
   /**
    * Require the element ENTIRELY inside the viewport and uncovered. Default
    * false: its centre on screen, below the status bar and clear of anything
-   * drawn over it suffices (ui-tree/standing.ts owns both bars). Set this
+   * drawn over it suffices (ui-tree/standing.ts#Scene.standing owns both rules). Set this
    * whenever the next step measures the element (a rect assert, a
    * screenshot): a clipped rect measures the clipped box.
    */

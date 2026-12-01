@@ -462,7 +462,7 @@ error and trace line says the same, host paths stripped; the error's fields keep
 children}` plus the optional source marks `adapters/types.ts#UiNode` documents (`error`, `ofKeyboard`, `hidden`,
 `secure`, `presentation`, `readingOrder`, …) and the root's dialect marks (read through `ui-tree/dialect.ts`).
 
-**Selectors** resolve against it on either OS (`ui-tree/selectors.ts`): space-separated conditions, all must match —
+**Selectors** resolve against it on either OS (`ui-tree/selectors.ts`): whitespace-separated conditions, all must match —
 `id:login_pin_field`, `text:"Continue"`, `role:button label~"Pay.*"`. Fields `id`, `text`, `role`, `label`, `value`;
 `:` exact, `~` an unanchored regex; `text` matches label or value.
 

@@ -10,6 +10,8 @@ import { boundText } from '../../src/interact/scroll-text.js';
 import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { IdbNoFrontmostError } from '../../src/adapters/ios-tree-source.js';
 import { parseConfig } from '../../src/flow/config.js';
+import { idbFallbackNote } from '../../src/adapters/auto-tree-source.js';
+import { UNMEASURED_CARRY, UNMEASURED_MIN_DRAG } from '../../src/interact/stroke-plan.js';
 import type { LaunchIntent } from '../../src/adapters/types.js';
 import { node } from '../helpers/fake.js';
 
@@ -768,8 +770,17 @@ describe('the shipped skill says what averi does now', () => {
     '`treeSource: wda` here means the tree is WebDriverAgent\'s — `app.ios.treeSource: wda`, or the default `auto` once WebDriverAgent came up — and `treeSource: idb` means idb\'s: pinned, or `auto` read through idb';
 
   it('tools.md and troubleshooting.md say once what `treeSource: wda` and `treeSource: idb` stand for (auto included)', () => {
-    expect(TOOLS_MD).toContain(CONVENTION);
-    expect(TROUBLESHOOTING).toContain(CONVENTION);
+    // The fallback's line as adapters/auto-tree-source.ts#idbFallbackNote opens it.
+    const fallback = `(its replies end with a \`⚠ ${idbFallbackNote('…').split(':')[0]}\` line)`;
+    expect(TOOLS_MD).toContain(`${CONVENTION} ${fallback}`);
+    expect(TROUBLESHOOTING).toContain(`${CONVENTION} ${fallback}`);
+  });
+
+  it('tools.md: before a swipe over a scroll view was measured, its carry is interact/stroke-plan.ts#UNMEASURED_CARRY, its floor UNMEASURED_MIN_DRAG', () => {
+    expect(full('scroll_until')).toContain(
+      `before one was, at the most any measured fling carried (${UNMEASURED_CARRY} times the finger's travel), never cutting such a first drag under ${UNMEASURED_MIN_DRAG} pt`,
+    );
+    expect(full('scroll_until')).not.toContain('and a swipe was seen to carry it');
   });
 
   it('averi-yaml.md: the keyboard dismissals and the wider typing apply under auto once WebDriverAgent is up, not only under a written wda', () => {
@@ -854,5 +865,7 @@ describe('the shipped skill says what averi does now', () => {
   it('troubleshooting.md: WebDriverAgent\'s warm reads are no slower than idb\'s, and a value idb cannot type goes through it (ADR 0046, ADR 0037)', () => {
     expect(TROUBLESHOOTING).not.toContain('~2× slower');
     expect(TROUBLESHOOTING).not.toContain('taps, typing and install stay on idb/simctl');
+    expect(TROUBLESHOOTING).toContain('with its build cached the first launch starts WebDriverAgent');
+    expect(TROUBLESHOOTING).not.toContain('only intersects the viewport');
   });
 });
