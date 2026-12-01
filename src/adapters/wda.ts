@@ -232,6 +232,14 @@ export class WdaServer {
   private childError: Error | undefined;
   private exitHook: (() => void) | undefined;
   /**
+   * Set when a start of ours spawned xcodebuild onto `port`, cleared when the port is drained (drainPort) or when a
+   * server that is not WebDriverAgent answers on it (probeStatus): whether drainPort may kill what listens there. Not
+   * `child`, which a failed start clears while its runner may still hold the port.
+   */
+  private spawnedOnPort = false;
+  /** drainPort's drain in flight, shared: a start waits for it (doEnsureRunning), a second drain joins it. */
+  private draining: Promise<void> | undefined;
+  /**
    * Bumped by stop(). An in-flight doEnsureRunning captures the value at
    * start and aborts at the next checkpoint when it changed — otherwise a
    * stop() during the minutes-long first build would be followed by a spawn
@@ -262,14 +270,17 @@ export class WdaServer {
   }
 
   /**
-   * Idempotent, single-flight: concurrent callers share one attempt. Cleared
-   * on settle — failure makes retry possible, success makes the next call
-   * re-verify /status cheaply (self-healing if the server died meanwhile).
+   * Idempotent, single-flight: concurrent callers share one attempt, cleared on settle so a failure may be retried.
+   * While a start of ours is up (upGeneration) it returns at once and asks nothing: WDA serves every route on its main
+   * queue (FBWebServer.m), so a /status sent behind a request averi gave up on can miss on a healthy server, and a miss
+   * here would start a second xcodebuild. Whether that server died is judged by source() alone (sourceAttempt: two
+   * probes, one restart).
    */
   ensureRunning(): Promise<void> {
     if (this.shutDown) {
       return Promise.reject(new Error(`WdaServer for ${this.udid} has been shut down — the process is exiting`));
     }
+    if (this.upGeneration() !== undefined) return Promise.resolve();
     if (!this.inflight) {
       const p = this.doEnsureRunning();
       const clear = () => {
@@ -307,8 +318,9 @@ export class WdaServer {
    * launch's foreground wait asks before activeAppInfo, so a launch never
    * starts WDA; the number lets it remember a failed ask
    * for one child's life. A runner that died inside the simulator while
-   * xcodebuild lives on still reads as up; activeAppInfo then fails in WDA's
-   * words.
+   * xcodebuild lives on still reads as up, and ensureRunning returns at once on
+   * it: activeAppInfo and keys() then fail in WDA's words, and source() restarts
+   * it once.
    */
   upGeneration(): number | undefined {
     return this.child !== undefined && this.child === this.readyChild && !this.childExited ? this.readyStarts : undefined;
@@ -444,14 +456,21 @@ export class WdaServer {
     return this.fetchFn(`${this.baseUrl()}${route}`, { signal: AbortSignal.timeout(timeoutMs) });
   }
 
-  /** A completed request's JSON body; a non-2xx fails naming the route, the port, the udid and the log. */
-  private body(route: string, res: Awaited<ReturnType<FetchFn>>): Promise<unknown> {
+  /**
+   * A completed request's JSON body; a non-2xx, or a body that cannot be read (cut short, timed out, not JSON), fails
+   * naming the route, the port, the udid and the log. Never a restart: the server answered.
+   */
+  private async body(route: string, res: Awaited<ReturnType<FetchFn>>): Promise<unknown> {
     if (!res.ok) {
       throw new Error(
         `WDA ${route} failed: HTTP ${res.status} ${this.where()}`,
       );
     }
-    return res.json();
+    try {
+      return await res.json();
+    } catch (err) {
+      throw new Error(`WDA ${route} answered but its body could not be read (${errorMessage(err)}) ${this.where()}`, { cause: err });
+    }
   }
 
   private async sourceAttempt(restarted: boolean): Promise<unknown> {
@@ -474,7 +493,11 @@ export class WdaServer {
       // so killing it costs nobody else a server.
       // Two probes: STATUS_PROBE_TIMEOUT_MS is 1 s, and the loaded host this
       // path exists for can make a healthy WDA miss one — a single miss must
-      // not turn a slow server into a killed one.
+      // not turn a slow server into a killed one. Their limit: WDA serves every
+      // route on its main queue (FBWebServer.m), and the /source given up on is
+      // still being walked there, so both probes wait behind it. A walk that
+      // ends within their 2 s reads as alive; one that runs on past them reads
+      // as dead and is restarted.
       const alive = (await this.probeStatus().catch(() => false)) || (await this.probeStatus().catch(() => false));
       if (alive) {
         throw new Error(
@@ -490,6 +513,10 @@ export class WdaServer {
           `averi: WDA on port ${this.port} (udid ${this.udid}) stopped answering (${reason}) — restarting it once`,
         );
         this.stop();
+        // stop() only signals xcodebuild; the runner in the simulator goes with its teardown, or not
+        // (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). Respawning onto a port it still holds would
+        // meet it at /status.
+        await this.drainPort();
         return this.sourceAttempt(true);
       }
       throw new Error(
@@ -502,30 +529,41 @@ export class WdaServer {
   }
 
   /**
-   * The process-shutdown form of stop(): stop, then WAIT until the port is
-   * genuinely free, and if xcodebuild's own teardown did not take the runner
-   * with it within the budget, SIGKILL whatever still LISTENS on our port.
-   * Needed because the group kill in killChild reaches only xcodebuild: the
-   * WebDriverAgentRunner is a child of launchd_sim inside the simulator, in its
-   * own process group (measured 2026-09-18), so "signal sent" and "port free"
-   * are two different facts and the next session cares only about the second.
-   *
-   * "Free" means the connection is REFUSED. A probe that times out or resets
-   * is a listener that is wedged, not gone — the state a shutdown mid-/source
-   * most often meets — so it keeps waiting and then escalates; read as quiet,
-   * the wait would return in 1 ms and leave the runner up.
-   *
-   * Killing by port is safe only because of `hadChild`: this runs solely when
-   * WE spawned onto the port, and doEnsureRunning refused to spawn if anything
-   * foreign already held it — so the listener is ours or its remains. The
-   * per-UDID port is NOT the reason: wdaPortFor allocates per PROCESS, so the
-   * same port can mean another simulator in another process.
+   * The process-shutdown form of stop(): stop, then drain the port (drainPort) when a start of ours spawned onto it —
+   * a start that failed included, whose `child` is already gone. Terminal: no ensureRunning may follow.
    */
   async shutdown(): Promise<void> {
     this.shutDown = true;
-    const hadChild = this.child !== undefined; // read BEFORE stop(), which clears this.child
     this.stop();
-    if (!hadChild) return;
+    await this.drainPort();
+  }
+
+  /**
+   * After stop(): WAIT until the port is genuinely free, and if xcodebuild's own teardown did not take the runner with
+   * it within the budget, SIGKILL whatever still LISTENS on our port. Needed because the group kill in killChild
+   * reaches only xcodebuild: the WebDriverAgentRunner is a child of launchd_sim inside the simulator, in its own
+   * process group (measured 2026-09-18), so "signal sent" and "port free" are two different facts, and the next start
+   * cares only about the second. shutdown() and source()'s one restart drain; one drain at a time (`draining`).
+   *
+   * "Free" means the connection is REFUSED. A probe that times out or resets is a listener that is wedged, not gone —
+   * the state a shutdown mid-/source most often meets — so it keeps waiting and then escalates; read as quiet, the
+   * wait would return in 1 ms and leave the runner up.
+   *
+   * Killing by port is safe only because of `spawnedOnPort`: this drains solely a port WE spawned onto,
+   * doEnsureRunning refused to spawn if anything already answered there, and a server that is not WebDriverAgent
+   * answering since clears it — so the listener is ours or its remains. The per-UDID port is NOT the reason:
+   * wdaPortFor allocates per PROCESS, so the same port can mean another simulator in another process.
+   */
+  private drainPort(): Promise<void> {
+    this.draining ??= this.doDrainPort().finally(() => {
+      this.draining = undefined;
+    });
+    return this.draining;
+  }
+
+  private async doDrainPort(): Promise<void> {
+    if (!this.spawnedOnPort) return;
+    this.spawnedOnPort = false; // cleared first: a start after this drain sets it for its own spawn
     const deadline = Date.now() + SHUTDOWN_GONE_MS;
     while (Date.now() < deadline) {
       if ((await this.portState()) === 'refused') return;
@@ -543,7 +581,7 @@ export class WdaServer {
    * rather wait 600 ms and kill than leave a runner up. `answering` is not
    * checked for the WDA bundle id: a foreign process binding OUR port inside
    * the ≤ 600 ms window after our own runner died would be killed — accepted,
-   * since we only ever get here on a port we spawned onto. The message
+   * since we only ever get here on a port we spawned onto (drainPort). The message
    * fallback covers fetch implementations and fakes that do not wrap the
    * socket error in `cause`.
    */
@@ -623,6 +661,7 @@ export class WdaServer {
   }
 
   private async doEnsureRunning(): Promise<void> {
+    await this.draining; // the one restart's drain: its runner may still hold the port
     const epoch = this.stopEpoch;
     const assertNotStopped = (): void => {
       if (this.stopEpoch !== epoch) {
@@ -630,12 +669,11 @@ export class WdaServer {
       }
     };
     if (await this.probeStatus()) {
-      // Genuine WDA answering — but is it OURS? /status carries no UDID, so
-      // the bundle-id check above can never be an IDENTITY check: every real
-      // WDA passes it, including one serving a different simulator. Only a
-      // child spawned by THIS instance is known to target this.udid; anything
-      // else is adopted-at-your-peril, so fail loudly instead.
-      if (this.child !== undefined && !this.childExited) return;
+      // Genuine WDA answering, and not OURS: a start of ours that is up never
+      // gets here (ensureRunning returns at once). /status carries no UDID, so
+      // the bundle-id check in probeStatus can never be an IDENTITY check: every
+      // real WDA passes it, including one serving a different simulator.
+      // Adopting it could deliver another device's tree, so fail loudly instead.
       throw new Error(
         `A WebDriverAgent answers /status on port ${this.port}, but this session did not start it ` +
           `(udid ${this.udid}). /status carries no UDID, so it cannot be verified as serving THIS ` +
@@ -702,6 +740,7 @@ export class WdaServer {
     const bundle = (body as { value?: { build?: { productBundleIdentifier?: unknown } } } | undefined)
       ?.value?.build?.productBundleIdentifier;
     if (res.ok && bundle === WDA_BUNDLE_ID) return true;
+    this.spawnedOnPort = false; // the port is a stranger's now: drainPort must not kill what listens there
     throw new Error(
       `Port ${this.port} answers /status but is not WebDriverAgent ` +
         `(${res.ok ? `productBundleIdentifier=${JSON.stringify(bundle ?? null)}` : `HTTP ${res.status}`}). ` +
@@ -780,7 +819,9 @@ export class WdaServer {
     }
   }
 
+  /** Kills any child of ours first: one xcodebuild per server, never one left running beside a new one. */
   private startChild(xctestrun: string, developerEnv: Record<string, string> | undefined): WdaChild {
+    this.killChild();
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ...developerEnv,
@@ -805,6 +846,7 @@ export class WdaServer {
       closeSync(fd); // the child holds its own dup
     }
     this.child = child;
+    this.spawnedOnPort = true;
     this.childExited = false;
     this.childError = undefined;
     // Identity guards: a killed child's LATE 'exit'/'error' must not poison
