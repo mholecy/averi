@@ -41,30 +41,30 @@ const HINT = 'Last name'; // the Contacts editor's hint, 9 characters (the bug n
 
 describe('clearStep — what one reading means for the clear', () => {
   it('a field that holds nothing gets no delete: no value, or exactly its named placeholder (shown before any delete)', () => {
-    expect(play([null])).toEqual({ trace: [], facts: { cleared: 0, end: { kind: 'empty' } } });
-    expect(play(['Company'], 'Company')).toEqual({ trace: [], facts: { cleared: 0, end: { kind: 'empty', placeholder: 'shown' } } });
+    expect(play([null])).toEqual({ trace: [], facts: { cleared: 0, deletes: 0, end: { kind: 'empty' } } });
+    expect(play(['Company'], 'Company')).toEqual({ trace: [], facts: { cleared: 0, deletes: 0, end: { kind: 'empty', placeholder: 'shown' } } });
     // No reading is not the placeholder: empty, and no placeholder fact.
-    expect(play([null], 'Company')).toEqual({ trace: [], facts: { cleared: 0, end: { kind: 'empty' } } });
+    expect(play([null], 'Company')).toEqual({ trace: [], facts: { cleared: 0, deletes: 0, end: { kind: 'empty' } } });
     // The placeholder names the field's own hint only: other text is content.
     expect(play(['Company', null], 'Search').trace).toEqual(['delete 7']);
   });
 
   it('one round that empties the field: cleared is what it held; no placeholder fact unless the reading IS the placeholder', () => {
-    expect(play(['2.50', null])).toEqual({ trace: ['delete 4'], facts: { cleared: 4, end: { kind: 'empty' } } });
-    expect(play(['2.50', null], 'Amount')).toEqual({ trace: ['delete 4'], facts: { cleared: 4, end: { kind: 'empty' } } });
+    expect(play(['2.50', null])).toEqual({ trace: ['delete 4'], facts: { cleared: 4, deletes: 4, end: { kind: 'empty' } } });
+    expect(play(['2.50', null], 'Amount')).toEqual({ trace: ['delete 4'], facts: { cleared: 4, deletes: 4, end: { kind: 'empty' } } });
   });
 
   // Deletes go from the end, so what they leave is
   // a prefix of what was there.
-  it('deleted INTO the named placeholder: `other` from a reading that did not start with it, `prefix` from one that did (K)', () => {
-    expect(play(['Zed', 'Company'], 'Company')).toEqual({ trace: ['delete 3'], facts: { cleared: 3, end: { kind: 'empty', placeholder: 'other' } } });
+  it('deleted INTO the named placeholder: `other` from a reading that did not start with it, `prefix` from one that did (K), which claims no characters', () => {
+    expect(play(['Zed', 'Company'], 'Company')).toEqual({ trace: ['delete 3'], facts: { cleared: 3, deletes: 3, end: { kind: 'empty', placeholder: 'other' } } });
     // STARTS with, not contains: `ZCompany` cut to `Company` is not a prefix left behind.
-    expect(play(['ZCompany', 'Company'], 'Company')).toEqual({ trace: ['delete 8'], facts: { cleared: 8, end: { kind: 'empty', placeholder: 'other' } } });
-    expect(play(['Companyabc', 'Company'], 'Company')).toEqual({ trace: ['delete 10'], facts: { cleared: 10, end: { kind: 'empty', placeholder: 'prefix' } } });
+    expect(play(['ZCompany', 'Company'], 'Company')).toEqual({ trace: ['delete 8'], facts: { cleared: 8, deletes: 8, end: { kind: 'empty', placeholder: 'other' } } });
+    expect(play(['Companyabc', 'Company'], 'Company')).toEqual({ trace: ['delete 10'], facts: { cleared: 0, deletes: 10, end: { kind: 'empty', placeholder: 'prefix' } } });
   });
 
   it('a dropped round is re-cleared with what the field still holds; cleared stays what it held when the clear BEGAN', () => {
-    expect(play(['2.50', '2.', null])).toEqual({ trace: ['delete 4', 'delete 2'], facts: { cleared: 4, end: { kind: 'empty' } } });
+    expect(play(['2.50', '2.', null])).toEqual({ trace: ['delete 4', 'delete 2'], facts: { cleared: 4, deletes: 6, end: { kind: 'empty' } } });
   });
 
   it('two rounds that each shorten the field without emptying it: clear-twice, with what is left (1 is said singular downstream)', () => {
@@ -75,21 +75,21 @@ describe('clearStep — what one reading means for the clear', () => {
   // Probe I: one read right after the deletes turned a clear that worked
   // into "the deletes did not change it".
   it('an unchanged reading is read once more after the poll cadence before it is believed (I)', () => {
-    expect(play(['abc', 'abc', null])).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 3, end: { kind: 'empty' } } });
+    expect(play(['abc', 'abc', null])).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 3, deletes: 3, end: { kind: 'empty' } } });
     // The late reading shortened the field: the round goes on from it, no second re-read of the same round.
-    expect(play(['abc', 'abc', 'ab', null])).toEqual({ trace: ['delete 3', 'reread', 'delete 2'], facts: { cleared: 3, end: { kind: 'empty' } } });
+    expect(play(['abc', 'abc', 'ab', null])).toEqual({ trace: ['delete 3', 'reread', 'delete 2'], facts: { cleared: 3, deletes: 5, end: { kind: 'empty' } } });
     // The late reading is the named placeholder, from a reading that did not start with it: seen empty.
-    expect(play(['abc', 'abc', 'Company'], 'Company')).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 3, end: { kind: 'empty', placeholder: 'other' } } });
+    expect(play(['abc', 'abc', 'Company'], 'Company')).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 3, deletes: 3, end: { kind: 'empty', placeholder: 'other' } } });
   });
 
   // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md
   it('unchanged after the re-read stops the clear: the FIRST round changed nothing, so nothing is claimed deleted (J); the deletes are counted apart', () => {
-    expect(play([HINT, HINT, HINT])).toEqual({ trace: ['delete 9', 'reread'], facts: { cleared: 0, end: { kind: 'unchanged', shows: 9, deletes: 9 } } });
+    expect(play([HINT, HINT, HINT])).toEqual({ trace: ['delete 9', 'reread'], facts: { cleared: 0, deletes: 9, end: { kind: 'unchanged', shows: 9 } } });
   });
 
-  it('a later unchanged round keeps the first round\'s count, and its deletes add every round\'s', () => {
-    expect(play(['Q', HINT, HINT, HINT])).toEqual({ trace: ['delete 1', 'delete 9', 'reread'], facts: { cleared: 1, end: { kind: 'unchanged', shows: 9, deletes: 10 } } });
-    expect(play(['Probe', HINT, HINT, HINT])).toEqual({ trace: ['delete 5', 'delete 9', 'reread'], facts: { cleared: 5, end: { kind: 'unchanged', shows: 9, deletes: 14 } } });
+  it('a later unchanged round claims no characters either — nothing saw the field end empty — and its deletes add every round\'s', () => {
+    expect(play(['Q', HINT, HINT, HINT])).toEqual({ trace: ['delete 1', 'delete 9', 'reread'], facts: { cleared: 0, deletes: 10, end: { kind: 'unchanged', shows: 9 } } });
+    expect(play(['Probe', HINT, HINT, HINT])).toEqual({ trace: ['delete 5', 'delete 9', 'reread'], facts: { cleared: 0, deletes: 14, end: { kind: 'unchanged', shows: 9 } } });
   });
 
   // Probe A: stopping on unchanged bullets let a masked read-back pass with the old password in place.
@@ -102,7 +102,7 @@ describe('clearStep — what one reading means for the clear', () => {
   it('a reading that is not a prefix of the one before earns ONE more round, and the unchanged rule decides (E)', () => {
     expect(play(['Probe!', 'Pro', HINT, HINT, HINT])).toEqual({
       trace: ['delete 6', 'delete 3', 'delete 9', 'reread'],
-      facts: { cleared: 6, end: { kind: 'unchanged', shows: 9, deletes: 18 } },
+      facts: { cleared: 0, deletes: 18, end: { kind: 'unchanged', shows: 9 } },
     });
   });
 
@@ -111,9 +111,23 @@ describe('clearStep — what one reading means for the clear', () => {
   });
 
   // Not found is not empty.
-  it('a read that finds no field ends the clear `lost`, after a delete or after the re-read — never empty', () => {
-    expect(play(['XX12345', LOST])).toEqual({ trace: ['delete 7'], facts: { cleared: 7, end: { kind: 'lost', why: 'unmatched' } } });
-    expect(play(['abc', 'abc', { lost: 'screen-changed' }])).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 3, end: { kind: 'lost', why: 'screen-changed' } } });
+  it('a read that finds no field ends the clear `lost`, after a delete or after the re-read — never empty, no characters claimed', () => {
+    expect(play(['XX12345', LOST])).toEqual({ trace: ['delete 7'], facts: { cleared: 0, deletes: 7, end: { kind: 'lost', why: 'unmatched' } } });
+    expect(play(['abc', 'abc', { lost: 'screen-changed' }])).toEqual({ trace: ['delete 3', 'reread'], facts: { cleared: 0, deletes: 3, end: { kind: 'lost', why: 'screen-changed' } } });
+  });
+
+  // A104: `cleared` is what the clear SAW go — said as characters only when a reading after the deletes saw the field
+  // empty; every delete sent is counted apart, for the words of the clears nothing saw end empty.
+  it('a clear nothing saw end empty claims no characters — lost, unchanged after more rounds, into a placeholder it started with; its deletes are all counted', () => {
+    // 5 of the 7 went, then the field was lost: nothing saw `XX` go.
+    expect(play(['XX12345', 'XX', LOST])).toEqual({ trace: ['delete 7', 'delete 2'], facts: { cleared: 0, deletes: 9, end: { kind: 'lost', why: 'unmatched' } } });
+    // 5 of the 7 went, then the field ignored the deletes: `XX` is still there.
+    expect(play(['XX12345', 'XX', 'XX', 'XX'])).toEqual({
+      trace: ['delete 7', 'delete 2', 'reread'],
+      facts: { cleared: 0, deletes: 9, end: { kind: 'unchanged', shows: 2 } },
+    });
+    // Seen empty after a second round: the characters it held, and the deletes of both rounds.
+    expect(play(['2.50', '2.', null])).toEqual({ trace: ['delete 4', 'delete 2'], facts: { cleared: 4, deletes: 6, end: { kind: 'empty' } } });
   });
 
   it('the protocol: the clear starts from a found field, and nothing follows its end', () => {
