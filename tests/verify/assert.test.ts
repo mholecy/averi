@@ -16,6 +16,7 @@ import { OcrUnavailableError } from '../../src/verify/ocr.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 import { escapeRegExp } from '../../src/util/regex.js';
+import { Shot } from '../../src/verify/shot.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on
 // (tests/helpers/sleep-recorder.ts): the stability delay is capture.ts's
@@ -1385,6 +1386,25 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
     expect(result.pass).toBe(false);
     expect(result.detail).toMatch(/^could not read baseline .+dash\.png: EISDIR.*; failing closed, baseline match unchecked$/);
     expect(fake.screenshots).toHaveLength(0);
+  });
+
+  it('a confirmed frame whose png cannot be encoded fails closed with its own sentence, writes nothing, and the next assert runs', async () => {
+    // A raw capture's png is encoded on the host (verify/shot.ts#Shot.png); the encode is what throws here.
+    const encode = vi.spyOn(Shot.prototype, 'png').mockRejectedValue(new Error('encoder out of memory\nstack'));
+    try {
+      const fake = dashboardFake();
+      fake.nextScreenshot = png(50, 50);
+      const results = await new Verifier(fake, { ...FAST, baselineDir: dir }).assertAll([
+        { screenshot: { baseline: 'dash' } },
+        { element: { id: 'balance' } },
+      ]);
+      expect(results).toHaveLength(2);
+      expect(results[0]).toMatchObject({ pass: false, detail: "baseline not created: the device's png could not be encoded (encoder out of memory)" });
+      expect(results[1]!.pass).toBe(true);
+      await expect(readFile(join(dir, 'android', 'dash.png'))).rejects.toThrow();
+    } finally {
+      encode.mockRestore();
+    }
   });
 
   // Root ignores the 0o500 that makes the directory unwritable here.
