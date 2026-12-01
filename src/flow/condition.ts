@@ -1,4 +1,4 @@
-import type { UiNode } from '../adapters/types.js';
+import type { DeviceScreen, UiNode } from '../adapters/types.js';
 import { describeElementSpec, type ElementSpec } from '../ui-tree/element-spec.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import { absenceVerdict, presenceVerdict, type Verdict } from '../ui-tree/verdict.js';
@@ -63,8 +63,12 @@ export interface ConditionContext {
    * imports `conditionStateRefs` from here).
    */
   detectOf(state: string): Condition;
-  /** Asked only when an `absent` leaf is reached. The adapter memoizes it (adapters/types.ts): one device read per adapter. */
-  viewport(): Promise<{ width: number; height: number }>;
+  /**
+   * The device's size, the panel as built (`DeviceAdapter.viewport()`), which ui-tree/verdict.ts#absenceVerdict turns
+   * as the tree's window says. Asked only when an `absent` leaf is reached. The adapter memoizes it
+   * (adapters/types.ts): one device read per adapter.
+   */
+  viewport(): Promise<DeviceScreen>;
 }
 
 /** Evaluate `cond` against one tree. Never reads the device but for the viewport, and only for an `absent` leaf. */

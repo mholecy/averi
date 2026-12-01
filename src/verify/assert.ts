@@ -599,8 +599,10 @@ export class Verifier {
   }
 
   /**
-   * absent = gone from the tree OR present with a rect outside the visible
-   * viewport. The raw trees disagree (Android prunes off-screen nodes, iOS
+   * absent = gone from the tree OR present with a rect off the screen — the
+   * usable screen, turned as the tree's window says, which
+   * ui-tree/verdict.ts#absenceVerdict judges from the device's size read
+   * here. The raw trees disagree (Android prunes off-screen nodes, iOS
    * keeps them with off-viewport rects); this is the one portable meaning.
    *
    * And not on a BARE tree (ui-tree/verdict.ts): nothing in a cold launch's

@@ -69,6 +69,20 @@ describe('a leaf: present and absent, on a rendered and on a bare tree', () => {
     expect(await evaluate(absent('card'), bare)).toBe('unknown');
   });
 
+  it('absent in landscape: judged on the turned screen the tree\'s window witnesses, not the portrait panel the device reports', async () => {
+    // The device as built is VIEWPORT (1000x2000); the window, 2000x1000, says it is held sideways.
+    const landscape = node({
+      role: 'container',
+      rect: { x: 0, y: 0, width: 2000, height: 1000 },
+      children: [
+        node({ role: 'text', label: 'Saved', identifier: 'toast', rect: { x: 1500, y: 100, width: 300, height: 40 } }),
+        node({ role: 'text', label: 'Footer', identifier: 'footer', rect: { x: 0, y: 1500, width: 300, height: 40 } }),
+      ],
+    });
+    expect(await evaluate(absent('toast'), landscape)).toBe('no'); // right of the portrait width: still on screen
+    expect(await evaluate(absent('footer'), landscape)).toBe('yes'); // below the landscape bottom: off screen
+  });
+
   it('a state is its detect on the same tree, with the same three values', async () => {
     const c = ctx({ no_modal: absent('modal') });
     expect(await evaluate({ state: 'no_modal' }, RENDERED(), c)).toBe('yes');

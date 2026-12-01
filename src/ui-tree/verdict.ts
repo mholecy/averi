@@ -1,6 +1,7 @@
-import type { UiNode } from '../adapters/types.js';
+import type { DeviceScreen, UiNode } from '../adapters/types.js';
 import { BARE_TREE_CONTENTS, isBareTree, treeShape } from './bare-tree.js';
-import { absentFromViewport } from './geometry.js';
+import { absentFromViewport, inferScreenSize } from './geometry.js';
+import { usableScreenOf } from './usable-screen.js';
 
 /**
  * What one tree says about one element question, in three values: `yes`,
@@ -23,10 +24,11 @@ import { absentFromViewport } from './geometry.js';
  * - present: a match is `yes` whatever else the tree holds (a selector that
  *   finds the thing has learned it is there); no match is `no` on a rendered
  *   tree and `unknown` on a bare one.
- * - absent: a match visible in the viewport is `no` whatever the tree holds
+ * - absent: a match visible on the screen is `no` whatever the tree holds
  *   (the thing is there — the decor's own `content` is, for one); otherwise
  *   `yes` on a rendered tree and `unknown` on a bare one. "Gone or off
- *   viewport" is absentFromViewport's meaning.
+ *   screen" is absentFromViewport's meaning, asked of each box of the usable
+ *   screen (`absenceVerdict`).
  * So a bare tree is asked only when the selector's answer is the one a bare
  * tree would give anyway — and a rendered tree never yields `unknown`: on
  * every screen an app has drawn, both questions answer as a boolean would.
@@ -60,15 +62,35 @@ export const presenceVerdict = (found: readonly UiNode[], tree: UiNode): Verdict
   : isBareTreeMemo(tree) ? 'unknown'
   : 'no';
 
-/** Is the element gone or off the viewport? `found` is what the selector matched in `tree`. */
-export const absenceVerdict = (
-  found: readonly UiNode[],
-  viewport: { width: number; height: number },
-  tree: UiNode,
-): Verdict =>
-  !absentFromViewport(found, viewport) ? 'no'
+/**
+ * Is the element gone or off the screen? `found` is what the selector matched in `tree`; `viewport` is the device's
+ * size as the adapter read it (`DeviceAdapter.viewport()`), the panel as built.
+ *
+ * "The screen" is the usable screen (usable-screen.ts#usableScreenOf over `viewport` and the tree's
+ * geometry.ts#inferScreenSize), not `viewport` raw: a phone held sideways reports its portrait size, and judged on it
+ * a node at x 700 of a landscape 874 would pass as absent and one below the landscape bottom fail as still visible.
+ * A match is visible when it meets ANY of the usable screen's `boxes` — the box either way up when the tree suggests
+ * a turn it does not witness, so a guessed turn never makes a visible node absent. The raw `viewport` is the one box
+ * when the tree cannot be sized (inferScreenSize throws: absence judged as on the panel as built, never a throw out of
+ * a poll), and when there is no usable screen (a device of no size whose tree vouches for no window: nothing meets
+ * it).
+ */
+export const absenceVerdict = (found: readonly UiNode[], viewport: DeviceScreen, tree: UiNode): Verdict =>
+  !screenBoxes(viewport, tree).every((box) => absentFromViewport(found, box)) ? 'no'
   : isBareTreeMemo(tree) ? 'unknown'
   : 'yes';
+
+/**
+ * The boxes absenceVerdict judges "visible" in: the usable screen's, else the raw viewport alone — each anchored at
+ * the origin, as absentFromViewport reads a box.
+ */
+function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: number; height: number }[] {
+  try {
+    return usableScreenOf(viewport, inferScreenSize(tree))?.boxes ?? [viewport];
+  } catch {
+    return [viewport];
+  }
+}
 
 /**
  * `the last UI tree read was bare, 7 nodes (roles: container ×6, image ×1)
