@@ -97,16 +97,17 @@ export class WithinRefusedError extends Error {
 }
 
 /**
- * A string `within` parsed as a selector, its regexes compiled, before the scroll reads anything (interact/scroll.ts):
- * a selector that does not parse throws `within <it>: <why>` — else it would throw from inside the round, at the first
- * read, without saying it was `within`'s. A rect has nothing to parse, nor has an element spec (exact values only).
+ * A string `within` parsed as a selector (parseSelector compiles its regexes too) before the scroll reads anything
+ * (interact/scroll.ts): a selector that does not parse throws `within <it>: <why>` — else it would throw from inside
+ * the round, at the first read, without saying it was `within`'s. A rect has nothing to parse, nor has an element spec
+ * (exact values only).
  */
 export function checkWithin(within: Within): void {
   if (typeof within !== 'string') return;
   try {
-    for (const c of parseSelector(within)) if (c.op === 're') new RegExp(c.value);
+    parseSelector(within);
   } catch (e) {
-    // parseSelector and the RegExp constructor throw Errors only.
+    // parseSelector throws Errors only.
     throw new Error(`within ${within}: ${(e as Error).message}`);
   }
 }
