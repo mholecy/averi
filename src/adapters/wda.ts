@@ -907,8 +907,8 @@ export class WdaServer {
       }
     });
     // unref keeps the MCP server free to exit. Two hooks cover the child:
-    // mcp/lifecycle.ts disposes the registry on SIGTERM/SIGINT/SIGHUP (Node
-    // runs no 'exit' hook for a signal) and its process.exit then fires THIS
+    // mcp/lifecycle.ts disposes the registry on stdin EOF or SIGTERM/SIGINT/SIGHUP
+    // (one shutdown; Node runs no 'exit' hook for a signal) and its process.exit then fires THIS
     // 'exit' hook as the backstop for anything dispose did not reach. Only a
     // SIGKILL runs neither; doEnsureRunning's refusal is what the next session
     // meets then (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md).
