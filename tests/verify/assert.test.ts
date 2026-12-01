@@ -219,7 +219,7 @@ describe('element asserts', () => {
     const verifier = new Verifier(fake, FAST);
     expect(await verifier.assert({ element: { text: 'Required' }, absent: true })).toMatchObject({
       pass: true,
-      detail: expect.stringContaining('none intersect the viewport'),
+      detail: expect.stringContaining('none is on the screen'),
     });
     // and the inverse guard: a visible node must fail the absent assert
     expect(await verifier.assert({ element: { id: 'amount_input' }, absent: true })).toMatchObject({ pass: false });
@@ -240,7 +240,7 @@ describe('element asserts', () => {
     const verifier = new Verifier(fake, FAST);
     expect(await verifier.assert({ element: { id: 'card_face' }, absent: true })).toMatchObject({
       pass: true,
-      detail: '1 node(s) in tree but none intersect the viewport',
+      detail: '1 node(s) in tree but none is on the screen',
     });
     expect(await verifier.assert({ element: { id: 'row_0' }, absent: true })).toMatchObject({
       pass: false,
@@ -272,7 +272,7 @@ describe('element asserts', () => {
     });
     expect(await verifier.assert({ element: { id: 'footer' }, absent: true })).toMatchObject({
       pass: true,
-      detail: '1 node(s) in tree but none intersect the viewport',
+      detail: '1 node(s) in tree but none is on the screen',
     });
   });
 

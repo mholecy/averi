@@ -1,8 +1,8 @@
 {
   "src/ui-tree/verdict.ts": {
     "group": "core",
-    "tests": ["tests/ui-tree/verdict.test.ts", "tests/ui-tree/bare-tree.test.ts", "tests/flow/condition.test.ts"],
-    "floor": 0,
+    "tests": ["tests/ui-tree/verdict.test.ts", "tests/ui-tree/bare-tree.test.ts", "tests/flow/condition.test.ts", "tests/flow/bare-tree-ladder.test.ts"],
+    "floor": 1,
     "baseline": "pending first cold run"
   },
   "src/flow/wipes-ahead.ts": {

@@ -630,7 +630,7 @@ export class Verifier {
           return pollOnVerdict(absenceVerdict(found, viewport, tree), {
             pass: true,
             detail:
-              found.length > 0 ? `${found.length} node(s) in tree but none intersect the viewport` : undefined,
+              found.length > 0 ? `${found.length} node(s) in tree but none is on the screen` : undefined,
           });
         },
         {

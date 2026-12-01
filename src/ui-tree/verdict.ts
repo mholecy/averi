@@ -76,13 +76,14 @@ export const presenceVerdict = (found: readonly UiNode[], tree: UiNode): Verdict
  * it).
  */
 export const absenceVerdict = (found: readonly UiNode[], viewport: DeviceScreen, tree: UiNode): Verdict =>
-  !screenBoxes(viewport, tree).every((box) => absentFromViewport(found, box)) ? 'no'
+  !(found.length === 0 || screenBoxes(viewport, tree).every((box) => absentFromViewport(found, box))) ? 'no'
   : isBareTreeMemo(tree) ? 'unknown'
   : 'yes';
 
 /**
  * The boxes absenceVerdict judges "visible" in: the usable screen's, else the raw viewport alone — each anchored at
- * the origin, as absentFromViewport reads a box.
+ * the origin, as absentFromViewport reads a box. Asked only when the selector matched something: with no match there
+ * is nothing to place, and the tree is not sized.
  */
 function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: number; height: number }[] {
   try {
