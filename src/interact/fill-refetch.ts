@@ -4,9 +4,10 @@
  *
  * Interface: `fieldRefetch(…) → FieldRefetch` — `read()`, `typingStarts()`, `lastTree()`. The rules it owns:
  * - by the selector first (resolveNow on the fresh tree: the one-shot mode of the policy that chose the field);
- * - else by identity (`sameField`), guarded by the screen: before typing freely (a clear's deletes do not navigate);
- *   after it only while the screen is the one the last pre-typing read saw (`sameScreen`) — and never when nothing was
- *   read before typing;
+ * - else by identity (`sameField`) — of the newest field a read found before typing (the node chosen at focus until
+ *   one does), frozen once typing starts — guarded by the screen: before typing freely (a clear's deletes do not
+ *   navigate); after it only while the screen is the one the last pre-typing read saw (`sameScreen`) — and never when
+ *   nothing was read before typing;
  * - lost: `screen-changed` when the screen is provably another (the pre-typing read's, or — without one, the post-focus
  *   read skipped — the screen the field was resolved on, for the wording only), else `unmatched`.
  * The guard's states are `findAgain`'s, pure. A tree that cannot be read throws the caller's error: the app has a
@@ -33,13 +34,16 @@ export type TwinGuard =
   | { phase: 'typing-unread'; resolvedOn: ScreenIdentity | undefined };
 
 /**
- * The node chosen at focus, found again in a fresh tree by identity — same
- * role, identifier and rect, exactly one such node. The read-back's
- * fallback when the selector no longer matches: a `value:"…"` selector
- * stops matching the moment the clear or the typing changes the value, which
- * would otherwise read as "nothing there" (a clear counted as done, a
- * read-back as unverifiable). A field that MOVED (the keyboard pushed the
- * form up) is not found this way and stays unverifiable.
+ * The field found again in a fresh tree by identity — same role, identifier
+ * and rect as `chosen`, exactly one such node. The read-back's fallback when
+ * the selector no longer matches: a `value:"…"` selector stops matching the
+ * moment the clear or the typing changes the value, which would otherwise
+ * read as "nothing there" (a clear counted as done, a read-back as
+ * unverifiable). A field that MOVED (the keyboard pushed the form up on
+ * focus) is found where the newest read before typing found it
+ * (fieldRefetch follows it there); one that moved with no read finding it
+ * moved — no read after focus, a move once typing started — is not found
+ * this way and stays unverifiable.
  *
  * Identity is not screen identity: RN forms share one id across fields
  * (`TextFieldWithComponentStyle`), so a NEXT screen with a field at the same
@@ -80,7 +84,10 @@ export function findAgain(tree: UiNode, bySelector: UiNode | undefined, chosen: 
 export interface FieldRefetch {
   /** A fresh tree, and the field in it — or why it is not there. Throws `unreadable`'s error on a tree that cannot be read. */
   read(): Promise<FieldRead>;
-  /** Typing starts now: the twin fallback's guard becomes the screen of the newest read (none: off). Once; later calls keep it. */
+  /**
+   * Typing starts now: the twin fallback's guard becomes the screen of the newest read (none: off), and the identity it
+   * looks for stops following the field. Once; later calls keep it.
+   */
   typingStarts(): void;
   /** The newest tree a read saw; undefined: none yet. */
   lastTree(): UiNode | undefined;
@@ -92,7 +99,7 @@ export interface RefetchOf {
   /** The selector the field was resolved by, and the resolution's policy (resolveNow). */
   target: Target;
   resolve: ResolveOptions;
-  /** The node chosen at focus — the identity `sameField` looks for. */
+  /** The node chosen at focus — the identity `sameField` looks for until a read before typing finds the field (fieldRefetch). */
   chosen: UiNode;
   /**
    * The screen the field was resolved on, given when the post-focus read was skipped (fill-landing.ts#postFocusReadOf)
@@ -104,16 +111,21 @@ export interface RefetchOf {
 }
 
 /** The reads of the field `chosen` (see the module doc). */
-export function fieldRefetch({ adapter, target, resolve, chosen, resolvedOn, unreadable }: RefetchOf): FieldRefetch {
+export function fieldRefetch({ adapter, target, resolve, chosen: atFocus, resolvedOn, unreadable }: RefetchOf): FieldRefetch {
   // Every re-read follows the focus tap: a label may hold the field's text, so a refusal says none (resolve.ts).
   const policy: ResolveOptions = { ...resolve, naming: 'every-label' };
   let last: UiNode | undefined;
   let guard: TwinGuard = { phase: 'before-typing' };
+  // The identity the twin is looked for by: the newest field found before typing — keyboard avoidance moves a field on
+  // focus, so the pre-tap rect is stale by the first read after it — frozen once typing starts.
+  let chosen = atFocus;
   return {
     read: async () => {
       const tree = await readTreeOrThrow(adapter, unreadable);
       last = tree;
-      return findAgain(tree, resolveNow(tree, target, policy)?.node, chosen, guard);
+      const found = findAgain(tree, resolveNow(tree, target, policy)?.node, chosen, guard);
+      if (guard.phase === 'before-typing' && found.node !== undefined) chosen = found.node;
+      return found;
     },
     typingStarts: () => {
       if (guard.phase !== 'before-typing') return;

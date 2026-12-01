@@ -174,10 +174,11 @@ export async function fillField(
   // - the count the masked length rule starts from: the typing is told it is `'unread'` (fill-landing.ts#Expectation),
   //   and a field that shows bullets after all fails `masked-said-plain` there.
   // - the newest tree read, whose screen becomes the guard of the twin fallback (fill-refetch.ts#sameField) when typing
-  //   starts (fill-refetch.ts#TwinGuard). The fallback is asked only when the selector stops matching; an `id` keeps
-  //   matching through typing, while a label, hint or value selector may stop (the field's text changed), and without
-  //   a pre-typing read the fallback is off (`typing-unread`). Hence the sole-id gate. NOT seeded from the pre-tap
-  //   tree: a field's own clear button appearing on focus changed that screen's identity
+  //   starts (fill-refetch.ts#TwinGuard), and the field found in it, whose rect the fallback looks for (a field keyboard
+  //   avoidance moved on focus: fill-refetch.ts#fieldRefetch). The fallback is asked only when the selector stops
+  //   matching; an `id` keeps matching through typing, while a label, hint or value selector may stop (the field's text
+  //   changed), and without a pre-typing read the fallback is off (`typing-unread`). Hence the sole-id gate. NOT seeded
+  //   from the pre-tap tree: a field's own clear button appearing on focus changed that screen's identity
   //   (docs/bugs/2026-10-09-ios-fill-screen-changed-from-fields-own-clear-button.md). That tree only words a `lost`
   //   (fill-refetch.ts#findAgain).
   // - the other inputs `whereTyped` compares (fill-type.ts), keyed by rect: read off the resolution's tree instead,
