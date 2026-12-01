@@ -410,14 +410,20 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
 
 - **Up means up.** While a start of ours is up (`WdaServer.upGeneration`), `ensureRunning` returns at once and sends
   nothing. Whether that server died is judged by `source()` alone: two `/status` probes after a failed `/source`, then
-  one restart. `keys()` on a runner that died inside the simulator fails in WDA's words (its "did not complete" refusal)
-  and no longer starts a new one; the next read restarts it. `startChild` kills any child of ours before it spawns.
-- **The port is drained whenever we spawned onto it.** `WdaServer.shutdown` and the one restart share `drainPort`
-  (wait for a refused connection, else `lsof` and SIGKILL the listener). Whether it may run is `spawnedOnPort`, set by
-  a spawn and cleared by a drain or by a server that is not WebDriverAgent answering on the port, not `child`: a start
-  that failed cleared `child` while its runner might still hold the port, so `shutdown` skipped the drain. The restart
-  now drains before it respawns (`stop()` signals only `xcodebuild`, docs/bugs/2026-09-18-wda-orphan-after-server-restart.md),
-  and a start begun during a drain waits for it.
+  one restart. `keys()` on a runner that died inside the simulator no longer starts a new one: a refused connection
+  fails saying nothing was sent or typed, that WebDriverAgent on the port does not answer, and that the next read
+  restarts it once (a connection that went mid-request keeps its "may have typed part of the text"). `startChild`
+  kills any child of ours before it spawns.
+- **The port is drained whenever we spawned onto it.** `WdaServer.shutdown`, the one restart and a failed start share
+  `drainPort` (wait for a refused connection, else `lsof` and SIGKILL the listener). Whether it may run is
+  `spawnedOnPort`, set by a spawn and cleared by a drain, by a server that is not WebDriverAgent answering on the
+  port, or by a spawn that never started (an `error` event), not `child`: a start that failed cleared `child` while
+  its runner might still hold the port, so `shutdown` skipped the drain. A start that timed out, or whose `xcodebuild`
+  exited, now drains at the failure, while the port is almost surely ours, not at a shutdown much later, when another
+  averi process's WDA may have bound it (`wdaPortFor` allocates per process). The restart drains before it respawns
+  (`stop()` signals only `xcodebuild`, docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). A start begun during a
+  drain waits for it, and a `stop()` or `shutdown()` during that wait stops the start: no `xcodebuild` and no typing
+  after `shutdown()` returned. A `/status` 200 whose body cannot be read is a miss, not a stranger.
 - **A body that cannot be read** (cut short, timed out, not JSON) fails naming the route, the port, the udid and the
   log, with no restart: the server answered.
 - **Known limit, not changed.** After `/source` runs out its 30 s, the two probes wait behind the walk WDA is still
@@ -428,8 +434,12 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner) covers it on the device before a release.
 
 Tests: tests/adapters/wda.test.ts (a single `/status` miss on our up server starts and kills nothing and sends no probe;
-a failed start then `shutdown()` drains and lists the listener; a foreign server mid-poll then `shutdown()` probes,
-lists and kills nothing; a body that cannot be read names the port and the log and restarts nothing; the restart
-drains before it respawns, and a read during the drain shares its one start); tests/adapters/idb-helper.test.ts (a
+a start that timed out, or whose `xcodebuild` exited, drains at the failure and `shutdown()` lists nothing more, while
+a spawn that never started drains nothing; a foreign server mid-poll then `shutdown()` probes, lists and kills
+nothing; a `/status` 200 with an unreadable body is a miss; two drains at once share one; a body that cannot be read
+names the port and the log and restarts nothing; the restart drains before it respawns, and a read during the drain
+shares its one start; `shutdown()` while a start waits on the drain stops it, with no second spawn and no typing; a
+refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);
+tests/adapters/idb-helper.test.ts (a
 directory named idb earlier on PATH is passed over: `adapters/idb-helper.ts#onPath` takes files only). Each was
 hand-mutated and killed, except `startChild`'s kill, which the fast path makes unreachable from the public surface.

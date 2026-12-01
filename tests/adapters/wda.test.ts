@@ -638,7 +638,7 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
  * is made and the typing sent once more; a request that did not complete is never sent again — it may have typed.
  */
 describe('WdaServer.keys — one session per WDA start, one retry on a lost session, none after a timeout (D43)', () => {
-  type Reply = 'refused' | 'timeout' | { status: number; body?: unknown };
+  type Reply = 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown };
   async function keysSetup(keys: (req: FakeRequest, n: number) => Reply = () => ({ status: 200, body: { value: null } })) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
@@ -758,8 +758,18 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
   });
 
   it('a lost connection mid-typing: no retry either', async () => {
-    const { server, posts } = await keysSetup(() => 'refused');
+    const { server, posts } = await keysSetup(() => 'reset');
     await expect(server.keys('Šťastný')).rejects.toThrow('may have typed part of the text');
+    expect(posts()).toEqual(['/session', '/session/S1/wda/keys']);
+    server.stop();
+  });
+
+  // A refused connection was never made: nothing reached WDA, so nothing was typed — said as such, not as a maybe.
+  it('a refused /wda/keys says nothing was sent, that WebDriverAgent is not answering and that the next read restarts it', async () => {
+    const { server, posts } = await keysSetup(() => 'refused');
+    const err = await server.keys('Šťastný').then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(/^WDA \/wda\/keys was not sent — nothing was typed: WebDriverAgent on port \d+ \(udid AAAA-1111\) does not answer \(ECONNREFUSED\); the next read restarts it once — xcodebuild log: /);
+    expect(err?.message).not.toContain('may have typed');
     expect(posts()).toEqual(['/session', '/session/S1/wda/keys']);
     server.stop();
   });
@@ -989,7 +999,9 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     server.stop();
   });
 
-  it('a start that failed, then shutdown(): the port we spawned onto is drained — a wedged listener is listed and killed', async () => {
+  // Drained at the failure, while the port is almost surely ours: a later shutdown, or a retry's spawn, would meet
+  // whatever bound it since — another averi process's WDA among them (wdaPortFor allocates per process).
+  it('a start that timed out drains the port we spawned onto at the failure — a wedged listener listed and killed — and shutdown() lists nothing more', async () => {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const events: string[] = [];
@@ -1002,8 +1014,142 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     });
     await expect(server.ensureRunning()).rejects.toThrow(/did not answer \/status/);
     expect(spawner.kills).toEqual(['SIGTERM']);
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
     await server.shutdown();
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+  }, 5_000);
+
+  it('xcodebuild exiting before /status answered drains at the failure too; a spawn that never started (ENOENT) drains nothing', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [66260], events);
+    const fetcher = fakeFetch((): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      spawner.children[0].exit.forEach((l) => l()); // xcodebuild gives up; its runner still holds the port
+      return 'timeout';
+    });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess,
+      derivedDataPath: dd, readyTimeoutMs: 5_000, pollIntervalMs: 5,
+    });
+    await expect(server.ensureRunning()).rejects.toThrow(/exited before WDA answered/);
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+
+    const failing = fakeSpawn({ spawnError: new Error('spawn xcodebuild ENOENT') });
+    const quiet: string[] = [];
+    const seams2 = seams(() => [66260], quiet);
+    const never = new WdaServer({
+      udid: 'BBBB-2222', exec: seams2.exec, fetchFn: fakeFetch((): Reply => (failing.spawns.length === 0 ? 'refused' : 'timeout')).fn,
+      spawnFn: failing.fn, killProcess: seams2.killProcess, derivedDataPath: dd, readyTimeoutMs: 5_000, pollIntervalMs: 5,
+    });
+    await expect(never.ensureRunning()).rejects.toThrow(/failed to start/);
+    await never.shutdown();
+    expect(quiet).toEqual([]);
+  }, 5_000);
+
+  it('two drains at once share one: the second shutdown() resolves only once the one lsof and SIGKILL are done', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [66260], events);
+    let wedged = false;
+    const fetcher = fakeFetch((): Reply => (spawner.spawns.length === 0 ? 'refused' : wedged ? 'timeout' : { status: 200, body: WDA_STATUS }));
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    wedged = true;
+    const first = server.shutdown();
+    const second = server.shutdown();
+    await second;
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+    await first;
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+  }, 5_000);
+
+  it('a /status 200 whose body cannot be read is a miss, not a foreign server: the start goes on and is drained as ours', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [66260], events);
+    let statusAfterSpawn = 0;
+    const fn: FetchFn = async (url) => {
+      if (spawner.spawns.length === 0) throw new Error('ECONNREFUSED');
+      if (url.endsWith('/status') && ++statusAfterSpawn === 1) {
+        return { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } };
+      }
+      if (url.endsWith('/status') && statusAfterSpawn > 2) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return { ok: true, status: 200, json: async () => WDA_STATUS };
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await expect(server.ensureRunning()).resolves.toBeUndefined();
+    expect(spawner.spawns).toHaveLength(1);
+    expect(spawner.kills).toEqual([]);
+    await server.shutdown(); // the port is still ours: a wedged runner on it is listed and killed
+    expect(events).toEqual(['lsof', 'SIGKILL 66260']);
+  }, 5_000);
+
+  it('a refused /wda/keys on our up server starts nothing, kills nothing and sends no /status; the next read restarts it once', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let died = false;
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (spawner.spawns.length === 1 && died) return 'refused'; // the runner died inside the simulator; xcodebuild lives
+      if (url.endsWith('/session')) return { status: 200, body: { sessionId: 'S1', value: { sessionId: 'S1' } } };
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { type: 'Application' } } };
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.keys('Šťastný');
+    died = true;
+    const before = fetcher.urls.length;
+    await expect(server.keys('Šťastný')).rejects.toThrow(/^WDA \/wda\/keys was not sent — nothing was typed/);
+    expect(fetcher.urls.slice(before).map((u) => u.replace(/^http:\/\/127\.0\.0\.1:\d+/, ''))).toEqual(['/session/S1/wda/keys']);
+    expect(spawner.spawns).toHaveLength(1);
+    expect(spawner.kills).toEqual([]);
+    await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
+    expect(spawner.spawns).toHaveLength(2);
+    expect(spawner.kills).toEqual(['SIGTERM']);
+    server.stop();
+    errSpy.mockRestore();
+  });
+
+  it('shutdown() while a start waits on the restart\'s drain: that start is stopped — no second xcodebuild, no typing sent', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    let oldRunner: 'answering' | 'wedged' | 'gone' = 'answering';
+    const { exec, killProcess } = seams(() => (oldRunner === 'gone' ? [] : [66260]), events);
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (spawner.spawns.length === 1) {
+        if (oldRunner === 'answering') {
+          if (url.endsWith('/status')) return { status: 200, body: WDA_STATUS };
+          oldRunner = 'wedged';
+          return 'timeout';
+        }
+        return oldRunner === 'wedged' ? 'timeout' : 'refused';
+      }
+      if (url.endsWith('/session')) return { status: 200, body: { sessionId: 'S2' } };
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: {} } };
+    });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
+      killProcess: (pid, signal) => { killProcess(pid, signal); oldRunner = 'gone'; },
+    });
+    await server.ensureRunning();
+    const reading = server.source().then(() => 'read', (e: Error) => e.message);
+    while (spawner.kills.length === 0) await new Promise((r) => setTimeout(r, 2));
+    const typing = server.keys('hello').then(() => 'typed', (e: Error) => e.message); // parks on the drain
+    await new Promise((r) => setTimeout(r, 10));
+    await server.shutdown();
+    expect(await typing).toMatch(/stopped during startup|has been shut down/);
+    expect(await reading).toMatch(/has been shut down/);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(spawner.spawns).toHaveLength(1);
+    expect(fetcher.urls.filter((u) => u.includes('/wda/keys') || u.endsWith('/session'))).toEqual([]);
+    errSpy.mockRestore();
   }, 5_000);
 
   it('a foreign server mid-poll, then shutdown(): nothing more is probed, listed or killed — the port is a stranger\'s', async () => {
