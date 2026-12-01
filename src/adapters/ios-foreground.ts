@@ -121,7 +121,10 @@ import { sleep } from '../util/sleep.js';
  * names and no appinfo; another bundle is polled like a stale label, and at
  * the bound the note names it (`stillReads`; SpringBoard as what it is) with
  * no localized-name branch. A WDA not yet up declines (the first read's start
- * outlasts the switch), so a project's first launch still waits for nothing.
+ * outlasts the switch). Only a launch before WDA's build is cached meets one:
+ * with the build cached the launch brings WDA up before it launches
+ * (ios-tree-source.ts#IosTreeSource.startBeforeLaunch, ADR 0046's A41d
+ * amendment), so even a project's first launch waits on WDA's answer.
  * Cost there: one `/wda/activeAppInfo` per ask (unmeasured, estimated tens of
  * ms; D48's device check) — an ask in flight at the bound is under
  * WdaServer's ACTIVE_APP_TIMEOUT_MS.

@@ -17,7 +17,7 @@ export function claimed(adapters: readonly DeviceAdapter[], reply: string): stri
 }
 
 /**
- * What an engine run throws, with the adapter's note: a failed flow's error (flow/engine.ts#FlowError) lists the ✓
+ * What an engine run throws, with the adapter's note: a failed flow's error (flow/engine.ts#FlowError) lists the trace
  * lines of the taps and fills before the step that failed — claims too. A NEW error of the same message with the note
  * line after it, the caught one its cause; the caught error itself, unchanged, when there is no note or it is no Error.
  */

@@ -143,9 +143,11 @@ export type KeyboardDismissal = { kind: 'tap'; target: Target } | { kind: 'acces
 /** The guard's options: the settle options every resolution takes, plus the dismissals it may tap, in order of preference. */
 export interface GuardOptions extends SettleOptions {
   /**
-   * Tried in order on the tree of the look that found the keyboard covering;
-   * the FIRST whose element is on screen and usable is tapped, once. Absent
-   * or empty: the guard refuses a covered target.
+   * Tried in order: the first whose element is on screen and usable on the
+   * look that found the keyboard covering is tapped, and the next usable one
+   * only when that left it up, judged on the look that found it so; the
+   * guard then tries averi's own drag (keyboard-dismissal.ts#AVERIS_OWN).
+   * Absent or empty: the guard refuses a covered target.
    * Read by the in-tree model only — the window model never sees them, so
    * an Android run with dismissals configured is the same run.
    */
@@ -363,8 +365,9 @@ export interface KeyboardModel {
   guard(covered: CoveredLook): Promise<{ cleared: ClearedLook } | { hiding: Hiding }>;
   /**
    * The dismissal after a fill, whole: no point to judge, so the model reads
-   * the keyboard anywhere, decides, acts at most once and — where it
-   * confirms at all — confirms with `confirmHidden`. Not split into
+   * the keyboard anywhere, decides, acts — the window model at most once,
+   * the in-tree model once per usable configured dismissal until one hides
+   * it — and, where it confirms at all, confirms with `confirmHidden`. Not split into
    * "prepare" and "perform" as the guard is: the window model's dismissal is
    * blind by design (its doc says why no read follows the `back`), so there
    * is no confirmation shape the two share.

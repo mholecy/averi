@@ -81,16 +81,17 @@ export type ScrollAdapter = Pick<
  * scroll-rounds.ts's doc; what the scroll says, scroll-text.ts's. The
  * device behaviour that shaped those rules is recorded below.
  *
- * `fully: true` raises the bar from "intersects" to "entirely inside", and
- * keeps swiping until it is — then fails naming the shortfall when the
- * content runs out first. That failure message IS the app bug in the measured
- * case: a scroll container with no clearance for the floating bottom-nav bar
- * can never fully reveal its last row, however far it scrolls. Absent,
- * `fully` is `false`: the element need only intersect the viewport. Both bars
- * also count what the app draws over the element
+ * `fully: true` raises the bar from "its centre on screen" to "entirely
+ * inside", and keeps swiping until it is — then fails naming the shortfall
+ * when the content runs out first. That failure message IS the app bug in the
+ * measured case: a scroll container with no clearance for the floating
+ * bottom-nav bar can never fully reveal its last row, however far it scrolls.
+ * Absent, `fully` is `false`: the element's centre — the point the next tap
+ * presses — need only lie on screen, below the status bar, not on a strip cut
+ * too thin to tap. Both bars also count what the app draws over the element
  * (ui-tree/standing.ts#Scene.standing owns the rule): `fully: true` with
  * nothing drawn over any of it, the default with nothing drawn over its
- * centre — the point the next tap presses.
+ * centre.
  * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md
  *
  * Every match is judged, not only the actionable one: an id can sit on a

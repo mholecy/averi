@@ -212,10 +212,12 @@ function clearOf(r: ClearedLook, { point, moved }: Aim): ResolvedClear {
  * caller's hands if this throws. The protocol is the model's
  * (`KeyboardModel.dismiss`, with the reasons): the window model presses
  * `back` unless the state is hidden or the witness denies the keyboard, and
- * confirms nothing; the in-tree model reads one tree, taps the first
- * usable configured dismissal when a band is up, confirms with up to
- * KEYBOARD_HIDE_CONFIRM_LOOKS re-reads, and returns a warning — not a
- * throw — when nothing usable is configured.
+ * confirms nothing; the in-tree model reads one tree and, when a band is
+ * up, taps the usable configured dismissals in order — the next only when
+ * the one before left the keyboard up, each confirmed with up to
+ * KEYBOARD_HIDE_CONFIRM_LOOKS re-reads — throws AfterDismissalTap when the
+ * last leaves it up, and returns a warning — not a throw — when nothing
+ * usable is configured.
  */
 export function dismissKeyboard(adapter: KeyboardAdapter, opts: DismissOptions): Promise<DismissResult> {
   return keyboardModel(adapter).dismiss(opts);
