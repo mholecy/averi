@@ -221,6 +221,15 @@ export interface AveriServerDeps {
   version: string;
 }
 
+/**
+ * A number argument that may not be negative (swipe's `durationMs`, get_logs' `sinceSeconds`), refused by the
+ * handler's first line, before a device is bound — not by a `.nonnegative()` in the schema, which would add bytes to
+ * the listed surface (tests/mcp/tool-surface-budget.test.ts).
+ */
+const refuseNegative = (name: string, value: number | undefined): void => {
+  if (value !== undefined && value < 0) throw new Error(`${name} must be 0 or more, not ${value}`);
+};
+
 /** Build the averi MCP server with all its tools registered. Does not connect it. */
 export function createAveriServer({ registry, version }: AveriServerDeps): McpServer {
   const server = new McpServer({ name: 'averi', version }, { instructions: serverInstructions(version) });
@@ -480,9 +489,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, direction, fromX, fromY, toX, toY, durationMs, configPath: cp }) => {
-      // Checked here, before a device is bound, not by a `.nonnegative()` in the schema: that costs the listed
-      // surface bytes (tests/mcp/tool-surface-budget.test.ts).
-      if (durationMs !== undefined && durationMs < 0) throw new Error(`durationMs must be 0 or more, not ${durationMs}`);
+      refuseNegative('durationMs', durationMs);
       // Exactly one of the two, checked before a device is bound: the SDK
       // takes a raw shape, which cannot say "one of", so the handler does.
       const given = [fromX, fromY, toX, toY].filter((c) => c !== undefined).length;
@@ -749,9 +756,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, sinceSeconds, grep, maxLines, configPath: cp }) => {
-      // Checked here, before a device is bound, not by a `.nonnegative()` in the schema: that costs the listed
-      // surface bytes (tests/mcp/tool-surface-budget.test.ts).
-      if (sinceSeconds < 0) throw new Error(`sinceSeconds must be 0 or more, not ${sinceSeconds}`);
+      refuseNegative('sinceSeconds', sinceSeconds);
       const { adapter } = await serve(p, TOOL_CONFIG.get_logs(p), cp);
       const all = await adapter.logs(Date.now() - sinceSeconds * 1000);
       return text(formatLogExcerpt(all, grep, maxLines));
