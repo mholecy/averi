@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
-import { findAll, findBySpec, preferInteractive, parseSelector, tapPoint } from '../../src/ui-tree/selectors.js';
+import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint } from '../../src/ui-tree/selectors.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
   role: 'container',
@@ -148,6 +148,29 @@ describe('findAll', () => {
       ],
     });
     expect(preferInteractive(findAll(twoButtons, 'id:dup'))).toBeUndefined();
+  });
+
+  it('isInteractive: the roles a user can operate, and no other', () => {
+    expect([...INTERACTIVE_ROLES]).toEqual(['button', 'textfield', 'switch', 'checkbox', 'radiobutton', 'slider']);
+    for (const role of INTERACTIVE_ROLES) expect(isInteractive(node({ role }))).toBe(true);
+    for (const role of ['text', 'container', 'image', '']) expect(isInteractive(node({ role }))).toBe(false);
+  });
+});
+
+describe('selectorString — the schema a selector argument is checked by', () => {
+  it('a selector parseSelector refuses is an issue in its own words; a good one passes', () => {
+    expect(selectorString().safeParse('text:"Continue"').success).toBe(true);
+    const bad = selectorString().safeParse('nope:x');
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues).toHaveLength(1);
+    expect(() => parseSelector('nope:x')).toThrow(bad.error?.issues[0].message);
+    expect(bad.error?.issues[0].message).not.toBe('');
+  });
+
+  it('"" is refused, unless orEmpty: no filter', () => {
+    expect(selectorString().safeParse('').success).toBe(false);
+    expect(selectorString({ orEmpty: true }).safeParse('').success).toBe(true);
+    expect(selectorString({ orEmpty: true }).safeParse('nope:x').success).toBe(false);
   });
 });
 

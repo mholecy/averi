@@ -6,23 +6,34 @@ amendment).
 
 Moved here from scope.json by backlog A32 (2026-11-11), entry by entry and unedited.
 
+## src/mcp/lifecycle.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/ui-tree/verdict.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
 ## src/flow/wipes-ahead.ts
 
 No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/fill-reformat.ts
 
+- 94.80 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-reformat.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, alone, 82 s at load 62–64): 346 mutants, 327 killed, 1 timeout, 18 survived — T4's figure and survivors; the floor stays. 97.98 % in the five fill modules' run is inflated by the other modules' tests in that run (fill-landing's and fill-type's reach the reformat rules), not by timeouts (1): the floor stays on its own tests' run
 - 94.80 % on 2026-11-03 (T4's cold run, its tests unchanged since D60: the move is D60's, not recorded then): 346 mutants, 18 survived, 1 timeout (counted killed) — the 18th is D60's new line 218, prefixOf's `walked.tokens.at(-1) === -1` emptied to true, equivalent: a last token that is no added mark is a character the typing holds (holdsMark, all spaces one kind), so `next` stays '' and the judgment is the pre-D60 one
 - 94.69 % on 2026-11-02 (D53, separatedOf; the same after review round 1's walkWhole): 320 mutants, 17 survived, 1 timeout (counted killed) — none of them in separatedOf
 - 94.35 % on 2026-11-02 (D51, markKind, digitGrouping and maskTemplate): 301 mutants, 17 survived, 1 timeout — the two survivors D51 added equivalent (markKind's `'none'` and `'grouping'` emptied: reformatOf tells only `'thousands'` and undefined apart)
 
 ## src/interact/fill-verdict.ts
 
+- 99.35 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts,src/interact/fill-reformat.ts,src/interact/fill-verdict.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, 167 s at load 57–67): 155 mutants, 1 survived; the floor stays
 - 99.35 % on 2026-11-06 (D64b-3, the focus-unread caveat; cold): 155 mutants, 1 survived
 - 99.33 % on 2026-11-01 (D36): 150 mutants, 1 survived
 
 ## src/interact/fill-landing.ts
 
+- 98.83 % on 2026-11-11 (A28, postFocusReadOf answering `{ reads, count }` and heldCountOf of a `HeldFrom`; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-landing.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, alone, 93 s at load 51–64): 428 mutants, 422 killed, 1 timeout, 5 survived, none in the new code; the floor rises 95 → 96, two under the score's whole number. Which tests share the run moves this module's figure, not the code: 99.52 % with fill-reformat.ts's tests in the run (the five fill modules together, an inflated figure: those tests reach landingOf too), 97.43 % with fill-refetch.ts and fill-type.ts (`npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts --tempDirName reports/mutation/stryker-tmp-a28`, 11 survived, all in older code), so the floor sits on the run of its own tests; 99.46 % in the cold full core group run on 2026-11-10 (D79 merge check, `npm run mutate -- --group core --force`, 350 s; 368 killed, 2 survived, 1 timeout — the group run scores above the narrowed one below, the floor stays on the narrowed figure)
 - 97.04 % on 2026-11-10 (D79 after the code review: the three optionals one `equal: EqualCount`, the equal-count condition computed once, `equalCountOf`; `npm run mutate -- --group core --force --mutate src/interact/fill-landing.ts`, cold): 371 mutants, 11 survived, 1 timeout — D71's 10 and one new, equivalent: `equalCountOf`'s `held === e.value` emptied to true under `wholeToo` — a whole landing too holds the value (`wholeLandingToo`), and a held reading of the typed count that holds it is it; the floor stays
 - 97.26 % on 2026-11-10 (D79 after review round 1, differenceOf's `length` of the typed count carries `appended` (the value itself: the count an append would show), `past` (the typing's part past the earlier text) or `partlyMasked`; `npm run mutate -- --group core --force --mutate src/interact/fill-landing.ts`, cold): 365 mutants, 10 survived, 1 timeout — the same survivors as D71's run, none in the new code; the floor stays
 - 97.10 % on 2026-11-09 (D71, showsExactly's value-itself disjunct narrowed, notLandedOf's wholeToo widened and gated on tookText; `npm run mutate -- --group core --force` at 444c8210, cold): 345 mutants, 10 survived, 1 timeout; the floor rises 94 → 95 (two points under the score's whole number)
@@ -36,6 +47,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/fill-type.ts
 
+- 93.83 % on 2026-11-11 (A28: FieldIo.read answers fill-facts.ts#FieldRead, pollValue reads it whole, the `unread` arm carrying the last read's `lost`; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, with fill-refetch.ts and fill-landing.ts, 68 s at load 50–51): 243 mutants, 223 killed, 5 timeouts, 10 survived, 5 without coverage — T9's below but one: pollValue's no-field return emptied to `{}` is killed now (it carries `lost`, which the unread arm reads); 93.88 % alone before review's FieldRead (225 mutants); the floor stays
 - 93.16 % on 2026-11-11 (T9, joined; `npm run mutate -- --group core --force --mutate src/interact/fill-type.ts`, cold, 15 s): 234 mutants, 213 killed, 5 timeouts (counted killed), 11 survived, 5 without coverage; 86.32 % before T9's tests (234 mutants, 20 survived, 12 without coverage: the unread arm, pollValue's no-field stop, the wipe of nothing, the read-back without a tree, a non-input and an input over the field's rect in whereTyped, `missing !== undefined` beside a gain). Its tests mock src/util/sleep.ts (vi.mock), so the poll's sleeps cost the run nothing (the file's tests 10 ms; 443 ms with the real sleep at pollMs 1). The 16 not killed: untested by design (2) — the landed arm's `answer.reformatted !== undefined` and `answer.focusUnread !== undefined` emptied to true, which add the key as undefined: the tests pin behaviour, not object shape (this ADR's Consequences), and fill.ts, the one caller, copies both values and tests them only with `!== undefined` (fill.ts:422-423, 451-452), so an undefined key reads as an absent one; equivalent (12) — whereTyped's `unproven` emptied to `{}` or kind '' at its before/now guard and at its last return (4: a Whereabouts is read only as `field` or `elsewhere`, so any other kind is unproven); pollValue's `steady: true` beside a landing (steady is read only when the poll did not land); pollValue's no-field return emptied to `{}` or said steady, and its last return's `observed !== undefined` emptied to true (3: an undefined reading returns unread before steady is read); the sentinel strings — inputKey's `identifier ?? ''` (no coverage: keys are compared only with each other, so any constant keys a missing identifier alike, unless an identifier is literally '' or that constant), whereTyped's `is.value ?? ''` twice (no coverage: a sibling emptied to null gains nothing, or only the sentinel, which is no part of the missing text) and its `: ''` for a value not appended (a sentinel gained is no part of the missing text: unproven as before); unreachable (2) — the switch's `default` arm and its block, the `never` check: readingOf and landingOf answer only the four kinds handled.
 
 ## src/interact/fill-refetch.ts
@@ -70,6 +82,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 - 86.60 % on 2026-11-02 (D45, direct tests of paintsOver, drawnOverAt, drawnOverStrip, ofKeyboardBand): 948 mutants, 124 survived, 3 without coverage
 - 77.22 % on 2026-11-01 (D36)
 
+## src/ui-tree/dialect.ts
+
+- 100 % on 2026-11-13 (A45, new: `npm run mutate -- --group core --force`, cold, 461 s at load 5 → 30): 42 mutants, 22 killed, 20 timeouts (counted killed), 0 survived. The timeouts are mutants of a field every reader asks (ancestry, framesUnclipped, cutAtScreen, topLayerOnly, judgesPresentations): a wrong dialect hangs a scroll loop in another suite before dialect.test.ts reports; each was checked killed by dialect.test.ts alone, by hand. Floor 95 (the row's bar)
+
 ## src/ui-tree/geometry.ts
 
 - 95.32 % on 2026-11-05 (D68 code review, OPPOSITE_EDGE; cold): the same survivors, none in OPPOSITE_EDGE
@@ -84,6 +100,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 No earlier baseline: the latest, in scope.json, is its first. Before A75 (2026-11-17) its code was scored inside
 src/ui-tree/geometry.ts, whose entries above count its mutants.
+
+## src/ui-tree/selectors.ts
+
+- 80.88 % on 2026-12-01 (A87, joined: a condition's regex compiled in parseSelector, selectorString; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 204 mutants, 160 killed, 5 timeouts (counted killed), 27 survived, 12 without coverage. Floor 78, two under the score's whole number
 
 ## src/ui-tree/standing.ts
 
@@ -108,10 +128,15 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/failure-text.ts
 
+- 98.98 % on 2026-11-11 (T22, the private `escaped` gone, the module importing util/regex.ts#escapeRegExp; `npm run mutate -- --group core --force --mutate src/adapters/failure-text.ts`, cold, 19 s): 197 mutants, 194 killed, the same 2 equivalent survivors and the same 1 runtime error as the narrowed run below — the 3 mutants fewer were the private escape's, whose class is pinned now in tests/util/regex.test.ts with src/util/regex.ts in the run
 - 99.00 % on 2026-11-11 (D74 + A17, IDB_TYPING, ADB_TYPING, withoutTypedText and the argparse branch deleted, shownCommand and shownArgs added; `npm run mutate -- --group core --force`, cold, 350 s, on 9f8bd349): 200 mutants, 198 killed, 2 survived, 0 timeouts, 0 without coverage — the equivalent survivor below, and shownCommand's default `typed = []` filled with a string, equivalent: `typed.includes(at)` holds no index either way; floor 97 kept (99 − 2); a first cold run the same day read 98.51 % with shownArgs' own default never reached (no coverage), and that default went: every caller passes its indexes; checked after the code review narrowed to the module (`--mutate src/adapters/failure-text.ts`, 19 s, on a81f0dbe): 98.99 %, 200 mutants, 197 killed, the same 2 survived, 1 runtime error — a StringLiteral mutant emptying a piece of WORD_START's String.raw, which makes the RegExp built from it invalid when the module loads, so no test runs and Stryker leaves it out of the score (the cold group run counted the same mutant killed)
 - 99.54 % on 2026-11-06 (D70 verification, a word starting scheme: is a URL word, scrub before the bound, the bound in code points; cold): 218 mutants, 1 survived, 0 timeouts — the same equivalent survivor as below
 - 99.53 % on 2026-11-06 (D70 code review, URL words, `=` and file://, a prefixed header, the bounded exception; cold): 211 mutants, 1 survived, 0 timeouts — the same equivalent survivor as below
 - 99.44 % on 2026-11-06 (D70 review round 2, argparse at exit 2 to stderr's end, lastResortText, the colon rule; cold): 180 mutants, 1 survived, 0 timeouts — the survivor is exceptionUnder's `why === undefined` emptied to false, equivalent: /^\s/ on undefined reads "undefined", no match, so the exception stands alike; 100 % on the same day (D70 review round 1; cold): 153 mutants
+
+## src/adapters/exec.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/util/regex.ts
 
@@ -361,6 +386,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/lab-run.ts
 
+- 93.44 % on 2026-11-11 (A34 before its code review: LIVE_SECS and labLiveSecs, since dropped; load-inflated, a cold run at the merge replaces it; cold full lab group `npm run mutate -- --group lab --force --tempDirName reports/mutation/stryker-tmp-a34`, 548 s at load 53–57, a device run and other agents' mutation runs beside it): 184 mutants, 6 survived, 6 without coverage, 1 runtime error — the same classes as A22's, none in the new lines
 - 93.37 % on 2026-11-11 (A22: visibility, ensure and carousel join LAB_RUN_GROUPS as live blocks; cold full lab group `npm run mutate -- --group lab --force --tempDirName reports/mutation/stryker-tmp-a22`, 319 s at load 6–17 on main c5227d28 + A22 (ADR 0038's A22 amendment; a first run at 562 s, load 45–38, was load-inflated)): 182 mutants, 6 survived, 6 without coverage, 1 runtime error — the T24 classes
 - 93.14 % on 2026-11-11 (A21; cold full lab group, 367 s at load 30–10): 176 mutants, 6 survived, 6 without coverage, 1 runtime error — the T24 classes
 - 95.42 % on 2026-11-11 (T24 code review: standingSelection, standingRun typed from RunBatchOptions; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-run.ts,scripts/truth/batch/lab-run-ios.ts --tempDirName reports/mutation/stryker-tmp-t24`, whose exit 1 is the narrowed run's): 525 mutants, 498 killed, 2 timeouts (counted killed), 15 survived, 1 runtime error, 9 no coverage — classified as T20b's: equivalent (ACCEPTED seeded, `summary ?? ''` seeded, the out folder's `meta` branches and `run-` filter, leftLine's `at < 0` as `at <= 0`, the selection's `[]` on a refusal), untested (the B_BUILD bound, the `io` fallbacks the command line alone takes, the held seam's `stderr`, the hand line's serial placeholder), unreachable under the fakes (`!opened.ok`), unreachable (`apk === undefined` and its block), the entry guard's line; superseded: 95.31 % on 2026-11-11 (T23, final: the `jvms` option passed to labBuild; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-lines.ts,scripts/truth/batch/lab-build.ts,scripts/truth/batch/lab-run.ts`, whose exit 1 is the narrowed run's): 513 mutants, 486 killed, 2 timeouts, 15 survived, 9 without coverage, 1 runtime error — the same survivors as T20b's; the labBuild call's `pre.ok` ternary is killed again (its `{ secs }` emptied stays in the untested class below); superseded: 95.30 % on 2026-11-11 (T20b code review: a selection with no live group refused, leftLine's tail guarded, liveBlock, LAB_RUN_EXIT from words.ts#EXIT; the cold full lab group run, `npm run mutate -- --group lab --force`, 279 s, every lab module at or above its floor): 512 mutants, 485 killed, 2 timeouts, 15 survived, 9 without coverage, 1 runtime error. Equivalent (9): `summary ?? ''` seeded twice (no `# Live golden:` header, no failure line either way); ACCEPTED seeded with a string (it matches no entry); `meta === undefined`'s two branches and the `run-` filter, twice each (meta is undefined only on a refused config, whose exit 2 stands, and meta holds only `run-` folders); `wanted`'s `[]` on a refused selection (the run is refused); leftLine's `at < 0` as `at <= 0` (the cleanup's tail is never at the line's start, which is its label). Untested (6): labBuild's `{ secs }` emptied (B_BUILD's default is BUILD_SECS, and no test waits out a build's bound); `o.io?.seam`, `o.io?.fs` and its `??` (the tests always pass io; only the command line runs without); the held seam's `stderr` (no test makes the runner write there); the stateful hand line's placeholder for a serial not given (that refusal is the serial's own). Unreachable under the fakes only (2): `!opened.ok` and its why — the android need's guard ran just before, but a real emulator can go away between the need and the block. Unreachable (4): `apk === undefined`, its block and its two words — a met android need has pulled the APK. The entry guard's line (4): `isMain` is never true under the tests. Superseded: 95.39 % on 2026-11-11 (T20b review round 2, narrowed, 478 mutants); 95.25 % (round 1, the cold group run, 464 mutants); 94.12 % (the first cut, 205 mutants)
@@ -371,6 +397,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/standing.ts
 
+- 98.98 % on 2026-11-11 (A34 before its code review: liveSecsOf, keptLiveRun's secs, since reworked; the same cold full lab group run, 548 s at load 53–57): 294 mutants, 2 timeouts (counted killed), 2 survived (`summary ?? ''`, equivalent; `o.io?.seam` as `o.io.seam`), 1 without coverage — none in the new lines
 - 98.97 % on 2026-11-11 (A21: standingRun sets its own exit code over the runner's; cold, `--group lab --force --mutate`): 291 mutants, 2 survived (`summary ?? ''`, equivalent; `o.io?.seam` as `o.io.seam`, only the command line passes no io), 1 without coverage
 - 99.31 % on 2026-11-11 (A21; cold full lab group, 367 s at load 30–10): 289 mutants, 1 survived (`summary ?? ''`, equivalent), 1 without coverage
 

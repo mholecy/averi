@@ -691,10 +691,10 @@ only what the tool descriptions do not already say:
   device cycle is a module** (`runCase` in `scripts/truth/run-case.ts`, ADR 0044): what a case reads is declared on the
   case, never inferred. ADR 0020: the truth outranks a hand-written expectation.
 - **A mutation run guards the pure leaves' tests** (`npm run mutate`, ADR 0038): Stryker mutates the modules
-  `scripts/mutation/scope.json` names, in four groups (`core`, `android`, `scene`, `lab`), and fails when a module's
-  score drops below its floor; each group is one Stryker process bounded at 600 s. A branch that touches a scoped
-  module, its tests or anything they import runs it cold (`npm run mutate -- --force`) before merging; a cold run reads
-  no incremental file, and each group's temp dir is in the checkout's own reports/mutation/. scope.json holds each
+  `scripts/mutation/scope.json` names, in five groups (`core`, `batch`, `android`, `scene`, `lab`), and fails when a
+  module's score drops below its floor; each group is one Stryker process bounded at 600 s. A branch that touches a
+  scoped module, its tests or anything they import runs it cold (`npm run mutate -- --force`) before merging; a cold run
+  reads no incremental file, and each group's temp dir is in the checkout's own reports/mutation/. scope.json holds each
   module's floor and latest baseline; earlier baselines are in docs/mutation-ledger.md.
 - **Releases** follow docs/release.md: gates A (off-device), B (Android) and C (iOS) before any version commit.
 

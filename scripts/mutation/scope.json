@@ -2,8 +2,8 @@
   "src/mcp/lifecycle.ts": {
     "group": "core",
     "tests": ["tests/mcp/lifecycle.test.ts"],
-    "floor": 1,
-    "baseline": "pending first cold run"
+    "floor": 77,
+    "baseline": "79.17 % on 2026-12-01 (A92, joined: stdin's end and every shutdown signal join one shutdown; measured by A98's `npm run mutate -- --group core --force`, cold, alone, 378 s at load 1 → 21, on test/a98-mutation-batch-group a5196811): 24 mutants, 19 killed, 3 survived, 2 without coverage — the default hooks (`process.once`, `process.exit`) no test runs, the budget timer's `unref()` and its `clearTimeout` dropped, and SIGHUP's name emptied. Floor 77, two under the score's whole number"
   },
   "src/ui-tree/verdict.ts": {
     "group": "core",
@@ -21,25 +21,25 @@
     "group": "core",
     "tests": ["tests/interact/fill-reformat.test.ts"],
     "floor": 92,
-    "baseline": "94.80 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-reformat.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, alone, 82 s at load 62–64): 346 mutants, 327 killed, 1 timeout, 18 survived — T4's figure and survivors; the floor stays. 97.98 % in the five fill modules' run is inflated by the other modules' tests in that run (fill-landing's and fill-type's reach the reformat rules), not by timeouts (1): the floor stays on its own tests' run"
+    "baseline": "94.80 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 346 mutants, 327 killed, 1 timeout, 18 survived — A28's narrowed figure and survivors, now the cold group's. v1.0.0's Gate A had it at 97.98 % (docs/releases/v1.0.0/mutate.log.txt): 11 of these survivors were counted killed there because fill-landing.test.ts's small-alphabet sweep passed vitest's 5 s test timeout on a loaded host (ADR 0038's A98 amendment). The floor stays"
   },
   "src/interact/fill-verdict.ts": {
     "group": "core",
     "tests": ["tests/interact/fill-verdict.test.ts"],
     "floor": 97,
-    "baseline": "99.35 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts,src/interact/fill-reformat.ts,src/interact/fill-verdict.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, 167 s at load 57–67): 155 mutants, 1 survived; the floor stays"
+    "baseline": "99.35 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 155 mutants, 154 killed, 1 survived — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
   },
   "src/interact/fill-landing.ts": {
     "group": "core",
     "tests": ["tests/interact/fill-landing.test.ts"],
     "floor": 96,
-    "baseline": "98.83 % on 2026-11-11 (A28, postFocusReadOf answering `{ reads, count }` and heldCountOf of a `HeldFrom`; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-landing.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, alone, 93 s at load 51–64): 428 mutants, 422 killed, 1 timeout, 5 survived, none in the new code; the floor rises 95 → 96, two under the score's whole number. Which tests share the run moves this module's figure, not the code: 99.52 % with fill-reformat.ts's tests in the run (the five fill modules together, an inflated figure: those tests reach landingOf too), 97.43 % with fill-refetch.ts and fill-type.ts (`npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts --tempDirName reports/mutation/stryker-tmp-a28`, 11 survived, all in older code), so the floor sits on the run of its own tests; 99.46 % in the cold full core group run on 2026-11-10 (D79 merge check, `npm run mutate -- --group core --force`, 350 s; 368 killed, 2 survived, 1 timeout — the group run scores above the narrowed one below, the floor stays on the narrowed figure)"
+    "baseline": "97.43 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 428 mutants, 416 killed, 1 timeout, 11 survived — A28's run with fill-refetch.ts and fill-type.ts read the same. v1.0.0's Gate A had it at 99.53 % (docs/releases/v1.0.0/mutate.log.txt), and A28's alone run at 98.83 %: in both, mutants only fill-landing.test.ts's small-alphabet sweep reaches were counted killed when the sweep passed vitest's 5 s test timeout on a loaded host (ADR 0038's A98 amendment). The floor stays at 96, 1.43 under this score"
   },
   "src/interact/fill-type.ts": {
     "group": "core",
     "tests": ["tests/interact/fill-type.test.ts"],
     "floor": 91,
-    "baseline": "93.83 % on 2026-11-11 (A28: FieldIo.read answers fill-facts.ts#FieldRead, pollValue reads it whole, the `unread` arm carrying the last read's `lost`; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, with fill-refetch.ts and fill-landing.ts, 68 s at load 50–51): 243 mutants, 223 killed, 5 timeouts, 10 survived, 5 without coverage — T9's below but one: pollValue's no-field return emptied to `{}` is killed now (it carries `lost`, which the unread arm reads); 93.88 % alone before review's FieldRead (225 mutants); the floor stays"
+    "baseline": "93.83 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 243 mutants, 223 killed, 5 timeouts, 10 survived, 5 without coverage — A28's survivors, as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
   },
   "src/interact/fill-refetch.ts": {
     "group": "core",
@@ -98,8 +98,8 @@
   "src/ui-tree/selectors.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/selectors.test.ts"],
-    "floor": 78,
-    "baseline": "80.88 % on 2026-12-01 (A87, joined: a condition's regex compiled in parseSelector, selectorString; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 204 mutants, 160 killed, 5 timeouts (counted killed), 27 survived, 12 without coverage. Floor 78, two under the score's whole number"
+    "floor": 84,
+    "baseline": "86.76 % on 2026-12-02 (A98 review round 1: tests/ui-tree/selectors.test.ts now calls selectorString — a refused selector its own issue, '' refused unless orEmpty — and pins INTERACTIVE_ROLES and isInteractive; `npm run mutate -- --group core --force --mutate src/ui-tree/selectors.ts`, cold, alone, 27 s at load 1, the core group's tests): 204 mutants, 172 killed, 5 timeouts (counted killed), 27 survived, 0 without coverage. A98's first core run scored 78.43 % (155 killed, 32 survived, 12 without coverage): A87's 80.88 % had counted five of those survivors killed (selectorString's refinement emptied and four of INTERACTIVE_ROLES' names, static mutants that every test of the group runs against) only because tests/interact/fill-landing.test.ts's small-alphabet sweep passed vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment); the new cases kill them and the 12 uncovered. Floor 84 (was 78), two under the score's whole number"
   },
   "src/ui-tree/standing.ts": {
     "group": "scene",
@@ -135,13 +135,13 @@
     "group": "core",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.98 % on 2026-11-11 (T22, the private `escaped` gone, the module importing util/regex.ts#escapeRegExp; `npm run mutate -- --group core --force --mutate src/adapters/failure-text.ts`, cold, 19 s): 197 mutants, 194 killed, the same 2 equivalent survivors and the same 1 runtime error as the narrowed run below — the 3 mutants fewer were the private escape's, whose class is pinned now in tests/util/regex.test.ts with src/util/regex.ts in the run"
+    "baseline": "98.43 % on 2026-12-01 (A94: the host's own temporary folder scrubbed to `<tmp>` before home; the same A98 core run): 256 mutants, 251 killed, 4 survived, 1 runtime error. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "core",
-    "tests": ["tests/adapters/exec.test.ts"],
-    "floor": 1,
-    "baseline": "pending first cold run"
+    "tests": ["tests/adapters/exec.test.ts", "tests/adapters/exec-home.test.ts"],
+    "floor": 76,
+    "baseline": "78.26 % on 2026-12-02 (A93, joined: a closed stdin no crash, an outside kill no timeout; tests/adapters/exec-home.test.ts joins its tests in A98's review round 1; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts`, cold, alone, 25 s at load 2, the core group's tests): 69 mutants, 54 killed, 13 survived, 2 without coverage — execOptions' shape (an undefined key kept: the tests pin behaviour, this ADR's Consequences), the stdin guard and its optional chains, `encoding: 'buffer'` emptied, the cause's undefined arm, a non-numeric exit code read as one, and hostTmp's empty read. Without exec-home.test.ts (A98's first core run) 75.36 %: hostHome's catch uncovered. tests/adapters/exec.test.ts's HOME stubs read process.env through a node:os mock, so they hold under Stryker's worker threads (ADR 0038's A98 amendment). Floor 76, two under the score's whole number"
   },
   "src/util/regex.ts": {
     "group": "core",
@@ -216,67 +216,67 @@
     "baseline": "100 % on 2026-11-03 (D43 code review, blockedBy in IDB_TYPEABLE; cold): 26 mutants, 24 valid, 0 survived, 2 runtime errors"
   },
   "scripts/truth/batch/words.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/words.test.ts", "tests/truth/batch/steps.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: canonicalJson moved here from records.ts; cold): 166 mutants, 0 survived"
   },
   "scripts/truth/batch/select.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/select.test.ts"],
     "floor": 97,
     "baseline": "99.44 % on 2026-11-04 (T2 S1 code review, its WARN and ERROR lines through words.ts; cold): 177 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/run-dir.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/run-dir.test.ts"],
     "floor": 97,
     "baseline": "99.41 % on 2026-11-05 (T2b-1: an out folder that cannot be made is a refusal; cold): 169 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/shell.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/shell.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-11 (A21; cold full core group): 10 mutants, 0 survived"
   },
   "scripts/truth/batch/steps.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/steps.test.ts"],
     "floor": 97,
     "baseline": "99.25 % on 2026-11-04 (T2 S3: holdsGoldenHeader shared with cases.ts; cold): 134 mutants, 1 survived, 6 timeouts — the same equivalent"
   },
   "scripts/truth/batch/io.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/io.test.ts", "tests/truth/batch/run-dir.test.ts", "tests/truth/batch/steps.test.ts"],
     "floor": 93,
     "baseline": "96.43 % on 2026-11-05 (T2 S6b code review: freshIn, a kept file never overwritten; cold): 84 mutants, 3 survived — the same three equivalents, none in freshIn"
   },
   "scripts/truth/batch/bounded.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/bounded.test.ts"],
     "floor": 97,
     "baseline": "99.13 % on 2026-11-05 (T2 batch-13 fixes: execOf's throw carries the call's stderr; cold): 229 mutants, 2 survived — the same two equivalents"
   },
   "scripts/truth/batch/abort.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/abort.test.ts"],
     "floor": 96,
     "baseline": "98.89 % on 2026-11-05 (T2c review round 1: the completeness bound pinned on fake time, real timers back after every test; cold): 451 mutants, the same survivor"
   },
   "scripts/truth/batch/preconditions.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/preconditions.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2 S3 code review: caller names quoted, the top read through the fs given, the table load shared from live-table.ts; cold): 279 mutants, 0 survived, 1 timeout — after `what`'s unset test was made to tell `undefined` apart (nameInLine let it through, an equivalent)"
   },
   "scripts/truth/batch/cases.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/cases.test.ts"],
     "floor": 97,
     "baseline": "99.64 % on 2026-11-11 (A21: runFiles' `.rejudge.json` from rejudge-failures.ts; cold, `--group core --force --mutate`): 276 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/live-table.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/preconditions.test.ts", "tests/truth/batch/cases.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2 S3 code review: LiveSelection, DEFAULT_GROUPS, unreadLive and loadTable moved here; cold): 11 mutants, 0 survived — liveTableOf reached in the sandbox through a temp folder with no live-cases.ts, whose load rejects"
@@ -306,19 +306,19 @@
     "baseline": "99.74 % on 2026-11-11 (T20a code review: its readers and hand lines imported from ../chooser-readers.ts, the handler query handlersArgv; cold, 243 s): 389 mutants, 1 survived, 3 timeouts — the same equivalent"
   },
   "scripts/truth/batch/runner-lines.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/runner-lines.test.ts", "tests/truth/batch/runner.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: the need end's builders; canonicalJson from words.ts; cold, final): 370 mutants, 2 timeouts (counted killed)"
   },
   "scripts/truth/batch/records.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/records.test.ts", "tests/truth/batch/runner.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: canonicalJson moved to words.ts; cold): 73 mutants, 0 survived"
   },
   "scripts/truth/batch/runner.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/runner.test.ts"],
     "floor": 97,
     "baseline": "99.46 % on 2026-11-11 (A21: BatchResult, the setExitCode backstop; cold, `--group core --force --mutate`): 551 mutants, 0 survived, 3 without coverage"
@@ -351,7 +351,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/lab-run.test.ts"],
     "floor": 93,
-    "baseline": "93.44 % on 2026-11-11 (A34 before its code review: LIVE_SECS and labLiveSecs, since dropped; load-inflated, a cold run at the merge replaces it; cold full lab group `npm run mutate -- --group lab --force --tempDirName reports/mutation/stryker-tmp-a34`, 548 s at load 53–57, a device run and other agents' mutation runs beside it): 184 mutants, 6 survived, 6 without coverage, 1 runtime error — the same classes as A22's, none in the new lines"
+    "baseline": "95.60 % on 2026-12-01 (A98: the chooser block's own open refused after its needs were met, B_BUILD carried to the Android build's bound, and leftLine's tail at index 0 (`at < 0` as `at <= 0`, which T24's baseline in the ledger called equivalent: no real line starts with its tail, a synthetic one does; T24 had the B_BUILD bound untested and `!opened.ok` unreachable under the fakes), killed by tests/truth/batch/lab-run.test.ts; `npm run mutate -- --group lab --force`, cold, alone, 299 s at load 4 → 10, on test/a98-mutation-batch-group a5196811): 183 mutants, 174 killed, 3 survived, 5 without coverage, 1 runtime error — v1.0.0's Gate A had it at 93.41 %, 0.41 over its floor. What is left cannot be killed through labRun: the chooser block's no-APK guard (its condition and two strings, 4 mutants: the android need's check sets the pulled APK before any block it lets run), ACCEPTED's empty list given an entry no preferred block holds, and the CLI entry (3). The floor stays"
   },
   "scripts/truth/batch/lab-run-ios.ts": {
     "group": "lab",
@@ -363,7 +363,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/standing.test.ts", "tests/truth/batch/lab-run.test.ts", "tests/truth/batch/lab-run-ios.test.ts"],
     "floor": 97,
-    "baseline": "98.98 % on 2026-11-11 (A34 before its code review: liveSecsOf, keptLiveRun's secs, since reworked; the same cold full lab group run, 548 s at load 53–57): 294 mutants, 2 timeouts (counted killed), 2 survived (`summary ?? ''`, equivalent; `o.io?.seam` as `o.io.seam`), 1 without coverage — none in the new lines"
+    "baseline": "99.00 % on 2026-12-01 (A98, unchanged since A34's code review; the same A98 lab run): 301 mutants, 296 killed, 2 timeouts (counted killed), 2 survived, 1 without coverage — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
   },
   "scripts/release/pack-files.ts": {
     "group": "lab",

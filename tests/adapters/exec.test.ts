@@ -4,6 +4,14 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:
 import { join } from 'node:path';
 import { exec, ExecError, hostHome, hostPaths, hostPathsOut } from '../../src/adapters/exec.js';
 
+// os.homedir() reads the process's own $HOME, which a worker thread's process.env is a copy of: under Stryker's
+// thread pool a `vi.stubEnv('HOME', …)` never reaches it. Read it from process.env, as it is read on POSIX, so the
+// stubs below hold in either pool (ADR 0038's A98 amendment).
+vi.mock('node:os', async (real) => {
+  const os = await real<typeof import('node:os')>();
+  return { ...os, homedir: () => process.env.HOME ?? os.homedir() };
+});
+
 describe('exec', () => {
   it('captures stdout as a Buffer', async () => {
     const result = await exec('printf', ['hello']);
