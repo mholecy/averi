@@ -9,6 +9,7 @@ value passes with no key landed; residual 3 accepted; follow-up D64b). Amended 2
 where such a reading is not exactly the value; residual 3 restated). Amended 2026-11-09 (D72: Android's reading keeps
 outer spaces — the ⚠ line counts what the app holds; residual 3 narrowed). Amended 2026-11-11 (A28: the gate is a row
 of one table in fill-landing.ts, the held count beside it; the field's reads one module; no behaviour changed).
+Amended 2026-12-01 (A88: the read after focus also feeds the rect the twin fallback looks for; the gate unaffected).
 
 ## Context
 
@@ -296,6 +297,27 @@ fill-verdict 99.35 % (floor 97). A module's narrowed figure moves with the tests
 scored 99.52 % and fill-reformat 97.98 % with all five fill modules' tests in one run, figures their floors do not rest
 on (scripts/mutation/scope.json). A forms A/B on a device, which the review card
 recommends for FK2, is not run here.
+
+## Amendment: the twin follows the field until typing starts (2026-12-01, A88)
+
+Audit 2026-12-01 (docs/architecture-reviews/2026-12-01-ten-agent-audit.md, B-29 #1; backlog A88). A field that
+keyboard avoidance moves on focus, named by a `value:` or `text:` selector, was reported "could not be found again" on
+a fill that landed: once typing (or a clear's delete) changed its text the selector stopped matching, and `sameField`
+looked for the twin at the pre-tap rect.
+
+- **What the read after focus feeds, one more thing:** besides the count, the screen of the twin's guard and the rest
+  listed under Context, the field it finds is now the identity the twin fallback looks for. `fieldRefetch` follows the
+  newest field a read finds before typing (the node chosen at focus until one does) and freezes it when typing starts;
+  a read that loses the field keeps the identity it had.
+- **The gate is unaffected.** The skipped row is a sole `id` selector, which keeps matching through typing, and with no
+  read before typing the twin is off (`typing-unread`): the identity it would have fed is never asked there.
+- **Not covered:** a value typed after a clear. That row of `postFocusReadOf` reads nothing after focus (the clear
+  counts off the pre-tap read), so no read finds the moved field before its value changes, and the read-back stays
+  `lost`. A field moved by the delete itself, or once typing started, is not followed either.
+
+Proof: unit tests — tests/interact/fill-refetch.test.ts ("the identity follows the field until typing starts"), and
+fill.test.ts's "a field that MOVED on focus" cases (a placeholder `text:` selector typed without a clear, and a clear
+alone, now verified; a value after a clear still `lost`). The golden replay never types: Changed 0.
 
 ## Residuals accepted
 
