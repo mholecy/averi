@@ -10,8 +10,8 @@ import {
 
 /**
  * `npm run mutate`: Stryker over the modules scope.json names, one group at a time (core, batch, android, scene, then
- * lab: one Stryker process each, bounded at GROUP_BOUND_MS), then each module's score held to its own floor there. Fails
- * if any group fails. Why, when, the groups and the floor rule:
+ * lab: one Stryker process each, bounded at GROUP_BOUND_MS), then each module's score held to its own floor there.
+ * Fails if any group fails. Why, when, the groups and the floor rule:
  * docs/adr/0038-a-mutation-run-guards-the-pure-leaves-tests.md.
  *
  *   node --import tsx scripts/mutation/mutate.ts [--group core|batch|android|scene|lab] [<stryker run argument> …]

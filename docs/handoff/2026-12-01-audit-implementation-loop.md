@@ -35,8 +35,8 @@ only for the owner decisions listed in §5.
 - Commands: `npm run lint`, `npx vitest run` (the full suite takes ~15 s), `npm run build`.
 - Golden: `node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth`. Inside the sandbox OCR rows
   are skipped (no Vision), which is expected.
-- Mutation: `npm run mutate -- --group <g> --force`, cold, for groups `core`, `android`, `scene` and `lab`. Since A37
-  the temp dir is per checkout, so pass no `--tempDirName`.
+- Mutation: `npm run mutate -- --group <g> --force`, cold, for groups `core`, `batch` (A98), `android`, `scene` and
+  `lab`. Since A37 the temp dir is per checkout, so pass no `--tempDirName`.
 - These failures are not regressions:
   - `wda.test.ts`'s real-`lsof` case fails with EPERM in the sandbox;
   - `git branch -d` and `git worktree remove` may print "could not lock config";

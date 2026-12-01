@@ -39,6 +39,8 @@ Amended 2026-11-17 (A75: geometry.ts splits; src/ui-tree/scroll-clips.ts joins t
 see the A75 amendment at the end).
 Amended 2026-12-01 (A85, A87: ui-tree/verdict.ts and ui-tree/selectors.ts joined the run — see the 2026-12-01
 amendment below).
+Amended 2026-12-01 (A98: the runner core of scripts/truth/batch/ leaves core for a fifth group, `batch`; A92's
+mcp/lifecycle.ts and A93's adapters/exec.ts joined the run — see the A98 amendment at the end).
 
 ## Context
 
@@ -2136,3 +2138,54 @@ mutate -- --group core --force`, 501 s): verdict.ts 87.18 % (39 mutants, 4 survi
 selectors.ts 80.88 % (204 mutants, 27 survived, 12 without coverage, 5 timeouts counted killed), floor 78. Every other
 core and android module stayed at or above its floor. The cold core run took 501 s, past this ADR's ~480 s split line
 and under its 600 s bound: the split the T2b-2 amendment planned is backlog row A98.
+
+## Amendment: the runner core takes a group of its own, `batch` (2026-12-01, backlog A98)
+
+The cold core group took 417 s at v1.0.0 and 501 s on 991537b4 (the A85/A87 amendment above), past this ADR's ~480 s
+line. The T2b-2 part planned the split for that day: src/ from the runner core. **A fifth group, `batch`**, holds the
+14 runner-core modules of scripts/truth/batch/ (words, select, run-dir, shell, steps, io, bounded, abort,
+preconditions, cases, live-table, runner-lines, records, runner), each with its tests unchanged. GROUPS is core,
+batch, android, scene, lab (scripts/mutation/group.mjs); `npm run mutate -- --force` and docs/release.md's Gate A run
+all five, one Stryker process each.
+
+The split takes no test away from any mutant. No batch test imports a module of another group, no test of core,
+android or scene imports a batch module, and the 14 modules import nothing from src/ but types. Lab's tests import
+batch's modules, what the lab is built on, so batch sits below lab: tests/mutation/group.test.ts's import guard lets a
+test import a module of a group before its own in GROUPS, and its one named case is now lab's tests importing batch
+(lab's tests/truth/replies.test.ts also imports core's src/ leaves). A new case there pins the families: core holds
+src/ modules only, batch scripts/truth/batch/'s only, 14 of them, and every other module of that folder is lab's.
+
+Measured cold, with no other Stryker on the machine, one group after the other on a5196811
+(`npm run mutate -- --group <g> --force`): **core 378 s** (load 1 → 21), **batch 69 s** (4 → 11), android 24 s
+(4 → 11), scene 149 s (4 → 27), lab 299 s (4 → 10). Every module is at or above its floor. Each mutant's status in
+the new core and batch runs was compared with 991537b4's cold core run (by file, mutator, replacement and place): 7 418
+read the same; 233 belong to failure-text.ts and ios-liveness.ts, whose code changed since (A93, A94), and match none;
+30 moved between Killed and Timeout, both detected; 2 of ios-typing.ts's went from Killed to a runtime error, which
+no score counts. 27 went from Killed to Survived, every one of them
+"Test timed out in 5000ms" in the earlier run, killed by tests/interact/fill-landing.test.ts's small-alphabet sweep (the
+invariants over every reading of eight characters, about 117 000 readingOf calls): 11 in fill-reformat.ts, 9 in
+fill-landing.ts, 5 in selectors.ts and 2 in draw-order.ts. Not the split: the test and those mutants are core's in
+both runs. On a loaded host the sweep under a mutant passes vitest's 5 s test timeout, which Stryker counts as a kill;
+on this run it ran to its end and the mutants survive. So the earlier group figures of those modules were inflated by
+load, and this run's equal A28's narrowed ones (fill-reformat.ts 94.80 %, fill-landing.ts 97.43 %). selectors.ts's
+floor sat on its inflated 80.88 %, 0.43 under this run's 78.43 %, and goes to 76, two under the score's whole number
+(the reason is in its baseline). The other floors stay. The sweep's load sensitivity is left as it is: a timeout of
+its own, or a smaller sweep, is a row of its own.
+
+Two modules the round's rows changed joined `core` with placeholder floors and are measured here: A92's
+src/mcp/lifecycle.ts (tests/mcp/lifecycle.test.ts) 79.17 % (24 mutants, 3 survived, 2 without coverage), floor 77,
+and A93's src/adapters/exec.ts (tests/adapters/exec.test.ts) 75.36 % (69 mutants, 13 survived, 4 without coverage),
+floor 73. exec.test.ts first ran under Stryker here, and its dry run failed: os.homedir() reads the process's own
+$HOME, which a worker thread's process.env only copies, so its `vi.stubEnv('HOME', …)` cases failed in Stryker's thread
+pool. The file now mocks node:os's homedir to read process.env.HOME, as tests/adapters/exec-home.test.ts mocks it to
+throw; it passes in both pools. failure-text.ts, changed by A94, scores 98.43 % (256 mutants), its floor 97 kept.
+
+scripts/truth/batch/lab-run.ts scored 93.41 % at v1.0.0, 0.41 over its floor. tests/truth/batch/lab-run.test.ts now
+kills three more of its mutants: the chooser block's own open refused after its needs were met, B_BUILD carried to
+the Android build's bound, and leftLine's tail found at the line's start. It scores 95.60 %; its floor stays 93. What
+survives cannot be reached through labRun (its baseline says why).
+
+The six baselines that still told of runs before a merge (A28's four fill modules, A34's lab-run.ts and standing.ts)
+are this run's now, their old texts moved to docs/mutation-ledger.md by the A32 rule. The ledger holds one section per
+scope.json module, src/ui-tree/dialect.ts's first run among them (A45's, replaced in scope.json without moving), and
+tests/mutation/ledger.test.ts holds its headings to scope.json's keys.

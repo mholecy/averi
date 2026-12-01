@@ -176,12 +176,13 @@ describe('a group\'s tests: every scoped test that imports a module of a group i
     // false pass. So a scoped test that imports a module of a group runs in that group — unless the test's group builds
     // on the module's (GROUPS' order: core, batch, android, scene, lab). Lab's tests import batch's modules, what the lab
     // is built on (runner, bounded, io …), and may kill batch mutants too (in main's single run lab-batch.test.ts was the
-    // first killer of some); batch's own tests must suffice for batch's floors, and T2b-2's per-mutant compare with the
-    // single run found every status unchanged (ADR 0038, T2b-2; A98 split batch out of core). Lab's tests/truth/replies.test.ts
-    // imports core's src/ leaves too. The same for scene's (A25): its tests build scenes on core's draw order and
-    // geometry, and core's own tests hold core's floors. Android's (A27) sits below scene and lab because their tests
-    // read its parsers: scene's tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's
-    // tests/truth/batch/lab-emu.test.ts too; android's own tests import core's modules only.
+    // first killer of some); batch's own tests must suffice for batch's floors. T2b-2's per-mutant compare with the
+    // single run found every status unchanged, and A98's, splitting batch out of core, found no kill the split took
+    // (ADR 0038, its T2b-2 part and A98 amendment). Lab's tests/truth/replies.test.ts imports core's src/ leaves too.
+    // The same for scene's (A25): its tests build scenes on core's draw order and geometry, and core's own tests hold
+    // core's floors. Android's (A27) sits below scene and lab because their tests read its parsers: scene's
+    // tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's tests/truth/batch/lab-emu.test.ts too;
+    // android's own tests import core's modules only.
     const misplaced: string[] = [];
     for (const test of testFiles.filter((t) => inGroup(t))) {
       const source = readFileSync(join(root, test), 'utf8');
