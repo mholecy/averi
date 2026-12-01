@@ -3498,7 +3498,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(strokesOf(played)).toEqual([]);
     expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within: CAROUSEL, refused: { of: 'noRoom', rect: CAROUSEL, toward: 'right', room: 0, keyboard: { lineY: 1300, remedy: BACK } } });
     expect(failureOf(played, 'id:x').message).toBe(
-      'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above it, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
+      'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
     );
   });
 });

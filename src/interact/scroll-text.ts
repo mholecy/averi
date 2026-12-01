@@ -936,17 +936,18 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
  * advice after — then scrolled again.
  */
 function noRoomText({ rect, toward, room, keyboard }: Extract<WithinRefusal, { of: 'noRoom' }>, remedy: WithinRemedy): string {
-  // A sideways stroke's room is its width, unless the keyboard leaves its line no room: then `room` is the height above it.
+  // A sideways stroke's room is its width, unless the keyboard leaves its line no room: then `room` is the height above
+  // the keyboard, and the floor TOUCH_SLOP.
   const sidewaysCovered = axisOf(toward) === 'horizontal' && keyboard !== undefined;
-  const side = sidewaysCovered ? 'height above it' : axisOf(toward) === 'vertical' ? 'height' : 'width';
-  const needs = sidewaysCovered ? `${TOUCH_SLOP} a sideways swipe needs` : `${MIN_STROKE_BOX} a swipe needs`;
+  const side = sidewaysCovered ? 'height above the keyboard' : axisOf(toward) === 'vertical' ? 'height' : 'width';
+  const floor = sidewaysCovered ? TOUCH_SLOP : MIN_STROKE_BOX;
+  const needs = `${floor} a ${sidewaysCovered ? 'sideways ' : ''}swipe needs`;
   const covers = keyboard === undefined ? '' : `the keyboard covers it from y ${keyboard.lineY}, `;
-  // Too short by itself (under MIN_STROKE_BOX; a sideways height the keyboard leaves is under TOUCH_SLOP, less still),
-  // or long enough and cut under it by what is drawn over it — each said with the keyboard's cover first when it cuts
-  // the scroll view.
+  // Too short by itself (under the floor), or long enough and cut under it by what is drawn over it — each said with
+  // the keyboard's cover first when it cuts the scroll view.
   const tooShort = covers === '' ? `${room} of its ${side} lies on the screen` : `${covers}leaving ${room} of its ${side}`;
   const cut = covers === '' ? `what is drawn over it leaves too little of the ${room} of its ${side} on the screen` : `${covers}and what is drawn over it leaves too little of the ${room} of its ${side} left`;
-  const short = room < MIN_STROKE_BOX ? `${tooShort}, under the ${needs}` : cut;
+  const short = room < floor ? `${tooShort}, under the ${needs}` : cut;
   const way =
     keyboard === undefined
       ? `${remedy.showMore}, then ${remedy.again}`

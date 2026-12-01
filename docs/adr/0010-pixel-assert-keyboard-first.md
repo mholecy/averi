@@ -821,8 +821,8 @@ of the scroll view shows, or hide the keyboard first (`` `dismissKeyboard: true`
 run the flow again` — steps, not tool calls, the no-keyboard case too. No keyboard over it: `54 of its height lies on
 the screen, under the 80 a swipe needs`, the hide clause dropped. Room of 80 or more cut by what is drawn over it: `what
 is drawn over it leaves too little of the N of its height` (`… left` after the keyboard clause). A sideways stroke: `of
-its width` (and, since A89, below, the keyboard's: `leaving N of its height above it, under the 24 a sideways swipe
-needs`). How to hide the keyboard follows the platform's `KeyboardRemedy` (review round 1, MAJOR-1), one source: the
+its width` (and, since A89, below, the keyboard's: `leaving N of its height above the keyboard, under the 24 a
+sideways swipe needs`). How to hide the keyboard follows the platform's `KeyboardRemedy` (review round 1, MAJOR-1), one source: the
 round carries the applied cover's remedy (`lastCover`) into the refusal (**superseded 2026-11-17, A70**: the plan's
 `noRoom` carries it, below), and `hideKeyboard` words it by `dismissal`
 through the shared helpers — the MCP tool's `src/interact/target-text.ts#hideKeyboardBriefly` (`press_key back`, or a
@@ -987,6 +987,23 @@ region lying below the keyboard line hands it a keyboard top outside the box, be
 judged on width alone. That is out of scope here. **Closed 2026-12-01 (A89)** (below): a sideways stroke's room needs
 the row's TOUCH_SLOP above the keyboard line, for the region and every told scroll view alike.
 
+## Amendment: A70 — the plan's no-room carries the whole keyboard (2026-11-17)
+
+**Context.** D80 (c) had the plan give the keyboard's top (`NamedNoRoom.keyboardTop`, a bare number) and the round add
+the remedy from the last cover it applied (`lastCover`). The two were held together by a comment: a top with no cover
+applied dropped the keyboard from the refusal, and the types allowed it. It was unreachable only because a band-only
+line is idb's, and idb's `within` is refused `untold` before any plan.
+
+**Decision.** The plan's memory keeps the keyboard its strokes stay above as one
+`src/interact/target-text.ts#KeyboardUp`, its line with its remedy (`src/interact/scroll-read.ts#ReadJudgement`'s
+`strokeKeyboard`: the line `src/interact/scroll-read.ts#strokeLine`'s, the remedy the applied cover's, else the
+read's). `src/interact/stroke-plan.ts#NamedNoRoom` carries `keyboard?: KeyboardUp` when the keyboard cuts the named
+view's part, and the round passes the plan's `noRoom` into the refusal whole: it adds nothing, and `lastCover` is read
+only by the failure text. A `KeyboardUp` has one builder, `src/interact/target-text.ts#keyboardUp`, and the applied
+cover hands out its own (`src/interact/scroll-read.ts#keyboardUpOf`).
+
+**Golden.** Changed 0. Replies are byte-identical.
+
 ## Amendment: A89 — a sideways stroke needs room above the keyboard line (2026-12-01)
 
 **Context.** The 2026-12-01 audit (docs/architecture-reviews/2026-12-01-ten-agent-audit.md, B-10).
@@ -1012,8 +1029,8 @@ the height left above the keyboard's top (0 when none), not the width
 (`src/interact/stroke-plan.ts#NoRoomFacts`). The keyboard is said only when it is the reason. A carousel the keyboard
 cuts but leaves TOUCH_SLOP of is judged on its width as before. The words (`src/interact/scroll-text.ts#noRoomText`):
 `within <it> names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y
-1300, leaving 0 of its height above it, under the 24 a sideways swipe needs — swipe the screen so more of the scroll
-view shows, or hide the keyboard first (press_key back), then scroll_until it again`. A strip both narrower than
+1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of
+the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again`. A strip both narrower than
 MIN_STROKE_BOX and covered says the keyboard, because hiding it is part of the way out.
 
 **Residuals.** Not measured on a device. The rule fails closed: a stroke that was sent on the keys is now sent over
@@ -1023,28 +1040,12 @@ below it, moves anything is the old fallback's question, unchanged.
 **Golden.** Changed 0. No recorded truth tree strokes sideways under a keyboard.
 
 **Tests.** tests/interact/stroke-plan.test.ts: the repro gives the screen box above the keys. A carousel the keyboard
-cuts has room at 24 above the line and none at 23. A thin one no keyboard cuts keeps its room. The invariant: every
-stroke with a cover touches down above it and inside its box, over told scroll views of both axes around the line, in
-every direction. A region below the line gives the row. The named carousel gives `noRoom` 0 and 23 with the keyboard,
+cuts has room at 24 above the line and none at 23. A thin one no keyboard cuts keeps its room. The flush probe over
+the carousel below the line is none. The invariant: every stroke with a cover touches down above it and inside its
+box, over told scroll views of both axes around the line, in every direction, for the plan's stroke, the flush
+probe's and a named scroll view's. A region below the line gives the row. The named carousel gives `noRoom` 0 and 23 with the keyboard,
 none at 24, and the keyboard is said first for a narrow strip. tests/interact/scroll-rounds.test.ts: the named
 carousel stops before any swipe, with the whole sentence.
-
-## Amendment: A70 — the plan's no-room carries the whole keyboard (2026-11-17)
-
-**Context.** D80 (c) had the plan give the keyboard's top (`NamedNoRoom.keyboardTop`, a bare number) and the round add
-the remedy from the last cover it applied (`lastCover`). The two were held together by a comment: a top with no cover
-applied dropped the keyboard from the refusal, and the types allowed it. It was unreachable only because a band-only
-line is idb's, and idb's `within` is refused `untold` before any plan.
-
-**Decision.** The plan's memory keeps the keyboard its strokes stay above as one
-`src/interact/target-text.ts#KeyboardUp`, its line with its remedy (`src/interact/scroll-read.ts#ReadJudgement`'s
-`strokeKeyboard`: the line `src/interact/scroll-read.ts#strokeLine`'s, the remedy the applied cover's, else the
-read's). `src/interact/stroke-plan.ts#NamedNoRoom` carries `keyboard?: KeyboardUp` when the keyboard cuts the named
-view's part, and the round passes the plan's `noRoom` into the refusal whole: it adds nothing, and `lastCover` is read
-only by the failure text. A `KeyboardUp` has one builder, `src/interact/target-text.ts#keyboardUp`, and the applied
-cover hands out its own (`src/interact/scroll-read.ts#keyboardUpOf`).
-
-**Golden.** Changed 0. Replies are byte-identical.
 
 ## Bug note
 

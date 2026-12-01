@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type StrokeMemory } from '../../src/interact/stroke-plan.js';
+import { MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type PlannedStroke, type StrokeMemory } from '../../src/interact/stroke-plan.js';
 import { shortenStroke, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
@@ -132,7 +132,11 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
     expect(planOn(carousel(thin), 'left').stroke.box).toEqual(thin);
   });
 
-  it('every stroke with a cover touches down above it, inside its box: told scroll views of either axis around the keyboard line, every direction', () => {
+  it('the flush probe over a carousel wholly below the keyboard is none — never a probe on the keys', () => {
+    expect(planProbe(startStrokes(), { toward: 'left', reach: 0.25, maxTravel: 177, gesture: BOX, facts: factsOf(carousel(BELOW)), scrollViews: [BELOW], keyboardTop: 1300 })).toBeUndefined();
+  });
+
+  it('every stroke with a cover touches down above it, inside its box: told scroll views of either axis around the keyboard line, every direction — the plan\'s, the flush probe\'s and a named one\'s', () => {
     const views: Array<{ rect: Rect; axis: 'horizontal' | 'vertical' }> = [
       { rect: { x: 0, y: 200, width: 1080, height: 180 }, axis: 'horizontal' },
       { rect: { x: 0, y: 1150, width: 1080, height: 180 }, axis: 'horizontal' },
@@ -144,11 +148,18 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
       const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: axis, rect: { ...rect } })]);
       for (const keyboardTop of [1000, 1300, 1310, 1314, 1500, 2000]) {
         for (const toward of ['up', 'down', 'left', 'right'] as const) {
-          const { stroke } = planOn(tree, toward, { keyboardTop });
           const said = `${axis} ${rectText(rect)}, keyboard ${keyboardTop}, ${toward}`;
-          expect(stroke.coverTop, said).toBeDefined();
-          expect(stroke.points!.from.y, said).toBeLessThan(stroke.coverTop!);
-          expect(stroke.points!.from.y, said).toBeGreaterThanOrEqual(stroke.box!.y);
+          const bounded = (stroke: PlannedStroke, who: string): void => {
+            expect(stroke.coverTop, `${who}: ${said}`).toBeDefined();
+            expect(stroke.points!.from.y, `${who}: ${said}`).toBeLessThan(stroke.coverTop!);
+            expect(stroke.points!.from.y, `${who}: ${said}`).toBeGreaterThanOrEqual(stroke.box!.y);
+          };
+          bounded(planOn(tree, toward, { keyboardTop }).stroke, 'plan');
+          const probe = planProbe(startStrokes(), { toward, reach: 0.25, maxTravel: 177, gesture: BOX, facts: factsOf(tree), scrollViews: [rect], keyboardTop });
+          if (probe !== undefined) bounded(probe.stroke, 'probe');
+          const named = seeRead(nameScrollView(startStrokes(), factsOf(tree), rect), { facts: factsOf(tree), keyboard: { lineY: keyboardTop, remedy: BACK }, target: undefined });
+          const within = planStroke(named, { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts: factsOf(tree), target: undefined } });
+          if (within.noRoom === undefined) bounded(within.stroke, 'named');
         }
       }
     }
