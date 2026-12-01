@@ -144,6 +144,17 @@ describe('runStart — monkey', () => {
     ]);
   });
 
+  it('a monkey killed from outside keeps its signal on the new ExecError, and its words (A93)', async () => {
+    const failure = new ExecError('adb -s e shell monkey -p p', null, 'Command failed: adb -s e shell monkey -p p\n', false, Buffer.from('one\n'), { signal: 'SIGKILL' });
+    const thrown = await runStart(MONKEY, throws(failure)).then(
+      () => expect.fail('runStart resolved'),
+      (e: unknown) => e as ExecError,
+    );
+    expect(thrown.cause).toBe(failure);
+    expect(thrown.signal).toBe('SIGKILL');
+    expect(thrown.message).toBe('Command failed (killed by SIGKILL): adb -s e shell monkey -p p\nCommand failed: adb -s e shell monkey -p p\nmonkey printed: one');
+  });
+
   it('a non-zero exit with nothing on stdout leaves the message as it was', async () => {
     const failure = execErrorLikeExec('adb -s e shell monkey -p p', 255, "adb: device 'e' not found\n", { stdout: '\n  \n' });
     const before = failure.message;

@@ -81,7 +81,8 @@ export interface OcrEngine {
  * the host has no Vision, `swiftc` is missing or exits non-zero on its
  * probe, or the recognizer did not compile — `VisionOcr` memoizes its build,
  * so a failed one is the answer to every later call on the same instance (a
- * probe that timed out or hit EAGAIN is a plain error and is not memoized).
+ * probe that timed out, was killed or hit EAGAIN is a plain error and is not
+ * memoized).
  * A missing or refusing `swiftc` goes further: the probe is memoized per
  * process (`swiftToolchain`), so it is every later engine's answer too, until
  * averi restarts. A class rather than a message match so the `ocr`
@@ -210,13 +211,15 @@ const COMPILE_TIMEOUT_MS = 180_000;
 const RECOGNIZE_TIMEOUT_MS = 120_000;
 
 /**
- * The probe timed out or the spawn was refused for want of resources
- * (EAGAIN) — a transient host condition, not the compiler's answer. The real
- * exec reports a spawn failure as an ExecError with no exit code and the
- * spawn's message (`spawn swiftc EAGAIN`), so the code is read off the message.
+ * The probe timed out, was killed by a signal from outside (exec's `timedOut`
+ * is its own timeout's kill alone, ExecError.signal says the rest), or the
+ * spawn was refused for want of resources (EAGAIN) — a transient host
+ * condition, not the compiler's answer. The real exec reports a spawn failure
+ * as an ExecError with no exit code and the spawn's message (`spawn swiftc
+ * EAGAIN`), so the code is read off the message.
  */
 const probeDidNotAnswer = (e: unknown): boolean =>
-  (e instanceof ExecError && e.timedOut) || /\bEAGAIN\b/.test(errorMessage(e));
+  (e instanceof ExecError && (e.timedOut || e.signal !== null)) || /\bEAGAIN\b/.test(errorMessage(e));
 
 /**
  * The compiler's answer to `swiftc --version`, memoized per ExecFn (as in
@@ -233,8 +236,8 @@ const probeDidNotAnswer = (e: unknown): boolean =>
  *   (a non-zero exit, e.g. no active developer dir). That is the host's
  *   answer; installing the Command Line Tools mid-process needs a restart of
  *   the server to be seen, the same as the xcode-env probe.
- * A probe that did not ANSWER (timed out, spawn refused with EAGAIN) says
- * nothing about the compiler, so it is dropped and the next engine probes
+ * A probe that did not ANSWER (timed out, killed by a signal, spawn refused
+ * with EAGAIN) says nothing about the compiler, so it is dropped and the next engine probes
  * again. The compile is NOT memoized here: its failures (a timeout, a killed
  * swiftc, a full disk) are not reliably told apart from a real compile error,
  * so they stay the answer of the engines that asked for that compile only
@@ -363,7 +366,8 @@ export class VisionOcr implements OcrEngine {
         lines: (r.lines ?? []).filter((l) => l.confidence >= MIN_OCR_CONFIDENCE),
       }));
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      // A cleanup that fails must not replace the read's answer.
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   }
 
@@ -382,8 +386,8 @@ export class VisionOcr implements OcrEngine {
   private binary(): Promise<string> {
     this.binaryPromise ??= this.buildBinary().catch((e: unknown) => {
       // Only a permanent failure is this instance's answer from then on; a
-      // transient one (a probe that timed out, a spawn refused with EAGAIN)
-      // is forgotten so the next read builds again.
+      // transient one (a probe that timed out or was killed, a spawn refused
+      // with EAGAIN) is forgotten so the next read builds again.
       if (!(e instanceof OcrUnavailableError)) this.binaryPromise = undefined;
       throw e;
     });

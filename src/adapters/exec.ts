@@ -60,10 +60,17 @@ function failureMessage(failure: CommandFailure): string {
 
 /**
  * A failed host command. Its fields keep every byte, for detectors and logs (a detector reads `stderr`, `exitCode`,
- * `timedOut`); its `message` is the words an agent reads, whichever layer quotes it (failure-text.ts, ADR 0043). A reader
- * that quotes `stderr` itself passes it through hostPathsOut.
+ * `timedOut`, `signal`); its `message` is the words an agent reads, whichever layer quotes it (failure-text.ts, ADR 0043).
+ * A reader that quotes `stderr` itself passes it through hostPathsOut.
  */
 export class ExecError extends Error {
+  /**
+   * The signal that ended the command, or null when it exited (or never started). exec's own timeout kills with
+   * SIGKILL and says so in `timedOut` as well; a signal without `timedOut` came from outside (a `kill -9`, the OS): the
+   * command did not answer, and its stderr is kept.
+   */
+  readonly signal: NodeJS.Signals | null;
+
   constructor(
     /** The argv as shown (shownCommand): never a typed text, which the call declared (ExecOptions.typed). */
     readonly command: string,
@@ -81,15 +88,17 @@ export class ExecError extends Error {
      * monkey stdout tail), and the error it re-reads as `cause`. It is given
      * HERE, to a new error, never appended to a thrown one's `message`: V8
      * writes `stack`'s header once, at construction, so a message extended
-     * afterwards is missing from every logged stack.
+     * afterwards is missing from every logged stack. `signal` is the field's.
      */
-    options: { note?: string; cause?: unknown } = {},
+    options: { note?: string; cause?: unknown; signal?: NodeJS.Signals | null } = {},
   ) {
+    const signal = options.signal ?? null;
     super(
-      failureMessage({ command, exitCode, stderr, timedOut, note: options.note }),
+      failureMessage({ command, exitCode, stderr, timedOut, signal, note: options.note }),
       options.cause === undefined ? undefined : { cause: options.cause },
     );
     this.name = 'ExecError';
+    this.signal = signal;
   }
 }
 
@@ -116,13 +125,19 @@ export const exec: ExecFn = (cmd, args, opts = {}) =>
           // node's message for a silent child is `Command failed: <argv>`, its own join of the argv: the shown one
           // stands there.
           const nodeLineShown = err.message.split([cmd, ...args].join(' ')).join(command);
-          const timedOut = err.killed === true || err.signal === 'SIGKILL';
+          // `killed` is node's own kill, the timeout's: a signal from outside is no timeout, and its stderr is kept.
+          const timedOut = err.killed === true;
           const exitCode = typeof err.code === 'number' ? err.code : null;
-          reject(new ExecError(command, exitCode, stderrText || nodeLineShown, timedOut, stdout));
+          reject(new ExecError(command, exitCode, stderrText || nodeLineShown, timedOut, stdout, { signal: err.signal ?? null }));
         } else {
           resolve({ stdout, stderr: stderrText });
         }
       },
     );
-    if (opts.stdin !== undefined) child.stdin?.end(opts.stdin);
+    if (opts.stdin !== undefined) {
+      // A child that exits without reading its stdin fails the write with EPIPE, an 'error' on the stream that nothing
+      // else hears and that would take the server down; the child's exit is the answer, through the callback above.
+      child.stdin?.on('error', () => undefined);
+      child.stdin?.end(opts.stdin);
+    }
   });

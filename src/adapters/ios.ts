@@ -662,7 +662,8 @@ export class IosAdapter implements DeviceAdapter {
         remedy: `Re-check \`xcrun simctl list devices booted\` and retry; if it repeats, ${rebootSimulatorAdvice(this.udid)}.`,
       });
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      // A cleanup that fails must not replace the capture's answer.
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
     }
   }
 
@@ -916,7 +917,7 @@ export class IosAdapter implements DeviceAdapter {
             `app liveness on ${this.udid} asks launchctl instead (~240 ms a check)`,
         );
         return this.launchctlLists(bundleId);
-      default: // a timeout: launchctl this call, pgrep again next time
+      default: // no answer (a timeout, a kill): launchctl this call, pgrep again next time
         return this.launchctlLists(bundleId);
     }
   }

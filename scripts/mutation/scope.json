@@ -131,6 +131,12 @@
     "floor": 97,
     "baseline": "98.98 % on 2026-11-11 (T22, the private `escaped` gone, the module importing util/regex.ts#escapeRegExp; `npm run mutate -- --group core --force --mutate src/adapters/failure-text.ts`, cold, 19 s): 197 mutants, 194 killed, the same 2 equivalent survivors and the same 1 runtime error as the narrowed run below — the 3 mutants fewer were the private escape's, whose class is pinned now in tests/util/regex.test.ts with src/util/regex.ts in the run"
   },
+  "src/adapters/exec.ts": {
+    "group": "core",
+    "tests": ["tests/adapters/exec.test.ts"],
+    "floor": 1,
+    "baseline": "pending first cold run"
+  },
   "src/util/regex.ts": {
     "group": "core",
     "tests": ["tests/util/regex.test.ts", "tests/verify/assert.test.ts"],
