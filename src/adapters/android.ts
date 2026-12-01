@@ -300,7 +300,7 @@ export class AndroidAdapter implements DeviceAdapter {
   private dropStatusBand(): void {
     this.#band = undefined;
     this.#bandRead = undefined;
-    this.#bandEpoch++;
+    this.#bandFloor = this.#bandReads;
   }
 
   private async launchApp(packageName: string, opts: LaunchOptions): Promise<AppHolder> {
@@ -389,7 +389,7 @@ export class AndroidAdapter implements DeviceAdapter {
   async openDeepLink(url: string): Promise<AppHolder> {
     // The link may bring another app (or the chooser) to the front, and with it another status bar: the band is
     // dropped as `launch` drops it. `terminate` does not drop it: the app averi drives next comes up through a start,
-    // which does; until then a stale band is the case `#band` states.
+    // which does; until then a stale band is a case `#band` states.
     try {
       return await this.openLink(url);
     } finally {
@@ -702,7 +702,9 @@ export class AndroidAdapter implements DeviceAdapter {
    *   `viewport()`, where the keyboard guard already spends one.
    * What that leaves, stated — a bar the app shows or hides WITHOUT a
    * launch or a link averi opens (a video going full screen, an app
-   * opened from another by an intent, the user's own navigation):
+   * opened from another by an intent, the user's own navigation), and
+   * averi's own verbs that change the screen without a start: `terminate`
+   * and `pressKey('home' | 'back')` keep the band of the screen they left:
    * - HIDDEN since the read: the band is stale, so a point in the top of the
    *   screen is judged off it. A tap there is refused only after the refusal
    *   path's fresh read, which sees the bar gone and taps — the tap is right;
@@ -723,7 +725,7 @@ export class AndroidAdapter implements DeviceAdapter {
    * into ViewportMemo (weighed and left): an
    * invalidate hook for `launch` would be clean — ViewportMemo's identity
    * check (`#pending === attempt`) already keeps a superseded read from
-   * landing, so a forget hook would do what `#bandEpoch` does — and the
+   * landing, so a forget hook would do what `#bandFloor` does — and the
    * three outcomes could be mapped onto it (a timeout resolved as none and
    * kept, a fast failure rejected and dropped, the caller catching it). What
    * does not map is a FRESH read: here the last answer stands until the
@@ -737,8 +739,14 @@ export class AndroidAdapter implements DeviceAdapter {
   #band: { band: SystemBands; timedOut?: true } | undefined;
   /** The band read in flight, shared by concurrent `viewport()` calls. */
   #bandRead: Promise<SystemBands> | undefined;
-  /** Bumped by `launch`, `openDeepLink` and a fresh read: a read that started before any of them does not keep its answer. */
-  #bandEpoch = 0;
+  /** How many band reads have started: each read's own number is the count once it starts. */
+  #bandReads = 0;
+  /**
+   * The number a read must be above to keep what it lands (`keep` in systemBands): the last kept read's number, or
+   * every read started so far once `launch` or `openDeepLink` drops the band. So of two reads in flight only the later
+   * one's answer stands, whichever lands first, and a read that keeps nothing (a fast failure) takes nothing with it.
+   */
+  #bandFloor = 0;
 
   /**
    * The VISIBLE system status bar's height (types.ts#DeviceScreen.statusBand):
@@ -761,21 +769,25 @@ export class AndroidAdapter implements DeviceAdapter {
   private systemBands(fresh: boolean): Promise<SystemBands> {
     if (!fresh && this.#band !== undefined) return Promise.resolve(this.#band.band);
     if (!fresh && this.#bandRead !== undefined) return this.#bandRead;
-    // A fresh read is the later look: a read already in flight keeps nothing once it lands — an answer or a timeout
-    // landing after this one's would stand over it. The last answer stays kept until this read lands (`#band`).
-    if (fresh) this.#bandEpoch++;
-    const epoch = this.#bandEpoch;
+    // A fresh read is the later look: once it has kept an answer, a read started before it keeps nothing when it
+    // lands. The last answer stays kept until this read lands (`#band`).
+    const seq = ++this.#bandReads;
+    const keep = (kept: { band: SystemBands; timedOut?: true }): void => {
+      if (seq <= this.#bandFloor) return;
+      this.#band = kept;
+      this.#bandFloor = seq;
+    };
     const read = (async () => {
       try {
         const dump = (await this.shell(['dumpsys', 'window', 'displays'], { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
         const status = parseStatusBand(dump);
         const navigation = parseNavigationBand(dump);
         const band: SystemBands = { ...(status !== undefined && { statusBand: status }), ...(navigation !== undefined && { navigationBand: navigation }) };
-        if (epoch === this.#bandEpoch) this.#band = { band };
+        keep({ band });
         return band;
       } catch (e) {
         // A timeout is kept as no band until a launch, a link or a fresh read (`#band`); any other failure keeps nothing.
-        if (e instanceof ExecError && e.timedOut && epoch === this.#bandEpoch) this.#band = { band: {}, timedOut: true };
+        if (e instanceof ExecError && e.timedOut) keep({ band: {}, timedOut: true });
         return {};
       }
     })().finally(() => {
@@ -1142,10 +1154,10 @@ export class AndroidAdapter implements DeviceAdapter {
     // One keyevent per adb call. A batched `input keyevent 67 67 67 67` once
     // landed only 3 of 4 on the amount field (2026-08-05); D6's later trial
     // (2026-10-31, averi_lab API 33) found no key lost in 60 trials — per call,
-    // as one script or as one batched keyevent, and kept this form: the
-    // others save too little (docs/plans/2026-10-30-performance-backlog.md,
-    // D6). MOVE_END first, then backspaces; a forward-delete pass cleans up
-    // in case the cursor did not move.
+    // as one script or as one batched keyevent — and left it unchanged
+    // (docs/plans/2026-10-30-performance-backlog.md, D6). MOVE_END first, then
+    // backspaces; a forward-delete pass cleans up in case the cursor did not
+    // move.
     await this.shell(['input', 'keyevent', '123']); // KEYCODE_MOVE_END
     for (let i = 0; i < count; i++) await this.shell(['input', 'keyevent', '67']); // DEL
     for (let i = 0; i < count; i++) await this.shell(['input', 'keyevent', '112']); // FORWARD_DEL

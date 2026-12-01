@@ -1188,12 +1188,16 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     expect(reads).toBe(2);
   });
 
-  /** An adb whose band reads each wait for the test to answer them (`answers[i]`, in the order they were asked). */
-  const held = () => {
+  /**
+   * An adb whose band reads each wait for the test to answer them (`answers[i]`, in the order they were asked); `am
+   * start` says `amStart` on its stdout.
+   */
+  const held = (amStart = '') => {
     const answers: ((out: string | Error) => void)[] = [];
     const fn: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
       if (full.endsWith('wm size')) return { stdout: Buffer.from('Physical size: 1080x2220\n'), stderr: '' };
+      if (full.includes(' am start ')) return { stdout: Buffer.from(amStart), stderr: '' };
       if (full.endsWith('dumpsys window displays')) {
         const answer = await new Promise<string | Error>((r) => answers.push(r));
         if (answer instanceof Error) throw answer;
@@ -1204,7 +1208,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     return { adapter: new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), answers };
   };
 
-  // A100 (2026-12-01 audit, B-21): a fresh read did not move `#bandEpoch`, so a plain read begun before it and timing
+  // A100 (2026-12-01 audit, B-21): a fresh read did not stop a read begun before it, so a plain read timing
   // out after it was kept over the fresh answer — "no band" until the next launch.
   it('a plain read that TIMES OUT after a fresh read answered keeps nothing: the fresh answer stands', async () => {
     const { adapter, answers } = held();
@@ -1234,6 +1238,40 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     expect(answers).toHaveLength(2);
   });
 
+  // A100 review: an epoch that every fresh read moved let the later of two fresh reads, failing fast, take the
+  // earlier one's answer with it — kept nothing, so the band was read as none.
+  it('of two overlapping fresh reads, the earlier one\'s answer is kept when the later one FAILS FAST', async () => {
+    const { adapter, answers } = held();
+    const first = adapter.viewport();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0](lines(STATUS_33('[0,0][1080,66]', 'false')));
+    expect((await first).statusBand).toBeUndefined(); // kept: no band
+    const f1 = adapter.viewport({ fresh: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    const f2 = adapter.viewport({ fresh: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    answers[1](lines(STATUS_33('[0,0][1080,66]')));
+    expect((await f1).statusBand).toBe(66);
+    answers[2](execErrorLikeExec('adb shell dumpsys window displays', 1, 'error: closed'));
+    expect((await f2).statusBand).toBeUndefined(); // its own caller fails open
+    expect((await adapter.viewport()).statusBand).toBe(66); // F1's answer, no read
+    expect(answers).toHaveLength(3);
+  });
+
+  it('of two overlapping fresh reads that both answer, the later one is kept whichever lands first', async () => {
+    const { adapter, answers } = held();
+    const f1 = adapter.viewport({ fresh: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    const f2 = adapter.viewport({ fresh: true });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](lines(STATUS_33('[0,0][1080,66]', 'false')));
+    answers[0](lines(STATUS_33('[0,0][1080,66]')));
+    expect((await f1).statusBand).toBe(66);
+    expect((await f2).statusBand).toBeUndefined();
+    expect((await adapter.viewport()).statusBand).toBeUndefined();
+    expect(answers).toHaveLength(2);
+  });
+
   // A100: the link may open another app, which may show the bar or hide it — as a launch's does.
   it('openDeepLink drops the band like launch: the next viewport() reads it again, and a read in flight keeps nothing', async () => {
     const { adapter, answers } = held();
@@ -1249,6 +1287,19 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     const after = adapter.viewport();
     await vi.waitFor(() => expect(answers).toHaveLength(3));
     answers[2](lines(STATUS_33('[0,0][1080,66]', 'false')));
+    expect((await after).statusBand).toBeUndefined();
+  });
+
+  it('a link Android REFUSES drops the band too: the next viewport() reads it again', async () => {
+    const { adapter, answers } = held('Error: Activity not started, unable to resolve Intent { act=android.intent.action.VIEW dat=lab://nothing/... }\n');
+    const first = adapter.viewport();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0](lines(STATUS_33('[0,0][1080,66]')));
+    expect((await first).statusBand).toBe(66);
+    await expect(adapter.openDeepLink('lab://nothing')).rejects.toThrow(/Android opened nothing for lab:\/\/nothing/);
+    const after = adapter.viewport();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](lines(STATUS_33('[0,0][1080,66]', 'false')));
     expect((await after).statusBand).toBeUndefined();
   });
 
