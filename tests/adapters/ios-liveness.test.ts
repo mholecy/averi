@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hostProcessPattern, pgrepReason, pgrepVerdict } from '../../src/adapters/ios-liveness.js';
+import { ExecError } from '../../src/adapters/exec.js';
 import { execErrorLikeExec } from '../helpers/exec-error.js';
 
 const U = 'D8DACDE6-1111-2222-3333-444455556666';
@@ -110,9 +111,15 @@ describe('pgrepVerdict — what pgrep\'s outcome says about the host process lis
     expect(pgrepVerdict(Object.assign(new Error('x'), { timedOut: true }))).toBe('unreadable');
   });
 
-  it('a timeout is its own outcome, whatever the exit code reads', () => {
-    expect(pgrepVerdict(failed(null, true))).toBe('timeout');
-    expect(pgrepVerdict(failed(1, true))).toBe('timeout');
+  it('a timeout is no answer, whatever the exit code reads', () => {
+    expect(pgrepVerdict(failed(null, true))).toBe('no-answer');
+    expect(pgrepVerdict(failed(1, true))).toBe('no-answer');
+  });
+
+  it('a pgrep killed from outside is no answer either, not an unreadable list (A93)', () => {
+    const killed = (signal: NodeJS.Signals) => new ExecError('/usr/bin/pgrep -f x', null, 'Command failed: /usr/bin/pgrep -f x\n', false, Buffer.alloc(0), { signal });
+    expect(pgrepVerdict(killed('SIGKILL'))).toBe('no-answer');
+    expect(pgrepVerdict(killed('SIGTERM'))).toBe('no-answer');
   });
 });
 

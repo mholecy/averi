@@ -428,6 +428,10 @@ function fakeExecFile(cmd: string, args: readonly string[] | undefined, opts: un
   let stdin: string | undefined;
   const child = {
     stdin: {
+      /** exec's EPIPE guard listens for an 'error' no fake stream emits. */
+      on() {
+        return this;
+      },
       end(data?: string) {
         stdin = data;
       },

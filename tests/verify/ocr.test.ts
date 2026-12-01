@@ -119,6 +119,8 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
   it.each([
     ['timed out', new ExecError('swiftc --version', null, '', true)],
     ['was refused with EAGAIN', new ExecError('swiftc --version', null, 'spawn swiftc EAGAIN')],
+    // Not its timeout (exec's `timedOut` is that kill alone), and no answer either (A93).
+    ['was killed by a signal from outside', new ExecError('swiftc --version', null, 'Command failed: swiftc --version\n', false, Buffer.alloc(0), { signal: 'SIGKILL' })],
   ])('a probe that %s did not answer: a plain error, forgotten, so the next read probes again and can succeed', (_, failure) =>
     onHost('darwin', async () => {
       let probes = 0;

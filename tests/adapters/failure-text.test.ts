@@ -7,8 +7,8 @@ const HOME = '/Users/me';
 const USERS = ['', 'Users'].join('/');
 const PRIVATE = ['', 'private'].join('/');
 const VOLUMES = ['', 'Volumes'].join('/');
-const failed = (command: string, stderr: string, extra: { exitCode?: number | null; timedOut?: boolean; note?: string } = {}) =>
-  commandFailureText({ command, exitCode: extra.exitCode === undefined ? 1 : extra.exitCode, stderr, timedOut: extra.timedOut ?? false, note: extra.note }, HOME);
+const failed = (command: string, stderr: string, extra: { exitCode?: number | null; timedOut?: boolean; signal?: NodeJS.Signals; note?: string } = {}) =>
+  commandFailureText({ command, exitCode: extra.exitCode === undefined ? 1 : extra.exitCode, stderr, timedOut: extra.timedOut ?? false, signal: extra.signal, note: extra.note }, HOME);
 
 /** docs/truth/live-records/ios-forms-a9.json, b1d under idb: its record wrote the home as `~`. Put back here, as idb printed it. */
 const RECORDED_CRASH = readFileSync(new URL('../fixtures/idb-ui-text-no-keycode-traceback-b1d-stderr.txt', import.meta.url), 'utf8');
@@ -21,6 +21,8 @@ describe('lastResortText: the words when wording throws', () => {
     expect(lastResortText({ ...base, command: '/opt/homebrew/bin/adb -s S install /Users/me/a.apk' })).toBe('Command failed (exit 1): adb');
     expect(lastResortText({ ...base, command: 'idb x', timedOut: true })).toBe('Command timed out: idb');
     expect(lastResortText({ ...base, exitCode: null, command: 'idb x' })).toBe('Command failed (exit null): idb');
+    expect(lastResortText({ ...base, exitCode: null, signal: 'SIGKILL', command: 'idb x' })).toBe('Command failed (killed by SIGKILL): idb');
+    expect(lastResortText({ ...base, exitCode: null, signal: 'SIGKILL', timedOut: true, command: 'idb x' })).toBe('Command timed out: idb');
   });
 
   it('reads no more of a huge argv than a tool\'s name can take', () => {
@@ -45,6 +47,12 @@ describe('commandFailureText: a command failure with nothing to take out', () =>
     expect(failed('adb devices', 'ignored', { timedOut: true })).toBe('Command timed out: adb devices');
     expect(failed('adb devices', 'said', { note: 'monkey: stdout tail' })).toBe('Command failed (exit 1): adb devices\nsaid\nmonkey: stdout tail');
     expect(failed('adb devices', '', { timedOut: true, note: 'n' })).toBe('Command timed out: adb devices\nn');
+  });
+
+  it('names the signal that killed a command from outside, its stderr kept; its own timeout\'s kill stays a timeout (A93)', () => {
+    expect(failed('adb devices', 'said\n', { exitCode: null, signal: 'SIGKILL' })).toBe('Command failed (killed by SIGKILL): adb devices\nsaid');
+    expect(failed('adb devices', 'said', { exitCode: null, signal: 'SIGTERM', note: 'n' })).toBe('Command failed (killed by SIGTERM): adb devices\nsaid\nn');
+    expect(failed('adb devices', 'said', { exitCode: null, signal: 'SIGKILL', timedOut: true })).toBe('Command timed out: adb devices');
   });
 });
 

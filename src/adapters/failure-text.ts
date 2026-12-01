@@ -7,8 +7,13 @@ export interface CommandFailure {
   exitCode: number | null;
   stderr: string;
   timedOut: boolean;
+  /** The signal that ended the command (ExecError.signal); without `timedOut`, one from outside or a crash. */
+  signal?: NodeJS.Signals | null;
   note?: string;
 }
+
+/** How a failed command ended, for its first line: the signal that killed it, or its exit code. */
+const howItEnded = ({ exitCode, signal }: CommandFailure): string => (signal ? `killed by ${signal}` : `exit ${exitCode}`);
 
 /** A traceback's header on its own line, behind the margin an exception group prints; the margin's width is where its lines start. */
 const TRACEBACK_HEADER = /^([ |+]*)(?:Exception Group )?Traceback \(most recent call last\):$/;
@@ -127,28 +132,29 @@ export function withoutHostPaths(text: string, home: string): string {
 const TOOL_NAME_MAX = 256;
 
 /**
- * The words when commandFailureText threw: only the tool and the exit, or the timeout, so nothing it takes out can stand
- * here. It cannot throw itself, on any value: the error it words must survive.
+ * The words when commandFailureText threw: only the tool and its exit (or the signal that killed it), or the timeout, so
+ * nothing it takes out can stand here. It cannot throw itself, on any value: the error it words must survive.
  */
-export function lastResortText({ command, exitCode, timedOut }: CommandFailure): string {
+export function lastResortText(failure: CommandFailure): string {
   try {
-    const tool = toolOf(String(command).slice(0, TOOL_NAME_MAX));
-    return timedOut ? `Command timed out: ${tool}` : `Command failed (exit ${exitCode}): ${tool}`;
+    const tool = toolOf(String(failure.command).slice(0, TOOL_NAME_MAX));
+    return failure.timedOut ? `Command timed out: ${tool}` : `Command failed (${howItEnded(failure)}): ${tool}`;
   } catch {
     return 'Command failed';
   }
 }
 
 /**
- * The message of a failed host command (D70, ADR 0043). exec's shape, `Command failed (exit N): <argv>⏎<stderr>` or
- * `Command timed out: <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave
- * the whole text. The argv is quoted as given: a typed text is out of it already (shownCommand, A17). `home` is a
- * parameter so this stays pure: ExecError passes the host's.
+ * The message of a failed host command (D70, ADR 0043). exec's shape, `Command failed (exit N): <argv>⏎<stderr>` (or
+ * `(killed by SIGNAL)` for a command another signal ended, from outside or a crash, A93) or `Command timed out:
+ * <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave the whole text. The
+ * argv is quoted as given: a typed text is out of it already (shownCommand, A17). `home` is a parameter so this stays
+ * pure: ExecError passes the host's.
  */
 export function commandFailureText(failure: CommandFailure, home: string): string {
-  const { command, exitCode, stderr, timedOut, note } = failure;
+  const { command, stderr, timedOut, note } = failure;
   const tail = note === undefined ? '' : `\n${note}`;
   if (timedOut) return withoutHostPaths(`Command timed out: ${command}${tail}`, home);
   const said = stderrForAgent(command, stderr, home);
-  return withoutHostPaths(`Command failed (exit ${exitCode}): ${command}\n${said}${tail}`, home);
+  return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, home);
 }
