@@ -463,7 +463,8 @@ export function intersectsViewport(
  * detect (`absent: true`) and an absent assert must read the same tree the
  * same way, or a state the flow says it reached could fail the assert that
  * checks it. Here, below both, because verify/ sits below flow/ and
- * interact/ and may import neither: the two read one rule.
+ * interact/ and may import neither: the two read one rule, through
+ * verdict.ts#absenceVerdict, which asks it of each box of the usable screen.
  */
 export function absentFromViewport(
   found: readonly UiNode[],

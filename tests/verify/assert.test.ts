@@ -219,7 +219,7 @@ describe('element asserts', () => {
     const verifier = new Verifier(fake, FAST);
     expect(await verifier.assert({ element: { text: 'Required' }, absent: true })).toMatchObject({
       pass: true,
-      detail: expect.stringContaining('none intersect the viewport'),
+      detail: expect.stringContaining('none is on the screen'),
     });
     // and the inverse guard: a visible node must fail the absent assert
     expect(await verifier.assert({ element: { id: 'amount_input' }, absent: true })).toMatchObject({ pass: false });
@@ -240,11 +240,39 @@ describe('element asserts', () => {
     const verifier = new Verifier(fake, FAST);
     expect(await verifier.assert({ element: { id: 'card_face' }, absent: true })).toMatchObject({
       pass: true,
-      detail: '1 node(s) in tree but none intersect the viewport',
+      detail: '1 node(s) in tree but none is on the screen',
     });
     expect(await verifier.assert({ element: { id: 'row_0' }, absent: true })).toMatchObject({
       pass: false,
       detail: expect.stringContaining('still visible'),
+    });
+  });
+
+  it('absent in landscape is judged on the turned screen (ui-tree/verdict.ts#absenceVerdict): a node at x 700 is still visible, one below the landscape bottom is absent', async () => {
+    resetLayout();
+    // A phone held sideways: the device reports its portrait panel, WDA's root the landscape window.
+    const fake = new FakeAdapter(
+      {
+        s: node({
+          role: 'container',
+          rect: { x: 0, y: 0, width: 874, height: 402 },
+          children: [
+            node({ role: 'text', label: 'Saved', identifier: 'toast', rect: { x: 700, y: 100, width: 150, height: 40 } }),
+            node({ role: 'text', label: 'Footer', identifier: 'footer', rect: { x: 0, y: 500, width: 300, height: 40 } }),
+          ],
+        }),
+      },
+      's',
+    );
+    fake.viewportSize = { width: 402, height: 874 };
+    const verifier = new Verifier(fake, FAST);
+    expect(await verifier.assert({ element: { id: 'toast' }, absent: true })).toMatchObject({
+      pass: false,
+      detail: expect.stringContaining('still visible'),
+    });
+    expect(await verifier.assert({ element: { id: 'footer' }, absent: true })).toMatchObject({
+      pass: true,
+      detail: '1 node(s) in tree but none is on the screen',
     });
   });
 
