@@ -1387,7 +1387,8 @@ describe('screenshot baseline asserts — a file or png that fails fails the one
     expect(fake.screenshots).toHaveLength(0);
   });
 
-  it('a baseline that cannot be written fails closed with its own sentence, and the next assert runs', async () => {
+  // Root ignores the 0o500 that makes the directory unwritable here.
+  it.skipIf(process.getuid?.() === 0)('a baseline that cannot be written fails closed with its own sentence, and the next assert runs', async () => {
     await chmod(dir, 0o500);
     const fake = dashboardFake();
     fake.nextScreenshot = png(50, 50);
@@ -1415,13 +1416,16 @@ describe('the screenshot assert schema holds a baseline name under the baseline 
     ['absolute', '/etc/x'],
     ['a control character', 'da\nsh'],
     ['NUL', 'da\u0000sh'],
+    ['a C1 control character', 'da\u0085sh'],
+    ['a trailing separator', 'a/'],
+    ['only `./`', './'],
   ])('refuses %s', (_, baseline) => {
     const parsed = assertSpecSchema.safeParse({ screenshot: { baseline } });
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues[0]?.path).toEqual(['screenshot', 'baseline']);
   });
 
-  it.each(['dash', 'a/b', 'flows/login.v2', '..x', 'x..'])('keeps %s', (baseline) => {
+  it.each(['dash', 'a/b', 'a//b', 'flows/login.v2', '..x', 'x..'])('keeps %s', (baseline) => {
     expect(assertSpecSchema.safeParse({ screenshot: { baseline } }).success).toBe(true);
   });
 });

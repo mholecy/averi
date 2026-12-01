@@ -44,16 +44,18 @@ import { textHint } from './text-hint.js';
  * Why `name` cannot name a baseline file, or undefined when it can. The name is a relative path the screenshot assert
  * joins under the platform's baseline directory (`Verifier.screenshotVerdict`): a subdirectory stays (`flows/login`),
  * but a name that would leave that directory (`..` as a segment, an absolute path), write a file named only `.png`
- * (empty), or carry a control character into a file name is refused when the spec is parsed — the MCP call's
+ * (empty, or ending with a path separator), or carry a control character into a file name is refused when the spec is parsed — the MCP call's
  * arguments, before any device is bound. A refinement rather than a schema `regex`: the assert specs reach the tool
  * surface as `unknown[]` (mcp/tools.ts#assertsInput), so either would list no bytes there, and the reasons read
  * better one by one.
  */
 function baselineNameProblem(name: string): string | undefined {
   if (name === '') return 'it is empty';
-  if ([...name].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f)) return 'it holds a control character';
+  if ([...name].some((c) => c.charCodeAt(0) < 0x20 || (c.charCodeAt(0) >= 0x7f && c.charCodeAt(0) <= 0x9f))) return 'it holds a control character';
   if (posix.isAbsolute(name) || win32.isAbsolute(name)) return 'it is an absolute path';
-  if (name.split(/[\\/]/).includes('..')) return 'it has a ".." segment';
+  const segments = name.split(/[\\/]/);
+  if (segments.includes('..')) return 'it has a ".." segment';
+  if (segments.at(-1) === '') return 'it ends with a path separator';
   return undefined;
 }
 

@@ -529,7 +529,8 @@ function blendsUntold(look: Look, element: UiNode, frame: MeasuredFrame, region:
 }
 
 /**
- * The fail-closed sentence of a refused capture — the pixel asserts' and the baseline diff's. The adapter's
+ * The fail-closed sentence of a refused capture — the pixel asserts' and the baseline diff's — and of the baseline
+ * diff's capture whose png does not decode (assert.ts#Verifier.screenshotVerdict). The adapter's
  * sentence ends with a full stop; failClosed drops it (fail-closed.ts) rather than printing
  * `attention.; failing closed` (seen on device).
  */
