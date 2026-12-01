@@ -8,7 +8,9 @@
 /**
  * What went unchecked — the noun the sentence ends with. The pixel asserts
  * use the first two; `baseline match` is the screenshot assert's, for a
- * capture the adapter refused (pixel-poll.ts#screenshotFailed); `ink height`
+ * capture the adapter refused or whose png does not decode
+ * (pixel-poll.ts#screenshotFailed), and for a baseline file that cannot be
+ * read or does not decode (assert.ts#Verifier.screenshotVerdict); `ink height`
  * is the ocr assert's when the string WAS read and only its size could not
  * be judged (multi-line text, text-parity.ts#evaluateOcrAssert).
  */

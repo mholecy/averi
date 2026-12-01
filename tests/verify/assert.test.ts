@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
@@ -15,6 +15,7 @@ import { captureFrame, STABILITY_DELAY_MS } from '../../src/verify/capture.js';
 import { OcrUnavailableError } from '../../src/verify/ocr.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
+import { escapeRegExp } from '../../src/util/regex.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on
 // (tests/helpers/sleep-recorder.ts): the stability delay is capture.ts's
@@ -1317,6 +1318,115 @@ describe('screenshot baseline asserts', () => {
     const second = await verifier.assert({ screenshot: { baseline: 'dash' } });
     expect(second).toMatchObject({ pass: true, detail: '0.00% of pixels differ' });
     expect(fake.screenshots).toHaveLength(10);
+  });
+});
+
+/**
+ * A86: what the screenshot assert reads or writes on the host — the baseline file, the device's png — fails THAT
+ * assert closed, in its own sentence, and assertAll goes on. Thrown, it would reject the whole batch, and a verify leg
+ * with it (run/verify.ts): its trace, its earlier asserts, its final frame and its health line.
+ */
+describe('screenshot baseline asserts — a file or png that fails fails the one assert, closed (A86)', () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'averi-baselines-'));
+  });
+  afterEach(async () => {
+    await chmod(dir, 0o700);
+    await rm(dir, { recursive: true, force: true });
+  });
+  const stored = async (bytes: Buffer | string): Promise<string> => {
+    await mkdir(join(dir, 'android'), { recursive: true });
+    const path = join(dir, 'android', 'dash.png');
+    await writeFile(path, bytes);
+    return path;
+  };
+
+  it.each([
+    ['garbage', Buffer.from('not a png at all')],
+    ['a Git LFS pointer', 'version https://git-lfs.github.com/spec/v1\noid sha256:4d7a2146\nsize 12345\n'],
+  ])('a baseline that does not decode (%s) fails its assert closed, captures nothing, and the next assert runs', async (_, bytes) => {
+    const path = await stored(bytes);
+    const fake = dashboardFake();
+    fake.nextScreenshot = png(50, 50);
+    const results = await new Verifier(fake, { ...FAST, baselineDir: dir }).assertAll([
+      { screenshot: { baseline: 'dash' } },
+      { element: { id: 'balance' } },
+    ]);
+    expect(results).toHaveLength(2);
+    expect(results[0]!.pass).toBe(false);
+    expect(results[0]!.detail).toMatch(new RegExp(`^baseline ${escapeRegExp(path)} does not decode \\(.+\\) — delete it to re-baseline; failing closed, baseline match unchecked$`));
+    expect(results[1]!.pass).toBe(true);
+    expect(fake.screenshots).toHaveLength(0);
+    // The file is left as it was: deleting it is the user's call.
+    expect((await readFile(path)).equals(Buffer.from(bytes))).toBe(true);
+  });
+
+  it('a device png that does not decode fails the assert closed, and the next assert runs', async () => {
+    const fake = dashboardFake();
+    fake.nextScreenshot = png(50, 50);
+    const verifier = new Verifier(fake, { ...FAST, baselineDir: dir });
+    await verifier.assert({ screenshot: { baseline: 'dash' } });
+
+    // A png cut off after its header: it starts like one, so no adapter refused it.
+    fake.nextScreenshot = png(50, 50).subarray(0, 60);
+    const results = await verifier.assertAll([{ screenshot: { baseline: 'dash' } }, { element: { id: 'balance' } }]);
+    expect(results).toHaveLength(2);
+    expect(results[0]!.pass).toBe(false);
+    expect(results[0]!.detail).toMatch(/^screenshot failed: the device's png does not decode \(.+\) — re-run; if it repeats, capture one by hand on the device and open it; failing closed, baseline match unchecked$/);
+    expect(results[1]!.pass).toBe(true);
+  });
+
+  it('a baseline path that is a directory (EISDIR) fails closed without capturing — only a missing file creates', async () => {
+    await mkdir(join(dir, 'android', 'dash.png'), { recursive: true });
+    const fake = dashboardFake();
+    fake.nextScreenshot = png(50, 50);
+    const result = await new Verifier(fake, { ...FAST, baselineDir: dir }).assert({ screenshot: { baseline: 'dash' } });
+    expect(result.pass).toBe(false);
+    expect(result.detail).toMatch(/^could not read baseline .+dash\.png: EISDIR.*; failing closed, baseline match unchecked$/);
+    expect(fake.screenshots).toHaveLength(0);
+  });
+
+  // Root ignores the 0o500 that makes the directory unwritable here.
+  it.skipIf(process.getuid?.() === 0)('a baseline that cannot be written fails closed with its own sentence, and the next assert runs', async () => {
+    await chmod(dir, 0o500);
+    const fake = dashboardFake();
+    fake.nextScreenshot = png(50, 50);
+    const results = await new Verifier(fake, { ...FAST, baselineDir: dir }).assertAll([
+      { screenshot: { baseline: 'dash' } },
+      { element: { id: 'balance' } },
+    ]);
+    expect(results).toHaveLength(2);
+    expect(results[0]!.pass).toBe(false);
+    expect(results[0]!.detail).toMatch(/^baseline not created: could not write .+dash\.png: EACCES.*$/);
+    expect(results[1]!.pass).toBe(true);
+  });
+});
+
+/**
+ * A86: a baseline name is a relative path under the platform's baseline directory, and the schema holds it there —
+ * before any device is bound. Subdirectories stay (`a/b`).
+ */
+describe('the screenshot assert schema holds a baseline name under the baseline directory (A86)', () => {
+  it.each([
+    ['empty', ''],
+    ['a `..` segment', '../../x'],
+    ['a `..` segment inside', 'a/../../x'],
+    ['a backslashed `..` segment', 'a\\..\\x'],
+    ['absolute', '/etc/x'],
+    ['a control character', 'da\nsh'],
+    ['NUL', 'da\u0000sh'],
+    ['a C1 control character', 'da\u0085sh'],
+    ['a trailing separator', 'a/'],
+    ['only `./`', './'],
+  ])('refuses %s', (_, baseline) => {
+    const parsed = assertSpecSchema.safeParse({ screenshot: { baseline } });
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.path).toEqual(['screenshot', 'baseline']);
+  });
+
+  it.each(['dash', 'a/b', 'a//b', 'flows/login.v2', '..x', 'x..'])('keeps %s', (baseline) => {
+    expect(assertSpecSchema.safeParse({ screenshot: { baseline } }).success).toBe(true);
   });
 });
 
