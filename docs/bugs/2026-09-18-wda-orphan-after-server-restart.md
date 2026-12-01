@@ -63,11 +63,36 @@ ms then kill; wedged → ~830 ms then kill; idle server exits 0 in ≤ 18 ms on 
 warmed DerivedData build, start the server by hand with stdin held open, make one `uiTree` call to bring a WDA up,
 `kill -STOP` the xcodebuild pid (so its teardown cannot clear the runner), then SIGTERM the server. Expect: exit
 status 0 (not 137), `pgrep -f WebDriverAgentRunner` empty within ~2 s, `lsof -ti tcp:8100` empty. Without the SIGSTOP
-the happy path hides the escalation entirely.
+the happy path hides the escalation entirely. The EOF variant (A92): the same, but instead of the SIGTERM close the
+server's stdin (end the pipe the server was started on). Expect: exit status 0 within ~2 s, before any signal, and
+`lsof -ti tcp:8100` empty.
+
+## Fix (A92, 2026-12-01): the EOF, one shutdown, the evictions
+
+The 2026-12-01 audit found three gaps in the 0.8.1 fix:
+
+- The stdin EOF ran no shutdown. `@modelcontextprotocol/sdk` 1.29's `StdioServerTransport` listens to stdin's `data`
+  and `error` only and calls no `onclose` on its end, so a server busy at the EOF (a tool call in flight, an
+  xcodebuild wedged) kept running into the SIGTERM, and an idle one exited with only the `exit` hooks run —
+  `WdaServer.shutdown()`'s port wait and lsof/SIGKILL last resort ran on the signal path alone. The idle server's
+  orphan stays refuted (see "What actually happens"); the gap was the busy or wedged one.
+- A SIGTERM then a SIGINT ran two shutdowns: the second disposed a registry already emptied, found nothing to wait
+  for and exited 0 while the first dispose still ran. The handlers' comment had a second different signal meet Node's
+  default handler; only the same signal does.
+- `AdapterRegistry.evict` (a `select_device` onto another device, a vanished auto-picked one) disposed without anyone
+  waiting, so a shutdown within about a second of a switch exited before the evicted WebDriverAgent's teardown ended.
+
+Now `src/mcp/lifecycle.ts#installShutdownHandlers` listens to stdin's `end` (an `input` seam, process.stdin by
+default) and every signal onto ONE memoised shutdown: the first starts it, the later ones join it, so the client's EOF
+then its SIGTERM 2 s later dispose once and exit 0 once. `AdapterRegistry` keeps each eviction's disposal in a set
+until it ends, and `shutdown()` awaits them beside the cached adapters' — inside the same 1.5 s budget.
 
 ## Not covered, by nature
 
-- SIGKILL (no handler runs) and a second signal during the ≤ 1.5 s wait (deliberate force-quit).
+- SIGKILL (no handler runs) and the same signal twice during the ≤ 1.5 s wait (deliberate force-quit). A different
+  signal, or a signal after the EOF, joins the running shutdown instead.
+- A device selected again while its evicted adapter still disposes (A → B → A): the fresh adapter does not wait for
+  the old one's teardown — a per-device wait was judged not worth it for a switch back inside about a second.
 - A SIGTERM during the first WDA BUILD: `killChild` has no child yet, and `exec.ts` exposes no handle to the
   `xcodebuild build-for-testing` process, so it keeps building; the next server starts a second build into the same
   DerivedData. No port is held, so it is not the reported symptom.
