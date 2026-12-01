@@ -202,6 +202,13 @@ describe('compareColorParity — the live-validated semantics', () => {
     expect(() => compareColorParity(numeric, capturePair(WHITE, WHITE))).toThrow(/must be a/);
   });
 
+  it('a contract naming one anchor twice never reaches a table — its rows are keyed by id (A103)', () => {
+    // The second `card` row read the first one's finding as its own FAIL, its own fill passing: refused at the schema.
+    expect(() =>
+      contract({ screen: 's', anchors: [{ id: 'card', bg: GREY }, { id: 'card', bg: WHITE }] }),
+    ).toThrow('layout contract: anchors.1.id: duplicate anchor id "card" (anchors.0 has it)');
+  });
+
   it('an unknown sample mode is bad input', () => {
     const c = contract({ screen: 's', anchors: [{ id: 'card', bg: WHITE, sample: 'average' }] });
     expect(() => compareColorParity(c, capturePair(WHITE, WHITE))).toThrow(/unknown sample mode/);

@@ -605,6 +605,21 @@ describe('parseLayoutContract', () => {
     expect(() => parseLayoutContract('{"anchors":[{"x":1}]}')).toThrow(/id/);
     expect(() => parseLayoutContract('not json', 'c.json')).toThrow(/c\.json: not valid JSON/);
   });
+
+  it('refuses an anchor id given twice, naming each repeat and the anchor it repeats (A103)', () => {
+    // A table row is keyed by its anchor's id: a second anchor of one id read the first one's findings as its own.
+    const twice = JSON.stringify({
+      screen: 's',
+      anchors: [{ id: 'card', x: 24 }, { id: 'title' }, { id: 'card', bg: '#FFFFFF' }, { id: 'title' }, { id: 'card' }],
+    });
+    expect(() => parseLayoutContract(twice, 'c.json')).toThrow(
+      'c.json: anchors.2.id: duplicate anchor id "card" (anchors.0 has it); ' +
+        'anchors.3.id: duplicate anchor id "title" (anchors.1 has it); ' +
+        'anchors.4.id: duplicate anchor id "card" (anchors.0 has it)',
+    );
+    // Ids are compared exactly: a case apart is another element.
+    expect(parseLayoutContract(JSON.stringify({ anchors: [{ id: 'card' }, { id: 'Card' }] })).anchors).toHaveLength(2);
+  });
 });
 
 describe('evaluateRectAssert (the `rect` assert primitive)', () => {

@@ -816,7 +816,10 @@ export function compareTextParity(
     if (aInk !== undefined && iInk !== undefined && sameString) {
       // Relative to the LARGER value — the same spread convention rect
       // parity's aspect row uses, so one number means one thing across tables.
-      sizeDelta = (Math.abs(aInk - iInk) / Math.max(aInk, iInk)) * 100;
+      // Two boxes the recognizer rounds to 0 px high are one height, 0% apart: 0 / 0 is NaN, which
+      // no tolerance comparison fails and the table prints as `NaN%`.
+      const larger = Math.max(aInk, iInk);
+      sizeDelta = larger === 0 ? 0 : (Math.abs(aInk - iInk) / larger) * 100;
       if (sizeDelta > sizeTolerancePct) {
         findings.push({
           anchor: id,

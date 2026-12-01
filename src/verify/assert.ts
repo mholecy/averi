@@ -237,6 +237,18 @@ export const ASSERT_TIMEOUT_MS = 3_000;
  */
 export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
 
+/**
+ * One node an element assert found, as its content line says it: its label, and its value beside it when it has both
+ * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
+ * toggle holds the asserted value in its value; one text when they agree or only one is there. Quoted, value
+ * included: the line is about the assert's own subject, which docs/adr/0043-a-failed-host-commands-words-have-one-seam.md
+ * (the A54 amendment) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText.
+ */
+function contentWords(n: UiNode): string {
+  const said = JSON.stringify(n.label ?? n.value);
+  return n.label !== null && n.value !== null && n.value !== n.label ? `${said} (value ${JSON.stringify(n.value)})` : said;
+}
+
 export interface VerifierOptions {
   baselineDir?: string;
   pollMs?: number;
@@ -413,10 +425,12 @@ export class Verifier {
       : error !== undefined ? ` with error ${JSON.stringify(error)}`
       : '';
     const description = `element ${describeElementSpec(element)}${wants} exists`;
+    // Compiled once for the whole poll; the schema refused a `match` that does not compile (element-assert.ts).
+    const pattern = match === undefined ? undefined : new RegExp(match);
     const contentMatches = (n: UiNode): boolean => {
       const values = [n.label, n.value].filter((v): v is string => v !== null);
       if (text !== undefined) return values.includes(text);
-      if (match !== undefined) return values.some((v) => new RegExp(match).test(v));
+      if (pattern !== undefined) return values.some((v) => pattern.test(v));
       if (error !== undefined) return n.error === error;
       return true;
     };
@@ -441,7 +455,7 @@ export class Verifier {
           // the deadline, not worth ending the poll for.
           const content = found
             .slice(0, 3)
-            .map((n) => JSON.stringify(error !== undefined ? (n.error ?? null) : (n.label ?? n.value)))
+            .map((n) => (error !== undefined ? JSON.stringify(n.error ?? null) : contentWords(n)))
             .join(', ');
           return { pass: false, miss: { content, subject: found } };
         },

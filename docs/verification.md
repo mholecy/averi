@@ -150,8 +150,9 @@ arithmetic, so averi checks it with numbers (a port of the convergence superrepo
 }
 ```
 
-Anchor ids are the elements' test identifiers (identical on both platforms); omitted fields are
-compared platform-to-platform only, never against the contract.
+Anchor ids are the elements' test identifiers (identical on both platforms), each given once: a
+contract that names one id on two anchors is refused when it is read, since every table keys its
+rows by id. Omitted fields are compared platform-to-platform only, never against the contract.
 
 ## Color parity
 
