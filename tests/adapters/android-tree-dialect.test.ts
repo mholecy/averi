@@ -974,15 +974,16 @@ describe('the sheet recognizers on synthetic variants of the lab\'s captures', (
 });
 
 describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)', () => {
-  // The classic exposed dropdown and address fields: the dump's class is AutoCompleteTextView, MultiAutoCompleteTextView
-  // or Material's subclass, and each reads exactly as an EditText does — value with its outer spaces, hint, password.
+  // The classic exposed dropdown and address fields dump as AutoCompleteTextView or MultiAutoCompleteTextView (the
+  // accessibility class name; Material's subclasses inherit it), and each reads exactly as an EditText does — value
+  // with its outer spaces, hint, password. A subclass that names itself is read by its suffix.
   const dumped = (cls: string, extra = '') =>
     parseDump(`<hierarchy><node class="${cls}" text="Jan " ${extra} bounds="[0,0][100,100]" /></hierarchy>`);
 
   it.each([
     'android.widget.AutoCompleteTextView',
     'android.widget.MultiAutoCompleteTextView',
-    'com.google.android.material.textfield.MaterialAutoCompleteTextView',
+    'com.example.app.NamesItselfAutoCompleteTextView', // synthetic: a subclass that names itself
   ])('%s reads role textfield, the value `Jan ` and its hint', (cls) => {
     expect(dumped(cls, 'hint="Street"')).toMatchObject({ role: 'textfield', value: 'Jan ', placeholder: 'Street' });
   });

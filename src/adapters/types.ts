@@ -244,8 +244,8 @@ export const KEYBOARD_ROLE = 'keyboard';
 
 /**
  * The normalised role of every text input (adapters/ios-node.ts: TextField,
- * SecureTextField, TextView; adapters/android-tree-dialect.ts: EditText,
- * AutoCompleteTextView and the Compose input that dumps as a focusable,
+ * SecureTextField, TextView; adapters/android-tree-dialect.ts: a class ending in
+ * EditText or AutoCompleteTextView, and the Compose input that dumps as a focusable,
  * long-clickable scroll view). Defined beside UiNode, as KEYBOARD_ROLE is,
  * because the adapters write it and both ui-tree and interact/ read it,
  * imported from here directly.

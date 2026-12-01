@@ -8,14 +8,11 @@ import { everyNode, rectArea, zeroRect, type ClippedSide, type DrawnOverStrip, t
  * puts on the root — pure, with no device call here (android.ts reads the dump).
  */
 
-/** android.widget.* class (last segment) → normalized role. */
+/** android.widget.* class (last segment) → normalized role. Text inputs are not here: normalizeNode's isTextInput decides them. */
 const ROLE_MAP: Record<string, string> = {
   Button: 'button',
   ImageButton: 'button',
   TextView: 'text',
-  EditText: 'textfield',
-  AutoCompleteTextView: 'textfield',
-  MultiAutoCompleteTextView: 'textfield',
   ImageView: 'image',
   CheckBox: 'checkbox',
   Switch: 'switch',
@@ -291,8 +288,10 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     (className === 'HorizontalScrollView' || className === 'ScrollView') &&
     raw.focusable === 'true' &&
     raw['long-clickable'] === 'true';
-  // Classic inputs by class suffix, so a library's subclass (TextInputEditText, MaterialAutoCompleteTextView — the
-  // Material exposed dropdown) reads as the input it is; ROLE_MAP names only the platform's own classes.
+  // Classic inputs by class suffix. The dumped `class` is the view's accessibility class name: EditText,
+  // AutoCompleteTextView and MultiAutoCompleteTextView name themselves, and Material's subclasses (TextInputEditText,
+  // MaterialAutoCompleteTextView, the exposed dropdown) inherit the platform name. The suffix also covers a view that
+  // names itself, as AppCompatEditText does.
   const isTextInput = className.endsWith('EditText') || className.endsWith('AutoCompleteTextView') || composeTextInput;
   const { rect, clippedOut } = nodeBounds(raw.bounds, around.parent);
   const clips = raw.scrollable === 'true';
