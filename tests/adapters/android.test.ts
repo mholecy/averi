@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tapElement } from '../../src/interact/tap.js';
 import { launchText } from '../../src/mcp/tool-text.js';
 import { worded } from '../helpers/app-holder.js';
-import { AndroidAdapter } from '../../src/adapters/android.js';
+import { AndroidAdapter, LOGS_MAX_BACK_SECONDS } from '../../src/adapters/android.js';
 import { ExecError, type ExecFn, type ExecResult } from '../../src/adapters/exec.js';
 import { execErrorLikeExec, typingExecError } from '../helpers/exec-error.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, UIAUTOMATOR_XML, drawnOverStrip } from '../helpers/android-dumps.js';
@@ -1574,14 +1574,29 @@ describe('AndroidAdapter.logs — the last N seconds by the device clock', () =>
     });
   });
 
-  it('a part of a second reads one whole second more, so the window is never shorter than asked', async () => {
-    const { fn, argvs } = recording();
-    await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(0.25);
-    expect(argvs[0][3]).toBe('logcat -d -T "$(($(date +%s) - 1)).000"');
+  it('a part of a second reads one whole second more, so the window is never shorter than asked; 0 is 0', async () => {
+    const sent: string[] = [];
+    for (const n of [0.25, 0]) {
+      const { fn, argvs } = recording();
+      await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(n);
+      sent.push(argvs[0][3]);
+    }
+    expect(sent).toEqual(['logcat -d -T "$(($(date +%s) - 1)).000"', 'logcat -d -T "$(($(date +%s) - 0)).000"']);
   });
 
-  it('a duration that is no whole count of seconds once rounded up never reaches the device line', async () => {
-    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1e21]) {
+  // mksh's arithmetic is 32-bit: measured on emulator-5554, API 33, `echo $((2147483647 + 1))` printed -2147483648. A
+  // look back past LOGS_MAX_BACK_SECONDS ("everything") is cut to it on the host, never wrapped on the device.
+  it('a look back past LOGS_MAX_BACK_SECONDS is cut to it: below the 32-bit wrap, a start after the epoch', async () => {
+    expect(LOGS_MAX_BACK_SECONDS).toBeLessThan(2 ** 31);
+    for (const n of [LOGS_MAX_BACK_SECONDS, 3e9, 1e21, Number.POSITIVE_INFINITY]) {
+      const { fn, argvs } = recording();
+      await new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(n);
+      expect(argvs[0][3]).toBe('logcat -d -T "$(($(date +%s) - 1000000000)).000"');
+    }
+  });
+
+  it('a duration below 0, or not a number, never reaches the device line', async () => {
+    for (const bad of [-1, -1.5, Number.NaN, Number.NEGATIVE_INFINITY]) {
       const { fn, argvs } = recording();
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(bad)).rejects.toThrow(RangeError);
       expect(argvs).toEqual([]);

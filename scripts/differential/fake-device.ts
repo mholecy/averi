@@ -375,15 +375,12 @@ function answer(cmd: string, args: string[], stdin: string | undefined): Answer 
       device.calls.push(`adb ${line}`);
       return 'device\n';
     }
-    if (argv[0] === 'logcat') {
-      device.calls.push(`adb ${line}`);
-      return '';
-    }
     if (argv[0] !== 'shell') return unmodelled(`adb ${line}`);
     const shell = argv.slice(1).join(' ');
     device.calls.push(`adb shell ${shell}`);
     const keyboard = device.keyboard;
     if (shell.includes('pidof')) return '4242\n';
+    if (shell.startsWith('logcat -d -T ')) return '';
     if (shell === 'wm size') {
       if (profile.screen === undefined) throw new CommandError('differential: wm size answered nothing', 1);
       return `Physical size: ${profile.screen.width}x${profile.screen.height}\n`;
