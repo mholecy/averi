@@ -441,6 +441,26 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
     expect(created[1].disposed).toBe(1);
   });
 
+  it('waits for an eviction still disposing — a shutdown just after a switch must not cut its teardown short', async () => {
+    // select() evicts the previous device's adapters without waiting for
+    // their disposals (an iOS/wda one stops its WebDriverAgent and polls the
+    // port); a shutdown that came right after must still wait for them.
+    const { registry, created } = makeRegistry([device('a', 'booted', 'ios'), device('b', 'booted', 'ios')]);
+    await registry.select('ios', 'a');
+    await registry.get('ios', { treeSource: 'wda' });
+    let release!: () => void;
+    created[0].onDispose = () => new Promise<void>((r) => { release = r; });
+    await registry.select('ios', 'b'); // evicts a: its dispose is still running
+    expect(created[0].disposed).toBe(1);
+    let done = false;
+    const closing = registry.shutdown().then(() => { done = true; });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(done).toBe(false);
+    release();
+    await closing;
+    expect(done).toBe(true);
+  });
+
   it('a get() parked on a probe when shutdown ran cannot cache a fresh adapter afterwards', async () => {
     // Otherwise the in-flight tool call would create — and on iOS/wda spawn —
     // exactly the server the shutdown just stopped, into a registry nobody

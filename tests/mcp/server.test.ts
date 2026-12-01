@@ -9,11 +9,12 @@ import { TOOL_NAMES } from '../helpers/tool-names.js';
 
 /**
  * src/mcp/server.ts is the stdio entry and connects at import, so the only
- * way to test it is the way a client uses it: as a process. One spawn pins
- * the three things the entry alone decides — which version it hands the
- * server, that the tools are on the server it connects, and that a signal
- * meets the shutdown handlers. Everything a handler does is
- * tests/mcp/tools.test.ts's, in memory.
+ * way to test it is the way a client uses it: as a process. Two spawns pin
+ * what the entry alone decides — which version it hands the server, that the
+ * tools are on the server it connects, and that a signal and the client's
+ * stdin EOF each meet the shutdown handlers. Everything a handler does is
+ * tests/mcp/tools.test.ts's, in memory; the shutdown policy is
+ * tests/mcp/lifecycle.test.ts's.
  *
  * Run from source through the LOCAL tsx loader (a devDependency, resolved
  * from node_modules — no dist, no npx, no network): `node --import tsx` is
@@ -56,5 +57,30 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
     } finally {
       await client.close();
     }
+  });
+
+  // The client's own close: stdin EOF first (the SDK's StdioClientTransport
+  // sends SIGTERM only 2 s later). The server takes the EOF as a shutdown
+  // (mcp/lifecycle.ts#installShutdownHandlers) and exits 0 inside that window.
+  // An idle server with no handler would exit 0 here too (nothing keeps it
+  // alive); what this pins is that the handler neither hangs the exit past
+  // the SIGTERM nor exits non-zero.
+  it('exits 0 on stdin EOF — the client\'s close, before any signal', { timeout: 30_000 }, async () => {
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ['--import', tsxLoader, repoFile('src/mcp/server.ts')],
+      stderr: 'pipe',
+    });
+    const client = new Client({ name: 'server-test', version: '0' });
+    await client.connect(transport);
+    const child = (transport as unknown as { _process: ChildProcess })._process;
+    expect(child, 'StdioClientTransport._process renamed?').toBeDefined();
+    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve) => {
+      child.once('exit', (code, signal) => resolve({ code, signal }));
+    });
+    const t0 = Date.now();
+    await client.close();
+    expect(await exited).toEqual({ code: 0, signal: null });
+    expect(Date.now() - t0, 'exited on the SIGTERM, not the EOF').toBeLessThan(2_000);
   });
 });

@@ -124,6 +124,8 @@ export class AdapterRegistry {
   private closed = false;
   /** Key: JSON [platform, deviceId, kind|null] — device ids may contain ':' (adb over TCP). */
   private adapters = new Map<string, { platform: Platform; deviceId: string; adapter: DeviceAdapter }>();
+  /** Disposals evict() started and nobody awaits, until each ends: shutdown() waits for them too. */
+  private evictions = new Set<Promise<void>>();
 
   private readonly factory: AdapterFactory;
   private readonly discovery: DeviceDiscovery;
@@ -246,21 +248,27 @@ export class AdapterRegistry {
     return entry.adapter;
   }
 
-  /** Drop and dispose every cached adapter (every kind) bound to one device — or, with `only`, those it holds to. */
+  /**
+   * Drop and dispose every cached adapter (every kind) bound to one device — or, with `only`, those it holds to.
+   * The caller does not wait for the disposals; `evictions` holds them until each ends, so that shutdown() does.
+   */
   private evict(platform: Platform, deviceId: string, only: (adapter: DeviceAdapter) => boolean = () => true): void {
     for (const [key, entry] of this.adapters) {
       if (entry.platform === platform && entry.deviceId === deviceId && only(entry.adapter)) {
         this.adapters.delete(key);
-        void disposeQuietly(entry.adapter);
+        const disposal = disposeQuietly(entry.adapter);
+        this.evictions.add(disposal);
+        void disposal.then(() => this.evictions.delete(disposal));
       }
     }
   }
 
   /**
    * The process-shutdown path: close the registry to new adapters, drop the
-   * bindings, dispose every cached adapter and WAIT for the disposals — an
-   * iOS/wda adapter's dispose stops its WebDriverAgent and polls until the
-   * port is quiet, and `process.exit` must not pre-empt that
+   * bindings, dispose every cached adapter and WAIT for the disposals — and
+   * for an evicted adapter's still running — since an iOS/wda adapter's
+   * dispose stops its WebDriverAgent and polls until the port is quiet, and
+   * `process.exit` must not pre-empt that
    * (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). The caller
    * bounds the wait; this method does not.
    */
@@ -269,7 +277,7 @@ export class AdapterRegistry {
     const entries = [...this.adapters.values()];
     this.adapters.clear();
     this.bindings.clear();
-    await Promise.all(entries.map((e) => disposeQuietly(e.adapter)));
+    await Promise.all([...entries.map((e) => disposeQuietly(e.adapter)), ...this.evictions]);
   }
 
   private assertOpen(): void {

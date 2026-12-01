@@ -4,13 +4,15 @@
  *
  * Why this exists: the MCP SDK's stdio client closes a server in three steps —
  * stdin EOF, 2 s later SIGTERM, 2 s later SIGKILL (measured 2026-09-18 in
- * @modelcontextprotocol/sdk client/stdio.js). An idle server exits on the EOF
- * (~15 ms) and Node's 'exit' hooks run. A BUSY server — a tool call in flight —
- * survives the EOF, takes the SIGTERM, and Node runs no 'exit' hook for a
- * signal: whatever the adapters owned (a WebDriverAgent) outlives them. So the
- * signal must be handled, and the handling must finish inside the SIGKILL
- * window, or the orphan comes back on the slow path
- * (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md).
+ * @modelcontextprotocol/sdk client/stdio.js). Neither of the first two frees
+ * what the adapters own (a WebDriverAgent) by itself. The SDK's
+ * StdioServerTransport tells no one about the EOF (1.29 calls no onclose):
+ * left to itself, an idle server merely runs out of work and exits with only
+ * Node's 'exit' hooks run, and a BUSY one — a tool call in flight, an xcodebuild wedged —
+ * keeps running into the SIGTERM; and Node runs no 'exit' hook for a signal.
+ * So the EOF and every signal start ONE shutdown — dispose, close, exit 0 —
+ * that must finish inside the SIGKILL window, or the orphan comes back on the
+ * slow path (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md).
  *
  * Kept separate from server.ts so the policy is testable: server.ts is the
  * `bin` and connects stdio on import.
@@ -30,29 +32,44 @@ export interface ShutdownHooks {
   /** Close the MCP transport so a half-written response frame is flushed. Best effort. */
   close?: () => Promise<void>;
   budgetMs?: number;
-  /** Seams for tests — production uses process.once / process.exit. */
+  /** Seams for tests — production uses process.stdin / process.once / process.exit. */
+  input?: ShutdownInput;
   on?: (signal: ShutdownSignal, handler: () => void) => void;
   exit?: (code: number) => void;
 }
 
+/** The stream whose end is the client's close: only its 'end' is listened to. */
+export interface ShutdownInput {
+  once(event: 'end', listener: () => void): unknown;
+}
+
 /**
- * Register the handlers. `once`, deliberately: a SECOND signal while the
- * first is still disposing meets Node's default handler and kills the process
- * outright (status 128+n) — the "second Ctrl-C forces quit" convention, and the
- * escape hatch if the budget itself is ever wrong. Exit code 0, deliberately:
- * 128+n is what a shell reports for a process KILLED by a signal; this one
- * handled it and shut down cleanly. `process.exit` then runs the 'exit' hooks
- * — WdaServer's killChild among them — as a backstop for anything dispose did
- * not reach.
+ * Register the handlers — `input`'s 'end' and one per signal — onto ONE
+ * shutdown, memoised: whichever comes first starts it, and a later one joins
+ * it rather than starting a second, which would dispose again (finding
+ * nothing left) and exit 0 while the first dispose still runs. So the
+ * client's EOF then its SIGTERM, or a SIGTERM then a SIGINT, dispose once
+ * and exit once, when that dispose is done.
+ *
+ * Signals are `once`, deliberately: the SAME signal again while the shutdown
+ * is still disposing meets Node's default handler and kills the process
+ * outright (status 128+n) — the "second Ctrl-C forces quit" convention, and
+ * the escape hatch if the budget itself is ever wrong. Exit code 0,
+ * deliberately: 128+n is what a shell reports for a process KILLED by a
+ * signal; this one handled it and shut down cleanly. `process.exit` then runs
+ * the 'exit' hooks — WdaServer's killChild among them — as a backstop for
+ * anything dispose did not reach.
  */
 export function installShutdownHandlers(hooks: ShutdownHooks): void {
+  const input = hooks.input ?? process.stdin;
   const on = hooks.on ?? ((signal, handler) => process.once(signal, handler));
   const exit = hooks.exit ?? ((code) => process.exit(code));
-  for (const signal of SHUTDOWN_SIGNALS) {
-    on(signal, () => {
-      void shutdown(hooks, exit);
-    });
-  }
+  let running: Promise<void> | undefined;
+  const begin = (): void => {
+    running ??= shutdown(hooks, exit);
+  };
+  input.once('end', begin);
+  for (const signal of SHUTDOWN_SIGNALS) on(signal, begin);
 }
 
 /** Exported for tests. */

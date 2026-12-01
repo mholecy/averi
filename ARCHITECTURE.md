@@ -456,7 +456,8 @@ error and trace line says the same, host paths stripped; the error's fields keep
   `app.ios.keyboardDismiss`, `IdbEmptyTreeError` names `treeSource: wda`), as Android's launch refusals name theirs —
   a typed error translated above the seam would need a translation site per caller (ADR 0032, A32 note).
 - **Shutdown** runs down the ownership chain, never across it: WDA child ← `WdaServer` ← `WdaTreeSource` ←
-  `IosAdapter` ← `AdapterRegistry` ← `mcp/lifecycle.ts`, which handles SIGTERM/SIGINT/SIGHUP within a 1.5 s budget.
+  `IosAdapter` ← `AdapterRegistry` ← `mcp/lifecycle.ts`, which handles stdin EOF and SIGTERM/SIGINT/SIGHUP as one
+  shutdown within a 1.5 s budget.
 
 **Normalized UI tree** — the key abstraction, identical on both platforms: `{role, label, identifier, value, rect,
 children}` plus the optional source marks `adapters/types.ts#UiNode` documents (`error`, `ofKeyboard`, `hidden`,
