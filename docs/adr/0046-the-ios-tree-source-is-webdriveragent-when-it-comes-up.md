@@ -423,7 +423,14 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
   averi process's WDA may have bound it (`wdaPortFor` allocates per process). The restart drains before it respawns
   (`stop()` signals only `xcodebuild`, docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). A start begun during a
   drain waits for it, and a `stop()` or `shutdown()` during that wait stops the start: no `xcodebuild` and no typing
-  after `shutdown()` returned. A `/status` 200 whose body cannot be read is a miss, not a stranger.
+  after `shutdown()` returned.
+- **Only a free port is spawned onto.** When `/status` does not answer, a start spawns only if the port REFUSES the
+  connection (`portState`). A listener that holds it without answering in time (another averi process's WDA busy on
+  its main queue, one left behind, another server) is refused, naming `pkill -f WebDriverAgentRunner` and the other
+  session, and nothing is spawned, listed or killed. So `spawnedOnPort` means a port that was free when we spawned. A
+  `/status` 200 whose body is cut short (the connection went, or the budget ran out mid-body) is a miss; a complete
+  body that is not JSON (a dev server's page: `ionic serve` defaults to 8100) is a stranger, refused as not
+  WebDriverAgent. The restart is unaffected: it drains first, so the port it respawns onto refuses.
 - **A body that cannot be read** (cut short, timed out, not JSON) fails naming the route, the port, the udid and the
   log, with no restart: the server answered.
 - **Known limit, not changed.** After `/source` runs out its 30 s, the two probes wait behind the walk WDA is still
@@ -436,7 +443,9 @@ Golden Changed 0 (no recording runs WdaServer). Gate C (the owner) covers it on 
 Tests: tests/adapters/wda.test.ts (a single `/status` miss on our up server starts and kills nothing and sends no probe;
 a start that timed out, or whose `xcodebuild` exited, drains at the failure and `shutdown()` lists nothing more, while
 a spawn that never started drains nothing; a foreign server mid-poll then `shutdown()` probes, lists and kills
-nothing; a `/status` 200 with an unreadable body is a miss; two drains at once share one; a body that cannot be read
+nothing; a `/status` 200 whose body is cut short is a miss, one with a whole non-JSON body is refused with nothing
+spawned or listed, and a port held by a listener that does not answer is refused the same way; two drains at once
+share one; a body that cannot be read
 names the port and the log and restarts nothing; the restart drains before it respawns, and a read during the drain
 shares its one start; `shutdown()` while a start waits on the drain stops it, with no second spawn and no typing; a
 refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);

@@ -441,10 +441,10 @@ describe('WdaServer.ensureRunning', () => {
     const fetcher = fakeFetch((url) => {
       if (!url.endsWith('/status')) return { status: 200, body: {} };
       statusCalls++;
-      if (statusCalls === 1) return 'refused'; // attempt 1, pre-spawn
-      if (statusCalls === 2) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
-      if (statusCalls === 3) return 'refused'; // attempt 2, pre-spawn
-      if (statusCalls === 4) {
+      if (statusCalls <= 2) return 'refused'; // attempt 1, pre-spawn: the probe, then the free-port check
+      if (statusCalls === 3) return { status: 200, body: IMPOSTER_STATUS }; // attempt 1 dies, child 1 killed
+      if (statusCalls <= 5) return 'refused'; // attempt 2, pre-spawn: the probe, then the free-port check
+      if (statusCalls === 6) {
         // child 1's SIGTERM finally lands mid-way through attempt 2's polling
         spawner.children[0].exit.forEach((l) => l());
         return 'refused';
@@ -1066,7 +1066,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
   }, 5_000);
 
-  it('a /status 200 whose body cannot be read is a miss, not a foreign server: the start goes on and is drained as ours', async () => {
+  it('a /status 200 whose body is cut short is a miss, not a foreign server: the start goes on and is drained as ours', async () => {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const events: string[] = [];
@@ -1075,7 +1075,8 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     const fn: FetchFn = async (url) => {
       if (spawner.spawns.length === 0) throw new Error('ECONNREFUSED');
       if (url.endsWith('/status') && ++statusAfterSpawn === 1) {
-        return { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } };
+        // The probe's budget ran out mid-body: undici rejects the read with the signal's reason.
+        return { ok: true, status: 200, json: async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); } };
       }
       if (url.endsWith('/status') && statusAfterSpawn > 2) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
       return { ok: true, status: 200, json: async () => WDA_STATUS };
@@ -1087,6 +1088,37 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     await server.shutdown(); // the port is still ours: a wedged runner on it is listed and killed
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
   }, 5_000);
+
+  // `ionic serve` and other dev servers default to 8100, wdaPortFor's first port, and answer every path with their page.
+  it('a 200 with a complete body that is not JSON (a dev server\'s page) is a stranger: refused, no spawn, no lsof', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    const fn: FetchFn = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, readyTimeoutMs: 200, pollIntervalMs: 5 });
+    await expect(server.ensureRunning()).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    await server.shutdown();
+    expect(spawner.spawns).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  // Another averi process's WDA on the same per-process port, busy on its main queue, answers nothing in a second: a
+  // spawn onto it could not bind, and the failure's drain would kill that WDA. Only a REFUSED port is spawned onto.
+  it('a port held by a listener that does not answer /status (a wedged stranger) is refused: no spawn, no lsof, no kill', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    const fetcher = fakeFetch((): Reply => 'timeout');
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, readyTimeoutMs: 200, pollIntervalMs: 5 });
+    const err = await server.ensureRunning().then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(/^Port \d+ is held by a listener that does not answer \/status \(udid AAAA-1111\)/);
+    expect(err?.message).toContain('`pkill -f WebDriverAgentRunner`');
+    await server.shutdown();
+    expect(spawner.spawns).toEqual([]);
+    expect(events).toEqual([]);
+  });
 
   it('a refused /wda/keys on our up server starts nothing, kills nothing and sends no /status; the next read restarts it once', async () => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);

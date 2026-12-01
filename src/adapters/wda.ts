@@ -242,7 +242,8 @@ export class WdaServer {
   private childError: Error | undefined;
   private exitHook: (() => void) | undefined;
   /**
-   * Set when a start of ours spawned xcodebuild onto `port`, cleared when the port is drained (drainPort), when a
+   * Set when a start of ours spawned xcodebuild onto `port` — only ever a port that refused the connection just
+   * before (doEnsureRunning) — cleared when the port is drained (drainPort), when a
    * server that is not WebDriverAgent answers on it (probeStatus), or when the spawn never started (awaitReady):
    * whether drainPort may kill what listens there. Not `child`, which a failed start clears while its runner may
    * still hold the port.
@@ -570,10 +571,12 @@ export class WdaServer {
    * the state a shutdown mid-/source most often meets — so it keeps waiting and then escalates; read as quiet, the
    * wait would return in 1 ms and leave the runner up.
    *
-   * Killing by port rests on `spawnedOnPort`: this drains solely a port WE spawned onto, doEnsureRunning refused to
-   * spawn if anything already answered there, a server that is not WebDriverAgent answering since clears it, and a
-   * start that failed drains at once (awaitReady). So the listener is ours or its remains — unless our runner died
-   * while up and another process bound the port before this drain, a window accepted as portState's `answering` is.
+   * Killing by port rests on `spawnedOnPort`: this drains solely a port WE spawned onto, and doEnsureRunning spawns
+   * only onto a port that refused the connection; a server that is not WebDriverAgent answering since clears it, and
+   * a start that failed drains at once (awaitReady). So the listener is ours or its remains, except in two windows,
+   * accepted as portState's `answering` is: another process binds the port between our refused check and our
+   * runner's bind (our start then times out and its drain kills that listener), or our runner dies while up and
+   * another process binds the port before this drain.
    * The per-UDID port is NOT the reason: wdaPortFor allocates per PROCESS, so the same port can mean another
    * simulator in another process.
    */
@@ -690,7 +693,19 @@ export class WdaServer {
     // taken first, so a stop() or shutdown() during the wait stops this start too.
     await this.draining;
     assertNotStopped();
-    if (await this.probeStatus()) {
+    const up = await this.probeStatus();
+    if (!up && (await this.portState()) !== 'refused') {
+      // Something holds the port and does not answer /status in time: another averi process's WDA busy on its main
+      // queue, one left behind, or another server. A spawn onto it could not bind, and the failure's drain would then
+      // kill that listener; so only a REFUSED port is spawned onto (spawnedOnPort means just that).
+      throw new Error(
+        `Port ${this.port} is held by a listener that does not answer /status (udid ${this.udid}): a WebDriverAgent ` +
+          `still busy (another averi session's, or one left behind) or another server. averi starts WebDriverAgent ` +
+          `only on a free port. Recover: close the other averi session, or \`pkill -f WebDriverAgentRunner\`, or ` +
+          `free the port.`,
+      );
+    }
+    if (up) {
       // Genuine WDA answering, and not OURS: a start of ours that is up never
       // gets here (ensureRunning returns at once). /status carries no UDID, so
       // the bundle-id check in probeStatus can never be an IDENTITY check: every
@@ -738,8 +753,10 @@ export class WdaServer {
 
   /**
    * false = nothing listening, a listener that did not answer within 1 s, or
-   * a 200 whose body could not be read (cut short, its budget ran out mid-body)
-   * — the readiness loop treats all three as "not up yet", deliberately; true =
+   * a 200 whose body was cut short (the connection went, or the budget ran out
+   * mid-body) — the readiness loop treats all three as "not up yet",
+   * deliberately; a complete body that is not JSON (a dev server's page) is a
+   * stranger, below. true =
    * something that looks like WDA answered (the caller decides whether it is
    * OURS). Anything else on our port is a foreign server — fail loudly rather
    * than talk to it. When a caller must tell "free" from "wedged" apart (the
@@ -757,8 +774,10 @@ export class WdaServer {
     let body: unknown;
     try {
       body = await res.json();
-    } catch {
-      if (res.ok) return false; // a miss, not a stranger: our runner's answer may have been cut short
+    } catch (err) {
+      // Cut short (undici's TypeError "terminated", the signal's AbortError or TimeoutError): a miss, our runner's
+      // answer perhaps. A SyntaxError is a whole body that is not JSON: a stranger, refused below.
+      if (res.ok && !(err instanceof SyntaxError)) return false;
       body = undefined;
     }
     const bundle = (body as { value?: { build?: { productBundleIdentifier?: unknown } } } | undefined)
