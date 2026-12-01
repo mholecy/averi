@@ -53,8 +53,9 @@ only for the owner decisions listed in §5.
 2. **Implementation:** one implementer in its own worktree:
    ```
    git worktree add -b <type>/<row>-<slug> <scratchpad>/wt/<row> main
-   ln -s /Volumes/Workspaces/Projects/averi/node_modules <scratchpad>/wt/<row>/node_modules
+   ln -s <averi>/node_modules <scratchpad>/wt/<row>/node_modules
    ```
+   (`<averi>` is the main checkout.)
    - Model: Sonnet for S rows that are mechanical, Opus for anything touching judgement, WDA lifecycle or flow
      semantics. Every reviewer runs on Opus.
    - **TDD:** write the row's red unit test first and show it failing on `main`.
