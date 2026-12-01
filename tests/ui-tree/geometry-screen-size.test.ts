@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { inferScreenSize, screenOf } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
@@ -170,7 +172,7 @@ describe('inferScreenSize — the edges of the walk and of the window test', () 
 
 });
 
-describe('screenOf — the root\'s rect, or the tree\'s largest when the root has none', () => {
+describe('screenOf — the root\'s rect, or the tree\'s largest on-layout rect when the root has none', () => {
   it("the root's rect when it has area; else the largest by area (idb's synthetic 0x0 root); the empty root when nothing has area", () => {
     expect(screenOf(nodeAt(rect(0, 0, 402, 874), nodeAt(rect(0, 0, 804, 874))))).toEqual(rect(0, 0, 402, 874));
     expect(screenOf(rectless(nodeAt(rect(0, 0, 402, 100)), nodeAt(rect(0, 0, 402, 874), nodeAt(rect(0, 0, 400, 2000))), nodeAt(rect(0, 0, 100, 100))))).toEqual(rect(0, 0, 400, 2000));
@@ -179,5 +181,22 @@ describe('screenOf — the root\'s rect, or the tree\'s largest when the root ha
     expect(screenOf(rectless(nodeAt(rect(10, 10, 402, 800)), nodeAt(rect(0, 0, 402, 874))))).toEqual(rect(0, 0, 402, 874));
     expect(screenOf(nodeAt(rect(0, 0, 402, 0), nodeAt(rect(0, 0, 402, 874))))).toEqual(rect(0, 0, 402, 874));
     expect(screenOf(rectless())).toEqual(rect(0, 0, 0, 0));
+  });
+
+  it("idb's medium-detent sheet (sheet-medium, sheet-medium-edges): the Application's 402x874, not the pixel-scale PopoverDismissRegion at {-402,-874} that starts off the layout", () => {
+    const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
+    for (const cell of ['sheet-medium', 'sheet-medium-edges']) {
+      expect(screenOf(parseIdbDescribeAll(readFileSync(new URL(`${cell}.idb.json`, TRUTH), 'utf8')))).toEqual(rect(0, 0, 402, 874));
+    }
+  });
+
+  it('a rect starting off the layout loses to an on-layout one whatever its area, in either order; only when nothing on layout has area is the largest of all taken', () => {
+    const scrim = nodeAt(rect(-402, -874, 1206, 2622));
+    const app = nodeAt(rect(0, 0, 402, 874));
+    expect(screenOf(rectless(scrim, app))).toEqual(rect(0, 0, 402, 874));
+    expect(screenOf(rectless(app, scrim))).toEqual(rect(0, 0, 402, 874));
+    // An on-layout node of no area is no candidate: the scrim is the largest of all.
+    expect(screenOf(rectless(scrim, nodeAt(rect(0, 0, 402, 0)), nodeAt(rect(-1, -1, 100, 100))))).toEqual(rect(-402, -874, 1206, 2622));
+    expect(screenOf(rectless(nodeAt(rect(-1, -1, 100, 100)), scrim))).toEqual(rect(-402, -874, 1206, 2622));
   });
 });

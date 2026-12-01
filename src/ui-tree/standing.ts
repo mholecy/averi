@@ -384,7 +384,7 @@ export type PixelPurpose = { readonly of: 'pixel'; readonly reads: PixelRegionOf
  * (`box`) — the colour sampler's region, the rect clipped to the box and then inset
  * (verify/color-parity.ts#colorSampleRect, the sampler's own function), or the ocr crop's whole rect. The standing
  * asks it once, with ITS box — the usable screen's `oriented` (`singleBox`), or, on a root of no area (`failsOpen`:
- * that box is only the tree's largest node), the node's own rect, so nothing is clipped — and so owns the box what
+ * that box is only the tree's largest on-layout node, geometry.ts#screenOf), the node's own rect, so nothing is clipped — and so owns the box what
  * the reader reads is clipped to: no caller picks a box of its own.
  */
 export type PixelRegionOf = (rect: Rect, box: Rect) => Rect;
@@ -977,7 +977,7 @@ function drawnFrame({ scene, node }: Judged, frame: Rect): Rect {
  * screen's edge leaves of it a sliver no thicker than PIXEL_OVERLAP_SLACK
  * (`thinSliver`, with the element's part on the screen) — never on a box
  * that `failsOpen` (a root of no area: the box is only the tree's largest
- * node, as a touch judges every point on the screen there), and never for a
+ * on-layout node, as a touch judges every point on the screen there), and never for a
  * rect of no area (a 926x0 row on the navigation bar's top edge is judged
  * by its place); under the band
  * `purpose.keyboardTop` marks on `box` when the node's rect meets it at

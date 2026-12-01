@@ -133,6 +133,16 @@ describe('keyboardBandTop — the top edge of idb\'s keyboard band, and nothing 
     expect(nodes.slice(band.at + 1, band.to).map((n) => n.label)).toEqual(['Next keyboard', 'Dictate']);
   });
 
+  it('the lab\'s medium-detent sheet (sheet-medium.idb.json) with form-keyboard\'s QWERTY run grafted on after its rows: 590 — the band is judged against the Application\'s screen, not the pixel-scale PopoverDismissRegion idb lists at {-402,-874} (geometry.ts#screenOf)', async () => {
+    const truth = async (cell: string) => parseIdbDescribeAll(await readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${cell}.idb.json`, import.meta.url), 'utf8'));
+    const sheet = await truth('sheet-medium');
+    const typing = await truth('form-keyboard');
+    const nodes = [typing, ...typing.children];
+    const band = flatListKeyboardBand(nodes, r(0, 0, 402, 874), 874 * FLAT_LIST_TOP_BAR_FRACTION)!;
+    sheet.children.push(...nodes.slice(band.from, band.to));
+    expect(keyboardBandTop(sheet)).toBe(590);
+  });
+
   it('Contacts\' QWERTY (run3-ios #45/#51, run8-ios #233 shape): 590, Dictate listed after the background inside the run', () => {
     expect(keyboardBandTop(contacts())).toBe(590);
   });

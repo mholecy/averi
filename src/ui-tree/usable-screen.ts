@@ -159,7 +159,7 @@ export function usableScreenOf(device: DeviceScreen | undefined, size: ScreenSiz
 /**
  * THE "no device screen": the tree's own screen (geometry.ts#screenOf, the
  * one draw-order.ts sizes its hosts against — the root's rect, or the
- * largest node's when the root has no area) as a usable screen,
+ * largest on-layout node's when the root has no area) as a usable screen,
  * `from: 'tree'`, with no band. Every judgement with no usable screen reads
  * it (`judgedScreen`), and nothing else.
  *
