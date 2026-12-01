@@ -2,7 +2,7 @@
 
 Status: accepted 2026-11-06 (performance backlog rows D70 and D65, docs/plans/2026-10-30-performance-backlog.md). The
 kinds of reply below change on purpose, listed below with their bytes and pinned. Every other failure is byte-identical. No
-tool description changes.
+tool description changes. Amended 2026-12-01 (A94): the host's own temporary folder.
 
 ## Context
 
@@ -22,12 +22,12 @@ tool description changes.
 
 ## Decision
 
-**`ExecError`'s `message` is `adapters/failure-text.ts#commandFailureText(failure, home)`, a pure function; its fields
+**`ExecError`'s `message` is `adapters/failure-text.ts#commandFailureText(failure, host)`, a pure function (`host` is `{home, tmp}`, see the A94 amendment); its fields
 keep every byte.** `command`, `stderr`, `stdout`, `exitCode`, `timedOut` and `cause` are unchanged for detectors and for
 `writeBuildLog`. There is no per-call wrapping and no catch in `mcp/`: a wrapped error, a first-line quote and the flow
 get the same words because all of them read `message`. Three readers quote `stderr` itself instead: `android.ts`'s dump diagnosis and `ios-liveness.ts#pgrepReason` its last
 line, `android.ts`'s `get-state` diagnosis the whole trimmed stderr less its `Command failed:` and `error:`/`adb:` prefix.
-They pass it through the exported `withoutHostPaths` (`exec.ts#hostPathsOut` on Android; IosAdapter hands the home to
+They pass it through the exported `withoutHostPaths` (`exec.ts#hostPathsOut` on Android; IosAdapter hands the host's paths to
 `pgrepReason`, which stays a pure leaf, ADR 0038's D33), their bytes otherwise unchanged; none is a typing. `android-start.ts` quotes `am`'s lines, the
 device's words, and is left as it is. Rejected: a text function at the MCP boundary. Replies that quote
 a failure without throwing (`FAILED:` sections, an assert's fail-closed sentence, a `⚠ screenshot:` line) would need
@@ -47,7 +47,7 @@ The function does three things to exec's shape and nothing else:
 2. **Host paths leave the whole text, the argv and the note too.** Told apart by an allowlist of folders only a host has,
    each matched only at a word's start (a line's start, after whitespace, a quote, `(`, `[`, `<`, `,`, `=` or `file://`), so
    `/data/local/tmp/…`, inside a word, never matches. A word holding `scheme://` or starting `scheme:`, `file:` apart, is left alone by
-   every rule but the own home, so a URL's path never matches, whatever marks stand inside it (`myapp://o/p,/tmp/q`,
+   every rule but the own home and an own temporary folder of two folders or more (A94 amendment), so a URL's path never matches, whatever marks stand inside it (`myapp://o/p,/tmp/q`,
    `myapp:open?next=/home/…`):
    - the user's own home (`os.homedir()`, a parameter, its trailing slashes dropped) becomes `~` up to its folder's end (`/opt/me`, not `/opt/mel`). With two folders or more it goes **anywhere**, a URL's path too: it must always go. A home of one folder (`/tmp`, `/root`, `/var`) goes only at a word's start, since anywhere would cut `/data/local/tmp/a.xml`. A home that is no absolute path, or that cannot be read (`exec.ts#hostHome` answers `''`), takes nothing out;
    - any `/Users/…`, `/home/…` (the folder under them) and `/root` at a word's start becomes `~`; `Shared` under `/Users`
@@ -65,7 +65,7 @@ The function does three things to exec's shape and nothing else:
 
 **Words that throw never destroy the error.** `exec.ts#failureMessage` falls back to `failure-text.ts#lastResortText` if `commandFailureText` throws: `Command failed (exit N): <tool>` or `Command timed out: <tool>`, the argv's first word and nothing else, and it cannot throw itself (`Command failed` on values it cannot print; a near-maximal argv is read for 256 characters). And `hostHome` cannot throw: `os.homedir()` throws when `$HOME` is unset and the uid has no passwd entry, which inside exec's callback would never settle the promise and would end the process.
 
-**Residuals.** Host paths: a word holding both a URL and a host path keeps the path (`{"path":"/tmp/…","url":"http://x"}`), and so does a word that starts with `word:` (`error:"/Users/…"`), the own home apart. A device path after `=` that shares a host folder's name is reduced (`remote=/tmp/…`, read as a host's). Typed text: An exception's own message can still quote a piece of the text: `No keycode found for Š` carries one character, and ADR 0037 refuses that value before idb in a fill or `type:`. Any other stderr idb prints for a typing is not parsed. `idb ui text -h` exits 0, so `type_text "-h"` still reports success with nothing typed: not a leak, filed as D74 (closed by the D74 amendment below: iOS types after `--`).
+**Residuals.** Host paths: a word holding both a URL and a host path keeps the path (`{"path":"/tmp/…","url":"http://x"}`), and so does a word that starts with `word:` (`error:"/Users/…"`), the own home and a deep own temporary folder apart. A device path after `=` that shares a host folder's name is reduced (`remote=/tmp/…`, read as a host's). Typed text: An exception's own message can still quote a piece of the text: `No keycode found for Š` carries one character, and ADR 0037 refuses that value before idb in a fill or `type:`. Any other stderr idb prints for a typing is not parsed. `idb ui text -h` exits 0, so `type_text "-h"` still reports success with nothing typed: not a leak, filed as D74 (closed by the D74 amendment below: iOS types after `--`).
 
 **The argv stays.** It names the device and the failed step, an agent can repeat it once it puts the real text and paths back, the traceback's pointer leans on it, and
 a capture's caller and the flow's `✗` line quote exactly that line (`util/error-message.ts#errorHeadline`). Pins and D73's `adb -s emulator-9998 shell monkey …` keep
@@ -247,3 +247,22 @@ and `lastResortText`'s `Command failed (killed by SIGKILL): <tool>`); every othe
 `verify/ocr.ts#probeDidNotAnswer` (a killed `swiftc --version` is not the compiler's answer, which the process would
 keep) and `ios-liveness.ts#pgrepVerdict` (`no-answer`, ADR 0039's amendment). `android.ts`'s status band keeps a
 timeout as no band and drops a kill like any fast failure, which the next `viewport()` asks again.
+
+## Amendment: the host's own temporary folder (2026-12-01, backlog A94)
+
+The rules knew the home and the fixed system temporary folders, and the home went first. With `TMPDIR` under `$HOME`, a
+temporary path read `~/…`, not `<tmp>/…` (33 tests failed on such a host), and a `TMPDIR` in a folder no rule knows
+(`/scratch/run1/T`) was not scrubbed at all. `commandFailureText`, `withoutHostPaths` and `ios-liveness.ts#pgrepReason`
+take `failure-text.ts#HostPaths`, `{home, tmp}`, read by `exec.ts#hostPaths`: `tmp` is `os.tmpdir()` and its
+`realpath` (a macOS temporary folder resolves under `/private`), each left out if its read throws.
+`scripts/truth/capture-run.ts` and `ios.ts` pass it too.
+
+An own temporary folder becomes `<tmp>/<last word>` (`<tmp>` for the folder alone) **before** the home rule, the longest
+folder first, since a resolved folder holds the given one's text. The root, a folder equal to the home and a folder that
+holds it (`TMPDIR=/h` for a home `/h/me`) are no temporary folder and are skipped: they would take the whole disk or every home. The
+matching is the home's: two segments or more go anywhere in the text, a URL's path too, since the host's own folder must
+always go; one segment (`/tmp`) goes word by word behind the URL rule, so `myapp://o/p,/tmp/q` stays. A bare folder ends at
+a mark or a sentence's dot (`rm: /scratch/run1/T: denied`), not at a word: `/scratch/T2` and `/scratch/T.old` stay.
+
+Residuals: a one-segment temporary folder no rule knows (`TMPDIR=/scratch`) matches only at a word's start, like a home of
+one folder, so `/data/scratch/a` stays. Every other failure is byte-identical.

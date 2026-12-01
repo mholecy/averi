@@ -125,7 +125,7 @@ describe('pgrepVerdict — what pgrep\'s outcome says about the host process lis
 
 describe("pgrepReason — pgrep's own words for the stderr line, not its command line", () => {
   const cmd = '/usr/bin/pgrep -f /a/very/long/pattern\\.app/X( |$)';
-  const NO_HOME = '';
+  const NO_HOME = { home: '', tmp: [] };
 
   it('a host path in that line leaves it (ADR 0043)', () => {
     expect(pgrepReason(execErrorLikeExec(cmd, 3, 'pgrep: /Users/lab/x unreadable\n'), NO_HOME)).toBe('exit 3: pgrep: ~/x unreadable');
@@ -133,7 +133,7 @@ describe("pgrepReason — pgrep's own words for the stderr line, not its command
   });
 
   it('the home is the caller\'s: this leaf reads nothing', () => {
-    expect(pgrepReason(execErrorLikeExec(cmd, 3, 'pgrep: https://h/opt/me/x\n'), '/opt/me')).toBe('exit 3: pgrep: https://h~/x');
+    expect(pgrepReason(execErrorLikeExec(cmd, 3, 'pgrep: https://h/opt/me/x\n'), { home: '/opt/me', tmp: [] })).toBe('exit 3: pgrep: https://h~/x');
   });
 
   it("an exit: its code and stderr's last non-empty line", () => {

@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process';
-import { homedir } from 'node:os';
+import { realpathSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import {
   commandFailureText,
   lastResortText,
   shownCommand,
   withoutHostPaths,
   type CommandFailure,
+  type HostPaths,
 } from './failure-text.js';
 
 /** stdout stays a Buffer — screenshots come through this path as binary PNG. */
@@ -46,13 +48,29 @@ export function hostHome(): string {
   }
 }
 
+/** The host's temporary folder, as `os.tmpdir()` says it and, when it exists, as it resolves; each is left out when its read throws. */
+function hostTmp(): string[] {
+  const read = (from: () => string): string[] => {
+    try {
+      return [from()];
+    } catch {
+      return [];
+    }
+  };
+  const given = read(tmpdir);
+  return [...given, ...given.flatMap((folder) => read(() => realpathSync(folder)))];
+}
+
+/** The host's own folders (failure-text.ts#HostPaths), read where a failure is worded; never throws. */
+export const hostPaths = (): HostPaths => ({ home: hostHome(), tmp: hostTmp() });
+
 /** `text` with the host's paths out, for a reader that quotes `stderr` itself. */
-export const hostPathsOut = (text: string): string => withoutHostPaths(text, hostHome());
+export const hostPathsOut = (text: string): string => withoutHostPaths(text, hostPaths());
 
 /** The words of a failure, or the last resort's if wording them throws: nothing may destroy the real error. */
 function failureMessage(failure: CommandFailure): string {
   try {
-    return commandFailureText(failure, hostHome());
+    return commandFailureText(failure, hostPaths());
   } catch {
     return lastResortText(failure);
   }
