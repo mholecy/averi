@@ -565,7 +565,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
           .describe('Require the element ENTIRELY inside the viewport and uncovered, not just its centre. Default false'),
         timeoutMs: z.number().nonnegative().finite().optional().describe(`Default ${DEFAULT_SCROLL_TIMEOUT_MS}`),
         within: z
-          .union([z.string(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict()])
+          .union([selectorString(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict()])
           .optional()
           .describe('The scroll view to swipe until the element is first read: a selector of it or of an element inside it (its nearest scroll view), or its rect from ui_snapshot / a failure reply. Default: the screen\'s largest.'),
         configPath,

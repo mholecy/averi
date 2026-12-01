@@ -29,9 +29,7 @@ const CONDITION_RE = /(id|text|role|label|value)([:~])(?:"([^"]*)"|(\S+))/gy;
 /**
  * The selector's conditions, or a throw saying why it has none: the grammar (with the quoting hint when spaces are
  * the defect), or a `~` value that does not compile, named as written. Every regex is compiled here, whatever the
- * other conditions: compiled on the first node it met, `id:nope label~"Pay ("` would match nothing without ever
- * compiling it (a tap's wait running to "Timed out … to appear") while `role:button label~"Pay ("` threw a bare
- * SyntaxError from inside the match.
+ * other conditions, so a bad one is refused even when no node would ever reach it.
  */
 export function parseSelector(selector: Selector): Condition[] {
   const input = selector.trim();
@@ -96,6 +94,7 @@ export const selectorString = ({ orEmpty = false } = {}): z.ZodEffects<z.ZodStri
 function unquotedSpaceHint(parsed: Condition[], gap: string, rest: string): string {
   const last = parsed.at(-1);
   if (!last || /^\S+[:~]/.test(rest)) return ''; // the rest is itself a (mis-spelled?) condition
+  if (gap === '') return ''; // no whitespace before the rest (`text:"a"b`): spaces are not the defect
   const rule = '. A value containing spaces must be double-quoted: text:"Sign in" (exact) or text~"Sign in" (regex)';
   const op = last.op === 're' ? '~' : ':';
   // Take the leftover words up to the next condition, each with the

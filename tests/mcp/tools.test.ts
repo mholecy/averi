@@ -1659,6 +1659,10 @@ describe('arguments that cannot be served are refused before anything is read or
     await refusedUnread(name, { ...rest, selector: '' }, schemaRefusal('selector', 'Empty selector'));
   });
 
+  it('scroll_until: a within selector whose regex does not compile (the string form of the union)', async () => {
+    await refusedUnread('scroll_until', { selector: 'id:x', within: BAD_REGEX }, schemaRefusal('within', 'Invalid regular expression: /Pay (/: Unterminated group — in the selector\'s label~"Pay ("'));
+  });
+
   it('ui_snapshot: a filter of whitespace alone (only "" is no filter)', async () => {
     await refusedUnread('ui_snapshot', { filter: ' \t' }, schemaRefusal('filter', 'Empty selector'));
   });

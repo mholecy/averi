@@ -79,6 +79,10 @@ describe('parseSelector', () => {
     expect(() => parseSelector('label~\\d+ items')).toThrow(/did you mean label~"\\d\+ items"\?/);
   });
 
+  it('no quoting hint when no whitespace precedes the rest: spaces are not the defect', () => {
+    expect(() => parseSelector('text:"a"b')).toThrow(/^Invalid selector at "b" — expected field:value or field~"regex" \(fields: id, text, role, label, value\)$/);
+  });
+
   it('rejects unknown fields and garbage', () => {
     expect(() => parseSelector('bogus:x')).toThrow(/Invalid selector/);
     // The quoting rule is prescribed ONLY when spaces are the defect — an unknown
