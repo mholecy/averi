@@ -291,7 +291,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
   // Classic inputs by class suffix. The dumped `class` is the view's accessibility class name: EditText,
   // AutoCompleteTextView and MultiAutoCompleteTextView name themselves, and Material's subclasses (TextInputEditText,
   // MaterialAutoCompleteTextView, the exposed dropdown) inherit the platform name. The suffix also covers a view that
-  // names itself, as AppCompatEditText does.
+  // sets its own accessibility class name (no measured case).
   const isTextInput = className.endsWith('EditText') || className.endsWith('AutoCompleteTextView') || composeTextInput;
   const { rect, clippedOut } = nodeBounds(raw.bounds, around.parent);
   const clips = raw.scrollable === 'true';
