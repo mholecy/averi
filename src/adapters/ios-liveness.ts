@@ -8,7 +8,7 @@
  * the cache and the launchctl confirmation of every "no".
  */
 import { ExecError } from './exec.js';
-import { withoutHostPaths } from './failure-text.js';
+import { withoutHostPaths, type HostPaths } from './failure-text.js';
 import type { AppBinary } from './simctl-appinfo.js';
 import { errorHeadline } from '../util/error-message.js';
 
@@ -70,17 +70,17 @@ export function pgrepVerdict(error: unknown): 'yes' | 'no' | 'no-answer' | 'unre
  * exec puts node's "Command failed: <cmd>" in stderr when the child wrote
  * nothing; that line is dropped (`exit N` alone). No exit code (a spawn
  * failure): the line alone. Not exec's error: its message's first line.
- * Host paths leave the line; `home` is the caller's, as this leaf reads
+ * Host paths leave the line; `host` is the caller's, as this leaf reads
  * nothing.
  */
-export function pgrepReason(error: unknown, home: string): string {
+export function pgrepReason(error: unknown, host: HostPaths): string {
   if (!(error instanceof ExecError)) return errorHeadline(error);
   const last = error.stderr
     .split('\n')
     .map((l) => l.trim())
     .filter((l) => l !== '' && !l.startsWith('Command failed:'))
     .at(-1);
-  const line = last === undefined ? undefined : withoutHostPaths(last, home);
+  const line = last === undefined ? undefined : withoutHostPaths(last, host);
   if (error.exitCode === null) return line ?? 'no exit code';
   return line === undefined ? `exit ${error.exitCode}` : `exit ${error.exitCode}: ${line}`;
 }

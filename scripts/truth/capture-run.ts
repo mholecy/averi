@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { hostHome } from '../../src/adapters/exec.js';
+import { hostPaths } from '../../src/adapters/exec.js';
 import { withoutHostPaths } from '../../src/adapters/failure-text.js';
 import type { CellFailure, RunManifest, SourceKind } from '../differential/corpus.js';
 import { LAB_APP, type LabDevice, pause, type RawTree } from './lab-device.js';
@@ -311,7 +311,7 @@ function catalogPart(cell: string, t: CatalogTarget, trees: readonly RawTree[]) 
  */
 function failureOf(e: unknown): { reason: string; halt: boolean; bug?: Error; partial: boolean } {
   const bug = isProgrammingError(e) ? e : undefined;
-  const reason = withoutHostPaths(bug !== undefined ? `${bug.name}: ${bug.message}` : e instanceof Error ? e.message : String(e), hostHome());
+  const reason = withoutHostPaths(bug !== undefined ? `${bug.name}: ${bug.message}` : e instanceof Error ? e.message : String(e), hostPaths());
   return { reason, halt: e instanceof CaptureHalt || bug !== undefined, ...(bug !== undefined && { bug }), partial: e instanceof PartialFlush };
 }
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { homedir } from 'node:os';
-import { exec, ExecError, hostHome, hostPathsOut } from '../../src/adapters/exec.js';
+import { exec, ExecError, hostHome, hostPaths, hostPathsOut } from '../../src/adapters/exec.js';
 
 describe('exec', () => {
   it('captures stdout as a Buffer', async () => {
@@ -113,6 +113,15 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
     it('is the real one: the rule only an own home has, past a word\'s start, reaches it', () => {
       vi.stubEnv('HOME', '/opt/me');
       expect(new ExecError('c', 1, 'https://h/opt/me/a').message).toBe('Command failed (exit 1): c\nhttps://h~/a');
+    });
+
+    it('holds the real temporary folder, even under home or in a folder no rule knows (A94)', () => {
+      vi.stubEnv('HOME', '/opt/me');
+      vi.stubEnv('TMPDIR', '/opt/me/scratch/T/');
+      expect(hostPaths().tmp).toContain('/opt/me/scratch/T');
+      expect(hostPathsOut('see /opt/me/scratch/T/x/a.apk and /opt/me/b')).toBe('see <tmp>/a.apk and ~/b');
+      vi.stubEnv('TMPDIR', '/scratch/run1/T');
+      expect(hostPathsOut('/scratch/run1/T/x/a.apk')).toBe('<tmp>/a.apk');
     });
 
     it('hostHome reads it too, and hostPathsOut asks it', () => {

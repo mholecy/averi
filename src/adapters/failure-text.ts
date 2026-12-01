@@ -52,13 +52,13 @@ function toolOf(command: string): string {
 }
 
 /** `stderr` as an agent reads it: trimmed, or one line when it holds a Python traceback, scrubbed before it is bounded: a cut home would no longer match. */
-function stderrForAgent(command: string, stderr: string, home: string): string {
+function stderrForAgent(command: string, stderr: string, host: HostPaths): string {
   const lines = stderr.split(/\r?\n/);
   const header = lines.map((_, at) => isHeader(lines, at)).lastIndexOf(true);
   if (header === -1) return stderr.trim();
   const margin = TRACEBACK_HEADER.exec(lines[header])?.[1].length ?? 0;
   const exception = exceptionUnder(lines.slice(header + 1), margin);
-  return `${toolOf(command)} crashed${exception === undefined ? '' : `: ${bounded(withoutHostPaths(exception, home))}`} (Python traceback left out: run the command by hand, with the real text and paths, to see it)`;
+  return `${toolOf(command)} crashed${exception === undefined ? '' : `: ${bounded(withoutHostPaths(exception, host))}`} (Python traceback left out: run the command by hand, with the real text and paths, to see it)`;
 }
 
 /** What stands where a typed text stood. */
@@ -96,12 +96,45 @@ const HOST_FOLDERS: readonly (readonly [RegExp, string])[] = [
   [new RegExp(String.raw`${WORD_START}/(?:Volumes|opt)${PATH_REST}`, 'g'), '…'],
 ];
 
-/** A home of two folders or more is the user's alone, so it goes anywhere; `/tmp` or `/root` may end any device path, so it goes at a word's start. */
+/**
+ * The host's own folders, as the machine says them: the home, and the temporary folder as `os.tmpdir()` gives it and as
+ * it resolves (macOS's `/var/folders/…` is `/private/var/folders/…`). exec.ts#hostPaths reads them; this file reads
+ * nothing, so it stays pure.
+ */
+export interface HostPaths {
+  home: string;
+  tmp: readonly string[];
+}
+
+const withoutSlashes = (folder: string): string => folder.replace(/\/+$/, '');
+
+/** A folder of two segments or more is the user's alone, so it goes anywhere; `/tmp` or `/root` may end any device path, so it goes at a word's start. */
+const startOf = (folder: string): string => (folder.split('/').length > 2 ? '' : WORD_START);
+
 function withoutOwnHome(text: string, home: string): string {
-  const folder = home.replace(/\/+$/, '');
+  const folder = withoutSlashes(home);
   if (!folder.startsWith('/')) return text;
-  const anywhere = folder.split('/').length > 2;
-  return text.replace(new RegExp(`${anywhere ? '' : WORD_START}${escapeRegExp(folder)}(?![\\w.-])`, 'gm'), '~');
+  return text.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?![\\w.-])`, 'gm'), '~');
+}
+
+/**
+ * The host's own temporary folders, each with what stands under it reduced to `<tmp>/` and its last word, as HOST_FOLDERS
+ * does the known ones. Before the home: a temporary folder may sit under it. The longest goes first, since a resolved
+ * folder holds the given one's text (`/private/var/…` holds `/var/…`). The root, and a folder that is the home, are no
+ * temporary folder: they would take the whole disk, or all of home.
+ */
+function withoutOwnTmp(text: string, { home, tmp }: HostPaths): string {
+  const folders = tmp.map(withoutSlashes).filter((folder) => folder.startsWith('/') && folder !== withoutSlashes(home));
+  return [...new Set(folders)]
+    .sort((a, b) => b.length - a.length)
+    .reduce(
+      (out, folder) =>
+        out.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}${PATH_REST}`, 'gm'), (_whole, rest: string | undefined) => {
+          const last = rest?.split('/').filter((part) => part !== '').at(-1);
+          return last === undefined ? '<tmp>' : `<tmp>/${last}`;
+        }),
+      text,
+    );
 }
 
 /** A word holding `scheme://` or starting `scheme:`: what looks like a path inside it is the URL's. `file:`'s is the host's. */
@@ -121,11 +154,11 @@ function wordWithoutHostFolders(word: string): string {
 
 /**
  * `text` with its host paths out: the rule of every quote of a host command's words, a reader that quotes `stderr`
- * itself included. The own home goes first, over the whole text, since it may hold a space; every other rule goes word
- * by word.
+ * itself included. The own temporary folder goes first, then the own home, each over the whole text, since a home may hold
+ * a space; every other rule goes word by word.
  */
-export function withoutHostPaths(text: string, home: string): string {
-  return withoutOwnHome(text, home).replace(/\S+/g, wordWithoutHostFolders);
+export function withoutHostPaths(text: string, host: HostPaths): string {
+  return withoutOwnHome(withoutOwnTmp(text, host), host.home).replace(/\S+/g, wordWithoutHostFolders);
 }
 
 /** The longest a tool's name is read: a near-maximal argv must not make the last resort throw as well. */
@@ -148,13 +181,13 @@ export function lastResortText(failure: CommandFailure): string {
  * The message of a failed host command (D70, ADR 0043). exec's shape, `Command failed (exit N): <argv>⏎<stderr>` (or
  * `(killed by SIGNAL)` for a command another signal ended, from outside or a crash, A93) or `Command timed out:
  * <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave the whole text. The
- * argv is quoted as given: a typed text is out of it already (shownCommand, A17). `home` is a parameter so this stays
- * pure: ExecError passes the host's.
+ * argv is quoted as given: a typed text is out of it already (shownCommand, A17). `host` is a parameter so this stays
+ * pure: ExecError passes the host's (HostPaths).
  */
-export function commandFailureText(failure: CommandFailure, home: string): string {
+export function commandFailureText(failure: CommandFailure, host: HostPaths): string {
   const { command, stderr, timedOut, note } = failure;
   const tail = note === undefined ? '' : `\n${note}`;
-  if (timedOut) return withoutHostPaths(`Command timed out: ${command}${tail}`, home);
-  const said = stderrForAgent(command, stderr, home);
-  return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, home);
+  if (timedOut) return withoutHostPaths(`Command timed out: ${command}${tail}`, host);
+  const said = stderrForAgent(command, stderr, host);
+  return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, host);
 }

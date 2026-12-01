@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { commandFailureText, lastResortText, shownCommand, withoutHostPaths } from '../../src/adapters/failure-text.js';
+import { commandFailureText, lastResortText, shownCommand, withoutHostPaths, type HostPaths } from '../../src/adapters/failure-text.js';
 
 const HOME = '/Users/me';
+/** The host as a test has it: a home, and no temporary folder of its own. */
+const hostOf = (home: string, ...tmp: string[]): HostPaths => ({ home, tmp });
 /** Roots tests/docs/path-hygiene.test.ts strikes in a committed file, spelled apart: here they are the subject, no machine's. */
 const USERS = ['', 'Users'].join('/');
 const PRIVATE = ['', 'private'].join('/');
 const VOLUMES = ['', 'Volumes'].join('/');
 const failed = (command: string, stderr: string, extra: { exitCode?: number | null; timedOut?: boolean; signal?: NodeJS.Signals; note?: string } = {}) =>
-  commandFailureText({ command, exitCode: extra.exitCode === undefined ? 1 : extra.exitCode, stderr, timedOut: extra.timedOut ?? false, signal: extra.signal, note: extra.note }, HOME);
+  commandFailureText({ command, exitCode: extra.exitCode === undefined ? 1 : extra.exitCode, stderr, timedOut: extra.timedOut ?? false, signal: extra.signal, note: extra.note }, hostOf(HOME));
 
 /** docs/truth/live-records/ios-forms-a9.json, b1d under idb: its record wrote the home as `~`. Put back here, as idb printed it. */
 const RECORDED_CRASH = readFileSync(new URL('../fixtures/idb-ui-text-no-keycode-traceback-b1d-stderr.txt', import.meta.url), 'utf8');
@@ -137,7 +139,7 @@ describe('commandFailureText: a Python traceback', () => {
 
   it('scrubs before it bounds: a home across the cut goes whole', () => {
     const text = `E ${'x'.repeat(288)} /srv/alice/secret.log and more ${'y'.repeat(50)}`;
-    const said = commandFailureText({ command: 'idb x', exitCode: 1, stderr: `Traceback (most recent call last):\n${text}\n`, timedOut: false }, '/srv/alice').split('\n')[1];
+    const said = commandFailureText({ command: 'idb x', exitCode: 1, stderr: `Traceback (most recent call last):\n${text}\n`, timedOut: false }, hostOf('/srv/alice')).split('\n')[1];
     expect(said).not.toContain('/srv');
     expect(said).toContain(`E ${'x'.repeat(288)} ~/secret`);
     expect(said).toMatch(/…\s\(Python/);
@@ -175,7 +177,7 @@ describe('commandFailureText: host paths', () => {
     expect(said('cwd=/Users/me')).toBe('cwd=~');
     expect(said('file:///Users/me/a https://h/Users/me/b')).toBe('file://~/a https://h~/b');
     expect(said('https://h/Users/me.old/a')).toBe('https://h/Users/me.old/a');
-    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/data/a b/a /Users/a b/a', timedOut: false }, '/Users/a b').split('\n')[1]).toBe('/data/a b/a ~/a');
+    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/data/a b/a /Users/a b/a', timedOut: false }, hostOf('/Users/a b')).split('\n')[1]).toBe('/data/a b/a ~/a');
   });
 
   it('takes out any macOS or Linux home at a word\'s start, another user\'s too', () => {
@@ -220,8 +222,8 @@ describe('commandFailureText: host paths', () => {
   });
 
   it('asks nothing of a home that is the root folder', () => {
-    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/sdcard/', timedOut: false }, '/')).toBe('Command failed (exit 1): c\n/sdcard/');
-    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/sdcard/a', timedOut: false }, '')).toBe('Command failed (exit 1): c\n/sdcard/a');
+    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/sdcard/', timedOut: false }, hostOf('/'))).toBe('Command failed (exit 1): c\n/sdcard/');
+    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/sdcard/a', timedOut: false }, hostOf(''))).toBe('Command failed (exit 1): c\n/sdcard/a');
   });
 
   it('leaves a word with a URL alone, whatever marks stand inside it', () => {
@@ -260,7 +262,7 @@ describe('commandFailureText: host paths', () => {
     }
   });
 
-  const inHome = (text: string, home: string) => withoutHostPaths(text, home);
+  const inHome = (text: string, home: string) => withoutHostPaths(text, hostOf(home));
 
   it('a home of one folder goes at a word\'s start only: the anywhere rule would cut device paths', () => {
     expect(inHome('/data/local/tmp/a.xml /tmp/x', '/tmp')).toBe('/data/local/tmp/a.xml ~/x');
@@ -287,7 +289,38 @@ describe('commandFailureText: host paths', () => {
   });
 
   it('a home with a regular expression\'s characters is taken literally', () => {
-    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/data/a+b/c /data/aab/c', timedOut: false }, '/data/a+b').split('\n')[1]).toBe('~/c /data/aab/c');
+    expect(commandFailureText({ command: 'c', exitCode: 1, stderr: '/data/a+b/c /data/aab/c', timedOut: false }, hostOf('/data/a+b')).split('\n')[1]).toBe('~/c /data/aab/c');
+  });
+});
+
+describe("withoutHostPaths: the host's own temporary folder (A94)", () => {
+  const out = (text: string, home: string, ...tmp: string[]) => withoutHostPaths(text, hostOf(home, ...tmp));
+
+  it('a temporary folder under home is <tmp>, not home', () => {
+    expect(out('/Users/me/scratch/T/x/a.apk', '/Users/me', '/Users/me/scratch/T')).toBe('<tmp>/a.apk');
+    expect(out('open /Users/me/scratch/T and /Users/me/docs/b', '/Users/me', '/Users/me/scratch/T')).toBe('open <tmp> and ~/docs/b');
+  });
+
+  it('a temporary folder in a folder no rule knows is <tmp> too, wherever the word stands', () => {
+    expect(out('/scratch/run1/T/x/a.apk', '/Users/me', '/scratch/run1/T')).toBe('<tmp>/a.apk');
+    expect(out('file:///scratch/run1/T/a.png https://h/scratch/run1/T/b', '/Users/me', '/scratch/run1/T')).toBe('file://<tmp>/a.png https://h<tmp>/b');
+    expect(out('/q/a /q/b/c /data/q/d', '/Users/me', '/q')).toBe('<tmp>/a <tmp>/c /data/q/d');
+  });
+
+  it('the resolved folder goes whole, whichever is longer', () => {
+    expect(out(`${PRIVATE}/var/x/T/a /var/x/T/b`, '/Users/me', '/var/x/T', `${PRIVATE}/var/x/T`)).toBe('<tmp>/a <tmp>/b');
+    expect(out('/var/x/T/a/ /var/x/T//', '/Users/me', '/var/x/T/')).toBe('<tmp>/a <tmp>');
+  });
+
+  it('a folder that is no tmp takes nothing: the root, home itself, a relative or an empty one', () => {
+    expect(out('/Users/me/a /sdcard/a', '/Users/me', '/', '/Users/me', '/Users/me/', 'T', '')).toBe('~/a /sdcard/a');
+  });
+
+  it('a path that only starts like it stays, and a failure takes it out through commandFailureText', () => {
+    expect(out('/scratch/T2/a /scratch/Tx', '/Users/me', '/scratch/T')).toBe('/scratch/T2/a /scratch/Tx');
+    expect(commandFailureText({ command: 'c /Users/me/t/x', exitCode: 1, stderr: 'no /Users/me/t/y', timedOut: false }, hostOf('/Users/me', '/Users/me/t'))).toBe(
+      'Command failed (exit 1): c <tmp>/x\nno <tmp>/y',
+    );
   });
 });
 
