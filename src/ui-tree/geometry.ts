@@ -458,19 +458,20 @@ export function intersectsViewport(
 
 /**
  * The one portable meaning of "absent": no node matched, or none of the
- * matches intersects the viewport. The raw trees disagree — Android prunes
- * off-screen nodes, iOS keeps them with off-viewport rects — and a state
- * detect (`absent: true`) and an absent assert must read the same tree the
- * same way, or a state the flow says it reached could fail the assert that
- * checks it. Here, below both, because verify/ sits below flow/ and
+ * matches intersects `box`, one box of the screen anchored at the origin
+ * (verdict.ts#absenceVerdict asks it of each box of the usable screen). The
+ * raw trees disagree — Android prunes off-screen nodes, iOS keeps them with
+ * off-viewport rects — and a state detect (`absent: true`) and an absent
+ * assert must read the same tree the same way, or a state the flow says it
+ * reached could fail the assert that checks it. Here, below both, because verify/ sits below flow/ and
  * interact/ and may import neither: the two read one rule, through
- * verdict.ts#absenceVerdict, which asks it of each box of the usable screen.
+ * verdict.ts#absenceVerdict.
  */
 export function absentFromViewport(
   found: readonly UiNode[],
-  viewport: { width: number; height: number },
+  box: { width: number; height: number },
 ): boolean {
-  return !found.some((n) => intersectsViewport(n.rect, viewport));
+  return !found.some((n) => intersectsViewport(n.rect, box));
 }
 
 /**
