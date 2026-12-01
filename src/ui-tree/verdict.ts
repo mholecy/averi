@@ -75,10 +75,11 @@ export const presenceVerdict = (found: readonly UiNode[], tree: UiNode): Verdict
  * a poll), and when there is no usable screen (a device of no size whose tree vouches for no window: nothing meets
  * it).
  */
-export const absenceVerdict = (found: readonly UiNode[], viewport: DeviceScreen, tree: UiNode): Verdict =>
-  !(found.length === 0 || screenBoxes(viewport, tree).every((box) => absentFromViewport(found, box))) ? 'no'
-  : isBareTreeMemo(tree) ? 'unknown'
-  : 'yes';
+export function absenceVerdict(found: readonly UiNode[], viewport: DeviceScreen, tree: UiNode): Verdict {
+  const visible = found.length > 0 && screenBoxes(viewport, tree).some((box) => !absentFromViewport(found, box));
+  if (visible) return 'no';
+  return isBareTreeMemo(tree) ? 'unknown' : 'yes';
+}
 
 /**
  * The boxes absenceVerdict judges "visible" in: the usable screen's, else the raw viewport alone — each anchored at
