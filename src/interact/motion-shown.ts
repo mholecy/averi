@@ -228,13 +228,14 @@ function motionShown(shown: MotionShown | undefined, before: Listing | undefined
   const same = shown !== undefined && shown.axis === axis ? shown : undefined;
   const kept = same === undefined ? [] : [same.rect];
   // What held still on the screen while the target moved, in both reads at one place — its size may change (a large
-  // title collapsing in place is chrome all the same) — and drawn on the gesture box: a node of no area, or off the
-  // box, held nothing still. Kept as this read lists it: chrome that collapsed in place no longer reaches where it did.
-  // Of these, the chrome cuts the region (`stillCut`), and a stop past one is held back (`carriedUnder`).
+  // title collapsing in place is chrome all the same) — each as this read lists it, and drawn on this read's gesture
+  // box: a node of no area, or off the box, held nothing still. So chrome that collapsed in place cuts where it now
+  // ends, and one that shrank off the box cuts nothing. Of these, the chrome cuts the region (`stillCut`), and a stop
+  // past one is held back (`carriedUnder`).
   const still: QuotedNode[] = [];
   for (const [key, a] of before.nodes) {
     const b = now.nodes.get(key);
-    if (b !== undefined && near(a.rect.x, b.rect.x) && near(a.rect.y, b.rect.y) && rectIntersection(a.rect, now.gesture) !== undefined) still.push(b);
+    if (b !== undefined && near(a.rect.x, b.rect.x) && near(a.rect.y, b.rect.y) && rectIntersection(b.rect, now.gesture) !== undefined) still.push(b);
   }
   const way: Edge = same?.way ?? (axis === 'vertical' ? (dy < 0 ? 'top' : 'bottom') : dx < 0 ? 'left' : 'right');
   // Only what this sample adds is cut: what an earlier one showed stays (a still node that appears over it later — a

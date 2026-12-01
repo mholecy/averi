@@ -309,6 +309,12 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     expect(heldBackAfter(seen([shifted(at, 400), at], belowBand), rAt(114), 'stop')).toBeUndefined();
     // On the whole screen, the clock held still in it: it faces the rows.
     expect(heldBackAfter(seen([shifted(at, 400), at], PHONE), rAt(114), 'stop')).toMatchObject({ by: 'still', still: { label: '9:41' } });
+    // Judged on the box as the later read lists it: a bar across the box's top (40–70) that shrank in place into the
+    // band (40–55) no longer lies on the screen the app shows — no chrome there either.
+    const bar = (t: UiNode, height: number): UiNode => ({ ...t, children: [...t.children, node({ role: 'other', label: 'Bar', rect: { x: 180, y: 40, width: 42, height } })] });
+    expect(heldBackAfter(seen([bar(shifted(at, 400), 30), bar(at, 15)], belowBand), rAt(114), 'stop')).toBeUndefined();
+    // Still across the box's top at the later read (40–64): it faces the rows.
+    expect(heldBackAfter(seen([bar(shifted(at, 400), 30), bar(at, 24)], belowBand), rAt(114), 'stop')).toMatchObject({ by: 'still', still: { label: 'Bar', rect: { y: 40, height: 24 } } });
   });
 
   it('no sample from a target that changed size between the reads, or moved a point at most: the screen box', async () => {
