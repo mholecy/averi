@@ -41,10 +41,11 @@ export interface FakeRequest {
 }
 
 /**
- * handler returns 'refused' (nothing listening), 'timeout' (the request's budget ran out: a TimeoutError, as
+ * handler returns 'refused' (nothing listening), 'reset' (the connection went after it was made: undici's
+ * `fetch failed` with an ECONNRESET cause), 'timeout' (the request's budget ran out: a TimeoutError, as
  * AbortSignal.timeout's) or an HTTP response; it is handed the request (method and parsed body) too.
  */
-export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' | 'timeout' | { status: number; body?: unknown }) {
+export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown }) {
   const urls: string[] = [];
   const requests: FakeRequest[] = [];
   const fn: FetchFn = async (url, init) => {
@@ -58,6 +59,7 @@ export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' 
     requests.push(req);
     const r = handler(url, req);
     if (r === 'refused') throw new Error('ECONNREFUSED');
+    if (r === 'reset') throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'ECONNRESET' }) });
     if (r === 'timeout') throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
     return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body };
   };

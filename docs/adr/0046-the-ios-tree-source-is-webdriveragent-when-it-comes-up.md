@@ -7,7 +7,9 @@ Amended 2026-11-12 (A41b: a launch pre-warms WebDriverAgent just after `simctl l
 its build cached) — see the amendment below. Amended 2026-11-12 (A44: the probe's cadence before auto-tap, its
 `clearState` launch last; an unproven required part makes the report INCONCLUSIVE) — its section. Amended 2026-11-13
 (A40: residual 4 is kept; idb gets no non-ASCII path) — its section. Amended 2026-11-13 (A41d: a launch awaits
-WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — the last section.
+WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its section. Amended
+2026-12-01 (A90: an up WebDriverAgent is asked nothing before a call; a port we spawned onto is drained on shutdown
+and before the one restart) — its section.
 
 ## Context
 
@@ -36,7 +38,7 @@ read is idb's for the adapter's life, and every reply that claims what it read c
 - "Can be brought up" is `WdaTreeSource.bringUp`, which is `WdaServer.ensureRunning` within its own bounds: the
   package is present, the first build succeeds, and /status answers within its readiness bound. It is decided once,
   lazily, at the first tree read, and kept. There is no probe at startup or at `launch_app`. Pre-warming is A41b.
-  (Superseded at `launch_app` by A41d, the last section: a launch with WDA's build cached makes the choice before it
+  (Superseded at `launch_app` by A41d, its section: a launch with WDA's build cached makes the choice before it
   launches. Nothing starts WDA at startup or at `select_device`. A41b's pre-warm (`IosTreeSource.prewarm`,
   `adapters/prewarm.ts`) is removed.)
 - The fallback is said twice. averi's stderr gets one line with WDA's whole error. Each claiming reply gets
@@ -86,7 +88,7 @@ read is idb's for the adapter's life, and every reply that claims what it read c
 - `treeSource: idb` behaves as before, byte for byte. So does `treeSource: wda`, with one exception: a missing
   `appium-webdriveragent` package is now said before the first-build line, and its refusal opens `WebDriverAgent
   requires …` instead of `treeSource: wda requires …` (above). The registry caches per setting, so `auto`, `idb` and
-  `wda` are three adapters. (A41d, the last section, adds a second exception: under `wda`, and under `auto` once WDA
+  `wda` are three adapters. (A41d, its section, adds a second exception: under `wda`, and under `auto` once WDA
   was chosen, a WDA that cannot come up fails `launch_app` before anything is wiped or launched.)
 - `app.ios.keyboardDismiss`'s load-time note (`flow/config.ts#inertKeyboardDismissNote`) is printed only for a
   project that pins `idb`. Under `auto` the list applies whenever WDA comes up.
@@ -106,7 +108,7 @@ read is idb's for the adapter's life, and every reply that claims what it read c
 4. After a fallback, a value only WDA types is refused before anything is sent: by the fill's second check, or by
    `type_text`'s own check. That refusal is ADR 0037's idb wording, and its remedy names `treeSource: wda`, which fails
    on this machine for the reason the note line after it gives. The way out is to fix that reason, then
-   `select_device` again. That refusal is kept: idb has no path for such a value (A40, the last section).
+   `select_device` again. That refusal is kept: idb has no path for such a value (A40, its section).
 5. Two adapters of one simulator, `auto` and `wda` (two projects, one server), each own a WdaServer on the same
    per-UDID port. That is the D41 situation of ADR 0032, unchanged.
 
@@ -397,3 +399,64 @@ tests/adapters/auto-tree-source.test.ts (typeWide chooses and delegates, the not
 choice; the bundle handed to WDA's start); tests/differential/recorded-device.test.ts (the recorded source refuses);
 tests/adapters/ios.test.ts (the launch passes the source's error on as it is; a real WdaTreeSource's wording; typeText
 hands a wide text to typeWide).
+
+## Amendment: A90 — one xcodebuild per server, and its port drained (2026-12-01)
+
+From the audit of 2026-12-01 (docs/architecture-reviews/2026-12-01-ten-agent-audit.md, B-04, B-24, P-06; backlog row
+A90). WDA serves every route on its main queue (`setRouteQueue:dispatch_get_main_queue()` in FBWebServer.m, the pinned
+`appium-webdriveragent`), so a `/status` sent while a request averi gave up on is still served waits behind it. The
+1 s probe `WdaServer.ensureRunning` sent before every `source()` and `keys()` could therefore miss on our own healthy
+server, and the miss spawned a second `xcodebuild` over the first, which was never killed.
+
+- **Up means up.** While a start of ours is up (`WdaServer.upGeneration`), `ensureRunning` returns at once and sends
+  nothing. Whether that server died is judged by `source()` alone: two `/status` probes after a failed `/source`, then
+  one restart. `keys()` on a runner that died inside the simulator no longer starts a new one: a refused connection
+  fails saying nothing was sent or typed, that WebDriverAgent on the port does not answer, and that the next read
+  restarts it once (a connection that went mid-request keeps its "may have typed part of the text"). `startChild`
+  kills any child of ours before it spawns.
+- **The port is drained whenever we spawned onto it.** `WdaServer.shutdown`, the one restart and a failed start share
+  `drainPort` (wait for a refused connection, else `lsof` and SIGKILL the listener). Whether it may run is
+  `spawnedOnPort`, set by a spawn and cleared by a drain, by a server that is not WebDriverAgent answering on the
+  port, or by a spawn that never started (an `error` event), not `child`: a start that failed cleared `child` while
+  its runner might still hold the port, so `shutdown` skipped the drain. A start that timed out, or whose `xcodebuild`
+  exited, now drains at the failure, while the port is almost surely ours, not at a shutdown much later, when another
+  averi process's WDA may have bound it (`wdaPortFor` allocates per process). The restart drains before it respawns
+  (`stop()` signals only `xcodebuild`, docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). A start begun during a
+  drain waits for it, and a `stop()` or `shutdown()` during that wait stops the start: no `xcodebuild` and no typing
+  after `shutdown()` returned.
+- **Only a free port is spawned onto.** When `/status` does not answer, a start spawns only if the port REFUSES the
+  connection (`portState`). A listener that holds it without answering in time (another averi process's WDA busy on
+  its main queue, one left behind, another server) is refused, naming `pkill -f WebDriverAgentRunner` and the other
+  session, and nothing is spawned, listed or killed. So `spawnedOnPort` means a port that was free when we spawned. A
+  `/status` 200 whose body is cut short (the connection went, or the budget ran out mid-body) is a miss; a complete
+  body that is not JSON (a dev server's page: `ionic serve` defaults to 8100) is a stranger, refused as not
+  WebDriverAgent. The port is asked twice: before any build (a WebDriverAgent or other server answering is refused at
+  once) and again just before the spawn (`WdaServer.claimFreePort`), since a first build takes minutes. A drain waits
+  up to 300 ms after its SIGKILL for the port to refuse (the socket closes with the process's teardown; 600 + 150 +
+  300 + 300 ms stays inside shutdown's 1.5 s), so the restart respawns onto its own runner's freed port. A port still
+  held after our own drain is refused as ours ("still held by this session's WebDriverAgent": the runner did not go,
+  or lsof could not list it), never blamed on another session. Our own leftover runner (its `xcodebuild` exited, the
+  runner stayed on the port) is drained and the port asked again before any refusal.
+- **A body that cannot be read** (cut short, timed out, not JSON) fails naming the route, the port, the udid and the
+  log, with no restart: the server answered.
+- **Known limit, not changed.** After `/source` runs out its 30 s, the two probes wait behind the walk WDA is still
+  doing, so a walk that ends more than about 2 s after the timeout reads as a dead server and is restarted, and a
+  second walk as long fails as "restarted once and still does not answer". The alive-but-slow reply is reached only
+  when the walk ends within the probes' 2 s.
+
+Golden Changed 0 (no recording runs WdaServer). Gate C (the owner) covers it on the device before a release.
+
+Tests: tests/adapters/wda.test.ts (a single `/status` miss on our up server starts and kills nothing and sends no probe;
+a start that timed out, or whose `xcodebuild` exited, drains at the failure and `shutdown()` lists nothing more, while
+a spawn that never started drains nothing; a foreign server mid-poll then `shutdown()` probes, lists and kills
+nothing; a `/status` 200 whose body is cut short is a miss, one with a whole non-JSON body is refused with nothing
+spawned or listed, and a port held by a listener that does not answer is refused the same way; a port taken during
+the first build is refused before the spawn; a SIGKILL that frees the port 50 ms later still gets the restart's
+respawn; a port our drain could not free is refused as ours; our own leftover runner is drained and replaced; two
+drains at once share one; a body that cannot be read
+names the port and the log and restarts nothing; the restart drains before it respawns, and a read during the drain
+shares its one start; `shutdown()` while a start waits on the drain stops it, with no second spawn and no typing; a
+refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);
+tests/adapters/idb-helper.test.ts (a
+directory named idb earlier on PATH is passed over: `adapters/idb-helper.ts#onPath` takes files only). Each was
+hand-mutated and killed, except `startChild`'s kill, which the fast path makes unreachable from the public surface.

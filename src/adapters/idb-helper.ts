@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { constants } from 'node:fs';
-import { access, open } from 'node:fs/promises';
+import { access, open, stat } from 'node:fs/promises';
 import { delimiter, isAbsolute, join, basename } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable, Writable } from 'node:stream';
@@ -133,11 +133,16 @@ export async function idbInterpreter(env: NodeJS.ProcessEnv): Promise<IdbInterpr
   return undefined;
 }
 
+/**
+ * The first executable FILE called `name` on `path`, as a shell finds it: a directory of that name is searchable, so
+ * access(X_OK) alone would take it, and its unreadable first line would then disable the helper.
+ */
 async function onPath(name: string, path: string | undefined): Promise<string | undefined> {
   for (const dir of (path ?? '').split(delimiter)) {
     if (dir === '') continue;
     const candidate = join(dir, name);
     try {
+      if (!(await stat(candidate)).isFile()) continue;
       await access(candidate, constants.X_OK);
       return candidate;
     } catch {

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -778,6 +778,13 @@ describe('idbInterpreter — the Python idb\'s shebang names', () => {
     const idb = await exe('idb', '#!/usr/bin/env python3\n');
     const python = await exe('python3', '');
     expect(await idbInterpreter({ PATH: `/nonexistent:${dir}` })).toEqual({ python, idb });
+  });
+
+  it('a directory named idb earlier on PATH is no idb: the file after it is found, as a shell finds it', async () => {
+    const shadow = join(dir, 'shadow');
+    await mkdir(join(shadow, 'idb'), { recursive: true }); // a directory is searchable, so access(X_OK) passes it
+    const idb = await exe('idb', '#!/opt/tools/fb-idb/bin/python\n');
+    expect(await idbInterpreter({ PATH: `${shadow}:${dir}` })).toEqual({ python: '/opt/tools/fb-idb/bin/python', idb });
   });
 
   it('has none for a binary idb, a shell wrapper, an env python not on PATH, or no idb at all', async () => {
