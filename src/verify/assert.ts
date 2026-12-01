@@ -729,7 +729,7 @@ export class Verifier {
     // a confirmed still frame, so nothing unexamined is stored; no lock is
     // taken.
     //
-    // What fails on the host — the file, its decode, the device png's decode,
+    // What fails on the host — the file, its decode, the device png's decode or encode,
     // the write — fails THIS assert closed in its own sentence, and assertAll
     // goes on: thrown, it would reject the batch and, with it, a verify leg's
     // trace, earlier asserts, final frame and health line (run/verify.ts).
@@ -791,7 +791,7 @@ export class Verifier {
   /**
    * The screenshot assert with no baseline file yet: store a confirmed still frame as the baseline (`screenshotVerdict`
    * says why this capture differs from a diff's). A capture the adapter refuses fails it closed, as pixel-poll.ts's
-   * header has it, and so does a write the host refuses.
+   * header has it, and so does an encode or a write the host refuses.
    */
   private async createdBaseline(path: string): Promise<PollVerdict> {
     let candidate: BaselineFrame;
@@ -807,7 +807,13 @@ export class Verifier {
     if (candidate.confirmed !== true) {
       return { pass: false, detail: `baseline not created: ${baselineRefusal(candidate)}` };
     }
-    const png = await candidate.shot.png();
+    // A raw capture's png is encoded here, on the host (verify/shot.ts#Shot.png).
+    let png: Buffer;
+    try {
+      png = await candidate.shot.png();
+    } catch (e) {
+      return { pass: false, detail: `baseline not created: the device's png could not be encoded (${errorHeadline(e)})` };
+    }
     try {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, png);
