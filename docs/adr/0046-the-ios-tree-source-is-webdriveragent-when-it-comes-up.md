@@ -414,16 +414,19 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
   fails saying nothing was sent or typed, that WebDriverAgent on the port does not answer, and that the next read
   restarts it once (a connection that went mid-request keeps its "may have typed part of the text"). `startChild`
   kills any child of ours before it spawns.
-- **The port is drained whenever we spawned onto it.** `WdaServer.shutdown`, the one restart, a failed start and a
-  start that finds our own leftover share `drainPort` (wait for a refused connection, else `lsof` and SIGKILL the
-  listener, then wait up to 300 ms for the port to refuse: a SIGKILL is asynchronous, the socket closes with the
-  process's teardown; 600 + 150 + 300 + 300 ms, the `DRAIN_*_MS` bounds, stays inside shutdown's 1.5 s). Whether it
+- **The port is drained whenever we spawned onto it.** `WdaServer.shutdown`, the one restart, a failed start and our
+  own `xcodebuild`'s exit share `drainPort` (wait for a refused connection, else `lsof` and SIGKILL the listener, then
+  look every 25 ms, for up to 300 ms, for the port to refuse: a SIGKILL is asynchronous, the socket closes with the
+  process's teardown; 600 + 150 + 300 + 300 ms, the `DRAIN_*_MS` bounds, stays inside shutdown's 1.5 s). Something
+  that is not WebDriverAgent answering ends a drain unkilled and disowns the port. Whether a drain
   may run is the server's claim on the port (`PortClaim`): `spawned` by a spawn; `none` when a drain begins, when a
   server that is not WebDriverAgent answers there, or when the spawn never started (an `error` event); `stayed` when a
   drain ends with the port still held. Not `child`: a start that failed cleared `child` while its runner might still
   hold the port, so `shutdown` skipped the drain. A start that timed out, or whose `xcodebuild` exited, drains at the
   failure, while the port is almost surely ours, not at a shutdown much later, when another averi process's WDA may
-  have bound it (`wdaPortFor` allocates per process). The restart drains before it respawns (`stop()` signals only
+  have bound it (`wdaPortFor` allocates per process). For the same reason an `xcodebuild` of ours that exits on its
+  own (not killed by us) drains at its exit, its runner answering or wedged: `/status` names no process, so a later
+  read could not tell our leftover from another averi process's WDA. The restart drains before it respawns (`stop()` signals only
   `xcodebuild`, docs/bugs/2026-09-18-wda-orphan-after-server-restart.md), so it respawns onto its own runner's freed
   port. A start begun during a drain waits for it, and a `stop()` or `shutdown()` during that wait stops the start: no
   `xcodebuild` and no typing after `shutdown()` returned.
@@ -431,9 +434,8 @@ server, and the miss spawned a second `xcodebuild` over the first, which was nev
   and again just before the spawn, since a first build takes minutes. Each claim is one `/status` look (`lookAt`):
   refused (free), a WebDriverAgent, a stranger, or held (no answer in time, or an answer cut short). A start spawns
   only onto a refused port, so a `spawned` claim means a port that was free.
-  - Our own leftover (the claim still `spawned`: its `xcodebuild` exited, its runner stayed, answering as WDA or
-    wedged) is drained and the port looked at again before any refusal. A stranger is never drained, whatever the
-    claim.
+  - A claim never drains, whatever it finds: our leftover was drained at its `xcodebuild`'s exit, and another averi
+    process's WDA on the same port looks the same at `/status`.
   - A WebDriverAgent answering is refused as not ours ("this session did not start it"). Something else answering —
     including a complete body that is not JSON, a dev server's page (`ionic serve` defaults to 8100) — is refused as
     not WebDriverAgent, and the port is disowned; a 200 whose body is cut short is a miss, not a stranger.
@@ -454,10 +456,11 @@ Tests: tests/adapters/wda.test.ts (a single `/status` miss on our up server star
 a start that timed out, or whose `xcodebuild` exited, drains at the failure and `shutdown()` lists nothing more, while
 a spawn that never started drains nothing; a foreign server mid-poll then `shutdown()` probes, lists and kills
 nothing; a stranger on the port after our runner died, or after our `xcodebuild` exited, is refused and never drained;
-our own leftover runner, answering or wedged, is drained and replaced; a `/status` 200 whose body is cut short is a miss, one with a whole non-JSON body is refused with nothing
+our `xcodebuild`'s exit drains its runner, answering or wedged, with no read, and the next read spawns onto the freed
+port; another WebDriverAgent binding the port after that drain is refused, never killed; a `/status` 200 whose body is cut short is a miss, one with a whole non-JSON body is refused with nothing
 spawned or listed, and a port held by a listener that does not answer is refused the same way; a port taken during
-the first build is refused before the spawn; a SIGKILL that frees the port 50 ms later still gets the restart's
-respawn; a port our drain could not free is refused as ours; two drains at once share one; a body that cannot be
+the first build is refused before the spawn; a SIGKILL that frees the port 50 ms or 250 ms later still gets the
+restart's respawn; a port our drain could not free is refused as ours; two drains at once share one; a body that cannot be
 read names the port and the log and restarts nothing; the restart drains before it respawns, and a read during the drain
 shares its one start; `shutdown()` while a start waits on the drain stops it, with no second spawn and no typing; a
 refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);

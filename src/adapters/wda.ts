@@ -74,11 +74,11 @@ const POLL_INTERVAL_MS = 500;
  * SHUTDOWN_BUDGET_MS (1 500), since shutdown() awaits one, or the budget cuts
  * off the one step that frees the port: wait ≤ 600, plus one straggling probe
  * that may START just before the deadline (≤ 150), + lsof ≤ 300 + the kills +
- * the wait for the killed listener's socket to close ≤ 300 (DRAIN_FREED_MS: no
- * probe starts that would end past it) ≈ 1 350 < 1 500. The first three
- * measured 694–833 ms against real sockets; a 1 000 + 2 000 sizing measured
- * 1 030–1 134 ms, over budget. The restart's and a failed start's drains are
- * bounded the same way.
+ * the wait for the killed listener's socket to close ≤ 300 (DRAIN_FREED_MS:
+ * each look's budget is cut to what is left of it) ≈ 1 350 < 1 500. The first
+ * three measured 694–833 ms against real sockets; a 1 000 + 2 000 sizing
+ * measured 1 030–1 134 ms, over budget. Every other drain (the restart's, a
+ * failed start's, an exited xcodebuild's) is bounded the same way.
  */
 const DRAIN_GONE_MS = 600;
 const DRAIN_POLL_MS = 100;
@@ -86,6 +86,8 @@ const DRAIN_PROBE_MS = 150;
 const DRAIN_LSOF_MS = 300;
 /** A SIGKILL is asynchronous: the socket closes with the process's teardown. How long a drain waits for it after the kill. */
 const DRAIN_FREED_MS = 300;
+/** The looks after the kill come this often, so a socket that closes late in DRAIN_FREED_MS is still seen closed. */
+const DRAIN_FREED_POLL_MS = 25;
 
 const FIRST_BUILD_NOTE =
   'Note: the first WDA build per Xcode version takes minutes (cached in DerivedData afterwards).';
@@ -587,9 +589,9 @@ export class WdaServer {
    * it within the budget, SIGKILL whatever still LISTENS on our port. Needed because the group kill in killChild
    * reaches only xcodebuild: the WebDriverAgentRunner is a child of launchd_sim inside the simulator, in its own
    * process group (measured 2026-09-18), so "signal sent" and "port free" are two different facts, and the next start
-   * cares only about the second. shutdown(), source()'s one restart, a failed start (awaitReady) and a start that
-   * finds our own leftover on the port (claimFreePort) drain; one drain at a time (`draining`). After the kill it
-   * waits up to DRAIN_FREED_MS for the port to refuse; a port still held then leaves the claim `stayed`.
+   * cares only about the second. shutdown(), source()'s one restart, a failed start (awaitReady) and our xcodebuild's
+   * own exit (startChild) drain; one drain at a time (`draining`). After the kill it looks every DRAIN_FREED_POLL_MS,
+   * up to DRAIN_FREED_MS, for the port to refuse; a port still held then leaves the claim `stayed`.
    *
    * "Free" means the connection is REFUSED. Whatever is not PROVABLY refused is a listener still there: a probe that
    * times out or resets is a listener that is wedged, not gone — the state a shutdown mid-/source most often meets —
@@ -597,10 +599,11 @@ export class WdaServer {
    *
    * Killing by port rests on the claim: this drains solely a port claimed `spawned`, which a start spawns onto only
    * while it refuses connections (claimFreePort); a stranger answering since disowns it (disownPort), and a start that
-   * failed drains at once (awaitReady). An answer is not checked for the WDA bundle id here: so the listener is ours
-   * or its remains, except in two windows, accepted: another process binds the port between our refused check and
-   * our runner's bind (our start then times out and its drain kills that listener), or our runner dies while up and
-   * another process binds the port before this drain. The per-UDID port is NOT the reason: wdaPortFor allocates per
+   * failed drains at once (awaitReady), as does an xcodebuild that exits on its own (startChild), and something that
+   * is not WebDriverAgent answering ends the drain unkilled. /status names no process, though, so a WebDriverAgent
+   * answering is killed as ours: the listener is ours or its remains, except in two windows, accepted: another
+   * process's WDA binds the port between our refused check and our runner's bind (our start then times out and its
+   * drain kills it), or our runner dies while up and another process's WDA binds the port before this drain. The per-UDID port is NOT the reason: wdaPortFor allocates per
    * PROCESS, so the same port can mean another simulator in another process.
    */
   private drainPort(): Promise<void> {
@@ -613,19 +616,26 @@ export class WdaServer {
   private async doDrainPort(): Promise<void> {
     if (this.portClaim !== 'spawned') return;
     this.portClaim = 'none'; // a start after this drain claims the port for its own spawn
-    const refused = async (): Promise<boolean> => (await this.lookAt(DRAIN_PROBE_MS)).kind === 'refused';
+    // Done when the port refuses — or when something that is not WebDriverAgent answers there: not our runner, so
+    // never killed (disownPort). A WebDriverAgent answering, or a listener that does not, is waited out and killed.
+    const done = async (budgetMs: number): Promise<boolean> => {
+      const look = await this.lookAt(budgetMs);
+      if (look.kind === 'stranger') this.disownPort();
+      return look.kind === 'refused' || look.kind === 'stranger';
+    };
     const deadline = Date.now() + DRAIN_GONE_MS;
     while (Date.now() < deadline) {
-      if (await refused()) return;
+      if (await done(DRAIN_PROBE_MS)) return;
       if (Date.now() + DRAIN_POLL_MS >= deadline) break; // no sleep we would not use
       await sleep(DRAIN_POLL_MS);
     }
     await this.killListener();
     const freedBy = Date.now() + DRAIN_FREED_MS;
     for (;;) {
-      if (await refused()) return;
-      if (Date.now() + DRAIN_POLL_MS + DRAIN_PROBE_MS > freedBy) break; // no probe past the bound
-      await sleep(DRAIN_POLL_MS);
+      if (await done(Math.max(1, Math.min(DRAIN_PROBE_MS, freedBy - Date.now())))) return;
+      const left = freedBy - Date.now();
+      if (left <= 0) break;
+      await sleep(Math.min(DRAIN_FREED_POLL_MS, left));
     }
     this.portClaim = 'stayed';
   }
@@ -748,9 +758,8 @@ export class WdaServer {
   /**
    * Resolves only when `port` REFUSES the connection: the one port a start spawns onto, so a `spawned` claim means a
    * port that was free. One look (lookAt):
-   * - Our own leftover holds it — the claim is still `spawned` (xcodebuild exited, its runner stayed, answering as
-   *   WDA or wedged): drained, then looked at again. Never a stranger: something that is not WDA answering is not our
-   *   runner, whatever the claim says.
+   * - It never drains: /status names no process, so our leftover and another averi process's WDA on the same
+   *   per-process port look alike here. Our own xcodebuild's exit drained its port when it exited (startChild).
    * - A WebDriverAgent answers: not ours (notOursError). Something else answers: a stranger (strangerError), and the
    *   port is disowned.
    * - A listener holds it without answering in time: refused — as ours when our last drain left it held (the claim
@@ -758,11 +767,7 @@ export class WdaServer {
    *   server. A spawn onto it could not bind, and the failure's drain would then kill that listener.
    */
   private async claimFreePort(): Promise<void> {
-    let look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
-    if ((look.kind === 'wda' || look.kind === 'held') && this.portClaim === 'spawned') {
-      await this.drainPort();
-      look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
-    }
+    const look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
     switch (look.kind) {
       case 'refused':
         return;
@@ -946,7 +951,12 @@ export class WdaServer {
     // Identity guards: a killed child's LATE 'exit'/'error' must not poison
     // the flags of a fresh child spawned by a retry.
     child.once('exit', () => {
-      if (this.child === child) this.childExited = true;
+      if (this.child !== child) return; // killed by us: killChild cleared `child` first, and its caller drains
+      this.childExited = true;
+      // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
+      // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
+      // process's WebDriverAgent (claimFreePort never drains). A start or read meanwhile waits for it (`draining`).
+      void this.drainPort();
     });
     // ENOENT and friends arrive as an 'error' EVENT, not a spawn throw — with
     // no listener that is an uncaught exception that takes the MCP server

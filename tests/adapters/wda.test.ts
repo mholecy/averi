@@ -1024,9 +1024,13 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     const spawner = fakeSpawn();
     const events: string[] = [];
     const { exec, killProcess } = seams(() => [66260], events);
+    let exited = false;
     const fetcher = fakeFetch((): Reply => {
       if (spawner.spawns.length === 0) return 'refused';
-      spawner.children[0].exit.forEach((l) => l()); // xcodebuild gives up; its runner still holds the port
+      if (!exited) {
+        exited = true; // 'exit' fires once, as node's does
+        spawner.children[0].exit.forEach((l) => l()); // xcodebuild gives up; its runner still holds the port
+      }
       return 'timeout';
     });
     const server = new WdaServer({
@@ -1303,9 +1307,9 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     return { server, events, spawns: base.spawns };
   }
 
-  it('the restart waits for the SIGKILL to free the port: a kill that lands 50 ms later still gets its one respawn', async () => {
+  it.each([50, 250])('the restart waits for the SIGKILL to free the port: a kill that lands %i ms later still gets its one respawn', async (lagMs) => {
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { server, events } = await restartCase({ lagMs: 50 });
+    const { server, events } = await restartCase({ lagMs });
     await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
     expect(events).toEqual(['spawn', 'SIGTERM', 'lsof', 'SIGKILL 66260', 'spawn']);
     server.stop();
@@ -1325,7 +1329,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     errSpy.mockRestore();
   }, 5_000);
 
-  it('our own leftover runner (xcodebuild exited, the runner wedged on the port) is drained and replaced, not refused as a stranger', async () => {
+  it('our own leftover runner (xcodebuild exited, the runner wedged on the port) is drained at the exit and replaced, not refused as a stranger', async () => {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const events: string[] = [];
@@ -1350,7 +1354,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     server.stop();
   }, 5_000);
 
-  it('our own leftover runner still ANSWERING /status (xcodebuild exited) is drained and replaced, not refused as "did not start it"', async () => {
+  it('our xcodebuild exiting drains its port at the exit — a runner still ANSWERING is killed then, with no read — and the next read spawns onto the freed port', async () => {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const events: string[] = [];
@@ -1368,10 +1372,40 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     await server.ensureRunning();
     spawner.children[0].exit.forEach((l) => l()); // xcodebuild exits; its runner stays and keeps answering
     expect(server.upGeneration()).toBeUndefined();
+    while (!events.includes('SIGKILL 66260')) await new Promise((r) => setTimeout(r, 5)); // no read asked for it
     await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
     expect(spawner.spawns).toHaveLength(2);
     server.stop();
+  }, 5_000);
+
+  // /status names no process: our leftover and another averi process's WDA on the same per-process port look alike, so
+  // a read never drains a WebDriverAgent it finds — only the exit of our own xcodebuild does, while the port is ours.
+  it('another WebDriverAgent that binds the port after our xcodebuild exited and was drained is refused, never killed', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    let holder: 'none' | 'ours' | 'theirs' = 'none';
+    const { exec, killProcess } = seams(() => (holder === 'none' ? [] : [7777]), events);
+    const fetcher = fakeFetch((url): Reply => {
+      if (holder === 'none') return 'refused';
+      return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: { value: { from: holder } } };
+    });
+    const spawnFn: typeof spawner.fn = (cmd, args, o) => { const child = spawner.fn(cmd, args, o); holder = 'ours'; return child; };
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn, derivedDataPath: dd, pollIntervalMs: 5,
+      killProcess: (pid, signal) => { killProcess(pid, signal); holder = 'none'; },
+    });
+    await server.ensureRunning();
+    holder = 'none'; // our xcodebuild exits and takes its runner along
+    spawner.children[0].exit.forEach((l) => l());
+    await new Promise((r) => setTimeout(r, 20)); // the exit's drain finds the port refused
+    holder = 'theirs'; // another averi process's WDA binds the freed port
+    await expect(server.source()).rejects.toThrow(/this session did not start it/);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    expect(holder).toBe('theirs');
+    expect(spawner.spawns).toHaveLength(1);
   }, 5_000);
 
   it('a stranger on the port after our runner died is disowned by source()\'s probes: the restart lists and kills nothing and refuses it', async () => {
