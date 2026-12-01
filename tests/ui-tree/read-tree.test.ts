@@ -762,6 +762,10 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
     expect(screenChangedUnder(read('sheet-background'), read('open'), [{ x: 201, y: 175 }])).toEqual({ touchDowns: [{ x: 201, y: 175 }], gone: ['lab.sheet-background.S'] });
   });
 
+  it("the medium-detent sheet, then the form beneath, a stroke from (201,300) above the sheet: changed — idb's Application is judged against its own 402x874 screen, a frame the stroke cannot have dragged, not against the pixel-scale PopoverDismissRegion at {-402,-874} (geometry.ts#screenOf)", () => {
+    expect(screenChangedUnder(read('sheet-medium'), read('form-basic'), [{ x: 201, y: 300 }])).toEqual({ touchDowns: [{ x: 201, y: 300 }], gone: ['PopoverDismissRegion', 'lab.sheet-medium.S'] });
+  });
+
   it('the same two reads with no stroke between them: no change told', () => {
     expect(screenChangedUnder(read('sheet-background'), read('open'), [])).toBeUndefined();
   });
