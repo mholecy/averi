@@ -216,67 +216,67 @@
     "baseline": "100 % on 2026-11-03 (D43 code review, blockedBy in IDB_TYPEABLE; cold): 26 mutants, 24 valid, 0 survived, 2 runtime errors"
   },
   "scripts/truth/batch/words.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/words.test.ts", "tests/truth/batch/steps.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: canonicalJson moved here from records.ts; cold): 166 mutants, 0 survived"
   },
   "scripts/truth/batch/select.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/select.test.ts"],
     "floor": 97,
     "baseline": "99.44 % on 2026-11-04 (T2 S1 code review, its WARN and ERROR lines through words.ts; cold): 177 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/run-dir.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/run-dir.test.ts"],
     "floor": 97,
     "baseline": "99.41 % on 2026-11-05 (T2b-1: an out folder that cannot be made is a refusal; cold): 169 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/shell.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/shell.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-11 (A21; cold full core group): 10 mutants, 0 survived"
   },
   "scripts/truth/batch/steps.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/steps.test.ts"],
     "floor": 97,
     "baseline": "99.25 % on 2026-11-04 (T2 S3: holdsGoldenHeader shared with cases.ts; cold): 134 mutants, 1 survived, 6 timeouts — the same equivalent"
   },
   "scripts/truth/batch/io.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/io.test.ts", "tests/truth/batch/run-dir.test.ts", "tests/truth/batch/steps.test.ts"],
     "floor": 93,
     "baseline": "96.43 % on 2026-11-05 (T2 S6b code review: freshIn, a kept file never overwritten; cold): 84 mutants, 3 survived — the same three equivalents, none in freshIn"
   },
   "scripts/truth/batch/bounded.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/bounded.test.ts"],
     "floor": 97,
     "baseline": "99.13 % on 2026-11-05 (T2 batch-13 fixes: execOf's throw carries the call's stderr; cold): 229 mutants, 2 survived — the same two equivalents"
   },
   "scripts/truth/batch/abort.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/abort.test.ts"],
     "floor": 96,
     "baseline": "98.89 % on 2026-11-05 (T2c review round 1: the completeness bound pinned on fake time, real timers back after every test; cold): 451 mutants, the same survivor"
   },
   "scripts/truth/batch/preconditions.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/preconditions.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2 S3 code review: caller names quoted, the top read through the fs given, the table load shared from live-table.ts; cold): 279 mutants, 0 survived, 1 timeout — after `what`'s unset test was made to tell `undefined` apart (nameInLine let it through, an equivalent)"
   },
   "scripts/truth/batch/cases.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/cases.test.ts"],
     "floor": 97,
     "baseline": "99.64 % on 2026-11-11 (A21: runFiles' `.rejudge.json` from rejudge-failures.ts; cold, `--group core --force --mutate`): 276 mutants, 1 survived — the same equivalent"
   },
   "scripts/truth/batch/live-table.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/preconditions.test.ts", "tests/truth/batch/cases.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2 S3 code review: LiveSelection, DEFAULT_GROUPS, unreadLive and loadTable moved here; cold): 11 mutants, 0 survived — liveTableOf reached in the sandbox through a temp folder with no live-cases.ts, whose load rejects"
@@ -306,19 +306,19 @@
     "baseline": "99.74 % on 2026-11-11 (T20a code review: its readers and hand lines imported from ../chooser-readers.ts, the handler query handlersArgv; cold, 243 s): 389 mutants, 1 survived, 3 timeouts — the same equivalent"
   },
   "scripts/truth/batch/runner-lines.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/runner-lines.test.ts", "tests/truth/batch/runner.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: the need end's builders; canonicalJson from words.ts; cold, final): 370 mutants, 2 timeouts (counted killed)"
   },
   "scripts/truth/batch/records.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/records.test.ts", "tests/truth/batch/runner.test.ts"],
     "floor": 98,
     "baseline": "100 % on 2026-11-05 (T2b-1 code review: canonicalJson moved to words.ts; cold): 73 mutants, 0 survived"
   },
   "scripts/truth/batch/runner.ts": {
-    "group": "core",
+    "group": "batch",
     "tests": ["tests/truth/batch/runner.test.ts"],
     "floor": 97,
     "baseline": "99.46 % on 2026-11-11 (A21: BatchResult, the setExitCode backstop; cold, `--group core --force --mutate`): 551 mutants, 0 survived, 3 without coverage"

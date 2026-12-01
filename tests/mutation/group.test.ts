@@ -7,25 +7,26 @@ import { filesOf, GROUPS, GROUP_ENV, groupScope, isGroup, readScopeFile, scopeEr
 // scripts/mutation/group.mjs: the mutation run's groups (ADR 0038, the T2 amendment's T2b-2 part).
 
 const entry = (group: unknown, tests = ['tests/a.test.ts']) => ({ tests, floor: 90, baseline: '', group });
-const scope = { 'src/a.ts': entry('core'), 'src/adapters/android-w.ts': entry('android', ['tests/w.test.ts']), 'src/ui-tree/s.ts': entry('scene', ['tests/s.test.ts']), 'scripts/truth/batch/lab-x.ts': entry('lab', ['tests/x.test.ts']) };
+const scope = { 'src/a.ts': entry('core'), 'scripts/truth/batch/run-y.ts': entry('batch', ['tests/y.test.ts']), 'src/adapters/android-w.ts': entry('android', ['tests/w.test.ts']), 'src/ui-tree/s.ts': entry('scene', ['tests/s.test.ts']), 'scripts/truth/batch/lab-x.ts': entry('lab', ['tests/x.test.ts']) };
 
 describe('scopeErrors — every scope.json entry names exactly one known group (T2b-2)', () => {
-  it('a scope where every entry names core, android, scene or lab has no error', () => {
-    expect(GROUPS).toEqual(['core', 'android', 'scene', 'lab']);
+  it('a scope where every entry names core, batch, android, scene or lab has no error', () => {
+    expect(GROUPS).toEqual(['core', 'batch', 'android', 'scene', 'lab']);
     expect(scopeErrors(scope)).toEqual([]);
   });
 
   it('a missing group, an unknown one or a list of groups is an error naming the entry', () => {
-    const bad = { 'src/a.ts': entry(undefined), 'src/b.ts': entry('Core'), 'src/c.ts': entry(['core', 'lab']), 'src/d.ts': entry('lab'), 'src/e.ts': entry('core'), 'src/f.ts': entry('scene'), 'src/g.ts': entry('android') };
+    const bad = { 'src/a.ts': entry(undefined), 'src/b.ts': entry('Core'), 'src/c.ts': entry(['core', 'lab']), 'src/d.ts': entry('lab'), 'src/e.ts': entry('core'), 'src/f.ts': entry('scene'), 'src/g.ts': entry('android'), 'src/h.ts': entry('batch') };
     expect(scopeErrors(bad)).toEqual([
-      'src/a.ts: has no group in scripts/mutation/scope.json (core, android, scene or lab)',
-      'src/b.ts: group "Core" in scripts/mutation/scope.json is not core, android, scene or lab',
-      'src/c.ts: group ["core","lab"] in scripts/mutation/scope.json is not core, android, scene or lab',
+      'src/a.ts: has no group in scripts/mutation/scope.json (core, batch, android, scene or lab)',
+      'src/b.ts: group "Core" in scripts/mutation/scope.json is not core, batch, android, scene or lab',
+      'src/c.ts: group ["core","lab"] in scripts/mutation/scope.json is not core, batch, android, scene or lab',
     ]);
   });
 
   it('a group no entry names is an error: its run would mutate nothing', () => {
     expect(scopeErrors({ 'src/a.ts': entry('core') })).toEqual([
+      'group batch: no module in scripts/mutation/scope.json',
       'group android: no module in scripts/mutation/scope.json',
       'group scene: no module in scripts/mutation/scope.json',
       'group lab: no module in scripts/mutation/scope.json',
@@ -40,6 +41,7 @@ describe('scopeErrors — every scope.json entry names exactly one known group (
 describe('groupScope — a group\'s own entries', () => {
   it('keeps only the entries of the group asked', () => {
     expect(Object.keys(groupScope(scope, 'core'))).toEqual(['src/a.ts']);
+    expect(Object.keys(groupScope(scope, 'batch'))).toEqual(['scripts/truth/batch/run-y.ts']);
     expect(Object.keys(groupScope(scope, 'android'))).toEqual(['src/adapters/android-w.ts']);
     expect(Object.keys(groupScope(scope, 'scene'))).toEqual(['src/ui-tree/s.ts']);
     expect(Object.keys(groupScope(scope, 'lab'))).toEqual(['scripts/truth/batch/lab-x.ts']);
@@ -64,7 +66,7 @@ describe('scopeOf — what stryker.config.mjs and vitest.mutation.config.ts read
     const of = scopeOf({}, scope);
     expect(of.group).toBeUndefined();
     expect(Object.keys(of.scope)).toEqual(Object.keys(scope));
-    expect(of.tests).toEqual(['tests/a.test.ts', 'tests/w.test.ts', 'tests/s.test.ts', 'tests/x.test.ts']);
+    expect(of.tests).toEqual(['tests/a.test.ts', 'tests/y.test.ts', 'tests/w.test.ts', 'tests/s.test.ts', 'tests/x.test.ts']);
     expect(of.files).toEqual({
       incremental: 'reports/mutation/stryker-incremental.json',
       json: 'reports/mutation/mutation.json',
@@ -74,15 +76,15 @@ describe('scopeOf — what stryker.config.mjs and vitest.mutation.config.ts read
   });
 
   it('a test two entries of one group list is included once', () => {
-    const shared = { 'src/a.ts': entry('core', ['tests/s.test.ts']), 'src/b.ts': entry('core', ['tests/s.test.ts', 'tests/b.test.ts']), 'src/c.ts': entry('lab'), 'src/d.ts': entry('scene'), 'src/e.ts': entry('android') };
+    const shared = { 'src/a.ts': entry('core', ['tests/s.test.ts']), 'src/b.ts': entry('core', ['tests/s.test.ts', 'tests/b.test.ts']), 'src/c.ts': entry('lab'), 'src/d.ts': entry('scene'), 'src/e.ts': entry('android'), 'src/f.ts': entry('batch') };
     expect(scopeOf({ [GROUP_ENV]: 'core' }, shared).tests).toEqual(['tests/s.test.ts', 'tests/b.test.ts']);
   });
 
   it('an unknown group in the env, or a scope with an error, throws: no Stryker run over the wrong modules', () => {
-    expect(() => scopeOf({ [GROUP_ENV]: 'all' }, scope)).toThrow(`${GROUP_ENV}=all: not a mutation group (core, android, scene or lab)`);
-    expect(() => scopeOf({ [GROUP_ENV]: '' }, scope)).toThrow(`${GROUP_ENV}=: not a mutation group (core, android, scene or lab)`);
+    expect(() => scopeOf({ [GROUP_ENV]: 'all' }, scope)).toThrow(`${GROUP_ENV}=all: not a mutation group (core, batch, android, scene or lab)`);
+    expect(() => scopeOf({ [GROUP_ENV]: '' }, scope)).toThrow(`${GROUP_ENV}=: not a mutation group (core, batch, android, scene or lab)`);
     expect(() => scopeOf({ [GROUP_ENV]: 'core' }, { 'src/a.ts': entry('x'), 'src/b.ts': entry('lab') })).toThrow(
-      'scripts/mutation/scope.json: src/a.ts: group "x" in scripts/mutation/scope.json is not core, android, scene or lab',
+      'scripts/mutation/scope.json: src/a.ts: group "x" in scripts/mutation/scope.json is not core, batch, android, scene or lab',
     );
   });
 
@@ -98,7 +100,7 @@ describe('isGroup and filesOf', () => {
     expect(declared?.split(',').map((g) => g.trim().replace(/^'|'$/g, ''))).toEqual([...GROUPS]);
   });
 
-  it('isGroup: core, android, scene and lab only', () => {
+  it('isGroup: core, batch, android, scene and lab only', () => {
     expect(GROUPS.every(isGroup)).toBe(true);
     for (const name of ['Core', 'all', '', undefined, 1]) expect(isGroup(name)).toBe(false);
   });
@@ -147,6 +149,19 @@ describe('vitest.mutation.config.ts — a group\'s Stryker runs that group\'s te
   });
 });
 
+describe('scope.json\'s groups by family (A98: batch split out of core, as ADR 0038\'s T2b-2 part planned)', () => {
+  const scope = readScopeFile();
+  const keysOf = (group: string) => Object.keys(groupScope(scope, group));
+
+  it('core holds src/ leaves only; batch holds scripts/truth/batch/\'s runner core, every module of that folder lab does not hold', () => {
+    expect(keysOf('core').filter((m) => !m.startsWith('src/'))).toEqual([]);
+    expect(keysOf('batch').filter((m) => !m.startsWith('scripts/truth/batch/'))).toEqual([]);
+    const folder = Object.keys(scope).filter((m) => m.startsWith('scripts/truth/batch/'));
+    expect(folder.filter((m) => scope[m].group !== 'batch' && scope[m].group !== 'lab')).toEqual([]);
+    expect(keysOf('batch')).toHaveLength(14);
+  });
+});
+
 describe('a group\'s tests: every scoped test that imports a module of a group is in that group (T2b-2)', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const scope = readScopeFile();
@@ -156,15 +171,16 @@ describe('a group\'s tests: every scoped test that imports a module of a group i
     .filter((f) => f.endsWith('.test.ts'))
     .map((f) => `tests/${f.split('\\').join('/')}`);
 
-  it('a scoped test importing a module of another group is in a group above it: core, then android, then scene, then lab', () => {
+  it('a scoped test importing a module of another group is in a group above it: core, then batch, android, scene, lab', () => {
     // Narrowing a group's include can only lower a score (fewer tests to kill a mutant): a loud floor failure, never a
     // false pass. So a scoped test that imports a module of a group runs in that group — unless the test's group builds
-    // on the module's (GROUPS' order: core, android, scene, lab). Lab's tests import core's modules, what the lab is built on
-    // (runner, bounded, io …), and may kill core mutants too (in main's single run lab-batch.test.ts was the first
-    // killer of some); core's own tests must suffice for core's floors, and T2b-2's per-mutant compare with the single
-    // run found every status unchanged (ADR 0038, T2b-2). The same for scene's (A25): its tests build scenes on core's
-    // draw order and geometry, and core's own tests hold core's floors. Android's (A27) sits below scene and lab because
-    // their tests read its parsers: scene's tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's
+    // on the module's (GROUPS' order: core, batch, android, scene, lab). Lab's tests import batch's modules, what the lab
+    // is built on (runner, bounded, io …), and may kill batch mutants too (in main's single run lab-batch.test.ts was the
+    // first killer of some); batch's own tests must suffice for batch's floors, and T2b-2's per-mutant compare with the
+    // single run found every status unchanged (ADR 0038, T2b-2; A98 split batch out of core). Lab's tests/truth/replies.test.ts
+    // imports core's src/ leaves too. The same for scene's (A25): its tests build scenes on core's draw order and
+    // geometry, and core's own tests hold core's floors. Android's (A27) sits below scene and lab because their tests
+    // read its parsers: scene's tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's
     // tests/truth/batch/lab-emu.test.ts too; android's own tests import core's modules only.
     const misplaced: string[] = [];
     for (const test of testFiles.filter((t) => inGroup(t))) {

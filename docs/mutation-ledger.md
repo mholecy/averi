@@ -6,6 +6,14 @@ amendment).
 
 Moved here from scope.json by backlog A32 (2026-11-11), entry by entry and unedited.
 
+## src/mcp/lifecycle.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/ui-tree/verdict.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
 ## src/flow/wipes-ahead.ts
 
 No earlier baseline: the latest, in scope.json, is its first.
@@ -70,6 +78,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 - 86.60 % on 2026-11-02 (D45, direct tests of paintsOver, drawnOverAt, drawnOverStrip, ofKeyboardBand): 948 mutants, 124 survived, 3 without coverage
 - 77.22 % on 2026-11-01 (D36)
 
+## src/ui-tree/dialect.ts
+
+- 100 % on 2026-11-13 (A45, new: `npm run mutate -- --group core --force`, cold, 461 s at load 5 → 30): 42 mutants, 22 killed, 20 timeouts (counted killed), 0 survived. The timeouts are mutants of a field every reader asks (ancestry, framesUnclipped, cutAtScreen, topLayerOnly, judgesPresentations): a wrong dialect hangs a scroll loop in another suite before dialect.test.ts reports; each was checked killed by dialect.test.ts alone, by hand. Floor 95 (the row's bar)
+
 ## src/ui-tree/geometry.ts
 
 - 95.32 % on 2026-11-05 (D68 code review, OPPOSITE_EDGE; cold): the same survivors, none in OPPOSITE_EDGE
@@ -84,6 +96,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 No earlier baseline: the latest, in scope.json, is its first. Before A75 (2026-11-17) its code was scored inside
 src/ui-tree/geometry.ts, whose entries above count its mutants.
+
+## src/ui-tree/selectors.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/standing.ts
 
@@ -112,6 +128,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 - 99.54 % on 2026-11-06 (D70 verification, a word starting scheme: is a URL word, scrub before the bound, the bound in code points; cold): 218 mutants, 1 survived, 0 timeouts — the same equivalent survivor as below
 - 99.53 % on 2026-11-06 (D70 code review, URL words, `=` and file://, a prefixed header, the bounded exception; cold): 211 mutants, 1 survived, 0 timeouts — the same equivalent survivor as below
 - 99.44 % on 2026-11-06 (D70 review round 2, argparse at exit 2 to stderr's end, lastResortText, the colon rule; cold): 180 mutants, 1 survived, 0 timeouts — the survivor is exceptionUnder's `why === undefined` emptied to false, equivalent: /^\s/ on undefined reads "undefined", no match, so the exception stands alike; 100 % on the same day (D70 review round 1; cold): 153 mutants
+
+## src/adapters/exec.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/util/regex.ts
 
