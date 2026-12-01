@@ -7,6 +7,7 @@ import { fillReply, wordingOf } from '../../src/interact/fill-text.js';
 import { el, FakeAdapter, idbFloatingLabelFake, node, PERMISSIVE, resetLayout, screen } from '../helpers/fake.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { NO_EYES } from '../helpers/eyes.js';
+import { parseDump } from '../helpers/android-dumps.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on: a cadence
 // is a sequence of delays, and asserting the sequence is exact where a wall
@@ -2402,5 +2403,26 @@ describe('fillField — a field that drops the tail of the typing gets the tail 
     };
     await expect(fillField(fake, { id: 'amount_input' }, 'Jan Novak', FAST)).rejects.toThrow('fill: typed 9 characters but the field shows 6 (content withheld from this error)');
     expect(fake.typed).toEqual(['Jan Novak']);
+  });
+});
+
+describe('fillField — a classic AutoCompleteTextView on Android (A83)', () => {
+  // Its dump carries the typed text in `text` like an EditText's; read as a text input, the fill's read-back sees it.
+  it('fills and verifies the text a dumped AutoCompleteTextView shows', async () => {
+    let held = '';
+    const dump = () =>
+      parseDump(
+        `<hierarchy><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.widget.AutoCompleteTextView" resource-id="app:id/city" text="${held}" bounds="[0,100][1080,220]" /></node></hierarchy>`,
+      );
+    const fake = new FakeAdapter({ form: dump() }, 'form');
+    fake.uiTree = async () => dump();
+    fake.typeText = async (text: string) => {
+      fake.typed.push(text);
+      held += text;
+    };
+    const result = await fillField(fake, 'id:city', 'Chisinau', FAST);
+    expect(fake.typed).toEqual(['Chisinau']);
+    expect(result).toMatchObject({ role: 'textfield', typed: 8, readBack: { kind: 'landed' } });
+    expect(held).toBe('Chisinau');
   });
 });

@@ -972,3 +972,31 @@ describe('the sheet recognizers on synthetic variants of the lab\'s captures', (
     expect(parseDump(xml.replaceAll('dev.averi.lab:id/', ':id/')).presentation).toBe('screen');
   });
 });
+
+describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)', () => {
+  // The classic exposed dropdown and address fields dump as AutoCompleteTextView or MultiAutoCompleteTextView (the
+  // accessibility class name; Material's subclasses inherit it), and each reads exactly as an EditText does — value
+  // with its outer spaces, hint, password. A subclass that names itself is read by its suffix.
+  const dumped = (cls: string, extra = '') =>
+    parseDump(`<hierarchy><node class="${cls}" text="Jan " ${extra} bounds="[0,0][100,100]" /></hierarchy>`);
+
+  it.each([
+    'android.widget.AutoCompleteTextView',
+    'android.widget.MultiAutoCompleteTextView',
+    'com.example.app.NamesItselfAutoCompleteTextView', // synthetic: a subclass that names itself
+  ])('%s reads role textfield, the value `Jan ` and its hint', (cls) => {
+    expect(dumped(cls, 'hint="Street"')).toMatchObject({ role: 'textfield', value: 'Jan ', placeholder: 'Street' });
+  });
+
+  it('a password AutoCompleteTextView reads secure, a plain one reads not secure', () => {
+    expect(dumped('android.widget.AutoCompleteTextView', 'password="true"').secure).toBe(true);
+    expect(dumped('android.widget.AutoCompleteTextView', 'password="false"').secure).toBe(false);
+  });
+
+  it('a TextView is still no input: no value, no placeholder, no secure', () => {
+    const text = dumped('android.widget.TextView', 'hint="Street" password="true"');
+    expect(text).toMatchObject({ role: 'text', value: null });
+    expect(text.placeholder).toBeUndefined();
+    expect(text.secure).toBeUndefined();
+  });
+});
