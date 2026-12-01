@@ -387,6 +387,17 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   async openDeepLink(url: string): Promise<AppHolder> {
+    // The link may bring another app (or the chooser) to the front, and with it another status bar: the band is
+    // dropped as `launch` drops it. `terminate` does not drop it: the app averi drives next comes up through a start,
+    // which does; until then a stale band is the case `#band` states.
+    try {
+      return await this.openLink(url);
+    } finally {
+      this.dropStatusBand();
+    }
+  }
+
+  private async openLink(url: string): Promise<AppHolder> {
     // The url as ONE word: the device's sh would cut it at the first `&`
     // (and run the rest), at a space, and expand `$` — adb-shell.ts.
     const outcome = await runStart(
@@ -468,12 +479,15 @@ export class AndroidAdapter implements DeviceAdapter {
 
   /**
    * The tree in a `uiautomator dump /dev/tty`'s output: the XML up to its last `>`, parsed (uiautomator appends a status
-   * line after it); undefined when the output holds no XML (its status alone: `null root node`, `Killed`, nothing).
-   * Throws what the parser throws.
+   * line after it); undefined when the output holds no `<hierarchy` — no dump, only uiautomator's own words: its
+   * status (`null root node`, `Killed`, nothing) or a Java stack trace, whose `<init>` frames hold a `>` too, which
+   * uiTree diagnoses (`diagnoseDumpFailure`). Every dump the parser reads has it:
+   * android-tree-dialect.ts#parseUiautomatorXml takes its nodes from `hierarchy`, whatever windows they hold. Throws
+   * what the parser throws.
    */
   private dumpedTree(raw: string): UiNode | undefined {
-    const xmlEnd = raw.lastIndexOf('>');
-    return xmlEnd === -1 ? undefined : parseUiautomatorXml(raw.slice(0, xmlEnd + 1), this.drawnOverStrip);
+    if (!raw.includes('<hierarchy')) return undefined;
+    return parseUiautomatorXml(raw.slice(0, raw.lastIndexOf('>') + 1), this.drawnOverStrip);
   }
 
   /**
@@ -676,26 +690,27 @@ export class AndroidAdapter implements DeviceAdapter {
    *   again: retried every call, it cost up to 2 s more on each `viewport()`
    *   — a tap made two such calls, a two-swipe `scroll_until` seven.
    *   Dropped like an answer, below: the
-   *   next `launch` or fresh read asks again. Until then no band (fail
-   *   open).
-   * - An answer is dropped by `launch` — the foreground app changes there,
-   *   and with it whether the bar shows (an immersive app hides it) — and
-   *   replaced by `viewport({ fresh: true })`: the tap's refusal path
+   *   next `launch`, `openDeepLink` or fresh read asks again. Until then no
+   *   band (fail open).
+   * - An answer is dropped by `launch` and `openDeepLink` — the foreground
+   *   app changes there, and with it whether the bar shows (an immersive app
+   *   hides it) — and replaced by `viewport({ fresh: true })`, which a read
+   *   already in flight does not outlast: the tap's refusal path
    *   (tap-judgement.ts#judgeTap) and the window witness (verify/
    *   capture.ts). Otherwise it is kept: read per call, it would cost one
    *   adb call (18–37 ms through execFile, keyboardState's figures) on every
    *   `viewport()`, where the keyboard guard already spends one.
    * What that leaves, stated — a bar the app shows or hides WITHOUT a
-   * launch (a video going full screen, an app opened from another by an
-   * intent, the user's own navigation):
+   * launch or a link averi opens (a video going full screen, an app
+   * opened from another by an intent, the user's own navigation):
    * - HIDDEN since the read: the band is stale, so a point in the top of the
    *   screen is judged off it. A tap there is refused only after the refusal
    *   path's fresh read, which sees the bar gone and taps — the tap is right;
    *   `scroll_until` keeps the stale band, so it strokes on, or fails naming
    *   the status bar, for a target the app shows at the very top — a
    *   refusal, never a false "visible";
-   * - SHOWN since an answer that found none: no band until the next launch
-   *   or fresh read — a point under the bar is judged on the screen (fail
+   * - SHOWN since an answer that found none: no band until the next launch,
+   *   link or fresh read — a point under the bar is judged on the screen (fail
    *   open).
    * And a launch's own: the band is read at the first `viewport()` after
    * `launch`, which may come right after it — while the app's STARTING
@@ -722,7 +737,7 @@ export class AndroidAdapter implements DeviceAdapter {
   #band: { band: SystemBands; timedOut?: true } | undefined;
   /** The band read in flight, shared by concurrent `viewport()` calls. */
   #bandRead: Promise<SystemBands> | undefined;
-  /** Bumped by `launch`: a read that started before it does not keep its answer. */
+  /** Bumped by `launch`, `openDeepLink` and a fresh read: a read that started before any of them does not keep its answer. */
   #bandEpoch = 0;
 
   /**
@@ -746,6 +761,9 @@ export class AndroidAdapter implements DeviceAdapter {
   private systemBands(fresh: boolean): Promise<SystemBands> {
     if (!fresh && this.#band !== undefined) return Promise.resolve(this.#band.band);
     if (!fresh && this.#bandRead !== undefined) return this.#bandRead;
+    // A fresh read is the later look: a read already in flight keeps nothing once it lands — an answer or a timeout
+    // landing after this one's would stand over it. The last answer stays kept until this read lands (`#band`).
+    if (fresh) this.#bandEpoch++;
     const epoch = this.#bandEpoch;
     const read = (async () => {
       try {
@@ -756,7 +774,7 @@ export class AndroidAdapter implements DeviceAdapter {
         if (epoch === this.#bandEpoch) this.#band = { band };
         return band;
       } catch (e) {
-        // A timeout is kept as no band until a launch or a fresh read (`#band`); any other failure keeps nothing.
+        // A timeout is kept as no band until a launch, a link or a fresh read (`#band`); any other failure keeps nothing.
         if (e instanceof ExecError && e.timedOut && epoch === this.#bandEpoch) this.#band = { band: {}, timedOut: true };
         return {};
       }
@@ -1121,10 +1139,13 @@ export class AndroidAdapter implements DeviceAdapter {
 
   async clearText(count: number): Promise<void> {
     if (count <= 0) return;
-    // One keyevent per adb call: batched multi-keycode calls drop events in
-    // the IME queue (measured: `input keyevent 67 67 67 67` on
-    // the amount field landed only 3 of 4). MOVE_END first, then backspaces;
-    // a forward-delete pass cleans up in case the cursor did not move.
+    // One keyevent per adb call. A batched `input keyevent 67 67 67 67` once
+    // landed only 3 of 4 on the amount field (2026-08-05); D6's later trial
+    // (2026-10-31, averi_lab API 33) found no key lost in 60 trials — per call,
+    // as one script or as one batched keyevent, and kept this form: the
+    // others save too little (docs/plans/2026-10-30-performance-backlog.md,
+    // D6). MOVE_END first, then backspaces; a forward-delete pass cleans up
+    // in case the cursor did not move.
     await this.shell(['input', 'keyevent', '123']); // KEYCODE_MOVE_END
     for (let i = 0; i < count; i++) await this.shell(['input', 'keyevent', '67']); // DEL
     for (let i = 0; i < count; i++) await this.shell(['input', 'keyevent', '112']); // FORWARD_DEL
