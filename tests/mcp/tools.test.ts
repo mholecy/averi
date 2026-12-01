@@ -19,6 +19,7 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { TOOL_NAMES } from '../helpers/tool-names.js';
 import { IDB_TYPEABLE, WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
+import { escapeRegExp } from '../../src/util/regex.js';
 
 /**
  * The MCP layer through its interface: every call here goes client →
@@ -1604,6 +1605,95 @@ describe('a regex that does not compile is refused at parse, before a device is 
     expect(result.isError).toBe(true);
     expect(result.text).toContain('not a valid regular expression');
     expect(factoryCalls).toEqual([]);
+  });
+});
+
+/**
+ * A87: what the arguments alone show is wrong is refused before the handler's `serve` — no averi.yaml read, no device
+ * listed or bound, no tree read. A selector that does not parse (its grammar, or a `~` regex that does not compile) is
+ * refused by the schema (ui-tree/selectors.ts#selectorString); a combination or a sign the raw shape cannot say, by
+ * the handler's first lines.
+ */
+describe('arguments that cannot be served are refused before anything is read or bound', () => {
+  const refusedUnread = async (name: string, args: Record<string, unknown>, says: string | RegExp) => {
+    const { call, factoryCalls, fakes } = await connect();
+    const configPath = await validConfig();
+    reads.paths.length = 0;
+    // iOS: every one of these tools reads averi.yaml there (its tree source), so no read of it shows the refusal came first.
+    const result = await call(name, { platform: 'ios', ...args, configPath });
+    expect(result.isError, result.text).toBe(true);
+    expect(result.text).toMatch(says);
+    expect(factoryCalls).toEqual([]);
+    expect(configReads(configPath)).toBe(0);
+    expect(fakes.ios!.taps).toEqual([]);
+    expect(fakes.ios!.swipes).toEqual([]);
+  };
+  const BAD_REGEX = 'role:button label~"Pay ("';
+  /** A schema refusal as the SDK replies it: zod's issues as JSON (the message's quotes escaped), the field its path. */
+  const schemaRefusal = (field: string, message: string) =>
+    new RegExp(`${escapeRegExp(JSON.stringify(message).slice(1, -1))}",\\s*"path": \\[\\s*"${field}"`);
+
+  it.each([
+    ['tap', 'selector', {}],
+    ['type_text', 'selector', { text: 'x' }],
+    ['scroll_until', 'selector', {}],
+    ['ui_snapshot', 'filter', {}],
+  ])('%s: a %s whose regex does not compile, refused by the schema naming the field', async (name, field, rest) => {
+    await refusedUnread(name, { ...rest, [field]: BAD_REGEX }, schemaRefusal(field, 'Invalid regular expression: /Pay (/: Unterminated group — in the selector\'s label~"Pay ("'));
+  });
+
+  it.each([
+    ['tap', 'selector', {}],
+    ['type_text', 'selector', { text: 'x' }],
+    ['scroll_until', 'selector', {}],
+    ['ui_snapshot', 'filter', {}],
+  ])('%s: a %s that does not parse, refused by the schema with the grammar\'s own hint', async (name, field, rest) => {
+    await refusedUnread(name, { ...rest, [field]: 'text:SIGN IN' }, schemaRefusal(field, 'did you mean text:"SIGN IN"?'));
+  });
+
+  it.each([
+    ['tap', {}],
+    ['type_text', { text: 'x' }],
+    ['scroll_until', {}],
+  ])('%s: an empty selector', async (name, rest) => {
+    await refusedUnread(name, { ...rest, selector: '' }, schemaRefusal('selector', 'Empty selector'));
+  });
+
+  it('scroll_until: a within selector whose regex does not compile (the string form of the union)', async () => {
+    await refusedUnread('scroll_until', { selector: 'id:x', within: BAD_REGEX }, schemaRefusal('within', 'Invalid regular expression: /Pay (/: Unterminated group — in the selector\'s label~"Pay ("'));
+  });
+
+  it('ui_snapshot: a filter of whitespace alone (only "" is no filter)', async () => {
+    await refusedUnread('ui_snapshot', { filter: ' \t' }, schemaRefusal('filter', 'Empty selector'));
+  });
+
+  it.each([
+    ['a selector and x and y', { selector: 'id:home_root', x: 1, y: 2 }],
+    ['a selector and x', { selector: 'id:home_root', x: 1 }],
+  ])('tap: %s — the coordinates are not dropped silently', async (_, args) => {
+    await refusedUnread('tap', args, 'Provide either selector or x and y, not both');
+  });
+
+  it.each([
+    ['nothing', {}],
+    ['x alone', { x: 1 }],
+  ])('tap: %s', async (_, args) => {
+    await refusedUnread('tap', args, 'Provide either selector or both x and y');
+  });
+
+  it('type_text: clear without a selector', async () => {
+    await refusedUnread('type_text', { text: 'x', clear: true }, 'clear requires a selector');
+  });
+
+  it('get_logs: a negative sinceSeconds', async () => {
+    await refusedUnread('get_logs', { sinceSeconds: -5 }, 'sinceSeconds must be 0 or more, not -5');
+  });
+
+  it.each([
+    ['a direction', { direction: 'up' }],
+    ['coordinates', { fromX: 1, fromY: 2, toX: 3, toY: 4 }],
+  ])('swipe: a negative durationMs with %s', async (_, args) => {
+    await refusedUnread('swipe', { ...args, durationMs: -1 }, 'durationMs must be 0 or more, not -1');
   });
 });
 

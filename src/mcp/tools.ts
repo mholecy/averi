@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AdapterRegistry } from './registry.js';
 import { BARE_TREE_CONTENTS } from '../ui-tree/bare-tree.js';
-import { findAll } from '../ui-tree/selectors.js';
+import { findAll, selectorString } from '../ui-tree/selectors.js';
 import { ACTIVE_WINDOW_HINT } from '../ui-tree/miss.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
 import { fillField } from '../interact/fill.js';
@@ -403,7 +403,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'Each mark in full: references/tools.md#ui_snapshot.',
       inputSchema: {
         platform,
-        filter: z.string().optional().describe('Selector to filter nodes (quote values with spaces)'),
+        filter: selectorString({ orEmpty: true }).optional().describe('Selector to filter nodes (quote values with spaces)'),
         configPath,
       },
     },
@@ -439,23 +439,25 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'Every case in full: references/tools.md#tap.',
       inputSchema: {
         platform,
-        selector: z.string().optional().describe('Element to tap, e.g. \'id:login_button\' or \'text:"Sign in"\' (quote values with spaces)'),
+        selector: selectorString().optional().describe('Element to tap, e.g. \'id:login_button\' or \'text:"Sign in"\' (quote values with spaces)'),
         x: z.number().optional().describe('In tree units: px on Android, pt on iOS'),
         y: z.number().optional().describe('In tree units: px on Android, pt on iOS'),
         configPath,
       },
     },
     async ({ platform: p, selector, x, y, configPath: cp }) => {
+      // Exactly one target, checked before a device is bound, as swipe's: a coordinate beside a selector is refused,
+      // never dropped.
+      if (selector === undefined) {
+        if (x === undefined || y === undefined) throw new Error('Provide either selector or both x and y');
+        const { adapter } = await serve(p, TOOL_CONFIG.tap(p), cp);
+        await adapter.tap(x, y);
+        return text(`Tapped (${x}, ${y})`);
+      }
+      if (x !== undefined || y !== undefined) throw new Error('Provide either selector or x and y, not both');
       const served = await serve(p, TOOL_CONFIG.tap(p), cp);
-      if (selector !== undefined) {
-        const tapped = await tapElement(served.adapter, selector, acting(served));
-        return text(claimed([served.adapter], tapText(selector, tapped)));
-      }
-      if (x === undefined || y === undefined) {
-        throw new Error('Provide either selector or both x and y');
-      }
-      await served.adapter.tap(x, y);
-      return text(`Tapped (${x}, ${y})`);
+      const tapped = await tapElement(served.adapter, selector, acting(served));
+      return text(claimed([served.adapter], tapText(selector, tapped)));
     },
   );
 
@@ -478,6 +480,9 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, direction, fromX, fromY, toX, toY, durationMs, configPath: cp }) => {
+      // Checked here, before a device is bound, not by a `.nonnegative()` in the schema: that costs the listed
+      // surface bytes (tests/mcp/tool-surface-budget.test.ts).
+      if (durationMs !== undefined && durationMs < 0) throw new Error(`durationMs must be 0 or more, not ${durationMs}`);
       // Exactly one of the two, checked before a device is bound: the SDK
       // takes a raw shape, which cannot say "one of", so the handler does.
       const given = [fromX, fromY, toX, toY].filter((c) => c !== undefined).length;
@@ -517,15 +522,15 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       inputSchema: {
         platform,
         text: z.string(),
-        selector: z.string().optional().describe('Field to focus first, e.g. \'id:amount_input\' (quote values with spaces)'),
+        selector: selectorString().optional().describe('Field to focus first, e.g. \'id:amount_input\' (quote values with spaces)'),
         clear: z.boolean().optional().describe('Delete existing content before typing (needs selector)'),
         configPath,
       },
     },
     async ({ platform: p, text: value, selector, clear, configPath: cp }) => {
+      if (selector === undefined && clear) throw new Error('clear requires a selector (the field whose content to measure)');
       const served = await serve(p, TOOL_CONFIG.type_text(p), cp);
       if (selector === undefined) {
-        if (clear) throw new Error('clear requires a selector (the field whose content to measure)');
         await typeIntoFocused(served.adapter, value);
         return text(typedText(value.length));
       }
@@ -551,7 +556,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'Every case in full: references/tools.md#scroll_until.',
       inputSchema: {
         platform,
-        selector: z.string().describe('Element to scroll into view, e.g. \'id:submit_button\' (quote values with spaces)'),
+        selector: selectorString().describe('Element to scroll into view, e.g. \'id:submit_button\' (quote values with spaces)'),
         direction: z.enum(['up', 'down', 'left', 'right']).optional().describe('Default down'),
         maxSwipes: z.number().int().min(1).optional().describe(`Default ${DEFAULT_MAX_SWIPES}`),
         fully: z
@@ -560,7 +565,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
           .describe('Require the element ENTIRELY inside the viewport and uncovered, not just its centre. Default false'),
         timeoutMs: z.number().nonnegative().finite().optional().describe(`Default ${DEFAULT_SCROLL_TIMEOUT_MS}`),
         within: z
-          .union([z.string(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict()])
+          .union([selectorString(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict()])
           .optional()
           .describe('The scroll view to swipe until the element is first read: a selector of it or of an element inside it (its nearest scroll view), or its rect from ui_snapshot / a failure reply. Default: the screen\'s largest.'),
         configPath,
@@ -744,6 +749,9 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       },
     },
     async ({ platform: p, sinceSeconds, grep, maxLines, configPath: cp }) => {
+      // Checked here, before a device is bound, not by a `.nonnegative()` in the schema: that costs the listed
+      // surface bytes (tests/mcp/tool-surface-budget.test.ts).
+      if (sinceSeconds < 0) throw new Error(`sinceSeconds must be 0 or more, not ${sinceSeconds}`);
       const { adapter } = await serve(p, TOOL_CONFIG.get_logs(p), cp);
       const all = await adapter.logs(Date.now() - sinceSeconds * 1000);
       return text(formatLogExcerpt(all, grep, maxLines));

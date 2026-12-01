@@ -999,6 +999,17 @@ cover hands out its own (`src/interact/scroll-read.ts#keyboardUpOf`).
 
 **Golden.** Changed 0. Replies are byte-identical.
 
+## Amendment: A87 — a negative `durationMs` is refused before a device is bound (2026-12-01)
+
+**Context.** A19 (a) left `swipe`'s `durationMs` as it was, a gesture's length handed to the device. A negative one
+still reached the adapter after the handler had bound a device, and so did `get_logs`'s negative `sinceSeconds`.
+
+**Decision.** Both are refused by the handler's first line (`durationMs must be 0 or more, not -1`), before
+`src/mcp/tools.ts#createAveriServer`'s `serve`. They are not refused by a `.nonnegative()` in the schema, as
+`scroll_until`'s `timeoutMs` is, because that would add bytes to the listed tool surface
+(tests/mcp/tool-surface-budget.test.ts, 2 bytes free). A zero is still handed over. What a device makes of a
+positive one stays the adapter's question.
+
 ## Bug note
 
 docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md

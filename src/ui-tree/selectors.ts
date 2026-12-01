@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import type { Point, Selector, UiNode } from '../adapters/types.js';
+import { errorMessage } from '../util/error-message.js';
 import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
 
@@ -11,44 +13,76 @@ import { rectCentre } from './geometry.js';
  * Fields: id, text, role, label, value.
  *   `:` exact match (case-sensitive). `~` regex match (unanchored).
  *   `text` matches against label OR value; the others match their own field.
- * Values with spaces must be double-quoted.
+ * Values with spaces must be double-quoted. Conditions are separated by any
+ * whitespace (a tab or a newline as a space).
  */
 
 type Field = 'id' | 'text' | 'role' | 'label' | 'value';
 
-interface Condition {
-  field: Field;
-  op: 'eq' | 're';
-  value: string;
-}
+/** One condition; a `re` one carries its pattern, compiled once at parse for every node it is tested on. */
+type Condition =
+  | { readonly field: Field; readonly op: 'eq'; readonly value: string }
+  | { readonly field: Field; readonly op: 're'; readonly value: string; readonly re: RegExp };
 
 const CONDITION_RE = /(id|text|role|label|value)([:~])(?:"([^"]*)"|(\S+))/gy;
 
+/**
+ * The selector's conditions, or a throw saying why it has none: the grammar (with the quoting hint when spaces are
+ * the defect), or a `~` value that does not compile, named as written. Every regex is compiled here, whatever the
+ * other conditions, so a bad one is refused even when no node would ever reach it.
+ */
 export function parseSelector(selector: Selector): Condition[] {
   const input = selector.trim();
   if (input === '') throw new Error('Empty selector');
 
   const conditions: Condition[] = [];
   let pos = 0;
+  let end = 0; // where the last condition ended, before the whitespace after it
   while (pos < input.length) {
     CONDITION_RE.lastIndex = pos;
     const match = CONDITION_RE.exec(input);
     if (!match) {
       throw new Error(
         `Invalid selector at "${input.slice(pos)}" — expected field:value or field~"regex" ` +
-          `(fields: id, text, role, label, value)${unquotedSpaceHint(conditions, input.slice(pos))}`,
+          `(fields: id, text, role, label, value)${unquotedSpaceHint(conditions, input.slice(end, pos), input.slice(pos))}`,
       );
     }
-    conditions.push({
-      field: match[1] as Field,
-      op: match[2] === '~' ? 're' : 'eq',
-      value: match[3] ?? match[4],
-    });
-    pos = CONDITION_RE.lastIndex;
-    while (input[pos] === ' ') pos++;
+    const field = match[1] as Field;
+    const value = match[3] ?? match[4];
+    conditions.push(match[2] === ':' ? { field, op: 'eq', value } : { field, op: 're', value, re: compiled(match[0], value) });
+    pos = end = CONDITION_RE.lastIndex;
+    while (/\s/.test(input.charAt(pos))) pos++;
   }
   return conditions;
 }
+
+/**
+ * `value` compiled as the matcher tests it (no flags), or a throw of the engine's diagnosis ("Invalid regular
+ * expression: /Pay (/: Unterminated group") naming `written`, the condition as the selector spells it.
+ */
+function compiled(written: string, value: string): RegExp {
+  try {
+    return new RegExp(value);
+  } catch (e) {
+    throw new Error(`${errorMessage(e)} — in the selector's ${written}`);
+  }
+}
+
+/**
+ * A string field that IS a selector, refused where the arguments are parsed with parseSelector's own words (zod's path
+ * naming the field), as util/regex.ts#regexSource refuses a pattern: unrefined, a handler would bind a device and read
+ * a tree before the selector threw. `orEmpty` for ui_snapshot's filter, where "" is no filter. A refinement, not a
+ * new type: the JSON schema an MCP client lists is the plain string's, byte for byte.
+ */
+export const selectorString = ({ orEmpty = false } = {}): z.ZodEffects<z.ZodString> =>
+  z.string().superRefine((selector, ctx) => {
+    if (orEmpty && selector === '') return;
+    try {
+      parseSelector(selector);
+    } catch (e) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: errorMessage(e) });
+    }
+  });
 
 /**
  * `text:SIGN IN` parses `text:SIGN` and then fails at `IN` — the error would
@@ -57,26 +91,27 @@ export function parseSelector(selector: Selector): Condition[] {
  * probable fix — but ONLY when spaces are the defect: for `bogus:x` the true
  * diagnosis is the field list, and a lecture about quoting would steer past it.
  */
-function unquotedSpaceHint(parsed: Condition[], rest: string): string {
+function unquotedSpaceHint(parsed: Condition[], gap: string, rest: string): string {
   const last = parsed.at(-1);
   if (!last || /^\S+[:~]/.test(rest)) return ''; // the rest is itself a (mis-spelled?) condition
+  if (gap === '') return ''; // no whitespace before the rest (`text:"a"b`): spaces are not the defect
   const rule = '. A value containing spaces must be double-quoted: text:"Sign in" (exact) or text~"Sign in" (regex)';
   const op = last.op === 're' ? '~' : ':';
-  // Take the leftover words up to the next condition, so the suggestion is
-  // the whole value and copy-pasteable (JSON.stringify escapes embedded quotes).
-  const words: string[] = [];
-  for (const w of rest.split(' ')) {
-    if (/^\S+[:~]/.test(w)) break;
-    words.push(w);
-  }
-  const whole = `${last.value} ${words.join(' ')}`;
+  // Take the leftover words up to the next condition, each with the
+  // whitespace before it as written (`gap` before the first; a tab stays a
+  // tab), so the suggestion is the whole value and copy-pasteable.
+  const tokens = rest.split(/(\s+)/); // a word at every even index, the whitespace before it at the odd one below
+  let whole = last.value;
+  for (let i = 0; i < tokens.length && !/^\S+[:~]/.test(tokens[i]); i += 2) whole += (i === 0 ? gap : tokens[i - 1]) + tokens[i];
   // The grammar has no escape inside "…" (CONDITION_RE: "([^"]*)"), so a value
   // with a double quote cannot be written at all — say that instead of
-  // suggesting a string the parser would reject.
+  // suggesting a string the parser would reject. Any other value is quoted
+  // as it stands, with no escaping: the parser reads a backslash as the
+  // value's own.
   if (whole.includes('"')) {
     return `${rule} — the value contains a double quote, which this grammar cannot express; match a distinctive part of it with ${last.field}~"…" instead`;
   }
-  return `${rule} — did you mean ${last.field}${op}${JSON.stringify(whole)}?`;
+  return `${rule} — did you mean ${last.field}${op}"${whole}"?`;
 }
 
 function fieldValues(node: UiNode, field: Field): (string | null)[] {
@@ -98,8 +133,7 @@ function matches(node: UiNode, conditions: Condition[]): boolean {
   return conditions.every((cond) => {
     const values = fieldValues(node, cond.field).filter((v): v is string => v !== null);
     if (cond.op === 'eq') return values.includes(cond.value);
-    const re = new RegExp(cond.value);
-    return values.some((v) => re.test(v));
+    return values.some((v) => cond.re.test(v));
   });
 }
 

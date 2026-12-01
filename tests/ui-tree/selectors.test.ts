@@ -43,8 +43,44 @@ describe('parseSelector', () => {
   it('parses multiple conditions including regex', () => {
     expect(parseSelector('role:button label~"Pay.*"')).toEqual([
       { field: 'role', op: 'eq', value: 'button' },
-      { field: 'label', op: 're', value: 'Pay.*' },
+      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
     ]);
+  });
+
+  // A87: compiled at parse, so a bad regex is refused whatever the other conditions — not a bare SyntaxError from
+  // the first node the other conditions let through, nor no error at all (a poll to "Timed out … to appear") when
+  // they let none through.
+  it.each([
+    ['alone', 'label~"Pay ("'],
+    ['after a condition', 'role:button label~"Pay ("'],
+    ['after a condition no node meets', 'id:nope label~"Pay ("'],
+    ['before another condition', 'label~"Pay (" role:button'],
+    ['unquoted', 'role:button label~Pay('],
+  ])('a regex that does not compile is refused at parse, naming the condition as written (%s)', (_, selector) => {
+    const written = selector.includes('"') ? 'label~"Pay ("' : 'label~Pay(';
+    const pattern = selector.includes('"') ? 'Pay (' : 'Pay(';
+    const refusal = `Invalid regular expression: /${pattern}/: Unterminated group — in the selector's ${written}`;
+    expect(() => parseSelector(selector)).toThrow(new Error(refusal));
+    expect(() => findAll(tree, selector)).toThrow(new Error(refusal));
+  });
+
+  it('any whitespace separates conditions, as a space does (a tab, a newline)', () => {
+    const both = [
+      { field: 'role', op: 'eq', value: 'button' },
+      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
+    ];
+    expect(parseSelector('role:button\tlabel~"Pay.*"')).toEqual(both);
+    expect(parseSelector('role:button \n\t label~"Pay.*"')).toEqual(both);
+  });
+
+  it('the quoting hint keeps the words\' own whitespace and quotes as the grammar reads (no escapes)', () => {
+    expect(() => parseSelector('text:SIGN\tIN')).toThrow(/Invalid selector at "IN".*did you mean text:"SIGN\tIN"\?/s);
+    expect(() => parseSelector('text:a  b\tc role:button')).toThrow(/did you mean text:"a  b\tc"\?/);
+    expect(() => parseSelector('label~\\d+ items')).toThrow(/did you mean label~"\\d\+ items"\?/);
+  });
+
+  it('no quoting hint when no whitespace precedes the rest: spaces are not the defect', () => {
+    expect(() => parseSelector('text:"a"b')).toThrow(/^Invalid selector at "b" — expected field:value or field~"regex" \(fields: id, text, role, label, value\)$/);
   });
 
   it('rejects unknown fields and garbage', () => {

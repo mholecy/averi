@@ -89,6 +89,12 @@
     "floor": 90,
     "baseline": "92.90 % on 2026-11-17 (A75, split from geometry.ts with its tests; the same run as geometry.ts's): 507 mutants, 36 survived, 0 timeouts, 0 without coverage — under geometry.ts's old floor of 93, which the two shared until the split"
   },
+  "src/ui-tree/selectors.ts": {
+    "group": "core",
+    "tests": ["tests/ui-tree/selectors.test.ts"],
+    "floor": 1,
+    "baseline": "pending first cold run"
+  },
   "src/ui-tree/standing.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts"],
