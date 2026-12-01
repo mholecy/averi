@@ -25,6 +25,8 @@ import { TOOL_NAMES } from '../helpers/tool-names.js';
 
 const repoFile = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
+/** A preload whose referenced timer keeps the process alive, as a tool call in flight would. */
+const KEEP_ALIVE = 'data:text/javascript,setInterval(()=>{},1e3)';
 
 describe('the stdio entry (src/mcp/server.ts), as a process', () => {
   // ~0.5 s on an idle machine; the budget is for a loaded one.
@@ -62,13 +64,13 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
   // The client's own close: stdin EOF first (the SDK's StdioClientTransport
   // sends SIGTERM only 2 s later). The server takes the EOF as a shutdown
   // (mcp/lifecycle.ts#installShutdownHandlers) and exits 0 inside that window.
-  // An idle server with no handler would exit 0 here too (nothing keeps it
-  // alive); what this pins is that the handler neither hangs the exit past
-  // the SIGTERM nor exits non-zero.
-  it('exits 0 on stdin EOF — the client\'s close, before any signal', { timeout: 30_000 }, async () => {
+  // The preloaded timer stands for a server busy at the EOF: without it an idle
+  // server would run out of work and exit 0 on its own, handler or not; with
+  // it, only the handler ends the process before the client's SIGTERM.
+  it('a server busy at the client\'s stdin close exits 0 on the EOF, before any signal', { timeout: 30_000 }, async () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: ['--import', tsxLoader, repoFile('src/mcp/server.ts')],
+      args: ['--import', tsxLoader, '--import', KEEP_ALIVE, repoFile('src/mcp/server.ts')],
       stderr: 'pipe',
     });
     const client = new Client({ name: 'server-test', version: '0' });
@@ -81,6 +83,6 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
     const t0 = Date.now();
     await client.close();
     expect(await exited).toEqual({ code: 0, signal: null });
-    expect(Date.now() - t0, 'exited on the SIGTERM, not the EOF').toBeLessThan(2_000);
+    expect(Date.now() - t0, 'exited on the SIGTERM, not the EOF').toBeLessThan(1_500);
   });
 });

@@ -63,7 +63,9 @@ ms then kill; wedged → ~830 ms then kill; idle server exits 0 in ≤ 18 ms on 
 warmed DerivedData build, start the server by hand with stdin held open, make one `uiTree` call to bring a WDA up,
 `kill -STOP` the xcodebuild pid (so its teardown cannot clear the runner), then SIGTERM the server. Expect: exit
 status 0 (not 137), `pgrep -f WebDriverAgentRunner` empty within ~2 s, `lsof -ti tcp:8100` empty. Without the SIGSTOP
-the happy path hides the escalation entirely.
+the happy path hides the escalation entirely. The EOF variant (A92): the same, but instead of the SIGTERM close the
+server's stdin (end the pipe the server was started on). Expect: exit status 0 within ~2 s, before any signal, and
+`lsof -ti tcp:8100` empty.
 
 ## Fix (A92, 2026-12-01): the EOF, one shutdown, the evictions
 

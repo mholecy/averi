@@ -459,6 +459,9 @@ describe('AdapterRegistry.shutdown — the process-shutdown path', () => {
     release();
     await closing;
     expect(done).toBe(true);
+    // Deliberate private reach: an ended disposal leaves the set, or every
+    // switch in a long session would keep one promise forever.
+    expect((registry as unknown as { evictions: Set<Promise<void>> }).evictions.size).toBe(0);
   });
 
   it('a get() parked on a probe when shutdown ran cannot cache a fresh adapter afterwards', async () => {

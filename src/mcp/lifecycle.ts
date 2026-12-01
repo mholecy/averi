@@ -8,11 +8,14 @@
  * what the adapters own (a WebDriverAgent) by itself. The SDK's
  * StdioServerTransport tells no one about the EOF (1.29 calls no onclose):
  * left to itself, an idle server merely runs out of work and exits with only
- * Node's 'exit' hooks run, and a BUSY one — a tool call in flight, an xcodebuild wedged —
- * keeps running into the SIGTERM; and Node runs no 'exit' hook for a signal.
- * So the EOF and every signal start ONE shutdown — dispose, close, exit 0 —
- * that must finish inside the SIGKILL window, or the orphan comes back on the
- * slow path (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md).
+ * Node's 'exit' hooks run, and a BUSY one — a tool call in flight, an
+ * xcodebuild wedged — keeps running into the SIGTERM; and Node runs no 'exit'
+ * hook for a signal. So the EOF and every signal start ONE shutdown — dispose,
+ * close, exit 0 — that must finish inside the SIGKILL window, or the orphan
+ * comes back on the slow path
+ * (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). A tool call in
+ * flight is not awaited: the client that sent it has gone, and the exit ends
+ * it wherever it stands.
  *
  * Kept separate from server.ts so the policy is testable: server.ts is the
  * `bin` and connects stdio on import.

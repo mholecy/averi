@@ -427,8 +427,9 @@ one happens by itself.
   it, so it missed the stdin close and took the host's SIGTERM, and before 0.8.1 nothing then stopped its
   WebDriverAgent; the new server (correctly) refuses to adopt a server it cannot prove serves this simulator. From
   0.8.1 the server stops its WebDriverAgent on SIGTERM/SIGINT/SIGHUP, waits for the port to go quiet and kills the
-  listener if xcodebuild's teardown did not. An older server, a SIGKILL, or a second signal during that wait still
-  leave one behind: `pkill -f WebDriverAgentRunner` before the first iOS call.
+  listener if xcodebuild's teardown did not; after 1.0.0 it does the same on the stdin close, busy or not, and a
+  signal that follows joins that one stop. An older server, a SIGKILL, or the same signal twice during that wait
+  (the force-quit) still leave one behind: `pkill -f WebDriverAgentRunner` before the first iOS call.
 - **A `${VAR}` is missing or empty** — the error names the credential (and environment) that needed it;
   add the variable to `.env.averi`. If it IS in `.env.averi` and the error says "set but empty", an empty variable
   exported in the shell or CI shadows it (exported variables win): unset it there. Never ask the user for the value
