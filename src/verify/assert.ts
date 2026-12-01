@@ -42,7 +42,7 @@ import { textHint } from './text-hint.js';
 
 /**
  * Why `name` cannot name a baseline file, or undefined when it can. The name is a relative path the screenshot assert
- * joins under the platform's baseline directory (`Verifier#screenshotVerdict`): a subdirectory stays (`flows/login`),
+ * joins under the platform's baseline directory (`Verifier.screenshotVerdict`): a subdirectory stays (`flows/login`),
  * but a name that would leave that directory (`..` as a segment, an absolute path), write a file named only `.png`
  * (empty), or carry a control character into a file name is refused when the spec is parsed — the MCP call's
  * arguments, before any device is bound. A refinement rather than a schema `regex`: the assert specs reach the tool
