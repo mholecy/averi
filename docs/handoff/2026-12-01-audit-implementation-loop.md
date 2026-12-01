@@ -158,7 +158,9 @@ A row sharing a file with a row in flight waits: A84 and A97 both touch `engine.
    the amendment in the branch and get the owner's yes before the merge.
 3. **A105** (keypad `type_pin`, ~N+1 dumps instead of 2N): crosses ADR 0030's "no action since" rule. Do not start it
    until the owner decides.
-4. **ADR 0020's "Status: proposed"** (A96): only the owner marks it accepted.
+4. **ADR 0020's "Status: proposed"** is backlog row **A59**, analysed 2026-12-01: accept with a D32 amendment (and the
+   "lab check does not judge with the code under test" corollary). Once the owner says yes, it is an S docs loop as A59
+   spells it out; do not start it before that.
 
 ## 6. At the end of the list
 
