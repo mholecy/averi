@@ -1589,10 +1589,11 @@ export class FlowEngine {
         // Skipping it would let the flow run on with the login half-typed and
         // fail a screen later, the shape flow/credentials.ts exists to prevent.
         // `isTerminal` is the ladder's own "re-running cannot fix this" set: a
-        // SetupError, and an UnreadTreeRefusal, which no step inside an
-        // `optional:` can raise today (only the ladder does, and no step runs
-        // one) — were one ever to, a declined destructive rung is not an
-        // absence either. It holds an OptionalNotSkipped too: an element that
+        // SetupError; a PersistentReadError, a tree read no wait cures — nobody
+        // saw the screen, which is no absence; and an UnreadTreeRefusal, which
+        // no step inside an `optional:` can raise today (only the ladder does,
+        // and no step runs one) — were one ever to, a declined destructive rung
+        // is not an absence either. It holds an OptionalNotSkipped too: an element that
         // was there and was refused a tap (interact's RefusedOnPresentElement
         // — off screen, under something drawn over it, or under a keyboard
         // with nothing sent) is the interstitial itself, so the step fails the

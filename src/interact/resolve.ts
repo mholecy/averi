@@ -95,7 +95,7 @@ export const DEFAULT_POLL_MS = 500;
 /**
  * The settle's cadence — the one owner of the choice (ADR 0040): the caller's `pollMs` when it pins one (tests, and
  * any caller that must stay deterministic), else the adapter's measured fact (types.ts#DeviceAdapter.settleCadenceMs:
- * 300 on iOS idb), else DEFAULT_POLL_MS. Pure; 0 is a value at either level. Asked by resolveSettled only:
+ * 300 on iOS, idb's and WDA's alike), else DEFAULT_POLL_MS. Pure; 0 is a value at either level. Asked by resolveSettled only:
  * resolvePresent makes no stability claim, so a source's fact says nothing about its cadence.
  */
 export const settleCadence = (adapter: Pick<DeviceAdapter, 'settleCadenceMs'>, opts: Pick<SettleOptions, 'pollMs'>): number =>

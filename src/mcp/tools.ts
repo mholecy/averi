@@ -195,7 +195,7 @@ function stripChildren(node: UiNode): Omit<UiNode, 'children'> {
  */
 export const serverInstructions = (version: string): string => [
   'averi drives booted iOS Simulators and Android Emulators. A device tool takes platform ("android" or "ios") and acts on that platform\'s first booted device, or the one select_device pinned.',
-  'Selectors (tap, type_text, scroll_until, ui_snapshot\'s filter, flows): space-separated conditions that must all match, over the fields id, text (label or value), role, label and value; ":" is exact and case-sensitive, "~" an unanchored JavaScript regex (no inline flags such as (?i)). ' +
+  'Selectors (tap, type_text, scroll_until, ui_snapshot\'s filter): whitespace-separated conditions that must all match, over the fields id, text (label or value), role, label and value; ":" is exact and case-sensitive, "~" an unanchored JavaScript regex (no inline flags such as (?i)). ' +
     'Double-quote a value with spaces: text:"Sign in" (text:Sign in fails at "in"). Prefer stable id:s.',
   'Coordinates and rects are in tree units: pixels on Android, points on iOS.',
   'configPath: averi.yaml is read only when a call uses a value from it; an invalid file fails the call, naming it; a missing one fails only the tools that cannot work without it (ensure_state, run_flow, verify, install_app without a path).',
@@ -302,7 +302,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     'install_app',
     {
       description:
-        'Install an app build (.apk / .app bundle) on the platform\'s device. Omit path to install the one averi.yaml names (app.android.apk / app.ios.app, resolved relative to averi.yaml).',
+        'Install an app build (.apk / .app bundle) on the platform\'s device. Omit path to install the one averi.yaml names (app.android.apk / app.ios.app).',
       inputSchema: {
         platform,
         path: z.string().optional().describe('Path to .apk (android) or .app (ios)'),
@@ -522,7 +522,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'Type text. Without selector: into whatever is focused, nothing read back. ' +
         `With selector: the field is resolved and focused like a tap (up to ${SETTLE_BUDGET} to appear; several interactive matches REFUSED with the list; off screen, covered or under a keyboard averi cannot hide → refused like tap, nothing typed), ` +
         'typed — APPENDING to pre-filled content unless clear: true deletes it first — then read back. "Filled …" only when the field shows the text (a dropped clear-fill is retried once); otherwise "Typed … — NOT verified" (or "Cleared …"/"Focused … — NOT verified") with the reason; a match that is not a textfield gets a ⚠ naming the nearest input. ' +
-        'A text the app transforms (auto-capitalisation, autocorrect, a mask) FAILS the read-back, saying whether only letter case differs — never the text. If the tree cannot be re-read after typing, the call FAILS. ' +
+        'A text the app transforms (auto-capitalisation, autocorrect, a mask; separators it only adds pass) FAILS the read-back, saying whether only letter case differs — never the text. If the tree cannot be re-read after typing, the call FAILS. ' +
         'A placeholder the tree reports as the value is not content. The keyboard is NOT dismissed afterwards (a flow\'s fill: has dismissKeyboard). ' +
         'Types printable ASCII, and under WDA (`wda`, or `auto` once up) also Latin, Greek, Cyrillic and Han letters, punctuation and symbols; anything else is refused before anything is sent (ADR 0037). ' +
         'Every case in full: references/tools.md#type_text.',

@@ -7,6 +7,10 @@ import { createAveriServer } from '../../src/mcp/tools.js';
 import { snapshotNote } from '../../src/mcp/tool-text.js';
 import { wholeThinWayPast } from '../../src/interact/target-text.js';
 import { boundText } from '../../src/interact/scroll-text.js';
+import { appHolderText } from '../../src/interact/app-holder-text.js';
+import { IdbNoFrontmostError } from '../../src/adapters/ios-tree-source.js';
+import { parseConfig } from '../../src/flow/config.js';
+import type { LaunchIntent } from '../../src/adapters/types.js';
 import { node } from '../helpers/fake.js';
 
 /**
@@ -675,6 +679,10 @@ describe('the server instructions and the pointers into the full reference', () 
     expect(instructions).toContain('Under a screen presented over the target (an alert, a sheet, a modal, an Android dialog) no scroll helps: close it first.');
     expect(instructions).toContain('An empty or bare tree is not absence: compare with screenshot.');
     expect(instructions).toContain("the averi skill's references/tools.md");
+    // A95: a selector's conditions split at any whitespace (ui-tree/selectors.ts#parseSelector); a flow names
+    // elements by spec (ui-tree/element-spec.ts#ElementSpec), never by a selector string.
+    expect(instructions).toContain('ui_snapshot\'s filter): whitespace-separated conditions');
+    expect(instructions).not.toContain('flows): ');
   });
 
   it('every references/tools.md#<tool> pointer names a section of the file', () => {
@@ -699,6 +707,8 @@ describe('every description keeps the rules an agent must not break', () => {
     ['type_text', 'APPENDING to pre-filled content unless clear: true deletes it first'],
     ['type_text', '"Typed … — NOT verified"'],
     ['type_text', 'FAILS the read-back, saying whether only letter case differs — never the text'],
+    // A95 (ADR 0034): a field that only adds separators passes, "reformatted" — not every mask fails.
+    ['type_text', 'a mask; separators it only adds pass'],
     ['type_text', 'The keyboard is NOT dismissed afterwards'],
     // D43 (ADR 0037's D43 amendment): what each path types, not "on both platforms" (the code points: tools.md).
     ['type_text', 'Types printable ASCII, and under WDA (`wda`, or `auto` once up) also Latin, Greek, Cyrillic and Han letters, punctuation and symbols'],
@@ -741,5 +751,108 @@ describe('type_text says what each path types', () => {
   it('not "only printable ASCII … on both platforms"', () => {
     expect(description('type_text')).not.toMatch(/on both platforms/);
     expect(description('type_text')).not.toContain('Today averi types only printable ASCII');
+  });
+});
+
+/**
+ * A95: what the shipped skill (SKILL.md and skill/references/*) says averi does, held to the code that does it — each
+ * sentence the 2026-12-01 audit found stale is pinned to its owner here, so the next change of behaviour fails a test
+ * instead of leaving the reference behind.
+ */
+describe('the shipped skill says what averi does now', () => {
+  const read = (path: string): string => readFileSync(new URL(`../../skill/${path}`, import.meta.url), 'utf8');
+  const SKILL = read('SKILL.md');
+  const TROUBLESHOOTING = read('references/troubleshooting.md');
+  const AVERI_YAML = read('references/averi-yaml.md');
+  const CONVENTION =
+    '`treeSource: wda` here means the tree is WebDriverAgent\'s — `app.ios.treeSource: wda`, or the default `auto` once WebDriverAgent came up — and `treeSource: idb` means idb\'s: pinned, or `auto` read through idb';
+
+  it('tools.md and troubleshooting.md say once what `treeSource: wda` and `treeSource: idb` stand for (auto included)', () => {
+    expect(TOOLS_MD).toContain(CONVENTION);
+    expect(TROUBLESHOOTING).toContain(CONVENTION);
+  });
+
+  it('averi-yaml.md: the keyboard dismissals and the wider typing apply under auto once WebDriverAgent is up, not only under a written wda', () => {
+    expect(AVERI_YAML).not.toContain('acts only with treeSource: wda');
+    expect(AVERI_YAML).not.toContain('under `app.ios.treeSource: wda` also');
+    expect(AVERI_YAML).toContain('under WebDriverAgent (`wda`, or `auto` once it came up) also Latin');
+  });
+
+  it('a failing trace\'s ✗ line is quoted as flow/engine.ts#formatTrace renders it', async () => {
+    const { formatTrace } = await vi.importActual<typeof import('../../src/flow/engine.js')>('../../src/flow/engine.js');
+    const line = formatTrace([{ action: '✗ <step>', detail: 'failed — <reason>' }]);
+    expect(SKILL).toContain(`\`${line}\``);
+    expect(TROUBLESHOOTING).toContain(`\`${line}\``);
+  });
+
+  it('tools.md: the `fully` argument says what the schema says (a default stop is the centre, not an overlap)', () => {
+    expect(TOOLS_MD).toContain(`- \`fully\`: ${property('scroll_until', 'fully').description}\n`);
+    expect(TOOLS_MD).not.toMatch(/means INTERSECTS|just overlapping/);
+    expect(AVERI_YAML).not.toContain('only overlaps the viewport');
+  });
+
+  it('tools.md: the Android chooser reply quotes its sheet as interact/app-holder-text.ts words it (D55c)', () => {
+    const sheet = {
+      title: 'Open with',
+      apps: [
+        { label: 'AveriLab', centre: { x: 540, y: 1727 } },
+        { label: 'AveriLab', detail: 'AveriLab twin', centre: { x: 540, y: 1881 } },
+      ],
+      once: { label: 'Just once', centre: { x: 723, y: 2058 }, disabled: true },
+      always: { label: 'Always', centre: { x: 936, y: 2058 }, disabled: true },
+    };
+    const reply = appHolderText({ link: '<url>' }, { holder: 'chooser', chooser: { component: 'android/com.android.internal.app.ResolverActivity', sheet } });
+    expect(full('open_deep_link')).toContain(`\`${reply}\``);
+    expect(full('open_deep_link')).not.toContain('names the chooser only by its component');
+  });
+
+  it('type_text: a field that only adds separators passes "reformatted" (ADR 0034), in the description and the reference', async () => {
+    const { reformattedText } = await vi.importActual<typeof import('../../src/interact/fill-text.js')>('../../src/interact/fill-text.js');
+    expect(full('type_text')).toContain(`passes: "Filled … (12 characters, ${reformattedText({ added: 2, respaced: 0 })})"`);
+  });
+
+  it('swipe: durationMs is described, and a negative one refused', () => {
+    expect(full('swipe')).toContain('`durationMs`: How long the stroke takes');
+    expect(full('swipe')).toContain('durationMs must be 0 or more');
+  });
+
+  it('averi-yaml.md: launch.intent lists every key flow/config.ts takes, and the file takes each', () => {
+    const KEYS = { action: true, data: true, mimeType: true, categories: true, extras: true } satisfies Record<keyof LaunchIntent, true>;
+    const row = AVERI_YAML.split('\n').find((l) => l.startsWith('| `launch` |')) ?? '';
+    expect(row).toContain(`intent: { ${Object.keys(KEYS).join(', ')} }`);
+    const intent = { action: 'a', data: 'd', mimeType: 'm', categories: ['c'], extras: { k: 'v' } } satisfies Required<LaunchIntent>;
+    const cfg = parseConfig(`app: { android: { package: p } }\nflows: { f: { steps: [ { launch: { intent: ${JSON.stringify(intent)} } } ] } }\n`);
+    expect(cfg.flows.f.steps[0]).toEqual({ launch: { intent } });
+  });
+
+  it('averi-yaml.md: a malformed timeout fails at load (durationSchema), so no `optional:` skips one at run time', () => {
+    expect(() => parseConfig('flows: { f: { steps: [ { optional: [ { wait: { state: s, timeout: 5 sec } } ] } ] } }\nstates: { s: { detect: { element: { id: x } } } }\n')).toThrow(
+      'flows.f.steps.0.optional.0.wait.timeout: Invalid duration "5 sec"',
+    );
+    expect(AVERI_YAML).not.toContain('`Invalid duration "…"`');
+    expect(AVERI_YAML).toContain('A malformed `timeout:` anywhere fails when the file loads');
+  });
+
+  it('SKILL.md and averi-yaml.md: a tree read no wait cures (adapters/types.ts#PersistentReadError) stops the flow and the ladder, inside optional: too', () => {
+    const headline = new IdbNoFrontmostError('<udid>').message.split(' — ')[0];
+    expect(AVERI_YAML).toContain(`\`${headline}\``);
+    expect(SKILL).toContain(`\`${headline}\``);
+  });
+
+  it('averi-yaml.md: the ladder\'s second detect is said of all five refusals listed', () => {
+    expect(AVERI_YAML).toContain('For each of these five');
+    expect(AVERI_YAML).not.toContain('For each of these three');
+  });
+
+  it('the keyboard dismissal: every configured entry in order, then (the guard only) averi\'s own drag; a fill\'s left-up keyboard fails it', () => {
+    expect(TROUBLESHOOTING).not.toContain('tapping the first usable `app.ios.keyboardDismiss` entry');
+    expect(TROUBLESHOOTING).not.toContain('the dismissal was tapped ONCE');
+    expect(AVERI_YAML).not.toContain('and otherwise does nothing');
+    expect(AVERI_YAML).toContain('to hide the soft keyboard after the fill, but it is still up');
+  });
+
+  it('troubleshooting.md: WebDriverAgent\'s warm reads are no slower than idb\'s, and a value idb cannot type goes through it (ADR 0046, ADR 0037)', () => {
+    expect(TROUBLESHOOTING).not.toContain('~2× slower');
+    expect(TROUBLESHOOTING).not.toContain('taps, typing and install stay on idb/simctl');
   });
 });

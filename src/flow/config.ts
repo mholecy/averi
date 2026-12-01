@@ -113,10 +113,11 @@ export interface ScrollUntilSpec {
   direction?: 'up' | 'down' | 'left' | 'right';
   maxSwipes?: number;
   /**
-   * Require the element ENTIRELY inside the viewport, not merely overlapping
-   * it. Default false: one pixel of overlap satisfies it. Set this whenever
-   * the next step measures the element (a rect assert, a screenshot): a
-   * clipped rect measures the clipped box.
+   * Require the element ENTIRELY inside the viewport and uncovered. Default
+   * false: its centre on screen, below the status bar and clear of anything
+   * drawn over it suffices (ui-tree/standing.ts owns both bars). Set this
+   * whenever the next step measures the element (a rect assert, a
+   * screenshot): a clipped rect measures the clipped box.
    */
   fully?: boolean;
   timeout?: string | number;
