@@ -3,9 +3,9 @@
 Status: accepted, 2026-12-01 (owner; backlog row A59).
 Proposed 2026-10-15 (phase 0 of docs/plans/2026-10-15-ground-truth-lab-app.md: "Q3 in code, principle in an ADR";
 written on review round 1 of the lab branch).
-Amended 2026-11-09 (A14: four reads of a reply stay in live-forms.ts — see the first amendment below) and 2026-12-01 (D32:
-a known row is pinned by its reply too, and a lab check does not judge with the code under test — see the second
-amendment below).
+Amended 2026-11-09 (A14: four reads of a reply stay in live-forms.ts — see the first amendment below) and
+2026-12-01 (D32 and TL5: a known row is pinned by its reply too, and a lab check does not judge with the code under
+test — see the second amendment below).
 
 ## Context
 
@@ -122,8 +122,9 @@ for accepted rows. A known mismatch (§4) carries its full reply in tests/differ
 accepted row shows in review as a line of that JSON's diff. Replays are deterministic (a virtual clock, a fake device),
 so the pin is exact. A check carrying a harness fault (an error of the harness, an UNMODELLED command) fails, green or
 red: it is evidence about nothing. The CLI exits 1 on a new, drifted or re-pin row, a fault or a broken target
-(`exitCode`, scripts/differential/ratchet.ts); a fixed row and a stale pin do not fail it, but a fixed row fails
-tests/differential/golden.test.ts and Gate A's "Strike 0" (docs/release.md). `--against` prints what changed since an
+(`exitCode`, scripts/differential/ratchet.ts); a fixed row and a stale pin do not fail it, but both fail
+tests/differential/golden.test.ts and Gate A (docs/release.md: the report then has a `## Ratchet:` section, and a fixed
+row is also a "Strike" in the `--against` report). `--against` prints what changed since an
 earlier `--json` run, in scripts/differential/golden-diff.ts.
 
 **A lab check does not judge with the code under test.** A corollary of §1: the truth outranks a hand-written
