@@ -38,6 +38,8 @@ interface ShellCallOptions {
 const NULL_ROOT_RE = /null root node/i;
 const NULL_ROOT_RETRY_MS = 1_000;
 const DUMP_TIMEOUT_MS = 15_000;
+/** The close tag of a uiautomator dump's root: where AndroidAdapter's dumpedTree stops reading. */
+const HIERARCHY_CLOSE = '</hierarchy>';
 /**
  * The capture (`capture`, D19): the raw frame, gzipped on the device. One exec-out word: the device's sh runs the pipe.
  * screencap's stdout is gzip's input, so a word it prints would land INSIDE the stream; its stderr ("Capturing
@@ -478,16 +480,20 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   /**
-   * The tree in a `uiautomator dump /dev/tty`'s output: the XML up to its last `>`, parsed (uiautomator appends a status
-   * line after it); undefined when the output holds no `<hierarchy` — no dump, only uiautomator's own words: its
-   * status (`null root node`, `Killed`, nothing) or a Java stack trace, whose `<init>` frames hold a `>` too, which
+   * The tree in a `uiautomator dump /dev/tty`'s output: the XML up to the root's close tag (`HIERARCHY_CLOSE`), parsed.
+   * uiautomator appends a status line after it, and no later text is read, whatever tags it holds — the first close
+   * tag is the root's, as the dump escapes every `<` in an attribute. An output with no close tag (a dump cut short) is
+   * read up to its last `>`. undefined when the output holds no `<hierarchy` — no dump, only uiautomator's own words:
+   * its status (`null root node`, `Killed`, nothing) or a Java stack trace, whose `<init>` frames hold a `>` too, which
    * uiTree diagnoses (`diagnoseDumpFailure`). Every dump the parser reads has it:
    * android-tree-dialect.ts#parseUiautomatorXml takes its nodes from `hierarchy`, whatever windows they hold. Throws
    * what the parser throws.
    */
   private dumpedTree(raw: string): UiNode | undefined {
     if (!raw.includes('<hierarchy')) return undefined;
-    return parseUiautomatorXml(raw.slice(0, raw.lastIndexOf('>') + 1), this.drawnOverStrip);
+    const close = raw.indexOf(HIERARCHY_CLOSE);
+    const end = close === -1 ? raw.lastIndexOf('>') + 1 : close + HIERARCHY_CLOSE.length;
+    return parseUiautomatorXml(raw.slice(0, end), this.drawnOverStrip);
   }
 
   /**

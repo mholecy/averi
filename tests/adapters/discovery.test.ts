@@ -74,6 +74,14 @@ emulator-5556          offline transport_id:2
     ]);
   });
 
+  // A114: the getprop had no bound of its own, so a stuck transport held the whole listing for exec's 30 s.
+  it('bounds each getprop at 5 s of its own, well under exec\'s default; `adb devices -l` keeps exec\'s', async () => {
+    const { fn, calls, options } = fakeExec({ 'adb devices -l': DEVICES_OUTPUT });
+    await listAndroidDevices(fn);
+    expect(calls).toEqual(['adb devices -l', 'adb -s emulator-5554 shell getprop ro.build.version.release']);
+    expect(options).toEqual([undefined, { timeoutMs: 5_000 }]);
+  });
+
   it('asks every device for its version at once: the second getprop starts while the first is still unanswered', async () => {
     const asked: string[] = [];
     const answers: ((out: string) => void)[] = [];
