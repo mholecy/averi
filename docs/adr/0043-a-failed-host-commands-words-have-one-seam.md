@@ -223,8 +223,8 @@ partly masked reading is said by its length, `(value <6 characters>)`, beside a 
 unlabelled Android EditText's label and value alike — since Android's show-the-last-character mask keeps a typed
 character. A bullet in any other node (a card row's `Visa •••• 4321`) or in an input its source says plain is quoted.
 The residual: a revealed (non-secure) password field's plain value is quoted. A folded hint (`foldedTextHint`) quotes
-in either scope: its node differs from the expected text only in recognizer readings, which the hint names.
-That covers averi's own derivation; a label the app built around the text (another case, the first keys, digits regrouped)
+in either scope: its node differs from the expected text only in recognizer readings, which the hint names. That
+covers averi's own derivation; a label the app built around the text (another case, the first keys, digits regrouped)
 is not recognisable, so once the focus tap has landed a re-read's refusal lists every label by its length and rect,
 `label=<18 characters> at 0,60 100x10` (`ResolveOptions.naming` `every-label`, passed by `fill-refetch.ts`). The cost: an
 agent loses the label words of a refusal mid-fill, and keeps the ids and rects to tell the candidates apart.
