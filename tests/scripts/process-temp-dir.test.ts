@@ -42,9 +42,10 @@ describe('processTempDir — made on first use, removed on exit', () => {
     expect(ours()).toEqual([]);
   });
 
-  it('a process that never asked made nothing (a rejudge, an import alone)', () => {
-    const child = run(`void dir;`);
+  it('nothing is made until the first call: a process that never asks makes nothing (a rejudge, an import alone)', () => {
+    const child = run(`console.log(JSON.stringify((await import('node:fs')).readdirSync(${JSON.stringify(tmp)}).filter((e) => e.startsWith('averi-x'))));`);
     expect(child.status, child.stderr).toBe(0);
+    expect(JSON.parse(child.stdout)).toEqual([]);
     expect(ours()).toEqual([]);
   });
 });
