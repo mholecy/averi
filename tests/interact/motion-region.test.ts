@@ -223,7 +223,14 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     // A title collapsing in place (its origin kept, its height shrinking as the list scrolls) held still all the same.
     const collapsing = (t: UiNode, height: number): UiNode => ({ ...t, children: t.children.map((c) => (c.label === 'Header' ? { ...c, rect: { ...c.rect, height } } : c)) });
     const shrunk = seen([shifted(at, 400, rows), collapsing(at, 12)], PHONE);
-    expect(heldBackAfter(shrunk, rAt(30), 'stop')).toMatchObject({ by: 'still', edge: 'top', still: { label: 'Header', rect: { x: 173 } } });
+    expect(heldBackAfter(shrunk, rAt(30), 'stop')).toMatchObject({ by: 'still', edge: 'top', still: { label: 'Header', rect: { x: 173, y: 90, width: 56, height: 12 } } });
+  });
+
+  it('chrome collapsing in place is cut at where it lies NOW: a header 210 tall (90–300) at the read before, collapsed to its title (90–110) as the rows came down 150 — the region reaches up to 150, where T was seen, not only to 300, where the header no longer is', async () => {
+    const at = parseIdbDescribeAll(await load('tabbar-floating.idb.json'));
+    const header = (t: UiNode, height: number): UiNode => ({ ...t, children: t.children.map((c) => (c.label === 'Header' ? { ...c, rect: { ...c.rect, height } } : c)) });
+    const collapsed = seen([header(shifted(at, 150), 210), header(at, 20)], PHONE);
+    expect(regionAfter(collapsed)).toMatchObject({ rect: { x: 24, y: 150, width: 354, height: 605 }, way: 'bottom', still: expect.arrayContaining([expect.objectContaining({ label: 'Header', rect: { x: 173, y: 90, width: 56, height: 20 } })]) });
   });
 
   it('the still-facing hold faces the ROWS, not the target: a badge 40 pt wide at x 330 — beside the header\'s centred title (173–229) — carried past the region\'s top is held toward the title all the same; with nothing still facing the rows there, not held', async () => {
@@ -302,6 +309,12 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     expect(heldBackAfter(seen([shifted(at, 400), at], belowBand), rAt(114), 'stop')).toBeUndefined();
     // On the whole screen, the clock held still in it: it faces the rows.
     expect(heldBackAfter(seen([shifted(at, 400), at], PHONE), rAt(114), 'stop')).toMatchObject({ by: 'still', still: { label: '9:41' } });
+    // Judged on the box as the later read lists it: a bar across the box's top (40–70) that shrank in place into the
+    // band (40–55) no longer lies on the screen the app shows — no chrome there either.
+    const bar = (t: UiNode, height: number): UiNode => ({ ...t, children: [...t.children, node({ role: 'other', label: 'Bar', rect: { x: 180, y: 40, width: 42, height } })] });
+    expect(heldBackAfter(seen([bar(shifted(at, 400), 30), bar(at, 15)], belowBand), rAt(114), 'stop')).toBeUndefined();
+    // Still across the box's top at the later read (40–64): it faces the rows.
+    expect(heldBackAfter(seen([bar(shifted(at, 400), 30), bar(at, 24)], belowBand), rAt(114), 'stop')).toMatchObject({ by: 'still', still: { label: 'Bar', rect: { y: 40, height: 24 } } });
   });
 
   it('no sample from a target that changed size between the reads, or moved a point at most: the screen box', async () => {

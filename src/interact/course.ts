@@ -308,7 +308,7 @@ function showsOnlyPast(rect: Rect, far: Edge, cover: Rect, frame: Rect): boolean
   return across && (far === 'top' || far === 'left' ? lo < from && hi > from && hi <= to : hi > to && lo < to && lo >= from);
 }
 
-/** What the target still needs of a stroke (`stillNeeds`): the distance to its window's middle, and how far the window lets it travel while whole in it — the carry model's to apply (stroke-plan.ts#carried). */
+/** What the target still needs of a stroke (`stillNeeds`): the distance from its centre to its window's middle, and how far the window lets it travel while whole in it — the carry model's to apply (stroke-plan.ts#carried). */
 export interface StillNeeds {
   readonly needs: number;
   readonly slack: number;
@@ -323,8 +323,11 @@ export interface StillNeeds {
 /**
  * What the target STILL NEEDS of a stroke toward `toward` (lab note LV5; the carry model that turns it into a stroke is
  * interact/stroke-plan.ts#carried's): once it lies in the tree short of its window — past the window's near edge, the
- * side content comes in through — `needs`, the distance that brings it to the window's middle, and `slack`, how far
- * the window lets it travel while whole in it (the window's side less its own). The window is what the target's
+ * side content comes in through — `needs`, the distance that brings its centre to the window's middle, and `slack`, how
+ * far the window lets it travel while whole in it (the window's side less its own). A target longer than its window
+ * too: its centre to the middle, not its far end to the window's far edge, which for one more than twice the window's
+ * length leaves the centre outside it; none when its centre already lies at or past the middle (a stroke would carry
+ * it further off). The window is what the target's
  * scroll views draw met with every frame judged (`FarFacts.drawn`, when `listedWhereItLies`): known on WDA's trees
  * only, where an off-screen row is listed where it lies — not on Android's (its strokes drag at `dragSpeed`, no fling, and its rects are cut to the
  * scroll container, so a row's motion as it comes in reads short) nor on idb's flat list. Undefined otherwise.
@@ -336,11 +339,13 @@ function stillNeeds(found: FarFacts & { frames: readonly Rect[] }, toward: Direc
   if (window === undefined) return undefined;
   const { rect } = found;
   const vertical = axisOf(toward) === 'vertical';
-  // Along the scroll: how far past the window's near edge the target's far end lies, and the room the window leaves it.
+  // Along the scroll: whether the target's far end lies past the window's near edge, how far its centre lies from the
+  // window's, and the room the window leaves it.
   const [lo, len, wLo, wLen] = vertical ? [rect.y, rect.height, window.y, window.height] : [rect.x, rect.width, window.x, window.width];
-  const need = toward === 'down' || toward === 'right' ? lo + len - (wLo + wLen) : wLo - lo;
-  const slack = Math.max(0, wLen - len);
-  return need <= 0 ? undefined : { needs: need + slack / 2, slack };
+  const forward = toward === 'down' || toward === 'right';
+  const past = forward ? lo + len > wLo + wLen : lo < wLo;
+  const needs = (forward ? 1 : -1) * (lo + len / 2 - (wLo + wLen / 2));
+  return !past || needs <= 0 ? undefined : { needs, slack: Math.max(0, wLen - len) };
 }
 
 /**

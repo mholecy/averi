@@ -226,4 +226,24 @@ describe('what the target still needs (LV5), on a tree that lists it where it li
     const back = turnBack(up, 'up');
     expect(nextStroke(back)).toMatchObject({ toward: 'down', still: nextStroke(course).still });
   });
+
+  it('a target LONGER than its window is brought to the window\'s middle too, not its far end to the window\'s edge: F 400 tall in `lower` (180) — at the edge its centre would lie 20 pt above the window, the next stroke back', () => {
+    const tall = (n: UiNode): UiNode => ({ ...n, ...(n.identifier === 'lab.scroll-bounded.F' && { rect: { ...n.rect, height: 400 } }), children: n.children.map(tall) });
+    const tree = tall(capture);
+    const judged = judgeRead({ tree, found: [...everyNode(tree)].filter((n: UiNode) => n.identifier === 'lab.scroll-bounded.F'), ofKeyboard: () => false, remedy: { dismissal: 'none' } }, SCREEN, false);
+    if ('ask' in judged) throw new Error('asked the witness');
+    const rect = judged.best?.node.rect;
+    if (rect === undefined) throw new Error('F not judged');
+    expect(rect).toMatchObject({ y: 1380, height: 400 });
+    const course = seeTarget(startCourse('down'), { since: 'start', judged: judged.best, frames: judged.frames, uncutFrames: judged.uncutFrames }).course;
+    // Its centre (1580) to the window's (380 + 90): no slack — the window holds none of it whole.
+    expect(nextStroke(course).still).toEqual({ needs: 1580 - 470, slack: 0 });
+    // Its far end past the window's bottom, its centre already above the window's middle (F 200–600): a stroke down
+    // only carries the centre further from it — nothing needed of it.
+    const across = (n: UiNode): UiNode => ({ ...n, ...(n.identifier === 'lab.scroll-bounded.F' && { rect: { ...n.rect, y: 200, height: 400 } }), children: n.children.map(across) });
+    const high = across(capture);
+    const crossing = judgeRead({ tree: high, found: [...everyNode(high)].filter((n: UiNode) => n.identifier === 'lab.scroll-bounded.F'), ofKeyboard: () => false, remedy: { dismissal: 'none' } }, SCREEN, false);
+    if ('ask' in crossing) throw new Error('asked the witness');
+    expect(nextStroke(seeTarget(startCourse('down'), { since: 'start', judged: crossing.best, frames: crossing.frames, uncutFrames: crossing.uncutFrames }).course).still).toBeUndefined();
+  });
 });

@@ -32,7 +32,7 @@ export interface MotionShown {
    * it (`goesOver`, `carriedUnder`). Kept, not the latest: a bounce, a rebound or a jitter flips the latest, never this.
    */
   readonly way: Edge;
-  /** What held still on the screen while the target moved, at the last sample that formed — of which `chromeOf` takes the chrome (`stillCut`'s; `carriedUnder` asks it whole). */
+  /** What held still on the screen while the target moved, at the last sample that formed, as its later read listed it — of which `chromeOf` takes the chrome (`stillCut`'s; `carriedUnder` asks it whole). */
   readonly still: readonly QuotedNode[];
 }
 
@@ -228,13 +228,14 @@ function motionShown(shown: MotionShown | undefined, before: Listing | undefined
   const same = shown !== undefined && shown.axis === axis ? shown : undefined;
   const kept = same === undefined ? [] : [same.rect];
   // What held still on the screen while the target moved, in both reads at one place — its size may change (a large
-  // title collapsing in place is chrome all the same) — and drawn on the gesture box: a node of no area, or off the
-  // box, held nothing still. Of these, the chrome cuts the region (`stillCut`), and a stop past one is held back
-  // (`carriedUnder`).
+  // title collapsing in place is chrome all the same) — each as this read lists it, and drawn on this read's gesture
+  // box: a node of no area, or off the box, held nothing still. So chrome that collapsed in place cuts where it now
+  // ends, and one that shrank off the box cuts nothing. Of these, the chrome cuts the region (`stillCut`), and a stop
+  // past one is held back (`carriedUnder`).
   const still: QuotedNode[] = [];
   for (const [key, a] of before.nodes) {
-    const b = now.nodes.get(key)?.rect;
-    if (b !== undefined && near(a.rect.x, b.x) && near(a.rect.y, b.y) && rectIntersection(a.rect, now.gesture) !== undefined) still.push(a);
+    const b = now.nodes.get(key);
+    if (b !== undefined && near(a.rect.x, b.rect.x) && near(a.rect.y, b.rect.y) && rectIntersection(b.rect, now.gesture) !== undefined) still.push(b);
   }
   const way: Edge = same?.way ?? (axis === 'vertical' ? (dy < 0 ? 'top' : 'bottom') : dx < 0 ? 'left' : 'right');
   // Only what this sample adds is cut: what an earlier one showed stays (a still node that appears over it later — a
