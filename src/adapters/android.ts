@@ -38,8 +38,10 @@ interface ShellCallOptions {
 const NULL_ROOT_RE = /null root node/i;
 const NULL_ROOT_RETRY_MS = 1_000;
 const DUMP_TIMEOUT_MS = 15_000;
-/** The close tag of a uiautomator dump's root: where AndroidAdapter's dumpedTree stops reading. */
+/** The close tag of a uiautomator dump's root: where android.ts#dumpedTree stops reading. */
 const HIERARCHY_CLOSE = '</hierarchy>';
+/** adb's own restart: the recovery diagnoseDumpFailure names when adb hangs, dies or cannot reach the device. */
+const RESTART_ADB = '`adb kill-server && adb start-server`';
 /**
  * The capture (`capture`, D19): the raw frame, gzipped on the device. One exec-out word: the device's sh runs the pipe.
  * screencap's stdout is gzip's input, so a word it prints would land INSIDE the stream; its stderr ("Capturing
@@ -611,28 +613,27 @@ export class AndroidAdapter implements DeviceAdapter {
       : kind === 'exec-error'
         ? `adb could not run uiautomator dump: ${status}`
         : `uiautomator dump returned no XML: ${status}`;
+    const notOurs = `Not an averi or uiautomator fault. (${dump})`;
     let state: string;
     try {
       state = (await this.adb(['get-state'], { timeoutMs: GET_STATE_TIMEOUT_MS })).stdout.toString('utf8').trim();
     } catch (e) {
-      // A get-state that never answered has no state to quote: its stderr is
-      // node's "Command failed: <cmd>" (exec.ts substitutes it for an empty
-      // one), and quoting it would read `adb get-state says "Command
-      // failed: …"`. What hangs is adb — its server or this device's
-      // transport — so say that, and how to tell which.
-      if (e instanceof ExecError && e.timedOut) {
-        return `device ${this.serial} is not answering: adb get-state timed out after ${formatSeconds(GET_STATE_TIMEOUT_MS)} — ` +
-          `the adb server or this device's transport is hung, not the app. Run \`adb devices\`: if it hangs too, ` +
-          `\`adb kill-server && adb start-server\`; if only this device is stuck, restart the emulator (or reconnect ` +
-          `the USB cable). Not an averi or uiautomator fault. (${dump})`;
-      }
-      // A signal that ended it otherwise (from outside, or adb's own crash:
-      // exec.ts#ExecError's `signal`) is no answer either, and leaves no exit
-      // code; a silent one's stderr is node's line too. The signal is what to say.
-      if (e instanceof ExecError && e.signal !== null) {
-        return `device ${this.serial} did not answer: adb get-state was killed by ${e.signal} before it answered ` +
-          `(from outside, or adb's own crash) — adb failed, not the app. Re-check \`adb devices\` and retry once; if adb ` +
-          `keeps dying, \`adb kill-server && adb start-server\`. Not an averi or uiautomator fault. (${dump})`;
+      // A get-state that did not answer (exec.ts#ExecError.didNotAnswer) has
+      // no state to quote: its stderr is node's "Command failed: <cmd>"
+      // (exec.ts substitutes it for an empty one), and quoting it would read
+      // `adb get-state says "Command failed: …"`. What failed is adb, so say
+      // that and how to recover: hung (its server or this device's transport)
+      // when its own timeout killed it, else died, from outside or by its own
+      // crash, which the signal names. The timeout first: its kill is a
+      // signal too.
+      if (e instanceof ExecError && e.didNotAnswer) {
+        return e.timedOut
+          ? `device ${this.serial} is not answering: adb get-state timed out after ${formatSeconds(GET_STATE_TIMEOUT_MS)} — ` +
+              `the adb server or this device's transport is hung, not the app. Run \`adb devices\`: if it hangs too, ` +
+              `${RESTART_ADB}; if only this device is stuck, restart the emulator (or reconnect the USB cable). ${notOurs}`
+          : `device ${this.serial} did not answer: adb get-state was killed by ${e.signal} before it answered ` +
+              `(from outside, or adb's own crash) — adb failed, not the app. Re-check \`adb devices\` and retry once; if adb ` +
+              `keeps dying, ${RESTART_ADB}. ${notOurs}`;
       }
       // `adb get-state` on an offline/missing device exits 1 with
       // "error: device offline" / "error: device '<id>' not found" on stderr.
@@ -642,8 +643,8 @@ export class AndroidAdapter implements DeviceAdapter {
     }
     if (state !== 'device') {
       return `device ${this.serial} is not reachable: adb get-state says "${state || 'unknown'}" — ` +
-        `recover the device (wait for \`adb devices\` to read \`device\`; \`adb kill-server && adb start-server\` ` +
-        `if it does not) before reading its tree. Not an averi or uiautomator fault. (${dump})`;
+        `recover the device (wait for \`adb devices\` to read \`device\`; ${RESTART_ADB} ` +
+        `if it does not) before reading its tree. ${notOurs}`;
     }
     if (kind === 'exec-error') {
       return `${dump} — yet adb get-state says "device"; adb itself failed, not the app. Re-check \`adb devices\` and retry once.`;

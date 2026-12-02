@@ -130,6 +130,26 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
     expect(err.cause).toBe(cause);
   });
 
+  it('did not answer when its own timeout or any other signal ended it; an exit, or neither (a spawn failure), is no such case', () => {
+    const failed = (more: { timedOut?: boolean; signal?: NodeJS.Signals }) => new ExecError({ command: 'c', exitCode: null, stderr: 's', ...more });
+    expect(failed({ timedOut: true, signal: 'SIGKILL' }).didNotAnswer).toBe(true);
+    expect(failed({ timedOut: true }).didNotAnswer).toBe(true);
+    expect(failed({ signal: 'SIGKILL' }).didNotAnswer).toBe(true);
+    expect(failed({ signal: 'SIGABRT' }).didNotAnswer).toBe(true);
+    expect(failed({}).didNotAnswer).toBe(false);
+    expect(new ExecError({ command: 'c', exitCode: 1, stderr: 's' }).didNotAnswer).toBe(false);
+  });
+
+  it('withNote: a new ExecError, every field kept, the note on its message and stack, the original its cause', () => {
+    const original = new ExecError({ command: 'adb shell monkey', exitCode: null, stderr: 'said', timedOut: true, stdout: Buffer.from('out'), signal: 'SIGKILL' });
+    const noted = original.withNote('monkey printed: x');
+    expect(noted).not.toBe(original);
+    expect(noted).toMatchObject({ command: 'adb shell monkey', exitCode: null, stderr: 'said', timedOut: true, signal: 'SIGKILL', cause: original });
+    expect(noted.stdout).toBe(original.stdout);
+    expect(noted.message).toBe(`${original.message}\nmonkey printed: x`);
+    expect(noted.stack).toContain('monkey printed: x');
+  });
+
   describe('the home it passes', () => {
     afterEach(() => vi.unstubAllEnvs());
 

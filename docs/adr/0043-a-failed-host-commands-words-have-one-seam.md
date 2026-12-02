@@ -4,6 +4,9 @@ Status: accepted 2026-11-06 (performance backlog rows D70 and D65, docs/plans/20
 kinds of reply below change on purpose, listed below with their bytes and pinned. Every other failure is byte-identical. No
 tool description changes. Amended 2026-12-01 (A94): the host's own temporary folder. Amended 2026-12-02 (A103): an
 assert's content line says a labelled node's value, and a secure input's partly masked text by its length.
+Amended 2026-12-02 (A111, folded into the A94 amendment): the own home ends at a sentence's dot, as an own temporary
+folder does. Amended 2026-12-02 (A109): a crash's signal is no answer either, a signal-killed `adb get-state` names
+its signal, and ExecError is built from one object.
 
 ## Context
 
@@ -281,17 +284,19 @@ one folder, so `/data/scratch/a` stays. A dot that a word follows is the name's,
 
 A signal without `timedOut` comes from outside (a `kill -9`, the OS) or from the command's own crash (a SIGABRT, a
 SIGSEGV), and its name does not tell which: the OS's out-of-memory kill is a SIGKILL, and anyone can send a SIGABRT.
-The readers that take a signal for "did not answer" take a crash's too, by choice: `verify/ocr.ts#probeDidNotAnswer`,
-`ios-liveness.ts#pgrepVerdict` and `android.ts`'s status band ask again. Forgotten, a crash that repeats costs one more
-probe per engine or call; kept, one kill from outside would stand as the host's answer for the process's life (a killed
+The readers that take a signal for "did not answer" take a crash's too, by choice, through one test,
+`exec.ts#ExecError.didNotAnswer`: `verify/ocr.ts#probeDidNotAnswer` and `ios-liveness.ts#pgrepVerdict` ask again, and
+`android.ts#diagnoseDumpFailure` tells the user to retry. Forgotten, a crash that repeats costs one more probe per
+engine or call; kept, one kill from outside would stand as the host's answer for the process's life (a killed
 `swiftc --version` cached as OcrUnavailableError). The words, `killed by <SIGNAL>`, claim neither.
 
-`android.ts`'s dump diagnosis quoted an `adb get-state` a signal ended as what adb says: node's own `Command failed:
+`android.ts#diagnoseDumpFailure` quoted an `adb get-state` a signal ended as what adb says: node's own `Command failed:
 <argv>` line (exec's stderr for a silent child), or `exit null` for a blank stderr. Like a timed-out one it did not
 answer, and it reads `device S did not answer: adb get-state was killed by SIGKILL before it answered (from outside, or
 adb's own crash) — adb failed, not the app. …`, the dump kept as evidence. Its own timeout, which sets the signal too,
 keeps the timeout's sentence.
 
 `ExecError` took its fields by position, an options bag beside them for `note`, `cause` and `signal`. It takes one
-object now, `exec.ts#ExecFailure`: CommandFailure's fields (`timedOut` false when left out) with `stdout` and `cause`.
-Every other reply is byte-identical.
+object now, `exec.ts#ExecFailure`: ExecError's own fields (`timedOut`, `stdout` and `signal` optional) with `note` and
+`cause`; a reader that rethrows a failure with a note calls `exec.ts#ExecError.withNote`. Every other reply is
+byte-identical.

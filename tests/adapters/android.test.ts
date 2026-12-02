@@ -116,6 +116,16 @@ describe('AndroidAdapter interactions', () => {
       expect(calls.at(-1)).toBe('adb -s emulator-5554 get-state');
     });
 
+    it('offline device: the whole sentence, byte for byte', async () => {
+      const { fn } = scripted(['Killed'], offline);
+      const err = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree().then(() => undefined, (e: unknown) => e as Error);
+      expect(err?.message).toBe(
+        'device emulator-5554 is not reachable: adb get-state says "device offline" — recover the device (wait for ' +
+          '`adb devices` to read `device`; `adb kill-server && adb start-server` if it does not) before reading its tree. ' +
+          'Not an averi or uiautomator fault. (uiautomator dump returned no XML: Killed)',
+      );
+    });
+
     it('empty dump on an offline device is the same diagnosis', async () => {
       const { fn } = scripted([''], offline);
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree()).rejects.toThrow(

@@ -346,12 +346,9 @@ export async function runVerification(
   // Read and parsed here, first — one in memory held to the schema a file's
   // is: nothing below may touch a device before the contract is known to
   // exist, to parse, and (next) to carry usable values.
-  const contract =
-    req.contractPath !== undefined
-      ? await loadContract({ ...req, contractPath: req.contractPath })
-      : req.contract === undefined
-        ? undefined
-        : checkLayoutContract(req.contract);
+  let contract: LayoutContract | undefined;
+  if (req.contractPath !== undefined) contract = await loadContract({ ...req, contractPath: req.contractPath });
+  else if (req.contract !== undefined) contract = checkLayoutContract(req.contract);
 
   // Before any leg starts and before any adapter is resolved: a contract the
   // tables can only answer with FAILED must not cost the device run first.
