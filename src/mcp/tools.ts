@@ -23,7 +23,7 @@ import type { Eyes } from '../ui-tree/eyes.js';
 import { TOOL_CONFIG } from './config-policy.js';
 import { ASSERT_TIMEOUT_MS, assertSpecSchema, PIXEL_ASSERT_TIMEOUT_MS } from '../verify/assert.js';
 import { DEFAULT_ENSURE_TIMEOUT_MS } from '../flow/engine.js';
-import { formatSeconds } from '../util/duration.js';
+import { formatSeconds, MAX_DURATION_MS, MAX_DURATION_WORDS } from '../util/duration.js';
 import { captureFrame, unsettledNote } from '../verify/capture.js';
 import { CONTRACT_TOL_FACTOR, DEFAULT_TOLERANCE_DE } from '../verify/color-parity.js';
 import { DEFAULT_SIZE_TOLERANCE_PCT } from '../verify/text-parity.js';
@@ -570,7 +570,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
           .boolean()
           .optional()
           .describe('Require the element ENTIRELY inside the viewport and uncovered, not just its centre. Default false'),
-        timeoutMs: z.number().nonnegative().finite().optional().describe(`Default ${DEFAULT_SCROLL_TIMEOUT_MS}`),
+        timeoutMs: z.number().nonnegative().finite().refine((ms) => ms <= MAX_DURATION_MS, MAX_DURATION_WORDS).optional().describe(`Default ${DEFAULT_SCROLL_TIMEOUT_MS}`),
         within: z
           .union([selectorString(), z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).strict()])
           .optional()

@@ -21,7 +21,9 @@ device that is not up. A fix is a normal change on main. Once it is merged, the 
 - An out folder outside the checkout for everything the gates write, one per release attempt (`OUT` below; for
   example under the session's temporary folder). Only the cleaned `.log.txt` files from it are committed.
 - Android: the `averi_lab` AVD running as `emulator-5554`. iOS: the lab simulator (`averi-lab …`), for the owner.
-- Node 20+ (`node --version`), the repo's `node_modules` installed (`npm ci` when the lockfile changed).
+- Node 22.12+ on this host (`node --version`), whatever the package's `engines` allow its users: the gates' tools ask
+  it (Stryker 10 Node 22, vitest's vite 22.12). The repo's `node_modules` installed (`npm ci` when the lockfile
+  changed).
 
 Every log that goes into the record passes through `scripts/release/clean-log.ts`, which replaces the checkout, the
 temporary folder and home with `<repo>`, `<tmp>` and `~` (pass `"$OUT=<out>"` for the out folder):
@@ -83,9 +85,10 @@ them in the background.
 7. **The package:** `npm pack --dry-run` lists what ships. Then `npm run release:smoke` (after the build in step 4;
    `pack-smoke.ts` in scripts/release) packs the real tarball into a temporary folder and checks it. Its file list
    must hold the bin's target (`dist/mcp/server.js`), every `files` entry (dist, skill, SETUP.md),
-   README.md, LICENSE and package.json, and nothing from tests/, fixtures/, docs/, reports/, src/ or scripts/, and no
-   compiled test. Every bare import in its dist must be a declared dependency. Its bin, started with node over stdio,
-   must answer `initialize` with package.json's name and version and `tools/list` with exactly the 18 tools of
+   README.md, LICENSE and package.json, and nothing from tests/, fixtures/, docs/, reports/, src/ or scripts/, no
+   compiled test, and no declaration file or source map (`*.d.ts`, `*.map`: of use only beside src, which is not
+   shipped). Every bare import in its dist must be a declared dependency. Its bin, started with node over stdio, must
+   answer `initialize` with package.json's name and version and `tools/list` with exactly the 18 tools of
    tests/helpers/tool-names.ts, in order. Exit 0 and the last line `release smoke: PASS`. Exit 1 is a FAIL that names
    each problem. Exit 2 means dist is missing (run `npm run build`).
 
@@ -211,7 +214,7 @@ Only after A, B and C passed, on the commit they tested:
    ```
    git tag -a vX.Y.Z -m X.Y.Z
    git push origin main vX.Y.Z
-   npm publish            # prepublishOnly runs npm test and npm run build again
+   npm publish            # prepublishOnly runs npm run lint, npm test and npm run build again
    ```
 
 ### The record template

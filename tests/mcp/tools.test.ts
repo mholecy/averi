@@ -1756,6 +1756,18 @@ describe('scroll_until', () => {
     expect(result.text).toContain('Number must be greater than or equal to 0');
     expect(bound()).toEqual([]);
   });
+
+  // A99: past 2³¹−1 ms is no duration (util/duration.ts#MAX_DURATION_MS), at parse as at load; 2³¹−1 itself passes.
+  it('a timeoutMs past 2³¹−1 ms is refused at parse, nothing bound', async () => {
+    const { call, bound } = await connect();
+    const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 2 ** 31, configPath: missing() });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('timeoutMs');
+    expect(result.text).toContain('at most 2147483647 ms (about 24.8 days)');
+    expect(bound()).toEqual([]);
+    const atMost = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 2 ** 31 - 1, configPath: missing() });
+    expect(atMost.text).not.toContain('at most 2147483647 ms');
+  });
 });
 
 describe('scroll_until within (D78) — a selector or a rect, passed through; a malformed rect refused by the schema', () => {

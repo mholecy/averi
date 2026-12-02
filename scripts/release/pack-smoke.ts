@@ -18,7 +18,7 @@ import { bareImports, packFileProblems, toolProblems, undeclaredImports, type Pa
  *
  * 1. `npm pack --json` into a temporary folder: the file list judged by pack-files.ts#packFileProblems (the bin's
  *    target, every `files` entry, README, LICENSE, package.json; nothing from tests/, fixtures/, docs/, reports/, src/,
- *    scripts/, no compiled test);
+ *    scripts/, no compiled test, no declaration file or source map);
  * 2. the tarball extracted, every bare import of its dist judged by pack-files.ts#undeclaredImports (the step below
  *    borrows the checkout's node_modules, devDependencies too: a dev-only import is caught here, not there);
  * 3. the extracted bin spawned with node over stdio, the checkout's node_modules linked beside it, and an MCP client

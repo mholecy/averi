@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationSchema, parseDuration } from '../../src/util/duration.js';
+import { durationSchema, MAX_DURATION_MS, parseDuration } from '../../src/util/duration.js';
 
 describe('parseDuration', () => {
   it('parses ms, s, m and passes numbers through', () => {
@@ -20,6 +20,28 @@ describe('parseDuration', () => {
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects the number %s', (n) => {
     expect(() => parseDuration(n)).toThrow(`Invalid duration ${n} — use e.g. 500ms, 15s, 2m`);
   });
+
+  // A budget past 2³¹−1 ms (about 24.8 days, setTimeout's own limit) is a typo; a string of digits too long for a
+  // double reads as Infinity, a deadline ui-tree/read-tree.ts#pollTree never reaches, so the call would poll until
+  // cancelled.
+  it('takes 2³¹−1 ms, written either way', () => {
+    expect(parseDuration(MAX_DURATION_MS)).toBe(2_147_483_647);
+    expect(parseDuration('2147483647ms')).toBe(2_147_483_647);
+  });
+
+  it.each([
+    [2_147_483_648, 'Invalid duration 2147483648 — at most 2147483647 ms (about 24.8 days)'],
+    ['2147483648ms', 'Invalid duration "2147483648ms" — at most 2147483647 ms (about 24.8 days)'],
+    ['35792m', 'Invalid duration "35792m" — at most 2147483647 ms (about 24.8 days)'],
+  ])('rejects %s, past 2³¹−1 ms', (v, message) => {
+    expect(() => parseDuration(v)).toThrow(message);
+  });
+
+  it('rejects a string of digits that reads as Infinity', () => {
+    const endless = `${'9'.repeat(400)}s`;
+    expect(Number(endless.slice(0, -1))).toBe(Number.POSITIVE_INFINITY);
+    expect(() => parseDuration(endless)).toThrow(`Invalid duration "${endless}" — at most 2147483647 ms (about 24.8 days)`);
+  });
 });
 
 describe('durationSchema — the one duration every timeout field parses with', () => {
@@ -33,6 +55,7 @@ describe('durationSchema — the one duration every timeout field parses with', 
     ['-5s', 'Invalid duration "-5s" — use e.g. 500ms, 15s, 2m'],
     [-5, 'Invalid duration -5 — use e.g. 500ms, 15s, 2m'],
     [Number.POSITIVE_INFINITY, 'Invalid duration Infinity — use e.g. 500ms, 15s, 2m'],
+    ['2592000s', 'Invalid duration "2592000s" — at most 2147483647 ms (about 24.8 days)'],
   ])('refuses %j with parseDuration\'s own message', (v, message) => {
     const r = durationSchema.safeParse(v);
     expect(r.success).toBe(false);

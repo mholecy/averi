@@ -54,6 +54,12 @@ describe('packFileProblems: the packed file list against what the package needs'
     expect(packFileProblems([...GOOD, ...tests, 'dist/fixtures.test.json', 'dist/x.test.jsx'], PKG)).toEqual(['not for the package: dist/mcp/tools.test.js', 'not for the package: dist/a.spec.mjs', 'not for the package: dist/b.test.cjs']);
   });
 
+  it('a declaration file or a source map is not for the package either (its src is not shipped); a name only like one is', () => {
+    const aids = ['dist/mcp/server.d.ts', 'dist/a.d.mts', 'dist/b.d.cts', 'dist/mcp/server.js.map', 'dist/c.d.ts.map'];
+    const lookalikes = ['dist/bitmap', 'dist/payload.ts', 'dist/x.d_ts', 'dist/site.map.json', 'dist/e.d.ts.md', 'dist/f.dts'];
+    expect(packFileProblems([...GOOD, ...aids, ...lookalikes], PKG)).toEqual(aids.map((f) => `not for the package: ${f}`));
+  });
+
   it('only a leading ./ is dropped: a ./ inside a name is kept', () => {
     expect(packFileProblems([...GOOD.filter((f) => f !== 'dist/mcp/server.js'), 'dist/v./mcp/server.js'], { ...PKG, bin: { averi: 'dist/v./mcp/server.js' } })).toEqual([]);
     expect(packFileProblems(GOOD, { ...PKG, bin: { averi: 'dist/./mcp/server.js' } })).toEqual(['missing: dist/./mcp/server.js (bin averi)']);
