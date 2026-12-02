@@ -1,5 +1,5 @@
 import type { DeviceScreen, UiNode } from '../adapters/types.js';
-import { BARE_TREE_CONTENTS, isBareTree, treeShape } from './bare-tree.js';
+import { BARE_TREE_CONTENTS, isBareTree, listsPresentedAlone, PRESENTED_ALONE_CONTENTS, treeShape } from './bare-tree.js';
 import { absentFromViewport, inferScreenSize } from './geometry.js';
 import { usableScreenOf } from './usable-screen.js';
 
@@ -102,6 +102,9 @@ function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: nu
  * a longer timeout may be all it needs` — the whole note a poll that timed
  * out on an `unknown` puts beneath its headline, its advice included, in
  * the flow (a `wait:` or `branch:` step) and in verify (an absent assert).
+ * A tree whose root is marked presented (bare-tree.ts#listsPresentedAlone)
+ * holds bare-tree.ts#PRESENTED_ALONE_CONTENTS instead, on a rendered screen
+ * no longer timeout changes: its advice is to close the layer.
  * One spelling for both layers, here beside the verdict it explains;
  * `timeout` is the field's name in an averi.yaml step and in an assert spec
  * alike. The ladder's "every UI
@@ -110,6 +113,9 @@ function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: nu
  * own sentence around the same shape.
  */
 export const bareTimeoutNote = (tree: UiNode): string =>
-  `the last UI tree read was bare, ${treeShape(tree)} holding ${BARE_TREE_CONTENTS}, ` +
-  'so it could not decide this — the screen had not rendered by the deadline; ' +
-  'compare with screenshot, and a longer timeout may be all it needs';
+  listsPresentedAlone(tree) ?
+    `the last UI tree read was bare, ${treeShape(tree)} holding ${PRESENTED_ALONE_CONTENTS}, ` +
+    'so it could not decide this — the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'
+  : `the last UI tree read was bare, ${treeShape(tree)} holding ${BARE_TREE_CONTENTS}, ` +
+    'so it could not decide this — the screen had not rendered by the deadline; ' +
+    'compare with screenshot, and a longer timeout may be all it needs';

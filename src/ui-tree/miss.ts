@@ -1,6 +1,6 @@
 import { everyNode, type UiNode } from '../adapters/types.js';
 import type { Edge } from './geometry.js';
-import { presentationOf, type MarkedLayer } from './presentation.js';
+import { presentedAloneOf, type MarkedLayer } from './presentation.js';
 import { dialectOf, type TopLayerOnlySource } from './dialect.js';
 import { clips } from './scroll-containers.js';
 import { findTarget, hasArea, soleIdOf, type Target } from './selectors.js';
@@ -128,8 +128,7 @@ export function missOf({ tree, readError, target, scrolled }: { tree?: UiNode; r
   const matched = target === undefined ? [] : findTarget(tree, target);
   if (matched.length > 0 && !matched.some(hasArea)) return { of: 'zeroArea', clippedOut: clippedOutOf(matched) };
   const dialect = dialectOf(tree);
-  // The root-mark tests are a cost guard too: only a tree whose root is marked presented pays the presentation's walk.
-  const alone = tree.presentation === undefined ? undefined : presentationOf(tree).alone;
+  const alone = presentedAloneOf(tree);
   if (alone !== undefined) {
     const listed: ListedAs = dialect.activeWindow !== undefined ? 'window' : 'layer';
     // The window listed alone IS the tree: a scroll view anywhere in it is the window's own. One that scrolls NOW

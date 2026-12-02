@@ -12,7 +12,7 @@
  */
 
 import { everyNode, type AppHolder, type Platform, type Stroke, type UiNode } from '../adapters/types.js';
-import { BARE_TREE_CONTENTS, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
+import { BARE_TREE_CONTENTS, isBareTree, listsPresentedAlone, nodeCount, PRESENTED_ALONE_CONTENTS, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
 import { appHolderText, holdsTheApp } from '../interact/app-holder-text.js';
 import type { Direction } from '../interact/swipe.js';
@@ -108,7 +108,11 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  *   source stuck on a rendered screen), the one check that tells them apart
  *   (screenshot), the one thing not to do (read the element as absent), and
  *   `assert` as the poller (its default budget quoted from verify/assert.ts's
- *   ASSERT_TIMEOUT_MS, not restated). The
+ *   ASSERT_TIMEOUT_MS, not restated). A bare tree whose root is marked
+ *   presented (bare-tree.ts#listsPresentedAlone) has neither reading: the
+ *   screen is rendered and no wait changes the read, so ⚠, what it holds
+ *   (bare-tree.ts#PRESENTED_ALONE_CONTENTS), close the layer or compare
+ *   with screenshot, and the one thing not to do — no `assert`. The
  *   unfiltered case gets it too: a root with no children reads as "nothing
  *   on screen" just as a `[]` does, and the rule is the tree's, not the
  *   filter's.
@@ -120,9 +124,15 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
 export const snapshotNote = (tree: UiNode, match?: { selector: string; matched: readonly unknown[] }): string | undefined => {
   if (match !== undefined && match.matched.length > 0) return undefined;
   if (isBareTree(tree)) {
-    const lead = match === undefined ? 'The' : `0 matches for ${match.selector}, and the`;
+    const lead = `⚠ ${match === undefined ? 'The' : `0 matches for ${match.selector}, and the`} tree is bare: ${nodeCount([...everyNode(tree)])}`;
+    if (listsPresentedAlone(tree)) {
+      return (
+        `${lead}, ${PRESENTED_ALONE_CONTENTS}. ` +
+        'The screen is rendered and no wait changes this read: close the layer, or compare with screenshot — do not read the element as absent.'
+      );
+    }
     return (
-      `⚠ ${lead} tree is bare: ${nodeCount([...everyNode(tree)])}, ${BARE_TREE_CONTENTS}. ` +
+      `${lead}, ${BARE_TREE_CONTENTS}. ` +
       'The accessibility tree is empty or unrendered: the screen may still be loading, or — measured on iOS idb 2026-10-06 — ' +
       'the tree stays empty for minutes on a rendered screen. Compare with screenshot: if the screen is rendered, the tree source is stuck, ' +
       `not the app — do not read the element as absent. assert polls (${formatSeconds(ASSERT_TIMEOUT_MS)} by default; set "timeout" in the spec).`

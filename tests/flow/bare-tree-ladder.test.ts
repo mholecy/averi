@@ -11,6 +11,7 @@ import { isBareTree, treeShape } from '../../src/ui-tree/bare-tree.js';
 import { ACTIVE_WINDOW_HINT } from '../../src/ui-tree/miss.js';
 import { showsProgress } from '../../src/ui-tree/read-tree.js';
 import { Verifier } from '../../src/verify/assert.js';
+import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
@@ -857,5 +858,113 @@ describe('iOS 27 idb: SpringBoard\'s launch tree is bare — no wipe, no absence
       pass: false,
       detail: 'still visible after 0.4 s',
     });
+  });
+});
+
+/**
+ * Bare trees whose root the source marks presented (tests/helpers/bare-presented.ts): idb's read of a medium sheet
+ * over a scrolled host, measured — the Application and the sheet's two dismiss regions alone — and an Android
+ * floating dialog window with nothing of its own. Bare (ui-tree/bare-tree.ts#isBareTree), so the ladder still wipes
+ * nothing; but the screen is rendered and no wait changes the read, so every unread line names the presented layer and
+ * says to close it. The same layers holding a spinner are still loading, and keep the loading lines.
+ */
+describe('a presented layer listed alone: bare, no wipe, and every unread line names it — unless it shows a spinner', () => {
+  const LOOP_CFG = parseConfig(`
+app:
+  android: { package: ${PKG} }
+  ios: { bundleId: ${PKG} }
+states:
+  host:
+    detect: { element: { id: login_screen } }
+    reach: [back_round, fresh_launch]
+  host_no_reach:
+    detect: { element: { id: login_screen } }
+flows:
+  back_round:
+    requires: host
+    steps:
+      - tap: { id: later }
+  fresh_launch:
+    steps:
+      - launch: { clearState: true }
+`);
+  const held = (tree: UiNode) =>
+    `every UI tree read was bare, the last one ${treeShape(tree)} holding only a presented layer, listed alone and listing nothing of its own ` +
+    '(the screen beneath it is not in this read)';
+  const heldLoading = (tree: UiNode) =>
+    `every UI tree read was bare, the last one ${treeShape(tree)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)`;
+  const LEAD = 'refused: the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe before it ';
+  const REENTERED = "ensure_state host re-entered itself: states.host → flows.back_round → states.host — none of this loop's states could be read on this probe";
+  /** ensure_state host on a device whose every read is `tree`: the ladder's failure, with nothing launched. */
+  const ensureHost = async (tree: () => UiNode, platform: 'android' | 'ios') => {
+    const { fake } = timeline(tree, platform);
+    const error = await failure(FlowEngine.run(LOOP_CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'host' }));
+    expect(fake.launches).toEqual([]);
+    const line = (action: string) => error.trace.find((t) => t.action === action)?.detail;
+    return { detect: line('⚠ detect'), reentry: line('⚠ reach back_round'), refused: line('⛔ reach fresh_launch') };
+  };
+
+  it('the trees are what the rule is about: all bare, all marked presented', () => {
+    for (const tree of [emptySheet(), spinnerSheet(), emptyDialog(), spinnerDialog()]) {
+      expect(isBareTree(tree)).toBe(true);
+      expect(tree.presentation).toBeDefined();
+    }
+  });
+
+  it('idb\'s empty sheet: ⚠ detect names the layer; the re-entry and the ⛔ refusal say to close it; nothing is wiped', async () => {
+    const lines = await ensureHost(emptySheet, 'ios');
+    expect(lines.detect).toBe(`element id:"login_screen" treated as not detected — ${held(emptySheet())}`);
+    expect(lines.reentry).toContain(
+      `${REENTERED} (${held(emptySheet())}), so its rungs can only call each other; retry once the layer is closed, or drop the requires: that closes the loop`,
+    );
+    expect(lines.refused).toBe(
+      `${LEAD}never read a UI tree that lists the app's content, a second look included — ${held(emptySheet())} — so whether the app is in "host" is unknown. ` +
+        'Compare with screenshot; retry once the layer is closed, or run_flow "fresh_launch" runs it deliberately',
+    );
+  });
+
+  it('Android\'s empty floating dialog window: the same presented lines', async () => {
+    const lines = await ensureHost(emptyDialog, 'android');
+    expect(lines.detect).toBe(`element id:"login_screen" treated as not detected — ${held(emptyDialog())}`);
+    expect(lines.reentry).toContain('retry once the layer is closed');
+    expect(lines.refused).toBe(
+      `${LEAD}never read a UI tree that lists the app's content, a second look included — ${held(emptyDialog())} — so whether the app is in "host" is unknown. ` +
+        'Compare with screenshot; retry once the layer is closed, or run_flow "fresh_launch" runs it deliberately',
+    );
+  });
+
+  for (const [name, tree, platform] of [
+    ['idb\'s sheet', spinnerSheet, 'ios'],
+    ['Android\'s floating dialog window', spinnerDialog, 'android'],
+  ] as const) {
+    it(`${name} holding a spinner is still loading: the loading lines, byte for byte, and nothing is wiped`, async () => {
+      const lines = await ensureHost(tree, platform);
+      expect(lines.detect).toBe(`element id:"login_screen" treated as not detected — ${heldLoading(tree())}`);
+      expect(lines.reentry).toContain(
+        `${REENTERED} (${heldLoading(tree())}), so its rungs can only call each other; retry once the screen renders, or drop the requires: that closes the loop`,
+      );
+      expect(lines.refused).toBe(
+        `${LEAD}never read a RENDERED UI tree, a second look included — ${heldLoading(tree())} — so whether the app is in "host" is unknown. ` +
+          'Compare with screenshot; retry once the screen has rendered, or run_flow "fresh_launch" runs it deliberately',
+      );
+    });
+  }
+
+  it('the sheet, then a second look whose every read failed: the refusal still names the layer, and the failure after it', async () => {
+    const lost = new Error('idb describe-all failed');
+    const { fake } = timeline((_, read) => (read === 0 ? emptySheet() : lost), 'ios');
+    const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
+    expect(fake.launches).toEqual([]);
+    expect(error.trace.find((t) => t.action === '⛔ reach fresh_launch')?.detail).toBe(
+      `${LEAD}never read a UI tree that lists the app's content, a second look included — ${held(emptySheet())}, and every read after it failed ` +
+        `(last UI tree read failed: ${lost.message}) — so whether the app is in "logged_out" is unknown. ` +
+        'Compare with screenshot; retry once the layer is closed, or run_flow "fresh_launch" runs it deliberately',
+    );
+  });
+
+  it('no reach flows: "could not be checked", the layer named', async () => {
+    const { fake } = timeline(emptySheet, 'ios');
+    const error = await failure(FlowEngine.run(LOOP_CFG, fake, FAST, { state: 'host_no_reach' }));
+    expect(error.message.split('\n')[0]).toBe(`State "host_no_reach" could not be checked (${held(emptySheet())}) and it has no reach flows`);
   });
 });
