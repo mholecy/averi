@@ -136,7 +136,7 @@ control-character check and before any device call.**
   stays 0. The post-D43a shape, the field untouched, is pinned to rejudge known with no NOT known. The next device
   run's record replaces D40's.
 - A new live case, p7: a no-clear fill of `Š` into form-prefilled's name. It must be refused before anything is sent,
-  with the prefill kept (`refusedKept` in scripts/truth/live-forms.ts). No device has run it yet.
+  with the prefill kept (`scripts/truth/live-forms.ts#refusedKept`). No device has run it yet.
 - The test fake types printable ASCII by default. A test of what is typed, rather than what is refused, sets
   `PERMISSIVE`.
 - Golden replay never types, so its rows do not move. See the D43 amendment below.

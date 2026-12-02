@@ -101,7 +101,7 @@ not do the work (`adb` is not on `CaseLab`). T7b can add the start verb at the s
   (`{ home?, before, between, after, teardown? }`) written by `caseRecord`, its reads in `runCase` (before the calls, between
   them, after the final state), and `CaseEvidence`, `judgeOn` and `DeviceLog.focus` for the judge. Each read is
   `AndroidLab.focus`: the window manager's `mCurrentFocus`/`mFocusedApp` lines and the `* Hist #n: ActivityRecord{…}` lines
-  of `dumpsys activity activities`, raw. The grep and the parser (`frontOf` and `isChooser` in `scripts/truth/live-chooser.ts`) are the
+  of `dumpsys activity activities`, raw. The grep and the parser (`scripts/truth/live-chooser.ts#frontOf` and `scripts/truth/chooser-readers.ts#isChooser`) are the
   harness's own, not src's `CHOOSER_FOCUS_COMMAND` and `chooserInFocus`, so the oracle does not share the code it judges.
   A read taken mid-transition (`mCurrentFocus=null`) is taken again, 300 ms apart, 5 s at most (the last poll shortened),
   its wait and first window read kept as one field (`settle: { waitedMs, firstWindow }`; review round 1's records keep
@@ -119,7 +119,7 @@ not do the work (`adb` is not on `CaseLab`). T7b can add the start verb at the s
   read before the calls is what says the launcher is in front (the judges' premise, else SKIP). No judge reads a made-up
   `LabState`, and no other judge changed.
 - **The teardown.** Measured, not inferred: lc1 leaves the chooser in front every run. When the settled read after the
-  calls names a chooser in front (`chooserInFront` in `scripts/truth/live-chooser.ts`), `runCase` presses BACK once (`AndroidLab.back`) after the verdict and its screenshot, reads the focus
+  calls names a chooser in front (`scripts/truth/live-chooser.ts#chooserInFront`), `runCase` presses BACK once (`AndroidLab.back`) after the verdict and its screenshot, reads the focus
   again into `focus.teardown`, and says so through `note` if the chooser is still there. lc1's teardown dropped it in all
   seven runs. A chooser on the stack but not in front is left: the next launch covers it, and ResolverActivity finishes on
   stop.
@@ -136,7 +136,7 @@ state by accident and T12, T13 and T19 needed it labelled; each labelled its run
 `docs/truth/live-records/t11-carousel-visible/raw/raw-strokes.mjs` and a per-folder `label-group.mjs`, outside `live.ts`.
 
 **Decision.** A run-level read, not a case-level one: the state belongs to the device over the run, not to a case's calls.
-- `readDevice` in `scripts/truth/device-state.ts` ports raw-strokes.mjs onto `AndroidLab` and live-carousel.ts's
+- `scripts/truth/device-state.ts#readDevice` ports raw-strokes.mjs onto `AndroidLab` and live-carousel.ts's
   constants: per round, a fresh launch of `carousel-recycler-free` (`RECYCLER_FREE`; `AndroidLab.launch`, settled on the
   app's ready, then the script's own 1.5 s, `LAUNCH_SETTLE_MS`: the settle on ready is a floor, never a shorter wait),
   the carousel's offset read then (0 when the state file has none, the script's `off()??0`; an unreadable file fails
@@ -205,14 +205,14 @@ parity and pinned it. T7b did not run into it (its fresh process writes `cell: "
 writing would.
 
 **Decision.** A first state that is undefined is the case's LOUD verdict of class `no-state`, named with the case's id
-(`noFirstState` in `scripts/truth/live-cases.ts`: `no first state for <id>: the app wrote none after the calls`),
+(`scripts/truth/live-cases.ts#noFirstState`: `no first state for <id>: the app wrote none after the calls`),
 decided in `runCase` before any judge, never a SKIP (a SKIP reads as harmless and would hide a lab app that stopped
 writing). With no state there is no judge to ask, no late read (`wantsLateRead` asks the judge) and no second panel read
 (it is kept on the state); the focus read after the calls, the screenshot (the verdict is not ok) and the teardown run
 as for any case, and the record keeps `state` undefined with no `skip`. The run goes on to the next case. `summarize`
 counts it as loud and fails the run on it, a `--side` run too (the lab app is broken whatever averi drove it), with a
 line of its own (`NO FIRST STATE — the app wrote none, the run fails: <source> <id>, …`), as it does a SKIP of a
-`skipFails` case. A `no-state` verdict is not a judged one: `isJudged` in `scripts/truth/live-visibility.ts` (not SKIP,
+`skipFails` case. A `no-state` verdict is not a judged one: `scripts/truth/live-visibility.ts#isJudged` (not SKIP,
 not `no-state`) is what every count a pass is claimed on asks — the carousel's hedged ceiling (`hedgedCeiling`) and
 the residual tally's "N of M judged run(s)" — so a leg nothing judged never turns the ceiling's "no pass claimed" into a
 pass. `hedgedStops` deliberately does not ask it: it counts averi's real replies, so a `no-state` case's hedge stays,

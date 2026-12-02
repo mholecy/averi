@@ -213,8 +213,8 @@ removed the lab app's Documents/ (ADR 0047). The `cadence` child ran after it, a
 state file. Yet the cadence child exited 0, and the report block said PASS, because it judged only missing files. The
 300 ms cadence rests on probe-1's replay (0 wrong in 60).
 
-- **Order.** The WDA block's children are baseline-wda, wda-cold, cadence, auto-tap (`A41_CHILDREN` in
-  scripts/perf/a41.ts). The foreground leg wipes on auto-tap's last repeat (`clearsStateOn`). So the wipe is the
+- **Order.** The WDA block's children are baseline-wda, wda-cold, cadence, auto-tap
+  (`scripts/perf/a41.ts#A41_CHILDREN`). The foreground leg wipes on auto-tap's last repeat (`clearsStateOn`). So the wipe is the
   block's last launch, and no later session runs on a wiped app. auto-tap is marked `wipes`, and a test fails if any
   child follows a child that wipes.
 - **No trial is no measurement.** `a41-probe.ts --mode cadence` still writes its file with its errors. It exits

@@ -707,7 +707,7 @@ record holds one). `hedgedLead` (same file) reads both forms, its pattern built 
 src's lead, `preT17: false`, and the pre-T17 `fully visible …; but …` the committed t11/t12 records and
 tests/fixtures/d59-b9-lazy-predrag.json hold, always a flush hedge, so `WHOLE`, `preT17: true`. `carouselReply` calls either
 `other`. `judgeScroll` (scripts/truth/live-visibility.ts) calls a stop LOUD only where the hedge covers what the app shows:
-a `WHOLE` hedge (alone or with `UNCOVERED`) on a target the app lays out CUT (`CUT_GEOMETRIES` in scripts/truth/target-contract.ts:
+a `WHOLE` hedge (alone or with `UNCOVERED`) on a target the app lays out CUT (`scripts/truth/target-contract.ts#CUT_GEOMETRIES`:
 `partly-centre-in`, `centre-out`, `sliver` — cut by its scroll view or the screen, the cut a flush edge can hide): LOUD
 `hedged-stop` (was `held-hedge`, `held` only: T14 closed with it). The same hedge in a pre-T17 record is LOUD
 `hedged-stop-old-lead`, its why naming the opening: its body hedged, but that build's opening claimed "fully visible" —
@@ -717,12 +717,12 @@ else the claim's `stop-claim` MISMATCH stands: `off-screen` and `outside-scroll-
 `UNCOVERED`-only hedge on a cut target (it hedges what may cover the element, not the cut).
 
 **T15: the hedges that pass are counted.** A hedge on a target the app shows whole stays ok — no rule above fails it — so a
-device or a change that turns plain stops into hedges would pass unseen. The summary counts them (`hedgedStops` in
-scripts/truth/live-visibility.ts, printed by `summarize` in scripts/truth/live-cases.ts), over the visibility group alone
+device or a change that turns plain stops into hedges would pass unseen. The summary counts them
+(`scripts/truth/live-visibility.ts#hedgedStops`, printed by `scripts/truth/live-cases.ts#summarize`), over the visibility group alone
 (another group's stops are judged by its own rules: the carousel's hedge with C cut is ok there). S counts cases, one per
 case: the group's judged cases (no SKIP) with a reply that stops on the target. A case is hedged when one of those replies
-opens with a hedged lead (the first such reply is read), and its reason is read off the hedge's clause (`hedgeWhy` in
-scripts/truth/replies.ts: the flush `why` — `held`, `budget`, `room`, `axis`, `tap`, `fills` — or `keyboard`, an
+opens with a hedged lead (the first such reply is read), and its reason is read off the hedge's clause
+(`scripts/truth/replies.ts#hedgeWhy`: the flush `why` — `held`, `budget`, `room`, `axis`, `tap`, `fills` — or `keyboard`, an
 `UNCOVERED` hedge alone; `unread` where the clause names none).
 
 Which judge feeds which bucket. Only a `fully: true` stop carries a hedged lead: src/interact/scroll-rounds.ts#round shows

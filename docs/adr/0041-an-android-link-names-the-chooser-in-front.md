@@ -709,7 +709,7 @@ nothing said why, so a run on a stale lab read as a run with nothing to judge. T
 live golden's modules.
 
 **Decision.** A run on Android with a chooser case among the cases selected reads the premise once, before the cases
-and before anything else touches the device, read only (`readPremiseInto` in `scripts/truth/chooser-premise.ts`, after
+and before anything else touches the device, read only (`scripts/truth/chooser-premise.ts#readPremiseInto`, after
 the lab's guard): `dumpsys package preferred` (no lab default for `dev.averi.lab`), `cmd package query-activities
 --brief -a android.intent.action.VIEW -d averilab://shared/open` (two handlers, the lab's `.MainActivity` and
 `.Twin`), `AndroidLab.focus` (no ResolverActivity or ChooserActivity record on the stack), and HOME_COMMAND (HOME

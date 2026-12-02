@@ -1646,7 +1646,7 @@ fill-reformat.ts, 21 in all (16 outside fill-type), in 371 s. Both runs are unde
 
 ## Amendment: live-finish.ts joins the run (2026-11-11, backlog D82)
 
-`finishRun` in scripts/truth/live-finish.ts (live.ts's finish: the record written before the closes, every closer
+`scripts/truth/live-finish.ts#finishRun` (live.ts's finish: the record written before the closes, every closer
 tried) joins the `lab` group against tests/truth/live-finish.test.ts, at 100 % cold (20 mutants, 0 survived; narrowed
 with `--mutate`, whose exit 1 is the fill-type amendment's): floor 98.
 
@@ -1762,8 +1762,8 @@ to its caller; only the abort still exits by itself. The T24 list above changes 
 - scripts/truth/batch/shell.ts, the batches' one host-shell quoter (the review's TL8), joins the `core` group against
   tests/truth/batch/shell.test.ts: 100 %, 10 mutants. Floor 98.
 
-The run's time. A first cut of A21 ran lab-run.test.ts and lab-run-ios.test.ts through `summarize` in
-scripts/truth/live-cases.ts; the cold lab group then passed the 600 s hard bound, as the case tables are a heavy import
+The run's time. A first cut of A21 ran lab-run.test.ts and lab-run-ios.test.ts through
+`scripts/truth/live-cases.ts#summarize`; the cold lab group then passed the 600 s hard bound, as the case tables are a heavy import
 and every live-carousel.ts and live-visibility.ts mutant ran those files too. live-cases.ts is now out of their import
 graph: their fake rejudge writes the failure reasons it is given (tests/truth/batch/lab-fakes.ts), and the cases where
 what `summarize` names matters (the hedged ceiling, a LOUD that fails nothing, a stale premise) are standing.test.ts's
@@ -2098,7 +2098,7 @@ failing under its mutant of the fix. No module in scope.json changed, so no floo
 
 ## Amendment: connection.ts joins the run (2026-11-12, backlog A33)
 
-`connectInProcess` in scripts/differential/connection.ts (the in-process server and client that live.ts,
+`scripts/differential/connection.ts#connectInProcess` (the in-process server and client that live.ts,
 differential.ts and perf/baseline.ts open and close: every close tried, the first failure thrown after the last, D82;
 ADR 0032's A33 amendment) joins the `lab` group against tests/differential/connection.test.ts, as live-finish.ts joined
 it for D82. The sandbox's allowlist (stryker.config.mjs) takes that one file of scripts/differential/, never the

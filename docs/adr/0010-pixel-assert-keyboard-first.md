@@ -526,8 +526,8 @@ the reply only; Strike 0, COUNTS 0, Re-pin 0 (the same after review round 1 and 
 maxSwipes or timeout stop holds an untried list). The R-stroke row of a framed target that the tree does not list, in a
 scroll view the replayed tree lists, now holds a touch-down beside that scroll view only when the reply quotes its
 rect inside the reply's `which the swipes did not go over:` clause, up to its ` — if the element lies in` (StrokeOptions'
-`namedSuffices` in scripts/differential/golden-spec/rows.ts, set by `edgeRows` in golden-spec/edges.ts; the reply read
-by `namesUntried` in scripts/truth/replies.ts, ADR 0020's one reader, from scroll-text.ts's `UNTRIED_LEAD` and
+`scripts/differential/golden-spec/rows.ts#namedSuffices`, set by `scripts/differential/golden-spec/edges.ts#edgeRows`;
+the reply read by `scripts/truth/replies.ts#namesUntried`, ADR 0020's one reader, from scroll-text.ts's `UNTRIED_LEAD` and
 `UNTRIED_END` and geometry.ts's `rectText`). It is red at 6b7e49b5's src
 (`--side` at the extract: 2 new) and green here. Holding the strokes inside `lower` outright stays out: T6 tried that,
 and averi cannot know which list holds a row it never saw.

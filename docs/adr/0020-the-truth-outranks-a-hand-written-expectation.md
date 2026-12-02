@@ -60,7 +60,7 @@ all), and the screenshot says how much of the target is drawn as itself. The gol
 4. **Known mismatches are a ratchet.** tests/differential/golden.test.ts lists each known mismatch — filed per cell
    family in tests/differential/golden/<family>.known.ts and aggregated there — by `<run>/<file> <target> <verb>` with
    its class (what its mismatch says first), its reply's kind (one of a closed set: not found, Tapped, visible, PASS,
-   FAIL, refused, other — `replyKind` in scripts/truth/replies.ts), the taps and swipes it sent, and
+   FAIL, refused, other — `scripts/truth/replies.ts#replyKind`), the taps and swipes it sent, and
    its note (the bug note, or why). A listed mismatch that stops occurring fails the test until it is struck off; a new
    one fails it until it is fixed or listed with its note; a listed one whose class, reply kind or device calls change
    fails it too — it still mismatches, but differently (a timeout turned into a refusal with the wrong remedy keeps its

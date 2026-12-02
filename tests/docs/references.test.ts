@@ -70,13 +70,20 @@ const inFirstLine = (body: string, name: string): boolean => new RegExp(`[{,]\\s
 const withoutImports = (source: string): string => source.replace(/^import\b[^;]*;/gm, (m) => m.replace(/[^\n]/g, ' '));
 
 /**
- * A reference into tests/ resolves against the tests, any other against src/ — and, written in a test (`from`), against
- * the tests and the scripts too (a test's prose names its siblings by their bare names, `scroll.test.ts#wdaForm`,
+ * A reference into tests/ resolves against the tests, one into scripts/ against the scripts (a doc names a script's
+ * symbol as `scripts/….ts#name`), any other against src/ — and, written in a test or a script (`from`), against the
+ * tests and the scripts too (a test's prose names its siblings by their bare names, `scroll.test.ts#wdaForm`,
  * `rounds.ts#treeOf`, and the scripts it tests, `golden.ts#…`).
  */
 function resolves(file: string, symbol: string, from: string): boolean {
   const [head, ...members] = symbol.split('.');
-  const pool = file.startsWith('tests/') ? TESTS : from.startsWith('tests/') || from.startsWith('scripts/') ? [...SRC, ...TESTS, ...SCRIPTS] : SRC;
+  const pool = file.startsWith('tests/')
+    ? TESTS
+    : file.startsWith('scripts/')
+      ? SCRIPTS
+      : from.startsWith('tests/') || from.startsWith('scripts/')
+        ? [...SRC, ...TESTS, ...SCRIPTS]
+        : SRC;
   const names = owners(file, from);
   // Each member is declared inside what it is a member of: after it, before the next top-level declaration.
   return pool.some((f) => {
@@ -131,6 +138,12 @@ describe('how a reference resolves', () => {
     expect(resolves('../rejudge-failures.ts', 'failuresOf', 'scripts/truth/batch/standing.ts')).toBe(true);
     expect(resolves('scripts/truth/lab-device.ts', 'FocusRead', 'scripts/truth/live-cases.ts')).toBe(true);
     expect(resolves('../rejudge-failures.ts', 'failuresOf', 'scripts/truth/batch/deeper/x.ts')).toBe(false);
+  });
+
+  it('a pointer into scripts/ resolves against the scripts wherever it is written (a doc, src/)', () => {
+    expect(resolves('scripts/truth/batch/preconditions.ts', 'checkout', 'docs/verification.md')).toBe(true);
+    expect(resolves('scripts/truth/batch/preconditions.ts', 'checkout', 'src/verify/capture.ts')).toBe(true);
+    expect(resolves('scripts/truth/batch/preconditions.ts', 'noSuchCheck', 'docs/verification.md')).toBe(false);
   });
 
   it('a member of a one-line object resolves (`EXIT.nothingDone`); one it does not hold, or a name its file does not declare, does not', () => {
