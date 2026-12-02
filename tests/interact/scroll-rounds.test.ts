@@ -2266,6 +2266,29 @@ describe('round — a target under a screen presented over it (docs/adr/0018-a-l
       );
     });
 
+    it('…and where that touch-down lies outside what the surface reaches (Android\'s dialog window, listed alone — alert-dim\'s 155,851 770x517), the bound says it lands on the dim outside it, as the `presented` stop does', () => {
+      const played = play(IPHONE, [unpresented, unpresented, BELOW]);
+      if (played.outcome?.kind !== 'bound') throw new Error(`ended ${played.outcome?.kind}`);
+      const dialog: Rect = { x: 155, y: 851, width: 770, height: 517 };
+      const outside = { ...played.outcome, presented: { touchDown: { x: 540, y: 1776 }, surface: node({ role: 'container', rect: dialog }), reach: dialog, layer: { kind: 'dialog' as const } } };
+      expect(scrollFailure(outside, 'id:A').message).toMatch(/\. The next swipe would have touched down at \(540,1776\) on the dim outside container \(155,851 770x517\) — a dialog is presented over it — close it first$/);
+    });
+
+    it('a presented hold\'s confirming read answers for no stroke: strokes left the row unmoved twice under a bar of its screen, then a screen came up over it — held — and on the confirming read the row lies below the fold: no "content exhausted" from the streak those strokes left, but the presented stop', () => {
+      const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
+      const bar = node({ role: 'button', label: 'Continue', rect: { x: 24, y: 780, width: 354, height: 44 } });
+      const at = (y: number, presented: boolean): Row => {
+        const target = node({ role: 'button', label: 'Row', rect: { x: 24, y, width: 354, height: 52 } });
+        const beneath = node({ role: 'container', rect: SCREEN, children: [node({ role: 'scrollable', rect: SCREEN, children: [target] }), bar] });
+        const layer = node({ role: 'container', rect: SCREEN, children: [node({ role: 'container', identifier: 'modal_dim', rect: SCREEN }), node({ role: 'text', label: 'Reset account', rect: { x: 16, y: 600, width: 370, height: 120 } })] });
+        return { tree: node({ role: 'container', label: 'App', rect: SCREEN, children: [node({ role: 'container', rect: SCREEN, children: presented ? [beneath, layer] : [beneath] })] }), found: [target] };
+      };
+      const played = play(IPHONE, [at(771, false), at(771, false), at(771, true), at(1306, true)]);
+      expect(played.steps.map((st) => st.do)).toEqual(['stroke', 'stroke', 'confirm', 'stop']);
+      expect(played.outcome).toMatchObject({ kind: 'presented', swipes: 2 });
+      expect(failureOf(played, 'label:Row').message).toMatch(/^scroll_until label:Row stopped after 2 swipes, without swiping further — element lies below the viewport, and the next swipe would touch down at \(\d+,\d+\) on container id:modal_dim /);
+    });
+
     it('…and a bound with NO target in the tree says nothing of where its held-back swipe would land, though it would land on the action sheet: the plan asks on behalf of none, the bound quotes only a target\'s', () => {
       const played = play({ ...IPHONE, maxSwipes: 0 }, [{ ...BELOW, found: [] }]);
       expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'maxSwipes' } });

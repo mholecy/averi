@@ -146,7 +146,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     );
   });
 
-  it('a field the read-back could not find again is said as not found — the clause of a clear that deleted stays in characters when text was typed', () => {
+  it('a field the read-back could not find again is said as not found — the clause of a clear seen to end empty stays in characters when text was typed', () => {
     expect(both('role:textfield value:"XX12345"', fact({ typed: 22, readBack: { kind: 'lost', why: 'screen-changed' }, cleared: 7 }), 'DE89370400440532013000')).toEqual({
       reply:
         'Typed 22 characters into role:textfield value:"XX12345" (cleared 7 characters first) — ' +
@@ -164,16 +164,28 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
     );
   });
 
+  // A104: 5 of 7 deletes landed, the field was lost, the typing followed — nobody saw the clear end empty.
+  it('a clear nobody saw end empty is said in the deletes it sent on both media when the fill is not verified, and not at all when it is', () => {
+    expect(both('role:textfield value:"XX12345"', fact({ typed: 4, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 7 }), 'DE89')).toEqual({
+      reply: 'Typed 4 characters into role:textfield value:"XX12345" (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
+      flow: [['⚠ fill', 'role:textfield value:"XX12345" = DE89 (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)']],
+    });
+    expect(both('id:last_name', fact({ typed: 5, readBack: landed, cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 10 }), 'Probe')).toEqual({
+      reply: 'Filled id:last_name (5 characters)',
+      flow: [['fill', 'id:last_name = Probe']],
+    });
+  });
+
   // df8a91a: a clear alone
   // whose read after the delete lost the field — deletes on BOTH media.
   it('a clear alone: "Cleared … (N deletes sent)" in the reply and `=  (N deletes sent)` on the line; verified keeps "Filled" and characters', () => {
-    expect(both('role:textfield value:"XX12345"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 7 }))).toEqual({
+    expect(both('role:textfield value:"XX12345"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 7 }))).toEqual({
       reply:
         'Cleared role:textfield value:"XX12345" (7 deletes sent) — ' +
         'NOT verified: the field could not be found again (the selector no longer matches it)',
       flow: [['⚠ fill', 'role:textfield value:"XX12345" =  (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)']],
     });
-    expect(both('role:textfield value:"X"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 1 })).reply).toBe(
+    expect(both('role:textfield value:"X"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 1 })).reply).toBe(
       'Cleared role:textfield value:"X" (1 delete sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
     expect(both('id:amount', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, cleared: 4 }))).toEqual({
@@ -188,7 +200,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   it('a clear alone whose deletes changed nothing: "Cleared … (N deletes sent)" and the hint-or-deaf-field reason, on both media', () => {
     const tail =
       'NOT verified: the field still shows 15 characters that the deletes did not change — its hint or placeholder (shown while empty), or a field that ignores deletes';
-    expect(both('id:open_search_view_edit_text', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, cleared: 15, clearUnchanged: { shows: 15, deletes: 15 } }))).toEqual({
+    expect(both('id:open_search_view_edit_text', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, cleared: 0, clearUnchanged: { shows: 15 }, clearDeletes: 15 }))).toEqual({
       reply: `Cleared id:open_search_view_edit_text (15 deletes sent) — ${tail}`,
       flow: [['⚠ fill', `id:open_search_view_edit_text =  (15 deletes sent) — ${tail}`]],
     });

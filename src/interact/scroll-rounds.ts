@@ -795,12 +795,9 @@ function observe(s: Mutable<State>, current: Since, now: ThisRead, best: Judged 
       ? listed()
       : undefined;
   const ends = proof?.kind === 'ends' ? proof.view : undefined;
-  const exhausted =
-    offFrame && (streaks.all >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
-      ? 'matches'
-      : strokeRead && found.length === 0 && (streaks.tree >= UNMOVED_STROKES_EXHAUST || ends !== undefined)
-        ? 'tree'
-        : undefined;
+  // Either way, only on a read that answers for a stroke (UNMOVED_STROKES_EXHAUST: a confirming read sent none): any
+  // other read keeps the streaks the last stroke left, which a presented hold's confirming read must not answer with.
+  const exhausted = strokeRead ? exhaustion(offFrame, found.length === 0, streaks, ends !== undefined) : undefined;
   return {
     bestUnmoved: unmoved.judged,
     slowing,
@@ -809,6 +806,16 @@ function observe(s: Mutable<State>, current: Since, now: ThisRead, best: Judged 
     exhausted,
     ends: exhausted === undefined ? undefined : ends,
   };
+}
+
+/**
+ * `Observed.exhausted` of a read that answers for a stroke: the matches, off the frame, or the whole tree, holding no
+ * target, left unmoved UNMOVED_STROKES_EXHAUST strokes in a row or `proven` so by the tree (`Observed.ends`).
+ */
+function exhaustion(offFrame: boolean, noTarget: boolean, streaks: Streaks, proven: boolean): Observed['exhausted'] {
+  if (offFrame && (streaks.all >= UNMOVED_STROKES_EXHAUST || proven)) return 'matches';
+  if (noTarget && (streaks.tree >= UNMOVED_STROKES_EXHAUST || proven)) return 'tree';
+  return undefined;
 }
 
 /**

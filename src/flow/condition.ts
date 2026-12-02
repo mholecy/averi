@@ -100,7 +100,7 @@ async function combine(arms: Condition[], decisive: 'yes' | 'no', tree: UiNode, 
 }
 
 export function describeCondition(cond: Condition): string {
-  if (cond.element) return `element ${describeElementSpec(cond.element)}`;
+  if (cond.element) return `element ${describeElementSpec(cond.element)}${cond.absent === true ? ' absent' : ''}`;
   if (cond.state) return `state ${cond.state}`;
   if (cond.any) return `any(${cond.any.map(describeCondition).join(', ')})`;
   if (cond.all) return `all(${cond.all.map(describeCondition).join(', ')})`;

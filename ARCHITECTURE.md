@@ -288,7 +288,8 @@ line excepted: `interact/fill-text.ts`).
 - `config.ts` — the schema, its types and the pure walks (references, `detect` cycles, the container and destructive
   rules, `stepsAreDestructive`, `appIdOf`); no I/O. `load.ts` — everything that touches the file system;
   `loadProjectConfig` is the one place `flow/` reads `process.env`, and nothing in `src/` writes it.
-  `credentials.ts` — `$name`/`${VAR}` expansion, frozen per run; a secret is never empty.
+  `credentials.ts` — `$name`/`${VAR}` expansion, frozen per run; a secret is never empty, and text shows it as `***`
+  (`redactSecrets`, behind `FlowEngine#redact`).
 - `condition.ts` — everything asked of a `Condition` (`evaluateCondition`, three-valued over `ui-tree/verdict.ts`).
 - `launch.ts` — the ONE launch (`launchApp`), the flow's `launch:` step and the `launch_app` tool alike;
   `EngineSession` counts wipes per server; `launchedLine` the one spelling.

@@ -314,7 +314,8 @@ async function pollValue(
     // empty input reads "" and keeps every round: its text may be late.
     // `lost` rides along as read (undefined: found); typeAndConfirm's `unread` arm keeps it only when set.
     if (observed === undefined && i >= 1) return { observed, steady: false, lost: found.lost };
-    await sleep(pollMs);
+    // A pause between two reads, never after the last: nothing reads after it.
+    if (i < READ_BACK_POLLS - 1) await sleep(pollMs);
   }
   return { observed, steady: observed !== undefined && observed === previous };
 }

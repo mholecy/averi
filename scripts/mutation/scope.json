@@ -27,7 +27,7 @@
     "group": "core",
     "tests": ["tests/interact/fill-verdict.test.ts"],
     "floor": 97,
-    "baseline": "99.35 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 155 mutants, 154 killed, 1 survived — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
+    "baseline": "99.38 % on 2026-12-02 (round w1c at close, A104: a clear nobody saw end empty said in deletes; `npm run mutate -- --group core --force`, cold, 354 s): 162 mutants, 161 killed, 1 survived. The floor stays"
   },
   "src/interact/fill-landing.ts": {
     "group": "core",
@@ -39,7 +39,7 @@
     "group": "core",
     "tests": ["tests/interact/fill-type.test.ts"],
     "floor": 91,
-    "baseline": "93.83 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 243 mutants, 223 killed, 5 timeouts, 10 survived, 5 without coverage — A28's survivors, as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
+    "baseline": "93.95 % on 2026-12-02 (round w1c at close, A104's clear verdict and poll sleep; `npm run mutate -- --group core --force`, cold, 354 s): 248 mutants, 228 killed, 5 timeouts counted killed, 10 survived, 5 without coverage. The floor stays"
   },
   "src/interact/fill-refetch.ts": {
     "group": "core",
@@ -87,7 +87,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/geometry*.test.ts"],
     "floor": 95,
-    "baseline": "97.09 % on 2026-11-17 (A75: the scroll clips moved out to scroll-clips.ts; `npm run mutate -- --group core --force --mutate src/ui-tree/geometry.ts,src/ui-tree/scroll-clips.ts`, cold, 70 s): 653 mutants, 19 survived, 2 timeouts counted killed, 0 without coverage. With scroll-clips.ts, 1160 mutants and 55 survived: as many survivors as the one-file run of 2026-11-03 (D59b review round 2, 55 in 1175)"
+    "baseline": "97.43 % on 2026-12-02 (round w1c at close, A82's screenOf on-layout rect, unchanged since w1a; `npm run mutate -- --group core --force`, cold, 354 s): 661 mutants, 640 killed, 4 timeouts counted killed, 17 survived. The floor stays"
   },
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
@@ -105,25 +105,25 @@
     "group": "scene",
     "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts"],
     "floor": 93,
-    "baseline": "96.34 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55): 1119 mutants, 35 survived, 16 timeouts counted killed, 6 without coverage — the load reads it high (ADR 0038's A25 amendment)"
+    "baseline": "95.18 % on 2026-12-02 (round w1c at close, A102: inStopFrame clamped with aboveLine; `npm run mutate -- --group scene --force`, cold, 140 s): 1099 mutants, 1044 killed, 2 timeouts counted killed, 47 survived, 6 without coverage. The floor stays"
   },
   "src/ui-tree/reading-order.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts"],
     "floor": 86,
-    "baseline": "88.11 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 185 mutants, 22 survived — ADR 0038's A25 amendment lists them"
+    "baseline": "89.25 % on 2026-12-02 (round w1c at close, A102: peersOf gates `before` on all peers; `npm run mutate -- --group scene --force`, cold, 140 s): 186 mutants, 157 killed, 9 timeouts counted killed, 20 survived. The floor stays"
   },
   "src/ui-tree/later-edges.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/later-edges.test.ts", "tests/ui-tree/overlaid-edge.test.ts"],
     "floor": 95,
-    "baseline": "97.35 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 151 mutants, 4 survived — ADR 0038's A25 amendment lists them"
+    "baseline": "97.28 % on 2026-12-02 (round w1c at close, its tests unchanged; A102's scene changes beside it; `npm run mutate -- --group scene --force`, cold, 140 s): 147 mutants, 143 killed, 4 survived. The floor stays"
   },
   "src/ui-tree/remedy-text.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/presented-remedy.test.ts", "tests/interact/touch-remedy.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/adapters/idb-presented-layer.test.ts", "tests/adapters/android-presented-window.test.ts"],
     "floor": 96,
-    "baseline": "98.37 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55, no timeout in this module): 123 mutants, 121 killed, 2 survived — `layer?.label` where a typed layer is defined (2), equivalent, which standing.ts carried before A26; 98.31 % the same day (A26, joined, before the review's one purpose union and cutPinnedRemedyText): 118 mutants, the same 2 survived"
+    "baseline": "98.47 % on 2026-12-02 (round w1c at close, its tests grown by A101/A102; `npm run mutate -- --group scene --force`, cold, 140 s): 131 mutants, 129 killed, 2 survived. The floor stays"
   },
   "src/interact/touch-remedy.ts": {
     "group": "scene",
@@ -135,7 +135,7 @@
     "group": "core",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.43 % on 2026-12-01 (A94: the host's own temporary folder scrubbed to `<tmp>` before home; the same A98 core run): 256 mutants, 251 killed, 4 survived, 1 runtime error. The floor stays"
+    "baseline": "98.34 % on 2026-12-02 (round w1b at close, A94's code-review follow-up merged; `npm run mutate -- --group core --force`, cold, 355 s): 242 mutants, 237 killed, 4 survived, 1 runtime error. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "core",

@@ -73,14 +73,13 @@ export interface FillResult {
   /** The length of the value typed — never the value, which may be a credential. 0 for a focus or a clear alone. */
   typed: number;
   /**
-   * With `clear` only (absent otherwise): how many characters the input held
-   * when the clear began — what clearText deleted, the field verified empty
-   * after unless `readBack` is `lost` (the read after a delete did not find
-   * the field: nothing then says the field is empty — a field the keyboard
-   * moved still held `XX` behind "cleared 7 characters first"); 0 when it
-   * held none (an input's null value is an empty one: the adapters turn ""
-   * into null), or when the first round of deletes changed nothing
-   * (fill-clear.ts#ClearFacts, `clearUnchanged`). `unmeasured` when the
+   * With `clear` only (absent otherwise): the characters the clear was SEEN
+   * to delete — how many the input held when the clear began, when a read
+   * after the deletes saw the field end empty; 0 when it held none (an
+   * input's null value is an empty one: the adapters turn "" into null), or
+   * when nothing saw it end empty (fill-clear.ts#ClearFacts). When a reply
+   * says these and when `clearDeletes`: fill-verdict.ts#judgeFill, which
+   * also tells the case said wrong before A104 (2026-12-02). `unmeasured` when the
    * matched node is not an input: its length is not the field's — a label's
    * text, or no value at all — so no delete was sent (deletes counted off a
    * WDA label's text went into whatever had focus, and a label with no value
@@ -99,14 +98,18 @@ export interface FillResult {
    * field reporting a placeholder, after the field had in fact emptied. With
    * a value typed after it, the exact read-back decides (a field that ignores
    * deletes fails there); judgeFill makes it a reason only when the read-back
-   * did not land. `deletes`: every delete the clear sent, all rounds — the
-   * unchanged one included, which deleted nothing anyone saw (so when it was
-   * the FIRST round, `cleared` is 0 — else "cleared 9 characters first"
-   * would be said of an empty hinted field). Never set on a MASKED reading:
-   * bullets are no hint, and an unchanged masked field fails as clear-twice
-   * (fill-clear.ts, `deletesChangedNothing`).
+   * did not land. Nothing saw the field empty, so `cleared` is 0 and the
+   * deletes are `clearDeletes` (fill-verdict.ts#judgeFill). Never set on a
+   * MASKED reading: bullets are no hint, and an unchanged masked field fails
+   * as clear-twice (fill-clear.ts, `deletesChangedNothing`).
    */
-  clearUnchanged?: { shows: number; deletes: number };
+  clearUnchanged?: { shows: number };
+  /**
+   * With `clear` on an input only: every delete the clear sent, all rounds,
+   * the unchanged one included (0 when none; fill-clear.ts#ClearFacts
+   * `deletes`). When a reply says them: fill-verdict.ts#judgeFill.
+   */
+  clearDeletes?: number;
   /**
    * With `clear` on an input only: the clear ended with the field reading
    * EXACTLY its named placeholder (UiNode.placeholder) — empty by

@@ -217,6 +217,25 @@ describe('compareTextParity — type size, the validation pair', () => {
     expect(r.findings.filter((f) => f.field === 'text')).toHaveLength(1);
   });
 
+  it('zero ink on both sides reads 0% apart, never NaN — a NaN passed every tolerance and printed NaN% (A103)', () => {
+    // A box the recognizer rounds to 0 px high on both platforms: the same height, so 0% apart.
+    const c = contract([{ id: 'dot', text: '.' }], { tolerance_size_pct: 1 });
+    const r = compareTextParity(c, {
+      android: { tree: root(1080, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 0)] }), pngWidth: 1080 } },
+      ios: { tree: root(402, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 0)] }), pngWidth: 1206 } },
+    });
+    expect(r.rows[0].sizeDelta).toBe(0);
+    expect(formatTextParity(r)).not.toContain('NaN');
+    expect(r.pass).toBe(true);
+    // One side without ink against one with it stays a finding: 100% apart.
+    const one = compareTextParity(c, {
+      android: { tree: root(1080, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 0)] }), pngWidth: 1080 } },
+      ios: { tree: root(402, [text('dot', '.')]), ocr: { byId: ocrMap({ dot: [line('.', 9)] }), pngWidth: 1206 } },
+    });
+    expect(one.rows[0].sizeDelta).toBe(100);
+    expect(one.findings.filter((f) => f.field === 'size')).toHaveLength(1);
+  });
+
   it('size is NOT compared on a multi-line anchor — line boxes do not compose into one height', () => {
     const c = contract([{ id: 'a', text: 'one two' }]);
     const r = compareTextParity(c, {

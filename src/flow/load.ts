@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Platform } from '../adapters/types.js';
 import { inertKeyboardDismissNote, parseConfig, type AveriConfig } from './config.js';
-import type { EnvValues } from './credentials.js';
+import { VARIABLE_NAME, type EnvValues } from './credentials.js';
 
 /**
  * Loading: everything that touches the file system to turn a project into a
@@ -167,7 +167,8 @@ export async function loadConfigIfPresent(path: string): Promise<AveriConfig | u
  * (measured 2026-08-05: a first-load-wins read kept typing stale credentials
  * for the server's whole lifetime). Returned, not written into
  * `process.env`: nothing is written, so nothing needs refreshing on the next
- * load, and no state decides a value. A missing file contributes nothing.
+ * load, and no state decides a value. A missing file contributes nothing; one that cannot be read is refused
+ * (`readEnvFile`).
  *
  * So a name REMOVED from .env.averi is gone on the next load (kept in
  * `process.env`, a removed `AVERI_ENV` would keep every later run on the old
@@ -189,18 +190,38 @@ export async function envBeside(
   processEnv: EnvValues,
 ): Promise<{ env: EnvValues; contributed: Readonly<Record<string, string>> }> {
   const envPath = join(configDir(configPath), '.env.averi');
-  const fromFile = parseEnvFile(await readFile(envPath, 'utf8').catch(() => ''));
-  const contributed: Record<string, string> = {};
+  const fromFile = parseEnvFile(await readEnvFile(envPath));
+  // Null-prototype, as parseEnvFile's: a `__proto__=` line is a name like any other, not a prototype to set.
+  const contributed: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [name, value] of Object.entries(fromFile)) {
-    if (processEnv[name] === undefined) contributed[name] = value;
+    // The shell's only when it holds the name as its own: `constructor` is every object's, not a shadowing export.
+    if (!Object.hasOwn(processEnv, name) || processEnv[name] === undefined) contributed[name] = value;
   }
   return { env: Object.freeze({ ...processEnv, ...contributed }), contributed: Object.freeze(contributed) };
 }
 
+/**
+ * The text of `.env.averi`; "" when there is none. Any other failure to read it (a directory, no permission) is
+ * refused naming the file: read as empty, every variable it sets would be refused as "not set — set it in
+ * .env.averi", the very file the user set it in.
+ */
+async function readEnvFile(envPath: string): Promise<string> {
+  try {
+    return await readFile(envPath, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    // The code, not the message: an EACCES message names the path again.
+    throw new Error(`Cannot read ${envPath}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`, { cause: err });
+  }
+}
+
+/** One `.env.averi` assignment: `[export ]NAME=value`, the name a flow/credentials.ts#VARIABLE_NAME. */
+const ENV_LINE = new RegExp(`^\\s*(?:export\\s+)?(${VARIABLE_NAME.source})\\s*=\\s*(.*?)\\s*$`);
+
 function parseEnvFile(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
+  const out: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const line of raw.split('\n')) {
-    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    const m = line.match(ENV_LINE);
     if (!m || line.trimStart().startsWith('#')) continue;
     const [, name, rawValue] = m;
     out[name] = rawValue.replace(/^(['"])(.*)\1$/, '$2');

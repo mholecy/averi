@@ -638,6 +638,21 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
+  // The clock stepped back since the handed read ended (it ended "5 s from now"): nothing has passed, so the pause is
+  // the 100 ms read's 400 — not 5 s longer.
+  it('a clock stepped back since the handed read ended: the pause is its read\'s, never lengthened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    resetSleeps();
+    try {
+      const now = Date.now();
+      const ahead = handing({ tree, startedAt: now + 4900, endedAt: now + 5000 });
+      await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: ahead.first });
+      expect(sleeps).toEqual([400]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('nothing handed: the poll is the poll it always was', async () => {
     const { adapter, reads } = counting();
     const outcome = await pollTree(adapter, () => 'yes', { timeoutMs: 0, pollMs: 5, first: handing(undefined).first });

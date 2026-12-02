@@ -187,8 +187,9 @@ function headingsOver(order: readonly Placed[], target: Placed): Placed[] {
  * in `before`, `unordered` or `listedBefore`, and, listed after it, no cover by the draw order either (`seenUnder`: the
  * screenshot overrides the listing for exactly that pair; only a peer in play as a cover — one listed after it that
  * holds no part of its centre stays the draw order's, D84): the lab's W, seen over C. A peer seen OVER it stays the
- * cover the listing made it, named `seenOver` instead of `unordered`: C, under W. An untold pair is as with no
- * screenshot.
+ * cover the listing made it, named `seenOver` instead of `unordered`: C, under W. One seen under that holds the centre
+ * still puts the peers listed before in play (`before`'s gate asks every peer): the eyes dropped that one pair, not a
+ * peer seen over the target beside it. An untold pair, beside it or not, is as with no screenshot (ADR 0024).
  */
 function peersOf(
   order: readonly Placed[],
@@ -232,16 +233,17 @@ function peersOf(
     return pair === undefined || pair.seen === 'untold' || pair.seen === 'clear' ? undefined : pair.seen;
   };
   const overIt = (p: Placed): boolean => peerSeen(p) === 'over';
+  // In play when any peer listed before holds the centre, one seen under it too (THE ORDER SEEN above).
+  const listedBeforeAll = peers.filter((p) => p.at < target.at);
+  const beforeInPlay = listedBeforeAll.some(holdsCentre) ? listedBeforeAll : [];
   const kept = peers.filter((p) => peerSeen(p) !== 'under');
   const listedBefore = kept.filter((p) => p.at < target.at);
-  const before = listedBefore.some(holdsCentre) ? listedBefore : [];
+  const before = beforeInPlay.length > 0 ? listedBefore : [];
   const after = kept.filter((p) => p.at > target.at && holdsCentre(p));
   const overlapping = [...before, ...after];
   // Dropped by what was seen: only a peer in play as a cover — listed before when one listed before holds the centre,
   // listed after when it holds it itself (a peer clear of the centre stays the draw order's to judge, whatever a seen
   // order says of it; no question of the target asks about it).
-  const listedBeforeAll = peers.filter((p) => p.at < target.at);
-  const beforeInPlay = listedBeforeAll.some(holdsCentre) ? listedBeforeAll : [];
   const inPlay = [...beforeInPlay, ...peers.filter((p) => p.at > target.at && holdsCentre(p))];
   return {
     before,

@@ -77,8 +77,10 @@ export interface ListOpts {
 
 /**
  * `adb devices -l`, then `getprop ro.build.version.release` on each device
- * adb calls `device` (an offline or unauthorized one cannot answer; its
- * version is `unknown`). The getprop's argv is adb-shell.ts#adbShellArgv's:
+ * adb calls `device`, all at once (`androidVersion`: a getprop that fails is
+ * `unknown`, its device still listed; an offline or unauthorized one cannot
+ * answer and is not asked — `unknown` too). The listing keeps adb's order.
+ * The getprop's argv is adb-shell.ts#adbShellArgv's:
  * a word is quoted only where `sh` would interpret it, so this one goes plain.
  *
  * `versions: false` lists from `adb devices -l` alone — why, and what it
@@ -95,27 +97,32 @@ export interface ListOpts {
 export async function listAndroidDevices(exec: ExecFn = defaultExec, opts: ListOpts = {}): Promise<Device[]> {
   const versions = opts.versions ?? true;
   const { stdout } = await exec('adb', ['devices', '-l']);
-  const devices: Device[] = [];
+  const listed: Promise<Device>[] = [];
   for (const line of stdout.toString('utf8').split('\n').slice(1)) {
     const match = line.trim().match(ADB_LINE);
     if (!match) continue;
     const [, id, adbState] = match;
     const state = adbState as AdbState;
     const model = line.match(/model:(\S+)/)?.[1] ?? id;
-    let osVersion = 'unknown';
-    if (versions && state === 'device') {
-      const prop = await exec('adb', adbShellArgv(id, ['getprop', 'ro.build.version.release']));
-      osVersion = prop.stdout.toString('utf8').trim() || 'unknown';
-    }
-    devices.push({
-      id,
-      platform: 'android',
-      name: model,
-      osVersion,
-      state: ADB_STATES[state].state,
-    });
+    const osVersion = versions && state === 'device' ? androidVersion(exec, id) : Promise.resolve('unknown');
+    listed.push(osVersion.then((v) => ({ id, platform: 'android', name: model, osVersion: v, state: ADB_STATES[state].state })));
   }
-  return devices;
+  return Promise.all(listed);
+}
+
+/**
+ * One device's `getprop ro.build.version.release`, asked beside every other device's (listAndroidDevices); `unknown`
+ * when it says nothing or fails. Never throws: a device whose transport fails between `adb devices` and its getprop is
+ * still listed in the state adb gave it — the version is the one thing it could not tell — and the other devices
+ * with it. A stuck transport still waits out exec's own bound, but beside the others, not before them.
+ */
+async function androidVersion(exec: ExecFn, id: string): Promise<string> {
+  try {
+    const prop = await exec('adb', adbShellArgv(id, ['getprop', 'ro.build.version.release']));
+    return prop.stdout.toString('utf8').trim() || 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 /**

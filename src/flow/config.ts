@@ -155,8 +155,9 @@ const condition: z.ZodType<Condition> = z.lazy(() =>
       element: elementSpecSchema.optional(),
       absent: z.boolean().optional(),
       state: z.string().optional(),
-      any: z.array(condition).optional(),
-      all: z.array(condition).optional(),
+      // Never empty: an empty `all:` would hold on every screen (a state reached without its ladder), `any:` on none.
+      any: z.array(condition).min(1, 'any needs at least one condition').optional(),
+      all: z.array(condition).min(1, 'all needs at least one condition').optional(),
     })
     .strict()
     .refine((c) => [c.element, c.state, c.any, c.all].filter((v) => v !== undefined).length === 1, {
@@ -242,6 +243,15 @@ const PLATFORM_KEYS = ['android', 'ios'] as const;
 type PlatformKey = (typeof PLATFORM_KEYS)[number];
 const isPlatformKey = (k: string): k is PlatformKey => (PLATFORM_KEYS as readonly string[]).includes(k);
 
+/**
+ * A `type_pin` keypad's pattern: each digit taps the key whose id or text is the pattern with `{digit}` replaced by
+ * it, so a pattern without `{digit}` would tap one key for every digit and pass, and an empty one names no key.
+ */
+const keypadPattern = (key: 'id_pattern' | 'text_pattern') =>
+  z.string().refine((p) => p.includes('{digit}'), {
+    message: `${key} must hold {digit}, where each digit goes — without it every digit would tap the same key`,
+  });
+
 /** A step nested in a container — `branch`'s arms, `optional`, a platform override — judged as any step is. */
 const nestedStep: z.ZodType<Step> = z.lazy(() => step);
 
@@ -267,8 +277,8 @@ const STEP_KINDS = {
       value: z.string(),
       keypad: z
         .object({
-          id_pattern: z.string().optional(),
-          text_pattern: z.string().optional(),
+          id_pattern: keypadPattern('id_pattern').optional(),
+          text_pattern: keypadPattern('text_pattern').optional(),
         })
         .strict()
         .refine((k) => (k.id_pattern === undefined) !== (k.text_pattern === undefined), {

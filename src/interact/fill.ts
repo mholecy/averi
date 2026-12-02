@@ -226,6 +226,7 @@ export async function fillField(
   let maskedAppend: FillResult['maskedAppend'];
   let cleared: FillResult['cleared'];
   let clearUnchanged: FillResult['clearUnchanged'];
+  let clearDeletes: FillResult['clearDeletes'];
   // How the clear ended (fill-clear.ts#ClearFacts) — undefined without one.
   let clearEnd: ClearFacts['end'] | undefined;
   if (clear && !isInput) {
@@ -251,8 +252,9 @@ export async function fillField(
     if (next.step.do === 'fail') throw failure(next.step.failure);
     const { facts } = next.step;
     cleared = facts.cleared;
+    clearDeletes = facts.deletes;
     clearEnd = facts.end;
-    if (clearEnd.kind === 'unchanged') clearUnchanged = { shows: clearEnd.shows, deletes: clearEnd.deletes };
+    if (clearEnd.kind === 'unchanged') clearUnchanged = { shows: clearEnd.shows };
   }
 
   // What the field showed when typing began — the read-back's mismatch error
@@ -360,6 +362,7 @@ export async function fillField(
     typed: value.length,
     cleared,
     clearUnchanged,
+    clearDeletes,
     clearPlaceholder: clearEnd?.kind === 'empty' ? clearEnd.placeholder : undefined,
     readBack,
     ...(retyped.length > 0 && { retyped }),

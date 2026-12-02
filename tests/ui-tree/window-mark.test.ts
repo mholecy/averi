@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { everyNode, type FocusedWindow, type UiNode } from '../../src/adapters/types.js';
 import { parseFocusedWindow } from '../../src/adapters/android-wm.js';
-import { markByWindow, markedForMiss } from '../../src/ui-tree/window-mark.js';
+import { CallWindow, markByWindow, markedForMiss } from '../../src/ui-tree/window-mark.js';
 import { missNote, missOf, presentedAloneHeadline, type Miss } from '../../src/ui-tree/miss.js';
 import { presentationOf } from '../../src/ui-tree/presentation.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -154,5 +154,66 @@ describe('markedForMiss: asks the adapter only for a miss on an unmarked active-
     expect(await markedForMiss(adapter, { lastTree: tree }, 'id:"lab.dialog-fullscreen.S"')).toBe(tree);
     expect(await markedForMiss(adapter, { lastTree: tree, readError: new Error('dump failed') }, A)).toBe(tree);
     expect(asked).toHaveLength(0);
+  });
+});
+
+/**
+ * CallWindow: one scroll_until call's word, asked once per window and kept for its later reads — but only a word that
+ * marked the read it was asked for. A word that marks nothing (`unknown`: a transition with no focus; a frame not the
+ * root's: a window opened or closed between the dump and the read) may be transient: it is asked once more on the next
+ * read of that window, and that second word is kept whatever it says — at most one more ask (about 26 ms) per window.
+ */
+describe('CallWindow: the word kept for a window only once it marks a read, or is said twice', () => {
+  const saying = (...words: FocusedWindow[]) => {
+    let asked = 0;
+    return { asked: () => asked, adapter: { focusedWindow: async () => words[Math.min(asked++, words.length - 1)]! } };
+  };
+  const misses = () => false;
+  const screenOf = (m: UiNode) => m.presentation;
+
+  it('a transient unknown on dialog-fullscreen (a transition, no focus): asked again on the next read, which is marked', async () => {
+    const tree = uiautomator('dialog-fullscreen');
+    const { asked, adapter } = saying({ of: 'unknown' }, wm('dialog-fullscreen'));
+    const call = new CallWindow(adapter);
+    expect(screenOf(await call.mark(tree, misses))).toBeUndefined();
+    expect(screenOf(await call.mark(tree, misses))).toBe('screen');
+    expect(screenOf(await call.mark(tree, misses))).toBe('screen');
+    expect(asked()).toBe(2);
+  });
+
+  it('a word of another frame (a window closed between the dump and the read): asked again, and the second word marks it', async () => {
+    const tree = uiautomator('dialog-fullscreen');
+    const { asked, adapter } = saying({ of: 'stacked', frame: { x: 0, y: 106, width: 1080, height: 2087 }, screen: SCREEN }, wm('dialog-fullscreen'));
+    const call = new CallWindow(adapter);
+    expect(await call.mark(tree, misses)).toBe(tree);
+    expect(screenOf(await call.mark(tree, misses))).toBe('screen');
+    expect(asked()).toBe(2);
+  });
+
+  it('an unknown said twice is settled: kept, never asked a third time on that window', async () => {
+    const tree = uiautomator('dialog-fullscreen');
+    const { asked, adapter } = saying({ of: 'unknown' });
+    const call = new CallWindow(adapter);
+    for (let i = 0; i < 5; i++) expect(await call.mark(tree, misses)).toBe(tree);
+    expect(asked()).toBe(2);
+  });
+
+  it('a word that marks the read is asked once and kept for every later read of that window', async () => {
+    const tree = uiautomator('dialog-fullscreen');
+    const { asked, adapter } = saying(wm('dialog-fullscreen'));
+    const call = new CallWindow(adapter);
+    for (let i = 0; i < 5; i++) expect(screenOf(await call.mark(tree, misses))).toBe('screen');
+    expect(asked()).toBe(1);
+  });
+
+  it('a read that holds the target asks nothing, the second ask too', async () => {
+    const tree = uiautomator('dialog-fullscreen');
+    const { asked, adapter } = saying({ of: 'unknown' }, wm('dialog-fullscreen'));
+    const call = new CallWindow(adapter);
+    expect(await call.mark(tree, () => true)).toBe(tree);
+    expect(asked()).toBe(0);
+    expect(await call.mark(tree, misses)).toBe(tree);
+    expect(await call.mark(tree, () => true)).toBe(tree);
+    expect(asked()).toBe(1);
   });
 });

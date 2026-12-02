@@ -49,7 +49,7 @@ import { asksAbsence, describeCondition, evaluateCondition } from './condition.j
 import { holdTracker } from './hold-tracker.js';
 import { WipesAhead } from './wipes-ahead.js';
 import { launchApp, launchedLine, WIPE_LABEL, type EngineSession } from './launch.js';
-import { resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
+import { redactSecrets, resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
 
 export interface TraceEntry {
   action: string;
@@ -1315,7 +1315,8 @@ export class FlowEngine {
       if (spec.keypad) {
         const { id_pattern, text_pattern } = spec.keypad;
         for (const digit of pin) {
-          const key: ElementSpec = id_pattern
+          // The schema admits exactly one pattern, and one that holds `{digit}` (flow/config.ts#keypadPattern).
+          const key: ElementSpec = id_pattern !== undefined
             ? { id: id_pattern.replace('{digit}', digit) }
             : { text: text_pattern!.replace('{digit}', digit) };
           await this.tapSpec(key, this.tapTimeoutMs, true);
@@ -1401,8 +1402,9 @@ export class FlowEngine {
     );
     // The words and their layout are interact/fill-text.ts's, the MCP
     // reply's beside it: what was DONE, never what was asked —
-    // `(cleared N characters first)` only when a delete was sent, and a
-    // read-back with nothing to compare makes the line itself `⚠ fill … —
+    // `(cleared N characters first)` or `(N deletes sent)` only as
+    // interact/fill-verdict.ts#judgeFill's `sent` says; and a read-back
+    // with nothing to compare makes the line itself `⚠ fill … —
     // NOT verified: …` (docs/bugs/2026-10-08-ios-fill-unverified-reports-
     // filled-and-cleared.md: an idb label node printed `(cleared)` on a
     // field nothing reached). Masking the value is this engine's call.
@@ -1822,11 +1824,7 @@ export class FlowEngine {
   }
 
   private redact(text: string): string {
-    let out = text;
-    for (const secret of this.secrets) {
-      if (secret.length > 0) out = out.split(secret).join('***');
-    }
-    return out;
+    return redactSecrets(text, this.secrets);
   }
 
   private async guard<T>(fn: () => Promise<T>): Promise<T> {

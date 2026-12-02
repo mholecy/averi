@@ -67,19 +67,27 @@ export async function markedForMiss(
  * One `scroll_until` call's word from the window manager: asked once per window — a read whose root bounds the last
  * word was not asked for, which holds no match of the target — and every later read of that window marked by it. A
  * read of other bounds is a window the word is not about: it is asked again, or (holding a match) left as it is.
+ * A word that marked nothing of the read it was asked for (`unknown`: no focus in a transition; a frame not the
+ * root's: a window opened or closed between the dump and the read) may be transient, so it is not kept: the next read
+ * of that window asks once more, and that second word is kept whatever it says. At most one more ask a window (one adb
+ * round trip, about 26 ms), and only where the first word marked nothing; a settled `unknown` is asked twice, never
+ * more.
  */
 export class CallWindow {
-  private said: { rect: Rect; window: FocusedWindow } | undefined;
+  private said: { rect: Rect; window: FocusedWindow; kept: boolean } | undefined;
 
   constructor(private readonly adapter: Pick<DeviceAdapter, 'focusedWindow'>) {}
 
   /** `tree` marked by the word on its window; `holdsTarget` — the call has matched the target, so no miss's word is asked for this read (asked only of a tree the word may type). */
   async mark(tree: UiNode, holdsTarget: () => boolean): Promise<UiNode> {
     if (!windowMayBeTyped(tree) || this.adapter.focusedWindow === undefined) return tree;
-    if (this.said === undefined || !sameRectWithinPixel(this.said.rect, tree.rect)) {
-      if (holdsTarget()) return tree;
-      this.said = { rect: tree.rect, window: await this.adapter.focusedWindow() };
-    }
-    return markByWindow(tree, this.said.window);
+    const said = this.said;
+    const sameWindow = said !== undefined && sameRectWithinPixel(said.rect, tree.rect);
+    if (sameWindow && said.kept) return markByWindow(tree, said.window);
+    if (holdsTarget()) return tree;
+    const window = await this.adapter.focusedWindow();
+    const marked = markByWindow(tree, window);
+    this.said = { rect: tree.rect, window, kept: marked !== tree || sameWindow };
+    return marked;
   }
 }
