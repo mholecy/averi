@@ -8,6 +8,7 @@ the `verify` leg, ARCHITECTURE.md §8), `8a76f5c5` (review: one `watching` helpe
 the lab emulator (below).
 Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the optional tap's probe produces and takes
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
+Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
 
 ## Context
 
@@ -102,6 +103,15 @@ Each use is one of two things.
   run's own fresh read could have been taken just before the other call's tap), widened by at most the 1 s bound plus
   the handed snapshot's age within its read. Calls on one device are not meant to overlap; nothing here serializes
   them.
+
+- (R3) The settle's own blind band. `interact/resolve.ts#resolveSettled` proves the target at one rect on two
+  consecutive reads, and the tap follows the second snapshot: a change that lands between that snapshot and the tap
+  is not seen. On Android the band is about 0.7 s, from the dump's snapshot to the tap. On a `type_pin` keypad, whose
+  keys go about 4.2 s apart, it falls about 3.5–4.2 s after the previous press, so a keypad that re-lays then is
+  tapped at its old coordinates. It is base's residual, older than the hand-off and not widened by it: the tap point
+  comes off the fresh tree. It holds for every `tap:` and `fill:`, not only a keypad key. Inferred from A105a's
+  timings (backlog A105, A118), not measured. ADR 0021 decision 7's residual, motion that outlasts a second of
+  silence and is read mid-motion, is the same class on the scroll side.
 
 ## Costs accepted
 
