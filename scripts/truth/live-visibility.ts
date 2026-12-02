@@ -112,6 +112,9 @@ export type VerdictClass =
   | 'off-band'
   | 'unsettled-read'
   | 'no-retry'
+  // The keypad cases (live-keypad.ts#judgeKeypad, A105a): a `type_pin:` flow that did not fail while the pad received
+  // other digits than its PIN.
+  | 'keypad-claim'
   // run-case.ts (T10): no first state to judge, the app wrote none after the calls (live-cases.ts#noFirstState) —
   // a broken lab app, not averi's; it fails the run (summarize).
   | 'no-state';

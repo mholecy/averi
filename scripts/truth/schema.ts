@@ -87,10 +87,12 @@ export interface CatalogTarget {
  * fields), which only the React Native lab app builds (appOf); `held` screens that render late (backlog D30: bare for
  * seconds, then a screen outside a state — the live golden's `ensure` group, ADR 0033's held "no"), no targets, no
  * truth captured; `views` classic Android Views hosted outside Compose (backlog D77: rn-banner's native twin, a target
- * drawn over a later-listed control), which only the Android lab app builds (Views.kt). In this order in the generated
- * catalog (scripts/truth/catalog.ts).
+ * drawn over a later-listed control), which only the Android lab app builds (Views.kt); `keypad` an app's own PIN pad of
+ * digit keys (backlog A105a: static, shuffled at once or late after each press, slid to a new place), the live golden's
+ * keypad cases (live-keypad.ts), which only the Android lab app builds (Keypad.kt), no targets, no truth captured. In
+ * this order in the generated catalog (scripts/truth/catalog.ts).
  */
-export const FAMILIES = ['base', 'presented', 'forms', 'edges', 'bars', 'false-covers', 'text', 'react-native', 'held', 'views'] as const;
+export const FAMILIES = ['base', 'presented', 'forms', 'edges', 'bars', 'false-covers', 'text', 'react-native', 'held', 'views', 'keypad'] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /**
@@ -157,12 +159,26 @@ export interface CatalogCell {
   ime?: 'floating';
   /** A held cell's phases (the held family; Held.swift, Held.kt): drawn bare for `bareMs`, then a spinner for `spinnerMs` (none without it), then Welcome. */
   held?: HeldSpec;
+  /** A keypad cell's pad (the keypad family; Keypad.kt): what it does after each press. */
+  keypad?: KeypadSpec;
 }
 
 /** How long a held cell draws each phase before Welcome, in ms (CatalogCell.held). */
 export interface HeldSpec {
   bareMs: number;
   spinnerMs?: number;
+}
+
+/**
+ * A keypad cell's pad (CatalogCell.keypad): ten digit keys, each identified lab.<cell>.<digit> and labelled with its
+ * digit (the identifier follows the label wherever it is laid). After each press, `afterMs` later: `none` nothing;
+ * `shuffle` the digits laid on the keys anew, in another order; `slide` the whole pad animated over `slideMs` to another
+ * offset. The model (LabState.fields.pin) is every digit the pad received, in order.
+ */
+export interface KeypadSpec {
+  motion: 'none' | 'shuffle' | 'slide';
+  afterMs?: number;
+  slideMs?: number;
 }
 
 /** averi.yaml settings per platform, merged over the golden mode's own (`bundleId`, `treeSource`, `package`). */
@@ -310,13 +326,17 @@ export interface LabState {
   density?: number;
   frames: Record<string, Rect>;
   /**
-   * `tap` a target's action fired; `dismissed` a layer went away; `button` a layer's own button; on a form cell
+   * `tap` a target's action fired (on a keypad cell, a key's press, `tag` its digit — the keys are no catalog targets,
+   * KeypadSpec); `dismissed` a layer went away; `button` a layer's own button; on a form cell
    * `focus` a field took the focus (`tag` empty: none has it), `submit` the submit fired (`tag` `valid`/`invalid`),
    * `select` a picker row was chosen (`tag` its code); `touch` a touch began in one of the app's windows (`tag` `x,y`,
    * screen coordinates in the state's units) — the probe's positive control.
    */
   events: (ProbeEvent & { at: number })[];
-  /** A form cell's oracle — absent on the coloured-target cells. */
+  /**
+   * A form cell's oracle — absent on the coloured-target cells; on a keypad cell its one `pin`, the digits the pad
+   * received (KeypadSpec).
+   */
   fields?: Record<string, FieldState>;
   /** The field holding the focus, or null. */
   focus?: string | null;

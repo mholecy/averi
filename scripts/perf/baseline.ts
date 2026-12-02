@@ -6,6 +6,7 @@ import type { IosTreeSourceKind } from '../../src/adapters/ios-node.js';
 import type { Platform } from '../../src/adapters/types.js';
 import { errorMessage } from '../../src/util/error-message.js';
 import { AndroidLab, IosLab, LAB_APP, LAB_WDA_PORT } from '../truth/lab-device.js';
+import { KEYPAD_PIN, keypadFlow } from '../truth/live-keypad.js';
 import { allPassed, claimsDone, claimsTap, claimsVisible, firstLine, isError, OCR_FAILED_CLOSED } from '../truth/replies.js';
 import { labId, labSelector, parseLabApp, type LabApp } from '../truth/schema.js';
 import { installRecorder, Recorder } from './instrument.js';
@@ -54,9 +55,11 @@ import {
  * Scenarios (`SCENARIOS` below; `--scenarios` narrows them): a tree read (ui_snapshot), one screenshot, a selector tap,
  * a colour assert and an OCR assert on a target, a fill of an empty field with a short and with a 20-character value,
  * scroll_until the last row of a 45-row picker (content ~3 screens tall), and ensure_state cold (the app stopped: detect fails, the
- * reach flow launches, taps the catalog row, waits) and warm (right after: detect alone). The React Native app runs its
- * own: a tree read and the two fills on rn-field. A scenario that cannot run on this host — the OCR assert where the
- * macOS Vision recognizer does not work — is recorded `unavailable` and the run goes on; one whose reply is an error or
+ * reach flow launches, taps the catalog row, waits) and warm (right after: detect alone), and a `type_pin:` of six
+ * digits on the app's own keypad (keypad-static, Android only: its keys by id_pattern, one round and `twice`; backlog
+ * A105a — each key a tap through the flow's settle, so the dumps a round are its breakdown's). The React Native app
+ * runs its own: a tree read and the two fills on rn-field. A scenario that cannot run on this host — the OCR assert where
+ * the macOS Vision recognizer does not work — is recorded `unavailable` and the run goes on; one whose reply is an error or
  * does not claim what it was asked is `failed`, and its numbers stay out of the medians (they measure another path).
  *
  * Every scenario runs once per repeat, the repeats interleaved (scenario 1..k, then again), so a burst of load on the
@@ -112,6 +115,8 @@ interface Scenario {
   id: string;
   says: string;
   app: LabApp;
+  /** The platforms whose lab app builds its cell, when not both (schema.ts#CatalogCell.platforms). */
+  platforms?: readonly Platform[];
   setup: Setup;
   tool: string;
   args: Record<string, unknown>;
@@ -132,6 +137,10 @@ const STATE = 'lab_open';
  * Raised so the scenario measures the whole scroll; its wall clock says how far past the default that is.
  */
 const SCROLL_TIMEOUT_MS = 90_000;
+/** The keypad flows' cell: a pad that never moves (Keypad.kt), so every key's settle is the engine's alone. */
+const KEYPAD_CELL = 'keypad-static';
+/** run_flow's reply ran the flow to its end: `flow <name>: done` (src/flow/engine.ts), and no ERROR. */
+const flowDone = (flow: string) => (reply: string) => !isError(reply) && reply.includes(`flow ${flow}: done`);
 
 const SCENARIOS: Scenario[] = [
   { id: 'tree', says: 'ui_snapshot of the open cell', app: 'native', setup: { cell: 'open' }, tool: 'ui_snapshot', args: {}, ok: answered },
@@ -169,14 +178,35 @@ const SCENARIOS: Scenario[] = [
   },
   { id: 'ensure-cold', says: `ensure_state ${STATE}, the app stopped: detect, launch, tap the catalog row, wait`, app: 'native', setup: 'stopped', tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /reached after open_from_catalog/.test(reply) },
   { id: 'ensure-warm', says: `ensure_state ${STATE} again, already there: detect alone`, app: 'native', setup: 'as-left', tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /already active/.test(reply) },
+  {
+    id: 'pin-keypad',
+    says: `run_flow: type_pin ${KEYPAD_PIN.length} digits on ${KEYPAD_CELL}'s keypad, its keys by id_pattern`,
+    app: 'native',
+    platforms: ['android'],
+    setup: { cell: KEYPAD_CELL },
+    tool: 'run_flow',
+    args: { flow: 'pin_keypad' },
+    ok: flowDone('pin_keypad'),
+  },
+  {
+    id: 'pin-keypad-twice',
+    says: `run_flow: type_pin ${KEYPAD_PIN.length} digits twice (two rounds) on ${KEYPAD_CELL}'s keypad, its keys by id_pattern`,
+    app: 'native',
+    platforms: ['android'],
+    setup: { cell: KEYPAD_CELL },
+    tool: 'run_flow',
+    args: { flow: 'pin_keypad_twice' },
+    ok: flowDone('pin_keypad_twice'),
+  },
   { id: 'rn-tree', says: 'ui_snapshot of rn-field', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'ui_snapshot', args: {}, ok: answered },
   { id: 'rn-fill', says: 'fill the empty single-line RN field with "Jan"', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: 'Jan' }, ok: claimsDone },
   { id: 'rn-fill-20', says: 'fill the empty single-line RN field with 20 characters', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: TWENTY }, ok: claimsDone },
 ];
 
 const only = values.scenarios?.split(',');
-const scenarios = SCENARIOS.filter((s) => s.app === app && (only === undefined || only.includes(s.id)));
-if (only !== undefined) for (const o of only) if (!SCENARIOS.some((s) => s.id === o && s.app === app)) throw new Error(`no ${app} scenario ${o}: ${SCENARIOS.filter((s) => s.app === app).map((s) => s.id).join(', ')}`);
+const runsHere = (s: Scenario) => s.app === app && (s.platforms === undefined || s.platforms.includes(platform));
+const scenarios = SCENARIOS.filter((s) => runsHere(s) && (only === undefined || only.includes(s.id)));
+if (only !== undefined) for (const o of only) if (!SCENARIOS.some((s) => s.id === o && runsHere(s))) throw new Error(`no ${app} scenario ${o} on ${platform}: ${SCENARIOS.filter(runsHere).map((s) => s.id).join(', ')}`);
 if (scenarios.some((s) => s.setup === 'as-left') && !scenarios.some((s) => s.setup === 'stopped')) throw new Error('ensure-warm follows ensure-cold: ask for both');
 
 // --- the device and the config ---
@@ -187,8 +217,8 @@ console.error(`lab: ${described}`);
 
 /**
  * The averi.yaml of the run: the lab app, and for ensure_state one state — the open cell's target A on the screen —
- * reached by launching the app (which, with no cell asked, shows the catalog) and tapping the catalog's `open` row.
- * JSON is YAML.
+ * reached by launching the app (which, with no cell asked, shows the catalog) and tapping the catalog's `open` row; and
+ * the keypad scenarios' flows (live-keypad.ts#keypadFlow). JSON is YAML.
  */
 const configDir = join(tmpdir(), `averi-perf-${process.pid}`);
 await mkdir(configDir, { recursive: true });
@@ -205,6 +235,8 @@ await writeFile(
       open_from_catalog: {
         steps: [{ launch: {} }, { tap: { text: 'open' } }, { wait: { element: { id: labId('open', 'A') }, timeout: '15s' } }],
       },
+      pin_keypad: keypadFlow(KEYPAD_CELL, 'id_pattern', KEYPAD_PIN),
+      pin_keypad_twice: keypadFlow(KEYPAD_CELL, 'id_pattern', KEYPAD_PIN, { twice: true }),
     },
   }),
 );
