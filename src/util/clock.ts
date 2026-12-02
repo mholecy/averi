@@ -10,7 +10,7 @@
  * and WebDriverAgent's ready deadline and port drain (adapters/wda.ts#WdaServer); and the scripts' waits, budgets and
  * durations. Only the difference of two readings means anything; a reading is no date, and it comes in fractions of a
  * millisecond. A time shown as a date stays on `Date` (adapters/ios.ts's log window): tests/util/clock.test.ts lists
- * every file of src/ and scripts/ that reads the wall clock, each with why.
+ * every file of src/ and scripts/ that reads the wall clock as a number, each with why.
  *
  * The clock does not count time the host spends suspended: a deadline that spans a laptop's sleep is lengthened by
  * the sleep, which is benign — the local emulator or simulator the poll reads is suspended with it.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { installVirtualClock, resetClock, wallNow } from '../../scripts/differential/clock.js';
+import { installVirtualClock, resetClock, elapsedNow } from '../../scripts/differential/clock.js';
 import { sleep } from '../../src/util/sleep.js';
 
 // Virtual time: averi's one sleep owner moves the clock and returns at once; any other timer stays real.
@@ -10,9 +10,9 @@ describe('installVirtualClock', () => {
     resetClock();
     const before = Date.now();
     const elapsed = performance.now();
-    const wall = wallNow();
+    const wall = elapsedNow();
     await sleep(30_000);
-    expect([Date.now() - before, performance.now() - elapsed, wallNow() - wall < 1_000]).toEqual([30_000, 30_000, true]);
+    expect([Date.now() - before, performance.now() - elapsed, elapsedNow() - wall < 1_000]).toEqual([30_000, 30_000, true]);
     resetClock();
     expect(Date.now()).toBe(before);
   });
@@ -22,13 +22,13 @@ describe('installVirtualClock', () => {
     resetClock();
     const before = Date.now();
     const elapsed = performance.now();
-    const wall = wallNow();
+    const wall = elapsedNow();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect([Date.now() - before, performance.now() - elapsed, wallNow() - wall >= 45]).toEqual([0, 0, true]);
+    expect([Date.now() - before, performance.now() - elapsed, elapsedNow() - wall >= 45]).toEqual([0, 0, true]);
   });
 });
 
-describe('wallNow: the run\'s own timing, on the real elapsed clock', () => {
+describe('elapsedNow: the run\'s own timing, on the real elapsed clock', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -37,7 +37,7 @@ describe('wallNow: the run\'s own timing, on the real elapsed clock', () => {
     // Loaded under faked clocks, so the clocks it captures before any virtual clock are the fakes the test moves.
     vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     vi.resetModules();
-    const { wallNow: fresh } = await import('../../scripts/differential/clock.js');
+    const { elapsedNow: fresh } = await import('../../scripts/differential/clock.js');
     const before = fresh();
     vi.setSystemTime(Date.now() + 3_600_000);
     expect(fresh() - before).toBe(0);

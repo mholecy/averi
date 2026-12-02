@@ -20,7 +20,7 @@
  */
 
 const realSetTimeout = globalThis.setTimeout;
-/** The host's monotonic clock as found, before driveBothClocks patches `performance.now`: wallNow reads it. */
+/** The host's monotonic clock as found, before driveBothClocks patches `performance.now`: elapsedNow reads it. */
 const realElapsed = performance.now.bind(performance);
 const START = Date.UTC(2026, 0, 1);
 
@@ -87,4 +87,4 @@ export function virtualSleeps(): number {
  * the virtual clock was installed, so neither the virtual time nor a wall clock set under the run moves it. Only the
  * difference of two readings means anything (src/util/clock.ts#monotonicNow).
  */
-export const wallNow = (): number => realElapsed();
+export const elapsedNow = (): number => realElapsed();

@@ -81,12 +81,12 @@ async function claim(out: string, k: number): Promise<boolean> {
 
 async function shard(): Promise<void> {
   const { installFakeDevice } = await import('./fake-device.js');
-  const { installVirtualClock, virtualSleeps, wallNow } = await import('./clock.js');
+  const { installVirtualClock, virtualSleeps, elapsedNow } = await import('./clock.js');
   installFakeDevice();
   installVirtualClock();
   const { loadSide } = await import('./side.js');
   const { compareRecording } = await import('./differential.js');
-  const t0 = wallNow();
+  const t0 = elapsedNow();
   const [i] = values.shard!.split('/').map(Number);
   const oldSide = await loadSide(values.old!);
   const newSide = await loadSide(values.new!);
@@ -98,7 +98,7 @@ async function shard(): Promise<void> {
     if (!(await claim(values.out!, k))) continue;
     results.push(await compareRecording(r, oldSide, newSide, { cap: values.cap === undefined ? undefined : Number(values.cap), tools, keepAll: values.all === true }));
   }
-  const out: ShardOutput = { results, ms: wallNow() - t0, sleeps: virtualSleeps() };
+  const out: ShardOutput = { results, ms: elapsedNow() - t0, sleeps: virtualSleeps() };
   await writeFile(join(values.out!, `shard-${i}.json`), JSON.stringify(out));
 }
 
