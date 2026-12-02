@@ -3,7 +3,7 @@ import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import { DEFAULT_FOCUS_DELAY_MS, DEFAULT_VALUE_POLL_MS, fillField } from '../../src/interact/fill.js';
 import type { ReadBack } from '../../src/interact/fill-facts.js';
 import { judgeFill } from '../../src/interact/fill-verdict.js';
-import { fillReply, wordingOf } from '../../src/interact/fill-text.js';
+import { fillReply, fillStepText, wordingOf } from '../../src/interact/fill-text.js';
 import { el, FakeAdapter, idbFloatingLabelFake, node, PERMISSIVE, resetLayout, screen } from '../helpers/fake.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { NO_EYES } from '../helpers/eyes.js';
@@ -2528,5 +2528,170 @@ describe('fillField — a classic AutoCompleteTextView on Android (A83)', () => 
     expect(fake.typed).toEqual(['Chisinau']);
     expect(result).toMatchObject({ role: 'textfield', typed: 8, readBack: { kind: 'landed' } });
     expect(held).toBe('Chisinau');
+  });
+});
+
+// The words each way a clear can end comes to, from the device's readings through fillField to both media: the MCP
+// reply (fill-text.ts#fillReply) and the flow line (fill-text.ts#fillStepText). Pinned end to end, so that how
+// FillResult carries the clear's facts (fill-clear.ts#clearStep) is free to change while every word stays.
+describe('fillField with clear — the reply and the flow line, for each way the clear ends', () => {
+  const ID = 'id:amount_input';
+  /** A field that shows `hint` as its value while it holds nothing, named as its placeholder or not. */
+  const hinted = (hint: string, value: string | null, named: boolean) => {
+    resetLayout();
+    const field = el({ role: 'textfield', identifier: 'amount_input', value: value ?? hint, ...(named && { placeholder: hint }) });
+    const fake = new FakeAdapter({ form: screen(field) }, 'form');
+    const held = () => (fake.focused === undefined || fake.focused.value === hint ? '' : (fake.focused.value ?? ''));
+    fake.typeText = async (text: string) => {
+      fake.typed.push(text);
+      if (fake.focused) fake.focused.value = held() + text || hint;
+    };
+    fake.clearText = async (count: number) => {
+      fake.deletes.push(count);
+      if (fake.focused) fake.focused.value = held().slice(0, Math.max(0, held().length - count)) || hint;
+    };
+    return fake;
+  };
+  /** The keyboard moves the field on the first delete, 5 of its 7 landing: the read after it finds no field. */
+  const lostOnDelete = () => {
+    const fake = idbFloatingLabelFake('IBAN*', 'XX12345');
+    fake.clearText = async (count: number) => {
+      fake.deletes.push(count);
+      const f = fake.live().children.find((n) => n.role === 'textfield')!;
+      f.value = (f.value ?? '').slice(0, -5) || null;
+      f.rect = { ...f.rect, y: 200 };
+    };
+    return fake;
+  };
+  /** Only `lands` of each round's deletes reach the field. */
+  const short = (fake: FakeAdapter, lands: number) => {
+    const real = fake.clearText.bind(fake);
+    fake.clearText = async (count: number) => {
+      await real(Math.min(lands, count));
+      fake.deletes.splice(-1, 1, count);
+    };
+    return fake;
+  };
+  /** Typing brings a node with an id of its own (an inline error): the screen read after it is another one. */
+  const screenChangesOnTyping = (fake: FakeAdapter) => {
+    const type = fake.typeText.bind(fake);
+    fake.typeText = async (text: string) => {
+      await type(text);
+      fake.live().children.push(el({ role: 'text', identifier: 'amount_error' }));
+    };
+    return fake;
+  };
+  const said = async (fake: FakeAdapter, selector: string, value: string) => {
+    const result = await fillField(fake, selector, value, { ...FAST, clear: true });
+    const step = fillStepText(result, { step: selector, shown: value });
+    return { deletes: fake.deletes, reply: fillReply(result, selector), line: step.line, caveats: step.caveats };
+  };
+
+  const LOST = 'role:textfield value:"XX12345"';
+  const UNMATCHED = 'NOT verified: the field could not be found again (the selector no longer matches it)';
+  const UNCHANGED = 'the field still shows 6 characters that the deletes did not change — its hint or placeholder (shown while empty), or a field that ignores deletes';
+  const PLACEHOLDER = "NOT verified: the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which";
+  const UNMEASURED = "clear sent no delete — a role text node's length is not the field's";
+  const INPUT = 'textfield id:"TextFieldWithComponentStyle" at 26,366 350x30 — select the input itself (role:textfield with its id:, or its current value: when inputs share an id)';
+  const NOTHING_DELETED = `the matched node is role text, not a textfield — nothing was deleted, and the focus is wherever the tap left it; the nearest input is ${INPUT}`;
+  const TYPING_GOES = `the matched node is role text, not a textfield — typing goes wherever the focus tap left the focus; the input overlapping it is ${INPUT}`;
+  const ok = (text: string) => ({ action: 'fill', text });
+  const warned = (text: string) => ({ action: '⚠ fill', text });
+
+  const cases: [string, () => FakeAdapter, string, string, { deletes: number[]; reply: string; line: { action: string; text: string }; caveats?: string[] }][] = [
+    ['seen empty, a clear alone', () => formFake('2.50'), ID, '', { deletes: [4], reply: `Filled ${ID} (0 characters, cleared 4 characters first)`, line: ok(`${ID} =  (cleared 4 characters first)`) }],
+    ['seen empty, then typed', () => formFake('2.50'), ID, '7', { deletes: [4], reply: `Filled ${ID} (1 character, cleared 4 characters first)`, line: ok(`${ID} = 7 (cleared 4 characters first)`) }],
+    ['nothing held, a clear alone', () => formFake(null), ID, '', { deletes: [], reply: `Filled ${ID} (0 characters)`, line: ok(`${ID} = `) }],
+    ['nothing held, then typed', () => formFake(null), ID, '1.00', { deletes: [], reply: `Filled ${ID} (4 characters)`, line: ok(`${ID} = 1.00`) }],
+    [
+      'lost after the deletes, a clear alone',
+      lostOnDelete,
+      LOST,
+      '',
+      { deletes: [7], reply: `Cleared ${LOST} (7 deletes sent) — ${UNMATCHED}`, line: warned(`${LOST} =  (7 deletes sent) — ${UNMATCHED}`) },
+    ],
+    [
+      'lost after the deletes, then typed',
+      lostOnDelete,
+      LOST,
+      'DE89',
+      { deletes: [7], reply: `Typed 4 characters into ${LOST} (7 deletes sent) — ${UNMATCHED}`, line: warned(`${LOST} = DE89 (7 deletes sent) — ${UNMATCHED}`) },
+    ],
+    [
+      'unchanged (an unnamed hint), a clear alone',
+      () => hinted('Amount', null, false),
+      ID,
+      '',
+      { deletes: [6], reply: `Cleared ${ID} (6 deletes sent) — NOT verified: ${UNCHANGED}`, line: warned(`${ID} =  (6 deletes sent) — NOT verified: ${UNCHANGED}`) },
+    ],
+    ['unchanged (an unnamed hint), then typed', () => hinted('Amount', null, false), ID, '7', { deletes: [6], reply: `Filled ${ID} (1 character)`, line: ok(`${ID} = 7`) }],
+    [
+      'unchanged (an unnamed hint), then typed and the field lost',
+      () => screenChangesOnTyping(hinted('Amount', null, false)),
+      'role:textfield value:"Amount"',
+      '7',
+      {
+        deletes: [6],
+        reply: `Typed 1 character into role:textfield value:"Amount" (6 deletes sent) — NOT verified: the field could not be found again (the screen changed while typing); ${UNCHANGED}`,
+        line: warned(`role:textfield value:"Amount" = 7 (6 deletes sent) — NOT verified: the field could not be found again (the screen changed while typing); ${UNCHANGED}`),
+      },
+    ],
+    [
+      'the named placeholder before any delete, a clear alone',
+      () => hinted('Amount', null, true),
+      ID,
+      '',
+      { deletes: [], reply: `Focused ${ID} — ${PLACEHOLDER}`, line: warned(`${ID} =  — ${PLACEHOLDER}`) },
+    ],
+    ['the named placeholder before any delete, then typed', () => hinted('Amount', null, true), ID, '7', { deletes: [], reply: `Filled ${ID} (1 character)`, line: ok(`${ID} = 7`) }],
+    [
+      'deleted into the named placeholder its reading started with, a clear alone',
+      () => short(hinted('Company', 'Companyabc', true), 3),
+      ID,
+      '',
+      { deletes: [10], reply: `Cleared ${ID} (10 deletes sent) — ${PLACEHOLDER}`, line: warned(`${ID} =  (10 deletes sent) — ${PLACEHOLDER}`) },
+    ],
+    [
+      'deleted into the named placeholder its reading started with, then typed',
+      () => short(hinted('Company', 'Companyabc', true), 3),
+      ID,
+      'x',
+      { deletes: [10], reply: `Filled ${ID} (1 character)`, line: ok(`${ID} = x`) },
+    ],
+    [
+      'deleted into the named placeholder from another reading, a clear alone',
+      () => hinted('Company', 'abc', true),
+      ID,
+      '',
+      { deletes: [3], reply: `Filled ${ID} (0 characters, cleared 3 characters first)`, line: ok(`${ID} =  (cleared 3 characters first)`) },
+    ],
+    [
+      'a node that is not an input, a clear alone',
+      () => idbFloatingLabelFake('IBAN*', 'XX12345'),
+      'text:"IBAN*"',
+      '',
+      {
+        deletes: [],
+        reply: `Focused text:"IBAN*" — NOT verified: ${UNMEASURED}\n⚠ ${NOTHING_DELETED}`,
+        line: warned(`text:"IBAN*" =  — NOT verified: ${UNMEASURED}`),
+        caveats: [`text:"IBAN*": ${NOTHING_DELETED}`],
+      },
+    ],
+    [
+      'a node that is not an input, then typed',
+      () => idbFloatingLabelFake('Value*', null),
+      'text:"Value*"',
+      '7.25',
+      {
+        deletes: [],
+        reply: `Typed 4 characters into text:"Value*" — NOT verified: the matched node exposes no value (role text); ${UNMEASURED}\n⚠ ${TYPING_GOES}`,
+        line: warned(`text:"Value*" = 7.25 — NOT verified: the matched node exposes no value (role text); ${UNMEASURED}`),
+        caveats: [`text:"Value*": ${TYPING_GOES}`],
+      },
+    ],
+  ];
+  it.each(cases)('%s', async (_name, fake, selector, value, expected) => {
+    const { caveats, ...rest } = await said(fake(), selector, value);
+    expect({ ...rest, caveats: caveats.map((c) => (expect(c.action).toBe('⚠ fill'), c.text)) }).toEqual({ caveats: [], ...expected });
   });
 });
