@@ -73,58 +73,16 @@ export interface FillResult {
   /** The length of the value typed — never the value, which may be a credential. 0 for a focus or a clear alone. */
   typed: number;
   /**
-   * With `clear` only (absent otherwise): the characters the clear was SEEN
-   * to delete — how many the input held when the clear began, when a read
-   * after the deletes saw the field end empty; 0 when it held none (an
-   * input's null value is an empty one: the adapters turn "" into null), or
-   * when nothing saw it end empty (fill-clear.ts#ClearFacts). When a reply
-   * says these and when `clearDeletes`: fill-verdict.ts#judgeFill, which
-   * also tells the case said wrong before A104 (2026-12-02). `unmeasured` when the
+   * With `clear` only (absent otherwise): what the clear measured, as
+   * fill-clear.ts#clearStep ended it (`ClearFacts`: what it was seen to
+   * delete, the deletes it sent, how it stopped). `unmeasured` when the
    * matched node is not an input: its length is not the field's — a label's
    * text, or no value at all — so no delete was sent (deletes counted off a
    * WDA label's text went into whatever had focus, and a label with no value
-   * read as an empty field).
+   * read as an empty field). What a reply says of either, and whether it
+   * verifies the fill: fill-verdict.ts#judgeFill.
    */
-  cleared?: number | 'unmeasured';
-  /**
-   * With `clear` only: the clear STOPPED because a round of deletes left the
-   * field's reading exactly as it was, `shows` characters long — the field
-   * was not seen empty. Either the field IS empty and shows its hint or
-   * placeholder as its value (every tree source does, measured 2026-10-09:
-   * docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md),
-   * or it ignores deletes (read-only, an IME that drops them); the tree
-   * cannot tell the two apart. Throwing `field still shows N characters after
-   * clearing twice` here would fail every hinted stock EditText and every iOS
-   * field reporting a placeholder, after the field had in fact emptied. With
-   * a value typed after it, the exact read-back decides (a field that ignores
-   * deletes fails there); judgeFill makes it a reason only when the read-back
-   * did not land. Nothing saw the field empty, so `cleared` is 0 and the
-   * deletes are `clearDeletes` (fill-verdict.ts#judgeFill). Never set on a
-   * MASKED reading: bullets are no hint, and an unchanged masked field fails
-   * as clear-twice (fill-clear.ts, `deletesChangedNothing`).
-   */
-  clearUnchanged?: { shows: number };
-  /**
-   * With `clear` on an input only: every delete the clear sent, all rounds,
-   * the unchanged one included (0 when none; fill-clear.ts#ClearFacts
-   * `deletes`). When a reply says them: fill-verdict.ts#judgeFill.
-   */
-  clearDeletes?: number;
-  /**
-   * With `clear` on an input only: the clear ended with the field reading
-   * EXACTLY its named placeholder (UiNode.placeholder) — empty by
-   * `heldText`, or text the deletes did not reach; the tree cannot tell.
-   * Which reading led there (fill-clear.ts#ClearFacts):
-   * - `shown`: the field read the placeholder before any delete — none was
-   *   sent;
-   * - `prefix`: the last deletes went into a reading that STARTED with the
-   *   placeholder's text, so what they left may be held;
-   * - `other`: they went into one that did not — only an empty field
-   *   shows the placeholder then.
-   * A fact, not a verdict: judgeFill makes `shown` and `prefix` the
-   * `placeholder` reason of a clear alone.
-   */
-  clearPlaceholder?: ClearPlaceholder;
+  clear?: ClearFacts | 'unmeasured';
   /** How the typed text was checked (`ReadBack`). */
   readBack: ReadBack;
   /**
@@ -192,11 +150,57 @@ export type PointedReformat = Reformat & { point: Point };
 export const hasPoint = (r: Reformat): r is PointedReformat => r.point !== undefined;
 
 /**
+ * What a clear MEASURED (FillResult.clear) — facts, never a verdict, built
+ * only by fill-clear.ts#clearStep. Which of them a reply says, and whether
+ * they verify a clear alone: fill-verdict.ts#judgeFill.
+ * - `cleared`: the characters the clear was SEEN to delete — what the field
+ *   held when the clear began, when a reading after the deletes saw it end
+ *   empty (`end` `empty`, but not `prefix`); 0 when it held none (an
+ *   input's null value is an empty one: the adapters turn "" into null), or
+ *   when nothing saw it end empty (`lost`, `unchanged`: what is left is
+ *   unknown).
+ * - `deletes`: every delete sent, all rounds, the unchanged one included (0
+ *   when none).
+ * - `end`, how it stopped:
+ *   - `empty`: the last reading holds nothing. `placeholder` is set when
+ *     that reading was EXACTLY the named placeholder (UiNode.placeholder) —
+ *     empty by `heldText`, or text the deletes did not reach; the tree
+ *     cannot tell (`ClearPlaceholder` says which reading led there).
+ *   - `unchanged`: a round's deletes left the reading exactly as it was,
+ *     read twice a poll cadence apart, `shows` its held length — the field
+ *     was not seen empty. Either it IS empty and shows its hint or
+ *     placeholder as its value (every tree source does, measured
+ *     2026-10-09: docs/bugs/2026-10-09-android-clear-reads-edittext-hint-
+ *     as-content.md), or it ignores deletes (read-only, an IME that drops
+ *     them); the tree cannot tell the two apart. Throwing `field still
+ *     shows N characters after clearing twice` here would fail every hinted
+ *     stock EditText and every iOS field reporting a placeholder, after the
+ *     field had in fact emptied. With a value typed after it, the exact
+ *     read-back decides (a field that ignores deletes fails there). Never
+ *     on a MASKED reading: bullets are no hint, and an unchanged masked
+ *     field fails as clear-twice (fill-clear.ts#deletesChangedNothing).
+ *   - `lost`: a read after deletes did not find the field: nothing saw it
+ *     empty.
+ */
+export interface ClearFacts {
+  cleared: number;
+  deletes: number;
+  end:
+    | { kind: 'empty'; placeholder?: ClearPlaceholder }
+    | { kind: 'unchanged'; shows: number }
+    | { kind: 'lost'; why: LostWhy };
+}
+
+/**
  * Which reading a clear that ended on EXACTLY the named placeholder came
- * from — FillResult.clearPlaceholder, measured by fill-clear.ts (ClearFacts)
- * and spelled once, here: `shown` (before any delete), `prefix` (deletes
- * into a reading that started with the placeholder's text), `other` (into
- * one that did not).
+ * from (ClearFacts `end`), spelled once, here:
+ * - `shown`: the field read the placeholder before any delete — none was
+ *   sent;
+ * - `prefix`: the last deletes went into a reading that STARTED with the
+ *   placeholder's text, so what they left may be held (deletes go from the
+ *   end: `Companyabc` with 3 of 10 landing leaves `Company`);
+ * - `other`: they went into one that did not — only an empty field shows
+ *   the placeholder then.
  */
 export type ClearPlaceholder = 'shown' | 'prefix' | 'other';
 
@@ -265,7 +269,7 @@ export const shownText = (n: Pick<UiNode, 'value'>, isInput: boolean): string | 
  *   typed was that very text. Empty, or holding the text: the tree cannot
  *   tell, so it is not verified.
  *   Typed fills only: a clear alone that ends on the placeholder is
- *   `nothing-typed` with the fact `clearPlaceholder`, and judgeFill decides
+ *   `nothing-typed` with the fact in ClearFacts `end`, and judgeFill decides
  *   whether that is the `placeholder` reason.
  */
 export type ReadBack =
@@ -292,7 +296,7 @@ export type ReadBack =
  *   it — deletes landing short — or a MASKED field the deletes did not
  *   change; `left` what it still shows, `rounds` how many were sent (2, or
  *   3 when a round's reading was not a shortening of the one before). An
- *   unchanged non-masked round is not this: FillResult.clearUnchanged.
+ *   unchanged non-masked round is not this: ClearFacts `end` `unchanged`.
  * - `mismatch`: the read-back showed text that is not the typed value
  *   (`typed`, `shows`: the two lengths), after the clear-fill's one retry;
  *   `differs` says what can be said of the difference without content;

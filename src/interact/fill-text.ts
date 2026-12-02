@@ -229,7 +229,7 @@ const REASON_SENTENCE: SentenceTable<Reason> = {
   // The placeholder's own text is never said: it may be the typed value.
   placeholder: () => "the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
   // Both causes named: the tree cannot tell an empty field showing its hint
-  // from a field that ignores deletes (FillResult.clearUnchanged).
+  // from a field that ignores deletes (fill-facts.ts#ClearFacts, `end` `unchanged`).
   'clear-unchanged': (r) =>
     `the field still shows ${charactersText(r.shows)} that the deletes did not change — ` +
     'its hint or placeholder (shown while empty), or a field that ignores deletes',

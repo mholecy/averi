@@ -279,7 +279,7 @@ describe('fillField — focus, clear, type, verify', () => {
     expect(fake.typed).toEqual(['']); // deliberate: the "" reaches the adapter, whose contract makes it a no-op — fillField adds no second guard
     expect(fake.focused?.value ?? '').toBe(''); // the fake appends the "" to a cleared (null) field: nothing held
     expect(reads).toBe(4); // the settle wait, the post-focus read the loop counts from, the one that confirms the clear — no value poll
-    expect(result).toEqual({ note: undefined, maskedAppend: undefined, role: 'textfield', typed: 0, cleared: 4, clearDeletes: 4, readBack: { kind: 'nothing-typed' } });
+    expect(result).toEqual({ note: undefined, maskedAppend: undefined, role: 'textfield', typed: 0, clear: { cleared: 4, deletes: 4, end: { kind: 'empty' } }, readBack: { kind: 'nothing-typed' } });
   });
 
   it('value "" with clear: true clears what the field holds AFTER focus — a field that autofills on focus ends empty', async () => {
@@ -1045,7 +1045,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'text:"IBAN*"', 'DE89370400440532013000', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([]); // the label has no value: no length, no delete
     expect(inputOf(fake)?.value).toBe('XX12345'); // nothing reached the field — as measured
-    expect(result).toMatchObject({ role: 'text', cleared: 'unmeasured', readBack: { kind: 'no-value' } });
+    expect(result).toMatchObject({ role: 'text', clear: 'unmeasured', readBack: { kind: 'no-value' } });
     expect(result.notInput).toEqual({
       input: { identifier: 'TextFieldWithComponentStyle', rect: { x: 26, y: 366, width: 350, height: 30 }, overlaps: false },
     });
@@ -1055,7 +1055,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const fake = idbFloatingLabelFake('Value*', null);
     const result = await fillField(fake, 'text:"Value*"', '7.25', { ...FAST, clear: true });
     expect(inputOf(fake)?.value).toBe('7.25'); // a refusal would have broken this fill
-    expect(result).toMatchObject({ role: 'text', cleared: 'unmeasured', readBack: { kind: 'no-value' } });
+    expect(result).toMatchObject({ role: 'text', clear: 'unmeasured', readBack: { kind: 'no-value' } });
     expect(result.notInput).toEqual({ input: expect.objectContaining({ overlaps: true }) });
   });
 
@@ -1066,7 +1066,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'role:textfield value:"XX12345"', 'DE89370400440532013000', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([7]);
     expect(inputOf(fake)?.value).toBe('DE89370400440532013000');
-    expect(result).toMatchObject({ role: 'textfield', cleared: 7, readBack: { kind: 'landed' }, notInput: undefined });
+    expect(result).toMatchObject({ role: 'textfield', clear: { cleared: 7 }, readBack: { kind: 'landed' }, notInput: undefined });
   });
 
   describe('a field that MOVED on focus (the keyboard pushed the form up)', () => {
@@ -1105,7 +1105,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       fake.onTap = pushedUp;
       const result = await fillField(fake, 'role:textfield value:"XX"', '', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([2]);
-      expect(result).toMatchObject({ cleared: 2, readBack: { kind: 'nothing-typed' } });
+      expect(result).toMatchObject({ clear: { cleared: 2 }, readBack: { kind: 'nothing-typed' } });
     });
 
     it('a value typed after a clear, by its old value: the read after focus finds it moved, the clear and the read-back find it there — verified', async () => {
@@ -1114,7 +1114,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       const moved = await fillField(fake, 'role:textfield value:"XX"', 'abc', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([2]);
       expect(inputOf(fake)?.value).toBe('abc');
-      expect(moved).toMatchObject({ cleared: 2, readBack: { kind: 'landed' } });
+      expect(moved).toMatchObject({ clear: { cleared: 2 }, readBack: { kind: 'landed' } });
     });
 
     it('a value typed after a clear, by a sole id: no read after focus — the id keeps matching the moved field — verified', async () => {
@@ -1130,7 +1130,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       const moved = await fillField(fake, 'id:iban', 'abc', { ...FAST, clear: true });
       expect(log.slice(log.indexOf('tap') + 1, log.indexOf('type'))).toEqual(['delete', 'read']); // no read before the deletes
       expect(fake.focused?.value).toBe('abc');
-      expect(moved).toMatchObject({ cleared: 2, readBack: { kind: 'landed' } });
+      expect(moved).toMatchObject({ clear: { cleared: 2 }, readBack: { kind: 'landed' } });
     });
   });
 
@@ -1158,7 +1158,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     expect(appended).toMatchObject({ role: 'text', readBack: { kind: 'not-taken' }, notInput: { input: expect.objectContaining({ identifier: 'name' }) } });
     const cleared = await fillField(fake, 'id:title', 'abc', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([]); // "Meno".length is not the field's
-    expect(cleared).toMatchObject({ cleared: 'unmeasured', readBack: { kind: 'not-taken' } });
+    expect(cleared).toMatchObject({ clear: 'unmeasured', readBack: { kind: 'not-taken' } });
   });
 
   // Taken for the field, the label would have the retry delete its length into the focused one.
@@ -1175,7 +1175,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'id:name_label', 'abc', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([]); // not clearText(5) into "jan.novak"
     expect(liveField().value).toBe('jan.novakabc'); // typed, unchecked — as the reply says
-    expect(result).toMatchObject({ cleared: 'unmeasured', readBack: { kind: 'not-taken' }, notInput: { input: expect.objectContaining({ identifier: 'name' }) } });
+    expect(result).toMatchObject({ clear: 'unmeasured', readBack: { kind: 'not-taken' }, notInput: { input: expect.objectContaining({ identifier: 'name' }) } });
   });
 
   // D79: a `not-taken` reading (a non-input showing its own text) is worded only after a retry
@@ -1222,7 +1222,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'text:"IBAN*"', '', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([]);
     expect(inputOf(fake)?.value).toBe('XX12345');
-    expect(result).toMatchObject({ role: 'text', cleared: 'unmeasured', readBack: { kind: 'nothing-typed' } });
+    expect(result).toMatchObject({ role: 'text', clear: 'unmeasured', readBack: { kind: 'nothing-typed' } });
   });
 
   it('an input-like node of another role (an iOS search field reads `other`) with clear still ends as the value: the retry wipes it', async () => {
@@ -1241,7 +1241,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'id:search', 'milk', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([7]); // "oldmilk" — the observed value, not the unmeasured start
     expect(live().value).toBe('milk');
-    expect(result).toMatchObject({ role: 'other', cleared: 'unmeasured', readBack: { kind: 'landed' }, notInput: undefined });
+    expect(result).toMatchObject({ role: 'other', clear: 'unmeasured', readBack: { kind: 'landed' }, notInput: undefined });
   });
 
   // Identity is not screen identity.
@@ -1285,7 +1285,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     const result = await fillField(fake, 'role:textfield value:"XX12345"', 'DE89370400440532013000', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([7]);
     expect(inputOf(fake)?.value).toBe('DE89370400440532013000'); // the field DID hold the text — as measured
-    expect(result).toMatchObject({ role: 'textfield', cleared: 7, readBack: { kind: 'lost', why: 'screen-changed' }, notInput: undefined });
+    expect(result).toMatchObject({ role: 'textfield', clear: { cleared: 7 }, readBack: { kind: 'lost', why: 'screen-changed' }, notInput: undefined });
     expect(judgeFill(result)).toMatchObject({ did: 'typed', reasons: [{ code: 'lost', why: 'screen-changed' }], caveats: [] });
   });
 
@@ -1345,7 +1345,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       const result = await fillField(fake, 'role:textfield value:"XX12345"', '', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([7]); // sent once; the loop does not delete blind
       expect(input().value).toBe('XX');
-      expect(result).toMatchObject({ role: 'textfield', cleared: 0, clearDeletes: 7, readBack: { kind: 'lost', why: 'unmatched' }, notInput: undefined });
+      expect(result).toMatchObject({ role: 'textfield', clear: { cleared: 0, deletes: 7 }, readBack: { kind: 'lost', why: 'unmatched' }, notInput: undefined });
       expect(judgeFill(result)).toMatchObject({ did: 'cleared', sent: { what: 'deletes', n: 7 }, reasons: [{ code: 'lost', why: 'unmatched' }] });
     });
 
@@ -1353,7 +1353,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     it('with a value, the read-back decides: not landed, and still lost — the clear said in the deletes it sent', async () => {
       const { fake } = probe();
       const result = await fillField(fake, 'role:textfield value:"XX12345"', 'DE89', { ...FAST, clear: true });
-      expect(result).toMatchObject({ cleared: 0, clearDeletes: 7, readBack: { kind: 'lost' } });
+      expect(result).toMatchObject({ clear: { cleared: 0, deletes: 7 }, readBack: { kind: 'lost' } });
       expect(judgeFill(result)).toMatchObject({ did: 'typed', sent: { what: 'deletes', n: 7 } });
       expect(fillReply(result, 'role:textfield value:"XX12345"')).toBe(
         'Typed 4 characters into role:textfield value:"XX12345" (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
@@ -1446,13 +1446,13 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       return origClear(count);
     };
     const result = await fillField(fake, { id: 'amount_input' }, '7', { ...FAST, clear: true });
-    expect(result.cleared).toBe(4); // not the 2 the second pass deleted
+    expect(result.clear).toMatchObject({ cleared: 4 }); // not the 2 the second pass deleted
   });
 
   it('Android: an EditText resolved directly is verified, says what it cleared, and carries no finding', async () => {
     const fake = formFake('2.50');
     const result = await fillField(fake, { id: 'amount_input' }, '7', { ...FAST, clear: true });
-    expect(result).toEqual({ note: undefined, keyboardHidden: undefined, maskedAppend: undefined, role: 'textfield', typed: 1, cleared: 4, clearDeletes: 4, readBack: { kind: 'landed' }, notInput: undefined });
+    expect(result).toEqual({ note: undefined, keyboardHidden: undefined, maskedAppend: undefined, role: 'textfield', typed: 1, clear: { cleared: 4, deletes: 4, end: { kind: 'empty' } }, readBack: { kind: 'landed' }, notInput: undefined });
   });
 });
 
@@ -1500,7 +1500,7 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       expect(real()).toBe('Probe');
       // Landed: the field shows the value. Nothing saw the clear end empty (the hint, or a field ignoring deletes), so
       // no "cleared 1 character first" (A104); a verified fill says no deletes either.
-      expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 10, readBack: { kind: 'landed' } });
+      expect(result).toMatchObject({ clear: { cleared: 0, deletes: 10, end: { kind: 'unchanged', shows: 9 } }, readBack: { kind: 'landed' } });
       expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters)');
     });
 
@@ -1510,7 +1510,7 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       expect(fake.deletes).toEqual([9]); // one round, unchanged — not 2 × 9 and a throw
       expect(real()).toBe('');
       // Nothing was SEEN deleted (the first round changed nothing): cleared 0; the deletes that went out are counted apart.
-      expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 9, readBack: { kind: 'nothing-typed' } });
+      expect(result).toMatchObject({ clear: { cleared: 0, deletes: 9, end: { kind: 'unchanged', shows: 9 } }, readBack: { kind: 'nothing-typed' } });
       expect(judgeFill(result)).toMatchObject({ did: 'cleared', sent: { what: 'deletes', n: 9 }, reasons: [{ code: 'clear-unchanged', shows: 9 }] });
       expect(fillReply(result, 'id:last_name')).toBe(
         'Cleared id:last_name (9 deletes sent) — NOT verified: the field still shows 9 characters that the deletes did not change — ' +
@@ -1523,14 +1523,14 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       const result = await fillField(fake, { id: 'last_name' }, '', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([5, 9]);
       expect(real()).toBe('');
-      expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 14 });
+      expect(result).toMatchObject({ clear: { cleared: 0, deletes: 14, end: { kind: 'unchanged', shows: 9 } } });
       expect(fillReply(result, 'id:last_name')).toMatch(/^Cleared id:last_name \(14 deletes sent\) — NOT verified: the field still shows 9 characters/); // every round, not the first's 5
     });
 
-    it('an emptied field is not "unchanged": a clear that empties in one round carries no clearUnchanged', async () => {
+    it('an emptied field is not "unchanged": a clear that empties in one round ends `empty`', async () => {
       const fake = formFake('2.50');
       const result = await fillField(fake, { id: 'amount_input' }, '', { ...FAST, clear: true });
-      expect(result.clearUnchanged).toBeUndefined();
+      expect(result.clear).toMatchObject({ end: { kind: 'empty' } });
       expect(judgeFill(result).did).toBe('filled');
     });
   });
@@ -1541,8 +1541,8 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       const result = await fillField(fake, { id: 'last_name' }, 'Acme', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([]); // `Company` was never content
       expect(real()).toBe('Acme');
-      expect(result).toMatchObject({ cleared: 0, readBack: { kind: 'landed' } });
-      expect(result.clearUnchanged).toBeUndefined();
+      expect(result).toMatchObject({ clear: { cleared: 0 }, readBack: { kind: 'landed' } });
+      expect(result.clear).toMatchObject({ end: { kind: 'empty' } });
     });
 
     // A116: WDA's search field as measured on mp-native's Account Detail (tests/fixtures/wda-capture-account-detail-bar-shown.json):
@@ -1566,7 +1566,7 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       const result = await fillField(fake, 'id:accounts.detail.search_field', 'Loan', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([]);
       expect(fake.typed).toEqual(['Loan']);
-      expect(result).toMatchObject({ role: 'textfield', cleared: 0, readBack: { kind: 'landed' } });
+      expect(result).toMatchObject({ role: 'textfield', clear: { cleared: 0 }, readBack: { kind: 'landed' } });
       expect(result.notInput).toBeUndefined();
       expect(fillReply(result, 'id:accounts.detail.search_field')).toBe('Filled id:accounts.detail.search_field (4 characters)');
     });
@@ -1585,7 +1585,7 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       const { fake } = hintedField('', { hint: 'Company', named: true });
       const result = await fillField(fake, { id: 'last_name' }, '', { ...FAST, clear: true });
       expect(fake.deletes).toEqual([]);
-      expect(result).toMatchObject({ cleared: 0, clearPlaceholder: 'shown', readBack: { kind: 'nothing-typed' } }); // the facts; judgeFill makes them the placeholder reason
+      expect(result).toMatchObject({ clear: { cleared: 0, end: { kind: 'empty', placeholder: 'shown' } }, readBack: { kind: 'nothing-typed' } }); // the facts; judgeFill makes them the placeholder reason
       expect(fillReply(result, 'id:last_name')).toBe(
         "Focused id:last_name — NOT verified: the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
       );
@@ -1883,7 +1883,7 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     };
     const result = await fillField(fake, { id: 'last_name' }, 'Company', { ...FAST, clear: true });
     expect(real()).toBe('');
-    expect(result).toMatchObject({ cleared: 3, readBack: { kind: 'placeholder' } });
+    expect(result).toMatchObject({ clear: { cleared: 3 }, readBack: { kind: 'placeholder' } });
     expect(fillReply(result, 'id:last_name')).toBe(
       "Typed 7 characters into id:last_name (cleared 3 characters first) — NOT verified: the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
     );
@@ -1901,7 +1901,7 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     const result = await fillField(fake, { id: 'last_name' }, '', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([10]);
     expect(real()).toBe('Company'); // held, not the placeholder
-    expect(result).toMatchObject({ cleared: 0, clearDeletes: 10, clearPlaceholder: 'prefix', readBack: { kind: 'nothing-typed' } });
+    expect(result).toMatchObject({ clear: { cleared: 0, deletes: 10, end: { kind: 'empty', placeholder: 'prefix' } }, readBack: { kind: 'nothing-typed' } });
     expect(fillReply(result, 'id:last_name')).toBe(
       "Cleared id:last_name (10 deletes sent) — NOT verified: the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
     );
@@ -2025,8 +2025,8 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     expect(fake.deletes).toEqual([3]);
     expect(sleeps).toEqual([FAST.pollMs, DEFAULT_FOCUS_DELAY_MS, FAST.pollMs]); // the settle pause, the focus delay, the re-read's cadence
     expect(reads).toBe(5); // settle (2), post-focus (1), after the deletes (1), the re-read (1)
-    expect(result).toMatchObject({ cleared: 3, readBack: { kind: 'nothing-typed' } });
-    expect(result.clearUnchanged).toBeUndefined();
+    expect(result).toMatchObject({ clear: { cleared: 3 }, readBack: { kind: 'nothing-typed' } });
+    expect(result.clear).toMatchObject({ end: { kind: 'empty' } });
   });
 
   it('J: clear + value on an EMPTY hinted field (the headline device case): nothing claimed deleted — the deletes went into an empty field', async () => {
@@ -2034,7 +2034,7 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     const result = await fillField(fake, { id: 'last_name' }, 'Probe', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([9]); // one round, then the re-read — no second round into the empty field
     expect(fake.typed).toEqual(['Probe']);
-    expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 9, readBack: { kind: 'landed' } });
+    expect(result).toMatchObject({ clear: { cleared: 0, deletes: 9, end: { kind: 'unchanged', shows: 9 } }, readBack: { kind: 'landed' } });
     expect(fillReply(result, 'id:last_name')).toBe('Filled id:last_name (5 characters)'); // no character claimed, and verified: no deletes said
   });
 
@@ -2053,7 +2053,7 @@ describe('fillField — the review probes of the hint-aware clear (2026-10-09)',
     const result = await fillField(fake, { id: 'last_name' }, 'Ann', { ...FAST, clear: true });
     expect(fake.deletes).toEqual([6, 3, 9]); // it threw `still shows 9 characters after clearing twice` on the empty field
     expect(real()).toBe('Ann');
-    expect(result).toMatchObject({ cleared: 0, clearDeletes: 18, readBack: { kind: 'landed' } }); // ended unchanged on the hint: nothing saw it empty
+    expect(result).toMatchObject({ clear: { cleared: 0, deletes: 18 }, readBack: { kind: 'landed' } }); // ended unchanged on the hint: nothing saw it empty
   });
 
   it('a third round that still changes the field without emptying it fails, and says how many rounds', async () => {
@@ -2371,7 +2371,7 @@ describe('fillField — a field that drops the tail of the typing gets the tail 
     const cleared = groupingFake(placeholder, 100);
     const result = await fillField(cleared, { id: 'amount_input' }, value, { ...FAST, clear: true });
     // the clear: one round deletes the placeholder's length, the re-read still shows it — it ends unchanged, not failed
-    expect(result).toMatchObject({ cleared: 0, clearUnchanged: { shows: placeholder.length }, clearDeletes: placeholder.length, readBack: { kind: 'landed' } });
+    expect(result).toMatchObject({ clear: { cleared: 0, deletes: placeholder.length, end: { kind: 'unchanged', shows: placeholder.length } }, readBack: { kind: 'landed' } });
     expect(cleared.deletes).toEqual([placeholder.length]);
     expect(cleared.typed).toEqual([value]);
     expect(cleared.focused?.value).toBe(value);

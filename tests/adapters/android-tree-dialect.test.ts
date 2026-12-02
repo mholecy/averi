@@ -127,7 +127,7 @@ describe('parseUiautomatorXml', () => {
       expect((await fake.uiTree()).children[0].placeholder).toBe('Name ');
       const result = await fillField(fake, 'id:f', '', { ...FILL, clear: true });
       expect(fake.deletes).toEqual([]);
-      expect(result).toMatchObject({ cleared: 0, clearPlaceholder: 'shown', readBack: { kind: 'nothing-typed' } });
+      expect(result).toMatchObject({ clear: { cleared: 0, end: { kind: 'empty', placeholder: 'shown' } }, readBack: { kind: 'nothing-typed' } });
     });
 
     // After D71 (ADR 0034's D71 amendment), with D72's readings: no clear, the field already holding `held`, `value` typed,

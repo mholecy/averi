@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FillFailure, FillResult } from '../../src/interact/fill-facts.js';
+import type { ClearFacts, FillFailure, FillResult } from '../../src/interact/fill-facts.js';
 import type { Caveat, FillVerdict, Reason } from '../../src/interact/fill-verdict.js';
 import { SEPARATORS } from '../../src/interact/fill-reformat.js';
 import { caveatText, fillFailureText, fillReply, fillStepText, FOCUS_TEXT_NOT_READ, wordingOf } from '../../src/interact/fill-text.js';
@@ -16,6 +16,11 @@ import { charactersText } from '../../src/util/count.js';
  */
 const fact = (f: Partial<FillResult> & Pick<FillResult, 'readBack' | 'typed'>): FillResult => ({ role: 'textfield', ...f });
 const landed = { kind: 'landed' } as const;
+/** A clear seen to end empty (fill-facts.ts#ClearFacts), every character it held one delete. */
+const seen = (cleared: number): ClearFacts => ({ cleared, deletes: cleared, end: { kind: 'empty' } });
+/** A clear nothing saw end empty: no characters, `deletes` all it sent. */
+const unseen = (deletes: number, end: ClearFacts['end']): ClearFacts => ({ cleared: 0, deletes, end });
+const lostEnd = { kind: 'lost', why: 'unmatched' } as const;
 
 /** The reply for `sel`, and the flow lines for the step `sel` showing `shown`, as `[action, text]` in log order (caveats, then the line). */
 const both = (sel: string, f: FillResult, shown = 'x'.repeat(f.typed)) => {
@@ -29,15 +34,15 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
       reply: 'Filled id:amount (4 characters)',
       flow: [['fill', 'id:amount = 2.50']],
     });
-    expect(both('id:amount', fact({ typed: 4, readBack: landed, cleared: 7 }), '2.50')).toEqual({
+    expect(both('id:amount', fact({ typed: 4, readBack: landed, clear: seen(7) }), '2.50')).toEqual({
       reply: 'Filled id:amount (4 characters, cleared 7 characters first)',
       flow: [['fill', 'id:amount = 2.50 (cleared 7 characters first)']],
     });
-    expect(both('role:textfield value:"1.5"', fact({ typed: 1, readBack: landed, cleared: 3 }), '7')).toEqual({
+    expect(both('role:textfield value:"1.5"', fact({ typed: 1, readBack: landed, clear: seen(3) }), '7')).toEqual({
       reply: 'Filled role:textfield value:"1.5" (1 character, cleared 3 characters first)',
       flow: [['fill', 'role:textfield value:"1.5" = 7 (cleared 3 characters first)']],
     });
-    expect(both('id:amount', fact({ typed: 4, readBack: landed, cleared: 1 })).reply).toBe('Filled id:amount (4 characters, cleared 1 character first)');
+    expect(both('id:amount', fact({ typed: 4, readBack: landed, clear: seen(1) })).reply).toBe('Filled id:amount (4 characters, cleared 1 character first)');
   });
 
   it('a dropped tail typed again is said after the clear, on both media; a second retype as `then the last M`', () => {
@@ -45,7 +50,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
       reply: 'Filled id:name (9 characters, the last 6 characters typed again after the field dropped them)',
       flow: [['fill', 'id:name = Jan Novak (the last 6 characters typed again after the field dropped them)']],
     });
-    expect(both('id:name', fact({ typed: 9, readBack: landed, cleared: 4, retyped: [6, 1] }), 'Jan Novak')).toEqual({
+    expect(both('id:name', fact({ typed: 9, readBack: landed, clear: seen(4), retyped: [6, 1] }), 'Jan Novak')).toEqual({
       reply: 'Filled id:name (9 characters, cleared 4 characters first, the last 6 characters typed again after the field dropped them, then the last character)',
       flow: [['fill', 'id:name = Jan Novak (cleared 4 characters first, the last 6 characters typed again after the field dropped them, then the last character)']],
     });
@@ -56,7 +61,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
 
   // D18: a field that reformats as it is typed passes, its reformat said in the aside — counts, never content.
   it('a reformatted read-back is said last in the aside, on both media: the separators added, the spaces respaced', () => {
-    expect(both('id:iban', fact({ typed: 12, readBack: landed, cleared: 14, reformatted: { added: 2, respaced: 0 } }), 'SK3112000000')).toEqual({
+    expect(both('id:iban', fact({ typed: 12, readBack: landed, clear: seen(14), reformatted: { added: 2, respaced: 0 } }), 'SK3112000000')).toEqual({
       reply: 'Filled id:iban (12 characters, cleared 14 characters first, the field shows them reformatted: 2 separators added)',
       flow: [['fill', 'id:iban = SK3112000000 (cleared 14 characters first, the field shows them reformatted: 2 separators added)']],
     });
@@ -93,12 +98,12 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   });
 
   it('a clear that sent no delete says nothing of clearing, on either medium', () => {
-    expect(both('id:amount', fact({ typed: 4, readBack: landed, cleared: 0 }), '2.50')).toEqual({
+    expect(both('id:amount', fact({ typed: 4, readBack: landed, clear: seen(0) }), '2.50')).toEqual({
       reply: 'Filled id:amount (4 characters)',
       flow: [['fill', 'id:amount = 2.50']],
     });
     // A clear whose read-back LANDED needs no caveat: the field shows exactly the value.
-    expect(both('id:search', fact({ typed: 4, role: 'other', readBack: landed, cleared: 'unmeasured' }), 'beer')).toEqual({
+    expect(both('id:search', fact({ typed: 4, role: 'other', readBack: landed, clear: 'unmeasured' }), 'beer')).toEqual({
       reply: 'Filled id:search (4 characters)',
       flow: [['fill', 'id:search = beer']],
     });
@@ -122,7 +127,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   // docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md:
   // the reply printed the REQUESTED clear and passed an unreadable read-back.
   it('typed, not verified: "Typed … into" in the reply, a ⚠ fill line in the flow, the same reasons on both', () => {
-    expect(both('id:pw', fact({ typed: 6, readBack: { kind: 'no-value' }, cleared: 0 }), '***')).toEqual({
+    expect(both('id:pw', fact({ typed: 6, readBack: { kind: 'no-value' }, clear: seen(0) }), '***')).toEqual({
       reply:
         'Typed 6 characters into id:pw — NOT verified: the matched node exposes no value (role textfield); ' +
         'clear sent no delete — the node gave no length to delete',
@@ -133,7 +138,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
         ],
       ],
     });
-    expect(both('text:"IBAN*"', fact({ typed: 22, role: 'text', readBack: { kind: 'no-value' }, cleared: 'unmeasured' })).reply).toBe(
+    expect(both('text:"IBAN*"', fact({ typed: 22, role: 'text', readBack: { kind: 'no-value' }, clear: 'unmeasured' })).reply).toBe(
       'Typed 22 characters into text:"IBAN*" — NOT verified: the matched node exposes no value (role text); ' +
         "clear sent no delete — a role text node's length is not the field's",
     );
@@ -147,7 +152,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   });
 
   it('a field the read-back could not find again is said as not found — the clause of a clear seen to end empty stays in characters when text was typed', () => {
-    expect(both('role:textfield value:"XX12345"', fact({ typed: 22, readBack: { kind: 'lost', why: 'screen-changed' }, cleared: 7 }), 'DE89370400440532013000')).toEqual({
+    expect(both('role:textfield value:"XX12345"', fact({ typed: 22, readBack: { kind: 'lost', why: 'screen-changed' }, clear: seen(7) }), 'DE89370400440532013000')).toEqual({
       reply:
         'Typed 22 characters into role:textfield value:"XX12345" (cleared 7 characters first) — ' +
         'NOT verified: the field could not be found again (the screen changed while typing)',
@@ -166,11 +171,11 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
 
   // A104: 5 of 7 deletes landed, the field was lost, the typing followed — nobody saw the clear end empty.
   it('a clear nobody saw end empty is said in the deletes it sent on both media when the fill is not verified, and not at all when it is', () => {
-    expect(both('role:textfield value:"XX12345"', fact({ typed: 4, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 7 }), 'DE89')).toEqual({
+    expect(both('role:textfield value:"XX12345"', fact({ typed: 4, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(7, lostEnd) }), 'DE89')).toEqual({
       reply: 'Typed 4 characters into role:textfield value:"XX12345" (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
       flow: [['⚠ fill', 'role:textfield value:"XX12345" = DE89 (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)']],
     });
-    expect(both('id:last_name', fact({ typed: 5, readBack: landed, cleared: 0, clearUnchanged: { shows: 9 }, clearDeletes: 10 }), 'Probe')).toEqual({
+    expect(both('id:last_name', fact({ typed: 5, readBack: landed, clear: unseen(10, { kind: 'unchanged', shows: 9 }) }), 'Probe')).toEqual({
       reply: 'Filled id:last_name (5 characters)',
       flow: [['fill', 'id:last_name = Probe']],
     });
@@ -179,16 +184,16 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   // df8a91a: a clear alone
   // whose read after the delete lost the field — deletes on BOTH media.
   it('a clear alone: "Cleared … (N deletes sent)" in the reply and `=  (N deletes sent)` on the line; verified keeps "Filled" and characters', () => {
-    expect(both('role:textfield value:"XX12345"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 7 }))).toEqual({
+    expect(both('role:textfield value:"XX12345"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(7, lostEnd) }))).toEqual({
       reply:
         'Cleared role:textfield value:"XX12345" (7 deletes sent) — ' +
         'NOT verified: the field could not be found again (the selector no longer matches it)',
       flow: [['⚠ fill', 'role:textfield value:"XX12345" =  (7 deletes sent) — NOT verified: the field could not be found again (the selector no longer matches it)']],
     });
-    expect(both('role:textfield value:"X"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0, clearDeletes: 1 })).reply).toBe(
+    expect(both('role:textfield value:"X"', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(1, lostEnd) })).reply).toBe(
       'Cleared role:textfield value:"X" (1 delete sent) — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
-    expect(both('id:amount', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, cleared: 4 }))).toEqual({
+    expect(both('id:amount', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, clear: seen(4) }))).toEqual({
       reply: 'Filled id:amount (0 characters, cleared 4 characters first)',
       flow: [['fill', 'id:amount =  (cleared 4 characters first)']],
     });
@@ -200,7 +205,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   it('a clear alone whose deletes changed nothing: "Cleared … (N deletes sent)" and the hint-or-deaf-field reason, on both media', () => {
     const tail =
       'NOT verified: the field still shows 15 characters that the deletes did not change — its hint or placeholder (shown while empty), or a field that ignores deletes';
-    expect(both('id:open_search_view_edit_text', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, cleared: 0, clearUnchanged: { shows: 15 }, clearDeletes: 15 }))).toEqual({
+    expect(both('id:open_search_view_edit_text', fact({ typed: 0, readBack: { kind: 'nothing-typed' }, clear: unseen(15, { kind: 'unchanged', shows: 15 }) }))).toEqual({
       reply: `Cleared id:open_search_view_edit_text (15 deletes sent) — ${tail}`,
       flow: [['⚠ fill', `id:open_search_view_edit_text =  (15 deletes sent) — ${tail}`]],
     });
@@ -208,12 +213,12 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
 
   it('focused: nothing typed, no delete sent, not verified — never "Cleared", never "Typed 0 characters"', () => {
     // Unguarded, a clear ALONE on a label would read "Filled … (0 characters)".
-    expect(both('text:"IBAN*"', fact({ typed: 0, role: 'text', readBack: { kind: 'nothing-typed' }, cleared: 'unmeasured' }))).toEqual({
+    expect(both('text:"IBAN*"', fact({ typed: 0, role: 'text', readBack: { kind: 'nothing-typed' }, clear: 'unmeasured' }))).toEqual({
       reply: 'Focused text:"IBAN*" — NOT verified: clear sent no delete — a role text node\'s length is not the field\'s',
       flow: [['⚠ fill', 'text:"IBAN*" =  — NOT verified: clear sent no delete — a role text node\'s length is not the field\'s']],
     });
     // Not produced by fillField (a lost clear has deleted).
-    expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, cleared: 0 })).reply).toBe(
+    expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: seen(0) })).reply).toBe(
       'Focused id:x — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
     // Not produced by fillField either (no clear: an empty value is `nothing-typed`, verified).

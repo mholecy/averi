@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clearStep, startClear, type ClearFacts, type ClearSeen, type ClearStep } from '../../src/interact/fill-clear.js';
-import type { FillFailure } from '../../src/interact/fill-facts.js';
+import { clearStep, startClear, type ClearSeen, type ClearStep } from '../../src/interact/fill-clear.js';
+import type { ClearFacts, FillFailure } from '../../src/interact/fill-facts.js';
 
 /**
  * The TEST adapter of interact/fill-clear.ts#clearStep (the production one
