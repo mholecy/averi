@@ -302,8 +302,9 @@ Where S2 departs from batch-12, on purpose:
   (`finish()`, now async) ends them as well, after its RESTORE, appending a hand line for a kill not delivered, so a
   companion lives across blocks but not past the run; a block can end its own earlier with `stopKept(owner)`, as
   batch-12 did after each iOS block — the owner is the call's `owner`, recorded when its group is kept.
-- `markDirty` on open() and io.ts's `replace` port batch-11's forced-dirty state after a reinstall into S2 already, not
-  S5: a window reopened over a state file a restore had cleared must read dirty again, and S2's windows need that.
+- `markDirty` on open() and `scripts/truth/batch/io.ts#replace` port batch-11's forced-dirty state after a reinstall
+  into S2 already, not S5: a window reopened over a state file a restore had cleared must read dirty again, and S2's
+  windows need that.
 - TRAPEXIT's `$ZSH_SUBSHELL -eq 0` guard has no Node counterpart: Node has no subshells, so nothing else's exit can
   look like the runner's. A child process's failure is a call's result, never the runner's error ("only the run's own
   errors abort it", abort.test.ts).
@@ -818,9 +819,9 @@ Decisions S6a pins:
   from then on — a need down is not asked again, every later block INCONCLUSIVE with its why. batch-11 checked each lab
   once (ANDROID_OK) and trusted it for the stretch. A block whose need failed is `<label>: INCONCLUSIVE — <need>: <why>;
   …`, every failed need named, and not run; a check that throws is a failed need and an ERROR line. A block naming a
-  need the batch gives no check for, an id twice, an id openRun would refuse (run-dir.ts's `blockName`: no plain path
-  segment, or `meta`; `lab` is allowed, batch-11's and batch-12's block) or a label with a colon: the batch's mistake,
-  thrown before anything — before a config refusal too.
+  need the batch gives no check for, an id twice, an id openRun would refuse
+  (`scripts/truth/batch/run-dir.ts#blockName`: no plain path segment, or `meta`; `lab` is allowed, batch-11's and
+  batch-12's block) or a label with a colon: the batch's mistake, thrown before anything — before a config refusal too.
 - a block not run (its precondition or need) gets a `SKIP <id> not run: <why>` step, not an ERROR: its INCONCLUSIVE line
   says the why once. batch-11 also wrote an ERROR line for it.
 - the backstop reads a verdict of the block's own label (`<label>:` at a line's start, batch-11's grep): a cleanup or
@@ -841,13 +842,14 @@ Decisions S6a pins:
   own lines (the judge not run again); one whose run had started but not returned when the abort began stays
   INTERRUPTED, its gap the why and `rerun ONLY=<block>` kept (review round 6); one whose run returned but is incomplete
   is INCONCLUSIVE with its gap (incompleteLine); a complete one with a judge is judged; one that asked nothing, or is
-  complete with no judge, INTERRUPTED. abort.ts's `AbortBlock.complete` may now be async and may say why a block is not
-  complete (a string); it is read within what is left of the judges' budget — past it `completeness not read in time`, a
-  throw `completeness not read: <first line>`, no budget left the budget's why (review round 6: a table that never
-  loaded would have held the abort). A block with complete records and no judge is INTERRUPTED: nothing is invented. A
-  block the abort judged whose judge wrote no verdict of its label gets `<label>: INCONCLUSIVE — interrupted: its judge
-  wrote no verdict` after its lines (review round 1, MAJOR: such a block was missing from the abort SUMMARY): every
-  wanted block has a line in both SUMMARYs, a test asserts it over every state a block can be in at the interrupt.
+  complete with no judge, INTERRUPTED. `scripts/truth/batch/abort.ts#AbortBlock.complete` may now be async and may say
+  why a block is not complete (a string); it is read within what is left of the judges' budget — past it
+  `completeness not read in time`, a throw `completeness not read: <first line>`, no budget left the budget's why
+  (review round 6: a table that never loaded would have held the abort). A block with complete records and no judge is
+  INTERRUPTED: nothing is invented. A block the abort judged whose judge wrote no verdict of its label gets
+  `<label>: INCONCLUSIVE — interrupted: its judge wrote no verdict` after its lines (review round 1, MAJOR: such a block
+  was missing from the abort SUMMARY): every wanted block has a line in both SUMMARYs, a test asserts it over every
+  state a block can be in at the interrupt.
 - the ERROR lines: this run's steps' (steps.ts, named `steps.log`), then every line starting ERROR of each `*.log` and
   analyze.txt in this run's folders (meta, lab, each wanted block, in that order) — not another file, not an earlier
   run's. Counted across all of them first, a step's line by what it says, its time aside (steps.log's lines only,
@@ -864,10 +866,11 @@ Decisions S6a pins:
   runner keeps them (`linesOf`, `linesIn`): the SUMMARY refuses a line break, and a probe's output must never cost the
   run its SUMMARY (found in the cold run's review of the survivors). A verdict or protected-key line a block writes with
   a break is the batch's mistake, thrown before it is kept, so the abort SUMMARY never meets it.
-- `restoreHand` and `verdictAndHand` write RESTORE at once (abort.ts's `leave`), under `<name> run <id> left by <block>
-  at <date> <time>; state to put back by hand:`, with an ERROR line naming the file; the SUMMARY's RESTORE section and
-  the exit code (1) count them, and the next run refuses to start. batch-11 wrote its LATE_HAND only at the end; a line
-  written at once survives an interrupt after it. A RESTORE that cannot be written sends the lines to stderr once.
+- `restoreHand` and `verdictAndHand` write RESTORE at once (`scripts/truth/batch/abort.ts#leave`), under
+  `<name> run <id> left by <block> at <date> <time>; state to put back by hand:`, with an ERROR line naming the file;
+  the SUMMARY's RESTORE section and the exit code (1) count them, and the next run refuses to start. batch-11 wrote its
+  LATE_HAND only at the end; a line written at once survives an interrupt after it. A RESTORE that cannot be written
+  sends the lines to stderr once.
 - once the abort has begun, no block starts (nor one whose need was being checked), the normal end's judges and SUMMARY
   never run, and a verdict or protected-key line a block writes after it (its probe stopped, the block goes on) is only
   noted, not kept: what it says then is not trusted. A need's answer that comes after the interrupt is only noted too,
@@ -1061,9 +1064,10 @@ Decisions S6b pins:
 - the run's last step (`ios.lastly`): the lab's WebDriverAgent (its two patterns; port 8120's listeners, read again
   after their kill) and the lab simulator's idb_companion (`idb_companion --udid <udid>`) ended by exact pattern, after
   S2's kept groups — what they cannot own: a runner launchd holds, a companion that left its group — on both ends, only
-  for a simulator the guard cleared this run; a NOTE, or a WARN naming what is not proven. abort.ts's `lastly` is
-  bounded by LASTLY_SECS (60 s), its calls a scope stopped at the bound, a throw an ERROR line; runner.ts runs the
-  batch's `lastly: LastStep[]` in order, a throw an ERROR line and the next still run.
+  for a simulator the guard cleared this run; a NOTE, or a WARN naming what is not proven.
+  `scripts/truth/batch/abort.ts#lastly` is bounded by LASTLY_SECS (60 s), its calls a scope stopped at the bound, a
+  throw an ERROR line; runner.ts runs the batch's `lastly: LastStep[]` in order, a throw an ERROR line and the next
+  still run.
 - the Gradle daemon after an abort inside the Android build (review round 1, MINOR 6): the abort stops the build and
   refuses its own `gradlew --stop`; the build kit's `lastly` then runs `gradlew --stop` (bounded, from the build's
   folder, its JDK and SDK) at the run's end, on both ends, whenever a build was started and its own stop did not return
@@ -1171,18 +1175,19 @@ the build kit's marker, so a stop cut by the abort or failed leaves the daemon t
 }` and, not put back, writes the block's own `INCONCLUSIVE — the lab's settings not put back (see RESTORE)` at once, so
 no judge's PASS stands for it. 4 more hand mutants, each bounded: all killed at once.
 
-Code review (Standards and Spec): one builder for the WDA window's hand lines (lab-lines.ts's `wdaHandOf`: the
-WebDriverAgent's kill first, each domain's import, the compare by hand), used by the blocked put-back, the window's hand
-getter and a restore that fails with the port free — so the abort's RESTORE and the normal end's hold the same lines
-(MAJOR, pinned whole both ways); the end-of-run Gradle stop says why its marker was kept (`its build was cut short`, or
-`its --stop failed: <why>`); the lab's WebDriverAgent is ended through one function (`killLabWda`: the pkills, then
-`portFree`), the run's last step too; and, by structure: `freshIn` moved to io.ts, the pure half holding no fs probe;
-ANDROID_HOME's default in configOf (`BatchConfig.androidHome`); `scripts/truth/lab-device.ts#isDeviceCheckSimulator`,
-every guard and pattern asking it; NO_UDID and NO_SERIAL in runner-lines.ts; one device-need shape (lab-build.ts's
-`checkDevice`: opened, its build asked, installed, its cells, met — with its warning) and its words; one
-`gradlew --stop` helper over a `GradleCall`; `Opened<T>` for a guarded device; NeedResult's warning typed
-(`warning?: string`, the lab line rendering `WARN — <warning>: <how>`); `canonicalJson` in records.ts, called directly.
-8 more hand mutants, each bounded: all killed at once.
+Code review (Standards and Spec): one builder for the WDA window's hand lines
+(`scripts/truth/batch/lab-lines.ts#wdaHandOf`: the WebDriverAgent's kill first, each domain's import, the compare by
+hand), used by the blocked put-back, the window's hand getter and a restore that fails with the port free — so the
+abort's RESTORE and the normal end's hold the same lines (MAJOR, pinned whole both ways); the end-of-run Gradle stop
+says why its marker was kept (`its build was cut short`, or `its --stop failed: <why>`); the lab's WebDriverAgent is
+ended through one function (`killLabWda`: the pkills, then `portFree`), the run's last step too; and, by structure:
+`freshIn` moved to io.ts, the pure half holding no fs probe; ANDROID_HOME's default in configOf
+(`BatchConfig.androidHome`); `scripts/truth/lab-device.ts#isDeviceCheckSimulator`, every guard and pattern asking it;
+NO_UDID and NO_SERIAL in runner-lines.ts; one device-need shape (lab-build.ts's `checkDevice`: opened, its build asked,
+installed, its cells, met — with its warning) and its words; one `gradlew --stop` helper over a `GradleCall`;
+`Opened<T>` for a guarded device; NeedResult's warning typed (`warning?: string`, the lab line rendering
+`WARN — <warning>: <how>`); `canonicalJson` in records.ts, called directly. 8 more hand mutants, each bounded: all
+killed at once.
 
 The mutation run's headroom: the cold run of thirty-one modules takes about 5 minutes (298 to 324 s; 313 s the final)
 against its 600 s bound; a slice like this one adds about 60 s. When a cold run nears the bound (say past 480 s), do not
@@ -1203,27 +1208,27 @@ host's does for a missing domain and a missing key; its export of a missing doma
 binary plist of an empty dictionary, exit 0, where the host writes XML.
 
 The three fixes:
-- **The companion's entry dropped after every companion end.** ios-lab.ts's `endCompanion`: pkill by the companion's
-  exact pattern, then `idb disconnect <lab udid>` (lab-lines.ts's `disconnectArgv`, bounded by HOST_SECS), which drops
-  that simulator's entry alone — in the reset (pkill, disconnect, then the WDA, the shutdown, the boot, the health
-  check) and in the run's last step, which both ends of the run (finish and the abort) run after the kept groups. A
-  disconnect that fails or passes its bound is a typed warning — "idb's companion entry may be stale — idb disconnect:
-  <why>" — on the reset's step (WARN, never OK), what a mid-run check hands back (`iosCheck`'s result, `wdaWindow`'s
-  `warnings`, for the block to say), the need's line (the need's warning, before a failed build's: lab-build.ts's
-  `checkDevice` joins the readying's and the build's) and the last step's WARN, never a failure by itself: the need is
-  judged by its own checks (a stale entry left fails the health check after the reset). When describe-all fails with
-  idb's "Failed to connect to companion", the health check's and `alive`'s why add one sentence naming a stale entry as
-  the likely cause (`idbFailText`). No kept-group path can end the companion and so leave an entry behind: fb-idb 1.1.7
-  spawns its local companion with `preexec_fn=os.setpgrp` (companion.py's `_spawn_server`, called with `reparent=True`
-  by management.py's local spawn), so the companion leaves the idb call's process group, and neither `stopKept()` nor
-  the abort's kept-group kill reaches it; only the exact-pattern pkill does, and a disconnect follows each one. (No
-  production block calls `ctx.stopKept()` today.) This mattered: between blocks the runner rechecks a need by its
-  `alive`, for `ios` a bare describe-all with no reset, so a stale entry left mid-run would hold `ios` down for the rest
-  of the run.
+- **The companion's entry dropped after every companion end.** `scripts/truth/batch/ios-lab.ts#endCompanion`: pkill by
+  the companion's exact pattern, then `idb disconnect <lab udid>` (`scripts/truth/batch/lab-lines.ts#disconnectArgv`,
+  bounded by HOST_SECS), which drops that simulator's entry alone — in the reset (pkill, disconnect, then the WDA, the
+  shutdown, the boot, the health check) and in the run's last step, which both ends of the run (finish and the abort)
+  run after the kept groups. A disconnect that fails or passes its bound is a typed warning — "idb's companion entry may
+  be stale — idb disconnect: <why>" — on the reset's step (WARN, never OK), what a mid-run check hands back
+  (`iosCheck`'s result, `wdaWindow`'s `warnings`, for the block to say), the need's line (the need's warning, before a
+  failed build's: lab-build.ts's `checkDevice` joins the readying's and the build's) and the last step's WARN, never a
+  failure by itself: the need is judged by its own checks (a stale entry left fails the health check after the reset).
+  When describe-all fails with idb's "Failed to connect to companion", the health check's and `alive`'s why add one
+  sentence naming a stale entry as the likely cause (`idbFailText`). No kept-group path can end the companion and so
+  leave an entry behind: fb-idb 1.1.7 spawns its local companion with `preexec_fn=os.setpgrp` (companion.py's
+  `_spawn_server`, called with `reparent=True` by management.py's local spawn), so the companion leaves the idb call's
+  process group, and neither `stopKept()` nor the abort's kept-group kill reaches it; only the exact-pattern pkill does,
+  and a disconnect follows each one. (No production block calls `ctx.stopKept()` today.) This mattered: between blocks
+  the runner rechecks a need by its `alive`, for `ios` a bare describe-all with no reset, so a stale entry left mid-run
+  would hold `ios` down for the rest of the run.
 - **The Android guard keeps adb's words.** lab-device.ts's guard keeps adb's first non-blank stderr line (execFile's
-  error, and bounded.ts's `execOf`, which now puts the call's stderr on its throw), else the error's first line:
-  "emulator-5554 is no emulator adb can name (adb: error: device 'emulator-5554' not found), not the lab's averi_lab:
-  refused". Still a refusal after that one read; nothing is done to the device.
+  error, and `scripts/truth/batch/bounded.ts#execOf`, which now puts the call's stderr on its throw), else the error's
+  first line: "emulator-5554 is no emulator adb can name (adb: error: device 'emulator-5554' not found), not the lab's
+  averi_lab: refused". Still a refusal after that one read; nothing is done to the device.
 - **The simulator's export of a missing domain** is committed as written (tests/fixtures/batch/
   defaults-sim-export-missing-domain.plist, 42 bytes; it names no device and no path), and ios-domains-plist.test.ts
   pins that the host's plistlib reads it as the host's empty map and that a backup over it asks `defaults read` and
@@ -1278,31 +1283,33 @@ finportal key exited 0 unless a block of the batch's own judged it; an out folde
 trace; E5's cleanup line said `D55 cleanup`; D65's domains window said D43 on every line; a need's calls were recorded
 nowhere; and runner.ts's example dropped what wdaWindow and iosCheck return. This part closes them, safety first.
 
-- **A changed protected key fails the run (gap 4).** ios-defaults.ts's `protectedLine` says CHANGED as a FAIL step line
-  (`FAIL com.apple.launchservices.schemeapproval's -->sk.finportal.myport CHANGED: …`); unread stays an ERROR, unchanged
-  OK. NeedSpec gains `end` (and `endSecs`, NEED_END_SECS 60): once the last block is done, before `finish()` puts the
-  windows still open to RESTORE, each need met at least once — in the order first met, once, never one never met or
-  never asked, never once interrupted — has its end called with a need's ctx and the protected-key slot; a throw, or
-  its bound passed, is an ERROR line (`LAB <need>: its end threw: …`, `… did not finish within …`) and its unread line,
-  and the run still writes its SUMMARY; a line the end writes after its bound is kept aside (review round 1, below).
-  The ios need's end opens the guarded simulator again and reads the key (a simulator refused then is an unread key): a
-  batch needs no finportal block and no ONLY= rewrite to add one.
+- **A changed protected key fails the run (gap 4).** `scripts/truth/batch/ios-defaults.ts#protectedLine` says CHANGED as
+  a FAIL step line (`FAIL com.apple.launchservices.schemeapproval's -->sk.finportal.myport CHANGED: …`); unread stays an
+  ERROR, unchanged OK. NeedSpec gains `end` (and `endSecs`, NEED_END_SECS 60): once the last block is done, before
+  `finish()` puts the windows still open to RESTORE, each need met at least once — in the order first met, once, never
+  one never met or never asked, never once interrupted — has its end called with a need's ctx and the protected-key
+  slot; a throw, or its bound passed, is an ERROR line (`LAB <need>: its end threw: …`, `… did not finish within …`) and
+  its unread line, and the run still writes its SUMMARY; a line the end writes after its bound is kept aside (review
+  round 1, below). The ios need's end opens the guarded simulator again and reads the key (a simulator refused then is
+  an unread key): a batch needs no finportal block and no ONLY= rewrite to add one.
   `endStretch` stays, for a block that reads the key mid-run (each line is judged).
-- **An out folder that cannot be made is a refusal (gap 7).** run-dir.ts's `openRun` turns any mkdir error but EEXIST
-  into a refusal line in S1's vocabulary — the folder, the error's code (or its first line), the folders made before it
-  (kept, empty: nothing is removed) — exit 2, no SUMMARY, no call.
+- **An out folder that cannot be made is a refusal (gap 7).** `scripts/truth/batch/run-dir.ts#openRun` turns any mkdir
+  error but EEXIST into a refusal line in S1's vocabulary — the folder, the error's code (or its first line), the
+  folders made before it (kept, empty: nothing is removed) — exit 2, no SUMMARY, no call.
 - **cleanUp takes its label (gap 2).** `cleanUp(emu, { …, label })`, CLEANUP_LABEL unless given; chooserStretch passes
   `o.cleanup` to the cleanup and to the window alike, so the normal line and the abort's carry one label.
-- **A domains window takes its labels (gap 3).** ios-defaults.ts's `DomainLabels` (the restore's and the compare's
-  verdict labels, the backup's step, the RESTORE lines' starts), `D43_LABELS` (today's: the WDA window and lab-lines.ts
-  unchanged) and `domainLabels(id)` (`<id> window restore`, `<id> window compare`, `<id> backup`, `<id> (iOS): `, the
-  late writer's), as batch-13 relabelled D65's by regex; backup, restore, compare and domainsWindow take them.
+- **A domains window takes its labels (gap 3).** `scripts/truth/batch/ios-defaults.ts#DomainLabels` (the restore's and
+  the compare's verdict labels, the backup's step, the RESTORE lines' starts), `D43_LABELS` (today's: the WDA window and
+  lab-lines.ts unchanged) and `domainLabels(id)` (`<id> window restore`, `<id> window compare`, `<id> backup`,
+  `<id> (iOS): `, the late writer's), as batch-13 relabelled D65's by regex; backup, restore, compare and domainsWindow
+  take them.
 - **A need's calls are recorded (gap 6).** The runner wraps the bounded calls of each need's check, alive and end and
-  appends each to the lab folder's `<need>-calls.jsonl` through the run's fs (runner-lines.ts's `needCallLine`: one
-  canonical JSON line — the need, the phase, the time, the command's base name, its args, its bound, its exit, and for
-  a failed call its first line, no more than a step line says; no env), each argument and that line cut at 200 code
-  points, at most 500 calls a need, then one line saying the rest were not recorded. A write that fails is one NOTE,
-  never the need's failure. A need's name must be a plain path segment (its file is named by it).
+  appends each to the lab folder's `<need>-calls.jsonl` through the run's fs
+  (`scripts/truth/batch/runner-lines.ts#needCallLine`: one canonical JSON line — the need, the phase, the time, the
+  command's base name, its args, its bound, its exit, and for a failed call its first line, no more than a step line
+  says; no env), each argument and that line cut at 200 code points, at most 500 calls a need, then one line saying the
+  rest were not recorded. A write that fails is one NOTE, never the need's failure. A need's name must be a plain path
+  segment (its file is named by it).
 - **The batch-level test of the work's own check (test gap)** and **runner.ts's example (gap 8)**: lab-batch.test.ts's
   D43 now checks inside the WDA window first and says a check not fit as its INCONCLUSIVE; with the lab sick and its
   reset unable to boot, the block is INCONCLUSIVE naming the reset's why, no wda run is made, and the window is still put

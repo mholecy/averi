@@ -845,15 +845,15 @@ one batch per platform per release, not one per night. Between releases the net 
 
 **A22 (2026-11-11): Gate B is one command.** Until A22, Gate B was `truth:lab` plus a second run by hand: live.ts
 `--groups visibility,ensure,carousel` under a `perl … alarm` bound, a `pgrep` for the `adb` a run past its bound left
-behind, and its summary read by eye. Those three groups now join `LAB_RUN_GROUPS` (lab-run.ts) as live blocks, one
-per group, the way `forms` is and the way lab-run-ios.ts runs its groups: each outside the chooser's window (no case of
-theirs opens a link), needing only the android need, judged by `liveJudge` from main's rejudge and the failure reasons
-it wrote (A21), so a hedged-ceiling MISMATCH or a `[NOT known]` case is the block's named FAIL and the run's exit 1.
-Each live run is bounded by `B_LIVE` (1800 s) in a process group of its own; past its bound the runner kills that
-group (the `adb` it started among it) and its block is INCONCLUSIVE (exit 3). `--groups` takes any of the five, comma-joined. The rules of the live
-golden do not change, only who applies them: the runner, not a reader of the summary. What the hand run kept and the
-batch does not: `--shots` (the screen of each case not ok); a record's cases are in `android-<group>.json` beside the
-rejudge summary.
+behind, and its summary read by eye. Those three groups now join `scripts/truth/batch/lab-run.ts#LAB_RUN_GROUPS` as live
+blocks, one per group, the way `forms` is and the way lab-run-ios.ts runs its groups: each outside the chooser's window
+(no case of theirs opens a link), needing only the android need, judged by `liveJudge` from main's rejudge and the
+failure reasons it wrote (A21), so a hedged-ceiling MISMATCH or a `[NOT known]` case is the block's named FAIL and the
+run's exit 1. Each live run is bounded by `B_LIVE` (1800 s) in a process group of its own; past its bound the runner
+kills that group (the `adb` it started among it) and its block is INCONCLUSIVE (exit 3). `--groups` takes any of the
+five, comma-joined. The rules of the live golden do not change, only who applies them: the runner, not a reader of the
+summary. What the hand run kept and the batch does not: `--shots` (the screen of each case not ok); a record's cases are
+in `android-<group>.json` beside the rejudge summary.
 
 The same change judges `--check`'s focus read (`scripts/truth/batch/lab-chooser.ts#focusOf`) with the harness's own
 reader, the chooser group's (`focusedAppOf` and `isChooser`, moved from live-chooser.ts to chooser-readers.ts so the
@@ -899,16 +899,17 @@ same cell, dialog-fullscreen, its live.ts thrown out by the emulator's framework
 activity`; `sys.system_server.start_count` rising) — the load's doing, not a bound's.
 
 **Decision.** One bound sized for the longest group would let a hung forms, ensure or carousel run hold the device as
-long, so the bound is per group: `LIVE_SECS` (lab-run.ts) gives the visibility group its own, 3000 s, about 1.6 times
-its run; every other group keeps `B_LIVE`'s default, 1800 s. `B_LIVE` stays the override and keeps its rule (300 to 7200
-s), but it can only raise a group's own bound: given, it bounds every group with none, and a group with one takes the
-larger of the two (`scripts/truth/batch/standing.ts#liveSecsOf`, the one home of the rule; `keptLiveRun` applies it,
-every caller passing the block's own bound or none). So `B_LIVE=1800` leaves the visibility group at 3000 s, never back
-at the bound it failed, and `B_LIVE=3600` raises it. An own bound is above `B_LIVE`'s default (lab-run.test.ts checks
-it), so the rule needs no word of whether `B_LIVE` was given: the knob's value, read once by the runner, is enough. Each
-live run's header names the bound it got (`== visibility live android-visibility (bound 3000 s; log: …) ==`, runner.ts),
-so a block past its bound says which bound it passed, and lab-run.test.ts pins every live.ts run's bound through it.
-lab-run-ios.ts keeps `B_LIVE` for every iOS block (backlog A36).
+long, so the bound is per group: `scripts/truth/batch/lab-run.ts#LIVE_SECS` gives the visibility group its own, 3000 s,
+about 1.6 times its run; every other group keeps `B_LIVE`'s default, 1800 s. `B_LIVE` stays the override and keeps its
+rule (300 to 7200 s), but it can only raise a group's own bound: given, it bounds every group with none, and a group
+with one takes the larger of the two (`scripts/truth/batch/standing.ts#liveSecsOf`, the one home of the rule;
+`keptLiveRun` applies it, every caller passing the block's own bound or none). So `B_LIVE=1800` leaves the visibility
+group at 3000 s, never back at the bound it failed, and `B_LIVE=3600` raises it. An own bound is above `B_LIVE`'s
+default (lab-run.test.ts checks it), so the rule needs no word of whether `B_LIVE` was given: the knob's value, read
+once by the runner, is enough. Each live run's header names the bound it got
+(`== visibility live android-visibility (bound 3000 s; log: …) ==`, runner.ts), so a block past its bound says which
+bound it passed, and lab-run.test.ts pins every live.ts run's bound through it. lab-run-ios.ts keeps `B_LIVE` for every
+iOS block (backlog A36).
 
 **Consequences.** Gate B's wall time is about 52 min at the pace of A22's first run on main (docs/release.md). On a
 loaded machine the visibility group can pass even its own bound, and the emulator's framework may not hold: Gate B is run
