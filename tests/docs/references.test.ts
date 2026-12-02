@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { corpus, logicalLines, ROOT } from '../helpers/comments.js';
+import { corpus, linePointers, logicalLines, ROOT } from '../helpers/comments.js';
 
 /**
  * The prose of this repo points at its owners by name — `file.ts#symbol`
@@ -14,7 +14,9 @@ import { corpus, logicalLines, ROOT } from '../helpers/comments.js';
  * guides, docs/release.md, docs/verification.md, the skill docs and the ADRs)
  * and names each dangling one — an ADR named by its path
  * (`docs/adr/<n>-<title>.md`) included, and a file named with one of its
- * words (`path.ts's camelName`).
+ * words (`path.ts's camelName`, ``path.ts's `name` ``, "`name` (path.ts)").
+ * Its markdown points at no line either, as comments.test.ts's rule (b)
+ * holds the comments to (tests/helpers/comments.ts#linePointers).
  *
  * A file part resolves when some file of the pool `resolves` picks (by the
  * pointer's prefix and where it is written) ends with it (`capture.ts`,
@@ -113,17 +115,40 @@ const owners = (file: string, from: string) => {
 const CAMEL = /^(?:[a-z]+|[A-Z][a-z]+)[A-Z][\w$]*$/;
 const camelName = (name: string): boolean => CAMEL.test(name) && /.[A-Z][a-z]/.test(name);
 
+/** A backticked identifier, dotted or not, its call parentheses dropped. */
+const IDENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+const identOf = (quoted: string): string | undefined => {
+  const name = quoted.replace(/\(\)$/, '');
+  return IDENT.test(name) ? name : undefined;
+};
+
+/** Whether a source of src/, scripts/ or tests/ that `file` names, written in `from`, holds every dotted part of `name` in its code (strings included). */
+const holds = (file: string, name: string, from: string): boolean => {
+  const names = owners(file, from);
+  return SOURCES.filter(names).some((f) => name.split('.').every((part) => CODE_WORDS.get(f)?.has(part)));
+};
+
 /**
- * The possessives in a line of `from` that name nothing: `path.ts's camelName` whose file is no source of src/,
- * scripts/ or tests/, or whose code (strings included) holds no such word.
+ * The possessives in a line of `from` that name nothing: `path.ts's camelName`, or ``path.ts's `name` `` (the
+ * backticks make it a name, whatever its case), whose file is no source of src/, scripts/ or tests/, or whose code
+ * holds no such word (holds).
  */
 function possessivesIn(text: string, from: string): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/([\w./-]+\.m?ts)(?:'s|’s) ([A-Za-z_$][\w$]*)/g)) {
-    const [, file, name] = m;
-    if (!camelName(name)) continue;
-    const names = owners(file, from);
-    if (!SOURCES.filter(names).some((f) => CODE_WORDS.get(f)?.has(name))) out.push(`${file}'s ${name}`);
+  for (const m of text.matchAll(/([\w./-]+\.m?ts)(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
+    const [, file, word, quoted] = m;
+    const name = word !== undefined ? (camelName(word) ? word : undefined) : identOf(quoted);
+    if (name !== undefined && !holds(file, name, from)) out.push(`${file}'s ${name}`);
+  }
+  return out;
+}
+
+/** The parenthesised pointers in a line of `from` that name nothing: "`name` (path.ts)" whose file's code holds no such word (holds). */
+function parentheticalsIn(text: string, from: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/`([^`\n]+)` \(([\w./-]+\.m?ts)\)/g)) {
+    const name = identOf(m[1]);
+    if (name !== undefined && !holds(m[2], name, from)) out.push(m[0]);
   }
   return out;
 }
@@ -161,6 +186,19 @@ describe('how a reference resolves', () => {
     expect(possessivesIn("run/app-health.ts's appGone line", from)).toEqual(["run/app-health.ts's appGone"]);
     expect(possessivesIn("run/no-such-file.ts's appAlive line", from)).toEqual(["run/no-such-file.ts's appAlive"]);
   });
+
+  it("``path.ts's `name` `` names a word its file's code holds, whatever its case; a name the file does not hold, or a file that is none, is named", () => {
+    const from = 'docs/verification.md';
+    expect(possessivesIn("lab-run.ts's `LIVE_SECS`, run/app-health.ts’s `appAlive()`, words.ts's `EXIT.nothingDone`, live.ts's `--only all`", from)).toEqual([]);
+    expect(possessivesIn("lab-run.ts's `LIVE_MINS` and run/app-health.ts's `alive`", from)).toEqual(["lab-run.ts's LIVE_MINS", "run/app-health.ts's alive"]);
+    expect(possessivesIn("words.ts's `EXIT.nothingMuch`, no-such-file.ts's `LIVE_SECS`", from)).toEqual(["words.ts's EXIT.nothingMuch", "no-such-file.ts's LIVE_SECS"]);
+  });
+
+  it('"`name` (path.ts)" names a word its file\'s code holds; a name the file does not hold, or a file that is none, is named', () => {
+    const from = 'docs/adr/0041-an-android-link-names-the-chooser-in-front.md';
+    expect(parentheticalsIn('`LIVE_SECS` (lab-run.ts), `appAlive()` (run/app-health.ts), `--only` (live.ts)', from)).toEqual([]);
+    expect(parentheticalsIn('`LIVE_MINS` (lab-run.ts) and `LIVE_SECS` (no-such-file.ts)', from)).toEqual(['`LIVE_MINS` (lab-run.ts)', '`LIVE_SECS` (no-such-file.ts)']);
+  });
 });
 
 describe('references in the prose', () => {
@@ -189,6 +227,16 @@ describe('references in the prose', () => {
   it("every `path.ts's camelName` names a file that exists and a word of its code", () => {
     const dangling = PROSE.flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => possessivesIn(text, file).map((p) => `${file}:${line}  ${p}`)));
     expect(dangling).toEqual([]);
+  });
+
+  it('"`name` (path.ts)" names a word of its file\'s code', () => {
+    const dangling = PROSE.flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => parentheticalsIn(text, file).map((p) => `${file}:${line}  ${p}`)));
+    expect(dangling).toEqual([]);
+  });
+
+  it('the markdown of the prose points at no line (`live.ts:264`, `#L12`, "line 40 of x.ts")', () => {
+    const pointers = PROSE.filter((f) => f.endsWith('.md')).flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => linePointers(text).map((p) => `${file}:${line}  ${p}`)));
+    expect(pointers).toEqual([]);
   });
 
   it('every docs/bugs note is tracked by git', () => {

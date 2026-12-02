@@ -757,8 +757,8 @@ yet (backlog T20b, a standing lab batch, and T20c, its schedule; since built, th
 device: the emulator was down when this was built, so the premise's lines are pinned on batch-10's API 33 reads and
 T7b's recorded launcher reads, through a fake adb (tests/truth/chooser-premise.test.ts). What the tests pin is
 `readPremiseInto` (read, record, echo) and `summarizeRecord` (the record's labels into the summary, shared with
-`--rejudge`); live.ts's own two call lines are not pinned — its `readPremiseInto` call and the record it hands
-`summarizeRecord` (live.ts:264 and :300). Pinning them would take a test that runs live.ts in its run mode. T16's device
+`--rejudge`); live.ts's own two calls are not pinned — its run's `readPremiseInto` call before the cases, and the
+record it hands `summarizeRecord` after them. Pinning them would take a test that runs live.ts in its run mode. T16's device
 reads are in the same place: ADR 0044's T16 amendment pins device-state.ts's read over a fake exec, not live.ts's calls
 of it.
 

@@ -33,7 +33,7 @@ const LAB_EMULATOR = `${LAB_AVD} emulator`;
 const countText = (n: number | { why: string }): string => (typeof n === 'number' ? `${n}` : `not read (${n.why})`);
 
 export interface AndroidLabOptions {
-  /** This run's build (lab-build.ts's `kit.android`): asked by the need itself, installed `-r` before the check when met. */
+  /** This run's build (lab-build.ts#LabBuild.android): asked by the need itself, installed `-r` before the check when met. */
   build?: BuildRef;
   /** A build that failed makes the need not met (default: the APK already installed is used). */
   requireBuild?: boolean;

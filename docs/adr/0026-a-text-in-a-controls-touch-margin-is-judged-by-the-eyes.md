@@ -124,7 +124,7 @@ with the target's own rows beside it.
 
 ## Measured
 
-- The lab's real captures, judged by `judgeClear` (tests/verify/eyes-clear.test.ts): form-keyboard (IME up) street ←
+- The lab's real captures, judged by src/verify/eyes.ts#judgeClear in tests/verify/eyes-clear.test.ts: form-keyboard (IME up) street ←
   city.title, overlap `55,860 175x6`: clear (#FFFFFF, as street's rows beside it); k7's stop, the same pair at
   `55,693 175x6`: clear; form-errors name ← its error text, `55,491 440x11`: clear. The same png with a 1-px dark line
   across the band: under; the band painted #F2F2F7 (a text background): under; the beside rows striped, or one 1-px line drawn across the
