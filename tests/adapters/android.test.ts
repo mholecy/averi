@@ -75,8 +75,9 @@ describe('AndroidAdapter interactions', () => {
     expect(tree.children).toHaveLength(3);
   });
 
-  it('uiTree reads an output with no close tag (a dump cut short) up to its last `>`', async () => {
-    const cut = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed`;
+  // The text after the last `>` opens a tag it never finishes: read with the output, the parser throws on it.
+  it('an output with no close tag is still read up to its last `>` (a partial tree: backlog A121)', async () => {
+    const cut = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed <hierarchy rotation="0"`;
     const { fn } = fakeExec({ 'adb -s emulator-5554 exec-out uiautomator': cut });
     const tree = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree();
     expect(tree.children).toHaveLength(3);

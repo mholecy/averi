@@ -112,8 +112,9 @@ export async function listAndroidDevices(exec: ExecFn = defaultExec, opts: ListO
 
 /**
  * androidVersion's bound: a getprop is one `adb shell` round trip (≈30–35 ms, up to ~70 ms — ListOpts' D13 note), so
- * past 5 s the transport is not answering, and the device is listed with version `unknown` rather than holding the
- * whole listing for exec.ts#DEFAULT_TIMEOUT_MS (30 s).
+ * past 5 s the transport is taken as not answering, and the device is listed with version `unknown` rather than
+ * holding the whole listing for exec.ts#DEFAULT_TIMEOUT_MS (30 s). The version is only displayed (`ListOpts`), so a
+ * slow but live device listed `unknown` costs nothing.
  */
 const GETPROP_TIMEOUT_MS = 5_000;
 
