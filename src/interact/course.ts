@@ -308,7 +308,10 @@ function showsOnlyPast(rect: Rect, far: Edge, cover: Rect, frame: Rect): boolean
   return across && (far === 'top' || far === 'left' ? lo < from && hi > from && hi <= to : hi > to && lo < to && lo >= from);
 }
 
-/** What the target still needs of a stroke (`stillNeeds`): the distance from its centre to its window's middle, and how far the window lets it travel while whole in it — the carry model's to apply (stroke-plan.ts#carried). */
+/**
+ * What the target still needs of a stroke (`stillNeeds`): the distance from its centre to its window's middle, and how
+ * far the window lets it travel while whole in it — the carry model's to apply (stroke-plan.ts#carried).
+ */
 export interface StillNeeds {
   readonly needs: number;
   readonly slack: number;
@@ -327,10 +330,10 @@ export interface StillNeeds {
  * far the window lets it travel while whole in it (the window's side less its own). A target longer than its window
  * too: its centre to the middle, not its far end to the window's far edge, which for one more than twice the window's
  * length leaves the centre outside it; none when its centre already lies at or past the middle (a stroke would carry
- * it further off). The window is what the target's
- * scroll views draw met with every frame judged (`FarFacts.drawn`, when `listedWhereItLies`): known on WDA's trees
- * only, where an off-screen row is listed where it lies — not on Android's (its strokes drag at `dragSpeed`, no fling, and its rects are cut to the
- * scroll container, so a row's motion as it comes in reads short) nor on idb's flat list. Undefined otherwise.
+ * it further off). The window is what the target's scroll views draw met with every frame judged (`FarFacts.drawn`,
+ * when `listedWhereItLies`): known on WDA's trees only, where an off-screen row is listed where it lies — not on
+ * Android's (its strokes drag at `dragSpeed`, no fling, and its rects are cut to the scroll container, so a row's motion
+ * as it comes in reads short) nor on idb's flat list. Undefined otherwise.
  * docs/bugs/2026-10-17-lab-ios-wda-scroll-until-overshoots-a-row-of-a-short-scroll-view-and-spends-its-budget.md
  */
 function stillNeeds(found: FarFacts & { frames: readonly Rect[] }, toward: Direction): StillNeeds | undefined {

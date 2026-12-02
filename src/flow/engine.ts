@@ -49,7 +49,7 @@ import { asksAbsence, describeCondition, evaluateCondition } from './condition.j
 import { holdTracker } from './hold-tracker.js';
 import { WipesAhead } from './wipes-ahead.js';
 import { launchApp, launchedLine, WIPE_LABEL, type EngineSession } from './launch.js';
-import { resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
+import { redactSecrets, resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
 
 export interface TraceEntry {
   action: string;
@@ -1402,10 +1402,9 @@ export class FlowEngine {
     );
     // The words and their layout are interact/fill-text.ts's, the MCP
     // reply's beside it: what was DONE, never what was asked —
-    // `(cleared N characters first)` only when a delete was sent and a read
-    // saw the field end empty; `(N deletes sent)` on an unverified fill whose
-    // clear no read saw end empty, nothing on a verified one; and a
-    // read-back with nothing to compare makes the line itself `⚠ fill … —
+    // `(cleared N characters first)` or `(N deletes sent)` only as
+    // interact/fill-verdict.ts#judgeFill's `sent` says; and a read-back
+    // with nothing to compare makes the line itself `⚠ fill … —
     // NOT verified: …` (docs/bugs/2026-10-08-ios-fill-unverified-reports-
     // filled-and-cleared.md: an idb label node printed `(cleared)` on a
     // field nothing reached). Masking the value is this engine's call.
@@ -1844,35 +1843,6 @@ export class FlowEngine {
       );
     }
   }
-}
-
-/**
- * `text` with every place any secret matches starred, in one pass over the text: each occurrence of each secret
- * (overlapping ones too) is an interval, and the union of the intervals is replaced, one `***` per run of
- * overlapping matches. Replacing secret after secret would not do: the first one's stars break a later one's match,
- * and the rest of it shows (`1234` then `123456` over "123456" left `***56`), whatever order they are taken in
- * (`abcd` and `cdef` over "abcdef"). Matches that only touch stay apart, `******`, as two secrets side by side.
- */
-function redactSecrets(text: string, secrets: Iterable<string>): string {
-  const spans: [number, number][] = [];
-  for (const secret of secrets) {
-    if (secret.length === 0) continue;
-    for (let at = text.indexOf(secret); at !== -1; at = text.indexOf(secret, at + 1)) spans.push([at, at + secret.length]);
-  }
-  if (spans.length === 0) return text;
-  spans.sort((a, b) => a[0] - b[0]);
-  let out = '';
-  let kept = 0; // where the text not yet copied starts
-  let [start, end] = spans[0];
-  for (const [from, to] of spans.slice(1)) {
-    if (from < end) end = Math.max(end, to);
-    else {
-      out += `${text.slice(kept, start)}***`;
-      kept = end;
-      [start, end] = [from, to];
-    }
-  }
-  return `${out}${text.slice(kept, start)}***${text.slice(end)}`;
 }
 
 /**

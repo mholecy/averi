@@ -78,9 +78,9 @@ export const elementSpecSchema: z.ZodType<ElementSpec> = elementSpecObject.refin
  * credential — or its `clear` / `timeout` on the line.
  */
 export function describeElementSpec(spec: ElementSpec): string {
-  const selector: readonly string[] = SELECTOR_FIELDS;
+  const selectorFields: readonly string[] = SELECTOR_FIELDS;
   return Object.entries(spec)
-    .filter(([k, v]) => selector.includes(k) && v !== undefined)
+    .filter(([k, v]) => selectorFields.includes(k) && v !== undefined)
     .map(([k, v]) => `${k}:${JSON.stringify(v)}`)
     .join(' ');
 }

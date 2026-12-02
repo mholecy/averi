@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Platform } from '../adapters/types.js';
 import { inertKeyboardDismissNote, parseConfig, type AveriConfig } from './config.js';
-import type { EnvValues } from './credentials.js';
+import { VARIABLE_NAME, type EnvValues } from './credentials.js';
 
 /**
  * Loading: everything that touches the file system to turn a project into a
@@ -215,10 +215,13 @@ async function readEnvFile(envPath: string): Promise<string> {
   }
 }
 
+/** One `.env.averi` assignment: `[export ]NAME=value`, the name a flow/credentials.ts#VARIABLE_NAME. */
+const ENV_LINE = new RegExp(`^\\s*(?:export\\s+)?(${VARIABLE_NAME.source})\\s*=\\s*(.*?)\\s*$`);
+
 function parseEnvFile(raw: string): Record<string, string> {
   const out: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const line of raw.split('\n')) {
-    const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    const m = line.match(ENV_LINE);
     if (!m || line.trimStart().startsWith('#')) continue;
     const [, name, rawValue] = m;
     out[name] = rawValue.replace(/^(['"])(.*)\1$/, '$2');

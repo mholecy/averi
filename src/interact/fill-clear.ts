@@ -9,9 +9,9 @@ import { heldText, type ClearPlaceholder, type FillFailure, type LostWhy } from 
  * and nowhere else: what the field HOLDS (`heldText`: a named placeholder is
  * no content), the unchanged-reading stop and its masked guard
  * (`deletesChangedNothing`), the late re-read, the clear-twice failure and
- * its non-prefix extra round, the placeholder a clear ends on, `cleared`
- * (what the field held, only when a reading saw the clear end empty) and the
- * deletes summed over every round.
+ * its non-prefix extra round, the placeholder a clear ends on, `cleared` and
+ * the deletes summed over every round (which of the two a reply says:
+ * fill-verdict.ts#judgeFill).
  *
  * Pure: no adapter, no clock, no I/O, no exceptions but the protocol's own
  * (below). The same shape as scroll_until's round (interact/scroll-rounds.ts)
@@ -56,13 +56,9 @@ export type ClearStep =
  * - `cleared`: the characters the clear was SEEN to delete — what the field
  *   held when the clear began, when a reading after the deletes saw it end
  *   empty (`end` `empty`, but not `prefix`); 0 when it held nothing or
- *   nothing saw it end empty: a `lost` end (5 of 7 deletes landed and the
- *   field was lost — "cleared 7 characters first" was said over the `XX`
- *   still in it), an `unchanged` one (an empty hinted field, or one that
- *   ignores deletes: what is left is unknown), or deleted into the
- *   placeholder from a reading that started with it. FillResult.cleared.
- * - `deletes`: every delete sent, all rounds — what a clear nothing saw end
- *   empty is said in when the fill is not verified. FillResult.clearDeletes.
+ *   nothing saw it end empty (`lost`, `unchanged`: what is left is
+ *   unknown). Why: fill-verdict.ts#judgeFill. FillResult.cleared.
+ * - `deletes`: every delete sent, all rounds. FillResult.clearDeletes.
  * - `end`, how it stopped:
  *   - `empty`: the last reading holds nothing. `placeholder` is set when
  *     that reading was EXACTLY the named placeholder — `shown`: before any
@@ -129,8 +125,8 @@ export function startClear(placeholder: string | undefined): ClearState {
  * 4. A reading that holds nothing ends the clear `empty`. Deleted INTO the
  *    named placeholder, it is proof of an empty field only when the reading
  *    before the deletes did not START with the placeholder's text — the
- *    `placeholder` fact says which (ClearFacts), and only a proof counts
- *    the characters `cleared`; the verdict is judgeFill's.
+ *    `placeholder` fact says which (ClearFacts), and only a proof sets
+ *    `cleared`; the verdict is judgeFill's.
  * 5. Unchanged (still, after the re-read): stop, `unchanged`. An empty
  *    field showing its hint or placeholder reads exactly so — the stock
  *    Android EditText (API 33 dumps the hint as `text`) and iOS fields
@@ -177,7 +173,8 @@ export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearSta
     return deleteRound(seen.value, existing, existing);
   }
 
-  // Nothing saw the field end empty (`lost`, `unchanged`, a `prefix` placeholder): no characters claimed, the deletes counted.
+  // Nothing saw the field end empty (`lost`, `unchanged`, a `prefix` placeholder): `cleared` 0
+  // (fill-verdict.ts#judgeFill).
   const unseen = (endOf: ClearFacts['end']) => end({ do: 'done', facts: { cleared: 0, deletes: state.deletes, end: endOf } });
   if ('lost' in seen) return unseen({ kind: 'lost', why: seen.lost });
   const { before } = state;

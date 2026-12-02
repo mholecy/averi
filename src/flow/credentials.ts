@@ -1,7 +1,8 @@
 import { defines, namesOf, SetupError, unknownLine, type AveriConfig } from './config.js';
 
 /**
- * Credentials: which values a flow's `$name` and `${VAR}` stand for.
+ * Credentials: which values a flow's `$name` and `${VAR}` stand for, and what text shows of them
+ * (`redactSecrets`).
  *
  * The environment is a VALUE. The loader (flow/load.ts) assembles it once —
  * the real process environment over the sibling `.env.averi` — and hands it
@@ -54,9 +55,23 @@ export interface Credentials {
   resolve(raw: string): ResolvedValue;
 }
 
-/** A `${VAR}` reference at the start of a text, and every one in it: a name of letters, digits and _, no leading digit. */
-const VARIABLE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}/;
-const VARIABLES = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** The characters a variable's name is made of: letters, digits and _. */
+const NAME_CHARACTERS = 'A-Za-z0-9_';
+
+/**
+ * A variable's name, as a `${VAR}` and a `.env.averi` line write it: NAME_CHARACTERS, not starting with a digit. The
+ * one pattern every variable regex is built from, flow/load.ts#parseEnvFile's included.
+ */
+export const VARIABLE_NAME = new RegExp(`[A-Za-z_][${NAME_CHARACTERS}]*`);
+
+/** A `${VAR}` reference at the start of a text: a `${` that opens one is expanded, any other is refused (`expand`). */
+const VARIABLE = new RegExp(`^\\$\\{${VARIABLE_NAME.source}\\}`);
+
+/** Every `${VAR}` reference in a text, its name captured: what `expand` replaces. */
+const VARIABLES = new RegExp(`\\$\\{(${VARIABLE_NAME.source})\\}`, 'g');
+
+/** The name-like characters an unclosed `${` is followed by, a leading digit included: what its refusal quotes. */
+const NAME_LIKE = new RegExp(`^[${NAME_CHARACTERS}]*`);
 
 interface SelectedEnvironment {
   name: string;
@@ -198,7 +213,7 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
       if (VARIABLE.test(template.slice(at))) continue;
       const close = template.indexOf('}', at);
       const written =
-        close === -1 ? `\${${/^[A-Za-z0-9_]*/.exec(template.slice(at + 2))?.[0] ?? ''}` : template.slice(at, close + 1);
+        close === -1 ? `\${${NAME_LIKE.exec(template.slice(at + 2))?.[0] ?? ''}` : template.slice(at, close + 1);
       throw new SetupError(
         `"${written}" is not a variable reference${neededFor(credential)} — a \${VAR} name is letters, digits and _, ` +
           'not starting with a digit; correct it in averi.yaml, and retry',
@@ -239,4 +254,36 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
       return { value: raw, secret: false };
     },
   });
+}
+
+/**
+ * What a run's text shows of its secrets (the values `resolve` marked `secret`), for the engine's one seam,
+ * flow/engine.ts#FlowEngine.redact, which every trace line and failure message passes through.
+ *
+ * `text` with every place any secret matches starred, in one pass over the text: each occurrence of each secret
+ * (overlapping ones too) is an interval, and the union of the intervals is replaced, one `***` per run of
+ * overlapping matches. Replacing secret after secret would not do: the first one's stars break a later one's match,
+ * and the rest of it shows (`1234` then `123456` over "123456" left `***56`), whatever order they are taken in
+ * (`abcd` and `cdef` over "abcdef"). Matches that only touch stay apart, `******`, as two secrets side by side.
+ */
+export function redactSecrets(text: string, secrets: Iterable<string>): string {
+  const spans: [number, number][] = [];
+  for (const secret of secrets) {
+    if (secret.length === 0) continue;
+    for (let at = text.indexOf(secret); at !== -1; at = text.indexOf(secret, at + 1)) spans.push([at, at + secret.length]);
+  }
+  if (spans.length === 0) return text;
+  spans.sort((a, b) => a[0] - b[0]);
+  let out = '';
+  let kept = 0; // where the text not yet copied starts
+  let [start, end] = spans[0];
+  for (const [from, to] of spans.slice(1)) {
+    if (from < end) end = Math.max(end, to);
+    else {
+      out += `${text.slice(kept, start)}***`;
+      kept = end;
+      [start, end] = [from, to];
+    }
+  }
+  return `${out}${text.slice(kept, start)}***${text.slice(end)}`;
 }
