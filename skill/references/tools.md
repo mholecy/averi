@@ -8,7 +8,7 @@ message, [troubleshooting.md](troubleshooting.md) is organised by symptom. `tree
 ## Shared arguments
 
 - `configPath`: Path to averi.yaml (default ./averi.yaml in the server's working directory; paths inside it resolve against it). Those paths (the build paths, .env.averi, .averi/baselines/) follow the file, so a config in a subdirectory needs nothing else. Read only when this call uses a value from it; a call that reads it fails on an invalid file (naming it) rather than ignoring it, and a missing file fails only the tools that cannot work without one (ensure_state, run_flow, verify, install_app without a path). On iOS every tool that touches the device reads it for app.ios.treeSource, so all the tools of one project drive the same adapter, and launch_app's wait for the launched app asks that project's tree source.
-- `environment`: Credential environment from averi.yaml `environments:`, for a build that points at another backend. Default $AVERI_ENV, then `defaultEnvironment:` — $AVERI_ENV may be set in .env.averi. An environment is named as averi.yaml names it, e.g. "starterkit".
+- `environment`: Credential environment from averi.yaml `environments:`, for a build that points at another backend. Default $AVERI_ENV, then `defaultEnvironment:` — $AVERI_ENV may be set in .env.averi. An environment is named as averi.yaml names it (e.g. "starterkit").
 
 ## `select_device`
 

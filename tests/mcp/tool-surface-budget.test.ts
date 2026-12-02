@@ -1,9 +1,7 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AdapterRegistry } from '../../src/mcp/registry.js';
-import { createAveriServer, REPOSITORY_URL } from '../../src/mcp/tools.js';
+import { REPOSITORY_URL } from '../../src/mcp/tools.js';
+import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js';
 
 /**
  * What every agent session pays before its first call: the server's `instructions` (initialize) plus the whole
@@ -22,23 +20,13 @@ const BUDGET_BYTES = 31_750;
  */
 const CLIENT_CUT_CHARS = 4096;
 
-let listed: { instructions: string; tools: Awaited<ReturnType<Client['listTools']>> };
+let listed: { instructions: string; tools: ListToolsResult };
 let close: () => Promise<void>;
 
 beforeAll(async () => {
-  const untouched = (): never => {
-    throw new Error('test harness: listing tools touches no device');
-  };
-  const server = createAveriServer({ registry: new AdapterRegistry({ factory: untouched, discovery: { list: untouched, check: untouched } }), version: '0.0.0-test' });
-  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverSide);
-  const client = new Client({ name: 'tool-surface-budget-test', version: '0' });
-  await client.connect(clientSide);
-  listed = { instructions: client.getInstructions() ?? '', tools: await client.listTools() };
-  close = async () => {
-    await client.close();
-    await server.close();
-  };
+  const surface = await listedSurface();
+  listed = { instructions: surface.instructions, tools: surface.result };
+  close = surface.close;
 });
 afterAll(async () => close());
 

@@ -2200,12 +2200,13 @@ tests/mutation/ledger.test.ts holds its headings to scope.json's keys.
 ## Amendment: the small-alphabet sweep is bounded (2026-12-02, backlog A110)
 
 The A98 amendment left tests/interact/fill-landing.test.ts's small-alphabet sweep as it was: every reading of up to
-three of its eight characters under every Expectation of its grid, 234 000 readingOf calls (not the A98
-amendment's 117 000: 400 Expectations × 585 readings), 241 ms of the file's 297 ms alone, the only case of the file
-past 100 ms. Under a mutant on a loaded host it passed vitest's 5 s test timeout, which Stryker counts as a kill. It now sweeps every reading of up to two characters, and the three-character
-readings of the case's own text alone (its value, earlier text and placeholder, with a space as the eager mark):
-40 904 calls, 63 ms. A third character says something new only of that text (`11 ` after `1`, `a1 ` for `11` after
-`a`); dropped, the sweep no longer reaches a `dropped-tail` at all, and its kinds check fails.
+three of its eight characters under every Expectation of its grid, 234 000 readingOf calls (not the A98 amendment's
+117 000: 400 Expectations × 585 readings), 241 ms of the file's 297 ms alone, the only case of the file past 100 ms.
+Under a mutant on a loaded host it ran past vitest's 5 s test timeout, which Stryker counts as a kill. It now sweeps
+every reading of up to two characters, and the three-character readings of the case's own text alone (its value, earlier
+text and placeholder, with a space as the eager mark): 40 904 calls, 63 ms. A third character says something new only of
+that text (`11 ` after `1`, `a1 ` for `11` after `a`); dropped, the sweep no longer reaches a `dropped-tail` at all, and
+its kinds check fails.
 
 Checked by hand, not by Stryker: the bounded sweep gives every distinct Reading the whole one gives (116), and of 287
 line mutants of the modules it reaches (fill-landing.ts, fill-reformat.ts, fill-facts.ts, masked-value.ts: `===`,
