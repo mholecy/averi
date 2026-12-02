@@ -7,8 +7,8 @@ message, [troubleshooting.md](troubleshooting.md) is organised by symptom. `tree
 
 ## Shared arguments
 
-- `configPath`: Path to averi.yaml (default: ./averi.yaml in the server working directory). Paths INSIDE it — the build paths, .env.averi, .averi/baselines/ — resolve against the file, so a config in a subdirectory needs nothing else. Read only when this call uses a value from it; a call that reads it fails on an invalid file (naming it) rather than ignoring it, and a missing file fails only the tools that cannot work without one (ensure_state, run_flow, verify, install_app without a path). On iOS every tool that touches the device reads it for app.ios.treeSource, so all the tools of one project drive the same adapter, and launch_app's wait for the launched app asks that project's tree source.
-- `environment`: Credential environment from averi.yaml `environments:` (e.g. "starterkit") — pass when the build under test points at a different backend than usual. Defaults to $AVERI_ENV (settable in .env.averi), then `defaultEnvironment:`.
+- `configPath`: Path to averi.yaml (default ./averi.yaml in the server's working directory; paths inside it resolve against it). Those paths (the build paths, .env.averi, .averi/baselines/) follow the file, so a config in a subdirectory needs nothing else. Read only when this call uses a value from it; a call that reads it fails on an invalid file (naming it) rather than ignoring it, and a missing file fails only the tools that cannot work without one (ensure_state, run_flow, verify, install_app without a path). On iOS every tool that touches the device reads it for app.ios.treeSource, so all the tools of one project drive the same adapter, and launch_app's wait for the launched app asks that project's tree source.
+- `environment`: Credential environment from averi.yaml `environments:`, for a build that points at another backend. Default $AVERI_ENV, then `defaultEnvironment:` — $AVERI_ENV may be set in .env.averi. An environment is named as averi.yaml names it, e.g. "starterkit".
 
 ## `select_device`
 
@@ -38,8 +38,13 @@ Arguments:
 Arguments:
 
 - `appId`: Android package name or iOS bundle id
-- `activity`: Android only: activity to start (".MainActivity" or fully-qualified). Defaults to app.android.activity from averi.yaml when no intent is given either.
-- `intent`: Android only: am start parameters for custom entry points. Without activity, resolved within the package (am start -p).
+- `activity`: Android only: activity to start (".MainActivity" or fully-qualified). Default app.android.activity when no intent is given (from averi.yaml).
+- `intent`: Android only: am start parameters for custom entry points; without activity, resolved within the package (am start -p)
+  - `action`: e.g. android.intent.action.SEND (am start -a)
+  - `data`: Intent data URI (am start -d)
+  - `mimeType`: The data's MIME type (am start -t)
+  - `categories`: Each one an am start -c
+  - `extras`: String extras (--es key value)
 
 ## `open_deep_link`
 
@@ -72,7 +77,7 @@ Arguments:
 
 Arguments:
 
-- `filter`: Selector to filter nodes
+- `filter`: Selector to filter nodes (quote values with spaces)
 
 ## `tap`
 
@@ -105,6 +110,8 @@ Arguments:
 Arguments:
 
 - `selector`: Element to tap, e.g. 'id:login_button' or 'text:"Sign in"' (quote values with spaces)
+- `x`: In tree units: px on Android, pt on iOS
+- `y`: In tree units: px on Android, pt on iOS
 
 ## `swipe`
 
@@ -138,7 +145,7 @@ Arguments:
 
 Arguments:
 
-- `selector`: Field to focus first, e.g. 'id:amount_input'
+- `selector`: Field to focus first, e.g. 'id:amount_input' (quote values with spaces)
 - `clear`: Delete existing content before typing (needs selector)
 
 ## `scroll_until`
@@ -193,7 +200,7 @@ Arguments:
 
 Arguments:
 
-- `selector`: Element to scroll into view, e.g. 'id:submit_button'
+- `selector`: Element to scroll into view, e.g. 'id:submit_button' (quote values with spaces)
 - `direction`: Default down
 - `maxSwipes`: Default 6
 - `fully`: Require the element ENTIRELY inside the viewport and uncovered, not just its centre. Default false
@@ -240,7 +247,7 @@ Arguments:
 
 Arguments:
 
-- `asserts`: Assert specs, e.g. [{"element":{"id":"transfer_form"}}, {"element":{"id":"error_banner"},"absent":true}, {"element":{"id":"amount"},"text":"100.00"}, {"screenshot":{"baseline":"transfers","threshold":0.01}}, {"element":{"id":"card"},"rect":{"x":24,"w":345,"h":129,"frameWidth":393}} (Figma-frame units; y measured but never fails), {"element":{"id":"card"},"color":{"expected":"#FDFDFD","deltaE":8,"sample":"dominant"}} (fill vs hex, CIEDE2000), {"element":{"id":"cta"},"ocr":{"text":"CONTINUE","heightPct":2.96}} (what the element RENDERS, read back from the screenshot — not the same question as "text", which reads the accessibility tree: on iOS a button's visible label is often absent from the tree entirely; heightPct pins rendered ink height in % of screen width, single-line elements only; macOS-only)]
+- `asserts`: Assert specs, e.g. [{"element":{"id":"form"}}, {"element":{"id":"error"},"absent":true}, {"element":{"id":"amount"},"text":"100.00"}, {"element":{"id":"title"},"match":"^Pay"}, {"element":{"id":"card"},"rect":{"x":24,"w":345,"h":129,"frameWidth":393}} (Figma-frame units), {"element":{"id":"card"},"color":{"expected":"#FDFDFD","deltaE":8,"sample":"dominant"}} (sample: "dominant" | "patches"), {"element":{"id":"cta"},"ocr":{"text":"CONTINUE","heightPct":2.96}}, {"screenshot":{"baseline":"transfers","threshold":0.01}}]. Each element spec takes "timeout" (non-negative ms, or "10s"). A rect's y is measured but never fails; color is the fill against the hex, by CIEDE2000; ocr is what the element RENDERS, read back from the screenshot — not the same question as "text", which reads the accessibility tree: on iOS a button's visible label is often absent from the tree entirely; heightPct pins rendered ink height in % of screen width, single-line elements only; macOS-only.
 
 ## `verify`
 
@@ -252,11 +259,11 @@ Arguments:
 
 Arguments:
 
-- `platforms`: Platforms to verify (default: both). Duplicates collapse; legs run concurrently and are reported android-then-ios.
+- `platforms`: Platforms to verify (default: both); duplicates collapse
 - `state`: State to ensure first (from averi.yaml)
 - `flow`: Flow to run (from averi.yaml)
-- `asserts`: Assert specs, e.g. [{"element":{"id":"transfer_form"}}, {"element":{"id":"error_banner"},"absent":true}, {"element":{"id":"amount"},"text":"100.00"}, {"screenshot":{"baseline":"transfers","threshold":0.01}}, {"element":{"id":"card"},"rect":{"x":24,"w":345,"h":129,"frameWidth":393}} (Figma-frame units; y measured but never fails), {"element":{"id":"card"},"color":{"expected":"#FDFDFD","deltaE":8,"sample":"dominant"}} (fill vs hex, CIEDE2000), {"element":{"id":"cta"},"ocr":{"text":"CONTINUE","heightPct":2.96}} (what the element RENDERS, read back from the screenshot — not the same question as "text", which reads the accessibility tree: on iOS a button's visible label is often absent from the tree entirely; heightPct pins rendered ink height in % of screen width, single-line elements only; macOS-only)]
-- `contract`: Path to a layout-contract JSON ({screen, tolerance_pct, tolerance_aspect_pct, figma_frame_width, anchors:[{id,x?,y?,w?,h?,aspect?,bg?,bg_dark?,sample?,text?,text_dynamic?}]}, Figma-frame units) — after the legs, geometry is compared per anchor in % of screen width and a "## rect parity" table is appended. Anchors with bg (hex; #RRGGBBAA alpha dropped) additionally get their fills sampled from the legs' screenshots into a "## color parity" table (dE(a,i) primary at tolerance_de, default 8; vs-contract at 1.5x); anchors without bg are color-compared platform-to-platform only. A derived `aspect` row also compares each anchor's SHAPE android-vs-ios; omitting w/h does not disable it (omission means "not pinned", and the row's value is catching shape bugs on unpinned sides) — set `aspect: false` on an anchor whose height the two platforms genuinely derive by different mechanisms (e.g. Android's a11y touch-target floor inflating a node box to 48 where iOS reports 44), and put the reason beside it. `tolerance_aspect_pct` is its own threshold because a ratio spread is not a %-of-screen-width delta; it defaults to tolerance_pct. The color check always runs the LIGHT axis (bg): bg_dark is carried in the contract for the deferred dark-mode round, which needs a theme input AND a device actually captured in dark mode. Anchors with text (the exact rendered string) or text_dynamic (true for amounts/dates, whose locale formatting legitimately differs) get a "## text parity" table: the copy is read back off the legs' screenshots with OCR — what the user SEES, since on iOS the tree carries authored a11y summaries rather than rendered copy — and compared android-vs-ios and vs the contract, plus rendered ink height as the type-size check (tolerance_size_pct, default 10%, compared only where both strings match). OCR is macOS-only; elsewhere the table falls back to tree evidence and says so.
+- `asserts`: Assert specs, e.g. [{"element":{"id":"form"}}, {"element":{"id":"error"},"absent":true}, {"element":{"id":"amount"},"text":"100.00"}, {"element":{"id":"title"},"match":"^Pay"}, {"element":{"id":"card"},"rect":{"x":24,"w":345,"h":129,"frameWidth":393}} (Figma-frame units), {"element":{"id":"card"},"color":{"expected":"#FDFDFD","deltaE":8,"sample":"dominant"}} (sample: "dominant" | "patches"), {"element":{"id":"cta"},"ocr":{"text":"CONTINUE","heightPct":2.96}}, {"screenshot":{"baseline":"transfers","threshold":0.01}}]. Each element spec takes "timeout" (non-negative ms, or "10s"). A rect's y is measured but never fails; color is the fill against the hex, by CIEDE2000; ocr is what the element RENDERS, read back from the screenshot — not the same question as "text", which reads the accessibility tree: on iOS a button's visible label is often absent from the tree entirely; heightPct pins rendered ink height in % of screen width, single-line elements only; macOS-only.
+- `contract`: Path to a layout-contract JSON ({screen, tolerance_pct, tolerance_aspect_pct, figma_frame_width, anchors:[{id,x?,y?,w?,h?,aspect?,bg?,bg_dark?,sample?,text?,text_dynamic?}]}, Figma-frame units). Appends "## rect parity": geometry per anchor in % of screen width, plus an android-vs-ios aspect row (set aspect: false on an anchor whose height the platforms derive differently, with the reason beside it; tolerance_aspect_pct defaults to tolerance_pct). Anchors with bg (hex) get "## color parity" sampled from the legs' screenshots (android-vs-ios dE primary at tolerance_de, default 8; vs-contract at 1.5x; anchors without bg android-vs-ios only); always the LIGHT axis — bg_dark is not checked. Anchors with text (the exact rendered string) or text_dynamic: true (amounts, dates) get "## text parity": the copy read by OCR, compared android-vs-ios and vs the contract, plus ink height (tolerance_size_pct, default 10%); OCR is macOS-only, elsewhere the table falls back to the tree and says so. A bg's #RRGGBBAA alpha is dropped. Omitting w/h does not turn the aspect row off — omission means "not pinned", and the row is there to catch shape bugs on unpinned sides. A reason for aspect: false is, e.g., Android's a11y touch-target floor, which inflates a node box to 48 where iOS reports 44. tolerance_aspect_pct is its own threshold because a ratio spread is not a %-of-screen-width delta. bg_dark waits for a dark-mode round, which needs a theme input and a device captured in dark mode. text_dynamic marks copy whose locale formatting legitimately differs; the copy is read off the screenshots because that is what the user SEES (on iOS the tree carries authored a11y summaries, not rendered copy), and ink height, the type-size check, is compared only where both strings match.
 
 ## `get_logs`
 
@@ -266,6 +273,6 @@ Arguments:
 
 Arguments:
 
-- `sinceSeconds`: How far back to read
+- `sinceSeconds`: How far back to read (default 60)
 - `grep`: Case-insensitive regex; only matching lines are returned
-- `maxLines`: Keep only the last N matching lines (default 400). A grep alone is not a budget — a broad one matched 2,002 lines / 483k characters in one measured session.
+- `maxLines`: Keep only the last N matching lines (default 400); a broad grep can match thousands — raise it deliberately (one in a measured session matched 2,002 lines / 483k characters).
