@@ -80,7 +80,7 @@ describe('judgeFill — what the facts mean', () => {
     // The red of this case is the type check (`npm run lint`), not vitest: the directive fails as unused if the reason
     // comes back.
     // @ts-expect-error — no such reason: a measured clear never meets a `no-value` read-back.
-    const noLength: Reason = { code: 'clear-no-length' };
+    ({ code: 'clear-no-length' }) satisfies Reason;
   });
 
   it('a lost read-back carries its why; with something typed, a clear seen to end empty is still counted in characters', () => {
