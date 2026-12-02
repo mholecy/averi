@@ -216,8 +216,8 @@ export async function fillField(
 
   // The read after focus, when the table says so (fill-landing.ts#postFocusReadOf: for the masked count — the pre-tap
   // read is stale for exactly the fields the length rule cares about, Android autofill POPULATING a password field on
-  // focus and a re-entry screen CLEARING one; or for what a clear ALONE deletes). A field lost on that read keeps its
-  // pre-tap node.
+  // focus and a re-entry screen CLEARING one; for what a clear ALONE deletes; or for where a field a value is typed
+  // into after a clear stands once focus moved it). A field lost on that read keeps its pre-tap node.
   let current: UiNode | undefined = node;
   if (focus.reads) current = (await field.read()).node ?? node;
   // What the field HOLDS by now, not what it SHOWS (fill-facts.ts#heldText: a reading equal to the named placeholder is

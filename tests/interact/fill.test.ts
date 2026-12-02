@@ -475,7 +475,8 @@ describe('fillField — masked fields verify by length', () => {
  * The post-focus re-read is skipped where nothing it feeds can change the verdict
  * (docs/adr/0028-a-fill-re-reads-after-focus-only-where-focus-can-change-the-count.md): a value typed without `clear`
  * into an EMPTY input its source says is plain (`secure: false`), named by a sole `id` selector, on an adapter that
- * never types a dropped tail again (`may-arrive-late`: Android). Everything else is read after focus.
+ * never types a dropped tail again (`may-arrive-late`: Android). The other rows are fill-landing.ts#postFocusReadOf's
+ * table: a field holding plain text is not read after focus, nor one a value is typed into after a clear by a sole `id`.
  * Each case logs what the fill asks of the device in order; between the focus tap and the typing a `read` is the
  * re-read.
  */
@@ -534,6 +535,23 @@ describe('fillField — the post-focus re-read, only where focus can change the 
     const log = logged(fake);
     await fillField(fake, target, '12', FAST);
     expect(betweenTapAndType(log)).toEqual(['read']);
+  });
+
+  // A107: the read finds a field keyboard avoidance moved on focus before the clear changes the text a `value:`, `text:`
+  // or `label:` selector matches. Its cost is this one tree read, on this row alone; a sole `id` keeps matching, no read.
+  it.each([
+    ['an empty field by a label selector: one read, and the clear ends on it', 'label:Amount', null, ['read']],
+    ['a field holding text by a label selector: one read before the deletes', 'label:Amount', '9.99', ['read', 'delete', 'read']],
+    ['an empty field by a sole id: no read', 'id:amount_input', null, []],
+    ['a field holding text by a sole id: no read before the deletes', 'id:amount_input', '9.99', ['delete', 'read']],
+  ] as const)('a value after a clear: %s', async (_name, target, value, between) => {
+    const fake = field({ secure: false, value });
+    const log = logged(fake);
+    const clearText = fake.clearText.bind(fake);
+    fake.clearText = async (count: number) => (log.push('delete'), clearText(count));
+    const result = await fillField(fake, target, '12', { ...FAST, clear: true });
+    expect(betweenTapAndType(log)).toEqual(between);
+    expect(result.readBack).toEqual({ kind: 'landed' });
   });
 
   it('kept: an empty plain field by id on an adapter that types a dropped tail again (on-return: iOS)', async () => {
@@ -1090,11 +1108,29 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       expect(result).toMatchObject({ cleared: 2, readBack: { kind: 'nothing-typed' } });
     });
 
-    it('a value typed after a clear, by its old value: no read finds it before the value changes (the clear counts off the pre-tap read) — NOT verified rather than guessing', async () => {
+    it('a value typed after a clear, by its old value: the read after focus finds it moved, the clear and the read-back find it there — verified', async () => {
       const fake = idbFloatingLabelFake('IBAN*', 'XX');
       fake.onTap = pushedUp;
       const moved = await fillField(fake, 'role:textfield value:"XX"', 'abc', { ...FAST, clear: true });
-      expect(moved).toMatchObject({ readBack: { kind: 'lost', why: 'unmatched' } }); // not found — not "exposes no value"
+      expect(fake.deletes).toEqual([2]);
+      expect(inputOf(fake)?.value).toBe('abc');
+      expect(moved).toMatchObject({ cleared: 2, readBack: { kind: 'landed' } });
+    });
+
+    it('a value typed after a clear, by a sole id: no read after focus — the id keeps matching the moved field — verified', async () => {
+      resetLayout();
+      const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');
+      fake.onTap = pushedUp;
+      const log: string[] = [];
+      const [read, tap, clearText, type] = [fake.uiTree.bind(fake), fake.tap.bind(fake), fake.clearText.bind(fake), fake.typeText.bind(fake)];
+      fake.uiTree = async (...a: Parameters<FakeAdapter['uiTree']>) => (log.push('read'), read(...a));
+      fake.tap = async (x: number, y: number) => (log.push('tap'), tap(x, y));
+      fake.clearText = async (count: number) => (log.push('delete'), clearText(count));
+      fake.typeText = async (text: string) => (log.push('type'), type(text));
+      const moved = await fillField(fake, 'id:iban', 'abc', { ...FAST, clear: true });
+      expect(log.slice(log.indexOf('tap') + 1, log.indexOf('type'))).toEqual(['delete', 'read']); // no read before the deletes
+      expect(fake.focused?.value).toBe('abc');
+      expect(moved).toMatchObject({ cleared: 2, readBack: { kind: 'landed' } });
     });
   });
 

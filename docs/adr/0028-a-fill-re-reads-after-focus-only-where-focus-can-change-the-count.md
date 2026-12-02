@@ -11,7 +11,8 @@ outer spaces — the ⚠ line counts what the app holds; residual 3 narrowed). A
 of one table in fill-landing.ts, the held count beside it; the field's reads one module; no behaviour changed).
 Amended 2026-12-01 (A88: the read after focus also feeds the rect the twin fallback looks for; the gate unaffected).
 Amended 2026-12-02 (A116: WDA's `SearchField` is an input whose masking is unknown, never plain — see the amendment
-below).
+below). Amended 2026-12-02 (A107: a value typed after a clear is read after focus unless the selector is a sole `id`;
+one tree read per such fill — see the amendment below).
 
 ## Context
 
@@ -316,11 +317,13 @@ looked for the twin at the pre-tap rect.
   read before typing the twin is off (`typing-unread`): the identity it would have fed is never asked there.
 - **Not covered:** a value typed after a clear. That row of `postFocusReadOf` reads nothing after focus (the clear
   counts off the pre-tap read), so no read finds the moved field before its value changes, and the read-back stays
-  `lost`. A field moved by the delete itself, or once typing started, is not followed either.
+  `lost`. A field moved by the delete itself, or once typing started, is not followed either. The first sentence closed
+  by A107 (the amendment below): that row reads after focus unless the selector is a sole `id`.
 
 Proof: unit tests — tests/interact/fill-refetch.test.ts ("the identity follows the field until typing starts"), and
 fill.test.ts's "a field that MOVED on focus" cases (a placeholder `text:` selector typed without a clear, and a clear
-alone, now verified; a value after a clear still `lost`). The golden replay never types: Changed 0.
+alone, now verified; a value after a clear still `lost` — verified since A107, the amendment below). The golden replay
+never types: Changed 0.
 
 ## Amendment: a search field is an input, of unknown masking (2026-12-02, A116)
 
@@ -331,6 +334,41 @@ Its type names no masking, so `secure` stays absent: unknown, never plain. The g
 false` on Android, so it is never taken for a search field; the Decision's "Unknown" line says so. Proof:
 tests/interact/fill.test.ts ("clear + value on WDA's empty search field"), tests/adapters/ios-tree-source.test.ts (the
 `SearchField` row, through both parsers). Golden: Changed 0.
+
+## Amendment: a value typed after a clear is read after focus, unless by a sole id (2026-12-02, A107)
+
+From A88's loop (backlog A107). A value typed after a clear (`clear: true`) into a field keyboard avoidance moved on
+focus, named by a `value:` or `text:` selector, still read "Typed … NOT verified: could not be found again": that row
+of `interact/fill-landing.ts#postFocusReadOf` read nothing after focus, so the clear counted its deletes off the pre-tap
+node, its first read (after the deletes) no longer matched the selector, and the twin fallback looked for the field at
+the pre-tap rect.
+
+- **The table's typed-with-clear row splits on the selector.** A sole `id` (ui-tree/selectors.ts#soleIdOf) keeps
+  matching while the clear and the typing change the text: no read, as before. Any other selector reads the field
+  after the tap, before the clear: the field found there is the identity the twin fallback follows (A88's amendment),
+  the screen it is read on guards the twin after typing, and the clear counts its deletes off what the field holds
+  after focus (an autofill on focus is deleted too, where the pre-tap count would have left it).
+- **The count stays `before-tap`, on both rows.** With clear the masked rule compares a reading to the typed length
+  alone, so no count is asked; `before-tap` keeps the masked-append warning off, the clear having deleted what the
+  field held.
+- **Cost.** One tree read per fill of a value after a clear by any selector but a sole `id` (`label:`, `text:`,
+  `value:`, `role:`, an `id` with anything else); none on any other row, none with a sole `id`. Counted in
+  tests/interact/fill.test.ts ("a value after a clear: …", the device calls between the focus tap and the typing): an
+  empty field by a label goes from no read to one; a field holding text from delete, read to read, delete, read; by a
+  sole `id`, unchanged. On Android one read is one `uiautomator dump`, ≈ 2.0–2.5 s: a median 1985 ms right after the
+  tap (D64b-3's Context, above), 2.3–2.5 s in the fill scenarios' saving (Measured, above); on iOS one WebDriverAgent
+  or idb tree read, not measured here.
+- **A field holding plain text, typed without a clear, stays as it was:** that row reads nothing after focus (an append
+  is judged by where the value lies, never by a count), so nothing is read before typing, the twin guard is
+  `typing-unread` and the twin is off: by a `value:` or `text:` selector the field, moved or not, is not found again
+  once the typing changes its text, and the fill is never verified (fill.test.ts's "the identity fallback is not asked
+  after typing when nothing was read before it"). Not this row's change: backlog A125.
+
+Proof: unit tests — tests/interact/fill.test.ts's "a field that MOVED on focus" case of a value after a clear by its
+old value flips from `lost` to landed (cleared 2), a sole `id` beside it stays landed with no read, and the read-cost
+cases above; fill-landing.test.ts's `postFocusReadOf` table, the typed-with-clear rows by a sole `id` and not. The
+golden replay never types: Changed 0. iOS forms A/B on a device are not run here (no simulator in this sandbox): the
+release's Gate C idb and WDA forms blocks cover them.
 
 ## Residuals accepted
 

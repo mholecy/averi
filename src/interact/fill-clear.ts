@@ -21,8 +21,9 @@ import { heldText, type ClearPlaceholder, type FillFailure, type LostWhy } from 
  *
  * THE PROTOCOL, which the driver honours and `clearStep` checks:
  * - `startClear(placeholder)`, then `clearStep` with the reading the clear
- *   starts from (the matched node, or the post-focus read of a clear alone:
- *   fillField says which). That first reading is always of a found field.
+ *   starts from (the matched node, or the read after the focus tap where
+ *   fill-landing.ts#postFocusReadOf makes one: fillField says which). That
+ *   first reading is always of a found field.
  * - `delete`: send `count` deletes (clearText), read the field, hand the
  *   reading back. `reread`: wait one poll cadence, read, hand it back —
  *   nothing is sent. A read that did not find the field is `{ lost }`, and
