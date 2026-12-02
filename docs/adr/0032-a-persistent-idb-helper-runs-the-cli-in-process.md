@@ -88,7 +88,8 @@ every call it cannot take, is the CLI as before.**
 - Kill switch: `AVERI_IDB_HELPER=off` (SETUP.md, troubleshooting). The differential fake device sets it: the golden
   log pins the CLI's argv per call, and the fake answers execFile only.
 - The D0 harness sees helper calls on `node:diagnostics_channel` (`averi:idb-helper:start`/`end`, published by
-  `runIdb`), recorded as `idb ui describe-all` (since D7b also `idb ui tap`, `idb ui text`, …) with `via: helper` (`recordHelperCalls` in `scripts/perf/instrument.ts`).
+  `runIdb`), recorded as `idb ui describe-all` (since D7b also `idb ui tap`, `idb ui text`, …) with `via: helper`
+  (`scripts/perf/instrument.ts#recordHelperCalls`).
 
 ### Error parity
 
@@ -232,7 +233,7 @@ it; it is a ~1 s wait inside CoreSimulator, worst beside a `simctl spawn launchc
   purpose: a stored baseline may have been taken under either source, so either may meet the island; a
   difference in the first row under the band still fails (tests/verify/assert.test.ts). The band is the status bar's
   and the island's, never the app's to assert on — the same band a tap counts as off the screen.
-- **D0** counts both captures (`SCREENSHOT_LABELS` in `scripts/perf/stats.ts`): the totals as before, `stalls.byLabel` in
+- **D0** counts both captures (`scripts/perf/stats.ts#SCREENSHOT_LABELS`): the totals as before, `stalls.byLabel` in
   the JSON (added, nothing changed), a stall line per capture in the text.
 - The differential's fake device answers `idb screenshot -` with the same frame as simctl's file: the replay serves the
   truth capture's frames (taken with simctl) for both commands, so golden cannot see the island or any other
@@ -409,7 +410,7 @@ Cost: WDA not up — nothing (`declined`, no call). Up, the app already in front
 tens of ms: an AX query, no tree walk; unmeasured). Up, AX still lagging — the lag (estimated 0.3–1 s), time the next
 read would otherwise spend on a stale tree; at worst the 3 s bound plus one ask in flight (≤ 2 s) and a ⚠ line. The idb
 source is unchanged. The differential replay's recorded WDA source answers the replayed app's bundle to a side that
-asks (`Side.asksWdaBundle` in `scripts/differential/side.ts`) and `declined` to an older one, so neither side's reply moves.
+asks (`scripts/differential/side.ts#Side.asksWdaBundle`) and `declined` to an older one, so neither side's reply moves.
 
 To check on the device (the next batch): Q2 ×10 A/B main vs this change, judged by lab ids; the raw lag window
 (`/wda/activeAppInfo` every 50 ms after `simctl launch`); the happy-path cost (accept ≤ +150 ms median); a cold launch;
@@ -816,7 +817,7 @@ of the live golden and of Gate C (`truth:lab:ios`, which runs live.ts per group)
 which the server takes only with `AVERI_IDB_HELPER=off`. `mcp/registry.ts#iosAdapterFor` (this ADR's Node side) and
 `scripts/perf/baseline.ts` already added the helper.
 
-Decision: live.ts takes its iOS adapter from the side's composition root. `loadSide` in `scripts/differential/side.ts`
+Decision: live.ts takes its iOS adapter from the side's composition root. `scripts/differential/side.ts#loadSide`
 gives each side a `liveIos`: the side's own `registry.ts#iosAdapterFor`, handed the lab's WebDriverAgent port and
 derived data as `deps`, as perf/baseline.ts hands them. One wiring then serves the server, the perf baseline and the
 live golden, and Gate C runs the transport users get. A `--side` checkout older than D7a (no `iosAdapterFor`, before
@@ -903,7 +904,7 @@ stopped at the first throw. It relied on the argument that none of them can thro
 and the server and never shut its registry down. baseline.ts tried all three and swallowed any failure, then wrote its
 report after the closes.
 
-`connectInProcess` in scripts/differential/connection.ts now does this for all three. It takes the side's
+`scripts/differential/connection.ts#connectInProcess` now does this for all three. It takes the side's
 `createAveriServer` (this checkout's for the baseline), the registry the caller built, and a `driver`: who drives it,
 the client's name and the server's reported version both. It returns the client and one `close`.
 
@@ -915,7 +916,7 @@ the client's name and the server's reported version both. It returns the client 
   can throw: the structure holds whether one does or not.
 
 Each caller keeps its own registry and its own reply encoding. live.ts and baseline.ts read a reply through
-`callReply` in scripts/truth/replies.ts. The replay keeps its own encoding (image blocks hashed, temp paths blurred,
+`scripts/truth/replies.ts#callReply`. The replay keeps its own encoding (image blocks hashed, temp paths blurred,
 `THROW` for a client throw), which the golden base pins. The connection hands out the client and does not encode.
 
 What moved:

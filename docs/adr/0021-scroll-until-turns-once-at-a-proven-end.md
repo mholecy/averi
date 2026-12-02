@@ -344,7 +344,7 @@ Under WDA at truth/round-6's src (11683c3), four runs of each case:
   of averi's reads was kept to tell which). `ios wda turn:scroll-bounded.F` stays KNOWN (lab note LV4).
 - **The carry model (decision 4)** holds on `lower`: F landed whole in all four runs (`lower` at rest at 915–981 of its
   884–1000 window; LV5 struck off). Its long-list half is unmeasured, and no lab cell can measure it yet: the live
-  case built for it (a far row of `sheet-long-list`, `CARRY` in scripts/truth/live-visibility.ts) is blocked by a WDA
+  case built for it (a far row of `sheet-long-list`, `scripts/truth/live-visibility.ts#CARRY`) is blocked by a WDA
   reading of scrolled tables (lab note LV6,
   docs/bugs/2026-10-18-lab-ios-wda-scrolled-tables-parked-row-text-reads-above-the-screen.md) — and with LV6 fixed it
   still could not fail on a missing cut: the table's last offset (1748) lies inside Row 30's window (1172–1748), so a
@@ -737,7 +737,7 @@ fewer wasted swipes and no wrong advice):
 
 **Context.** D52's `unfit` was proven by replayed reads written for the test
 (tests/interact/scroll-carousel-android.test.ts) and live (batch-6, T7a's carousel group), never by the golden: its
-`fully` rows judged only "never visible where it is cut" (`fullyRow` in scripts/differential/golden-spec/rows.ts). No
+`fully` rows judged only "never visible where it is cut" (`scripts/differential/golden-spec/rows.ts#fullyRow`). No
 captured tree draws a card as large as its scroll view CUT by that scroll view. At launch carousel-in-list's C lies
 right of the clip (outside-scroll-view), and the L7 carousels' C has no frame and no node (CellTruth.absent). A replayed
 tree never moves, so no stroke can bring it there. The L7 carousels could not give the row even drawn cut. A LazyRow's
@@ -753,7 +753,7 @@ also View-cut flush, never `clipped`.
    showing). The cut is not "mid-card" on purpose. A card as wide as the clip, cut deeper than the clip's 66-px inset,
    runs past the screen's edge, where uiautomator cuts it (D17). Its side is then unknown, and it is never `unfit`. At
    most 24 dp, C (a clickable Compose node) is also listed whole, as E2 read C at 45.
-2. *The row* (R-unfit, `unfitRow` in scripts/differential/golden-spec/rows.ts, in R-fully's place: the same key, verb
+2. *The row* (R-unfit, `scripts/differential/golden-spec/rows.ts#unfitRow`, in R-fully's place: the same key, verb
    `fully`). It is asked of a cut target (partly-centre-in, centre-out, sliver) where src's conditions
    (scroll-read.ts#unfitAlong) hold over the truth and the replayed tree (`unfitSide` in the same file). The tree lists
    the target whole, where the app reports its frame, within a pixel: a card listed cut flush to its clip is never
@@ -763,10 +763,10 @@ also View-cut flush, never `clipped`.
    (standing.ts#inStopFrame, the usable screen's box cut by the keyboard line only); the system bands are judged after,
    as a region, outside unfitAlong. Along an axis, vertical first, the frame runs past the drawn frame, with both its
    sides on the screen. The room-giver is the smallest of its scroll views along that axis, and the tree tells its axis
-   as that one (`scrollAxisToldIn` in scripts/truth/truth.ts: a `scrollable` uiautomator node at that rect whose class
+   as that one (`scripts/truth/truth.ts#scrollAxisToldIn`: a `scrollable` uiautomator node at that rect whose class
    fixes its axis, by src's own android-tree-dialect.ts#AXIS_BY_CLASS). The drawn frame and the frame are each at least
    that room less 1 (FIT_ROOM_PX): an outer scroll view that cuts the room shorter keeps R-fully. The row asks `fully:
-   true` toward the cut side and expects `unfit` (`carouselReply` in scripts/truth/replies.ts) after no swipe, with no
+   true` toward the cut side and expects `unfit` (`scripts/truth/replies.ts#carouselReply`) after no swipe, with no
    inferred-axis clause. Any other reply is red, its kind said.
 3. *The pins, before the capture.* tests/interact/scroll-carousel-unfit-cell.test.ts reads `CUT` from Edges.kt and pins
    the layout arithmetic and the truth's geometry from it. Over carousel-in-list's real dump with C moved to 44 and

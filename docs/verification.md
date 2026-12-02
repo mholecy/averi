@@ -291,13 +291,13 @@ bounded: `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s
 backlog A34); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes
 the larger of the two). It refuses to start
 with no serial, and the lab guard refuses any emulator that is not the lab AVD before anything is built. It also
-refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files (`checkout` in
-scripts/truth/batch/preconditions.ts, the precondition every batch shares), because every verdict it gives is main's.
+refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
+(`scripts/truth/batch/preconditions.ts#checkout`, which every batch shares), because every verdict it gives is main's.
 A branch that adds a live case measures its group's time with that group's own command,
 `node --import tsx scripts/truth/live.ts --serial emulator-5554 --groups <group>`, the branch's lab app built and
 installed first as scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug`
 under JDK 17, then `adb -s emulator-5554 install -r` of its APK), and compares that time with the group's bound
-(`LIVE_SECS` in scripts/truth/batch/lab-run.ts, else `B_LIVE`'s 1800 s). That figure is a timing, never Gate B
+(`scripts/truth/batch/lab-run.ts#LIVE_SECS`, else `B_LIVE`'s 1800 s). That figure is a timing, never Gate B
 evidence.
 
 The Android build runs under JDK 17, looked up in this order: JAVA_HOME, then `/usr/libexec/java_home -v 17`, then
@@ -321,7 +321,7 @@ Its iOS counterpart, `npm run truth:lab:ios -- --out <dir> --udid <lab simulator
 owner's), runs live.ts's iOS groups on the lab simulator: every idb run first, then every WebDriverAgent run in its own
 D43 settings window, with the same exit codes.
 
-For a batch author: `runBatch` (scripts/truth/batch/runner.ts) returns the run's result, its `exit` among it, and
+For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
 forgets still ends with the run's code, which runBatch sets as `process.exitCode`.
 

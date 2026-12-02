@@ -41,7 +41,7 @@ uiautomator filed under residual 10; implemented on `fix/d72-android-outer-space
   did that until D18 (Forms.kt, Forms.swift and the React Native `useField` took the text as typed), so averi's typing
   pace (D6, ADR 0023's D24/D25) and the read-back were unproven there.
 - The lab now has such fields (`form-format` in the forms family, `rn-format` in the react-native one;
-  `FieldFormat` in `scripts/truth/schema.ts`): `iban` (the model reformatted on every change, the cursor put at the end —
+  `scripts/truth/schema.ts#FieldFormat`): `iban` (the model reformatted on every change, the cursor put at the end —
   a Compose `TextFieldValue`), `amount` (thousands by a no-break space), and on Compose `ibanShown` (a
   `VisualTransformation`: only the screen grouped, the model as typed); React Native's `onChangeText` reformats.
 
@@ -147,7 +147,7 @@ beside `retyped`, or the `reformatted-point` caveat), counts only — a value ma
   sandbox cannot build SwiftUI (swiftc's macro plugin) — and the React Native iOS build was not made either. A
   SwiftUI binding whose setter writes back a DIFFERENT string is a known pitfall: the TextField may keep showing what
   was typed while the model holds the formatted text, so the screen and the model can diverge. f1–f3 therefore assert
-  the tree's text against the model's after the fill (`holdsShown` in `scripts/truth/live.ts`): a divergence is a
+  the tree's text against the model's after the fill (`scripts/truth/live-forms.ts#holdsShown`): a divergence is a
   MISMATCH even when the fill passed. The owner builds both apps and runs `live.ts --udid … --cases f1,f2,f3,f5,f6,f7,f8,f9,f10` and
   `--app react-native --cases rf1,rf2,rf3,rf4,rf5`.
 
@@ -311,7 +311,7 @@ changed.
 ## Amendment: the residuals numbered, rf4 filed (2026-11-01, D31)
 
 The live golden's KNOWN (scripts/truth/live-known.ts) now files the forms group's cases as it files the visibility
-group's: by a fill verdict's class (`holds` in scripts/truth/live-forms.ts: `loud-untouched`, `loud-changed`, `fill-claim`,
+group's: by a fill verdict's class (`scripts/truth/live-forms.ts#holds`: `loud-untouched`, `loud-changed`, `fill-claim`,
 `failed-holds`) and the kind of the case's last reply. rf4 is filed there as `ios idb|wda rf4`, `loud-changed` on
 `other` (the flow's `flow type_it: done`, no claim), intermittent — the tail it drops differs run to run
 (`SK31 1200 00` at D29's, `SK31 1200 0` in D40's docs/truth/live-records/ios-rn-forms-d40-1.json). The D29

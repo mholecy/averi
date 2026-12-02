@@ -690,7 +690,7 @@ only what the tool descriptions do not already say:
 - **A performance baseline times the tools on the lab devices** (`scripts/perf/baseline.ts`), recording device calls,
   host processes and sleeps per caller without changing `src/`.
 - **The device batches' safety core is a tested module** (`scripts/truth/batch/`, backlog T2), and **one live case's
-  device cycle is a module** (`runCase` in `scripts/truth/run-case.ts`, ADR 0044): what a case reads is declared on the
+  device cycle is a module** (`scripts/truth/run-case.ts#runCase`, ADR 0044): what a case reads is declared on the
   case, never inferred. ADR 0020: the truth outranks a hand-written expectation.
 - **A mutation run guards the pure leaves' tests** (`npm run mutate`, ADR 0038): Stryker mutates the modules
   `scripts/mutation/scope.json` names, in five groups (`core`, `batch`, `android`, `scene`, `lab`), and fails when a

@@ -709,24 +709,24 @@ nothing said why, so a run on a stale lab read as a run with nothing to judge. T
 live golden's modules.
 
 **Decision.** A run on Android with a chooser case among the cases selected reads the premise once, before the cases
-and before anything else touches the device, read only (`readPremiseInto` in `scripts/truth/chooser-premise.ts`, after
+and before anything else touches the device, read only (`scripts/truth/chooser-premise.ts#readPremiseInto`, after
 the lab's guard): `dumpsys package preferred` (no lab default for `dev.averi.lab`), `cmd package query-activities
 --brief -a android.intent.action.VIEW -d averilab://shared/open` (two handlers, the lab's `.MainActivity` and
 `.Twin`), `AndroidLab.focus` (no ResolverActivity or ChooserActivity record on the stack), and HOME_COMMAND (HOME
 neither the platform's chooser — two Home apps, none chosen — nor the lab). The HOME rule is negative on purpose: it
-is the judges' own (`launcherPremise` in `live-chooser.ts` wants the HOME activity in front and no lab or chooser
-record on the stack, so a HOME that is the lab or the chooser always SKIPs there), so the premise never disagrees
-with the cases, and a positive list of launchers would be a guess. Fresh but wrong for both alike: Settings'
+is the judges' own (`scripts/truth/live-chooser.ts#launcherPremise` wants the HOME activity in front and no lab or
+chooser record on the stack, so a HOME that is the lab or the chooser always SKIPs there), so the premise never
+disagrees with the cases, and a positive list of launchers would be a guess. Fresh but wrong for both alike: Settings'
 FallbackHome (`com.android.settings/.FallbackHome`, HOME while the device is still locked after a boot). Each fact is
 fresh, stale (with the owner's hand line) or unread; the record keeps them with the summary's lines
 (`chooserPremise`), and the lines are said on stderr at once, so the owner can stop a run on a stale lab before its
 cases.
 - A stale fact: `CHOOSER PREMISE: stale — <every fact> — the run fails`, a hand line per stale fact under it, exit 1.
   The default's is the batches' own (`defaultHand`, given its cause: it "predates this run", and the APK is the
-  checkout's build, `APK_PATH` in `lab-device.ts`, built first from the checkout root with `gradlew assembleDebug`
-  under JDK 17, as no APK was pulled; a batch's line is unchanged, "predates the batch"). The handlers', the stack's
-  and HOME's are new, each ending `then:` with the command that reads the premise again. The cases still run and are
-  judged as before: a stale premise explains a SKIP, it does not replace it.
+  checkout's build, `scripts/truth/lab-device.ts#APK_PATH`, built first from the checkout root with
+  `gradlew assembleDebug` under JDK 17, as no APK was pulled; a batch's line is unchanged, "predates the batch"). The
+  handlers', the stack's and HOME's are new, each ending `then:` with the command that reads the premise again. The
+  cases still run and are judged as before: a stale premise explains a SKIP, it does not replace it.
 - A `--side` run fails on a stale premise too: the premise is the lab's state, the same whichever averi drives it, so
   a calibration on a stale lab proves no more than a run of this checkout.
 - A last-chosen entry (`mAlways=false`, "Just once"'s, which no reinstall clears): a `Chooser premise: WARN` line only,
@@ -738,7 +738,7 @@ cases.
   cases it judges (`--groups forms` over a chooser record prints no premise and fails on none). A record without the
   key prints nothing, so every record committed before T20a rejudges byte for byte as before (checked over all 699
   records under docs/ and tests/fixtures, with `--groups forms` and with every group, against 0b9cfbb0). A run and its
-  rejudge read the record's labels in one place (`summarizeRecord` in `live-cases.ts`).
+  rejudge read the record's labels in one place (`scripts/truth/live-cases.ts#summarizeRecord`).
 
 The readers both sides need moved, not copied, into `scripts/truth/chooser-readers.ts`, a leaf that imports nothing of
 batch/ and nothing live-*: the preferred block's parse (`preferredIn`), the leak rule (`leaksOf`, `unflaggedOf`,
@@ -748,8 +748,8 @@ parts (`adbLine`, `defaultHand`, `checkHand`, `HAND_PREFIX`, `LAB_PACKAGE`, `PRE
 re-exports what it exported before and keeps its CallResult wrappers (`preferredOf`, `handlersOf`: a failed call
 unread), behaviour unchanged. The
 premise itself (its facts, lines and new hand lines) is live-side, in `chooser-premise.ts`, which no batch imports; it
-reads the stack and HOME with `frontOf` and `homeOf` in `live-chooser.ts`, the judges' own readers (`isChooser`, which
-they ask, is `chooser-readers.ts`'s since A22).
+reads the stack and HOME with `frontOf` and `scripts/truth/live-chooser.ts#homeOf`, the judges' own readers
+(`isChooser`, which they ask, is `chooser-readers.ts`'s since A22).
 
 **Consequences.** A stale lab is now a named failure with its remedy, not a quiet SKIP. Not done here: nothing clears
 the state (no reinstall, no key, no setting — the owner's hand lines do that), and no recurring run includes the group
@@ -773,14 +773,14 @@ dirty window and its cleanup.
 `npm run truth:lab -- --out <dir> --serial <lab emulator>`. It is built from the lab plumbing's blocks only and does
 nothing to a device that the numbered batches did not do. Its blocks, through `runBatch`:
 
-- the `lab` block (`labBlock` in lab-build.ts) over the android need and, with the chooser block wanted, the handler
-  counts. The android need runs the lab guard first, then asks for this checkout's build, installs it with `-r` and
-  proves it holds main's catalog, so a wrong serial costs no build. A build that fails is the lab check's WARN, and the
-  APK already installed is used;
+- the `lab` block (`scripts/truth/batch/lab-build.ts#labBlock`) over the android need and, with the chooser block
+  wanted, the handler counts. The android need runs the lab guard first, then asks for this checkout's build, installs
+  it with `-r` and proves it holds main's catalog, so a wrong serial costs no build. A build that fails is the lab
+  check's WARN, and the APK already installed is used;
 - the `chooser` block. Its needs are the android need and the handler counts it rests on (`handlersNeed`: shared 2,
-  cell 1). Its run: `--check` before (`readCheck` in lab-emu.ts, read only), then `live.ts --groups chooser` inside the
-  chooser's dirty window (`chooserWindow` in lab-emu.ts), then the window's cleanup, which is `--check` after
-  (`cleanUp` in lab-emu.ts);
+  cell 1). Its run: `--check` before (`scripts/truth/batch/lab-emu.ts#readCheck`, read only), then
+  `live.ts --groups chooser` inside the chooser's dirty window (`scripts/truth/batch/lab-emu.ts#chooserWindow`), then
+  the window's cleanup, which is `--check` after (`scripts/truth/batch/lab-emu.ts#cleanUp`);
 - the `forms` block: `live.ts --groups forms`, outside the window, because no forms case opens a link.
 
 `--groups chooser|forms|chooser,forms` selects blocks the way ONLY= does; the default is both, and with ONLY= the run
@@ -797,8 +797,8 @@ writes is under `--out`, apart from the git-ignored Gradle build products in the
   way the chooser group is not run. A last-chosen entry is a WARN, and the group runs.
 - **A default that `--check` after finds**, where the `--check` before found none, is the run's own. The after line says
   only that (`the chooser group's run left a lab default`), and `chooser left a default: FAIL` names it once more. The
-  cleanup clears it by reinstalling the pulled APK (`clearLabEntry` in lab-emu.ts). That reinstall is why the batch is
-  owner-run.
+  cleanup clears it by reinstalling the pulled APK (`scripts/truth/batch/lab-emu.ts#clearLabEntry`). That reinstall is
+  why the batch is owner-run.
 - **The chooser block's state file** (`state.json`, run-dir.ts's protocol) is marked dirty when the window opens. No
   probe keeps lab data here, so putting the state back is writing the file clean. That happens at the run's end once
   the cleanup proved the lab, before the window is closed; after a proven reinstall; or in the window's restore at the
@@ -807,8 +807,8 @@ writes is under `--out`, apart from the git-ignored Gradle build products in the
   carrying the run's serial and the reinstall of that run's pulled APK.
 - **A live block's verdict** is main's rejudge exit code: 0 is PASS, 1 is FAIL. The FAIL names what the summary names:
   a stale chooser premise (T20a) with its hand line, else each case not ok and not known, and the tallies that fail a
-  run (`summarize` in live-cases.ts). The run's outcome is kept in the block's folder (`<run>.outcome.json`, beside the
-  record and its rejudge summary), and the block's judge reads it from there only, once the run is complete.
+  run (`scripts/truth/live-cases.ts#summarize`). The run's outcome is kept in the block's folder (`<run>.outcome.json`,
+  beside the record and its rejudge summary), and the block's judge reads it from there only, once the run is complete.
 - **The exit code** is the standing net's, stricter than a numbered batch's: 0 only when every wanted block's verdict
   is PASS and no line is INCONCLUSIVE or ERROR; 1 on a FAIL or a RESTORE written; 2 refused, or nothing ran; 3 unproven
   (a block not PASS, an INCONCLUSIVE or ERROR line — a failed build, a live run past its bound, an unproven check);
@@ -845,22 +845,22 @@ one batch per platform per release, not one per night. Between releases the net 
 
 **A22 (2026-11-11): Gate B is one command.** Until A22, Gate B was `truth:lab` plus a second run by hand: live.ts
 `--groups visibility,ensure,carousel` under a `perl … alarm` bound, a `pgrep` for the `adb` a run past its bound left
-behind, and its summary read by eye. Those three groups now join `LAB_RUN_GROUPS` (lab-run.ts) as live blocks, one
-per group, the way `forms` is and the way lab-run-ios.ts runs its groups: each outside the chooser's window (no case of
-theirs opens a link), needing only the android need, judged by `liveJudge` from main's rejudge and the failure reasons
-it wrote (A21), so a hedged-ceiling MISMATCH or a `[NOT known]` case is the block's named FAIL and the run's exit 1.
-Each live run is bounded by `B_LIVE` (1800 s) in a process group of its own; past its bound the runner kills that
-group (the `adb` it started among it) and its block is INCONCLUSIVE (exit 3). `--groups` takes any of the five, comma-joined. The rules of the live
-golden do not change, only who applies them: the runner, not a reader of the summary. What the hand run kept and the
-batch does not: `--shots` (the screen of each case not ok); a record's cases are in `android-<group>.json` beside the
-rejudge summary.
+behind, and its summary read by eye. Those three groups now join `scripts/truth/batch/lab-run.ts#LAB_RUN_GROUPS` as live
+blocks, one per group, the way `forms` is and the way lab-run-ios.ts runs its groups: each outside the chooser's window
+(no case of theirs opens a link), needing only the android need, judged by `liveJudge` from main's rejudge and the
+failure reasons it wrote (A21), so a hedged-ceiling MISMATCH or a `[NOT known]` case is the block's named FAIL and the
+run's exit 1. Each live run is bounded by `B_LIVE` (1800 s) in a process group of its own; past its bound the runner
+kills that group (the `adb` it started among it) and its block is INCONCLUSIVE (exit 3). `--groups` takes any of the
+five, comma-joined. The rules of the live golden do not change, only who applies them: the runner, not a reader of the
+summary. What the hand run kept and the batch does not: `--shots` (the screen of each case not ok); a record's cases are
+in `android-<group>.json` beside the rejudge summary.
 
-The same change judges `--check`'s focus read (`focusOf` in lab-chooser.ts) with the harness's own reader, the chooser
-group's (`focusedAppOf` and `isChooser`, moved from live-chooser.ts to chooser-readers.ts so the batch loads no live
-module), not src's `chooserInFocus` (review card TL5; ADR 0020: a lab check does not judge with the code under test).
-The rule is one reader beside them, `focusedChooserOf`, and it fails closed: the read must hold exactly one
-`mFocusedApp=` line. None is unread, where src's parser fell back to the focused window. More than one (a second
-display's, or a doubled line) is unread too, so whose link it was is never guessed. On that one line the activity
+The same change judges `--check`'s focus read (`scripts/truth/batch/lab-chooser.ts#focusOf`) with the harness's own
+reader, the chooser group's (`focusedAppOf` and `isChooser`, moved from live-chooser.ts to chooser-readers.ts so the
+batch loads no live module), not src's `chooserInFocus` (review card TL5; ADR 0020: a lab check does not judge with the
+code under test). The rule is one reader beside them, `focusedChooserOf`, and it fails closed: the read must hold
+exactly one `mFocusedApp=` line. None is unread, where src's parser fell back to the focused window. More than one (a
+second display's, or a doubled line) is unread too, so whose link it was is never guessed. On that one line the activity
 decides; only `mFocusedApp=null` reads as no chooser, and a line it cannot parse is unread with its own reason. Each
 unread is `--check`'s exit 3. The lab emulator has one display, so one line.
 
@@ -899,16 +899,17 @@ same cell, dialog-fullscreen, its live.ts thrown out by the emulator's framework
 activity`; `sys.system_server.start_count` rising) — the load's doing, not a bound's.
 
 **Decision.** One bound sized for the longest group would let a hung forms, ensure or carousel run hold the device as
-long, so the bound is per group: `LIVE_SECS` (lab-run.ts) gives the visibility group its own, 3000 s, about 1.6 times
-its run; every other group keeps `B_LIVE`'s default, 1800 s. `B_LIVE` stays the override and keeps its rule (300 to 7200
-s), but it can only raise a group's own bound: given, it bounds every group with none, and a group with one takes the
-larger of the two (`liveSecsOf` in standing.ts, the one home of the rule; `keptLiveRun` applies it, every caller passing
-the block's own bound or none). So `B_LIVE=1800` leaves the visibility group at 3000 s, never back at the bound it
-failed, and `B_LIVE=3600` raises it. An own bound is above `B_LIVE`'s default (lab-run.test.ts checks it), so the rule
-needs no word of whether `B_LIVE` was given: the knob's value, read once by the runner, is enough. Each live run's
-header names the bound it got (`== visibility live android-visibility (bound 3000 s; log: …) ==`, runner.ts), so a block
-past its bound says which bound it passed, and lab-run.test.ts pins every live.ts run's bound through it. lab-run-ios.ts
-keeps `B_LIVE` for every iOS block (backlog A36).
+long, so the bound is per group: `scripts/truth/batch/lab-run.ts#LIVE_SECS` gives the visibility group its own, 3000 s,
+about 1.6 times its run; every other group keeps `B_LIVE`'s default, 1800 s. `B_LIVE` stays the override and keeps its
+rule (300 to 7200 s), but it can only raise a group's own bound: given, it bounds every group with none, and a group
+with one takes the larger of the two (`scripts/truth/batch/standing.ts#liveSecsOf`, the one home of the rule;
+`keptLiveRun` applies it, every caller passing the block's own bound or none). So `B_LIVE=1800` leaves the visibility
+group at 3000 s, never back at the bound it failed, and `B_LIVE=3600` raises it. An own bound is above `B_LIVE`'s
+default (lab-run.test.ts checks it), so the rule needs no word of whether `B_LIVE` was given: the knob's value, read
+once by the runner, is enough. Each live run's header names the bound it got
+(`== visibility live android-visibility (bound 3000 s; log: …) ==`, runner.ts), so a block past its bound says which
+bound it passed, and lab-run.test.ts pins every live.ts run's bound through it. lab-run-ios.ts keeps `B_LIVE` for every
+iOS block (backlog A36).
 
 **Consequences.** Gate B's wall time is about 52 min at the pace of A22's first run on main (docs/release.md). On a
 loaded machine the visibility group can pass even its own bound, and the emulator's framework may not hold: Gate B is run
