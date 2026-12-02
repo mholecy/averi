@@ -150,7 +150,7 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
     ]);
     // Each wait logged among the commands, so the order of reads, waits and strokes is pinned.
     const logged = async (ms: number) => void avd.calls.push(`wait ${ms}`);
-    const read = await readDevice(new AndroidLab('emulator-5554', { exec: avd.exec }), { rounds: 2, wait: logged, now: clock(5), hostLoad: () => '2.10 2.00 1.90' });
+    const read = await readDevice(new AndroidLab('emulator-5554', { exec: avd.exec }), { rounds: 2, wait: logged, now: clock(5), elapsed: clock(5), hostLoad: () => '2.10 2.00 1.90' });
     expect(read).toEqual({
       t: '2026-11-10T12:00:00.000Z',
       rounds: [
@@ -191,28 +191,34 @@ describe('readDevice: raw strokes and the frames, through AndroidLab', () => {
 
   it('a state file with no carousel offset fails the read, saying which round; gfxinfo with no frames reads none', { timeout: 10_000 }, async () => {
     const lab = () => new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { noOffsetFrom: 2 }).exec });
-    await expect(readDevice(lab(), { rounds: 1, wait, now: clock(5), hostLoad: () => '' })).rejects.toThrow('round 1: the lab app reported no carousel offset');
-    const noFrames = await readDevice(new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { gfx: 'No process found for: dev.averi.lab' }).exec }), { rounds: 1, wait, now: clock(5), hostLoad: () => '' });
+    await expect(readDevice(lab(), { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' })).rejects.toThrow('round 1: the lab app reported no carousel offset');
+    const noFrames = await readDevice(new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { gfx: 'No process found for: dev.averi.lab' }).exec }), { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' });
     expect(noFrames).not.toHaveProperty('frames');
     expect(noFrames.rounds).toHaveLength(1);
   });
 
   it('an unreadable state file fails the read the same way', { timeout: 10_000 }, async () => {
     const lab = new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { noStateFrom: 3 }).exec });
-    await expect(readDevice(lab, { rounds: 1, wait, now: clock(5), hostLoad: () => '' })).rejects.toThrow('round 1: the lab app reported no carousel offset');
+    await expect(readDevice(lab, { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' })).rejects.toThrow('round 1: the lab app reported no carousel offset');
   });
 
   it('a state file unreadable once the launch settled fails the read: no offset to carry from', { timeout: 10_000 }, async () => {
     // Reads 1 and 2 are the launch's settle on ready; the 3rd is the offset after LAUNCH_SETTLE_MS.
     const lab = new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { start: 12, unreadableRead: 3 }).exec });
-    await expect(readDevice(lab, { rounds: 1, wait, now: clock(5), hostLoad: () => '' })).rejects.toThrow("round 1: the lab app's state file was unreadable after the launch");
+    await expect(readDevice(lab, { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' })).rejects.toThrow("round 1: the lab app's state file was unreadable after the launch");
   });
 
   it('the pre-drag carries from the launch\'s offset, from 0 where the launch reported none (raw-strokes.mjs: `?? 0`)', { timeout: 10_000 }, async () => {
     const preOf = async (start: number | null) =>
-      (await readDevice(new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { start }).exec }), { rounds: 1, wait, now: clock(5), hostLoad: () => '' })).rounds[0];
+      (await readDevice(new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]], { start }).exec }), { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' })).rounds[0];
     expect(await preOf(12)).toMatchObject({ pre: 438, strokes: Array(4).fill({ carry: 140, ms: 5 }) });
     expect(await preOf(null)).toMatchObject({ pre: 438, strokes: Array(4).fill({ carry: 140, ms: 5 }) });
+  });
+
+  it('the strokes are timed on the elapsed clock, the read dated on the wall clock: a wall clock stepping an hour at each read moves neither time, and a fraction of a ms is kept whole', { timeout: 10_000 }, async () => {
+    const read = await readDevice(new AndroidLab('emulator-5554', { exec: fakeAvd([[140, 140, 140, 140]]).exec }), { rounds: 1, wait, now: clock(3_600_000), elapsed: clock(5.4), hostLoad: () => '' });
+    expect(read.t).toBe('2026-11-10T12:00:00.000Z');
+    expect(read.rounds[0]).toMatchObject({ preMs: 5, strokes: Array(4).fill({ carry: 140, ms: 5 }) });
   });
 
   it('four rounds by default, and the host\'s loadavg read off the host', { timeout: 10_000 }, async () => {
@@ -237,7 +243,7 @@ describe('readDevice refuses fewer than one round', () => {
 describe('deviceLabelling: which runs read the device, and the one guard on a failed read', () => {
   const cases = (...groups: string[]) => groups.map((group) => ({ group }));
   const fast = () => fakeAvd(Array(4).fill([140, 140, 140, 140]));
-  const opts = { rounds: 1, wait, now: clock(5), hostLoad: () => '' };
+  const opts = { rounds: 1, wait, now: clock(5), elapsed: clock(5), hostLoad: () => '' };
   /** An AVD that goes offline once `down()` is called: every command then fails as adb says it. */
   const goingDown = () => {
     const avd = fast();

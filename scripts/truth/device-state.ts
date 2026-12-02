@@ -1,4 +1,5 @@
 import { loadavg } from 'node:os';
+import { monotonicNow } from '../../src/util/clock.js';
 import { type AndroidLab, LAB_APP, pause } from './lab-device.js';
 import { LAB_CAROUSEL, onMidLine, PRE_DRAG_PX, PRE_DRAG_SETTLE_MS, preDragStroke, RECYCLER_FREE } from './live-carousel.js';
 
@@ -136,8 +137,13 @@ export type DeviceLab = Pick<AndroidLab, 'app' | 'launch' | 'swipe' | 'state' | 
 export interface ReadOptions {
   rounds?: number;
   wait?: (ms: number) => Promise<unknown>;
-  /** The clock the strokes are timed by, ms. */
+  /** The clock the read is dated by (its `t`), ms since the epoch. */
   now?: () => number;
+  /**
+   * The clock the strokes are timed by: elapsed ms, src/util/clock.ts#monotonicNow by default; a stroke's time is kept
+   * in whole ms, as raw-strokes.mjs's rows kept it.
+   */
+  elapsed?: () => number;
   /** The host's loadavg: os.loadavg(), two decimals. */
   hostLoad?: () => string;
 }
@@ -153,16 +159,16 @@ const hostLoadavg = (): string => loadavg().map((l) => l.toFixed(2)).join(' ');
  * and the device's loadavg. Then the frames of the last round (its pre-drag and strokes), and the lab app
  * force-stopped, as the script ends. Throws on a state file with no carousel offset after a stroke: no carry, no label.
  */
-export async function readDevice(lab: DeviceLab, { rounds = DEFAULT_ROUNDS, wait = pause, now = Date.now, hostLoad = hostLoadavg }: ReadOptions = {}): Promise<DeviceRead> {
+export async function readDevice(lab: DeviceLab, { rounds = DEFAULT_ROUNDS, wait = pause, now = Date.now, elapsed = monotonicNow, hostLoad = hostLoadavg }: ReadOptions = {}): Promise<DeviceRead> {
   if (rounds < 1) throw new Error(`a device read needs one round or more, not ${rounds}`);
   const pkg = LAB_APP[lab.app].package;
   const t = new Date(now()).toISOString();
   const shell = async (...args: string[]) => (await lab.adb('shell', ...args)).stdout.trim();
   const startCount = await shell('getprop', 'sys.system_server.start_count');
   const timed = async (stroke: () => Promise<void>) => {
-    const start = now();
+    const start = elapsed();
     await stroke();
-    return now() - start;
+    return Math.round(elapsed() - start);
   };
   const read: DeviceRound[] = [];
   for (let i = 1; i <= rounds; i++) {

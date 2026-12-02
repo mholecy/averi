@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import type { GoldenCheck } from '../differential/golden.js';
+import { monotonicNow } from '../../src/util/clock.js';
 import { runSide, runSides, type SideDeps } from './calibrate-run.js';
 import { calibrationReport, verdictCell } from './calibration-report.js';
 import { FAMILIES } from './schema.js';
@@ -456,7 +457,7 @@ if (isMain(import.meta.url)) {
   const cacheDir = resolve(values.cache ?? join(worktrees, 'side-cache'));
   const sides = plan(entries);
   const jobs = Math.max(1, Math.floor(availableParallelism() / 2));
-  const started = Date.now();
+  const started = monotonicNow();
   const host = await thisHost();
   const commitOf = gitCommitOf(repo);
   const { runs, cleanups, cached } = await runSides(sides, {
@@ -468,7 +469,7 @@ if (isMain(import.meta.url)) {
     jobs,
     log: (line) => console.error(line),
   });
-  console.error(`calibrate: ${sides.length} sides in ${((Date.now() - started) / 1000).toFixed(1)} s — ${cached.length} from the cache (${cacheDir}), ${sides.length - cached.length} run, ${jobs} at once`);
+  console.error(`calibrate: ${sides.length} sides in ${((monotonicNow() - started) / 1000).toFixed(1)} s — ${cached.length} from the cache (${cacheDir}), ${sides.length - cached.length} run, ${jobs} at once`);
   const rs = results(entries, runs);
   const report = calibrationReport(rs);
   const out = values.out === undefined ? undefined : resolve(values.out);

@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from 'node:fs';
 import * as nodePath from 'node:path';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { monotonicNow } from '../../src/util/clock.js';
 import { isMain } from '../is-main.js';
 import {
   filesOf, GROUP_ENV, GROUP_WORDS, GROUPS, groupScope, isGroup, readScopeFile, scopeErrors, type Group, type Scope,
@@ -253,7 +254,7 @@ const realDeps: MutateDeps = {
     }
   },
   removeFile: (path) => rmSync(resolve(ROOT, path), { force: true }),
-  now: () => Date.now(),
+  now: monotonicNow,
   log: (line) => console.log(line),
   error: (line) => console.error(line),
 };

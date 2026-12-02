@@ -5,6 +5,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { monotonicNow } from '../../src/util/clock.js';
 import { loadCorpus, runLines, type Recording } from './corpus.js';
 import { codeRoot } from './checkout.js';
 import { groupDiffs, type RecordingResult, type ToolName } from './differential.js';
@@ -121,7 +122,7 @@ async function parent(): Promise<void> {
   const corpus: Recording[] = await loadCorpus(resolve(values.corpus));
   await rm(join(out, 'claims'), { recursive: true, force: true });
   await mkdir(join(out, 'claims'));
-  const t0 = Date.now();
+  const t0 = monotonicNow();
   try {
     const pass = ['cap', 'tools', 'only'].flatMap((k) => (values[k as 'cap'] === undefined ? [] : [`--${k}`, values[k as 'cap']!]));
     await Promise.all(
@@ -136,7 +137,7 @@ async function parent(): Promise<void> {
     old.cleanup?.();
     neu.cleanup?.();
   }
-  const wall = Date.now() - t0;
+  const wall = monotonicNow() - t0;
   const parts: ShardOutput[] = [];
   for (let i = 0; i < shards; i++) parts.push(JSON.parse(await readFile(join(out, `shard-${i}.json`), 'utf8')) as ShardOutput);
   const results = parts.flatMap((p) => p.results).sort((a, b) => (a.recording < b.recording ? -1 : 1));

@@ -1,3 +1,4 @@
+import { monotonicNow } from '../../../src/util/clock.js';
 import { Calls, MAX_SECS, undeliveredText, type Run, type Undelivered } from './bounded.js';
 import type { BatchFs } from './io.js';
 import type { ProcessSeam } from './proc.js';
@@ -104,7 +105,10 @@ export interface AbortGuardOptions {
   graceMs?: number;
   /** bounded.ts#boundFor's install bound. */
   installSecs?: number;
-  /** The judges' one budget in seconds, for all blocks together (120 by default). */
+  /**
+   * The judges' one budget in seconds, for all blocks together (120 by default): elapsed time
+   * (src/util/clock.ts#monotonicNow), so a wall clock set under the abort neither spends it nor stretches it.
+   */
   judgeBudgetSecs?: number;
   /**
    * The run's last steps, on both ends, after the kept groups are ended (T2 S6b: what S2's kept groups cannot own — the
@@ -462,19 +466,19 @@ export class AbortGuard {
    */
   private async reports(cut: ReadonlySet<string | undefined>, cleanups: ReadonlyMap<string | undefined, readonly string[]>, lateRestore: boolean): Promise<BlockReport[]> {
     const budget = this.options.judgeBudgetSecs ?? JUDGE_BUDGET_SECS;
-    const until = Date.now() + budget * 1000;
+    const until = monotonicNow() + budget * 1000;
     const spent = `the abort's judging budget of ${budget} s was spent`;
     const skip = lateRestore ? 'a restore passed its bound, so the abort judges nothing more' : undefined;
     const reports: BlockReport[] = [];
     for (const b of this.options.blocks) {
       let report: BlockReport;
       // One budget for reading each block's completeness and judging it: none left, nothing more is read.
-      const left = (until - Date.now()) / 1000;
+      const left = (until - monotonicNow()) / 1000;
       const c = cut.has(b.block) ? {} : left <= 0 ? { why: spent } : await this.completeOf(b, left);
       if (c !== true) report = { block: b.block, lines: b.linesSoFar(), interrupted: true, why: c.why };
       else {
         // A judge past what was left spent the budget (within settles late at once on none): the next finds none left.
-        const judged = skip === undefined ? await this.judged(b, (until - Date.now()) / 1000) : { why: skip };
+        const judged = skip === undefined ? await this.judged(b, (until - monotonicNow()) / 1000) : { why: skip };
         if (judged === 'late') report = { block: b.block, lines: b.linesSoFar(), interrupted: true, why: spent };
         else report = 'lines' in judged ? { block: b.block, lines: judged.lines } : { block: b.block, lines: b.linesSoFar(), interrupted: true, why: judged.why };
       }
