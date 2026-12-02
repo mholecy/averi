@@ -23,8 +23,27 @@ const realSetTimeout = globalThis.setTimeout;
 const realNow = Date.now;
 const START = Date.UTC(2026, 0, 1);
 
-let clock = START;
+/** Virtual milliseconds since the run's clock last started (`resetClock`). */
+let elapsed = 0;
 let sleeps = 0;
+
+/**
+ * BOTH CLOCKS DRIVEN BY ONE VIRTUAL TIME, the one installer every replay harness patches them with (this file's
+ * `installVirtualClock`, scripts/perf/a41-settle.ts#installReplayClock): `performance.now` — the elapsed clock the
+ * code's deadlines and read spans are on (src/util/clock.ts) — reads `virtual()`, the virtual time since the clock's
+ * start, and `Date.now` reads `epoch` plus it, so the two never disagree on an elapsed time. The epoch is the
+ * harness's: a differential run's is a fixed date (START), a replay's 0, its `Date.now` the trace time itself. Returns
+ * what puts both back.
+ */
+export function driveBothClocks(virtual: () => number, epoch: number): () => void {
+  const [realDateNow, realPerformanceNow] = [Date.now, performance.now];
+  Date.now = () => epoch + virtual();
+  performance.now = () => virtual();
+  return () => {
+    Date.now = realDateNow;
+    performance.now = realPerformanceNow;
+  };
+}
 
 /**
  * A stack frame in averi's one sleep owner, src/util/sleep.ts — the one frame pattern every script that fakes or times
@@ -38,7 +57,7 @@ function fakeSetTimeout(this: unknown, fn: (...a: unknown[]) => void, ms?: numbe
   const caller = stack.split('\n')[2] ?? '';
   if (!SLEEP_OWNER.test(caller)) return realSetTimeout(fn, ms, ...args);
   sleeps++;
-  clock += Math.max(0, ms ?? 0);
+  elapsed += Math.max(0, ms ?? 0);
   return realSetTimeout(fn, 0, ...args);
 }
 
@@ -49,13 +68,12 @@ export function installVirtualClock(): void {
   if (installed) return;
   installed = true;
   globalThis.setTimeout = fakeSetTimeout as unknown as typeof setTimeout;
-  Date.now = () => clock;
-  performance.now = () => clock - START;
+  driveBothClocks(() => elapsed, START);
 }
 
 /** Back to the same start, before each call, so an elapsed time in a reply is the call's own. */
 export function resetClock(): void {
-  clock = START;
+  elapsed = 0;
 }
 
 /** How many sleeps of the code under test ran on the virtual clock — a run with none says its clock was never used. */

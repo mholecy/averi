@@ -45,8 +45,8 @@ region (tests/helpers/android-dumps.ts's Gboard measurements), and `back` hiding
 what the tool would have sent. A command of a known binary the fake does not model is answered with nothing and logged
 `UNMODELLED <command>`; the report counts them. Every other way of starting a process, and `fetch`, throws, so a run
 cannot touch a device. Time is virtual (`clock.ts`): the sleeps of averi's one sleep owner (`src/util/sleep.ts`) move a
-fake `Date.now` and return at once, so a 12 s pixel poll or a five-stroke `scroll_until` runs in milliseconds and the
-same on both sides; a run with calls and no virtual sleep warns that the owner has moved.
+fake `Date.now` and `performance.now` and return at once, so a 12 s pixel poll or a five-stroke `scroll_until` runs in
+milliseconds and the same on both sides; a run with calls and no virtual sleep warns that the owner has moved.
 
 The recorded source is not in `src/` and not an `IosTreeSourceKind`: no averi.yaml can select it. It has to work against
 an OLD checkout that predates it, so it takes the side's parser as an argument.

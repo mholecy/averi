@@ -1269,7 +1269,8 @@ launcher's and another app's activity windows listed `isVisible=false`). One she
    nothing; a miss one adb call of about 26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto a
    dialog. While a collapsing app bar, the keyboard, a Snackbar or a hiding FAB moves what a window lays outside its
    scroll views, each of `scroll_until`'s reads is another window to it, and costs one more `focusedWindow` ask
-   (about 26 ms).
+   (about 26 ms). Those rects compare exactly, not within the pixel the frame check allows: Android's rects are whole
+   pixels, so a 1-px change outside the scroll views is another window, and costs one ask, never a wrong word.
 
 4. **A presented window that holds a scroll view of its own: the scroll first.** A target missing from such a window
    may be a row of its list not laid out yet — a lazy list composes only what shows: form-picker's country.ST, which

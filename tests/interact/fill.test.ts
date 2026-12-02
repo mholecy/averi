@@ -11,15 +11,12 @@ import { NO_EYES } from '../helpers/eyes.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 
-// The one sleep owner (util/sleep.ts) is recorded, not waited on: a cadence
-// is a sequence of delays, and asserting the sequence is exact where a wall
-// clock is a flake. Every test in this file runs on the
-// no-op, under virtual time (tests/helpers/virtual-time.ts: the clocks ONLY)
-// that each recorded sleep moves by its own length — tests/helpers/sleep-recorder.ts's clock rule — so the
-// deadline-based ones end in virtual time and every fake read takes exactly
-// 0 ms: the settle pause is `pauseAfterRead` of the read (ui-tree/read-tree.ts,
-// ADR 0029), and on a real clock a millisecond tick inside a fake read would
-// shorten a pinned 500 to 499.
+// The one sleep owner (util/sleep.ts) is recorded, not waited on: a cadence is a sequence of delays, and asserting the
+// sequence is exact where a wall clock is a flake. Every test in this file runs on virtual time
+// (tests/helpers/virtual-time.ts: the clocks faked, no timer) that each recorded sleep moves by its own length —
+// tests/helpers/sleep-recorder.ts's clock rule — so the deadline-based ones end in virtual time and every fake read
+// takes exactly 0 ms: the settle pause is `pauseAfterRead` of the read (ui-tree/read-tree.ts, ADR 0029), and on a real
+// clock a millisecond tick inside a fake read would shorten a pinned 500 to 499.
 const { sleeps } = vi.hoisted(() => ({ sleeps: [] as number[] }));
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number) => {

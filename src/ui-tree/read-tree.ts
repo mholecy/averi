@@ -315,7 +315,8 @@ export const SETTLE_FLOOR_MS = 150;
  * pays 150 ms where it paid the whole 500. A judgement, not a measurement; the device numbers are on the ADR.
  *
  * `min(pollMs, …)` keeps the pause from ever exceeding the caller's cadence: a pollMs below the floor is slept whole,
- * and a clock that stepped backwards mid-read (a negative `readMs`) cannot lengthen it.
+ * and a handed-on read's span (`PollOptions.first`, stamped by its producer — on another clock it may end before it
+ * starts, a negative `readMs`) cannot lengthen it; a fresh read's, on util/clock.ts#monotonicNow, is never negative.
  */
 export const pauseAfterRead = (pollMs: number, readMs: number): number =>
   Math.min(pollMs, Math.max(SETTLE_FLOOR_MS, pollMs - readMs));

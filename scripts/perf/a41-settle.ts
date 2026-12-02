@@ -1,6 +1,6 @@
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../../src/adapters/types.js';
 import { resolveSettled } from '../../src/interact/resolve.js';
-import { SLEEP_OWNER } from '../differential/clock.js';
+import { driveBothClocks, SLEEP_OWNER } from '../differential/clock.js';
 import { censoredAt, classesOf, movedId, wrongSettle, type CadencePass, type Trial } from './a41.js';
 
 /**
@@ -105,13 +105,13 @@ export async function replaySettles(trials: readonly Trial[], o: { pollMs: numbe
 /**
  * Virtual time for a replay process (scripts/differential/clock.ts's technique): `Date.now` and `performance.now` (the
  * code's elapsed clock, src/util/clock.ts) read a whole-millisecond clock that only `set` and the code's own sleeps
- * move. A timer set from averi's one sleep owner (SLEEP_OWNER, read off the stack) advances the clock by its length and
- * fires on the next turn; every other timer stays real. `uninstall` puts all three back.
+ * move, both through scripts/differential/clock.ts#driveBothClocks with an epoch of 0 — `Date.now` reads the trace
+ * time itself, as `performance.now` does. A timer set from averi's one sleep owner (SLEEP_OWNER, read off the stack)
+ * advances the clock by its length and fires on the next turn; every other timer stays real. `uninstall` puts all
+ * three back.
  */
 export function installReplayClock(): ReplayClock & { uninstall(): void } {
   const realSetTimeout = globalThis.setTimeout;
-  const realNow = Date.now;
-  const realPerformanceNow = performance.now;
   let clock = 0;
   const fake = function (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) {
     // Frame 0 is the message, 1 this function, 2 the caller.
@@ -121,15 +121,13 @@ export function installReplayClock(): ReplayClock & { uninstall(): void } {
     return setImmediate(() => fn(...args));
   };
   globalThis.setTimeout = fake as unknown as typeof setTimeout;
-  Date.now = () => clock;
-  performance.now = () => clock;
+  const restoreClocks = driveBothClocks(() => clock, 0);
   return {
     now: () => clock,
     set: (ms) => void (clock = Math.trunc(ms)),
     uninstall() {
       globalThis.setTimeout = realSetTimeout;
-      Date.now = realNow;
-      performance.now = realPerformanceNow;
+      restoreClocks();
     },
   };
 }

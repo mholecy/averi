@@ -38,7 +38,7 @@ describe('pollVerdicts', () => {
 
   it('a final verdict on a handed-on tree is discarded: the fresh reads decide', async () => {
     const { fake, reads } = counted();
-    const handed = { tree: screen(), startedAt: Date.now(), endedAt: Date.now() };
+    const handed = { tree: screen(), startedAt: performance.now(), endedAt: performance.now() };
     const verdict = await pollVerdicts<string>(
       fake,
       (_tree, { handedOn }) => (handedOn ? { pass: false, detail: 'handed', final: true } : undefined),
@@ -50,7 +50,7 @@ describe('pollVerdicts', () => {
 
   it('a miss on a handed-on tree is discarded: it is never the timeout wording', async () => {
     const { fake } = counted();
-    const handed = { tree: screen(), startedAt: Date.now(), endedAt: Date.now() };
+    const handed = { tree: screen(), startedAt: performance.now(), endedAt: performance.now() };
     const verdict = await pollVerdicts<string>(fake, (_tree, { handedOn }) => (handedOn ? { pass: false, miss: 'handed' } : undefined), {
       ...FAST,
       first: { take: () => handed },

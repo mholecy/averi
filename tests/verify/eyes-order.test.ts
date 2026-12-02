@@ -17,8 +17,9 @@ import { byId } from '../helpers/covers.js';
 import { paint as paintPng, usableOf, type Rgb } from '../helpers/pixels.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts), and the colour
-// assert's polls below fake the Date: only the recorded sleeps move the clock, so a budget holds the same rounds however
-// long a 1206x2622 png takes to decode — on the real clock a loaded machine left C fewer rounds than the test counts.
+// assert's polls below run on virtual time (tests/helpers/virtual-time.ts: Date and performance faked): only the
+// recorded sleeps move the clocks, so a budget holds the same rounds however long a 1206x2622 png takes to decode — on
+// the real clock a loaded machine left C fewer rounds than the test counts.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 /**

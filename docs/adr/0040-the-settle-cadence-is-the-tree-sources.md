@@ -122,8 +122,9 @@ evidence are dropped. Batch-2's and batch-3's raw traces are not kept, so the me
 
 **The replay.** `tests/interact/settle-trace.test.ts` runs production `resolveSettled` (with `settleCadence`,
 `pollTree` and `pauseAfterRead` unmodified) once per (trial, id) through a fake adapter whose `settleCadenceMs` is
-`IDB_SETTLE_CADENCE_MS` and no `pollMs`. Only Date is faked: a read asked for at trace time T is the first recorded
-read that starts at or after T, and the clock advances by that read's own length. The served read can start up to one
+`IDB_SETTLE_CADENCE_MS` and no `pollMs`. Only the clocks are faked (Date and performance,
+tests/helpers/virtual-time.ts): a read asked for at trace time T is the first recorded read that starts at or after T,
+and the clock advances by that read's own length. The served read can start up to one
 read (~30 ms) after the requested time and the cadence restarts from it, so replayed reads are ~300–330 ms apart: the
 pin is slightly optimistic. The settle starts at the first read after the trigger, the worst case named above. A settle is wrong when a later read in the window has the id at another
 rect (vanishing later is not wrong in a motion corpus). The test does not re-implement the settle. d35's own replay
