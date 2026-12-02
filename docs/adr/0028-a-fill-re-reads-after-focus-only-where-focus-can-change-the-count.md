@@ -322,7 +322,8 @@ looked for the twin at the pre-tap rect.
 
 Proof: unit tests — tests/interact/fill-refetch.test.ts ("the identity follows the field until typing starts"), and
 fill.test.ts's "a field that MOVED on focus" cases (a placeholder `text:` selector typed without a clear, and a clear
-alone, now verified; a value after a clear still `lost`). The golden replay never types: Changed 0.
+alone, now verified; a value after a clear still `lost` — verified since A107, the amendment below). The golden replay
+never types: Changed 0.
 
 ## Amendment: a search field is an input, of unknown masking (2026-12-02, A116)
 
@@ -354,12 +355,14 @@ the pre-tap rect.
   `value:`, `role:`, an `id` with anything else); none on any other row, none with a sole `id`. Counted in
   tests/interact/fill.test.ts ("a value after a clear: …", the device calls between the focus tap and the typing): an
   empty field by a label goes from no read to one; a field holding text from delete, read to read, delete, read; by a
-  sole `id`, unchanged. On Android one read is one `uiautomator dump`, ≈ 2.3–2.5 s (Measured, above); on iOS one
-  WebDriverAgent or idb tree read, not measured here.
+  sole `id`, unchanged. On Android one read is one `uiautomator dump`, ≈ 2.0–2.5 s: a median 1985 ms right after the
+  tap (D64b-3's Context, above), 2.3–2.5 s in the fill scenarios' saving (Measured, above); on iOS one WebDriverAgent
+  or idb tree read, not measured here.
 - **A field holding plain text, typed without a clear, stays as it was:** that row reads nothing after focus (an append
-  is judged by where the value lies, never by a count), so by a `value:` selector a field moved on focus is still not
-  found again there (fill.test.ts's "the identity fallback is not asked after typing when nothing was read before
-  it"). Not this row's change.
+  is judged by where the value lies, never by a count), so nothing is read before typing, the twin guard is
+  `typing-unread` and the twin is off: by a `value:` or `text:` selector the field, moved or not, is not found again
+  once the typing changes its text, and the fill is never verified (fill.test.ts's "the identity fallback is not asked
+  after typing when nothing was read before it"). Not this row's change: backlog A125.
 
 Proof: unit tests — tests/interact/fill.test.ts's "a field that MOVED on focus" case of a value after a clear by its
 old value flips from `lost` to landed (cleared 2), a sole `id` beside it stays landed with no read, and the read-cost

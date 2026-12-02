@@ -1121,7 +1121,14 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       resetLayout();
       const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');
       fake.onTap = pushedUp;
+      const log: string[] = [];
+      const [read, tap, clearText, type] = [fake.uiTree.bind(fake), fake.tap.bind(fake), fake.clearText.bind(fake), fake.typeText.bind(fake)];
+      fake.uiTree = async (...a: Parameters<FakeAdapter['uiTree']>) => (log.push('read'), read(...a));
+      fake.tap = async (x: number, y: number) => (log.push('tap'), tap(x, y));
+      fake.clearText = async (count: number) => (log.push('delete'), clearText(count));
+      fake.typeText = async (text: string) => (log.push('type'), type(text));
       const moved = await fillField(fake, 'id:iban', 'abc', { ...FAST, clear: true });
+      expect(log.slice(log.indexOf('tap') + 1, log.indexOf('type'))).toEqual(['delete', 'read']); // no read before the deletes
       expect(fake.focused?.value).toBe('abc');
       expect(moved).toMatchObject({ cleared: 2, readBack: { kind: 'landed' } });
     });
