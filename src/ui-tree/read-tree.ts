@@ -521,30 +521,50 @@ export function showsProgress(tree: UiNode): boolean {
  * - `sameScreen` (a field read back after typing): every id of the one is the other's and back — a node appearing with
  *   an id of its own (an inline error label) changes it, so the identity fallback refuses rather than read a next
  *   screen's twin field;
- * - `anotherScreen` (whether a stroke replaced the screen, `screenChangedUnder` below): each read lists ids and NONE of
- *   the one is the other's — not the content moved, which keeps the ids of what still shows (and on idb's SwiftUI
- *   lists, of what lies off the screen too), but the screen replaced: a sheet or a modal dismissed, the app gone to
- *   another screen. A read with no id at all says nothing either way.
- * One walk.
+ * - `anotherScreen` (whether a stroke replaced the screen, `screenChangedUnder` below): each read lists ids of its own
+ *   and NONE of the one is the other's — not the content moved, which keeps the ids of what still shows (and on idb's
+ *   SwiftUI lists, of what lies off the screen too), but the screen replaced: a sheet or a modal dismissed, the app
+ *   gone to another screen. Its own: an id on a screen frame (`isScreenFrame`) is left out — uiautomator's decor
+ *   `android:id/content`, which the parser strips to `container:content`, is on every Android read, and nothing else
+ *   in the dump names a screen; a dismiss region's or a dim's id is left out too, at the cost `isScreenFrame` states.
+ *   A read with no id of its own says nothing either way.
+ * One walk, beside `screenOf`'s.
  */
 export interface ScreenIdentity {
   /** Every `role:identifier` pair the read lists. */
   readonly ids: ReadonlySet<string>;
+  /** The pairs of `ids` on a node that is no screen frame (`isScreenFrame`) — what `anotherScreen` compares. */
+  readonly ownIds: ReadonlySet<string>;
   /** The bare identifiers, each once, in tree order — as a sentence quotes them (`id:"…"`). */
   readonly identifiers: readonly string[];
 }
 
 /** The identity of the screen `tree` shows (`ScreenIdentity`). */
 export function screenIdentity(tree: UiNode): ScreenIdentity {
+  const screenArea = rectArea(screenOf(tree));
   const ids = new Set<string>();
+  const ownIds = new Set<string>();
   const identifiers = new Set<string>();
   for (const n of everyNode(tree)) {
     if (n.identifier === null) continue;
-    ids.add(`${n.role}:${n.identifier}`);
+    const id = `${n.role}:${n.identifier}`;
+    ids.add(id);
+    if (!isScreenFrame(n, screenArea)) ownIds.add(id);
     identifiers.add(n.identifier);
   }
-  return { ids, identifiers: [...identifiers] };
+  return { ids, ownIds, identifiers: [...identifiers] };
 }
+
+/**
+ * A SCREEN FRAME: a structural node (STRUCTURAL_ROLES) the size of the screen of area `screenArea`
+ * (placed.ts#fillsScreen) that does not scroll (scroll-containers.ts#scrolls) — idb's `Application`, a window,
+ * uiautomator's decor `content` (where it reaches SCREEN_SIZED_FRACTION of the screen), a sheet's dismiss region or a
+ * dim. A touch-down on one drags nothing a stroke could have scrolled (`touchedPersists`). Its id names no screen
+ * (`anotherScreen`): the app's window and decor are listed on every screen, so they would keep any two reads one; a
+ * dismiss region or a dim leaves with its layer, so leaving its id out costs only the case where the layer stays and
+ * every other id it lists is replaced — a recycled sheet's rows read `changed` (`ScreenChange`, RECYCLED ROWS).
+ */
+const isScreenFrame = (n: UiNode, screenArea: number): boolean => STRUCTURAL_ROLES.has(n.role) && !scrolls(n) && fillsScreen(n.rect, screenArea);
 
 /**
  * THE SAME NODE ACROSS READS: a node's identity — its role, id and label; its rect is what moves. Two reads' nodes of
@@ -568,16 +588,16 @@ export function listedOnce(tree: UiNode): Map<string, UiNode> {
 export const sameScreen = (a: ScreenIdentity, b: ScreenIdentity): boolean => a.ids.size === b.ids.size && [...a.ids].every((id) => b.ids.has(id));
 
 export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): boolean =>
-  before.ids.size > 0 && after.ids.size > 0 && ![...before.ids].some((id) => after.ids.has(id));
+  before.ownIds.size > 0 && after.ownIds.size > 0 && ![...before.ownIds].some((id) => after.ownIds.has(id));
 
 /**
  * THE SCREEN CHANGED UNDER THE STROKE (iOS point 4 of docs/truth/live-ios-2026-10-18-visibility.md; ADR 0018's
  * amendment "idb's presented layer", residual 6): the first read that reads after the strokes since the last one is
- * ANOTHER SCREEN than that read — by identity, none of its identified nodes is listed any more (`anotherScreen`) — and
- * no stroke among them touched down on a node of that read that the read after STILL LISTS (`touchedPersists`: a
- * labelled node by role and label, a scroll view by its rect; the root and a screen-sized frame aside). Then what the
- * strokes moved was not content but the screen itself: a sheet or a modal they touched down on dismissed, the app gone
- * elsewhere — and a target found now is found on that other screen, not brought into view. Measured under idb: beneath
+ * ANOTHER SCREEN than that read — by identity, none of its own ids is listed any more, a screen frame's aside
+ * (`anotherScreen`) — and no stroke among them touched down on a node of that read that the read after STILL LISTS
+ * (`touchedPersists`: a labelled node by role and label, a scroll view by its rect; the root and a screen frame
+ * aside). Then what the strokes moved was not content but the screen itself: a sheet or a modal they touched down on
+ * dismissed, the app gone elsewhere — and a target found now is found on that other screen, not brought into view. Measured under idb: beneath
  * the lab's large sheet (sheet-background), whose tree lists the sheet's button alone and no sign of the sheet,
  * `scroll_until` for A stroked from (201,175) on the sheet's bare surface, the stroke DISMISSED it, and the next read
  * listed the host's A–D: "fully visible after 1 swipe". It stops there, saying so, and sends nothing more onto the
@@ -592,10 +612,12 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * keeps its label; a dismissed sheet's own row, list or labelled surface is not listed after at all. So the excuse is
  * persistence, not being named: "the touched node names itself" would excuse exactly the sheet whose rows carry ids
  * (sheet-long-list's rows given ids, stroked from (201,175) and dismissed — read visible). Never excused: the root, and
- * a structural frame the size of the screen that does not scroll (ui-tree/placed.ts#fillsScreen: idb's `Application`, a
- * window, a dim) — every screen of the app has it, so it persists across any change; sheet-background's (201,175) lies
- * on idb's `Application 'AveriLab'` alone. Residuals, stated:
- * - a screen whose reads list no id at all (idb's UIKit table rows, NI1) is never told changed;
+ * a screen frame (`isScreenFrame`: idb's `Application`, a window, a dim, uiautomator's decor `content`) — every screen
+ * of the app has it, so it persists across any change; sheet-background's (201,175) lies on idb's
+ * `Application 'AveriLab'` alone. Residuals, stated:
+ * - a screen whose reads list no id at all (idb's UIKit table rows, NI1), or none but a screen frame's (an Android
+ *   screen whose views carry no resource-id: the lab's carousels, held-no), is never told changed; on Android the path
+ *   rests on the recorded dumps alone, no live run (ADR 0018, residual 22);
  * - RECYCLED ROWS give a loud stop: under idb, which lists no scroll view, a fling that replaces every identified row
  *   it lists — touching down on a row or a gap — reads `changed` (the stop where the scroll could have gone on: the
  *   failure the decision prefers to a claimed stop); a list that also lists a node the read after keeps under the
@@ -603,7 +625,10 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  *   picker ~1 040 pt, past all 15 rows the read before listed (every D0 repeat stopped so), so idb's full strokes are
  *   paced (interact/stroke-plan.ts#PACED; ADR 0018, "idb's presented layer", Decision 4), 524 pt in 1.5 s carrying it
  *   ~570 pt and keeping two rows. That narrows the case, not closes it: a list whose rows are taller than a stroke's
- *   overlap, or one that flings further at that pace, still reads `changed`;
+ *   overlap, or one that flings further at that pace, still reads `changed`. A sheet's dismiss region or an app's own
+ *   dim over the whole screen is a screen frame, so an id it carries (UIKit's `PopoverDismissRegion` under idb and
+ *   WDA, the lab's `lab.dim-cover.overlay`) no longer keeps two reads one screen: a stroke that replaces every identified row
+ *   of a medium sheet reads `changed` too (ADR 0018, "a screen frame's id names no screen");
  * - a stroke whose touched node PERSISTS while the sheet goes — a row label the host repeats by role and label (a
  *   picker sheet over a list of the same items), a title, a scroll view at the very rect of one the host lists — keeps
  *   it unchanged, the stop claimed;
@@ -615,7 +640,7 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
 export interface ScreenChange {
   /** Where the strokes since the read before touched down, in order — none of them on a node the read after still lists. */
   readonly touchDowns: readonly Point[];
-  /** The identifiers that read listed (`ScreenIdentity`), each once, in tree order, none of them listed after — what the sentence quotes, as selectors (`id:"…"`). */
+  /** The identifiers that read listed (`ScreenIdentity`) and the read after does not — a screen frame's, listed at both, left out — each once, in tree order: what the sentence quotes, as selectors (`id:"…"`). */
   readonly gone: readonly string[];
 }
 
@@ -628,34 +653,37 @@ export interface IdentifiedRead {
 /**
  * The screen changed under the strokes (`ScreenChange`): `touchDowns` is not empty, the read after is another screen by
  * identity (`anotherScreen`), and no touch-down lies on a node of the read before that the read after still lists
- * (`touchedPersists`). Undefined otherwise — no stroke between the two reads, an id kept, or a stroke that dragged what
- * is still there.
+ * (`touchedPersists`), and some identifier the read before listed is not listed after (`gone`). Undefined otherwise — no
+ * stroke between the two reads, an id of its own kept, a stroke that dragged what is still there, or every identifier
+ * still listed: under another role (a `button` read back as `text`), or on what has grown into a screen frame (a sheet
+ * a stroke on it expanded to the whole screen) — the screen grew or changed a role, it was not replaced.
  */
 export function screenChangedUnder(before: IdentifiedRead, after: IdentifiedRead, touchDowns: readonly Point[]): ScreenChange | undefined {
   if (touchDowns.length === 0 || !anotherScreen(before.identity, after.identity) || touchDowns.some((p) => touchedPersists(before.tree, after, p))) return undefined;
-  return { touchDowns, gone: before.identity.identifiers };
+  const listedAfter = new Set(after.identity.identifiers);
+  const gone = before.identity.identifiers.filter((id) => !listedAfter.has(id));
+  return gone.length === 0 ? undefined : { touchDowns, gone };
 }
 
 /**
  * A touch-down at `point` lay on a node of `tree` (the read before) that PERSISTS in `after` — what the stroke dragged
  * is still there, so it scrolled rather than replaced the screen. The node: not the root, of some area, holding the
- * point, and no structural frame the size of the screen that does not scroll (placed.ts#fillsScreen, of the tree's
- * screen: idb's `Application 'AveriLab'`, a window, a dim — the frame every screen of the app has, persisting across
- * any change). It persists when `after` lists:
+ * point, and no screen frame of the tree's screen (`isScreenFrame`: idb's `Application 'AveriLab'`, a window, a dim —
+ * the frame every screen of the app has, persisting across any change). It persists when `after` lists:
  * - for a node with a label and no identifier, a node of the same role and label, unidentified too;
  * - for a node that SCROLLS (scroll-containers.ts#scrolls), a scroll view of the very same rect
  *   (scroll-containers.ts#isScrollViewOf) — a list keeps its frame through a fling that recycles every row.
- * Not by its identifier: this is asked only of two reads that share none (`anotherScreen`), so an identified node never
- * persists. A sheet's own row, its list, its labelled surface are gone once the stroke dismissed the sheet: no excuse.
+ * Not by its identifier: this is asked only of two reads that share no id but a screen frame's (`anotherScreen`), and a
+ * frame is never the node, so an identified node never persists. A sheet's own row, its list, its labelled surface are
+ * gone once the stroke dismissed the sheet: no excuse.
  */
 function touchedPersists(tree: UiNode, after: IdentifiedRead, point: Point): boolean {
   const screenArea = rectArea(screenOf(tree));
-  const frame = (n: UiNode): boolean => STRUCTURAL_ROLES.has(n.role) && !scrolls(n) && fillsScreen(n.rect, screenArea);
   const afterNodes = [...everyNode(after.tree)];
   const persists = (n: UiNode): boolean =>
     (n.identifier === null && n.label !== null && afterNodes.some((m) => m.role === n.role && m.identifier === null && m.label === n.label)) ||
     (scrolls(n) && afterNodes.some((m) => isScrollViewOf(m, n.rect)));
-  return [...everyNode(tree)].some((n) => n !== tree && rectArea(n.rect) > 0 && containsPoint(n.rect, point) && !frame(n) && persists(n));
+  return [...everyNode(tree)].some((n) => n !== tree && rectArea(n.rect) > 0 && containsPoint(n.rect, point) && !isScreenFrame(n, screenArea) && persists(n));
 }
 
 /** The accessibility label iOS gives a sheet's grabber — WDA's `label`, idb's `AXLabel` — whose value is the sheet's detent. */

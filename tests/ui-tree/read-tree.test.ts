@@ -15,6 +15,8 @@ import {
   readErrorLine,
   readTreeOrThrow,
   readTreeOrMiss,
+  anotherScreen,
+  sameScreen,
   screenChangedUnder,
   screenIdentity,
   sheetDetent,
@@ -23,6 +25,7 @@ import {
   type IdentifiedRead,
 } from '../../src/ui-tree/read-tree.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
+import { parseDump } from '../helpers/android-dumps.js';
 
 const tree: UiNode = {
   role: 'container',
@@ -810,5 +813,93 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
 
   it('a list that keeps its scroll view at the very same rect while every row id changes: a scroll, not a change', () => {
     expect(screenChangedUnder(listRead(0), listRead(40), [{ x: 201, y: 600 }])).toBeUndefined();
+  });
+});
+
+// ANOTHER SCREEN ON ANDROID (ui-tree/read-tree.ts#anotherScreen): every uiautomator read lists the decor's
+// android:id/content, stripped to `container:content`, on a frame the size of the screen — the lab's two forms as the
+// API 33 emulator dumped them share that id and no other.
+describe('anotherScreen on uiautomator reads — the screen frame\'s id is every screen\'s, so it is left out', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const read = (dump: string): IdentifiedRead => {
+    const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+    return { tree, identity: screenIdentity(tree) };
+  };
+  const keyboard = read('form-keyboard');
+  const errors = read('form-errors');
+
+  it('form-keyboard, then form-errors: another screen, though both list container:content', () => {
+    expect(keyboard.identity.ids.has('container:content') && errors.identity.ids.has('container:content')).toBe(true);
+    expect(anotherScreen(keyboard.identity, errors.identity)).toBe(true);
+  });
+
+  it('form-keyboard, then the same form with the keyboard put away by back: not another screen, and still the same one', () => {
+    const afterBack = read('form-keyboard.after-back');
+    expect(anotherScreen(keyboard.identity, afterBack.identity)).toBe(false);
+    expect(sameScreen(keyboard.identity, afterBack.identity)).toBe(true);
+  });
+
+  it("a stroke from the title 'Transfer details' (540,143), then form-errors: changed, and the sentence quotes the form's ids, not content, which is still listed", () => {
+    const change = screenChangedUnder(keyboard, errors, [{ x: 540, y: 143 }]);
+    expect(change?.gone).toContain('lab.form-keyboard.reference');
+    expect(change?.gone).not.toContain('content');
+  });
+
+  it("form-keyboard, then the Views full-screen dialog: another screen — the dialog's own `content` (88.5% of the screen) is its own id, the form's decor `content` a frame's", () => {
+    const dialog = read('dialog-views-fullscreen');
+    expect(dialog.identity.ownIds.has('container:content')).toBe(true);
+    expect(anotherScreen(keyboard.identity, dialog.identity)).toBe(true);
+  });
+
+  const node = (role: string, identifier: string | null, rect: UiNode['rect'], children: UiNode[] = []): UiNode => ({ role, label: null, identifier, value: null, rect, children });
+  const screen = { x: 0, y: 0, width: 1080, height: 2220 };
+  const small = { x: 0, y: 300, width: 1080, height: 200 };
+
+  it('an id on a small node of the read before and on the screen frame of the read after is left out of the read after alone: another screen', () => {
+    const before = node('container', 'root', screen, [node('container', 'X', small), node('container', 'A', small)]);
+    const after = node('container', 'X', screen, [node('container', 'B', small)]);
+    expect(anotherScreen(screenIdentity(before), screenIdentity(after))).toBe(true);
+  });
+
+  it('a screen-sized identified button or text is no frame: its id is its own', () => {
+    const tree = node('container', null, screen, [node('button', 'B', screen), node('text', 'T', screen)]);
+    expect([...screenIdentity(tree).ownIds]).toEqual(['button:B', 'text:T']);
+  });
+
+  it("a sheet S (other) that a stroke on it grows to the whole screen, showing Y: no change told — S is still listed, as the screen's frame now", () => {
+    const sheet = { x: 0, y: 1200, width: 1080, height: 1020 };
+    const before = node('container', null, screen, [node('other', 'S', sheet)]);
+    const after = node('container', null, screen, [node('other', 'S', screen, [node('button', 'Y', { x: 40, y: 300, width: 1000, height: 120 })])]);
+    const reads = [before, after].map((tree): IdentifiedRead => ({ tree, identity: screenIdentity(tree) }));
+    expect(screenChangedUnder(reads[0], reads[1], [{ x: 540, y: 1250 }])).toBeUndefined();
+  });
+
+  it('an id kept under another role (button:X, then text:X): no change told — every id the read before listed is still listed', () => {
+    const before = node('container', null, screen, [node('button', 'X', small)]);
+    const after = node('container', null, screen, [node('text', 'X', small)]);
+    const reads = [before, after].map((tree): IdentifiedRead => ({ tree, identity: screenIdentity(tree) }));
+    expect(screenChangedUnder(reads[0], reads[1], [{ x: 540, y: 400 }])).toBeUndefined();
+  });
+});
+
+// THE COST ON iOS, accepted (ADR 0018, "a screen frame's id names no screen"): UIKit's PopoverDismissRegion over the
+// whole screen is a frame, so a stroke that replaces every identified row of the medium sheet as idb lists it
+// (sheet-medium.idb.json, its S replaced by five rows) stops `changed` — loud, where it read a scroll before.
+describe('screenChangedUnder on idb under the medium sheet — the dismiss region is a frame, so recycled rows read changed', () => {
+  const TRUTH = new URL('../fixtures/truth/ios-iphone17-ios27/', import.meta.url);
+  const sheet = parseIdbDescribeAll(readFileSync(new URL('sheet-medium.idb.json', TRUTH), 'utf8'));
+  const rows = (from: number): UiNode[] =>
+    Array.from({ length: 5 }, (_, i) => ({ role: 'button', label: null, identifier: `row_${from + i}`, value: null, rect: { x: 0, y: 500 + 52 * i, width: 402, height: 52 }, children: [] }));
+  const read = (from: number): IdentifiedRead => {
+    const tree: UiNode = { ...sheet, children: [...sheet.children.filter((n) => n.identifier !== 'lab.sheet-medium.S'), ...rows(from)] };
+    return { tree, identity: screenIdentity(tree) };
+  };
+
+  it('rows 0–4, then rows 5–9, a stroke from a row: another screen, changed, the five rows gone and the region not', () => {
+    const before = read(0);
+    const after = read(5);
+    expect(before.identity.ids.has('other:PopoverDismissRegion') && after.identity.ids.has('other:PopoverDismissRegion')).toBe(true);
+    expect(anotherScreen(before.identity, after.identity)).toBe(true);
+    expect(screenChangedUnder(before, after, [{ x: 201, y: 600 }])).toEqual({ touchDowns: [{ x: 201, y: 600 }], gone: ['row_0', 'row_1', 'row_2', 'row_3', 'row_4'] });
   });
 });
