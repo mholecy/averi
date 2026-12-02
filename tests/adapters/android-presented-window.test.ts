@@ -47,16 +47,6 @@ const PIXEL: DeviceScreen = { width: 1080, height: 2220, statusBand: 66 };
 /** `scroll_until`'s rules on the Pixel, as the golden asks it (direction down, the defaults). */
 const RULES = { direction: 'down', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: PIXEL } as const;
 
-/** A uiautomator dump of one window holding `body`, the window at `bounds` (raw, as uiautomator writes them). */
-const dump = (bounds: string, body: string): UiNode =>
-  parseDump(
-    `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">` +
-      `<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" clickable="false" scrollable="false" bounds="${bounds}">${body}</node></hierarchy>`,
-  );
-/** A raw uiautomator node. */
-const raw = (bounds: string, attrs: { desc?: string; clickable?: boolean; scrollable?: boolean } = {}, children = ''): string =>
-  `<node index="0" text="" resource-id="" class="android.view.View" package="p" content-desc="${attrs.desc ?? ''}" clickable="${attrs.clickable === true}" scrollable="${attrs.scrollable === true}" bounds="${bounds}"${children === '' ? ' />' : `>${children}</node>`}`;
-
 describe('the presentation module asks the shape of a uiautomator root (it marks the listing, not a presentation)', () => {
   it('the presentation module asks the shape of it, as of any tree whose source did not judge (not by `paddedTouchTargets`)', () => {
     const tree = capture('open');

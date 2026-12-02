@@ -13,7 +13,7 @@ import {
   runNamedFlow,
 } from '../../src/run/commands.js';
 import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
-import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
+import { resetSleeps } from '../helpers/sleep-recorder.js';
 
 /**
  * The single-platform tool compositions at their own level: a FakeAdapter, a
@@ -58,7 +58,6 @@ flows:
     steps:
       - tap: { id: menu_button }
 `;
-const INVALID_CONFIG = 'flows: 12\n';
 
 async function file(name: string, content: string): Promise<string> {
   const path = join(dir, name);

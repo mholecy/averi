@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DeviceScreen, Rect, UiNode } from '../../src/adapters/types.js';
+import type { DeviceScreen, Rect } from '../../src/adapters/types.js';
 import {
   aboveNavigationBand,
   belowStatusBand,
