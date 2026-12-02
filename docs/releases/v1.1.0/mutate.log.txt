@@ -1,0 +1,95 @@
+> averi@1.0.0 mutate
+> node --import tsx scripts/mutation/mutate.ts --force
+                                 | % Mutation score |          |           |            |          |          |
+File                             |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+All files                        |  94.60 |   94.88 |     4558 |        71 |        250 |       14 |        4 |
+src/adapters/android-accessibility-order.ts: 100.00 % (floor 98 %)
+src/adapters/exec.ts: 81.82 % (floor 79 %)
+src/adapters/failure-text.ts: 98.35 % (floor 97 %)
+src/adapters/ios-data-container.ts: 100.00 % (floor 98 %)
+src/adapters/ios-link-failure.ts: 100.00 % (floor 98 %)
+src/adapters/ios-liveness.ts: 100.00 % (floor 98 %)
+src/adapters/ios-typing.ts: 100.00 % (floor 98 %)
+src/adapters/typeable.ts: 89.74 % (floor 88 %)
+src/flow/wipes-ahead.ts: 100.00 % (floor 98 %)
+src/interact/aim-floor.ts: 96.77 % (floor 94 %)
+src/interact/app-holder-text.ts: 96.80 % (floor 95 %)
+src/interact/fill-landing.ts: 97.43 % (floor 96 %)
+src/interact/fill-refetch.ts: 100.00 % (floor 98 %)
+src/interact/fill-reformat.ts: 94.80 % (floor 92 %)
+src/interact/fill-type.ts: 93.95 % (floor 91 %)
+src/interact/fill-verdict.ts: 100.00 % (floor 97 %)
+src/interact/flush-check.ts: 96.57 % (floor 94 %)
+src/interact/unfit-axis.ts: 100.00 % (floor 98 %)
+src/interact/within.ts: 100.00 % (floor 98 %)
+src/mcp/lifecycle.ts: 79.17 % (floor 77 %)
+src/ui-tree/dialect.ts: 100.00 % (floor 95 %)
+src/ui-tree/draw-order.ts: 90.16 % (floor 84 %)
+src/ui-tree/geometry.ts: 97.43 % (floor 95 %)
+src/ui-tree/scroll-clips.ts: 92.90 % (floor 90 %)
+src/ui-tree/selectors.ts: 86.76 % (floor 84 %)
+src/ui-tree/verdict.ts: 87.18 % (floor 85 %)
+src/util/regex.ts: 100.00 % (floor 98 %)
+                  | % Mutation score |          |           |            |          |          |
+File              |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+All files         |  99.43 |   99.66 |     2954 |        11 |         10 |        7 |        0 |
+scripts/truth/batch/abort.ts: 98.89 % (floor 96 %)
+scripts/truth/batch/bounded.ts: 99.13 % (floor 97 %)
+scripts/truth/batch/cases.ts: 99.64 % (floor 97 %)
+scripts/truth/batch/io.ts: 96.43 % (floor 93 %)
+scripts/truth/batch/live-table.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/preconditions.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/records.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/run-dir.ts: 99.40 % (floor 97 %)
+scripts/truth/batch/runner-lines.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/runner.ts: 99.46 % (floor 97 %)
+scripts/truth/batch/select.ts: 99.44 % (floor 97 %)
+scripts/truth/batch/shell.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/steps.ts: 99.25 % (floor 97 %)
+scripts/truth/batch/words.ts: 100.00 % (floor 98 %)
+                         | % Mutation score |          |           |            |          |          |
+File                     |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+All files                |  97.67 |   97.75 |     1215 |         0 |         28 |        1 |        1 |
+src/adapters/android-bounds.ts: 100.00 % (floor 98 %)
+src/adapters/android-chooser.ts: 100.00 % (floor 98 %)
+src/adapters/android-tree-dialect.ts: 98.43 % (floor 96 %)
+src/adapters/android-wm.ts: 96.59 % (floor 95 %)
+                   | % Mutation score |          |           |            |          |          |
+File               |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+All files          |  95.08 |   95.53 |     1570 |        13 |         74 |        8 |        0 |
+src/interact/touch-remedy.ts: 97.06 % (floor 95 %)
+src/ui-tree/later-edges.ts: 97.28 % (floor 95 %)
+src/ui-tree/reading-order.ts: 89.25 % (floor 86 %)
+src/ui-tree/remedy-text.ts: 98.47 % (floor 96 %)
+src/ui-tree/standing.ts: 95.18 % (floor 93 %)
+                      | % Mutation score |          |           |            |          |          |
+File                  |  total | covered | # killed | # timeout | # survived | # no cov | # errors |
+All files             |  98.85 |   99.18 |     7530 |        11 |         62 |       26 |        6 |
+scripts/differential/connection.ts: 91.30 % (floor 89 %)
+scripts/release/clean-log.ts: 79.66 % (floor 77 %)
+scripts/release/pack-files.ts: 98.13 % (floor 96 %)
+scripts/truth/batch/android-lab.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/ios-defaults.ts: 99.81 % (floor 97 %)
+scripts/truth/batch/ios-domains.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/ios-lab.ts: 99.75 % (floor 98 %)
+scripts/truth/batch/lab-build.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/lab-chooser.ts: 99.85 % (floor 97 %)
+scripts/truth/batch/lab-emu.ts: 99.74 % (floor 98 %)
+scripts/truth/batch/lab-lines.ts: 100.00 % (floor 98 %)
+scripts/truth/batch/lab-run-ios.ts: 85.29 % (floor 84 %)
+scripts/truth/batch/lab-run.ts: 95.60 % (floor 93 %)
+scripts/truth/batch/standing.ts: 99.00 % (floor 97 %)
+scripts/truth/chooser-premise.ts: 100.00 % (floor 98 %)
+scripts/truth/chooser-readers.ts: 100.00 % (floor 98 %)
+scripts/truth/device-state.ts: 100.00 % (floor 98 %)
+scripts/truth/live-carousel.ts: 99.24 % (floor 97 %)
+scripts/truth/live-finish.ts: 100.00 % (floor 98 %)
+scripts/truth/live-visibility.ts: 98.24 % (floor 96 %)
+scripts/truth/rejudge-failures.ts: 94.12 % (floor 92 %)
+scripts/truth/replies.ts: 98.11 % (floor 96 %)
+scripts/truth/run-case.ts: 100.00 % (floor 98 %)
+npm run mutate: core passed in 353 s
+npm run mutate: batch passed in 64 s
+npm run mutate: android passed in 25 s
+npm run mutate: scene passed in 149 s
+npm run mutate: lab passed in 312 s

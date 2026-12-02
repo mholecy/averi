@@ -1,0 +1,10 @@
+
+> averi@1.0.0 test
+> vitest run
+
+(run by the owner outside the agent sandbox; its tail:)
+
+ Test Files  334 passed (334)
+      Tests  11324 passed (11324)
+   Start at  14:22:34
+   Duration  94.98s (transform 15.37s, setup 0ms, import 90.97s, tests 196.13s, environment 18ms)

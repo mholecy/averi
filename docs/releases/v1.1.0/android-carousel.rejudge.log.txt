@@ -1,0 +1,32 @@
+<!-- averi: this checkout (rejudged from <out>/truth-lab/carousel/run-20261202-143816-38198/android-carousel.json) -->
+# Live golden: 11 cases, 10 ok, 1 loud, 0 mismatches (0 not known), 0 skipped
+
+## uiautomator
+- ok lv-d62-control carousel-recycler-free: D62/D68 control: after the 440-px pre-drag, fully: true left on the RecyclerView card: `unaimable` (hedged maxSwipes accepted, counted: ADR 0021 D68), never "fully visible" with C cut — unaimable, C cut L 0 R 20: ERROR scroll_until id:lab.carousel-recycler-free.C stopped after 6 swipes, without swiping further — element is on screen but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a nod
+    app: C cut L 0 R 20; offset 928, index 1; 6 carousel stroke(s) since the call
+- ok lv-d62-drop carousel-recycler-free: D62: the same with the call's second stroke (its first reveal) dropped, resolved as drawn: maxSwipes hedged ("may still be cut"), never "fully visible" with C cut — maxSwipes-hedged, C cut L 0 R 42: ERROR scroll_until id:lab.carousel-recycler-free.C failed after 6 swipes (maxSwipes) — element reached the viewport but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a node's bo
+    app: C cut L 0 R 42; offset 906, index 1; 5 carousel stroke(s) since the call
+- ok lv-d62-short carousel-recycler-free: T11: the same with the probe sent 90 of its 142 px and the first reveal dropped: a cut proved by a short carry, then a held reveal: maxSwipes hedged or `unaimable`, never "fully visible" with C cut — maxSwipes-hedged, C cut L 0 R 48: ERROR scroll_until id:lab.carousel-recycler-free.C failed after 6 swipes (maxSwipes) — element reached the viewport but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a node's bo
+    app: C cut L 0 R 48; offset 900, index 1; 5 carousel stroke(s) since the call
+- ok lv-d62-drop-two carousel-recycler-free: T11: the first two reveals dropped: the hedge with C cut, never "fully visible"; the same call again moves C — hedged with C cut L 0 R 367; the second call moved C 581→718: ERROR scroll_until id:lab.carousel-recycler-free.C stopped after 5 swipes, without swiping further — element is on screen but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a nod
+    app: C cut L 0 R 25; offset 923, index 1; 6 carousel stroke(s) since the call
+- ok lv-t12-drop-first carousel-recycler-free: T12: the same with the call's first stroke (its first probe) dropped, resolved as drawn: the probe sent again, then maxSwipes hedged or `unaimable`, never "fully visible" with C cut — maxSwipes-hedged, C cut L 0 R 45: ERROR scroll_until id:lab.carousel-recycler-free.C failed after 6 swipes (maxSwipes) — element reached the viewport but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a node's bo
+    app: C cut L 0 R 45; offset 903, index 1; 5 carousel stroke(s) since the call
+- ok lv-d68-launch carousel-recycler-free: D68: from a fresh launch, fully: true right on the RecyclerView card: `unaimable` (hedged maxSwipes accepted, counted), never "fully visible" with C cut — unaimable, C cut L 0 R 17: ERROR scroll_until id:lab.carousel-recycler-free.C stopped after 6 swipes, without swiping further — element is on screen but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a nod
+    app: C cut L 0 R 17; offset 931, index 1; 6 carousel stroke(s) since the call
+- LOUD (carousel-kind) lv-d59b-lazy carousel-lazy-free: D59b/D59: from a fresh launch (C not in the tree), fully: true right on the LazyRow card: every stroke inside the carousel's band, which takes them; `unfit` with the inferred-axis clause — other, not unfit: Element id:lab.carousel-lazy-free.C visible after 3 swipes, NOT CONFIRMED WHOLE: it fills its scroll container (66,380 948x234) exactly — its left and right edges lie on the container's, where Android cuts a node's bound
+    scroll_until → Element id:lab.carousel-lazy-free.C visible after 3 swipes, NOT CONFIRMED WHOLE: it fills its scroll container (66,380 948x234) exactly — its left and right edges lie on the container's, where Android cuts a node's bounds to the container, and no probe swipe can tell which side, if either, is cut — it may be cut there, a rect assert or screenshot may measure part of it; usual for a card as tall as its carousel — check with a screenshot
+    app: C cut L 0 R 1; offset 947, index 1; 3 carousel stroke(s) since the call
+- ok lv-d59b-recycler carousel-recycler-free: D59b/D68: the same on the RecyclerView card: every stroke inside the band, which takes them; `unaimable` (hedged maxSwipes accepted, counted) — unaimable, C cut L 0 R 17: ERROR scroll_until id:lab.carousel-recycler-free.C stopped after 6 swipes, without swiping further — element is on screen but its right edge still lies on its scroll container's (66,380 948x234), where Android cuts a nod
+    app: C cut L 0 R 17; offset 931, index 1; 6 carousel stroke(s) since the call
+- ok d52-e2 carousel-in-list: D52 E2: after the 440-px pre-drag, fully: true left on carousel-in-list's card (a told axis): `unfit` within 3 swipes, no inferred-axis clause — unfit, C cut L 25 R 0: ERROR scroll_until id:lab.carousel-in-list.C failed after 3 swipes — element is in the viewport but CLIPPED at left: 97% of it is drawn, and it is 948 wide (tree units), as wide as its scroll view scrollable (66,380 948x
+    app: C cut L 25 R 0; offset 973, index -; 3 carousel stroke(s) since the call
+- ok d37-snap-lazy carousel-lazy: D37: one 300-ms stroke forward on the snapping LazyRow pager, then ui_snapshot C: the first read lists C where the pager comes to rest (carousel.index) — at rest on C (index 1), the first read lists C at x 66 w 948
+    app: C cut L 0 R 0; offset 948, index 1; 1 carousel stroke(s) since the call
+- ok d37-snap-recycler carousel-recycler: D37: one 300-ms stroke forward on the snapping RecyclerView pager, then ui_snapshot C: the first read lists C where the pager comes to rest (carousel.index) — at rest on C (index 1), the first read lists C at x 66 w 948
+    app: C cut L 0 R 0; offset 948, index 1; 1 carousel stroke(s) since the call
+
+Hedged ceiling: hedged 0 of 3 judged unaimable leg(s) — within ADR 0021's measured ~3 in 10
+
+Device: before fast 0/16, after fast 0/16 (frames p50 18 ms → 20 ms)
+
