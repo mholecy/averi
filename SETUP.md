@@ -19,7 +19,7 @@ PowerShell equivalents (note `curl` there is an alias for `Invoke-WebRequest` â€
 
 ## Step 0 â€” Prerequisites
 
-averi needs Node 20+ (20.19+ or 22.12+ for WebDriverAgent, the iOS default) and the platform
+averi needs Node 20+ (20.19+, 22.12+ or 24+ for WebDriverAgent, the iOS default) and the platform
 tools for whichever platforms the project targets.
 Ask the user which platforms they need if the repo doesn't make it obvious.
 
@@ -43,7 +43,7 @@ Ask the user which platforms they need if the repo doesn't make it obvious.
 **Check:**
 
 ```bash
-node --version          # >= 20; >= 20.19 (or 22.12) for WebDriverAgent
+node --version          # >= 20; 20.19+, 22.12+ or 24+ for WebDriverAgent
 adb devices             # Android: lists a device/emulator (state "device")
 xcrun simctl list devices booted   # iOS: lists at least one booted simulator
 idb list-targets        # iOS: runs without error

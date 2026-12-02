@@ -9,14 +9,19 @@ import { z } from 'zod';
 
 const DURATION = /^(\d+(?:\.\d+)?)(ms|s|m)$/;
 
-/** The longest duration a timer holds, 2³¹−1 ms (about 24.8 days): Node runs a longer setTimeout after 1 ms. */
+/**
+ * The longest duration, 2³¹−1 ms (about 24.8 days, setTimeout's own limit). A budget past it is a typo; a string of
+ * digits too long for a double reads as Infinity, a deadline ui-tree/read-tree.ts#pollTree never reaches, so the call
+ * would poll until cancelled.
+ */
 export const MAX_DURATION_MS = 2 ** 31 - 1;
+/** How a refusal past MAX_DURATION_MS says the bound: here and in the MCP scroll_until tool's timeoutMs. */
+export const MAX_DURATION_WORDS = `at most ${MAX_DURATION_MS} ms (about 24.8 days)`;
 
 /**
  * A duration read: its ms, or why it is no duration — one reading, so parseDuration throws and durationSchema
- * refuses in the same words. A number is ms as it is; a negative or non-finite one is no duration. Past
- * MAX_DURATION_MS is none either, a string of digits too long for a double (Infinity) among them: a timer would end
- * such a budget at once.
+ * refuses in the same words. A number is ms as it is; a negative or non-finite one is no duration, and neither is one
+ * past MAX_DURATION_MS, a string's Infinity among them.
  */
 function readDuration(value: string | number): { ms: number } | { issue: string } {
   const shown = typeof value === 'number' ? `${value}` : `"${value}"`;
@@ -26,7 +31,7 @@ function readDuration(value: string | number): { ms: number } | { issue: string 
     : m ? Number(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60_000)
     : undefined;
   if (ms === undefined) return { issue: `Invalid duration ${shown} — use e.g. 500ms, 15s, 2m` };
-  return ms <= MAX_DURATION_MS ? { ms } : { issue: `Invalid duration ${shown} — at most ${MAX_DURATION_MS} ms` };
+  return ms <= MAX_DURATION_MS ? { ms } : { issue: `Invalid duration ${shown} — ${MAX_DURATION_WORDS}` };
 }
 
 /**

@@ -19,7 +19,7 @@ const ALWAYS = ['README.md', 'LICENSE', 'package.json'] as const;
 const FORBIDDEN_TREES = ['tests', 'fixtures', 'docs', 'reports', 'src', 'scripts', 'node_modules'] as const;
 /** A compiled test (a `*.test.*` or `*.spec.*` anywhere): never shipped. */
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
-/** A declaration file or a source map (`*.d.ts`, `*.d.mts`, `*.map`): of use only beside src, which is not shipped. */
+/** A declaration file or a source map (`*.d.ts`, `*.d.[cm]ts`, `*.map`): of use only beside src, which is not shipped. */
 const BUILD_AID = /\.(?:d\.[cm]?ts|map)$/;
 
 const strip = (path: string) => (path.startsWith('./') ? path.slice(2) : path);

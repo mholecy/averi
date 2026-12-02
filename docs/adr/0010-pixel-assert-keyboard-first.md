@@ -1058,6 +1058,27 @@ probe's and a named scroll view's. A region below the line gives the row. The na
 none at 24, and the keyboard is said first for a narrow strip. tests/interact/scroll-rounds.test.ts: the named
 carousel stops before any swipe, with the whole sentence.
 
+## Amendment: A99 — a duration has an upper bound, 2³¹−1 ms (2026-12-02)
+
+**Context.** A19 (c) refused a negative or non-finite number, but a string was only matched against its pattern. A
+string of digits too long for a double (`999…9s`) read as Infinity and loaded clean. Every consumer uses a parsed
+duration as a deadline (`src/ui-tree/read-tree.ts#pollTree`'s `Date.now() + timeoutMs`, the scroll rounds' elapsed
+check, the pixel poll's), so such a step would poll until the call is cancelled.
+
+**Decision.** (c) is amended: past 2³¹−1 ms (`src/util/duration.ts#MAX_DURATION_MS`, about 24.8 days, setTimeout's own
+limit) is no duration either, written as a number or as a string, Infinity among them. It is refused with its own words
+(`Invalid duration "2592000s" — at most 2147483647 ms (about 24.8 days)`, `src/util/duration.ts#MAX_DURATION_WORDS`),
+at load through durationSchema and by parseDuration alike. 2³¹−1 itself is a duration.
+
+(a)'s claim that `scroll_until`'s `timeoutMs` is under the same rule as (c) holds again: the tool's schema adds
+`.refine((ms) => ms <= MAX_DURATION_MS, MAX_DURATION_WORDS)`. A refinement, not `.max()`, because `.max()` lists a
+`maximum` in the tool's JSON schema and put the listed surface 14 bytes over tests/mcp/tool-surface-budget.test.ts's
+budget. A refinement lists nothing, so an agent learns the bound from the refusal, not from tools/list.
+
+**Tests.** tests/util/duration.test.ts: 2³¹−1 as a number and as `2147483647ms` passes; `2147483648`, `2147483648ms`,
+`35792m` and an overflowing string are refused with the bound's words; durationSchema refuses `2592000s` the same way.
+tests/mcp/tools.test.ts: a `timeoutMs` of 2³¹ is refused at parse with nothing bound, and 2³¹−1 is not refused for it.
+
 ## Bug note
 
 docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md
