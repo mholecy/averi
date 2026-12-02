@@ -1,27 +1,45 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import type { Trial } from '../../scripts/perf/a41.js';
 import { replaySettles, type ReplayClock } from '../../scripts/perf/a41-settle.js';
 
 // No-yield sleep, as tests/interact/settle-trace.test.ts (T5) mocks it: a sleep only moves the faked clock.
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number): Promise<void> => {
-    vi.setSystemTime(Date.now() + ms);
+    vi.advanceTimersByTime(ms);
   },
 }));
 
 // a41-settle.ts#replaySettles is T5's replay as a module (A41b's WDA cadence is judged by it): held here to T5's own
 // pins on the same d35 fixture, at the same cadences — the same settles and the same wrong one — so the module's
-// replay is T5's, not a re-implementation of the settle. Only Date is faked; resolveSettled runs unmodified.
+// replay is T5's, not a re-implementation of the settle. Only the clocks are faked (tests/helpers/virtual-time.ts);
+// resolveSettled runs unmodified.
 
 const FIXTURE = JSON.parse(readFileSync(new URL('../fixtures/d35-b11-settle.json', import.meta.url), 'utf8')) as { trials: Trial[] };
 
-const viClock: ReplayClock = { now: () => Date.now(), set: (ms) => vi.setSystemTime(ms) };
+/**
+ * The replay's trace time on the faked elapsed clock, in whole milliseconds as a41-settle.ts#installReplayClock keeps
+ * it: a set forward (a recorded read's length) advances the clock, so pollTree times the read; a set back (the next
+ * trial's first read) only moves the trace's origin, as the elapsed clock never goes back.
+ */
+function viClock(): ReplayClock {
+  let origin = 0; // trace time − performance.now()
+  const now = (): number => performance.now() + origin;
+  return {
+    now,
+    set: (ms) => {
+      const ahead = Math.trunc(ms) - now();
+      if (ahead > 0) vi.advanceTimersByTime(ahead);
+      else origin += ahead;
+    },
+  };
+}
 
 async function replay(pollMs: number, trials: readonly Trial[] = FIXTURE.trials) {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
   try {
-    return await replaySettles(trials, { pollMs }, viClock);
+    return await replaySettles(trials, { pollMs }, viClock());
   } finally {
     vi.useRealTimers();
   }

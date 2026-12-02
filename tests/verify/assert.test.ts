@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { assertSpecSchema, resultText, Verifier } from '../../src/verify/assert.js';
 import { elementAssertSchema } from '../../src/verify/element-assert.js';
 import type { z } from 'zod';
@@ -22,13 +23,13 @@ import { Shot } from '../../src/verify/shot.js';
 // (tests/helpers/sleep-recorder.ts): the stability delay is capture.ts's
 // constant and no option of the Verifier's, so this file cannot buy speed
 // with a small `pollMs` — it pins the DELAY SEQUENCE instead. Every test
-// fakes the Date and the recorder moves it: a deadline plays out in
+// runs on virtual time (tests/helpers/virtual-time.ts) and the recorder moves it: a deadline plays out in
 // recorded sleeps, so a miss costs no wall clock and holds the same rounds
 // on any machine (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -1713,7 +1714,7 @@ describe('screenshot baseline asserts — a frame that did not settle is never a
     fake.screenshot = async () => {
       const shot = Date.now() % 1000 < 500 ? on : off;
       fake.screenshots.push(shot);
-      vi.setSystemTime(Date.now() + 650);
+      vi.advanceTimersByTime(650);
       return shot;
     };
     return fake;
@@ -1811,11 +1812,11 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       treeReads += 1;
-      vi.setSystemTime(Date.now() + 1500);
+      vi.advanceTimersByTime(1500);
       return origTree();
     };
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 300);
+      vi.advanceTimersByTime(300);
       const shot = png(1000, 320, (p) => {
         fill(p, '#FDFDFD');
         p.data[inCard(p)] = i++ % 256;
@@ -1850,7 +1851,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const start = Date.now();
     let i = 0;
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 300);
+      vi.advanceTimersByTime(300);
       // Moving for the first 3.8 s, then still and the right colour. Each
       // re-capture costs 600 ms on the clock (the 300 ms pause, then a 300 ms
       // screencap), so round 1 (dump 400, captures at 0.7, 1.3, …, 3.7 s)
@@ -1867,7 +1868,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     // The dump must be short enough for two rounds: 400 ms here.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 400);
+      vi.advanceTimersByTime(400);
       return origTree();
     };
     const verifier = new Verifier(fake, { pollMs: 300, timeoutMs: 6000 });
@@ -1883,7 +1884,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     // round that found it is already past the deadline.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 4000);
+      vi.advanceTimersByTime(4000);
       return origTree();
     };
     const verifier = new Verifier(fake, { pollMs: 300, timeoutMs: 3000 });
@@ -1900,7 +1901,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     // capture is no verdict on stability and names no capture count.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 2900 - 1500); // slowNeverSettling's dump adds 1500: ends at 2900
+      vi.advanceTimersByTime(2900 - 1500); // slowNeverSettling's dump adds 1500: ends at 2900
       return origTree();
     };
     const verifier = new Verifier(fake, { pollMs: 300, timeoutMs: 3000 });
@@ -1914,7 +1915,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const { fake, treeReads } = slowNeverSettling();
     // Still screen: every capture is the same wrong colour.
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 300);
+      vi.advanceTimersByTime(300);
       const shot = png(1000, 320, (p) => fill(p, '#CFCFD3'));
       fake.screenshots.push(shot);
       return shot;
@@ -1932,7 +1933,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
   });
 
   it('the ocr assert treats an unsettled frame the same way: a miss, worded as rendered text unchecked', async () => {
-    // The Date faked (beforeEach); only the mocked sleeps move the clock: the full 6-capture budget fits one round
+    // Virtual time (beforeEach); only the mocked sleeps move the clock: the full 6-capture budget fits one round
     const fake = cardFake();
     let i = 0;
     fake.screenshot = async () => {
@@ -2138,11 +2139,11 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     // inside the deadline and the one screencap (300 ms) crosses it.
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 2900);
+      vi.advanceTimersByTime(2900);
       return origTree();
     };
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 300);
+      vi.advanceTimersByTime(300);
       const shot = png(1000, 320, (p) => fill(p, '#FDFDFD'));
       fake.screenshots.push(shot);
       return shot;
@@ -2187,12 +2188,12 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const fake = cardFake();
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 2700);
+      vi.advanceTimersByTime(2700);
       return origTree();
     };
     let tick = 0;
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 650);
+      vi.advanceTimersByTime(650);
       const shot = png(1000, 320, (p) => {
         fill(p, '#FDFDFD');
         // A clock or caret OFF the element: the frame settles over the
@@ -2276,7 +2277,29 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const reads = [3000, 800];
     const origTree = FakeAdapter.prototype.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + (reads.shift() ?? 800));
+      vi.advanceTimersByTime((reads.shift() ?? 800));
+      return origTree();
+    };
+    const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 6000 }).assert({
+      element: { id: 'card' },
+      color: { expected: '#FDFDFD' },
+    });
+    expect(result.detail).toBe(
+      'element found, but no time was left within 6 s to capture a settled frame (the slowest round — a tree read and its captures — took 4.6 s here) — raise this assert timeout',
+    );
+  });
+
+  // A115: a round is timed on the poll's elapsed clock (util/clock.ts#monotonicNow), which a wall clock set under the
+  // process does not move.
+  it('a wall clock set back an hour during the slowest round: the sentence still names that round\'s 4.6 s', async () => {
+    const fake = deviceTimed(true);
+    // The rounds of the test above; the wall clock goes back an hour inside the first round's 3 s read.
+    const reads = [3000, 800];
+    const origTree = FakeAdapter.prototype.uiTree.bind(fake);
+    fake.uiTree = async () => {
+      const readMs = reads.shift() ?? 800;
+      vi.advanceTimersByTime(readMs);
+      if (readMs === 3000) vi.setSystemTime(Date.now() - 3_600_000);
       return origTree();
     };
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 6000 }).assert({
@@ -2667,11 +2690,11 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     ];
     const realTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 600);
+      vi.advanceTimersByTime(600);
       return realTree();
     };
     fake.screenshot = async () => {
-      vi.setSystemTime(Date.now() + 600);
+      vi.advanceTimersByTime(600);
       const shot = png(1000, 320, (p) => fill(p, '#3F3F50'));
       fake.screenshots.push(shot);
       return shot;
@@ -2710,12 +2733,12 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     let shots = 0;
     const realTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + 600);
+      vi.advanceTimersByTime(600);
       return realTree();
     };
     fake.screenshot = async () => {
       // Round 1's two captures cost nothing; round 2's first runs past the deadline.
-      if (++shots > 2) vi.setSystemTime(Date.now() + 600);
+      if (++shots > 2) vi.advanceTimersByTime(600);
       const shot = png(1000, 320, (p) => fill(p, '#3F3F50'));
       fake.screenshots.push(shot);
       return shot;

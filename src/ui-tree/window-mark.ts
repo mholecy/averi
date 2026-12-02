@@ -1,5 +1,6 @@
-import { sameRectWithinPixel, type DeviceAdapter, type FocusedWindow, type Rect, type UiNode } from '../adapters/types.js';
+import { sameRectWithinPixel, type DeviceAdapter, type FocusedWindow, type UiNode } from '../adapters/types.js';
 import { dialectOf } from './dialect.js';
+import { scrolls } from './scroll-containers.js';
 import { findTarget, type Target } from './selectors.js';
 
 /**
@@ -64,9 +65,9 @@ export async function markedForMiss(
 }
 
 /**
- * One `scroll_until` call's word from the window manager: asked once per window — a read whose root bounds the last
- * word was not asked for, which holds no match of the target — and every later read of that window marked by it. A
- * read of other bounds is a window the word is not about: it is asked again, or (holding a match) left as it is.
+ * One `scroll_until` call's word from the window manager: asked once per window — a read of a window the last word was
+ * not asked for (`windowFrameOf`), which holds no match of the target — and every later read of that window marked by
+ * it. A read of another window is one the word is not about: it is asked again, or (holding a match) left as it is.
  * A word that marked nothing of the read it was asked for (`unknown`: no focus in a transition; a frame not the
  * root's: a window opened or closed between the dump and the read) may be transient, so it is not kept: the next read
  * of that window asks once more, and that second word is kept whatever it says. At most one more ask a window (one adb
@@ -74,7 +75,7 @@ export async function markedForMiss(
  * more.
  */
 export class CallWindow {
-  private said: { rect: Rect; window: FocusedWindow; kept: boolean } | undefined;
+  private said: { frame: string; window: FocusedWindow; kept: boolean } | undefined;
 
   constructor(private readonly adapter: Pick<DeviceAdapter, 'focusedWindow'>) {}
 
@@ -82,12 +83,38 @@ export class CallWindow {
   async mark(tree: UiNode, holdsTarget: () => boolean): Promise<UiNode> {
     if (!windowMayBeTyped(tree) || this.adapter.focusedWindow === undefined) return tree;
     const said = this.said;
-    const sameWindow = said !== undefined && sameRectWithinPixel(said.rect, tree.rect);
+    const frame = windowFrameOf(tree);
+    const sameWindow = said !== undefined && said.frame === frame;
     if (sameWindow && said.kept) return markByWindow(tree, said.window);
     if (holdsTarget()) return tree;
     const window = await this.adapter.focusedWindow();
     const marked = markByWindow(tree, window);
-    this.said = { rect: tree.rect, window, kept: marked !== tree || sameWindow };
+    this.said = { frame, window, kept: marked !== tree || sameWindow };
     return marked;
   }
+}
+
+/**
+ * WHICH WINDOW a read is, as `CallWindow` keeps a word for it: what the window lays OUTSIDE its scroll views — every
+ * node no scroll view holds (scroll-containers.ts#scrolls; a scroll view itself counted by its frame, its content not),
+ * in tree order, by role, identifier and rect; the root's bounds first among them. A scroll moves only what a scroll
+ * view holds, so every read of one scroll_until call over one window gives the same frame; a window that opens or
+ * closes between two reads gives another, even at the very same root bounds — a full-screen dialog laid over a screen
+ * of the screen's size (the lab's dialog-views-fullscreen at `open`'s 1080x2220: decor, title and content frame where
+ * the screen has its content alone). A word kept on the root's bounds alone would mark that dialog the app's screen
+ * alone (the screen's `screenAlone`), and the screen beneath a dialog that closed `stacked` (the dialog's). Labels and
+ * values are left out: a header that counts the rows shown, or a field's text, is the same window. What it costs: a
+ * read whose fixed part moves (a collapsing app bar, a list no scroll view lists) is asked again, one adb round trip;
+ * and a window laid node for node as the one it covers, outside their scroll views, is taken for it — the dump says
+ * nothing else of which window it lists.
+ */
+function windowFrameOf(tree: UiNode): string {
+  const parts: string[] = [];
+  const walk = (n: UiNode): void => {
+    const { x, y, width, height } = n.rect;
+    parts.push(`${n.role}\u0000${n.identifier ?? ''}\u0000${x},${y},${width},${height}`);
+    if (!scrolls(n)) for (const child of n.children) walk(child);
+  };
+  walk(tree);
+  return parts.join('\u0001');
 }

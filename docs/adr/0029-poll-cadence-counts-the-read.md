@@ -22,10 +22,10 @@ Amended 2026-11-02 (D35: the settle's `pollMs` is the adapter's — see the amen
 **`pollTree` sleeps `min(pollMs, max(SETTLE_FLOOR_MS, pollMs − read duration))`, with `SETTLE_FLOOR_MS` = 150:
 consecutive reads start about `pollMs` apart, rather than `pollMs` after the previous read ends, and never less than
 the floor apart (for a `pollMs` at or above it).**
-- The duration is that of the READ alone — the `uiTree` call, a failed one included — timed on `Date.now()`, the clock
-  the deadline already uses. The predicate's time is never subtracted: the color and ocr predicates capture a settled
-  frame of their own, up to 1.5 s, and letting that eat the pause would shrink the gap between the two TREES a settle
-  compares.
+- The duration is that of the READ alone — the `uiTree` call, a failed one included — timed on
+  util/clock.ts#monotonicNow, the clock the deadline already uses. The predicate's time is never subtracted: the color
+  and ocr predicates capture a settled frame of their own, up to 1.5 s, and letting that eat the pause would shrink the
+  gap between the two TREES a settle compares.
 - The floor (`SETTLE_FLOOR_MS`, exported beside `pollTree`) keeps two reads from ever running back to back. A `pollMs`
   below it is slept whole: the pause is never longer than the caller's cadence, and `min(pollMs, …)` also keeps a clock
   that steps backwards mid-read from lengthening it.

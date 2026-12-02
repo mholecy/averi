@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
@@ -300,7 +301,7 @@ describe('the judge — each rule answers untold where its evidence is missing',
 describe('the colour assert — the order seen on the frame it measures, no capture added', () => {
   beforeEach(() => {
     resetSleeps();
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
   });
   afterEach(() => {
     vi.useRealTimers();

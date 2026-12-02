@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import type { DeviceAdapter } from '../../src/adapters/types.js';
 import { ADAPTER_SURFACE, HANDOFF_MAX_AGE_MS, ReadHandOff } from '../../src/ui-tree/read-handoff.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
@@ -157,15 +158,30 @@ describe('ReadHandOff', () => {
   });
 
   it('ages out HANDOFF_MAX_AGE_MS after the read ended', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     const handOff = new ReadHandOff();
     const adapter = handOff.watch(fake());
     await handOff.producing(() => adapter.uiTree());
-    vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS);
+    vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS);
     expect(handOff.take()).toBeDefined();
     await handOff.producing(() => adapter.uiTree());
-    vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS + 1);
+    vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS + 1);
     expect(handOff.take()).toBeUndefined();
+  });
+
+  // A115: the age is elapsed time, on the monotonic clock (util/clock.ts#monotonicNow) — a wall clock set back after
+  // the read (NTP, a user, a VM resumed) makes a stale read look no fresher, and one set forward no staler.
+  it('a wall clock set back an hour after the read does not make a stale read fresh; one set forward does not age a fresh one', async () => {
+    useVirtualTime();
+    const handOff = new ReadHandOff();
+    const adapter = handOff.watch(fake());
+    await handOff.producing(() => adapter.uiTree());
+    vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS + 1);
+    vi.setSystemTime(Date.now() - 3_600_000);
+    expect(handOff.forVerdict.take()).toBeUndefined();
+    await handOff.producing(() => adapter.uiTree());
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(handOff.take()).toBeDefined();
   });
 
   // The optional tap's presence probe (flow/engine.ts#FlowEngine.runOptionalSteps) takes through `forVerdict`: the
@@ -226,22 +242,22 @@ describe('ReadHandOff', () => {
     });
 
     it('the age bound runs from when the read ended, not from the verdict take', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      useVirtualTime();
       const handOff = new ReadHandOff();
       const adapter = handOff.watch(fake());
       await handOff.producing(() => adapter.uiTree());
-      vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS);
+      vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS);
       expect(handOff.forVerdict.take()).toBeDefined();
-      vi.setSystemTime(Date.now() + 1);
+      vi.advanceTimersByTime(1);
       expect(handOff.take()).toBeUndefined();
     });
 
     it('refuses a read past its age as the plain take does', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      useVirtualTime();
       const handOff = new ReadHandOff();
       const adapter = handOff.watch(fake());
       await handOff.producing(() => adapter.uiTree());
-      vi.setSystemTime(Date.now() + HANDOFF_MAX_AGE_MS + 1);
+      vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS + 1);
       expect(handOff.forVerdict.take()).toBeUndefined();
     });
   });

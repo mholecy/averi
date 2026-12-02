@@ -1,5 +1,6 @@
 import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
@@ -18,13 +19,14 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 // The one sleep owner (util/sleep.ts) is recorded, not waited on
 // (tests/helpers/sleep-recorder.ts): every poll cadence and the fill's 350 ms
 // focus delay collapse to one macrotask yield, so EngineOptions needs no
-// test-only timing knob. Every test fakes the Date, and the recorder moves it
-// by each sleep: a deadline plays out in virtual time, the same rounds on any
-// machine, and a timeout costs no wall clock (T1). A fake that must outlast a
-// budget moves the clock itself (vi.setSystemTime).
+// test-only timing knob. Every test runs on virtual time
+// (tests/helpers/virtual-time.ts), and the recorder moves it by each sleep: a
+// deadline plays out in virtual time, the same rounds on any machine, and a
+// timeout costs no wall clock (T1). A fake that must outlast a budget moves
+// the clock itself (vi.advanceTimersByTime).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -323,7 +325,7 @@ flows:
     });
     const slowRead = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
       return slowRead();
     };
     const cfg = parseConfig(`
@@ -345,7 +347,7 @@ flows:
     const slowRead = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
       reads++;
-      vi.setSystemTime(Date.now() + FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+      vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
       return slowRead();
     };
     const cfg = parseConfig(`
@@ -383,7 +385,7 @@ flows:
       const slowRead = fake.uiTree.bind(fake);
       fake.uiTree = async () => {
         counter.reads++;
-        vi.setSystemTime(Date.now() + FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
+        vi.advanceTimersByTime(FAST.optionalTimeoutMs + 20); // a read that outlasts the optional budget
         return slowRead();
       };
       return counter;

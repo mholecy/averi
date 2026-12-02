@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { type DeviceAdapter, PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import { IDB_SETTLE_CADENCE_MS } from '../../src/adapters/ios-tree-source.js';
 import { resolveSettled } from '../../src/interact/resolve.js';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 
 // No-yield sleep: the fake never reacts on a timer, so a sleep only moves the faked clock (sleep-recorder.ts's
 // setTimeout(0) per sleep costs ~30 s over this corpus, with identical results).
 vi.mock('../../src/util/sleep.js', () => ({
   sleep: async (ms: number): Promise<void> => {
-    vi.setSystemTime(Date.now() + ms);
+    vi.advanceTimersByTime(ms);
   },
 }));
 
@@ -21,8 +22,9 @@ vi.mock('../../src/util/sleep.js', () => ({
  * at 0.1 ms, each id's rects as equality classes (the settle compares the resolved target's rect for equality only).
  * One resolveSettled per (trial, id), over every id recorded.
  *
- * Virtual time: only Date is faked. A read asked for at trace time T is the first recorded read starting at or after
- * T; the clock then advances by that read's own length, so pollTree's readMs is the device's. The served read can
+ * Virtual time: only the clocks are faked (tests/helpers/virtual-time.ts), in whole milliseconds. A read asked for at
+ * trace time T is the first recorded read starting at or after T; the clock then advances by that read's own length,
+ * so pollTree's readMs is the device's. The served read can
  * start up to one read (~30 ms) after the requested time and the cadence restarts from it, so replayed reads are
  * ~300–330 ms apart: the pin is slightly optimistic. The settle starts at the trial's first read, which starts as the
  * trigger ends (d35's rule, the worst case). When the recorded window ends the fake throws a PersistentReadError,
@@ -96,16 +98,16 @@ type SettleAdapter = Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard'
 
 /** The device's reads, served in virtual time (the doc above). */
 function tracedAdapter(t: Trial, trees: UiNode[]): SettleAdapter {
-  let shift = 0; // trace time − Date.now()
+  let shift = Math.trunc(t.reads[0][0]) - performance.now(); // trace time − the elapsed clock: the settle starts at the first read
   return {
     settleCadenceMs: IDB_SETTLE_CADENCE_MS,
     uiTree: async () => {
-      const at = Date.now() + shift;
+      const at = performance.now() + shift;
       const k = t.reads.findIndex(([start]) => start >= at);
       if (k === -1) throw new WindowEnded('the recorded window ended');
       const [start, end] = t.reads[k];
       shift += start - at;
-      vi.setSystemTime(Date.now() + (end - start));
+      vi.advanceTimersByTime(Math.trunc(end - start));
       return trees[k];
     },
   };
@@ -132,8 +134,7 @@ async function replay(opts: { pollMs?: number }): Promise<Pass> {
     );
     const readOf = new Map(trees.map((tree, k) => [tree, k]));
     for (const id of Object.keys(t.rects).sort()) {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(t.reads[0][0]);
+      useVirtualTime();
       try {
         const settled = await resolveSettled(tracedAdapter(t, trees), selectorOf(id), {
           ambiguous: 'refuse',

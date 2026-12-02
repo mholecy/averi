@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
@@ -108,7 +109,7 @@ describe('apartOfFrame — a small mark of its own on a large element is its own
 describe('the colour assert under idb — a region that reads as the screen beside it fails closed', () => {
   beforeEach(() => {
     resetSleeps();
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
   });
   afterEach(() => {
     vi.useRealTimers();

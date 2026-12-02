@@ -13,13 +13,13 @@ import { censoredAt, classesOf, movedId, wrongSettle, type CadencePass, type Tri
  *
  * Virtual time (ReplayClock): a read asked for at trace time T is the first recorded read starting at or after T; the
  * clock then advances by that read's own length, so pollTree's readMs is the device's. The clock is whole
- * milliseconds, as T5's faked Date is. The settle starts at the trial's first read. When the recorded window ends the
+ * milliseconds, as T5's virtual time is. The settle starts at the trial's first read. When the recorded window ends the
  * fake throws a PersistentReadError, which ends the settle at once: not settled in the window. A settle is wrong when
  * a later read in the window has the id at another rect (a41.ts#wrongSettle); a41.ts#CadencePass says
  * which settles are judged.
  *
- * The clock is the caller's: a test fakes Date and mocks src/util/sleep.ts (T5's way); a device-free process installs
- * installReplayClock for itself.
+ * The clock is the caller's: a test fakes the clocks (tests/helpers/virtual-time.ts) and mocks src/util/sleep.ts
+ * (T5's way); a device-free process installs installReplayClock for itself.
  */
 
 export interface ReplayClock {
@@ -103,14 +103,15 @@ export async function replaySettles(trials: readonly Trial[], o: { pollMs: numbe
 }
 
 /**
- * Virtual time for a replay process (scripts/differential/clock.ts's technique): `Date.now` reads a whole-millisecond
- * clock that only `set` and the code's own sleeps move. A timer set from averi's one sleep owner (SLEEP_OWNER, read
- * off the stack) advances the clock by its length and fires on the next turn; every other timer stays real.
- * `uninstall` puts both back.
+ * Virtual time for a replay process (scripts/differential/clock.ts's technique): `Date.now` and `performance.now` (the
+ * code's elapsed clock, src/util/clock.ts) read a whole-millisecond clock that only `set` and the code's own sleeps
+ * move. A timer set from averi's one sleep owner (SLEEP_OWNER, read off the stack) advances the clock by its length and
+ * fires on the next turn; every other timer stays real. `uninstall` puts all three back.
  */
 export function installReplayClock(): ReplayClock & { uninstall(): void } {
   const realSetTimeout = globalThis.setTimeout;
   const realNow = Date.now;
+  const realPerformanceNow = performance.now;
   let clock = 0;
   const fake = function (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) {
     // Frame 0 is the message, 1 this function, 2 the caller.
@@ -121,12 +122,14 @@ export function installReplayClock(): ReplayClock & { uninstall(): void } {
   };
   globalThis.setTimeout = fake as unknown as typeof setTimeout;
   Date.now = () => clock;
+  performance.now = () => clock;
   return {
     now: () => clock,
     set: (ms) => void (clock = Math.trunc(ms)),
     uninstall() {
       globalThis.setTimeout = realSetTimeout;
       Date.now = realNow;
+      performance.now = realPerformanceNow;
     },
   };
 }

@@ -65,7 +65,9 @@ tap and fill miss" below; residual 20 narrowed for those waits). Amended again 2
 on main 8e60cb2b): idb's flat list marks an unlabelled, id-less element over the whole screen, not listed first, a
 `backdrop` that covers what the list lists AFTER it — residual 9 closed on idb for the unhidden backdrop (see
 "Amendment: idb's backdrop" below). Amended again 2026-12-02 (backlog A102): scroll_until's CallWindow asks once more a
-word that marked nothing of its read, then keeps it (Decision 3).
+word that marked nothing of its read, then keeps it (Decision 3). Amended again 2026-12-02 (backlog A115): a window is
+told from another by what it lays outside its scroll views, not by its root bounds alone, so a full-screen dialog
+that opens or closes mid-scroll at the screen's very bounds is asked again (Decision 3).
 
 ## Context
 
@@ -1258,11 +1260,16 @@ launcher's and another app's activity windows listed `isVisible=false`). One she
    found with the wrong content, a condition of no element) — the tap's, fill's and presence check's
    (interact/resolve.ts#notFound), every assert's (verify/assert.ts#Verifier.treePoll, verify/pixel-poll.ts), a flow's
    `wait:` (flow/engine.ts#pollUntil) — and by `scroll_until` before a stroke for a
-   target its read does not hold, once per window (`CallWindow`: later reads of the same root bounds marked by the same
-   word; a read of other bounds asked again; a word that marked nothing of its read — `unknown`, a frame not the
-   root's, either may be transient — asked once more on the next read of that window, that second word kept). A
-   flow's detect probe does not ask: it words no miss. A found target costs nothing; a miss one adb call of about
-   26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto a dialog.
+   target its read does not hold, once per window (`CallWindow`: later reads of the same window marked by the same
+   word; a read of another window asked again — a window told by what it lays outside its scroll views, by role, id
+   and rect, root bounds first (ui-tree/window-mark.ts#windowFrameOf), since a scroll moves only what a scroll view
+   holds while a full-screen dialog can open at the very bounds of the screen it covers; a word that marked nothing
+   of its read — `unknown`, a frame not the root's, either may be transient — asked once more on the next read of
+   that window, that second word kept). A flow's detect probe does not ask: it words no miss. A found target costs
+   nothing; a miss one adb call of about 26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto a
+   dialog. While a collapsing app bar, the keyboard, a Snackbar or a hiding FAB moves what a window lays outside its
+   scroll views, each of `scroll_until`'s reads is another window to it, and costs one more `focusedWindow` ask
+   (about 26 ms).
 
 4. **A presented window that holds a scroll view of its own: the scroll first.** A target missing from such a window
    may be a row of its list not laid out yet — a lazy list composes only what shows: form-picker's country.ST, which
@@ -1303,8 +1310,8 @@ colour 4 the presented note (vacuous); S Tapped, PASS, visible.
 **Residuals.** A translucent or dialog-themed ACTIVITY over another is TYPE_BASE_APPLICATION with another app window
 visible: `unknown`, the hint stays. A window opened or closed between the dump and the read: the frames disagree, or
 (a dialog of the activity's very bounds) the word is about the other window — a refusal or a plain miss, never a false
-`Tapped`; within one `scroll_until` call the word is kept per root bounds, so a dialog of the screen's very bounds that
-opens mid-call is read as the word said. Measured on API 33 only:
+`Tapped`; within one `scroll_until` call a window laid out node for node like the one it covers, outside their scroll
+views (role, id and rect), is taken for it, and the word said of the one is kept for the other. Measured on API 33 only:
 another API's `windows` format, unread, is `unknown` — today's hint. A Compose `Popup` (a panel) is typed `stacked` by
 the rule but unmeasured (no lab cell).
 

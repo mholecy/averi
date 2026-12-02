@@ -206,6 +206,45 @@ describe('CallWindow: the word kept for a window only once it marks a read, or i
     expect(asked()).toBe(1);
   });
 
+  // A115: a full-screen modal that opens mid-scroll at the very bounds of the screen it covers is another window. The
+  // lab's Views dialog laid full screen (dialog-views-fullscreen) dumps at `open`'s root bounds, 1080x2220 at 0,0: kept
+  // by bounds alone, `open`'s screenAlone marked the dialog the app's screen alone, and a dialog's `stacked` the screen.
+  it('a same-bounds full-screen dialog that opens mid-scroll is another window: asked again, and marked presented', async () => {
+    const screen = uiautomator('open');
+    const dialog = uiautomator('dialog-views-fullscreen');
+    expect(dialog.rect).toEqual(screen.rect);
+    const { asked, adapter } = saying(wm('open'), wm('dialog-views-fullscreen'));
+    const call = new CallWindow(adapter);
+    expect((await call.mark(screen, misses)).windowAlone).toBe(true);
+    const marked = await call.mark(dialog, misses);
+    expect([marked.presentation, marked.windowAlone, asked()]).toEqual(['screen', undefined, 2]);
+  });
+
+  it('and the dialog closed mid-scroll at the same bounds: the screen beneath is asked again, never marked presented', async () => {
+    const { asked, adapter } = saying(wm('dialog-views-fullscreen'), wm('open'));
+    const call = new CallWindow(adapter);
+    expect(screenOf(await call.mark(uiautomator('dialog-views-fullscreen'), misses))).toBe('screen');
+    const marked = await call.mark(uiautomator('open'), misses);
+    expect([marked.presentation, marked.windowAlone, asked()]).toEqual([undefined, true, 2]);
+  });
+
+  it('a scroll moves only what its scroll view holds: the window is the same, its word kept and not asked again', async () => {
+    // scroll-bounded: two ScrollViews (scrollable) among fixed content; everything they hold moved 400 px up and
+    // relabelled — what a stroke and a lazy list do to a read.
+    const tree = uiautomator('scroll-bounded');
+    const scrolled = (n: UiNode, inside = false): UiNode => {
+      const children = n.children.map((c) => scrolled(c, inside || n.clipsDescendants === true));
+      return inside ? { ...n, label: `${n.label ?? ''}+`, rect: { ...n.rect, y: n.rect.y - 400 }, children } : { ...n, children };
+    };
+    const after = scrolled(tree);
+    expect([...everyNode(after)].filter((n) => n.rect.y < 0).length).toBeGreaterThan(0);
+    const { asked, adapter } = saying({ of: 'screenAlone', frame: tree.rect });
+    const call = new CallWindow(adapter);
+    expect((await call.mark(tree, misses)).windowAlone).toBe(true);
+    expect((await call.mark(after, misses)).windowAlone).toBe(true);
+    expect(asked()).toBe(1);
+  });
+
   it('a read that holds the target asks nothing, the second ask too', async () => {
     const tree = uiautomator('dialog-fullscreen');
     const { asked, adapter } = saying({ of: 'unknown' }, wm('dialog-fullscreen'));

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbNoFrontmostError } from '../../src/adapters/ios-tree-source.js';
 import type { Device, Platform, UiNode } from '../../src/adapters/types.js';
 import { AdapterRegistry, type AdapterFactory } from '../../src/mcp/registry.js';
@@ -1612,7 +1613,7 @@ describe('a regex that does not compile is refused at parse, before a device is 
 // counts back on its own clock (adapters/android.ts#AndroidAdapter.logs).
 describe('get_logs asks the adapter for a duration', () => {
   it('sinceSeconds as given, 60 by default, whatever the host clock says', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     try {
       vi.setSystemTime(Date.UTC(2031, 0, 1));
       const { call, fakes } = await connect();
@@ -2123,10 +2124,10 @@ describe('assert: a refused capture is one failed assert, not a failed call', ()
 });
 
 // D35 → L5 (ADR 0040): the tools pin no settle cadence, so an idb-wired adapter's fact (300) is the settle's, while
-// type_text's value poll keeps its own 400 (fill.ts#DEFAULT_VALUE_POLL_MS). Date faked: a fake read costs 0 ms.
+// type_text's value poll keeps its own 400 (fill.ts#DEFAULT_VALUE_POLL_MS). On virtual time: a fake read costs 0 ms.
 describe('tap and type_text settle at the adapter\'s cadence (ADR 0040)', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
   });
   afterEach(() => vi.useRealTimers());
 

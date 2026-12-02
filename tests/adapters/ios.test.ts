@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
@@ -113,9 +114,9 @@ describe('IosAdapter interactions', () => {
     expect(new ReadHandOff().watch<DeviceAdapter>(adapter).settleCadenceMs).toBe(IDB_SETTLE_CADENCE_MS);
   });
 
-  describe('a tap settles at the source\'s cadence (ADR 0040), Date faked so a read costs 0 ms', () => {
+  describe('a tap settles at the source\'s cadence (ADR 0040), on virtual time so a read costs 0 ms', () => {
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      useVirtualTime();
       resetSleeps();
     });
     afterEach(() => vi.useRealTimers());
@@ -1438,7 +1439,7 @@ describe('a failed typing keeps its text out of the error (D70, A17, ADR 0043)',
 // counts the start back from the host's now — `log show --start` in local time.
 describe('IosAdapter.logs — the last N seconds as a `log show --start`', () => {
   it('starts N seconds before the host\'s now', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     try {
       vi.setSystemTime(new Date(2026, 11, 1, 12, 0, 30));
       const calls: string[] = [];

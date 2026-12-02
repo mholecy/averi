@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import type { DeviceScreen, FocusedWindow, UiNode } from '../../src/adapters/types.js';
 import { parseFocusedWindow } from '../../src/adapters/android-wm.js';
 import { scrollUntilVisible } from '../../src/interact/scroll.js';
@@ -16,7 +17,7 @@ import { Verifier } from '../../src/verify/assert.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts); a test that runs a
-// whole budget out fakes the Date too, so the recorded sleeps alone move its clock (T1).
+// whole budget out runs on virtual time (tests/helpers/virtual-time.ts), so the recorded sleeps alone move its clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 afterEach(() => {
   vi.useRealTimers();
@@ -415,7 +416,7 @@ describe('a miss on an unmarked uiautomator tree asks the window manager', () =>
 
   it('a pixel assert whose finding stands when its element is gone from the last read never asks: the finding is the reply', async () => {
     // On the faked clock 400 ms is the first round's settled pair (300 ms) and dozens of reads without the element after.
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     const { fake, asked } = device(lab('dialog-fullscreen'), word('dialog-fullscreen'));
     fake.nextScreenshot = readFileSync(new URL('dialog-fullscreen.png', TRUTH));
     const dialog = lab('dialog-fullscreen');

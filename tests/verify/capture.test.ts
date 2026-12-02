@@ -1,5 +1,6 @@
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import {
   BASELINE_CONFIRMATION_DELAYS_MS,
@@ -121,12 +122,12 @@ describe('captureFrame — the stability wait', () => {
   });
 
   it('a `deadline` bounds the wait: a re-capture that would end after it (judged by what the last one cost) is not taken, and the frame says it was still moving', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     const fake = device(['a', 'b', 'c', 'd', 'e', 'f'].map(frame));
     // Room for one 300 ms re-capture, not two: the first re-capture is taken
     // (nothing measured yet), costs 300 ms on the clock, and the next would
     // end at 600 — past a deadline at 450.
-    const got = await captureFrame(fake, { deadline: Date.now() + 450 });
+    const got = await captureFrame(fake, { deadline: performance.now() + 450 });
     expect(fake.screenshots).toHaveLength(2);
     expect(sleeps).toEqual([300]);
     expect(got.shot.equals(Shot.ofPng(frame('b')))).toBe(true);
@@ -134,9 +135,9 @@ describe('captureFrame — the stability wait', () => {
   });
 
   it('an expired deadline still gets one honest look — the first capture is never skipped', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     const fake = device(['a', 'a'].map(frame));
-    const got = await captureFrame(fake, { deadline: Date.now() - 1 });
+    const got = await captureFrame(fake, { deadline: performance.now() - 1 });
     expect(fake.screenshots).toHaveLength(1);
     expect(sleeps).toEqual([]);
     // One capture says nothing about stability — decided here, once: no note for a tool that returns it.
@@ -146,7 +147,7 @@ describe('captureFrame — the stability wait', () => {
 
   it('a deadline that still allows the stable pair returns `stability: settled` as usual', async () => {
     const fake = device(['a', 'a'].map(frame));
-    const got = await captureFrame(fake, { deadline: Date.now() + 10_000 });
+    const got = await captureFrame(fake, { deadline: performance.now() + 10_000 });
     expect(got).toMatchObject({ stability: 'settled', captures: 2 });
     expect(sleeps).toEqual([300]);
   });
@@ -197,17 +198,17 @@ describe('captureFrame — stability over the caller\'s region', () => {
   });
 
   it('the deadline counts the region check as part of a re-capture\'s cost: it is measured AFTER the check, not before', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     const fake = ticking(50, 25); // inside the card: every region pair differs
     // The region check's device read stands in for its decode cost: 200 ms of virtual time per pair.
     fake.viewport = async () => {
-      vi.setSystemTime(Date.now() + 200);
+      vi.advanceTimersByTime(200);
       return { width: 1000, height: 2000 };
     };
     // The first re-capture costs 300 (sleep) + 200 (region check) = 500 and
     // ends at 500; the next would end at 1000, past a deadline at 900. Timed
     // before the check (300 ms), it would look like it ends at 800 and be taken.
-    const got = await captureFrame(fake, { tree: SCREEN, region: CARD, deadline: Date.now() + 900 });
+    const got = await captureFrame(fake, { tree: SCREEN, region: CARD, deadline: performance.now() + 900 });
     expect(got).toMatchObject({ stability: 'moving', captures: 2 });
     expect(sleeps).toEqual([STABILITY_DELAY_MS]);
   });

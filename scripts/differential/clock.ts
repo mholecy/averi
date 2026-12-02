@@ -1,8 +1,9 @@
 /**
  * Virtual time for a differential run, so a `scroll_until` that strokes and
  * waits, a pixel assert that polls for 12 s, or a guard's settle runs in
- * milliseconds and the same on both sides: `Date.now` reads a clock that
- * only the code under test's own sleeps move.
+ * milliseconds and the same on both sides: `Date.now` — and `performance.now`,
+ * which the code's elapsed times are measured on (src/util/clock.ts) — read a
+ * clock that only the code under test's own sleeps move.
  *
  * Which timers are the code's: averi has one sleep owner, `util/sleep.ts`
  * (its doc: "One owner so \"waits, not sleeps\" stays a design rule, not a
@@ -49,6 +50,7 @@ export function installVirtualClock(): void {
   installed = true;
   globalThis.setTimeout = fakeSetTimeout as unknown as typeof setTimeout;
   Date.now = () => clock;
+  performance.now = () => clock - START;
 }
 
 /** Back to the same start, before each call, so an elapsed time in a reply is the call's own. */

@@ -14,6 +14,7 @@ import { judgedScreen, usableScreen, type UsableScreen } from '../ui-tree/usable
 import { captureFrame, isMoving, unsettledReason, type Frame, type MeasuredFrame, type TreeFrame } from './capture.js';
 import { apartOfFrame, orderOfFrame, screenshotUntold, untoldAll } from './eyes.js';
 import { failClosed, type Unchecked } from './fail-closed.js';
+import { monotonicNow } from '../util/clock.js';
 import { formatSeconds } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
 import { asRound, notFound, pollVerdicts, type PixelMeasureInput, type PollVerdict, type RoundVerdict, type TimedOut, type Withdraw } from './poll-verdict.js';
@@ -287,7 +288,7 @@ class PixelPollMemory {
   }
 
   outOfTime(deadline: number): boolean {
-    if (Date.now() < deadline) return false;
+    if (monotonicNow() < deadline) return false;
     this.foundSilently = 'cut';
     return true;
   }
@@ -601,7 +602,7 @@ export async function pollPixels(
   };
   // Each round is timed from the start of its read, for the timeout wording: pollTree's observer sets this before every
   // predicate call, so the initial value only satisfies definite assignment.
-  let readStarted = Date.now();
+  let readStarted = monotonicNow();
   // A throw propagates — a read no wait cures (adapters/types.ts#PersistentReadError, D21) included: whether it fails
   // the assert or is thrown is the Verifier's (VerifierOptions.persistentRead), not the round's.
   return pollVerdicts<PixelMiss>(
@@ -610,7 +611,7 @@ export async function pollPixels(
       try {
         return await round(tree, deadline, finding);
       } finally {
-        memory.roundTook(Date.now() - readStarted);
+        memory.roundTook(monotonicNow() - readStarted);
       }
     },
     {

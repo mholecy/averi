@@ -1,4 +1,5 @@
 import type { DeviceAdapter, UiNode } from '../adapters/types.js';
+import { monotonicNow } from '../util/clock.js';
 import type { FirstSample, HandedRead } from './read-tree.js';
 
 /**
@@ -27,7 +28,8 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
  *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
  *   older epoch and is never handed on.
- * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken.
+ * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
+ *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
  * And it is handed on once: `take` empties the slot whatever it returns, so a second poll — the keyboard guard's
  * re-look inside the same tap, the next assert — reads fresh. The one exception is `forVerdict`, the optional tap's
  * presence probe's take, which leaves the slot for the settle of that step's own tap (see there).
@@ -112,7 +114,7 @@ export class ReadHandOff implements FirstSample {
   private eligible(): HandedRead | undefined {
     const kept = this.kept;
     if (kept === undefined || kept.epoch !== this.epoch) return undefined;
-    if (Date.now() - kept.endedAt > HANDOFF_MAX_AGE_MS) return undefined;
+    if (monotonicNow() - kept.endedAt > HANDOFF_MAX_AGE_MS) return undefined;
     return { tree: kept.tree, startedAt: kept.startedAt, endedAt: kept.endedAt };
   }
 
@@ -124,11 +126,11 @@ export class ReadHandOff implements FirstSample {
   private async read(fn: () => Promise<UiNode>): Promise<UiNode> {
     const epoch = this.epoch;
     const producing = this.depth > 0;
-    const startedAt = Date.now();
+    const startedAt = monotonicNow();
     try {
       const tree = await fn();
       // The epoch is the one at the read's START: `take` refuses it if any action began or ended since.
-      this.kept = producing ? { tree, startedAt, endedAt: Date.now(), epoch } : undefined;
+      this.kept = producing ? { tree, startedAt, endedAt: monotonicNow(), epoch } : undefined;
       return tree;
     } catch (e) {
       this.kept = undefined;

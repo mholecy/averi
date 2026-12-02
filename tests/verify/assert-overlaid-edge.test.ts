@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -14,7 +15,7 @@ import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();

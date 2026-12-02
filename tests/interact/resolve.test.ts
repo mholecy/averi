@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 afterEach(() => {
@@ -36,14 +37,14 @@ describe('resolveSettled — the deadline rule (2026-10-05)', () => {
   // round's cost threw after ONE read at 615 ms — every tap and fill in a
   // flow would have lost its second look.
   it('a static element under a slow dump resolves in two reads, the second starting inside the deadline', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     resetLayout();
     const fake = new FakeAdapter({ s: screen(el({ role: 'button', identifier: 'target' })) }, 's');
     const origTree = fake.uiTree.bind(fake);
     let reads = 0;
     fake.uiTree = async () => {
       reads += 1;
-      vi.setSystemTime(Date.now() + 600);
+      vi.advanceTimersByTime(600);
       return origTree();
     };
     const resolved = await resolveSettled(fake, { id: 'target' }, { ambiguous: 'first', timeoutMs: 1500, pollMs: 500 });
@@ -1598,7 +1599,7 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
   };
   const handing = (tree: UiNode) => {
     let given = false;
-    return { take: () => (given ? undefined : ((given = true), { tree, startedAt: Date.now(), endedAt: Date.now() })) };
+    return { take: () => (given ? undefined : ((given = true), { tree, startedAt: performance.now(), endedAt: performance.now() })) };
   };
 
   // Exactly one device read, and the tree returned is the fresh one.
@@ -1651,7 +1652,7 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
 });
 
 // D35 → L5 (ADR 0040): the settle's cadence is the adapter's fact (types.ts#DeviceAdapter.settleCadenceMs) unless the
-// caller pins one. Date faked, so a fake read costs exactly what its uiTree moves the clock by.
+// caller pins one. On virtual time, so a fake read costs exactly what its uiTree moves the clock by.
 describe('settleCadence — the settle cadence is the tree source\'s (ADR 0040)', () => {
   it.each([
     ['no fact, no pollMs: the default', {}, {}, DEFAULT_POLL_MS],
@@ -1671,7 +1672,7 @@ describe('settleCadence — the settle cadence is the tree source\'s (ADR 0040)'
 
 describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    useVirtualTime();
     resetSleeps();
     resetLayout();
   });
@@ -1682,7 +1683,7 @@ describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () =>
     if (fact !== undefined) fake.settleCadenceMs = fact;
     const origTree = fake.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.setSystemTime(Date.now() + readMs);
+      vi.advanceTimersByTime(readMs);
       return origTree();
     };
     return fake;
@@ -1714,7 +1715,7 @@ describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () =>
   it('a handed first sample under the fact: the fresh read starts 300 − the handed read − the time since it ended', async () => {
     const fake = holding(300);
     const handed = await fake.uiTree();
-    const now = Date.now();
+    const now = performance.now();
     let given = false;
     const first = { take: () => (given ? undefined : ((given = true), { tree: handed, startedAt: now - 50, endedAt: now - 20 })) };
     await resolveSettled(fake, { id: 'target' }, { ...FIRST, first });
