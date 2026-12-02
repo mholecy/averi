@@ -369,7 +369,7 @@
     "group": "lab",
     "tests": ["tests/release/pack-files.test.ts"],
     "floor": 96,
-    "baseline": "98.06 % on 2026-11-11 (T24; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-run.ts,scripts/truth/batch/lab-run-ios.ts,scripts/release/pack-files.ts,scripts/release/clean-log.ts --tempDirName reports/mutation/stryker-tmp-t24`, whose exit 1 is the narrowed run's): 155 mutants, 2 survived (a dynamic import's `\\s*` around its quotes made `\\s`: a one-space `import( 'x' )` still matches), 1 no coverage"
+    "baseline": "98.13 % on 2026-12-02 (A99: DECLARATION_OR_MAP refuses `*.d.ts`, `*.d.[cm]ts`, `*.map`; narrowed run, cold): 160 mutants, 2 survived (the dynamic import's `\\s*` around its quotes, as before), 1 no coverage"
   },
   "scripts/release/clean-log.ts": {
     "group": "lab",

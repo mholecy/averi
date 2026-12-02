@@ -405,7 +405,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/release/pack-files.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 98.06 % on 2026-11-11 (T24; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-run.ts,scripts/truth/batch/lab-run-ios.ts,scripts/release/pack-files.ts,scripts/release/clean-log.ts --tempDirName reports/mutation/stryker-tmp-t24`, whose exit 1 is the narrowed run's): 155 mutants, 2 survived (a dynamic import's `\s*` around its quotes made `\s`: a one-space `import( 'x' )` still matches), 1 no coverage
 
 ## scripts/release/clean-log.ts
 
