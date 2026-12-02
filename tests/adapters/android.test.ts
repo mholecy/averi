@@ -196,9 +196,7 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
-    // A109: a get-state a signal ended (from outside, or adb's own crash) did not answer either, and has no exit code:
-    // it was quoted as what adb says, node's own `Command failed: <argv>` line (exec's stderr for a silent child) or, with
-    // a stderr left blank, `exit null`. It names the signal instead, and the dump stays the evidence.
+    // A109: a get-state a signal ended has no answer to quote, so it names the signal.
     it.each([
       ['as exec builds it (node\'s line on stderr)', (full: string) => execErrorLikeExec(full, null, '', { signal: 'SIGKILL' })],
       ['with nothing on stderr', (full: string) => new ExecError({ command: full, exitCode: null, stderr: '', signal: 'SIGKILL' })],

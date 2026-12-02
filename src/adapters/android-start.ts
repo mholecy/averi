@@ -217,5 +217,14 @@ function withStdoutTail(error: ExecError, command: StartCommand): ExecError {
     .slice(-STDOUT_TAIL_LINES);
   if (tail.length === 0) return error;
   const { command: shown, exitCode, stderr, timedOut, stdout, signal } = error;
-  return new ExecError({ command: shown, exitCode, stderr, timedOut, stdout, signal, note: `${command} printed: ${tail.join(' / ')}`, cause: error });
+  return new ExecError({
+    command: shown,
+    exitCode,
+    stderr,
+    timedOut,
+    stdout,
+    signal,
+    note: `${command} printed: ${tail.join(' / ')}`,
+    cause: error,
+  });
 }

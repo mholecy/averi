@@ -78,8 +78,9 @@ function failureMessage(failure: CommandFailure): string {
 
 /**
  * What a failed command's ExecError is built from, every part by name: the failure as failure-text.ts words it
- * (CommandFailure, `timedOut` false when left out), what the command printed to stdout, and the error a re-reading
- * quotes. `note` goes to the message alone and `cause` to Error's own `cause`: neither is a field of ExecError's.
+ * (CommandFailure, `timedOut` false when left out), what the command printed to stdout, and the error this one wraps
+ * when a reader rethrows a failure with a note. `note` goes to the message alone; `cause` becomes Error's own `cause`.
+ * ExecError declares neither as a field.
  */
 export interface ExecFailure extends Omit<CommandFailure, 'timedOut'> {
   timedOut?: boolean;
