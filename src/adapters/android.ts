@@ -476,7 +476,7 @@ export class AndroidAdapter implements DeviceAdapter {
   /**
    * The chooser's sheet (android-chooser.ts#chooserSheet) from ONE `uiautomator dump`, asked only once chooserInFront
    * named the chooser (D55c; ADR 0041's D55c amendment). Its own 5 s bound (CHOOSER_TREE_TIMEOUT_MS), and never
-   * uiTree(): its 15 s bound, its "null root node" retry and its diagnosis (an `adb get-state`) are the costs of a read
+   * uiTree(): its 15 s bound, its settle retry and its diagnosis (an `adb get-state`) are the costs of a read
    * the caller needs, not of an optional enrichment. ≈ 2–2.5 s on the chooser path only — the ui_snapshot the
    * advice sends the agent to is the same dump. Never throws: a failed, timed-out, XML-less or cut dump, or a tree that
    * is not the measured layout, is undefined, and the reply is D55's (or D55b's) byte for byte.
@@ -500,7 +500,8 @@ export class AndroidAdapter implements DeviceAdapter {
    *   it: android-tree-dialect.ts#parseUiautomatorXml takes its nodes from `hierarchy`, whatever windows they hold.
    * - `cut`: it opens the root and never closes it — a dump cut short. Its nodes up to the cut would parse as a smaller
    *   tree, the lost tail read as a screen without those nodes, so none of it is read.
-   * uiTree re-dumps or diagnoses either (`diagnoseDumpFailure`). Throws what the parser throws.
+   * uiTree re-dumps or diagnoses either (`diagnoseDumpFailure`); the chooser's read (chooserSheetInFront) takes either
+   * as no sheet. Throws what the parser throws.
    */
   private dumpedTree(raw: string): UiNode | DumpMiss {
     if (!raw.includes('<hierarchy')) return 'no-xml';

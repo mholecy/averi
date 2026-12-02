@@ -319,7 +319,7 @@ started `.Twin`, row 2's app. Its three dumps on the chooser took 2514, 2020 and
   (`CHOOSER_TREE_TIMEOUT_MS`, twice the measured 2.5 s). The happy path stays two calls; `-n`, monkey's success and
   monkey's refusal never dump (monkey's is an error path whose chooser predates the call, and its strings stay
   pinned as they are).
-- Not `uiTree()`: its 15 s bound, its "null root node" retry and its diagnosis (an extra `adb get-state`, 5 s) are
+- Not `uiTree()`: its 15 s bound, its settle retry and its diagnosis (an extra `adb get-state`, 5 s) are
   the costs of a read the caller needs, not of an optional enrichment. The XML slice and parse are one helper both
   use (`dumpedTree`).
 - The pure judge is `adapters/android-chooser.ts#chooserSheet`, the counterpart of `alertInWda` (D54), by resource id
