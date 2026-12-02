@@ -8,7 +8,7 @@ import { NoLinkHandlerError, noLinkHandler } from '../../src/adapters/ios-link-f
  * byte-identical (the D65 probe's reply, its first line, exec's, cut off: it holds the udid). batch-9's D58 P3 reads the same.
  */
 const TEL_STDERR = readFileSync(new URL('../fixtures/simctl-openurl-tel-exit115-b13-stderr.txt', import.meta.url), 'utf8');
-const failed = (stderr: string, exitCode: number | null = 115, timedOut = false) => new ExecError('xcrun simctl openurl U tel:+421900123456', exitCode, stderr, timedOut);
+const failed = (stderr: string, exitCode: number | null = 115, timedOut = false) => new ExecError({ command: 'xcrun simctl openurl U tel:+421900123456', exitCode, stderr, timedOut });
 
 describe('noLinkHandler (D65)', () => {
   it('reads simctl\'s code 115 as a fact naming the scheme, and words it', () => {

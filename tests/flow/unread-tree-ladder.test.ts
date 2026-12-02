@@ -409,7 +409,7 @@ describe('waits and asserts on the stuck tree fail closed', () => {
 // `optional:` skips it as an absent element, no ladder escalates past it or re-runs a rung on it.
 describe('a read error no wait cures (idb\'s wedged accessibility service) stops the flow at once', () => {
   const noFrontmostExec: ExecFn = async (cmd, args) => {
-    if (cmd === 'idb') throw new ExecError(['idb', ...args].join(' '), 1, "The simulator's accessibility service named no frontmost application");
+    if (cmd === 'idb') throw new ExecError({ command: ['idb', ...args].join(' '), exitCode: 1, stderr: "The simulator's accessibility service named no frontmost application" });
     return { stdout: Buffer.alloc(0), stderr: '' };
   };
   /**

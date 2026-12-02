@@ -107,7 +107,7 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
     onHost('darwin', async () => {
       const { exec, calls } = scripted({
         version: async () => {
-          throw new ExecError('swiftc --version', 1, 'xcrun: error: invalid active developer path');
+          throw new ExecError({ command: 'swiftc --version', exitCode: 1, stderr: 'xcrun: error: invalid active developer path' });
         },
       });
       const ocr = new VisionOcr(exec);
@@ -117,10 +117,14 @@ describe('VisionOcr — which failures are permanent (2026-10-08)', () => {
     }));
 
   it.each([
-    ['timed out', new ExecError('swiftc --version', null, '', true)],
-    ['was refused with EAGAIN', new ExecError('swiftc --version', null, 'spawn swiftc EAGAIN')],
+    ['timed out', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: '', timedOut: true })],
+    ['was refused with EAGAIN', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'spawn swiftc EAGAIN' })],
     // Not its timeout (exec's `timedOut` is that kill alone), and no answer either (A93).
-    ['was killed by a signal from outside', new ExecError('swiftc --version', null, 'Command failed: swiftc --version\n', false, Buffer.alloc(0), { signal: 'SIGKILL' })],
+    ['was killed by a signal from outside', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGKILL' })],
+    // Its own crash's signal reads the same: the name does not tell it from an outside kill, and kept it would be the
+    // process's answer for good; forgotten, a crash that repeats costs one probe per engine (A109, ADR 0043).
+    ['crashed (SIGABRT)', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGABRT' })],
+    ['crashed (SIGSEGV)', new ExecError({ command: 'swiftc --version', exitCode: null, stderr: 'Command failed: swiftc --version\n', signal: 'SIGSEGV' })],
   ])('a probe that %s did not answer: a plain error, forgotten, so the next read probes again and can succeed', (_, failure) =>
     onHost('darwin', async () => {
       let probes = 0;
@@ -219,7 +223,7 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
   it('a compiler that answered "no" is the process\'s answer: the next engine fails the same way without probing', () =>
     onHost('darwin', async () => {
       const { exec, calls } = recorder(async () => {
-        throw new ExecError('swiftc --version', 1, 'xcrun: error: invalid active developer path');
+        throw new ExecError({ command: 'swiftc --version', exitCode: 1, stderr: 'xcrun: error: invalid active developer path' });
       });
       const first = await read(new VisionOcr(exec));
       const second = await read(new VisionOcr(exec));
@@ -231,7 +235,7 @@ describe('VisionOcr — the toolchain probe runs once per process, not once per 
   it('a probe that did not answer is forgotten process-wide: the next engine probes again and gets the answer', () =>
     onHost('darwin', async () => {
       const { exec, calls } = recorder(async (n) => {
-        if (n === 1) throw new ExecError('swiftc --version', null, '', true);
+        if (n === 1) throw new ExecError({ command: 'swiftc --version', exitCode: null, stderr: '', timedOut: true });
       });
       const first = await read(new VisionOcr(exec));
       expect(first).not.toBeInstanceOf(OcrUnavailableError);
@@ -331,7 +335,7 @@ describe('VisionOcr — one compile per binary per process, on staging paths no 
         compiles.push({ staging: args[2], source: args[3] });
         await gate;
         await writeFile(args[2], 'half a binary');
-        if (outcome === 'fail') throw new ExecError('swiftc -O', 1, 'error: no such module Vision');
+        if (outcome === 'fail') throw new ExecError({ command: 'swiftc -O', exitCode: 1, stderr: 'error: no such module Vision' });
       }
       return { stdout: Buffer.from(kind === 'version' ? toolchain : kind === 'run' ? '{"results":[]}' : ''), stderr: '' };
     };

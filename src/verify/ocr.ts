@@ -211,10 +211,13 @@ const COMPILE_TIMEOUT_MS = 180_000;
 const RECOGNIZE_TIMEOUT_MS = 120_000;
 
 /**
- * The probe timed out, was killed by a signal (from outside, or a crash:
- * exec's `timedOut` is its own timeout's kill alone), or the
- * spawn was refused for want of resources (EAGAIN) — a transient host
- * condition, not the compiler's answer. The real exec reports a spawn failure
+ * The probe timed out, was killed by a signal, or the spawn was refused for
+ * want of resources (EAGAIN) — a transient host condition, not the
+ * compiler's answer. exec's `timedOut` is its own timeout's kill alone; a
+ * signal is one from outside or the probe's own crash, which its name does
+ * not tell apart, so either is no answer: a crash that repeats costs one
+ * probe per engine, where a kill kept as the answer would cost OCR for the
+ * process's life (ADR 0043's A109 amendment). The real exec reports a spawn failure
  * as an ExecError with no exit code and the spawn's message (`spawn swiftc
  * EAGAIN`), so the code is read off the message.
  */

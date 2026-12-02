@@ -91,10 +91,10 @@ every call it cannot take, is the CLI as before.**
 ### Error parity
 
 What an agent reads must not change with the helper:
-- A nonzero code throws `new ExecError('idb ' + argv, code, stderr, false, stdout)` — the message exec builds for the
+- A nonzero code throws `new ExecError({ command: 'idb ' + argv, exitCode: code, stderr, stdout })` — the message exec builds for the
   CLI failing alike (`Command failed (exit N): idb ui describe-all --json --udid U` and the stderr); an empty stderr
   is replaced by node's own `Command failed: <command>\n`, as exec's `stderrText || err.message` does.
-- The caller's timeout SIGKILLs the helper and throws `ExecError(…, timedOut = true)`: `Command timed out: idb …`,
+- The caller's timeout SIGKILLs the helper and throws `ExecError({ …, timedOut: true })`: `Command timed out: idb …`,
   not retried. The message is exec's; the error's `stderr` field is `''` where exec's carries what the killed CLI had
   printed (or node's message) — no caller reads it off a timeout today.
 - The exit code is the CLI's process status: `gen_main`'s int or a `SystemExit`'s code, masked `& 0xff`; a non-int code

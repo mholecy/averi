@@ -857,7 +857,7 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
   });
 
   it('puts the remedy on the FIRST line of a failed or timed-out idb capture — the line every capture caller quotes', async () => {
-    const failed = both(new ExecError('idb screenshot - --udid AAAA-1111', 1, 'Failed to connect to companion'));
+    const failed = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: 1, stderr: 'Failed to connect to companion' }));
     const got = await new IosAdapter({ udid: 'AAAA-1111', exec: failed.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
     const remedy =
       ' — check that its idb companion (idb_companion) is running and that `idb list-targets` lists the simulator as Booted; ' +
@@ -865,7 +865,7 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     expect(errorHeadline(got)).toBe('Command failed (exit 1): idb screenshot - --udid AAAA-1111' + remedy);
     expect((got as Error).message).toBe('Command failed (exit 1): idb screenshot - --udid AAAA-1111' + remedy + '\nFailed to connect to companion');
     expect((got as Error).cause).toBeInstanceOf(ExecError);
-    const timedOut = both(new ExecError('idb screenshot - --udid AAAA-1111', null, '', true));
+    const timedOut = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: null, stderr: '', timedOut: true }));
     const late = await new IosAdapter({ udid: 'AAAA-1111', exec: timedOut.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
     expect(errorHeadline(late)).toBe('Command timed out: idb screenshot - --udid AAAA-1111' + remedy);
   });
@@ -1392,7 +1392,7 @@ describe('IosAdapter.isAppRunning — the host process list first, a no confirme
 
 describe('openDeepLink when simctl answers (D65)', () => {
   const failing = (stderr: string, exitCode: number): ExecFn => async (cmd, args) => {
-    if (args.includes('openurl')) throw new ExecError([cmd, ...args].join(' '), exitCode, stderr);
+    if (args.includes('openurl')) throw new ExecError({ command: [cmd, ...args].join(' '), exitCode, stderr });
     return { stdout: Buffer.alloc(0), stderr: '' };
   };
   const TEL_STDERR = readFileSync(new URL('../fixtures/simctl-openurl-tel-exit115-b13-stderr.txt', import.meta.url), 'utf8');

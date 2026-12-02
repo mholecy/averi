@@ -89,7 +89,7 @@ describe('AndroidAdapter interactions', () => {
       };
       return { fn, calls };
     }
-    const offline = new ExecError('adb -s emulator-5554 get-state', 1, 'error: device offline\n');
+    const offline = new ExecError({ command: 'adb -s emulator-5554 get-state', exitCode: 1, stderr: 'error: device offline\n' });
 
     it('offline device: leads with adb get-state, keeps the dump text as evidence', async () => {
       const { fn, calls } = scripted(['Killed'], offline);
@@ -141,7 +141,7 @@ describe('AndroidAdapter interactions', () => {
       const fn: ExecFn = async (cmd, args) => {
         const full = [cmd, ...args].join(' ');
         calls.push(full);
-        if (full.includes('uiautomator dump')) throw new ExecError(full, null, '', true);
+        if (full.includes('uiautomator dump')) throw new ExecError({ command: full, exitCode: null, stderr: '', timedOut: true });
         return { stdout: Buffer.from('device\n'), stderr: '' };
       };
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree()).rejects.toThrow(
@@ -196,10 +196,39 @@ describe('AndroidAdapter interactions', () => {
       );
     });
 
+    // A109: a get-state a signal ended has no answer to quote, so it names the signal.
+    it.each([
+      ['as exec builds it (node\'s line on stderr)', (full: string) => execErrorLikeExec(full, null, '', { signal: 'SIGKILL' })],
+      ['with nothing on stderr', (full: string) => new ExecError({ command: full, exitCode: null, stderr: '', signal: 'SIGKILL' })],
+    ])('get-state KILLED by a signal, %s, names the signal, not something adb said', async (_, killed) => {
+      const fn: ExecFn = async (cmd, args) => {
+        const full = [cmd, ...args].join(' ');
+        if (full.includes('uiautomator dump')) return { stdout: Buffer.from('Killed'), stderr: '' };
+        throw killed(full);
+      };
+      const err = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree().then(() => undefined, (e: Error) => e);
+      expect(err?.message).toBe(
+        'device emulator-5554 did not answer: adb get-state was killed by SIGKILL before it answered (from outside, or ' +
+          "adb's own crash) — adb failed, not the app. Re-check `adb devices` and retry once; if adb keeps dying, " +
+          '`adb kill-server && adb start-server`. Not an averi or uiautomator fault. (uiautomator dump returned no XML: Killed)',
+      );
+    });
+
+    it('get-state that its own timeout killed stays a timeout, though its signal is set too', async () => {
+      const fn: ExecFn = async (cmd, args) => {
+        const full = [cmd, ...args].join(' ');
+        if (full.includes('uiautomator dump')) return { stdout: Buffer.from('Killed'), stderr: '' };
+        throw execErrorLikeExec(full, null, '', { timedOut: true, signal: 'SIGKILL' });
+      };
+      await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree()).rejects.toThrow(
+        /^device emulator-5554 is not answering: adb get-state timed out after 5 s — /,
+      );
+    });
+
     it('adb itself failing on the dump (device not found, exit 255) is diagnosed as unreachable, with the cause kept', async () => {
       const fn: ExecFn = async (cmd, args) => {
         const full = [cmd, ...args].join(' ');
-        throw new ExecError(full, full.includes('get-state') ? 1 : 255, "error: device 'emulator-5554' not found");
+        throw new ExecError({ command: full, exitCode: full.includes('get-state') ? 1 : 255, stderr: "error: device 'emulator-5554' not found" });
       };
       const err = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree().then(() => undefined, (e: Error) => e);
       expect(err?.message).toMatch(/device emulator-5554 is not reachable: adb get-state says "device 'emulator-5554' not found"/);
@@ -1620,7 +1649,7 @@ describe('a host path in the stderr the dump\'s diagnosis quotes leaves it (ADR 
     const exec: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
       if (full.endsWith('get-state')) return { stdout: Buffer.from('device\n'), stderr: '' };
-      throw new ExecError(full, 1, said);
+      throw new ExecError({ command: full, exitCode: 1, stderr: said });
     };
     const reading = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec }).uiTree();
     await expect(reading).rejects.toThrow(/~\/adb\.log/);
@@ -1630,7 +1659,7 @@ describe('a host path in the stderr the dump\'s diagnosis quotes leaves it (ADR 
   it('get-state\'s failure', async () => {
     const exec: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
-      if (full.endsWith('get-state')) throw new ExecError(full, 1, said);
+      if (full.endsWith('get-state')) throw new ExecError({ command: full, exitCode: 1, stderr: said });
       return { stdout: Buffer.from('Killed'), stderr: '' };
     };
     const reading = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec }).uiTree();

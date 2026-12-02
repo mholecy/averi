@@ -620,6 +620,14 @@ export class AndroidAdapter implements DeviceAdapter {
           `\`adb kill-server && adb start-server\`; if only this device is stuck, restart the emulator (or reconnect ` +
           `the USB cable). Not an averi or uiautomator fault. (${dump})`;
       }
+      // A signal that ended it otherwise (from outside, or adb's own crash:
+      // exec.ts#ExecError's `signal`) is no answer either, and leaves no exit
+      // code; a silent one's stderr is node's line too. The signal is what to say.
+      if (e instanceof ExecError && e.signal !== null) {
+        return `device ${this.serial} did not answer: adb get-state was killed by ${e.signal} before it answered ` +
+          `(from outside, or adb's own crash) — adb failed, not the app. Re-check \`adb devices\` and retry once; if adb ` +
+          `keeps dying, \`adb kill-server && adb start-server\`. Not an averi or uiautomator fault. (${dump})`;
+      }
       // `adb get-state` on an offline/missing device exits 1 with
       // "error: device offline" / "error: device '<id>' not found" on stderr.
       state = e instanceof ExecError

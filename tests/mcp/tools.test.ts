@@ -699,7 +699,7 @@ describe('what a failed host command replies (D70, D65; ADR 0043): the tools quo
     const ios = home();
     const stderr = '(domain=LSApplicationWorkspaceErrorDomain, code=115)\n';
     ios.openDeepLink = async (url) => {
-      throw noLinkHandler(new ExecError(`xcrun simctl openurl U ${url}`, 115, stderr), url);
+      throw noLinkHandler(new ExecError({ command: `xcrun simctl openurl U ${url}`, exitCode: 115, stderr }), url);
     };
     const { call } = await connect({ ios });
     const result = await call('open_deep_link', { platform: 'ios', url: 'tel:+421900123456', configPath: missing() });
@@ -712,7 +712,7 @@ describe('what a failed host command replies (D70, D65; ADR 0043): the tools quo
   it("an ordinary failure, argv and stderr, is exec's bytes", async () => {
     const android = home();
     android.tap = async () => {
-      throw new ExecError('adb -s emulator-9998 shell input tap 1 2', 1, "adb: device 'emulator-9998' not found\n");
+      throw new ExecError({ command: 'adb -s emulator-9998 shell input tap 1 2', exitCode: 1, stderr: "adb: device 'emulator-9998' not found\n" });
     };
     const { call } = await connect({ android });
     const result = await call('tap', { platform: 'android', x: 1, y: 2, configPath: missing() });

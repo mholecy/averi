@@ -277,10 +277,7 @@ describe('WdaServer.ensureRunning', () => {
     const exec: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
       if (full.startsWith('xcodebuild build-for-testing')) {
-        throw new ExecError(
-          full, 65, '** BUILD FAILED **', false,
-          Buffer.from("WebDriverAgent.m:12:8: error: cannot find 'FBConfiguration' in scope"),
-        );
+        throw new ExecError({ command: full, exitCode: 65, stderr: '** BUILD FAILED **', stdout: Buffer.from("WebDriverAgent.m:12:8: error: cannot find 'FBConfiguration' in scope") });
       }
       return { stdout: Buffer.alloc(0), stderr: '' };
     };
@@ -844,7 +841,7 @@ describe('WdaServer.shutdown — the process-shutdown form of stop()', () => {
     const exec: ExecFn = async (cmd, args) => {
       execCalls.push([cmd, ...args].join(' '));
       if (cmd === 'lsof') {
-        if (lsofOut === '') throw new ExecError('lsof', 1, 'Command failed: lsof\n');
+        if (lsofOut === '') throw new ExecError({ command: 'lsof', exitCode: 1, stderr: 'Command failed: lsof\n' });
         return { stdout: Buffer.from(lsofOut), stderr: '' };
       }
       return { stdout: Buffer.alloc(0), stderr: '' };
@@ -965,7 +962,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
       if (cmd === 'lsof') {
         events.push('lsof');
         const pids = listeners();
-        if (pids.length === 0) throw new ExecError('lsof', 1, 'Command failed: lsof\n');
+        if (pids.length === 0) throw new ExecError({ command: 'lsof', exitCode: 1, stderr: 'Command failed: lsof\n' });
         return { stdout: Buffer.from(pids.map((p) => `${p}\n`).join('')), stderr: '' };
       }
       return { stdout: Buffer.alloc(0), stderr: '' };
@@ -1282,7 +1279,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     const exec: ExecFn = async (cmd) => {
       if (cmd !== 'lsof') return { stdout: Buffer.alloc(0), stderr: '' };
       events.push('lsof');
-      if (opts.lsofFails) throw new ExecError('lsof', null, 'lsof timed out', true);
+      if (opts.lsofFails) throw new ExecError({ command: 'lsof', exitCode: null, stderr: 'lsof timed out', timedOut: true });
       return { stdout: Buffer.from('66260\n'), stderr: '' };
     };
     const fetcher = fakeFetch((url): Reply => {

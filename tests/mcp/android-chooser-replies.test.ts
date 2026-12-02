@@ -141,17 +141,17 @@ describe('launch_app with no activity: a thrown monkey failure quotes the sent c
     launchApp(adapter, undefined, new EngineSession(), { appId: 'dev.averi.lab' }).then(() => 'launched', (e: Error) => e.message);
 
   it('adb gone', async () => {
-    const adapter = failingWith((command) => new ExecError(command, 1, "adb: device 'e' not found\n"));
+    const adapter = failingWith((command) => new ExecError({ command, exitCode: 1, stderr: "adb: device 'e' not found\n" }));
     expect(await messageOf(adapter)).toBe(`Command failed (exit 1): ${COMMAND}\nadb: device 'e' not found`);
   });
 
   it('a timeout', async () => {
-    const adapter = failingWith((command) => new ExecError(command, null, '', true));
+    const adapter = failingWith((command) => new ExecError({ command, exitCode: null, stderr: '', timedOut: true }));
     expect(await messageOf(adapter)).toBe(`Command timed out: ${COMMAND}`);
   });
 
   it("an exit with no `** ` line: monkey's stdout tail added", async () => {
-    const adapter = failingWith((command) => new ExecError(command, 1, 'Error: something\n', false, Buffer.from('bash arg: 1\n')));
+    const adapter = failingWith((command) => new ExecError({ command, exitCode: 1, stderr: 'Error: something\n', stdout: Buffer.from('bash arg: 1\n') }));
     expect(await messageOf(adapter)).toBe(`Command failed (exit 1): ${COMMAND}\nError: something\nmonkey printed: bash arg: 1`);
   });
 });
