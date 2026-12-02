@@ -21,9 +21,7 @@ describe('parseDuration', () => {
     expect(() => parseDuration(n)).toThrow(`Invalid duration ${n} — use e.g. 500ms, 15s, 2m`);
   });
 
-  // A budget past 2³¹−1 ms (about 24.8 days, setTimeout's own limit) is a typo; a string of digits too long for a
-  // double reads as Infinity, a deadline ui-tree/read-tree.ts#pollTree never reaches, so the call would poll until
-  // cancelled.
+  // The bound and why it is one: util/duration.ts#MAX_DURATION_MS.
   it('takes 2³¹−1 ms, written either way', () => {
     expect(parseDuration(MAX_DURATION_MS)).toBe(2_147_483_647);
     expect(parseDuration('2147483647ms')).toBe(2_147_483_647);

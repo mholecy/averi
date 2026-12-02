@@ -15,7 +15,7 @@ const DURATION = /^(\d+(?:\.\d+)?)(ms|s|m)$/;
  * would poll until cancelled.
  */
 export const MAX_DURATION_MS = 2 ** 31 - 1;
-/** How a refusal past MAX_DURATION_MS says the bound: here and in the MCP scroll_until tool's timeoutMs. */
+/** How a refusal past MAX_DURATION_MS says the bound, its scale beside the number. */
 export const MAX_DURATION_WORDS = `at most ${MAX_DURATION_MS} ms (about 24.8 days)`;
 
 /**
@@ -24,14 +24,16 @@ export const MAX_DURATION_WORDS = `at most ${MAX_DURATION_MS} ms (about 24.8 day
  * past MAX_DURATION_MS, a string's Infinity among them.
  */
 function readDuration(value: string | number): { ms: number } | { issue: string } {
-  const shown = typeof value === 'number' ? `${value}` : `"${value}"`;
-  const m = typeof value === 'number' ? undefined : DURATION.exec(value);
-  const ms =
-    typeof value === 'number' ? (Number.isFinite(value) && value >= 0 ? value : undefined)
-    : m ? Number(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60_000)
-    : undefined;
+  const [shown, ms] = typeof value === 'number' ? [`${value}`, numberMs(value)] : [`"${value}"`, stringMs(value)];
   if (ms === undefined) return { issue: `Invalid duration ${shown} — use e.g. 500ms, 15s, 2m` };
   return ms <= MAX_DURATION_MS ? { ms } : { issue: `Invalid duration ${shown} — ${MAX_DURATION_WORDS}` };
+}
+
+const numberMs = (value: number): number | undefined => (Number.isFinite(value) && value >= 0 ? value : undefined);
+
+function stringMs(value: string): number | undefined {
+  const m = DURATION.exec(value);
+  return m ? Number(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60_000) : undefined;
 }
 
 /**
