@@ -423,8 +423,8 @@ export async function pollTree<T>(
       return { timedOut: false, value: verdict };
     }
     // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
-    // less what has passed since it ended.
-    const sinceEnded = Date.now() - handed.endedAt;
+    // less what has passed since it ended — nothing, when the clock stepped back since (never a longer pause).
+    const sinceEnded = Math.max(0, Date.now() - handed.endedAt);
     await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt) - sinceEnded));
   }
   for (;;) {

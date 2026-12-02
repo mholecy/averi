@@ -292,8 +292,9 @@ export async function scrollUntilVisible(
   let state: Rounds = startRounds(rules, asBuilt);
   let drawn: Stroke | undefined;
   // The window manager's word on the window read (ui-tree/window-mark.ts#CallWindow): asked before a stroke for a
-  // target the read does not hold, once per window — a Dialog's window marked presented stops the call before any
-  // stroke onto it, as the parser's own mark does; the screen alone drops the active-window hint.
+  // target the read does not hold, once per window (twice when the first word marked nothing) — a Dialog's window
+  // marked presented stops the call before any stroke onto it, as the parser's own mark does; the screen alone drops
+  // the active-window hint.
   const window = new CallWindow(adapter);
   let matched = false; // some read of the call matched the target: no miss's word is asked any more
   for (;;) {

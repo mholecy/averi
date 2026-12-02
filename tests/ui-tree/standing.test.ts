@@ -724,6 +724,14 @@ describe('Scene.standing for the stop — under a keyboard line (the WDA band\'s
   it('off the screen with a keyboard up is off the screen, not under the keyboard', () => {
     expect(said(judged(900, PLAIN, 589))).toEqual({ kind: 'offScreen', at: { x: 234, y: 926 }, visible: 0 });
   });
+  it('a line below the box\'s bottom (a band quoted on a device taller than the tree) cuts nothing: the frame is the box, both stops', () => {
+    for (const purpose of [PLAIN, FULLY]) {
+      const s = judged(545, purpose, 1000);
+      expect(s.facts.screen).toEqual(box(402, 874));
+      const t = tree(545);
+      expect(said(s)).toEqual(said(sceneOf(t).standing(t.children[0], IPHONE, purpose)));
+    }
+  });
 });
 
 describe('Scene.standing for the stop — a box that does not start at the origin', () => {
