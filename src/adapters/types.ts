@@ -337,6 +337,17 @@ export interface UiNode {
    */
   ofKeyboard?: true;
   /**
+   * Set where the identifier is the PLATFORM's, not the app's: Android only, on a node uiautomator dumps with a
+   * resource-id in the `android:id/` namespace (adapters/android-tree-dialect.ts#normalizeNode) — the decor's `content`,
+   * the framework ActionBar's `action_bar` and `action_bar_container`, the system-bar backgrounds, a system dialog's
+   * every view. `identifier` keeps the short name a selector asks for (`id:content`). What it is for: no screen of the
+   * app is named by such an id, so screen identity leaves it out of the ids a screen owns
+   * (ui-tree/read-tree.ts#screenIdentity; ADR 0018, the amendment "a framework id names no screen"). Not printed by
+   * `ui_snapshot` (mcp/tools.ts#snapshotJson): the agent selects by the identifier, and the mark would add a line to
+   * every Android read. Absent on iOS, and on an app's own ids (its package's, a Compose test tag).
+   */
+  frameworkId?: true;
+  /**
    * The text the field shows while it is EMPTY — its hint or placeholder —
    * when the tree source reports one apart from the value.
    * docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md

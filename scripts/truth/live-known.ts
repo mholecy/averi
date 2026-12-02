@@ -36,7 +36,6 @@ const IDB_RN_COVER = 'residual:ADR 0015 residual 4 — idb lists no bare React N
 const IDB_NO_SCROLL_VIEW = 'residual:ADR 0010 residual 5 — idb lists no scroll view: the tap, the plain stop and the strokes are judged on the screen alone';
 const BLUR = 'residual:ADR 0018 residual 9 — an in-window overlay idb or a reading-order run does not show is not seen';
 const NOT_YET_IN_TREE = 'residual:ADR 0018 residual 6 — a target not yet in the tree is stroked for';
-const CHANGED_UNDER_BAR = 'residual:ADR 0018 residual 22 — two screens of a window whose reads list a decor id of its own (the ActionBar\'s, or the system-bar backgrounds of a window not edge to edge or under three-button navigation) share it: a stroke that replaces the screen is never told changed';
 const NO_ID_RESIDUAL = 'residual:ADR 0018 residual 20 — idb lists no identifier on a UIKit table cell label: an id-asked target there is never found, only said so';
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
@@ -92,12 +91,11 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // before any stroke), ok in three runs of three (android-vis-r1023b-r19-1…3.json). (LW1's four scroll cases beneath
   // the Views BottomSheetDialog — A's and B's stroke up on the touch_outside scrim dismissing the sheet, C's and D's two strokes
   // on it — struck off by round 7's A7, f924893e: the window marked presented by Material's ids, scroll_until stops
-  // before any stroke, ok in three runs of three: android-vis-sheet-dialog-run1…3.json.)
-  // A136 (live-changed.ts; android-changed-a136-1…3.json): under the framework ActionBar the drag swapped the page and
-  // averi claimed the goal "fully visible after 1 swipe" — the two pages share `content` below the bar, the bar's own
-  // ids and the system-bar backgrounds, none a screen frame, so no change is told. The same in three runs of three.
-  // The ActionBar is one such window; any whose reads list a decor id of its own is another (ADR 0018, residual 22).
-  ...each('android uiautomator', ['changed:views-actionbar-swap'], CHANGED_UNDER_BAR, 'changed-claim', 'visible'),
+  // before any stroke, ok in three runs of three: android-vis-sheet-dialog-run1…3.json.) (A136's
+  // changed:views-actionbar-swap — under the framework ActionBar the drag swapped the page and averi claimed the goal
+  // "fully visible after 1 swipe", the two pages sharing the decor's `android:id/` ids, android-changed-a136-1…3.json —
+  // struck off by A136's second slice: no `android:id/` id is a screen's own (ADR 0018's amendment "a framework id
+  // names no screen"), the change said, ok in three runs of three: android-changed-a136-4…6.json.)
   // iOS, idb: no scroll view listed (LE2, docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md),
   // partly fixed by round 14's 11daf08 — ADR 0010's residual 5 the rest. P.fully and S.fully no longer claim a stop:
   // the eyes see the clip line, the stop fails after two strokes over the screen — P's touching down below `lower`,

@@ -524,19 +524,23 @@ export function showsProgress(tree: UiNode): boolean {
  * - `anotherScreen` (whether a stroke replaced the screen, `screenChangedUnder` below): each read lists ids of its own
  *   and NONE of the one is the other's — not the content moved, which keeps the ids of what still shows (and on idb's
  *   SwiftUI lists, of what lies off the screen too), but the screen replaced: a sheet or a modal dismissed, the app
- *   gone to another screen. Its own: an id on a screen frame (`isScreenFrame`) is left out — uiautomator's decor
- *   `android:id/content`, which the parser strips to `container:content`, is on every Android read (an edge-to-edge
- *   window under gesture navigation lists nothing else of the decor; one under three-button navigation lists its
- *   navigation bar's background, one not edge to edge its system-bar backgrounds, one under an ActionBar the bar's ids
- *   with a `content` that no longer fills the screen — ids of its own, none a frame, ADR 0018, residual 22); a dismiss
- *   region's or a dim's id is left out too, at the cost `isScreenFrame` states.
- *   A read with no id of its own says nothing either way.
+ *   gone to another screen. Its own: an id on a screen frame (`isScreenFrame`) is left out, and so is the platform's
+ *   (`UiNode.frameworkId`, an `android:id/` resource-id) — uiautomator's decor `android:id/content`, which the parser
+ *   strips to `container:content`, is on every Android read, and the decor's other ids where the window draws its bars
+ *   (the framework ActionBar's, the system-bar backgrounds under three-button navigation or off edge to edge) with it;
+ *   none names a screen of the app (ADR 0018, the amendment "a framework id names no screen"). A dismiss region's or a
+ *   dim's id is left out too, at the cost `isScreenFrame` states. An id the app's own package carries on every screen
+ *   (AppCompat's `action_bar`, a toolbar, a bottom navigation) is still its own, and keeps two screens one (residual 22).
+ *   A read with no id of its own — a system dialog, whose every id is the platform's — says nothing either way.
  * One walk, beside `screenOf`'s.
  */
 export interface ScreenIdentity {
   /** Every `role:identifier` pair the read lists. */
   readonly ids: ReadonlySet<string>;
-  /** The pairs of `ids` on a node that is no screen frame (`isScreenFrame`) — what `anotherScreen` compares. */
+  /**
+   * The pairs of `ids` on a node that is no screen frame (`isScreenFrame`) and whose id is not the platform's
+   * (`UiNode.frameworkId`) — what `anotherScreen` compares.
+   */
   readonly ownIds: ReadonlySet<string>;
   /** The bare identifiers, each once, in tree order — as a sentence quotes them (`id:"…"`). */
   readonly identifiers: readonly string[];
@@ -552,7 +556,7 @@ export function screenIdentity(tree: UiNode): ScreenIdentity {
     if (n.identifier === null) continue;
     const id = `${n.role}:${n.identifier}`;
     ids.add(id);
-    if (!isScreenFrame(n, screenArea)) ownIds.add(id);
+    if (n.frameworkId !== true && !isScreenFrame(n, screenArea)) ownIds.add(id);
     identifiers.add(n.identifier);
   }
   return { ids, ownIds, identifiers: [...identifiers] };
@@ -565,7 +569,10 @@ export function screenIdentity(tree: UiNode): ScreenIdentity {
  * dim. A touch-down on one drags nothing a stroke could have scrolled (`touchedPersists`). Its id names no screen
  * (`anotherScreen`): the app's window and decor are listed on every screen, so they would keep any two reads one; a
  * dismiss region or a dim leaves with its layer, so leaving its id out costs only the case where the layer stays and
- * every other id it lists is replaced — a recycled sheet's rows read `changed` (`ScreenChange`, RECYCLED ROWS).
+ * every other id it lists is replaced — a recycled sheet's rows read `changed` (`ScreenChange`, RECYCLED ROWS). The
+ * decor's `content` short of SCREEN_SIZED_FRACTION (under an ActionBar, in a full-screen dialog) is no frame, but its
+ * `android:id/` id is left out of a screen's own ids all the same (`screenIdentity`, `UiNode.frameworkId`); a
+ * touch-down on it is not excused here.
  */
 const isScreenFrame = (n: UiNode, screenArea: number): boolean => STRUCTURAL_ROLES.has(n.role) && !scrolls(n) && fillsScreen(n.rect, screenArea);
 
@@ -619,11 +626,11 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * of the app has it, so it persists across any change; sheet-background's (201,175) lies on idb's
  * `Application 'AveriLab'` alone. Residuals, stated:
  * - a screen whose reads list no id at all (idb's UIKit table rows, NI1), or none but a screen frame's (an Android
- *   screen whose views carry no resource-id: the lab's carousels, held-no), is never told changed; nor, on Android, is
- *   a screen replaced in a window whose reads both list a decor id of its own — the ActionBar's, or the system-bar
- *   backgrounds of a window not edge to edge or under three-button navigation. Measured live under the ActionBar,
- *   where edge to edge under gesture navigation and in a centred dialog the change is told; the rest read from their
- *   dumps (ADR 0018, residual 22);
+ *   screen whose views carry no resource-id: the lab's carousels, held-no), or none but the platform's (a system
+ *   dialog: the app chooser, a platform AlertDialog), is never told changed; nor, on Android, is a screen replaced by
+ *   one that keeps an id of the app's own package — AppCompat's `action_bar`, a toolbar, a bottom navigation, a
+ *   fragment container a fragment swap keeps (ADR 0018, residual 22). Told, measured live: edge to edge, in a centred
+ *   dialog and under the framework ActionBar; under three-button navigation and off edge to edge, read from dumps;
  * - RECYCLED ROWS give a loud stop: under idb, which lists no scroll view, a fling that replaces every identified row
  *   it lists — touching down on a row or a gap — reads `changed` (the stop where the scroll could have gone on: the
  *   failure the decision prefers to a claimed stop); a list that also lists a node the read after keeps under the

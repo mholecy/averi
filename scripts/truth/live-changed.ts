@@ -8,7 +8,10 @@ import { labSelector, type LabState } from './schema.js';
  * bring into view, on a screen-change cell (fixtures/apps/cells/views.json, Views.kt#swapScreen) — the first drag that
  * moves its list replaces page one with page two, where the goal shows. averi's own stroke changed the screen, so the
  * answer is the changed stop (read-tree.ts#screenChangedUnder, replies.ts#screenChangedSaid), never a stop claimed on
- * the new screen. The app's `screen` `two` event is the premise: without it the case proved nothing. In the visibility
+ * the new screen. Each cell holds one way a screen is told another on Android: edge to edge, the decor's `content` a
+ * screen frame; in a dialog, its window dumped alone; under the framework ActionBar, the decor's ids all `android:id/`
+ * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). The app's `screen` `two` event is
+ * the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
  */

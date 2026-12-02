@@ -73,7 +73,10 @@ read, no longer keeps every two reads one screen (see "Amendment: a screen frame
 residual 22). Amended again 2026-12-02 (backlog A136): residual 22 is measured live — the lab's screen-change cells
 and their dump pairs (docs/truth/live-records/android-changed-a136-1…3.json) show a replaced screen said changed edge
 to edge and in a centred dialog, and not under the ActionBar — and restated for any window whose reads list a decor
-id of its own (no behaviour changes).
+id of its own (no behaviour changes). Amended again 2026-12-02 (backlog A136, its second slice): every `android:id/`
+id is left out of a read's own ids, so a screen replaced under the framework ActionBar, or in a window that lists its
+system-bar backgrounds, is told changed (see "Amendment: a framework id names no screen" below; residual 22
+rewritten).
 
 ## Context
 
@@ -1510,6 +1513,38 @@ residual of ui-tree/read-tree.ts#ScreenChange). The medium sheet against the for
 the sheet's own id and still quotes the region as gone. Golden over tests/fixtures/truth: `## Changed: 0` — it reads
 one tree per case, so the stop shows only live.
 
+## Amendment: a framework id names no screen (2026-12-02, A136)
+
+A screen frame's id was not the decor's only id. The lab's screen-change cells (backlog A136; Views.kt#swapScreen,
+scripts/truth/live-changed.ts) measured it live: under the framework ActionBar, a drag that replaced the page was
+claimed "fully visible after 1 swipe" in three runs of three (docs/truth/live-records/android-changed-a136-1…3.json),
+because both pages list the decor's `content` (below the bar, 87% of the screen, no frame), the bar's `action_bar` and
+`action_bar_container`, and the system-bar backgrounds — none a screen frame, so each an id of its own, shared. The
+dumps show the same ids elsewhere: `navigationBarBackground` under three-button navigation (bands-three-button.xml)
+and in a window that is not edge to edge (bottom-sheet-dialog.xml), and `content` short of the screen in a full-screen
+dialog (dialog-views-fullscreen.xml, 88.5%).
+
+**Decision.** Every id in the platform's `android:id/` namespace is left out of a read's own ids — the namespace, not
+a list of names: the platform's views are no screen of the app, and a list would miss the next one. The dialect marks
+the node (adapters/android-tree-dialect.ts#normalizeNode, `UiNode.frameworkId`; `identifier` stays the short name a
+selector asks for) and `screenIdentity` leaves a marked node's id out of `ownIds`, as it leaves a screen frame's
+(ui-tree/read-tree.ts#screenIdentity). Nothing else reads the mark: `ids`, `identifiers`, `sameScreen`,
+`isScreenFrame` and `touchedPersists` are as they were, and iOS has no such namespace. `ui_snapshot` does not print it
+(mcp/tools.ts#snapshotJson). No fallback keeps framework ids where a read lists no app id: such a read says nothing,
+as a read with no id never did.
+
+**What it changes.** Under the framework ActionBar the two pages are another screen, and the drag that replaced the
+page is said changed (the `changed:views-actionbar-swap` case, struck from scripts/truth/live-known.ts). The
+bands-three-button read owns its five lab rows alone, so it and bottom-sheet-dialog are another screen; the full-screen
+dialog is still another screen than the form by its own ids (tests/ui-tree/read-tree.test.ts).
+
+**The cost, stated.** A read whose every id is the platform's — the system's app chooser
+(tests/fixtures/uiautomator-lab-resolver*.xml), a platform AlertDialog — has no id of its own now, so a stroke that
+replaces it, or that leaves the app for it, is not told changed: the "says nothing" of residual 22, pinned. And the
+namespace is the platform's only: AppCompat's chrome carries the app's package (its `action_bar`, and
+`action_bar_root` where it falls short of a frame), and ids an app keeps across its own screens (a toolbar, a bottom navigation, a fragment container) are
+the app's — two screens sharing one are still one screen (residual 22).
+
 ## Residuals accepted
 
 (Numbered as before; 8 replaced by the sheet's bare dim after the full-screen leaf condition removed the Android background case.)
@@ -1775,39 +1810,40 @@ one tree per case, so the stop shows only live.
    layers. `scroll_until` for the same targets is residual 6 (strokes for a target not yet in the tree). Golden: the tap
    rows of alert-dim, dim-cover and sheet-background (A–D; tests/differential/golden/presented.known.ts) and of
    form-picker (name, country, submit; tests/differential/golden/forms.known.ts) are filed as this residual.
-22. **On Android, a screen replaced in a window whose reads list a decor id of its own is never told changed; a screen
-   with no id of its own says nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen";
-   measured live by A136 under the ActionBar). The decor lists ids of its own — ids on no screen frame, so
-   `anotherScreen` counts them — wherever the window draws its bars: the ActionBar's `action_bar` and
-   `action_bar_container` with the `content` below them, and the system-bar backgrounds of a window that is not edge to
-   edge or that runs under three-button navigation. Two screens of such a window share those ids, so the read after a
-   stroke that replaced the screen is the same screen and the stroke is never said changed. Only an edge-to-edge window
-   under gesture navigation lists nothing of the decor but its whole-screen `content`, a frame.
-   - *Measured live* (A136): the lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of
-     identified rows replaces the page with one that shows the goal; scripts/truth/live-changed.ts) were run three times
-     on the emulator (docs/truth/live-records/android-changed-a136-1…3.json), and their
-     dumps are captured with the page after the swap (the `-two` twins; tests/ui-tree/read-tree.test.ts). Edge to edge
-     (views-swap, its dump listing no system-bar background, so gesture navigation) the stroke is stopped and said changed: the decor's
-     `content` is the whole screen, a frame, and nothing else is shared. In a centred framework Dialog
-     (views-dialog-swap, 320x560 dp) it is too: uiautomator dumps the dialog's window alone, so its `content` fills the
-     dump's screen and is a frame. Under the framework ActionBar (views-actionbar-swap) the stroke is not told: the two
-     pages share `content` (below the bar, 87% of the screen, no frame), the bar's `action_bar` and
-     `action_bar_container`, and the decor's `statusBarBackground` and `navigationBarBackground`, none a screen frame,
-     and `scroll_until` claims the goal "fully visible after 1 swipe" on the page its own stroke put there (KNOWN in
-     scripts/truth/live-known.ts).
-   - *Inferred from dumps, not run live*: edge to edge under three-button navigation (bands-three-button.xml) the
-     decor lists `navigationBarBackground` ([0,2088][1080,2220]) as an id of its own; a window that is not edge to edge
-     (bottom-sheet-dialog.xml, its `content` ending at y 2154) lists it below `content` the same way; a full-screen
-     dialog whose `content` stops short of 90% of the screen (SCREEN_SIZED_FRACTION; dialog-views-fullscreen.xml's,
-     88.5%) lists `content` itself. Each is one dump, not a pair; that a replaced screen there keeps the id, and so is
-     not told, is read from the ActionBar pair, not measured.
-   - A read whose ids all lie on screen frames — the decor's `content` alone (10 of the Android fixtures: the lab's
-     carousels, held-no, alert-dim), or an app's id on its own screen-filling root (views-banner's and
-     views-drawn-over's `run`, left out with the frame) — is never told another screen, as a read with no id at all
-     never was (the amendment "idb's presented layer", its Residuals). A presented window that shares an id of its own
-     with the screen beneath keeps it one screen, as on iOS.
-   - The live golden: only the claim fails a run, as an unknown MISMATCH (`changed-claim`); a LOUD `no-swap` (the
-     cell's swap never logged) or `not-reached` fails none (scripts/truth/live-known.ts's convention).
+22. **On Android, a screen that shares an app id of its own with the next is never told changed; a screen with no id
+   of its own says nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"; A136, the
+   amendment "a framework id names no screen"). `anotherScreen` compares the ids a read owns: no screen frame's, and
+   none in the platform's `android:id/` namespace. What that leaves:
+   - *Told, measured live* (A136): the lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of
+     identified rows replaces the page with one that shows the goal; scripts/truth/live-changed.ts; their dumps with
+     the page after the swap, the `-two` twins, in tests/ui-tree/read-tree.test.ts). Edge to edge under gesture
+     navigation (views-swap) and in a centred framework Dialog (views-dialog-swap, whose window uiautomator dumps
+     alone, so its `content` fills the dump's screen and is a frame) the stroke was said changed from the first runs
+     (docs/truth/live-records/android-changed-a136-1…3.json). Under the framework ActionBar (views-actionbar-swap) the
+     two pages share only `android:id/` ids — `content` below the bar, `action_bar`, `action_bar_container` and the
+     system-bar backgrounds — and since A136's second slice the stroke is said changed there too
+     (android-changed-a136-4…6.json); before it, `scroll_until` claimed the goal "fully visible after 1 swipe" on the
+     page its own stroke put there (a136-1…3).
+   - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
+     `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
+     the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
+     app's ids; a full-screen dialog whose `content` stops short of 90% of the screen (dialog-views-fullscreen.xml's,
+     88.5%) owns its own lab ids, not `content`. Each is one dump, not a pair: that a replaced screen there is told is
+     read from the ActionBar pair. Switching the lab emulator's navigation mode for a live pair changes the Gate B
+     device, so it is the owner's to do.
+   - *Says nothing*: a read whose ids all lie on screen frames — the decor's `content` alone (10 of the Android
+     fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root (views-banner's
+     and views-drawn-over's `run`, left out with the frame) — and a read whose every id is the platform's: the system's
+     app chooser (tests/fixtures/uiautomator-lab-resolver*.xml, owning no id, pinned), a platform AlertDialog. Such a
+     read is never told another screen, as a read with no id at all never was (the amendment "idb's presented layer",
+     its Residuals).
+   - *Still one screen*: ids an app's own package carries across its screens. AppCompat's chrome is the app's (its
+     `action_bar`, and `action_bar_root` where it falls short of a frame), and so is a toolbar, a bottom navigation or a
+     fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
+     the one with the other is not told. A presented window that shares an id of its own with the screen beneath keeps
+     it one screen, as on iOS.
+   - The live golden: only a claim fails a run, as an unknown MISMATCH (`changed-claim`); a LOUD `no-swap` (the cell's
+     swap never logged) or `not-reached` fails none (scripts/truth/live-known.ts's convention).
 
 ## Bug notes
 

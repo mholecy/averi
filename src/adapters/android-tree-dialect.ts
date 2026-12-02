@@ -272,6 +272,9 @@ interface Around {
 const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
   raw.class === 'android.view.View' && !children.some((child) => child.class === 'android.view.ViewGroup');
 
+/** The resource-id namespace of the platform's own views (types.ts#UiNode.frameworkId). */
+const FRAMEWORK_ID_PREFIX = 'android:id/';
+
 function normalizeNode(raw: RawNode, around: Around): UiNode {
   const className = raw.class?.split('.').pop() ?? '';
   // The text as the app holds it, outer spaces kept (a text input's value), and as it names the node, trimmed (D72).
@@ -316,6 +319,8 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     ...(!isTextInput && AXIS_BY_CLASS[className] !== undefined && { scrollAxis: AXIS_BY_CLASS[className] }),
     // Not enabled, as the dump says it (types.ts#UiNode.disabled): a missing attribute stays unknown.
     ...(raw.enabled === 'false' && { disabled: true as const }),
+    // The platform's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's own namespace.
+    ...(raw['resource-id']?.startsWith(FRAMEWORK_ID_PREFIX) === true && { frameworkId: true as const }),
   };
   // An EMPTY classic EditText dumps its HINT as `text` — AccessibilityNodeInfo
   // .getText() returns the hint while isShowingHintText() — and the API 33
