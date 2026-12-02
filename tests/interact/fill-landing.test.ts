@@ -1017,9 +1017,12 @@ describe('postFocusReadOf — the read after the focus tap, and what it is for',
     ['an empty secure input: the count', { value: 'x', clear: false, field: secure, soleId: true, retypesTail: false }, { reads: true, count: 'after-focus' }],
     ['a field showing bullets: the count', { value: 'x', clear: false, field: bullets, soleId: true, retypesTail: false }, { reads: true, count: 'after-focus' }],
     ['an empty non-input: the count', { value: 'x', clear: false, field: labelEmpty, soleId: true, retypesTail: false }, { reads: true, count: 'after-focus' }],
-    // Plain content: an append is judged by where the value lies in the reading, never by a count.
-    ['an input holding plain text: nothing', { value: 'x', clear: false, field: plainFull, soleId: false, retypesTail: true }, { reads: false, count: 'before-tap' }],
-    ['a non-input showing plain text: nothing', { value: 'x', clear: false, field: label, soleId: true, retypesTail: false }, { reads: false, count: 'before-tap' }],
+    // Plain content: an append is judged by where the value lies in the reading, never by a count — counted before the
+    // tap; the read finds a field moved on focus before the typing changes the text the selector matches (A125).
+    ['an input holding plain text, by a sole id: nothing', { value: 'x', clear: false, field: plainFull, soleId: true, retypesTail: true }, { reads: false, count: 'before-tap' }],
+    ['an input holding plain text, not by a sole id: the field after focus, counted before the tap', { value: 'x', clear: false, field: plainFull, soleId: false, retypesTail: true }, { reads: true, count: 'before-tap' }],
+    ['a non-input showing plain text, by a sole id: nothing', { value: 'x', clear: false, field: label, soleId: true, retypesTail: false }, { reads: false, count: 'before-tap' }],
+    ['a non-input showing plain text, not by a sole id: the field after focus, counted before the tap', { value: 'x', clear: false, field: label, soleId: false, retypesTail: false }, { reads: true, count: 'before-tap' }],
   ];
   for (const [shape, facts, read] of rows) it(shape, () => expect(postFocusReadOf(facts)).toStrictEqual(read));
 });
