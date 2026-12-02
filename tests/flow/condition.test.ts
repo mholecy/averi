@@ -148,10 +148,13 @@ describe("any:/all: are Kleene's three-valued or/and", () => {
 });
 
 describe('the name and the references', () => {
-  it('describeCondition names every shape as the trace always did', () => {
+  it('describeCondition names every shape, an absent element as absent', () => {
     expect(describeCondition({ all: [{ element: { id: 'a' } }, { any: [{ state: 's' }, { element: { text: 'OK' }, absent: true }] }] })).toBe(
-      'all(element id:"a", any(state s, element text:"OK"))',
+      'all(element id:"a", any(state s, element text:"OK" absent))',
     );
+    // A wait on an element's absence read as a wait on its presence: the trace said the opposite of the step.
+    expect(describeCondition({ element: { id: 'spinner' }, absent: true })).toBe('element id:"spinner" absent');
+    expect(describeCondition({ element: { id: 'spinner' }, absent: false })).toBe('element id:"spinner"');
   });
 
   it('conditionStateRefs finds a state at any depth', () => {

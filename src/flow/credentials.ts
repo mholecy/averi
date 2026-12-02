@@ -47,12 +47,16 @@ export interface Credentials {
    * `$name` → credentials[name] → `${VAR}` expansion from the env; a bare
    * `${VAR}` expands too; plain strings pass through. Throws SetupError —
    * which aborts the reach ladder rather than escalating it — for an
-   * undeclared credential, an unset or EMPTY variable, or a credential
-   * declared as "" — a secret is never empty — naming what to declare or
-   * set.
+   * undeclared credential, an unset or EMPTY variable, a credential
+   * declared as "" — a secret is never empty — or a `${` that is no
+   * variable reference, naming what to declare, set or correct.
    */
   resolve(raw: string): ResolvedValue;
 }
+
+/** A `${VAR}` reference at the start of a text, and every one in it: a name of letters, digits and _, no leading digit. */
+const VARIABLE = /^\$\{[A-Za-z_][A-Za-z0-9_]*\}/;
+const VARIABLES = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 interface SelectedEnvironment {
   name: string;
@@ -182,12 +186,30 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
     );
   };
 
-  const expand = (template: string, credential?: string): string =>
-    template.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, variable: string) => {
-      const value = env[variable];
+  /**
+   * Every `${VAR}` in `template` replaced by its value. A `${` the name pattern does not match (`${APP-PASS}`, `${1ST}`,
+   * an unclosed `${OPEN`) is refused, naming what was written: left as it stands it would be typed literally, and
+   * logged `***` as a secret. Named up to its `}`; an unclosed one only as `${` and the name-like characters after it,
+   * so the rest of a literal that merely holds `${` never reaches an error. A name is read only as the environment's
+   * OWN: `${toString}` must not reach the object prototype and type a function's source.
+   */
+  const expand = (template: string, credential?: string): string => {
+    for (let at = template.indexOf('${'); at !== -1; at = template.indexOf('${', at + 2)) {
+      if (VARIABLE.test(template.slice(at))) continue;
+      const close = template.indexOf('}', at);
+      const written =
+        close === -1 ? `\${${/^[A-Za-z0-9_]*/.exec(template.slice(at + 2))?.[0] ?? ''}` : template.slice(at, close + 1);
+      throw new SetupError(
+        `"${written}" is not a variable reference${neededFor(credential)} — a \${VAR} name is letters, digits and _, ` +
+          'not starting with a digit; correct it in averi.yaml, and retry',
+      );
+    }
+    return template.replace(VARIABLES, (_, variable: string) => {
+      const value = Object.hasOwn(env, variable) ? env[variable] : undefined;
       if (value === undefined || value === '') throw emptyVariable(variable, value === undefined, credential);
       return value;
     });
+  };
 
   return Object.freeze({
     environment,
@@ -195,7 +217,8 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
     resolve(raw: string): ResolvedValue {
       if (raw.startsWith('$') && !raw.startsWith('${')) {
         const key = raw.slice(1);
-        const template = templates[key];
+        // Only a name averi.yaml declares: "$constructor" must not reach the object prototype.
+        const template = Object.hasOwn(templates, key) ? templates[key] : undefined;
         if (template === undefined) {
           const where =
             environment === undefined ?

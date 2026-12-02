@@ -667,7 +667,7 @@ flows:
     expect(trace[0]).toEqual({
       action: '⚠ detect',
       detail:
-        'element id:"some_modal" treated as not detected — every UI tree read was bare, the last one ' +
+        'element id:"some_modal" absent treated as not detected — every UI tree read was bare, the last one ' +
         `${treeShape(ANDROID_DECOR)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)`,
     });
     expect(state.reads).toBeGreaterThan(1);
@@ -729,7 +729,7 @@ flows:
   it('branch: an absent arm is not taken on the decor; the poll goes on and takes it once the screen renders', async () => {
     const { fake, state } = timeline((ms) => (ms < 30 ? ANDROID_DECOR : ANDROID_LOGIN));
     const trace = await FlowEngine.run(ABSENT_CFG, fake, { ...FAST, waitTimeoutMs: 1000 }, { flow: 'branch_on_absence' });
-    expect(trace).toContainEqual({ action: 'branch', detail: 'matched element id:"some_modal"' });
+    expect(trace).toContainEqual({ action: 'branch', detail: 'matched element id:"some_modal" absent' });
     expect(state.reads).toBeGreaterThan(2); // the decor rounds, then the login (and the arm's wait)
   });
 
@@ -751,7 +751,7 @@ flows:
     const { fake } = timeline(() => WDA_SPLASH, 'ios');
     const error = await failure(FlowEngine.run(ABSENT_CFG, fake, FAST, { flow: 'branch_on_absence' }));
     expect(error.message.split('\n').slice(0, 2)).toEqual([
-      'Timed out after 60ms waiting for any branch condition (element id:"some_modal")',
+      'Timed out after 60ms waiting for any branch condition (element id:"some_modal" absent)',
       '  (the last UI tree read was bare, 7 nodes (roles: container ×6, image ×1) holding nothing of the app\'s (only wrappers, unlabeled decoration, or iOS\'s status bar and launch icon), ' +
         'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs)',
     ]);

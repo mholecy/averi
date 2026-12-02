@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
+import { SetupError } from '../../src/flow/config.js';
 import { resolveCredentials } from '../../src/flow/credentials.js';
 
 /**
@@ -171,6 +172,65 @@ environments:
     expect(resolveCredentials(literal, {}, 'prod').resolve('$password')).toEqual({ value: 'hunter2', secret: true });
     // and an empty credential does not fail the resolution of another one
     expect(resolveCredentials(literal, {}).resolve('$username')).toEqual({ value: 'bank.user', secret: true });
+  });
+
+  // A name is looked up among what averi.yaml declares and what the environment holds, never through the object
+  // prototype: "$constructor" reached Object's constructor and threw a TypeError (an escalating, not a setup, failure)
+  // and `${toString}` typed the function's source as the secret.
+  it('a name an object inherits is not declared: $constructor and ${toString} are refused as unknown and unset', () => {
+    const creds = resolveCredentials(cfg, ENV);
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      const unknown = (): unknown => creds.resolve(`$${name}`);
+      expect(unknown).toThrow(SetupError);
+      expect(unknown).toThrow(`Unknown credential "$${name}" — declare it under credentials:`);
+    }
+    for (const name of ['toString', 'constructor', 'valueOf']) {
+      const unset = (): unknown => creds.resolve(`\${${name}}`);
+      expect(unset).toThrow(SetupError);
+      expect(unset).toThrow(`Environment variable ${name} is not set`);
+    }
+    // inside a credential's template too
+    const inherited = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+credentials:
+  password: \${toString}
+`);
+    expect(() => resolveCredentials(inherited, {}).resolve('$password')).toThrow(
+      'Environment variable toString is not set (needed for credential "password")',
+    );
+    // a name the environment does hold as its own is read as any other
+    expect(resolveCredentials(cfg, { constructor: 'c0n' }).resolve('${constructor}')).toEqual({ value: 'c0n', secret: true });
+  });
+
+  // A `${` whose name the variable pattern does not match was typed literally (and logged `***`): the run handed the
+  // field the text `${APP-PASS}`. It is refused at the step, naming what was written.
+  it('a ${ the variable pattern does not match is refused, naming it — never typed literally', () => {
+    const creds = resolveCredentials(cfg, { ...ENV, APP_PASS: 'pw' });
+    for (const [raw, named] of [
+      ['${APP-PASS}', '${APP-PASS}'],
+      ['pre ${1ST} post', '${1ST}'],
+      ['${OPEN', '${OPEN'],
+      // unclosed: only `${` and the name-like characters after it, never the rest of a literal that holds it
+      ['pa${ss!w0rd', '${ss'],
+      ['${APP_PASS}-${}', '${}'],
+    ] as const) {
+      const refused = (): unknown => creds.resolve(raw);
+      expect(refused, raw).toThrow(SetupError);
+      expect(refused, raw).toThrow(`"${named}" is not a variable reference`);
+    }
+    const malformed = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+credentials:
+  password: "\${APP-PASS}"
+`);
+    expect(() => resolveCredentials(malformed, {}).resolve('$password')).toThrow(
+      '"${APP-PASS}" is not a variable reference (needed for credential "password")',
+    );
+    // a well-formed reference beside literal text still expands, and `$100` stays a credential name, refused loud
+    expect(creds.resolve('x-${APP_PASS}-y')).toEqual({ value: 'x-pw-y', secret: true });
+    expect(() => creds.resolve('$100')).toThrow('Unknown credential "$100"');
   });
 
   it('expansion is lazy: a declared credential whose variable is unset fails only the step that uses it', () => {

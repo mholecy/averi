@@ -1667,6 +1667,37 @@ describe('secrets', () => {
     expect(failed?.message).not.toContain('2secret');
   });
 
+  // Secrets were replaced one after another, so one secret's stars broke another's match and the rest of it showed:
+  // ["1234", "123456"] left "***56", ["abcd", "cdef"] over "abcdef" left "***ef", and a short secret inside a long one
+  // left the long one's ends. Every place any secret matches is starred at once, whatever order they were registered in.
+  it.each([
+    ['one secret the prefix of another', { A: '1234', B: '123456' }, 'code 123456 refused', 'code *** refused'],
+    ['two secrets that overlap', { A: 'abcd', B: 'cdef' }, 'got abcdef back', 'got *** back'],
+    // Matches that only touch are two secrets side by side, starred apart.
+    ['two secrets that only touch', { A: 'ab', B: 'cd' }, 'got abcd back', 'got ****** back'],
+    ['a short secret inside a long one', { A: '23', B: '12345' }, 'saw 12345 twice', 'saw *** twice'],
+    ['a secret overlapping itself', { A: 'aa', B: 'zz' }, 'aaa|zz zz', '***|*** ***'],
+  ])('a message that holds secrets is redacted whole (%s)', async (_, env, typedError, redacted) => {
+    const cfg = parseConfig(`
+app: { android: { package: md.bank.app } }
+credentials:
+  a: \${A}
+  b: \${B}
+flows:
+  f:
+    steps:
+      - type: { value: $a }
+      - type: { value: $b }
+`);
+    const fake = new FakeAdapter(buildScreens(), 'dashboard');
+    let typings = 0;
+    fake.typeText = async () => {
+      if (++typings === 2) throw new Error(typedError);
+    };
+    const failed = await FlowEngine.run(cfg, fake, { ...FAST, env }, { flow: 'f' }).then(() => undefined, (e: unknown) => e as Error);
+    expect(failed?.message.split('\n')[0]).toContain(redacted);
+  });
+
   it('missing env var error names the variable and the credential', async () => {
     const fake = new FakeAdapter(buildScreens(), 'pin_login');
     await expect(FlowEngine.run(CONFIG, fake, { ...FAST, env: envWithout('TEST_PIN') }, { state: 'logged_in' }))
