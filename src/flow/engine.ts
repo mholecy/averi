@@ -92,7 +92,7 @@ export class FlowError extends Error {
  * read failed, the probe never saw the device — or `bare` — every tree it
  * read was bare (ui-tree/bare-tree.ts: only wrappers and unlabeled
  * decoration, a launch's decor or splash), so a miss in it says nothing
- * about the state. `reading` is the last bare tree's
+ * about the state. `reading` is the last bare tree's reading
  * (ui-tree/bare-tree.ts#bareReadingOf: its shape, whether it is a presented
  * layer listed alone — a rendered screen no wait changes — and what it holds
  * worded so), for the line that says so. Exported because the refusal below

@@ -12,8 +12,9 @@ import { countOf } from '../util/count.js';
  * (docs/bugs/2026-10-06-second-look-reads-android-decor-as-not-in-state.md);
  * a selector's miss, or an absence, on a bare tree is `unknown`, never `yes`
  * (ui-tree/verdict.ts). The question lives here, with the rest of what is
- * asked OF a tree, and so does the tree's shape (`treeShape`, `nodeCount` at
- * the end of this file) — a fact about the tree every asker quotes.
+ * asked OF a tree, and so do the tree's shape and its reading (`treeShape`,
+ * `nodeCount`, `bareReadingOf` at the end of this file) — facts about the
+ * tree every asker quotes.
  *
  * Measured (docs/bugs/2026-10-06-ui-snapshot-empty-right-after-launch.md,
  * and its addendum the same day): `role:button` → `[]` two seconds after
@@ -107,7 +108,7 @@ import { countOf } from '../util/count.js';
  * presented layer, which it decides before the bare read, and the bare
  * sentences say it too (mcp/tool-text.ts#snapshotNote,
  * verdict.ts#bareTimeoutNote, flow/engine.ts#describeUnreadCause, each
- * quoting the tree's `bareReadingOf`): a bare tree whose root is marked
+ * drawing on the tree's `bareReadingOf`): a bare tree whose root is marked
  * presented and that shows no spinner (`listsPresentedAlone`) is worded
  * `PRESENTED_ALONE_CONTENTS`, with "close the layer", not loading or stuck;
  * one holding a spinner is a layer still loading, and keeps the loading words.
@@ -302,11 +303,12 @@ export const treeShape = (tree: UiNode): string => {
 };
 
 /**
- * A bare tree as every sentence that reports one quotes it: its `shape` (`treeShape`), whether it is a presented layer
+ * A bare tree as the sentences that report one draw on it: its `shape` (`treeShape`), whether it is a presented layer
  * listed alone with no spinner (`presentedAlone`, `listsPresentedAlone`) — a rendered screen no wait changes — and what
- * it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`). The advice around it stays
- * with each sentence's owner (verdict.ts#bareTimeoutNote, mcp/tool-text.ts#snapshotNote,
- * flow/engine.ts#describeUnreadCause), which branches on `presentedAlone`.
+ * it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`). verdict.ts#bareTimeoutNote
+ * and flow/engine.ts#describeUnreadCause quote all three; mcp/tool-text.ts#snapshotNote takes `presentedAlone` and
+ * `contents`, and counts the nodes itself (`nodeCount`). The advice around it stays with each sentence's owner, which
+ * branches on `presentedAlone`.
  */
 export type BareReading = { readonly shape: string; readonly presentedAlone: boolean; readonly contents: string };
 
