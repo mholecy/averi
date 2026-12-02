@@ -56,8 +56,27 @@ export function configDir(configPath: string): string {
 }
 
 export async function loadConfig(path: string): Promise<AveriConfig> {
-  return loaded(path, parseConfig(await readFile(path, 'utf8'), path));
+  return loaded(path, parseConfig(await readProjectFile(path), path));
 }
+
+/**
+ * The text of a project file — averi.yaml, `.env.averi`. A missing one is the error it came as (Node's ENOENT,
+ * which names the file), for the caller to tolerate or not (`isMissing`). Any other failure to read it is refused
+ * naming the file and the system's code, `Cannot read <path>: EISDIR`: Node's own error for a folder at the path is
+ * `EISDIR: illegal operation on a directory, read` — the open succeeds and the read fails — and names no file. The
+ * code, not the message: an EACCES message names the path again.
+ */
+async function readProjectFile(path: string): Promise<string> {
+  try {
+    return await readFile(path, 'utf8');
+  } catch (err) {
+    if (isMissing(err)) throw err;
+    throw new Error(`Cannot read ${path}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`, { cause: err });
+  }
+}
+
+/** Whether a read failed because there is no file at the path — the one failure a lenient read tolerates. */
+const isMissing = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === 'ENOENT';
 
 /**
  * Every successful load of a config file comes through here — the strict
@@ -145,14 +164,14 @@ export function appBuildPath(cfg: AveriConfig | undefined, platform: Platform): 
  * `undefined`, but a present-and-invalid file still throws — silently
  * ignoring a broken config would mask the very setting (app.ios.treeSource,
  * app.android.activity, the app the health line asks about) the caller came
- * for. Any other read error (a directory, no permission) throws as it came.
+ * for. Any other read error (a directory, no permission) is refused naming the file (`readProjectFile`).
  */
 export async function loadConfigIfPresent(path: string): Promise<AveriConfig | undefined> {
   let raw: string;
   try {
-    raw = await readFile(path, 'utf8');
+    raw = await readProjectFile(path);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    if (isMissing(err)) return undefined;
     throw err;
   }
   return loaded(path, parseConfig(raw, path));
@@ -202,16 +221,15 @@ export async function envBeside(
 
 /**
  * The text of `.env.averi`; "" when there is none. Any other failure to read it (a directory, no permission) is
- * refused naming the file: read as empty, every variable it sets would be refused as "not set — set it in
- * .env.averi", the very file the user set it in.
+ * refused naming the file (`readProjectFile`): read as empty, every variable it sets would be refused as "not set —
+ * set it in .env.averi", the very file the user set it in.
  */
 async function readEnvFile(envPath: string): Promise<string> {
   try {
-    return await readFile(envPath, 'utf8');
+    return await readProjectFile(envPath);
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return '';
-    // The code, not the message: an EACCES message names the path again.
-    throw new Error(`Cannot read ${envPath}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`, { cause: err });
+    if (isMissing(err)) return '';
+    throw err;
   }
 }
 

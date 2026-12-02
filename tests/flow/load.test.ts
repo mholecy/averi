@@ -208,6 +208,31 @@ describe('loadConfigIfPresent', () => {
   });
 });
 
+// Node's error for a folder at the path is `EISDIR: illegal operation on a directory, read` — the open succeeds and
+// the read fails, so it names no file, and the reply did not say which averi.yaml was a folder.
+describe('an averi.yaml that cannot be read is refused naming the file and why', () => {
+  let dir: string;
+  afterEach(async () => {
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['loadConfig', loadConfig],
+    ['loadConfigIfPresent', loadConfigIfPresent],
+  ] as const)('%s: a folder where averi.yaml should be', async (_, load) => {
+    dir = await mkdtemp(join(tmpdir(), 'averi-cfg-'));
+    const path = join(dir, 'averi.yaml');
+    await mkdir(path);
+    await expect(load(path)).rejects.toThrow(`Cannot read ${path}: EISDIR`);
+  });
+
+  it('a missing file stays the error it came as under the strict loader, naming the file', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'averi-cfg-'));
+    const path = join(dir, 'averi.yaml');
+    await expect(loadConfig(path)).rejects.toMatchObject({ code: 'ENOENT', message: expect.stringContaining(path) });
+  });
+});
+
 /**
  * The regression these cover: with the server running one directory above the
  * app repo, `apk: android/app/build/...` resolved against THAT directory and

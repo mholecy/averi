@@ -1503,13 +1503,13 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
 
   // Only a MISSING file means "no averi.yaml". A path the
   // file cannot be read from for another reason (here a directory) fails the
-  // call as it came.
-  it('android: a configPath that is a directory → an error (EISDIR), before a device is bound', async () => {
+  // call, naming the file.
+  it('android: a configPath that is a directory → an error (EISDIR) naming it, before a device is bound', async () => {
     const configPath = join(dir, 'averi.yaml');
     await mkdir(configPath);
     const result = await run(configPath);
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('EISDIR');
+    expect(result.text).toContain(`Cannot read ${configPath}: EISDIR`);
     expect(result.bound).toEqual([]);
   });
 
