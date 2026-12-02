@@ -63,7 +63,7 @@
  * fill-text.ts, and fill.ts → fill-text.ts for its errors' words.
  */
 
-import { hasPoint, type FillResult, type LostWhy, type NearbyInput, type PointedReformat, type Reformat } from './fill-facts.js';
+import { hasPoint, type ClearFacts, type FillResult, type LostWhy, type NearbyInput, type PointedReformat, type Reformat } from './fill-facts.js';
 
 /**
  * Why a fill is NOT verified — one code per reason, in render order:
@@ -75,16 +75,17 @@ import { hasPoint, type FillResult, type LostWhy, type NearbyInput, type Pointed
  *   the field's absence, never as the node's lack of a value — the node may
  *   well hold the text (ReadBack `lost`).
  * - `clear-unmeasured`: the clear sent no delete because the node is not
- *   the input, so its length is not the field's (`cleared: 'unmeasured'`).
+ *   the input, so its length is not the field's (`clear: 'unmeasured'`).
  * - `clear-no-length`: the clear sent no delete because the node gave no
- *   length at all (`cleared: 0` and no `clearDeletes` on a `no-value`
- *   read-back).
+ *   length at all (ClearFacts `cleared` and `deletes` both 0 on a
+ *   `no-value` read-back).
  * - `placeholder`: the field shows exactly its named placeholder — empty,
  *   or holding that very text: the read-back after typing (ReadBack
  *   `placeholder`), or a clear alone that ended on it without seeing the
- *   field empty (`clearPlaceholder` `shown` or `prefix`; never `other`).
+ *   field empty (ClearFacts `end` `empty` with `placeholder` `shown` or
+ *   `prefix`; never `other`).
  * - `clear-unchanged`: the clear's last deletes left the field showing the
- *   same `shows` characters (`clearUnchanged`) — its hint or placeholder
+ *   same `shows` characters (ClearFacts `end` `unchanged`) — its hint or placeholder
  *   on an empty field, or a field ignoring deletes; nothing saw it empty.
  */
 export type Reason =
@@ -160,13 +161,13 @@ export interface FillVerdict {
  *
  * What the clear SENT (`sent`), and in which unit — the one statement of
  * the rule; the clear's facts, the words and the flow point here:
- * - characters only when a read saw the clear end empty: `cleared`, what
- *   the field held when the clear began, is 0 otherwise
+ * - characters only when a read saw the clear end empty: ClearFacts
+ *   `cleared`, what the field held when the clear began, is 0 otherwise
  *   (fill-clear.ts#clearStep) — a lost field, deletes that stopped changing
  *   it, deletes into a placeholder the reading started with. Said of a fill
  *   that typed or was verified.
  * - deletes only on an unverified fill: every delete that went out, all
- *   rounds (`clearDeletes`, else `cleared`), when there are no characters
+ *   rounds (ClearFacts `deletes`), when there are no characters
  *   or nothing was typed — always for a clear alone (`did ===
  *   'cleared'`: nothing typed after it and nothing seen empty, so "cleared
  *   … first" would claim both a result and a sequel that never came).
@@ -179,18 +180,20 @@ export interface FillVerdict {
  * in it (found by the 2026-12-01 audit).
  */
 export function judgeFill(r: FillResult): FillVerdict {
-  const { readBack, role, cleared, typed } = r;
-  const characters = typeof cleared === 'number' ? cleared : 0;
-  const deletes = r.clearDeletes ?? characters;
+  const { readBack, role, typed } = r;
+  // The clear's facts, absent without a clear and on an `unmeasured` one: no character seen deleted, no delete sent.
+  const clear = r.clear === 'unmeasured' ? undefined : r.clear;
+  const characters = clear?.cleared ?? 0;
+  const deletes = clear?.deletes ?? 0;
   const reasons: Reason[] = [];
   if (readBack.kind === 'no-value') reasons.push({ code: 'no-value', role });
   if (readBack.kind === 'not-taken') reasons.push({ code: 'not-taken', role });
   if (readBack.kind === 'lost') reasons.push({ code: 'lost', why: readBack.why });
-  if (readBack.kind === 'placeholder' || (readBack.kind === 'nothing-typed' && clearSawNoEmpty(r.clearPlaceholder))) reasons.push({ code: 'placeholder' });
+  if (readBack.kind === 'placeholder' || (readBack.kind === 'nothing-typed' && clearSawNoEmpty(clear?.end))) reasons.push({ code: 'placeholder' });
   if (readBack.kind !== 'landed') {
-    if (cleared === 'unmeasured') reasons.push({ code: 'clear-unmeasured', role });
-    else if (r.clearUnchanged !== undefined) reasons.push({ code: 'clear-unchanged', shows: r.clearUnchanged.shows });
-    else if (cleared === 0 && deletes === 0 && readBack.kind === 'no-value') reasons.push({ code: 'clear-no-length' });
+    if (r.clear === 'unmeasured') reasons.push({ code: 'clear-unmeasured', role });
+    else if (clear?.end.kind === 'unchanged') reasons.push({ code: 'clear-unchanged', shows: clear.end.shows });
+    else if (clear?.cleared === 0 && clear.deletes === 0 && readBack.kind === 'no-value') reasons.push({ code: 'clear-no-length' });
   }
   const verified = reasons.length === 0;
   const sent: Sent | undefined =
@@ -227,4 +230,4 @@ export function judgeFill(r: FillResult): FillVerdict {
  * empty, and the clear is verified. Only a clear alone asks (read-back
  * `nothing-typed`): with a value, the exact read-back decides.
  */
-const clearSawNoEmpty = (end: FillResult['clearPlaceholder']): boolean => end === 'shown' || end === 'prefix';
+const clearSawNoEmpty = (end: ClearFacts['end'] | undefined): boolean => end?.kind === 'empty' && (end.placeholder === 'shown' || end.placeholder === 'prefix');

@@ -1,5 +1,5 @@
 import { isMaskedValue } from '../ui-tree/masked-value.js';
-import { heldText, type ClearPlaceholder, type FillFailure, type LostWhy } from './fill-facts.js';
+import { heldText, type ClearFacts, type FillFailure, type LostWhy } from './fill-facts.js';
 
 /**
  * `fill`'s CLEAR as one pure function: `clearStep(state, seen) → { state,
@@ -38,7 +38,8 @@ import { heldText, type ClearPlaceholder, type FillFailure, type LostWhy } from 
  * record a call.
  *
  * What it does NOT decide: whether the fill is verified. `done` carries
- * facts (ClearFacts); with a value the exact read-back decides, and alone
+ * facts (fill-facts.ts#ClearFacts, which fillField hands on whole as
+ * FillResult.clear); with a value the exact read-back decides, and alone
  * interact/fill-verdict.ts#judgeFill does — a clear that stopped on an
  * unchanged reading, or ended on a placeholder its last deletes may not
  * have reached, is not verified there.
@@ -51,38 +52,6 @@ export type ClearStep =
   | { do: 'reread' }
   | { do: 'fail'; failure: Extract<FillFailure, { code: 'clear-twice' }> }
   | { do: 'done'; facts: ClearFacts };
-
-/**
- * What the clear MEASURED, for FillResult — facts, never a verdict:
- * - `cleared`: the characters the clear was SEEN to delete — what the field
- *   held when the clear began, when a reading after the deletes saw it end
- *   empty (`end` `empty`, but not `prefix`); 0 when it held nothing or
- *   nothing saw it end empty (`lost`, `unchanged`: what is left is
- *   unknown). Why: fill-verdict.ts#judgeFill. FillResult.cleared.
- * - `deletes`: every delete sent, all rounds. FillResult.clearDeletes.
- * - `end`, how it stopped:
- *   - `empty`: the last reading holds nothing. `placeholder` is set when
- *     that reading was EXACTLY the named placeholder — `shown`: before any
- *     delete went out; `prefix`: the last deletes went into a reading that
- *     STARTED with the placeholder's text, so what they left may be held
- *     text (deletes go from the end: `Companyabc` with 3 of 10 landing
- *     leaves `Company`); `other`: they went into one that did not,
- *     so it can only be the field showing empty.
- *   - `unchanged`: a round's deletes left the reading exactly as it was,
- *     read twice a poll cadence apart — an empty field showing its hint, or
- *     one that ignores deletes. `shows` its held length.
- *     FillResult.clearUnchanged.
- *   - `lost`: a read after deletes did not find the field: nothing saw it
- *     empty.
- */
-export interface ClearFacts {
-  cleared: number;
-  deletes: number;
-  end:
-    | { kind: 'empty'; placeholder?: ClearPlaceholder }
-    | { kind: 'unchanged'; shows: number }
-    | { kind: 'lost'; why: LostWhy };
-}
 
 /** The clear between two calls. Built only by `startClear` and `clearStep`. */
 export interface ClearState {
