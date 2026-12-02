@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClearFacts, FillResult } from '../../src/interact/fill-facts.js';
-import { judgeFill, type FillVerdict } from '../../src/interact/fill-verdict.js';
+import { judgeFill, type FillVerdict, type Reason } from '../../src/interact/fill-verdict.js';
 
 /**
  * The judgement is asserted as CODES — `did`, `sent`, `reasons`, `caveats`
@@ -57,24 +57,29 @@ describe('judgeFill — what the facts mean', () => {
   });
 
   it('a read-back with nothing to compare is typed, never filled — and the clear reason follows the read-back reason', () => {
-    expect(judgeFill(fact({ typed: 6, readBack: { kind: 'no-value' }, clear: seen(0) }))).toEqual({
+    expect(judgeFill(fact({ typed: 22, role: 'text', readBack: { kind: 'no-value' }, clear: 'unmeasured' }))).toEqual({
       did: 'typed',
-      typed: 6,
-      reasons: [{ code: 'no-value', role: 'textfield' }, { code: 'clear-no-length' }],
+      typed: 22,
+      reasons: [
+        { code: 'no-value', role: 'text' },
+        { code: 'clear-unmeasured', role: 'text' },
+      ],
       caveats: [],
     });
-    expect(judgeFill(fact({ typed: 22, role: 'text', readBack: { kind: 'no-value' }, clear: 'unmeasured' })).reasons).toEqual([
-      { code: 'no-value', role: 'text' },
-      { code: 'clear-unmeasured', role: 'text' },
-    ]);
     expect(judgeFill(fact({ typed: 1, role: 'text', readBack: { kind: 'not-taken' } }))).toMatchObject({
       did: 'typed',
       reasons: [{ code: 'not-taken', role: 'text' }],
     });
   });
 
-  it('clear-no-length only on a no-value read-back: a lost field that held nothing is not blamed for giving no length', () => {
+  // A126: a `no-value` read-back is a non-input's (fill-facts.ts#shownText gives an input `value ?? ''`), and a clear of
+  // a non-input sends no delete and is `unmeasured` (fill.test.ts's floating-label cases): no measured clear meets
+  // `no-value`, so no reason blames a node for giving no length to delete.
+  it('a clear that deleted nothing adds no reason of its own: a lost field that held nothing is not blamed — and no reason says the node gave no length', () => {
     expect(judgeFill(fact({ typed: 3, readBack: { kind: 'lost', why: 'unmatched' }, clear: seen(0) })).reasons).toEqual([{ code: 'lost', why: 'unmatched' }]);
+    // @ts-expect-error — no such reason: a measured clear never meets a `no-value` read-back.
+    const noLength: Reason = { code: 'clear-no-length' };
+    expect(noLength.code).toBe('clear-no-length');
   });
 
   it('a lost read-back carries its why; with something typed, a clear seen to end empty is still counted in characters', () => {
@@ -158,8 +163,6 @@ describe('judgeFill — what the facts mean', () => {
     expect(judgeFill(fact({ typed: 5, readBack: landed, clear: unseen(9, stuck) }))).toEqual({ did: 'filled', typed: 5, reasons: [], caveats: [] });
     // A clear alone over several rounds counts every delete sent, not the first round's.
     expect(judgeFill(fact({ typed: 0, readBack: nothingTyped, clear: unseen(14, stuck) })).sent).toEqual({ what: 'deletes', n: 14 });
-    // An unchanged clear on a no-value read-back is not "gave no length": it gave one, and deleted it.
-    expect(judgeFill(fact({ typed: 5, readBack: { kind: 'no-value' }, clear: unseen(9, stuck) })).reasons.map((r) => r.code)).toEqual(['no-value', 'clear-unchanged']);
     // After the read-back's own reason, as the other clear reasons.
     expect(judgeFill(fact({ typed: 5, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(9, stuck) })).reasons).toEqual([
       { code: 'lost', why: 'unmatched' },
@@ -186,8 +189,6 @@ describe('judgeFill — what the facts mean', () => {
       reasons: [],
       caveats: [],
     });
-    // Deletes went out: a no-value read-back is not "the clear sent no delete".
-    expect(judgeFill(fact({ typed: 4, readBack: { kind: 'no-value' }, clear: unseen(7, lostEnd) })).reasons).toEqual([{ code: 'no-value', role: 'textfield' }]);
     // Seen empty: the characters it held, not the deletes of every round.
     expect(judgeFill(fact({ typed: 4, readBack: landed, clear: seen(4, 6) })).sent).toEqual({ what: 'characters', n: 4 });
     expect(judgeFill(fact({ typed: 0, readBack: nothingTyped, clear: seen(4, 6) })).sent).toEqual({ what: 'characters', n: 4 });

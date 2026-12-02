@@ -33,10 +33,10 @@
  *   in deletes: `judgeFill`'s rule, stated there.
  * - `reasons` order is render order: the read-back's reason (`no-value`,
  *   `not-taken`, `lost`, `placeholder`) first, then the clear's
- *   (`clear-unmeasured`, `clear-unchanged`, `clear-no-length` — at most
- *   one), never when the read-back `landed` — with clear, `landed` is "the
- *   field shows the value, exactly or reformatted by the field (D18)", which
- *   is what the clear was for. A clear ALONE (nothing typed, read-back
+ *   (`clear-unmeasured` or `clear-unchanged` — at most one), never when the
+ *   read-back `landed` — with clear, `landed` is "the field shows the value,
+ *   exactly or reformatted by the field (D18)", which is what the clear was
+ *   for. A clear ALONE (nothing typed, read-back
  *   `nothing-typed`) that stopped on unchanged deletes is therefore
  *   unverified: `cleared` in deletes, its reason the only one.
  * - `caveats` order: the not-an-input finding, then the masked-append
@@ -75,10 +75,8 @@ import { hasPoint, measuredClear, type ClearFacts, type FillResult, type LostWhy
  *   the field's absence, never as the node's lack of a value — the node may
  *   well hold the text (ReadBack `lost`).
  * - `clear-unmeasured`: the clear sent no delete because the node is not
- *   the input, so its length is not the field's (`clear: 'unmeasured'`).
- * - `clear-no-length`: the clear sent no delete because the node gave no
- *   length at all (ClearFacts `cleared` and `deletes` both 0 on a
- *   `no-value` read-back).
+ *   the input, so its length is not the field's (`clear: 'unmeasured'`) —
+ *   the only clear a `no-value` read-back, a non-input's, ever meets.
  * - `placeholder`: the field shows exactly its named placeholder — empty,
  *   or holding that very text: the read-back after typing (ReadBack
  *   `placeholder`), or a clear alone that ended on it without seeing the
@@ -94,7 +92,6 @@ export type Reason =
   | { code: 'lost'; why: LostWhy }
   | { code: 'clear-unmeasured'; role: string }
   | { code: 'placeholder' }
-  | { code: 'clear-no-length' }
   | { code: 'clear-unchanged'; shows: number };
 
 /** What the clear SENT — never what was asked — and in which unit it is said (see the module header's invariants). */
@@ -193,7 +190,6 @@ export function judgeFill(r: FillResult): FillVerdict {
   if (readBack.kind !== 'landed') {
     if (r.clear === 'unmeasured') reasons.push({ code: 'clear-unmeasured', role });
     else if (clear?.end.kind === 'unchanged') reasons.push({ code: 'clear-unchanged', shows: clear.end.shows });
-    else if (clear?.cleared === 0 && clear.deletes === 0 && readBack.kind === 'no-value') reasons.push({ code: 'clear-no-length' });
   }
   const verified = reasons.length === 0;
   const sent: Sent | undefined =

@@ -127,14 +127,14 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
   // docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md:
   // the reply printed the REQUESTED clear and passed an unreadable read-back.
   it('typed, not verified: "Typed … into" in the reply, a ⚠ fill line in the flow, the same reasons on both', () => {
-    expect(both('id:pw', fact({ typed: 6, readBack: { kind: 'no-value' }, clear: seen(0) }), '***')).toEqual({
+    expect(both('id:pw', fact({ typed: 6, role: 'text', readBack: { kind: 'no-value' }, clear: 'unmeasured' }), '***')).toEqual({
       reply:
-        'Typed 6 characters into id:pw — NOT verified: the matched node exposes no value (role textfield); ' +
-        'clear sent no delete — the node gave no length to delete',
+        'Typed 6 characters into id:pw — NOT verified: the matched node exposes no value (role text); ' +
+        "clear sent no delete — a role text node's length is not the field's",
       flow: [
         [
           '⚠ fill',
-          'id:pw = *** — NOT verified: the matched node exposes no value (role textfield); clear sent no delete — the node gave no length to delete',
+          "id:pw = *** — NOT verified: the matched node exposes no value (role text); clear sent no delete — a role text node's length is not the field's",
         ],
       ],
     });
@@ -276,9 +276,6 @@ describe('wordingOf — every sentence', () => {
     expect(unverified({ code: 'lost', why: 'screen-changed' })).toBe('NOT verified: the field could not be found again (the screen changed while typing)');
     expect(unverified({ code: 'no-value', role: 'text' }, { code: 'clear-unmeasured', role: 'text' })).toBe(
       "NOT verified: the matched node exposes no value (role text); clear sent no delete — a role text node's length is not the field's",
-    );
-    expect(unverified({ code: 'no-value', role: 'textfield' }, { code: 'clear-no-length' })).toBe(
-      'NOT verified: the matched node exposes no value (role textfield); clear sent no delete — the node gave no length to delete',
     );
     expect(unverified({ code: 'lost', why: 'unmatched' }, { code: 'clear-unchanged', shows: 1 })).toBe(
       'NOT verified: the field could not be found again (the selector no longer matches it); ' +

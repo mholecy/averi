@@ -225,7 +225,6 @@ const REASON_SENTENCE: SentenceTable<Reason> = {
   'not-taken': (r) => `the matched node's value does not show the typed text (role ${r.role}) — it is not the field`,
   lost: (r) => `the field could not be found again${LOST_WHY_TEXT[r.why]}`,
   'clear-unmeasured': (r) => `clear sent no delete — a role ${r.role} node's length is not the field's`,
-  'clear-no-length': () => 'clear sent no delete — the node gave no length to delete',
   // The placeholder's own text is never said: it may be the typed value.
   placeholder: () => "the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
   // Both causes named: the tree cannot tell an empty field showing its hint
