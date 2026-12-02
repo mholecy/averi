@@ -105,7 +105,7 @@
     "group": "scene",
     "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts"],
     "floor": 93,
-    "baseline": "96.34 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55): 1119 mutants, 35 survived, 16 timeouts counted killed, 6 without coverage — the load reads it high (ADR 0038's A25 amendment)"
+    "baseline": "95.20 % on 2026-12-02 (round w1b at close, tests/verify/assert.test.ts grown by A86; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold, low load, 90 s): 1105 mutants, 1050 killed, 2 timeouts counted killed, 47 survived, 6 without coverage — the 96.34 % before it was read under load 5 → 55, which reads high (ADR 0038's A25 amendment). The floor stays"
   },
   "src/ui-tree/reading-order.ts": {
     "group": "scene",
@@ -135,7 +135,7 @@
     "group": "core",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.43 % on 2026-12-01 (A94: the host's own temporary folder scrubbed to `<tmp>` before home; the same A98 core run): 256 mutants, 251 killed, 4 survived, 1 runtime error. The floor stays"
+    "baseline": "98.34 % on 2026-12-02 (round w1b at close, A94's code-review follow-up merged; `npm run mutate -- --group core --force`, cold, 355 s): 242 mutants, 237 killed, 4 survived, 1 runtime error. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "core",
