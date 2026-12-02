@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
+import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
@@ -136,6 +137,17 @@ describe('IosAdapter interactions', () => {
       await tapElement(adapter, 'id:login_button', { eyes: NO_EYES, ambiguous: 'refuse' });
       expect(sleeps).toEqual([500]);
     });
+  });
+
+  it('a stroke with no duration takes interact/swipe.ts#MIN_DRAG_MS, in seconds to idb; a duration passed reaches idb', async () => {
+    const { fn, calls } = fakeExec({});
+    const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
+    await adapter.swipe({ x: 201, y: 700 }, { x: 201, y: 300 });
+    await adapter.swipe({ x: 201, y: 700 }, { x: 201, y: 300 }, 600);
+    expect(calls.map((c) => c.full).filter((c) => c.includes(' swipe '))).toEqual([
+      `idb ui swipe 201 700 201 300 --duration ${MIN_DRAG_MS / 1000} --udid AAAA-1111`,
+      'idb ui swipe 201 700 201 300 --duration 0.6 --udid AAAA-1111',
+    ]);
   });
 
   it('has no drag speed (decided 2026-10-09, adapters/ios.ts#swipe): dragSpeed is undefined', () => {

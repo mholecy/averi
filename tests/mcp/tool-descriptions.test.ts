@@ -41,6 +41,7 @@ vi.mock('../../src/interact/scroll.js', async (orig) => ({
 vi.mock('../../src/interact/swipe.js', async (orig) => ({
   ...(await orig<typeof import('../../src/interact/swipe.js')>()),
   SWIPE_REACH_FRACTION: 0.275,
+  MIN_DRAG_MS: 325,
 }));
 vi.mock('../../src/verify/assert.js', async (orig) => ({
   ...(await orig<typeof import('../../src/verify/assert.js')>()),
@@ -198,6 +199,10 @@ describe('tool descriptions quote each operation default from its owner', () => 
   it('scroll_until: the swipe and time bounds (interact/scroll.ts DEFAULT_MAX_SWIPES, DEFAULT_SCROLL_TIMEOUT_MS)', () => {
     expect(property('scroll_until', 'maxSwipes').description).toBe('Default 17');
     expect(property('scroll_until', 'timeoutMs').description).toBe('Default 15250');
+  });
+
+  it('swipe: the stroke duration (interact/swipe.ts MIN_DRAG_MS)', () => {
+    expect(property('swipe', 'durationMs').description).toBe('Default 325');
   });
 
   it('scroll_until: a hedged fully: true success opens NOT CONFIRMED WHOLE / UNCOVERED (T17), the unprobed hedges named too', async () => {
@@ -803,7 +808,7 @@ describe('the shipped skill says what averi does now', () => {
   });
 
   it('swipe: durationMs is described, and a negative one refused', () => {
-    expect(full('swipe')).toContain('`durationMs`: How long the stroke takes');
+    expect(full('swipe')).toContain('how long the stroke takes, for a direction and coordinates alike');
     expect(full('swipe')).toContain('durationMs must be 0 or more');
   });
 
