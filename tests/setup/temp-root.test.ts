@@ -1,14 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isAlive, leftovers, staleRoots } from './temp-root.js';
+import { isAlive, leftovers, staleRoots, tempRoot } from './temp-root.js';
 
 // tests/setup/temp-root.ts: what a run may leave in its temporary root — the fixed-name caches and the toolchains' own
 // folders — and everything else, which the run's teardown names and fails on (A131); the roots of runs no longer alive,
-// which a run's setup removes; and a whole vitest run under the suite's globalSetup, its exit code read from outside.
+// which a run's setup removes; the setup and its teardown themselves, run in this process; and a whole vitest run
+// under the suite's globalSetup, its exit code read from outside.
 
 describe('leftovers — what a run left in its temporary root that nothing allows', () => {
   it('the fixed-name caches, the WDA logs and the toolchains\' folders are allowed', () => {
@@ -72,6 +73,40 @@ describe('isAlive — whether a pid names a running process', () => {
     expect(ended).toBeDefined();
     expect(isAlive(ended as number)).toBe(false);
     expect(isAlive(1)).toBe(true);
+  });
+});
+
+describe('tempRoot — the setup and its teardown, in this process over a private host folder', () => {
+  let host: string;
+  let before: string | undefined;
+  /** The setup's teardown while it has not run: a test that fails before calling it leaves it to afterEach. */
+  let pending: (() => void) | undefined;
+  beforeEach(() => {
+    before = process.env.TMPDIR;
+    host = mkdtempSync(join(tmpdir(), 'averi-temp-root-host-'));
+    process.env.TMPDIR = host;
+  });
+  afterEach(() => {
+    pending?.();
+    pending = undefined;
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
+    rmSync(host, { recursive: true, force: true });
+  });
+
+  it('the teardown removes the root, puts TMPDIR back and takes off the exit hook the setup added', () => {
+    const listeners = process.listenerCount('exit');
+    const teardown = tempRoot({ refuse: false })();
+    pending = teardown;
+    const root = process.env.TMPDIR as string;
+    expect(dirname(root)).toBe(host);
+    expect(basename(root)).toMatch(new RegExp(`^averi-test-run-${process.pid}-\\w{6}$`));
+    expect(process.listenerCount('exit')).toBe(listeners + 1);
+    pending = undefined;
+    teardown();
+    expect(process.listenerCount('exit')).toBe(listeners);
+    expect(process.env.TMPDIR).toBe(host);
+    expect(existsSync(root)).toBe(false);
   });
 });
 
