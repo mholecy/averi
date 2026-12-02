@@ -120,14 +120,17 @@ describe('an element assert never quotes the own text of an input that is not it
   });
 });
 
-// A116: an iOS search field is an input as both tree sources read it (adapters/ios-node.ts#IOS_ROLE_MAP), so what was
-// typed into it — its value — is its own text, said by its length like any input's, never quoted.
+// A116: an iOS search field is an input (adapters/ios-node.ts#IOS_ROLE_MAP), so what was typed into it — its value — is
+// its own text, said by its length like any input's, never quoted. WDA types the field `SearchField`
+// (tests/fixtures/wda-capture-account-detail-bar-shown.json): the measured case. idb types mp-native's search field
+// `TextField` (tests/fixtures/idb-modal-listed-before-content.json), an input already; the idb `SearchField` case is
+// constructed, pinning the shared map under idb's parser.
 describe('an iOS SearchField is an input: its typed text is said by its length', () => {
   const rect = { x: 0, y: 20, width: 100, height: 10 };
   const field = { type: 'SearchField', label: 'Search', value: `${OWN} ${EXPECTED}` };
   const SOURCES: [string, () => UiNode][] = [
     ['WDA', () => parseWdaSourceValue({ type: 'Window', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [{ ...field, rawIdentifier: 'memo', rect, isVisible: '1' }] })],
-    ['idb', () => parseIdbDescribeAll(JSON.stringify([{ type: field.type, AXLabel: field.label, AXValue: field.value, AXUniqueId: 'memo', frame: rect }]))],
+    ['idb (constructed)', () => parseIdbDescribeAll(JSON.stringify([{ type: field.type, AXLabel: field.label, AXValue: field.value, AXUniqueId: 'memo', frame: rect }]))],
   ];
 
   it.each(SOURCES)('%s', async (_source, tree) => {

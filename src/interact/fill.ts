@@ -233,9 +233,9 @@ export async function fillField(
     // Not an input: what it shows is not the field's length — a label's own
     // text (deletes counted off it went into whatever had focus) or nothing
     // at all (which read as an empty field). No delete is sent; the result
-    // says so. An input-like node of another role (a control its source
-    // does not type an input) still ends as the value: the read-back sees
-    // its value move, and the mismatch retry below wipes and retypes.
+    // says so. An input-like node of another role (no measured case: iOS's
+    // `SearchField` reads `textfield`) still ends as the value: the read-back
+    // sees its value move, and the mismatch retry below wipes and retypes.
     cleared = 'unmeasured';
   } else if (clear) {
     // Every rule of the clear is fill-clear.ts's (clearStep): this loop only

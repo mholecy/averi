@@ -69,6 +69,28 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
     expect(resolveNow(screen(), 'id:tab', REFUSE)).toBeUndefined();
   });
 
+  // A116: WDA types a search bar's field `SearchField`, which reads `textfield` (adapters/ios-node.ts#IOS_ROLE_MAP), and
+  // an empty one's value is its placeholder, "Search" — so `text:Search` counts it among the interactive matches. On
+  // mp-native's Account Detail it ties with the search button (idb, which types the field `TextField`, ties them too),
+  // and the selector is refused; on the stock Contacts sheet it is the one interactive match beside the magnifier image.
+  it('`text:Search` under WDA: the search field ties with a search button, and wins over a magnifier image', async () => {
+    const wda = async (name: string) => parseWdaSource(await readFile(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'));
+    const detail = await wda('wda-capture-account-detail-bar-shown');
+    expect(() => resolveNow(detail, 'text:Search', REFUSE)).toThrow(
+      new AmbiguityRefusal(
+        'Selector matches 2 elements: text:Search\n' +
+          '  textfield id=accounts.detail.search_field label=null\n' +
+          '  button id=accounts.detail.search_button label="Search"\n' +
+          'Narrow it (add role:, id: or an exact text:) so exactly one element matches',
+      ),
+    );
+    const contacts = await wda('wda-capture-contacts-new-contact');
+    expect(resolveNow(contacts, 'text:Search', REFUSE)).toEqual({
+      node: expect.objectContaining({ role: 'textfield', label: 'Search', value: 'Search', rect: { x: 28, y: 808, width: 286, height: 28 } }),
+      note: '2 matches; picked the only interactive one (textfield)',
+    });
+  });
+
   it('among several matches the only interactive one wins, with the note preferInteractive produces', () => {
     // The iOS field convention: title and error labels share the field's identifier.
     resetLayout();

@@ -280,7 +280,10 @@ function idbSpinner(el: IdbElement): boolean {
  * (`SecureTextField`) and its subrole (`AXSecureTextField`). On a `TextField` or `TextView` only: either says true;
  * one whose traits were printed and that says neither is plain; without traits — an idb that did not print them —
  * nothing is known, and nothing is of any other type (an input-like `other` stays unknown, and so does a
- * `SearchField`, an input of a type this does not read).
+ * `SearchField`, an input of a type this does not read). idb types mp-native's search field `TextField`
+ * (tests/fixtures/idb-modal-listed-before-content.json, `accounts.detail.search_field`, printed without traits;
+ * docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md), so it is read here as any `TextField`;
+ * `SearchField` is WDA's type for that field (tests/fixtures/wda-capture-account-detail-bar-shown.json).
  */
 function idbSecure(el: IdbElement): boolean | undefined {
   if (el.type !== 'TextField' && el.type !== 'TextView') return undefined;
