@@ -111,10 +111,16 @@ const withoutTrailingSlashes = (folder: string): string => folder.replace(/\/+$/
 /** A folder of two segments or more is the user's alone, so it goes anywhere; `/tmp` or `/root` may end any device path, so it goes at a word's start. */
 const startOf = (folder: string): string => (folder.split('/').length > 2 ? '' : WORD_START);
 
+/**
+ * Where an own folder ends when no path goes on under it: at a mark, a space or a sentence's dot, not inside a word.
+ * A dot that a word character or `-` follows is the name's (`/opt/me.old`), one that ends a sentence is not (`/opt/me.`).
+ */
+const FOLDER_END = String.raw`(?![\w-]|\.[\w-])`;
+
 function withoutOwnHome(text: string, home: string): string {
   const folder = withoutTrailingSlashes(home);
   if (!folder.startsWith('/')) return text;
-  return text.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?![\\w.-])`, 'gm'), '~');
+  return text.replace(new RegExp(`${startOf(folder)}${escapeRegExp(folder)}${FOLDER_END}`, 'gm'), '~');
 }
 
 /** The replacer of a folder that PATH_REST ends: `mark`, and the path's last word under it when there is a path. */
@@ -135,9 +141,8 @@ interface OwnTmp {
 }
 
 /**
- * Each own temporary folder as a rule: the folder with what stands under it, or the bare folder, which ends at a mark or
- * a sentence's dot, not at a word (`/scratch/T: denied`, not `/scratch/T2` or `/scratch/T.old`: a dot that no word
- * character follows ends a sentence, where the own home's boundary, `(?![\w.-])`, treats any dot as part of the name). The
+ * Each own temporary folder as a rule: the folder with what stands under it, or the bare folder, which ends where the own
+ * home does (FOLDER_END: `/scratch/T: denied` and `/scratch/T.` go, `/scratch/T2` and `/scratch/T.old` stay). The
  * root, a folder that is the home and one that holds it are no temporary folder: they would take the whole disk, or all of home. The longest goes first, since a resolved folder holds
  * the given one's text (`/private/var/…` holds `/var/…`). Two segments or more go over the whole text, as the home does; a
  * one-segment one (`/tmp`) goes word by word, behind the URL rule.
@@ -147,7 +152,7 @@ function ownTmp({ home, tmp }: HostPaths): OwnTmp {
   const folders = tmp.map(withoutTrailingSlashes).filter((folder) => folder.startsWith('/') && folder !== own && !own.startsWith(`${folder}/`));
   const rules = [...new Set(folders)]
     .sort((a, b) => b.length - a.length)
-    .map((folder) => ({ folder, rule: new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?:${PATH_REST}|(?![\\w-]|\\.[\\w-]))`, 'gm') }));
+    .map((folder) => ({ folder, rule: new RegExp(`${startOf(folder)}${escapeRegExp(folder)}(?:${PATH_REST}|${FOLDER_END})`, 'gm') }));
   const whole = (folder: string): boolean => startOf(folder) === '';
   return { whole: rules.filter((r) => whole(r.folder)).map((r) => r.rule), words: rules.filter((r) => !whole(r.folder)).map((r) => r.rule) };
 }

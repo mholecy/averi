@@ -50,7 +50,7 @@ The function does three things to exec's shape and nothing else:
    `/data/local/tmp/…`, inside a word, never matches. A word holding `scheme://` or starting `scheme:`, `file:` apart, is left alone by
    every rule but the own home and an own temporary folder of two folders or more (A94 amendment), so a URL's path never matches, whatever marks stand inside it (`myapp://o/p,/tmp/q`,
    `myapp:open?next=/home/…`):
-   - the user's own home (`os.homedir()`, a parameter, its trailing slashes dropped) becomes `~` up to its folder's end (`/opt/me`, not `/opt/mel`). With two folders or more it goes **anywhere**, a URL's path too: it must always go. A home of one folder (`/tmp`, `/root`, `/var`) goes only at a word's start, since anywhere would cut `/data/local/tmp/a.xml`. A home that is no absolute path, or that cannot be read (`exec.ts#hostHome` answers `''`), takes nothing out;
+   - the user's own home (`os.homedir()`, a parameter, its trailing slashes dropped) becomes `~` up to its folder's end (`/opt/me`, not `/opt/mel` or `/opt/me.old`; a sentence's dot after it is no part of the name, A111). With two folders or more it goes **anywhere**, a URL's path too: it must always go. A home of one folder (`/tmp`, `/root`, `/var`) goes only at a word's start, since anywhere would cut `/data/local/tmp/a.xml`. A home that is no absolute path, or that cannot be read (`exec.ts#hostHome` answers `''`), takes nothing out;
    - any `/Users/…`, `/home/…` (the folder under them) and `/root` at a word's start becomes `~`; `Shared` under `/Users`
      is nobody's home and stays;
    - `/tmp`, `/var/tmp`, `/var/folders` and their `/private` forms become `<tmp>/<basename>`;
@@ -270,6 +270,8 @@ holds it (`TMPDIR=/h` for a home `/h/me`) are no temporary folder and are skippe
 matching is the home's: two segments or more go anywhere in the text, a URL's path too, since the host's own folder must
 always go; one segment (`/tmp`) goes word by word behind the URL rule, so `myapp://o/p,/tmp/q` stays. A bare folder ends at
 a mark or a sentence's dot (`rm: /scratch/run1/T: denied`), not at a word: `/scratch/T2` and `/scratch/T.old` stay.
+Since A111 the own home ends there too (`failure-text.ts#FOLDER_END`): before, its end refused any dot after it, so a
+home that ended a sentence (`Saved in /srv/me.`) stayed whole, or kept its last word under `/opt` (`…/me.`).
 
 Residuals: a one-segment temporary folder no rule knows (`TMPDIR=/scratch`) matches only at a word's start, like a home of
 one folder, so `/data/scratch/a` stays. Every other failure is byte-identical.

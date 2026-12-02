@@ -276,6 +276,14 @@ describe('commandFailureText: host paths', () => {
     expect(inHome('https://h/opt/mel/a https://h/opt/me.old https://h/opt/me-2', '/opt/me')).toBe('https://h/opt/mel/a https://h/opt/me.old https://h/opt/me-2');
   });
 
+  it('a home that ends a sentence goes, its dot stays (A111)', () => {
+    expect(inHome('Saved in /opt/me. Run again.', '/opt/me')).toBe('Saved in ~. Run again.');
+    expect(inHome('/srv/me. /srv/me; /srv/me! /srv/me?', '/srv/me')).toBe('~. ~; ~! ~?');
+    expect(inHome(`in ${USERS}/a b.`, `${USERS}/a b`)).toBe('in ~.');
+    expect(inHome('in /tmp.', '/tmp')).toBe('in ~.');
+    expect(inHome('/srv/me.old /srv/me.2 /srv/me.-x /srv/me_2', '/srv/me')).toBe('/srv/me.old /srv/me.2 /srv/me.-x /srv/me_2');
+  });
+
   it('a home that is no absolute path takes nothing out', () => {
     expect(inHome('ab abc /ab/c', 'ab')).toBe('ab abc /ab/c');
     expect(inHome('a/b', 'a/b')).toBe('a/b');
