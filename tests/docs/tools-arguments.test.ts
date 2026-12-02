@@ -15,14 +15,22 @@ import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
  * What a line must open with: the argument's description, then " (default N)" when the schema applies a default the
  * description does not state, and without the description's own pointer into this file ("More: references/tools.md#…",
  * which here would point at itself). `platform` is said once in the server's instructions and listed nowhere;
- * configPath and environment only under "Shared arguments". An argument the schema does not describe may be listed with
- * the reference's own words, or not at all. Every bullet in a tool's section that reads like an argument line must be
- * one this test reads — in the "Arguments:" block, its name parsed, listed once — so no line escapes the pin.
+ * configPath and environment only under "Shared arguments". An argument the schema does not describe may go unlisted:
+ * listed, nothing would hold its line, so it fails unless named in LISTED_UNDESCRIBED. Every bullet in a tool's section
+ * that reads like an argument line must be one this test reads — in the "Arguments:" block, its name parsed, listed
+ * once — so no line escapes the pin.
  */
 
 const SHARED = 'Shared arguments';
 const SHARED_ARGUMENTS: ReadonlySet<string> = new Set(['configPath', 'environment']);
 const UNLISTED: ReadonlySet<string> = new Set(['platform']);
+/**
+ * Arguments tools.md lists though their schema does not describe them, each as its tool's name, a dot and its path:
+ * nothing holds these lines. Describing one in the schema costs surface bytes
+ * (tests/mcp/tool-surface-budget.test.ts#BUDGET_BYTES) and takes it off this list; a name here that is not such an
+ * argument fails.
+ */
+const LISTED_UNDESCRIBED: ReadonlySet<string> = new Set(['swipe.durationMs']);
 
 /** Each tool's arguments by path: a top-level name, or `parent.name` for one inside an object argument. */
 let schemas: Map<string, Map<string, ListedProperty>>;
@@ -118,30 +126,40 @@ describe("tools.md's argument lines say what the schemas say", () => {
     expect([...new Set(drift)]).toEqual([]);
   });
 
-  it('every argument line names an argument its tool takes, once, under the heading it belongs to', () => {
+  it('every argument line names an argument its tool takes and describes, once, under the heading it belongs to', () => {
     const stray: string[] = [];
+    const undescribedSeen = new Set<string>();
     for (const heading of HEADINGS) {
       const tool = /^`([a-z_]+)`$/.exec(heading)?.[1];
       if (tool === undefined && heading !== SHARED) continue;
       const where = tool ?? SHARED;
-      const takes = (path: string): boolean =>
-        tool === undefined
-          ? SHARED_ARGUMENTS.has(path) && [...schemas.values()].some((p) => p.has(path))
-          : !SHARED_ARGUMENTS.has(path) && (schemas.get(tool)?.has(path) ?? false);
+      /** The argument this heading's line names, as its schema has it; undefined when the heading's tool takes none such. */
+      const argumentOf = (path: string): ListedProperty | undefined => {
+        if (SHARED_ARGUMENTS.has(path) !== (tool === undefined)) return undefined;
+        if (tool !== undefined) return schemas.get(tool)?.get(path);
+        return [...schemas.values()].map((p) => p.get(path)).find((p) => p !== undefined);
+      };
       const { lines, unread } = sectionLines(heading) ?? { lines: [], unread: [] };
       const seen = new Set<string>();
       for (const { path } of lines) {
         if (seen.has(path)) stray.push(`${where}.${path}: listed twice in tools.md`);
         seen.add(path);
-        if (!takes(path)) {
+        const property = argumentOf(path);
+        if (property === undefined) {
           stray.push(
             SHARED_ARGUMENTS.has(path) && tool !== undefined
               ? `${where}.${path}: listed under the tool; tools.md lists it once, under "${SHARED}"`
               : `${where}.${path}: listed in tools.md, but no such argument is in the schema`,
           );
+        } else if (property.description === undefined) {
+          if (LISTED_UNDESCRIBED.has(`${where}.${path}`)) undescribedSeen.add(`${where}.${path}`);
+          else stray.push(`${where}.${path}: listed in tools.md, but the schema does not describe it, so nothing holds the line`);
         }
       }
       for (const line of unread) stray.push(`${where}: "${line}" reads like an argument line but is not one (outside "Arguments:", or not \`- \\\`name\\\`: text\`)`);
+    }
+    for (const path of LISTED_UNDESCRIBED) {
+      if (!undescribedSeen.has(path)) stray.push(`${path}: not an argument tools.md lists and its schema leaves undescribed; drop it from LISTED_UNDESCRIBED`);
     }
     expect(stray).toEqual([]);
   });

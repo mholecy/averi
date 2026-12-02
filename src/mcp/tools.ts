@@ -141,8 +141,8 @@ const launchIntentInput = z
   .object({
     action: z.string().optional().describe('e.g. android.intent.action.SEND'),
     data: z.string().optional().describe('Intent data URI'),
-    mimeType: z.string().optional(),
-    categories: z.array(z.string()).optional(),
+    mimeType: z.string().optional().describe('MIME type (-t)'),
+    categories: z.array(z.string()).optional().describe('One -c each'),
     extras: recordRefusingProto(z.string()).optional().describe('String extras (--es key value)'),
   })
   .strict();

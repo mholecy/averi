@@ -42,8 +42,8 @@ Arguments:
 - `intent`: Android only: am start parameters for custom entry points; without activity, resolved within the package (am start -p)
   - `action`: e.g. android.intent.action.SEND (am start -a)
   - `data`: Intent data URI (am start -d)
-  - `mimeType`: The data's MIME type (am start -t)
-  - `categories`: Each one an am start -c
+  - `mimeType`: MIME type (-t) of the intent's data, as am start -t takes it
+  - `categories`: One -c each: every category is passed to am start as its own -c
   - `extras`: String extras (--es key value)
 
 ## `open_deep_link`

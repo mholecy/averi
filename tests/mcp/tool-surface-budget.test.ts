@@ -13,9 +13,11 @@ import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js'
  * under wda its failure fails the launch (~215 bytes; the surface had 3 bytes left). Raised to 31,786 (31,786 used) for
  * ui_snapshot's third bare reading, A124, a coordinator decision (2026-12-02): "or a presented layer listed alone (close
  * it)" — a bare read of a sheet or dialog that lists nothing of its own is a rendered screen no wait changes (43 bytes;
- * the surface had 7 left).
+ * the surface had 7 left). Raised to 31,845 (31,845 used) for launch_app.intent's `mimeType` and `categories`, A130, a
+ * coordinator decision (2026-12-02): "MIME type (-t)" and "One -c each", so tests/docs/tools-arguments.test.ts holds
+ * their skill/references/tools.md lines as it holds the other described arguments' (59 bytes; the surface had 0 left).
  */
-const BUDGET_BYTES = 31_786;
+const BUDGET_BYTES = 31_845;
 
 /**
  * Claude Code cuts an MCP server's instructions and each tool description past CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH
