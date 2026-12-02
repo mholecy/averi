@@ -923,6 +923,38 @@
         { "tag": "A2", "color": "#00897B", "slot": 1, "declared": "open" },
         { "tag": "B2", "color": "#FDD835", "slot": 1, "declared": "covered" }
       ]
+    },
+    {
+      "id": "keypad-static",
+      "family": "keypad",
+      "layer": "none",
+      "targets": [],
+      "platforms": ["android"],
+      "keypad": { "motion": "none" }
+    },
+    {
+      "id": "keypad-shuffle",
+      "family": "keypad",
+      "layer": "none",
+      "targets": [],
+      "platforms": ["android"],
+      "keypad": { "motion": "shuffle", "afterMs": 0 }
+    },
+    {
+      "id": "keypad-shuffle-late",
+      "family": "keypad",
+      "layer": "none",
+      "targets": [],
+      "platforms": ["android"],
+      "keypad": { "motion": "shuffle", "afterMs": 1500 }
+    },
+    {
+      "id": "keypad-slide",
+      "family": "keypad",
+      "layer": "none",
+      "targets": [],
+      "platforms": ["android"],
+      "keypad": { "motion": "slide", "afterMs": 0, "slideMs": 600 }
     }
   ]
 }

@@ -68,6 +68,8 @@ enum CellRouter {
         case "presented": PresentedScreen(cell: cell)
         // Classic Android Views (Views.kt, backlog D77): built by the Android app alone, the cells `platforms: ["android"]`.
         case "views": UnbuiltCell(cell: cell)
+        // An app's own PIN pad (Keypad.kt, backlog A105a): built by the Android app alone, the cells `platforms: ["android"]`.
+        case "keypad": UnbuiltCell(cell: cell)
         default: UnbuiltCell(cell: cell)
         }
     }

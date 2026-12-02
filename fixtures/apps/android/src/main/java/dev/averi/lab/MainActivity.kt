@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
 // The Android lab app (docs/plans/2026-10-15-ground-truth-lab-app.md): the iOS app's cells (fixtures/apps/ios/AveriLab)
 // in Compose. One cell per launch — the intent extra `cell` or averilab://cell/<id>; with neither, the catalog as a
 // list, for a person poking at the app. One file per cell family (fixtures/apps/cells/<family>.json): Base.kt,
-// Presented.kt, Forms.kt, Edges.kt, Bars.kt, FalseCovers.kt, Text.kt, Held.kt; CellRouter below sends a cell to its
-// family's screen — but the views family (Views.kt), whose classic Views the activity hosts itself (`host`), outside
-// Compose.
+// Presented.kt, Forms.kt, Edges.kt, Bars.kt, FalseCovers.kt, Text.kt, Held.kt, Keypad.kt; CellRouter below sends a cell
+// to its family's screen — but the views family (Views.kt), whose classic Views the activity hosts itself (`host`),
+// outside Compose.
 
 class MainActivity : ComponentActivity() {
     private lateinit var lab: Lab
@@ -155,6 +155,7 @@ private fun CellRouter(cell: Cell, lab: Lab) {
         "false-covers" -> FalseCoversScreen(cell, lab)
         "text" -> TextScreen(cell, lab)
         "held" -> HeldScreen(cell, lab)
+        "keypad" -> KeypadScreen(cell, lab)
         // Never routed here: MainActivity#host lays a views cell out as the content view, outside Compose (Views.kt).
         "views" -> UnbuiltCell(cell)
         // The coloured-target host (Base.kt) with the cell's layer (Presented.kt).

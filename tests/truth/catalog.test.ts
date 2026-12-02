@@ -86,6 +86,10 @@ describe('the cell catalog', () => {
       'held/held-no-spinner',
       'views/views-banner',
       'views/views-drawn-over',
+      'keypad/keypad-static',
+      'keypad/keypad-shuffle',
+      'keypad/keypad-shuffle-late',
+      'keypad/keypad-slide',
     ]);
   });
 
@@ -95,6 +99,18 @@ describe('the cell catalog', () => {
       ['held-no', { bareMs: 6000 }],
       ['held-no-spinner', { bareMs: 6000, spinnerMs: 4000 }],
     ]);
+  });
+
+  it('the keypad cells (A105a): Android only, no targets and no form, each its keypad\'s motion after a press (Keypad.kt reads it)', async () => {
+    const c = await loadCatalog();
+    const keypads = c.cells.filter((x) => x.family === 'keypad');
+    expect(keypads.map((x) => [x.id, x.keypad])).toEqual([
+      ['keypad-static', { motion: 'none' }],
+      ['keypad-shuffle', { motion: 'shuffle', afterMs: 0 }],
+      ['keypad-shuffle-late', { motion: 'shuffle', afterMs: 1500 }],
+      ['keypad-slide', { motion: 'slide', afterMs: 0, slideMs: 600 }],
+    ]);
+    for (const x of keypads) expect(x).toMatchObject({ layer: 'none', targets: [], platforms: ['android'] });
   });
 
   const file = (family: FamilyFile['family'], ...ids: string[]): FamilyFile => ({ family, note: '', cells: ids.map((id) => ({ id, layer: 'none', targets: [] })) });

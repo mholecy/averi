@@ -38,11 +38,12 @@ val SUPPORTED_LAYERS = setOf("none", "sheet-medium", "alert", "dialog-fullscreen
 data class Target(val tag: String, val color: Long, val slot: Int, val onLayer: Boolean, val text: String? = null, val label: String? = null)
 
 /**
- * `family`: base, presented, forms, edges, bars, false-covers, text, held, views. `form`: a form cell's catalog entry
- * as it stands — a form builds its own picker sheet, so its `sheet-large` is supported where a coloured-target cell's
- * is not. `held`: a held cell's phase lengths as they stand.
+ * `family`: base, presented, forms, edges, bars, false-covers, text, held, views, keypad. `form`: a form cell's catalog
+ * entry as it stands — a form builds its own picker sheet, so its `sheet-large` is supported where a coloured-target
+ * cell's is not. `held`: a held cell's phase lengths as they stand. `keypad`: a keypad cell's pad as it stands
+ * (Keypad.kt).
  */
-data class Cell(val id: String, val layer: String, val targets: List<Target>, val family: String? = null, val form: JSONObject? = null, val held: JSONObject? = null) {
+data class Cell(val id: String, val layer: String, val targets: List<Target>, val family: String? = null, val form: JSONObject? = null, val held: JSONObject? = null, val keypad: JSONObject? = null) {
     val supported get() = layer in SUPPORTED_LAYERS || (form != null && layer == "sheet-large")
 }
 
@@ -70,7 +71,7 @@ object Catalog {
                     label = t.optString("label").ifEmpty { null },
                 )
             }
-            Cell(c.optString("id"), c.optString("layer"), targets, c.optString("family").ifEmpty { null }, c.optJSONObject("form"), c.optJSONObject("held"))
+            Cell(c.optString("id"), c.optString("layer"), targets, c.optString("family").ifEmpty { null }, c.optJSONObject("form"), c.optJSONObject("held"), c.optJSONObject("keypad"))
         }
     }
 }
@@ -99,7 +100,7 @@ class Lab(context: Context, private val screen: Rect) {
     /** Where each container last came to rest: a stroke's `from` (its offset may move in the frame it starts). */
     private val rest = mutableMapOf<String, Int>()
     // A form cell's oracle (Forms.kt; scripts/truth/schema.ts#LabState's fields, focus, keyboard, submits): null — absent
-    // from the file — on every other cell.
+    // from the file — on every other cell, but a keypad cell's `fields` (Keypad.kt: its one `pin`).
     private var fields: LinkedHashMap<String, JSONObject>? = null
     private var focus: String? = null
     private var keyboard: JSONObject? = null
@@ -122,7 +123,7 @@ class Lab(context: Context, private val screen: Rect) {
         while (strokes.length() > 0) strokes.remove(0)
         strokeFrom.clear()
         rest.clear()
-        fields = if (found?.form != null) linkedMapOf() else null
+        fields = if (found?.form != null || found?.keypad != null) linkedMapOf() else null
         focus = null
         keyboard = null
         submits = if (found?.form != null) JSONArray() else null
@@ -259,11 +260,12 @@ class Lab(context: Context, private val screen: Rect) {
         if (chrome.isNotEmpty()) json.put("chrome", JSONObject().apply { chrome.forEach { (k, v) -> put(k, rect(v)) } })
         if (offsets.isNotEmpty()) json.put("offsets", JSONObject().apply { offsets.forEach { (k, v) -> put(k, v) } })
         if (strokes.length() > 0) json.put("strokes", JSONArray(strokes.toString()))
-        fields?.let { all ->
-            json.put("fields", JSONObject().apply { all.forEach { (k, v) -> put(k, v) } })
+        fields?.let { all -> json.put("fields", JSONObject().apply { all.forEach { (k, v) -> put(k, v) } }) }
+        // A form cell's alone: a keypad cell has fields but no focus, keyboard or submits.
+        submits?.let { all ->
             json.put("focus", focus ?: JSONObject.NULL)
             json.put("keyboard", keyboard ?: JSONObject.NULL)
-            json.put("submits", submits)
+            json.put("submits", all)
         }
         val tmp = File(file.parentFile, "lab-state.json.tmp")
         tmp.writeText(json.toString(2) + "\n")
