@@ -7,7 +7,7 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { treeScreen } from '../../src/ui-tree/usable-screen.js';
 import { seenOrderOf, type OrderSeen, type SeenOrder } from '../../src/ui-tree/seen-order.js';
-import { coverNodes, tagged } from '../helpers/covers.js';
+import { tagged } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';

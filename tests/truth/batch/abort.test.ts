@@ -505,7 +505,7 @@ describe('kept groups live through the abort\'s restores and judging, and are en
 describe('the normal end ends the kept groups too: a companion lives across blocks, not past the run (final check)', () => {
   /** A run whose idb call (owner `owner`) leaves its group alive (idb_companion). */
   async function keptRun(guard: AbortGuard, owners: (string | undefined)[]) {
-    for (const [i, owner] of owners.entries()) seam.leftGroups.add(100 + i);
+    for (const i of owners.keys()) seam.leftGroups.add(100 + i);
     await guard.run(async () => {
       for (const [i, owner] of owners.entries()) {
         const r = guard.bounded('idb', ['connect', 'U'], { owner });

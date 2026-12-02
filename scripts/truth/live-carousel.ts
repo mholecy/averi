@@ -3,7 +3,7 @@ import { pause } from './lab-device.js';
 import { short } from './live-forms.js';
 import { isJudged, strokesSince, type LiveVerdict } from './live-visibility.js';
 import { carouselReply, heldCutHedged, inferredAxisSaid, isError, replyKind, snapshotNodes, swipesOf, type CarouselReply } from './replies.js';
-import type { Case, CaseReads, DeviceLog } from './live-cases.js';
+import type { Case, CaseReads } from './live-cases.js';
 import { labId, labSelector, type LabState, type Rect } from './schema.js';
 import { TOUCH_SLACK } from './truth.js';
 

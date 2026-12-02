@@ -1101,7 +1101,6 @@ describe('round — the flush check across nested clipping containers, and a pro
 });
 
 describe('round — a node drawn over the stroke\'s container (docs/bugs/2026-10-09-android-scroll-stroke-touches-down-on-floating-tab-bar.md)', () => {
-  const FULLY_ANDROID: Rules = { ...ANDROID, fully: true };
   /** Measured, mp-native Account Detail: the transaction list, CLIP, running under the bar to the screen's bottom. */
   const LIST: Rect = { x: 0, y: 825, width: 1080, height: 1395 };
   /** The tab `name`, `i`-th of the bar's four (`nav.tab_*`, 1876–2052). */

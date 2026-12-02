@@ -4,7 +4,7 @@ import { everyNode, type DeviceScreen, type Rect, type UiNode } from '../../src/
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { nodeText } from '../../src/ui-tree/node-words.js';
-import { sceneOf, type PixelRegionOf as Reads, type PixelStanding } from '../../src/ui-tree/standing.js';
+import { type PixelRegionOf as Reads, type PixelStanding } from '../../src/ui-tree/standing.js';
 import { lookOn } from '../../src/ui-tree/look.js';
 import { judgedScreen, usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { overElement } from '../../src/verify/pixel-poll.js';

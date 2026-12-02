@@ -1,10 +1,9 @@
 {
-  "//": "Typechecks the tests too. The base config is build-scoped (rootDir src, emits dist), so tests cannot simply be added to its include — they would land in the package output. This config emits nothing and exists purely so `npm run lint` catches a test (or a scripts/ tool, the differential harness) that references a symbol src no longer exports. Unused locals are the base config's check of src alone: tests and scripts keep fixtures and helpers a case may not read.",
+  "//": "Typechecks the tests too. The base config is build-scoped (rootDir src, emits dist), so tests cannot simply be added to its include — they would land in the package output. This config emits nothing and exists purely so `npm run lint` catches a test (or a scripts/ tool, the differential harness) that references a symbol src no longer exports. Unused locals are refused here as in src: a fixture or helper no case reads is dead code or a weak test.",
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
     "rootDir": ".",
-    "noUnusedLocals": false,
     "types": ["node"]
   },
   "include": ["src", "tests", "scripts"]

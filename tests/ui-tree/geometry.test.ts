@@ -36,10 +36,8 @@ const node = (rect: UiNode['rect'], identifier: string | null = null, children: 
   children,
 });
 
-// iPhone 17 simulator: 402x874pt window, 3x screenshot.
+// iPhone 17 simulator: 402x874pt window (its 3x png scale is verify/scale.ts#pngScale's, pinned in tests/verify/scale.test.ts).
 const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
-const PNG_W = 1206;
-const PNG_H = 2622;
 /** transactions.filter.apply_button — bottom of the sheet, ~90% down. */
 const APPLY = { x: 208, y: 791, width: 176, height: 44 };
 

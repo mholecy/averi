@@ -37,10 +37,7 @@ class LabSeam implements ProcessSeam {
   hang: string | undefined;
   /** A call whose words include this fails: exit 149, as a boot that cannot be made. */
   fails: string | undefined;
-  constructor(
-    public world: LabWorld,
-    private readonly repo: string,
-  ) {}
+  constructor(public world: LabWorld) {}
   start(cmd: string, args: readonly string[], options: StartOptions): Started {
     const said = `${cmd === process.execPath ? 'node' : cmd} ${args.join(' ')}`;
     this.words.push(said);
@@ -122,7 +119,7 @@ beforeEach(() => {
   for (const d of ['ios', 'android']) mkdirSync(join(repo, 'fixtures', 'apps', d), { recursive: true });
   writeFileSync(join(repo, 'fixtures', 'apps', 'cells.json'), CATALOG);
   world = labWorld({ dir: root });
-  seam = new LabSeam(world, repo);
+  seam = new LabSeam(world);
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
