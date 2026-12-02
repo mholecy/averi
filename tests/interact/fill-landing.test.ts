@@ -984,9 +984,13 @@ describe('postFocusReadOf — the read after the focus tap, and what it is for',
     ['a clear alone of a non-input: nothing (no delete is sent)', { value: '', clear: true, field: label, soleId: false, retypesTail: true }, { reads: false }],
     ['a focus alone: nothing', { value: '', clear: false, field: secure, soleId: false, retypesTail: true }, { reads: false }],
     ['a focus alone of an empty field said plain, by a sole id, no retype: nothing (not skipped: no typing)', { value: '', clear: false, field: plainEmpty, soleId: true, retypesTail: false }, { reads: false }],
-    // A value with clear: the read-back compares the field to the value and wipes a mismatch.
-    ['a value with clear into an empty field: nothing', { value: 'x', clear: true, field: plainEmpty, soleId: false, retypesTail: true }, { reads: false, count: 'before-tap' }],
-    ['a value with clear into a masked field: nothing', { value: 'x', clear: true, field: bullets, soleId: false, retypesTail: true }, { reads: false, count: 'before-tap' }],
+    // A value with clear: the read-back compares the field to the value and wipes a mismatch, so no count is needed;
+    // the read finds a field moved on focus before the clear changes the text the selector matches (A107).
+    ['a value with clear into an empty field, by a sole id: nothing', { value: 'x', clear: true, field: plainEmpty, soleId: true, retypesTail: true }, { reads: false, count: 'before-tap' }],
+    ['a value with clear into a masked field, by a sole id: nothing', { value: 'x', clear: true, field: bullets, soleId: true, retypesTail: false }, { reads: false, count: 'before-tap' }],
+    ['a value with clear into an empty field, not by a sole id: the field after focus', { value: 'x', clear: true, field: plainEmpty, soleId: false, retypesTail: true }, { reads: true, count: 'before-tap' }],
+    ['a value with clear into a masked field, not by a sole id: the field after focus, no masked-append count', { value: 'x', clear: true, field: bullets, soleId: false, retypesTail: false }, { reads: true, count: 'before-tap' }],
+    ['a value with clear into a non-input, not by a sole id: the field after focus', { value: 'x', clear: true, field: label, soleId: false, retypesTail: false }, { reads: true, count: 'before-tap' }],
     // A value without clear: ADR 0028's gate first.
     ['an empty input said plain, a sole id, no retype: skipped', { value: 'x', clear: false, field: plainEmpty, soleId: true, retypesTail: false }, { reads: false, count: 'unread' }],
     ['an input said plain showing its named placeholder, a sole id, no retype: skipped', { value: 'x', clear: false, field: plainHint, soleId: true, retypesTail: false }, { reads: false, count: 'unread' }],
