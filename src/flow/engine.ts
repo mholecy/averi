@@ -22,7 +22,7 @@ import {
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
-import { BARE_TREE_CONTENTS, listsPresentedAlone, PRESENTED_ALONE_CONTENTS, treeShape } from '../ui-tree/bare-tree.js';
+import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
 import { missCarried, MissedError, missNote, missOf, withMissNote, type Miss } from '../ui-tree/miss.js';
 import { bareTimeoutNote, isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
@@ -92,13 +92,13 @@ export class FlowError extends Error {
  * read failed, the probe never saw the device — or `bare` — every tree it
  * read was bare (ui-tree/bare-tree.ts: only wrappers and unlabeled
  * decoration, a launch's decor or splash), so a miss in it says nothing
- * about the state. `shape` is the last bare tree's shape (`treeShape`), for
- * the line that says so, and `presented` whether that tree is a presented
- * layer listed alone (ui-tree/bare-tree.ts#listsPresentedAlone: a rendered
- * screen no wait changes, worded so). Exported because the refusal below is
- * built from two of them.
+ * about the state. `reading` is the last bare tree's
+ * (ui-tree/bare-tree.ts#bareReadingOf: its shape, whether it is a presented
+ * layer listed alone — a rendered screen no wait changes — and what it holds
+ * worded so), for the line that says so. Exported because the refusal below
+ * is built from two of them.
  */
-export type UnreadProbe = { answer: 'unknown'; readError: Error } | { answer: 'bare'; shape: string; presented: boolean };
+export type UnreadProbe = { answer: 'unknown'; readError: Error } | { answer: 'bare'; reading: BareReading };
 
 /**
  * What the probe before a destructive rung and its second look learned
@@ -109,21 +109,21 @@ export type UnreadProbe = { answer: 'unknown'; readError: Error } | { answer: 'b
  * (the entry's had failed). So: if the second look read a tree it was bare,
  * and it is the latest one (`bare` — "every UI TREE read was bare" stays true
  * of a failed entry read, which read no tree); if only the entry read one,
- * the cause is that shape AND the second look's failure (`bare-then-failed`);
+ * the cause is that reading AND the second look's failure (`bare-then-failed`);
  * only when neither read any tree is it `unknown`.
  */
-type UnreadCause = UnreadProbe | { answer: 'bare-then-failed'; shape: string; presented: boolean; readError: Error };
+type UnreadCause = UnreadProbe | { answer: 'bare-then-failed'; reading: BareReading; readError: Error };
 
 const unreadCause = (before: UnreadProbe, secondLook: UnreadProbe): UnreadCause =>
   secondLook.answer === 'unknown' && before.answer === 'bare' ?
-    { answer: 'bare-then-failed', shape: before.shape, presented: before.presented, readError: secondLook.readError }
+    { answer: 'bare-then-failed', reading: before.reading, readError: secondLook.readError }
   : secondLook;
 
 /**
- * Whether `cause`'s last bare tree was a presented layer listed alone (ui-tree/bare-tree.ts#listsPresentedAlone): the
+ * Whether `cause`'s last bare tree was a presented layer listed alone (its BareReading's `presentedAlone`): the
  * screen is rendered, and no wait changes that read.
  */
-const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknown' && cause.presented;
+const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknown' && cause.reading.presentedAlone;
 
 /**
  * What a retry waits for after `cause`: the presented layer closed when its last bare tree was one listed alone
@@ -137,15 +137,15 @@ const readFailed = (e: unknown): string => `last UI tree read failed: ${errorHea
  * What an unread probe (or the refusal's cause) learned, as one clause:
  * `last UI tree read failed: …` or `every UI tree read was bare, the last
  * one 7 nodes (roles: …) holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)`
- * — or, when that tree is a presented layer listed alone (`presented`),
- * holding ui-tree/bare-tree.ts#PRESENTED_ALONE_CONTENTS. One
+ * — its shape and what it holds are that tree's BareReading, so a presented
+ * layer listed alone holds ui-tree/bare-tree.ts#PRESENTED_ALONE_CONTENTS. One
  * spelling for the probe's `⚠ detect` line, the no-reach SetupError, the
  * re-entry and the refusal, so they cannot drift apart; each sentence around
  * it is its own, its retry `retryWhen`'s.
  */
 const describeUnreadCause = (cause: UnreadCause): string => {
   if (cause.answer === 'unknown') return readFailed(cause.readError);
-  const bare = `every UI tree read was bare, the last one ${cause.shape} holding ${cause.presented ? PRESENTED_ALONE_CONTENTS : BARE_TREE_CONTENTS}`;
+  const bare = `every UI tree read was bare, the last one ${cause.reading.shape} holding ${cause.reading.contents}`;
   return cause.answer === 'bare' ? bare : `${bare}, and every read after it failed (${readFailed(cause.readError)})`;
 };
 
@@ -1189,7 +1189,7 @@ export class FlowEngine {
     // `treesRead > 0` here, so `allBareTree` is set exactly when nothing
     // rendered was read.
     if (allBareTree !== undefined) {
-      const probe: UnreadProbe = { answer: 'bare', shape: treeShape(allBareTree), presented: listsPresentedAlone(allBareTree) };
+      const probe: UnreadProbe = { answer: 'bare', reading: bareReadingOf(allBareTree) };
       this.log('⚠ detect', `${subject} — ${describeUnreadCause(probe)}`);
       return probe;
     }
