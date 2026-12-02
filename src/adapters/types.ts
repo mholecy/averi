@@ -1155,7 +1155,8 @@ export interface DeviceAdapter {
   capture?(): Promise<ScreenCapture>;
   /**
    * `settle`: a one-shot caller (an MCP tool, not a poller) may ask for one
-   * bounded retry when the device answers "no window yet" right after a launch.
+   * bounded retry when the device answers "no window yet" right after a launch,
+   * or (Android) with a dump cut short (android.ts#AndroidAdapter.uiTree).
    * Pollers leave it off — their interval already is the retry.
    *
    * A failed read throws; the read loops above treat that as a miss and read

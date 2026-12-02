@@ -52,10 +52,11 @@ import type { Verdict } from './verdict.js';
  *   the device answers "no window yet": uiautomator's "null root node" on
  *   Android, and idb's empty tree (IdbEmptyTreeError) on iOS, which a
  *   healthy idb was measured returning 0.4 s after a launch
- *   (adapters/ios.ts). Pollers leave it off because their interval already
+ *   (adapters/ios.ts); on Android a dump cut short before its root closed
+ *   too, re-dumped at once. Pollers leave it off because their interval already
  *   is the retry (adapters/android.ts). It is below this layer and stays
- *   there: the adapter is the only thing that can tell "no window yet" from
- *   "no XML at all".
+ *   there: the adapter is the only thing that can tell "no window yet" or a
+ *   dump cut short from "no XML at all".
  *
  * Three read policies is one more than the ideal, but each has a different
  * caller shape (poll, bounded one-shot, adapter-internal) and folding them

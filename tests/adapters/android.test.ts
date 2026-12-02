@@ -75,12 +75,80 @@ describe('AndroidAdapter interactions', () => {
     expect(tree.children).toHaveLength(3);
   });
 
-  // The text after the last `>` opens a tag it never finishes: read with the output, the parser throws on it.
-  it('an output with no close tag is still read up to its last `>` (a partial tree: backlog A121)', async () => {
-    const cut = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed <hierarchy rotation="0"`;
-    const { fn } = fakeExec({ 'adb -s emulator-5554 exec-out uiautomator': cut });
-    const tree = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree();
-    expect(tree.children).toHaveLength(3);
+  // A121: a dump cut short before its root's close tag is no dump. Read up to its last `>`, this one parsed as a tree of
+  // one child where the screen has three — its lost tail read as a screen without those nodes.
+  describe('a dump cut short before its `</hierarchy>` is refused, never read as a smaller tree', () => {
+    /** The UIAUTOMATOR_XML dump lost after its first child's subtree: the username field and "Log in" never arrived. */
+    const CUT = UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('<node index="1" text="user@bank.md"'));
+    /** Scripted exec: uiautomator answers in order (the last one repeats); get-state answers `state`. */
+    function scripted(dumps: string[], state = 'device') {
+      const calls: string[] = [];
+      let i = 0;
+      const fn: ExecFn = async (cmd, args): Promise<ExecResult> => {
+        const full = [cmd, ...args].join(' ');
+        calls.push(full);
+        if (full.includes('uiautomator dump')) return { stdout: Buffer.from(dumps[Math.min(i++, dumps.length - 1)]), stderr: '' };
+        if (full.endsWith('get-state')) return { stdout: Buffer.from(`${state}\n`), stderr: '' };
+        return { stdout: Buffer.alloc(0), stderr: '' };
+      };
+      return { adapter: new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), calls };
+    }
+    const dumps = (calls: string[]) => calls.filter((c) => c.includes('uiautomator dump')).length;
+
+    it('a one-shot read (`settle`) dumps again at once — no sleep, no get-state — and reads the whole tree', async () => {
+      const { adapter, calls } = scripted([CUT, UIAUTOMATOR_XML]);
+      const tree = await adapter.uiTree({ settle: true });
+      expect(tree.children).toHaveLength(3);
+      expect(dumps(calls)).toBe(2);
+      expect(calls.some((c) => c.endsWith('get-state'))).toBe(false);
+      expect(sleeps).toEqual([]);
+    });
+
+    it('cut twice under `settle`: diagnosed through get-state, the whole sentence, after two dumps and no sleep', async () => {
+      const { adapter, calls } = scripted([CUT]);
+      const err = await adapter.uiTree({ settle: true }).then(() => undefined, (e: Error) => e);
+      expect(err?.message).toBe(
+        'uiautomator dump was cut short: no </hierarchy> (read twice) — adb get-state says "device", so the dump died on ' +
+          'the guest before it finished (hung or memory-pressured emulator) or its output was lost on the way. Re-check ' +
+          '`adb devices` and retry; if it repeats, the emulator, not the app, needs attention.',
+      );
+      expect(dumps(calls)).toBe(2);
+      expect(calls.at(-1)).toBe('adb -s emulator-5554 get-state');
+      expect(sleeps).toEqual([]);
+    });
+
+    it('a poller (no `settle`): one dump, no hidden retry, the throw its miss', async () => {
+      const { adapter, calls } = scripted([CUT]);
+      await expect(adapter.uiTree()).rejects.toThrow(/^uiautomator dump was cut short: no <\/hierarchy> \(read once\) — adb get-state says "device"/);
+      expect(dumps(calls)).toBe(1);
+    });
+
+    it('on an unreachable device the device leads, the cut kept as evidence', async () => {
+      const { adapter } = scripted([CUT], 'offline');
+      await expect(adapter.uiTree()).rejects.toThrow(
+        /^device emulator-5554 is not reachable: adb get-state says "offline" — .*\(uiautomator dump was cut short: no <\/hierarchy>\)$/s,
+      );
+    });
+
+    // The text after the last `>` opens a tag it never finishes, so the last-`>` read would have parsed the whole tree.
+    it('cut at its root\'s close tag, whatever follows: refused as well', async () => {
+      const cutAtRoot = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed <hierarchy rotation="0"`;
+      await expect(scripted([cutAtRoot]).adapter.uiTree()).rejects.toThrow(/^uiautomator dump was cut short/);
+    });
+
+    it('a null root node, then a cut, under `settle`: one retry in all — the cut is the diagnosis', async () => {
+      const { adapter, calls } = scripted(['ERROR: null root node returned by UiTestAutomationBridge.', CUT]);
+      await expect(adapter.uiTree({ settle: true })).rejects.toThrow(/^uiautomator dump was cut short: no <\/hierarchy> \(read twice\)/);
+      expect(dumps(calls)).toBe(2);
+      expect(sleeps).toEqual([1_000]);
+    });
+
+    it('a cut, then a null root node, under `settle`: one retry in all — settling, read twice, the first cut short', async () => {
+      const { adapter, calls } = scripted([CUT, 'ERROR: null root node returned by UiTestAutomationBridge.']);
+      await expect(adapter.uiTree({ settle: true })).rejects.toThrow(/is still settling: .*\(cold launch or animation; read twice, the first dump cut short\)/s);
+      expect(dumps(calls)).toBe(2);
+      expect(sleeps).toEqual([]);
+    });
   });
 
   // Measured 2026-09-17 (mp-native run 5): an emulator dying underneath answered
@@ -668,8 +736,9 @@ describe('AndroidAdapter interactions', () => {
       expect(timeouts[2]).toBe(5_000);
     });
 
-    it('a dump that fails, times out, prints no XML, says "null root node", or is not the chooser\'s layout: `{ chooser: { component } }` exactly — one dump, no retry, no get-state', async () => {
+    it('a dump that fails, times out, prints no XML, says "null root node", is cut short, or is not the chooser\'s layout: `{ chooser: { component } }` exactly — one dump, no retry, no get-state', async () => {
       const other = await readFile(new URL('../fixtures/uiautomator-lab-open.xml', import.meta.url), 'utf8');
+      const resolver = await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8');
       const failures: Answer[] = [
         execErrorLikeExec('adb -s e exec-out uiautomator dump /dev/tty', 255, "adb: device 'e' not found\n"),
         execErrorLikeExec('adb -s e exec-out uiautomator dump /dev/tty', null, '', { timedOut: true }),
@@ -678,6 +747,8 @@ describe('AndroidAdapter interactions', () => {
         { stdout: 'Killed\n' },
         { stdout: 'ERROR: null root node returned by UiTestAutomationBridge.\n' },
         { stdout: '<hierarchy rotation="0"></hierarchy>' },
+        // A121: the chooser's whole sheet with no `</hierarchy>` after it: a cut dump is no dump.
+        { stdout: resolver.slice(0, resolver.indexOf('</hierarchy>')) },
         { stdout: other },
       ];
       for (const dump of failures) {
@@ -815,7 +886,8 @@ describe('AndroidAdapter interactions', () => {
       expect(timeouts[2]).toBe(5_000);
     });
 
-    it('D55c: after the `-p` start a dump that fails, times out, prints no XML, says "null root node", or is not the chooser\'s: D55b\'s note byte for byte — one dump, no retry, no get-state', async () => {
+    it('D55c: after the `-p` start a dump that fails, times out, prints no XML, says "null root node", is cut short, or is not the chooser\'s: D55b\'s note byte for byte — one dump, no retry, no get-state', async () => {
+      const resolver = await fixtureText('uiautomator-lab-resolver.xml');
       const failures: Answer[] = [
         execErrorLikeExec('adb -s e exec-out uiautomator dump /dev/tty', 255, "adb: device 'e' not found\n"),
         execErrorLikeExec('adb -s e exec-out uiautomator dump /dev/tty', null, '', { timedOut: true }),
@@ -824,6 +896,7 @@ describe('AndroidAdapter interactions', () => {
         'Killed\n',
         'ERROR: null root node returned by UiTestAutomationBridge.\n',
         '<hierarchy rotation="0"></hierarchy>',
+        resolver.slice(0, resolver.indexOf('</hierarchy>')),
         await fixtureText('uiautomator-lab-open.xml'),
       ];
       for (const dump of failures) {
