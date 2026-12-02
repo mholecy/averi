@@ -12,7 +12,7 @@ import { DEFAULT_SETTLE_TIMEOUT_MS } from '../interact/resolve.js';
 import type { TapOptions } from '../interact/tap.js';
 import { DEFAULT_MAX_SWIPES, DEFAULT_SCROLL_TIMEOUT_MS, describeScrollResult, HEDGE_WHATS, HEDGED_LEAD, scrollUntilVisible } from '../interact/scroll.js';
 import { eyesOn } from '../verify/eyes.js';
-import { SWIPE_REACH_FRACTION, swipeScreen } from '../interact/swipe.js';
+import { MIN_DRAG_MS, SWIPE_REACH_FRACTION, swipeScreen } from '../interact/swipe.js';
 import { tapElement } from '../interact/tap.js';
 import { deepLinkText, launchText, snapshotNote, swipeText, tapText, typedText } from './tool-text.js';
 import { EngineSession, launchApp } from '../flow/launch.js';
@@ -485,7 +485,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
           .describe('Finger movement over the screen centre — instead of the four coordinates'),
         fromX: z.number().optional(), fromY: z.number().optional(),
         toX: z.number().optional(), toY: z.number().optional(),
-        durationMs: z.number().optional(),
+        durationMs: z.number().optional().describe(`Default ${MIN_DRAG_MS}`),
         configPath,
       },
     },

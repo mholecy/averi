@@ -16,8 +16,12 @@ import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js'
  * the surface had 7 left). Raised to 31,845 (31,845 used) for launch_app.intent's `mimeType` and `categories`, A130, a
  * coordinator decision (2026-12-02): "MIME type (-t)" and "One -c each", so tests/docs/tools-arguments.test.ts holds
  * their skill/references/tools.md lines as it holds the other described arguments' (59 bytes; the surface had 0 left).
+ * Raised to 31,873 (31,873 used) for swipe.durationMs, A134, a coordinator decision (2026-12-02): "Default 300", the
+ * only argument tools.md listed that its schema left undescribed, so that pin holds its line too (28 bytes; the surface
+ * had 0 left). The others no schema describes — launch_app.clearState, terminate_app.appId, open_deep_link.url, swipe's
+ * coordinates, type_text.text, press_key.key — stay undescribed and unlisted: their tools' descriptions and names say them.
  */
-const BUDGET_BYTES = 31_845;
+const BUDGET_BYTES = 31_873;
 
 /**
  * Claude Code cuts an MCP server's instructions and each tool description past CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH

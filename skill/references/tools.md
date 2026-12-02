@@ -123,7 +123,7 @@ Arguments:
 Arguments:
 
 - `direction`: Finger movement over the screen centre — instead of the four coordinates
-- `durationMs`: How long the stroke takes, for a direction and coordinates alike (default 300). A negative one is refused before any device is touched (`durationMs must be 0 or more, not -1`).
+- `durationMs`: Default 300 — how long the stroke takes, for a direction and coordinates alike. A negative one is refused before any device is touched (`durationMs must be 0 or more, not -1`).
 
 ## `type_text`
 
