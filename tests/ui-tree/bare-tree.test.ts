@@ -402,3 +402,30 @@ describe('isBareTree: what the status bar takes, and no more', () => {
     expect(isBareTree(parseIdbDescribeAll(JSON.stringify([axv('Application', ' ', FULL, null, null), STATUS_BAR[0], LAUNCH_ICON])))).toBe(false);
   });
 });
+
+/**
+ * The screen sizes are judged against is geometry.ts#screenOf's: on a rectless
+ * idb root, the largest rect ON LAYOUT. idb lists a medium-detent sheet's
+ * dismiss region at the pixel-scale {-402,-874} 1206x2622 beside the 402x874
+ * Application (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json);
+ * read as the screen, it would make the labelled Application small enough to count.
+ */
+describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
+  const SCRIM = ax('Group', 'dismiss popup', { x: -402, y: -874, width: 1206, height: 2622 }, 'PopoverDismissRegion');
+
+  it('a labelled Application and the region alone are bare: both are wrappers by size against the Application\'s screen', () => {
+    expect(isBareTree(idb(SCRIM))).toBe(true);
+  });
+
+  it('the status bar is found on the same screen: SpringBoard\'s launch tree with the region beside it is still bare', () => {
+    expect(isBareTree(springBoard(SCRIM, LAUNCH_ICON))).toBe(true);
+  });
+
+  it('sheet-medium.idb.json, measured: not bare by its button; with the button taken out, the Application and the two regions are bare', () => {
+    const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json', import.meta.url), 'utf8'));
+    expect(tree.rect).toEqual(ZERO);
+    expect(tree.children.map((c) => c.identifier)).toEqual([null, 'PopoverDismissRegion', 'PopoverDismissRegion', 'lab.sheet-medium.S']);
+    expect(isBareTree(tree)).toBe(false);
+    expect(isBareTree({ ...tree, children: tree.children.filter((c) => c.role !== 'button') })).toBe(true);
+  });
+});

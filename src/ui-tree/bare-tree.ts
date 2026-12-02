@@ -1,5 +1,5 @@
 import { everyNode, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
-import { rectArea } from './geometry.js';
+import { rectArea, screenOf } from './geometry.js';
 import { countOf } from '../util/count.js';
 
 /**
@@ -53,9 +53,9 @@ import { countOf } from '../util/count.js';
  * something to select and counts. A `container`/`other` counts when it has
  * a LABEL or VALUE (an identifier alone does not: that is the Android
  * decor shape) AND is not a wrapper by
- * size — its area is under SCREEN_SIZED_FRACTION of the largest rect in the
- * tree, which excludes the labelled full-screen Application of both iOS
- * sources. A tree with NO geometry at all (every rect zero-area) has no
+ * size — its area is under SCREEN_SIZED_FRACTION of the screen's
+ * (geometry.ts#screenOf), which excludes the labelled full-screen Application
+ * of both iOS sources. A tree with NO geometry at all (every rect zero-area) has no
  * screen to judge size against, so there a structural node is a wrapper
  * whatever it says — an app name on a 0×0 root must not read as content.
  * The measured case was idb's stuck 0×0 Application, which the idb source
@@ -64,10 +64,16 @@ import { countOf } from '../util/count.js';
  * fixture that sends no rects, a synthetic root alone (WDA always sends
  * rects, every fixture). Only a status bar is
  * skipped by position (below); the root counts like any node. Sizes are
- * judged against the tree's OWN largest rect, which assumes every source
- * wraps the screen in a full-size root (idb's Application, WDA's Application/Window, Android's
- * decor): a future source without one, giving only a few labelled
- * equal-size containers, would be called bare. Accepted costs: a labelled
+ * judged against the tree's OWN screen, the one every other reader of it
+ * takes (geometry.ts#screenOf): the root's rect, or on a root with no area
+ * (idb's synthetic one) the largest rect on layout — not idb's pixel-scale
+ * dismiss region at {-402,-874} 1206x2622 under a medium-detent sheet
+ * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json), which,
+ * read as the screen, would make the labelled Application beside it small
+ * enough to count. That assumes every source wraps the screen in a full-size
+ * node (idb's Application, WDA's Application/Window, Android's decor): a
+ * future source without one, giving only a few labelled equal-size
+ * containers, would be called bare. Accepted costs: a labelled
  * full-screen RN root alone is called bare — the wrong direction, accepted
  * because that shape (one accessible root collapsing the whole screen)
  * cannot be checked from the tree anyway and the note says to compare with
@@ -153,7 +159,7 @@ import { countOf } from '../util/count.js';
  */
 export function isBareTree(tree: UiNode): boolean {
   const nodes = [...everyNode(tree)];
-  const screen = largestRect(nodes);
+  const screen = sizedScreen(tree);
   const wrapperBySize = (n: UiNode) => screen === undefined || rectArea(n.rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION;
   const statusLine = screen === undefined ? undefined : statusBarBottom(nodes, screen);
   const content: UiNode[] = [];
@@ -170,16 +176,14 @@ export function isBareTree(tree: UiNode): boolean {
 }
 
 /**
- * The tree's largest rect — the screen every source wraps its tree in — or
- * undefined when no rect has area. The clock band is measured against the
- * same rect wrapperBySize is, so the two agree on what the screen is: a
- * labelled Application taller than the screen stops being a wrapper by size
- * and counts, whatever the band does.
+ * The screen sizes are judged against — geometry.ts#screenOf's, the one every
+ * other reader of the tree takes — or undefined when it has no area (no rect
+ * in the tree has). The clock band is measured against the same rect
+ * wrapperBySize is, so the two agree on what the screen is.
  */
-const largestRect = (nodes: readonly UiNode[]): Rect | undefined => {
-  let best: Rect | undefined;
-  for (const n of nodes) if (rectArea(n.rect) > (best === undefined ? 0 : rectArea(best))) best = n.rect;
-  return best;
+const sizedScreen = (tree: UiNode): Rect | undefined => {
+  const screen = screenOf(tree);
+  return rectArea(screen) > 0 ? screen : undefined;
 };
 
 const within = (r: Rect, screen: Rect, bottom: number): boolean => rectArea(r) > 0 && r.y >= screen.y && r.y + r.height <= bottom;
@@ -215,7 +219,7 @@ const CLOCK = /^(?:[\p{L}\p{M}]{1,3}\s?)?\p{Nd}{1,2}[:.]\p{Nd}{2}(?:\s?[\p{L}\p{
 export const DECORATION_ROLES: ReadonlySet<string> = new Set(['image', 'progress']);
 /**
  * The CLOCK BAND, the cap on the status bar: its clock must lie wholly
- * inside the top fraction of the screen (the tree's largest rect), and
+ * inside the top fraction of the screen (geometry.ts#screenOf's), and
  * nothing below the cap is ever skipped. A fraction, not points, because
  * iOS rects are points and Android's are pixels. Measured on iOS 27 (iPhone 17, 874 pt):
  * the clock ends at y 44, 5.0 %. Inferred from published top insets: a
