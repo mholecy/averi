@@ -558,8 +558,8 @@ What the flags rule reads (Q3): a whole LAYER's flags AND a visible later layer 
 flag alone; never one node's flag (ADR 0019's residual 2: `isVisible` alone is no geometric truth) and never the
 target's own. No shape corroboration is asked. `ui_snapshot` prints all three fields, as it prints `hidden`.
 
-**Draw order reads the marks** (the one reader, `presentation.ts#markOf` since 2026-10-16 and draw order's own before, in
-the marks adapter `byMarks`, which draw order asks): a marked layer covers what
+**Draw order reads the marks** (the one reader: since 2026-10-16 `presentation.ts#markOf`, in the marks adapter `byMarks`,
+which draw order asks; draw order's own before): a marked layer covers what
 lies OUTSIDE it and is drawn before it — never a layer holding the target, nor one inside it, nor the keyboard's own
 nodes — through the whole screen, whatever the frames around it, for every question but `drawnOver`. So a layer's own
 nodes are never beneath it: `tap id:"PopoverDismissRegion"`, the popover's own dim and the way to close it, stays

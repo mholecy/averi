@@ -140,11 +140,12 @@ interface Named {
 /**
  * The possessives in a text of `from` that name nothing: `path.ts's camelName`, or ``path.ts's `name` `` (the
  * backticks make it a name, whatever its case), the file in backticks or not, whose file is no source of src/, scripts/
- * or tests/, or whose code holds no such word (holds).
+ * or tests/, or whose code holds no such word (holds). The file is matched from the start of its run of path characters
+ * only: a match from inside the run is one from its start too, and trying every start of a long run is quadratic.
  */
 function possessives(text: string, from: string): Named[] {
   const out: Named[] = [];
-  for (const m of text.matchAll(/`?([\w./-]+\.m?ts)`?(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
+  for (const m of text.matchAll(/(?<![\w./-])([\w./-]+\.m?ts)`?(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
     const [, file, word, quoted] = m;
     const name = word !== undefined ? (camelName(word) ? word : undefined) : identOf(quoted);
     if (name !== undefined && !holds(file, name, from)) out.push({ at: m.index, end: m.index + m[0].length, ref: `${file}'s ${name}` });
@@ -179,6 +180,12 @@ function acrossBreak(source: string, find: (text: string) => Named[]): { line: n
       .filter((p) => p.at < join && p.end > join)
       .map((p) => ({ line, ref: p.ref }));
   });
+}
+
+/** What `find` names in `source`, the text of `file`, on one line or across a line break (acrossBreak), each as `file:line  ref`. */
+function namedIn(source: string, file: string, find: (text: string, from: string) => Named[]): string[] {
+  const lines = logicalLines(source).flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
+  return [...lines, ...acrossBreak(source, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
 }
 
 /** Every reference in the prose, with where it starts. */
@@ -249,6 +256,12 @@ describe('how a reference resolves', () => {
     const markdown = ['Asked by `askedOf` (lab-run.ts), then `LIVE_MINS`', '(`lab-run.ts`) and `LIVE_SECS`', '(lab-run.ts).'].join('\n');
     expect(acrossBreak(markdown, (text) => parentheticals(text, from))).toEqual([{ line: 1, ref: '`LIVE_MINS` (`lab-run.ts`)' }]);
   });
+
+  it('a file of the prose is read on its lines and across their breaks: a dangling pointer on one line and one split over two are both named', () => {
+    const from = 'docs/verification.md';
+    const source = ["Kept by lab-run.ts's `LIVE_MINS`, then by lab-run.ts's", '`LIVE_HOURS`.'].join('\n');
+    expect(namedIn(source, from, possessives)).toEqual([`${from}:1  lab-run.ts's LIVE_MINS`, `${from}:1  lab-run.ts's LIVE_HOURS`]);
+  });
 });
 
 describe('references in the prose', () => {
@@ -274,13 +287,8 @@ describe('references in the prose', () => {
     expect(dangling).toEqual([]);
   });
 
-  /** What `find` names in every file of the prose, on one line or across a line break (acrossBreak). */
-  const namedInProse = (find: (text: string, from: string) => Named[]): string[] =>
-    PROSE.flatMap((file) => {
-      const source = read(file);
-      const lines = logicalLines(source).flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
-      return [...lines, ...acrossBreak(source, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
-    });
+  /** What `find` names in every file of the prose (namedIn). */
+  const namedInProse = (find: (text: string, from: string) => Named[]): string[] => PROSE.flatMap((file) => namedIn(read(file), file, find));
 
   it("every `path.ts's camelName` and ``path.ts's `name` `` names a file that exists and a word of its code", () => {
     expect(namedInProse(possessives)).toEqual([]);
