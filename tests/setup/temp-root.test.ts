@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { leftovers } from './temp-root.js';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAlive, leftovers, staleRoots } from './temp-root.js';
 
 // tests/setup/temp-root.ts: what a run may leave in its temporary root — the fixed-name caches and the toolchains' own
-// folders — and everything else, which the run's teardown names and fails on (A131).
+// folders — and everything else, which the run's teardown names and fails on (A131); the roots of runs no longer alive,
+// which a run's setup removes; and a whole vitest run under the suite's globalSetup, its exit code read from outside.
 
 describe('leftovers — what a run left in its temporary root that nothing allows', () => {
   it('the fixed-name caches, the WDA logs and the toolchains\' folders are allowed', () => {
@@ -39,3 +45,86 @@ describe('leftovers — what a run left in its temporary root that nothing allow
     ).toEqual(['averi-ocr-bin-old', 'x-averi-golden-ocr-probe', 'averi-wda-test-abc', 'averi-wda-.log', 'averi-wda-AAAA.txt', 'node-compile-cache2', 'tsx-', 'TemporaryDirectory']);
   });
 });
+
+describe('staleRoots — the roots, among the host temporary folder\'s entries, of runs no longer alive', () => {
+  it('a root whose run is gone is named; a live run\'s root and every other entry are kept', () => {
+    const asked: number[] = [];
+    const alive = (pid: number) => {
+      asked.push(pid);
+      return pid === 202;
+    };
+    expect(staleRoots(['averi-test-run-101-aB3dEf', 'averi-ocr-bin', 'averi-test-run-202-x1y2z3', 'averi-test-run-303-Qq9Zz0'], alive)).toEqual([
+      'averi-test-run-101-aB3dEf',
+      'averi-test-run-303-Qq9Zz0',
+    ]);
+    expect(asked).toEqual([101, 202, 303]);
+  });
+
+  it('only a root of that shape: no pid, a name inside a longer one, or no random part is never removed', () => {
+    expect(staleRoots(['averi-test-run-Ab12Cd', 'x-averi-test-run-101-aB3dEf', 'averi-test-run-101', 'averi-test-run--aB3dEf', 'averi-test-run-1x-aB3dEf'], () => false)).toEqual([]);
+  });
+});
+
+describe('isAlive — whether a pid names a running process', () => {
+  it('this process is alive; one that has ended is not; one this process may not signal (pid 1) is alive', () => {
+    const ended = spawnSync(process.execPath, ['-e', '']).pid;
+    expect(isAlive(process.pid)).toBe(true);
+    expect(ended).toBeDefined();
+    expect(isAlive(ended as number)).toBe(false);
+    expect(isAlive(1)).toBe(true);
+  });
+});
+
+describe('a vitest run under the suite\'s globalSetup (tests/setup/suite.global.ts), read from outside', () => {
+  const FIXTURE = fileURLToPath(new URL('../fixtures/temp-root', import.meta.url));
+  const VITEST = fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs', import.meta.url));
+  let tmp: string;
+  let host: string;
+  beforeEach(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'averi-temp-root-run-'));
+    host = join(tmp, 'host');
+    mkdirSync(host);
+  });
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const ARGS = [VITEST, 'run', '--root', FIXTURE, '--configLoader', 'runner'];
+  /** The environment of a `vitest run` of tests/fixtures/temp-root over `host` as its temporary folder. */
+  const envOf = (fixture: Record<string, string>) => {
+    const own = Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST') && !k.startsWith('AVERI_FIXTURE_'));
+    return { ...Object.fromEntries(own), TMPDIR: host, AVERI_FIXTURE_CACHE: join(tmp, 'cache'), ...fixture };
+  };
+  /** One such run to its end; its test leaks when `leak`. */
+  const run = (leak: boolean) => {
+    const fixture = { AVERI_FIXTURE_ROOT: join(tmp, 'root'), ...(leak && { AVERI_FIXTURE_LEAK: '1' }) };
+    const child = spawnSync(process.execPath, ARGS, { env: envOf(fixture), encoding: 'utf8' });
+    return { pid: child.pid, status: child.status, output: `${child.stdout}${child.stderr}` };
+  };
+  const roots = () => readdirSync(host).filter((e) => e.startsWith('averi-test-run-'));
+
+  it('a test that left a temporary folder fails the run, exit 1, naming it; the root, named for the run, is removed', () => {
+    const { pid, status, output } = run(true);
+    expect(status, output).toBe(1);
+    expect(output).toMatch(/the run left 1 temporary entry .*: averi-fixture-leak-\w+/);
+    expect(readFileSync(join(tmp, 'root'), 'utf8')).toMatch(new RegExp(`^averi-test-run-${pid}-\\w{6}$`));
+    expect(roots()).toEqual([]);
+  });
+
+  it('a run stopped by SIGTERM in the middle of a test reaches no teardown and still removes its root', async () => {
+    const child = spawn(process.execPath, ARGS, { env: envOf({ AVERI_FIXTURE_HANG: '1' }), stdio: 'ignore' });
+    const ended = new Promise<number | null>((resolve) => child.on('close', resolve));
+    await vi.waitFor(() => expect(roots().some((r) => existsSync(join(host, r, 'started')))).toBe(true), { timeout: 20_000, interval: 50 });
+    child.kill('SIGTERM');
+    expect(await ended).not.toBe(0);
+    expect(roots()).toEqual([]);
+  });
+
+  it('a run that left nothing exits 0, having removed its root and a dead run\'s root, and kept a live run\'s', () => {
+    const dead = spawnSync(process.execPath, ['-e', '']).pid as number;
+    mkdirSync(join(host, `averi-test-run-${dead}-zZ9yY8`));
+    mkdirSync(join(host, `averi-test-run-${process.pid}-zZ9yY8`));
+    const { status, output } = run(false);
+    expect(status, output).toBe(0);
+    expect(output).not.toMatch(/error during close/);
+    expect(roots()).toEqual([`averi-test-run-${process.pid}-zZ9yY8`]);
+  });
+}, 60_000);

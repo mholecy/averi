@@ -10,15 +10,18 @@ import { join } from 'node:path';
  * (vitest.mutation.config.ts) takes the redirect and the removal without the refusal: a mutant may well skip a removal.
  *
  * The root sits beside the host's own entries and under the same spelling (`/tmp/…` stays `/tmp/…`, not its real
- * path), so a test that compares a path with its resolved form still sees two spellings. A run killed by a signal runs
- * no teardown and leaves its root (`averi-test-run-<random>`).
+ * path), so a test that compares a path with its resolved form still sees two spellings. It is named for the run's
+ * process (`averi-test-run-<pid>-<random>`): a run stopped by Ctrl-C or SIGTERM, which vitest ends by exiting, removes
+ * it on that exit; one killed outright (a mutation run's SIGKILL) cannot, and the next run's setup removes it once no
+ * process holds that pid (staleRoots).
  */
 
 /**
  * The compiled caches a run shares with the runs before it: kept in the host's temporary folder and linked into the
- * root, so a run neither recompiles them nor leaves them in the root. The OCR probe (scripts/differential/ocr-probe.ts
- * #probeRecognizer: a real `swiftc` build the golden tests ask for), averi's recognizer (src/verify/ocr.ts#VisionOcr),
- * tsx's transform cache (every `node --import tsx` a test spawns) and node's compile cache.
+ * root, so a run neither recompiles them nor leaves them in the root. The OCR probe
+ * (scripts/differential/ocr-probe.ts#probeRecognizer: a real `swiftc` build the golden tests ask for), averi's
+ * recognizer (src/verify/ocr.ts#VisionOcr), tsx's transform cache (every `node --import tsx` a test spawns) and node's
+ * compile cache.
  */
 const SHARED = ['averi-ocr-bin', 'averi-golden-ocr-probe', `tsx-${process.geteuid?.() ?? 'user'}`, 'node-compile-cache'];
 
@@ -42,15 +45,40 @@ export function leftovers(entries: readonly string[]): string[] {
 }
 
 /**
- * The globalSetup itself: makes the root, links the shared caches into it and points TMPDIR at it; the teardown it
- * returns removes the root and puts TMPDIR back, then — when `refuse` — sets the exit code to 1 and throws naming every
- * leftover (vitest prints the throw under "error during close").
+ * The roots among the host temporary folder's `entries` whose run is gone: named `averi-test-run-<pid>-<random>` and
+ * `isAlive` false for that pid. Every other entry, a live run's root among them, is kept.
+ */
+export function staleRoots(entries: readonly string[], isAlive: (pid: number) => boolean): string[] {
+  return entries.filter((e) => {
+    const root = /^averi-test-run-(\d+)-./.exec(e);
+    return root !== null && !isAlive(Number(root[1]));
+  });
+}
+
+/** Whether `pid` names a running process: signal 0 reaches it, or it is one this process may not signal (EPERM). */
+export function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * The globalSetup itself: removes the roots of runs that are gone (staleRoots), makes this run's root, links the shared
+ * caches into it, points TMPDIR at it and removes it on the process's exit; the teardown it returns removes the root
+ * and puts TMPDIR back, then — when `refuse` — sets the exit code to 1 and throws naming every leftover (vitest prints
+ * the throw under "error during close"). The exit hook only removes: a run that reaches its teardown is judged there.
  */
 export function tempRoot({ refuse }: { refuse: boolean }): () => () => void {
   return () => {
     const host = tmpdir();
     const before = process.env.TMPDIR;
-    const root = mkdtempSync(join(host, 'averi-test-run-'));
+    for (const stale of staleRoots(readdirSync(host), isAlive)) rmSync(join(host, stale), { recursive: true, force: true });
+    const root = mkdtempSync(join(host, `averi-test-run-${process.pid}-`));
+    const remove = () => rmSync(root, { recursive: true, force: true });
+    process.once('exit', remove);
     for (const name of SHARED) {
       mkdirSync(join(host, name), { recursive: true });
       symlinkSync(join(host, name), join(root, name));
@@ -58,7 +86,8 @@ export function tempRoot({ refuse }: { refuse: boolean }): () => () => void {
     process.env.TMPDIR = root;
     return () => {
       const left = leftovers(readdirSync(root));
-      rmSync(root, { recursive: true, force: true });
+      remove();
+      process.off('exit', remove);
       if (before === undefined) delete process.env.TMPDIR;
       else process.env.TMPDIR = before;
       if (refuse && left.length > 0) {

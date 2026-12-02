@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -26,12 +26,13 @@ describe('processTempDir — made on first use, removed on exit', () => {
     return spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script], { env: { ...process.env, TMPDIR: tmp }, encoding: 'utf8' });
   };
 
-  it('a process that wrote there and ended leaves nothing; while it ran, every call answered one folder, <prefix>-<pid>', () => {
+  it('a process that wrote there and ended leaves nothing; while it ran, every call answered one folder, <prefix>-<pid>-<random>', () => {
     const child = run(`const a = dir(); writeFileSync(join(a, 'one.yaml'), '{}'); writeFileSync(join(dir(), 'two.yaml'), '{}'); console.log(JSON.stringify({ a, b: dir(), pid: process.pid, ls: (await import('node:fs')).readdirSync(a) }));`);
     expect(child.status, child.stderr).toBe(0);
     const seen = JSON.parse(child.stdout) as { a: string; b: string; pid: number; ls: string[] };
     expect(seen.b).toBe(seen.a);
-    expect(seen.a).toBe(join(tmp, `averi-x-${seen.pid}`));
+    expect(dirname(seen.a)).toBe(tmp);
+    expect(basename(seen.a)).toMatch(new RegExp(`^averi-x-${seen.pid}-\\w{6}$`));
     expect(seen.ls.sort()).toEqual(['one.yaml', 'two.yaml']);
     expect(ours()).toEqual([]);
   });
