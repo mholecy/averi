@@ -33,6 +33,7 @@ import { runVerification } from '../run/verify.js';
 import { claimed } from '../run/claims.js';
 import { normalizePlatforms } from './platforms.js';
 import { regexSource } from '../util/regex.js';
+import { recordRefusingProto } from '../util/record.js';
 import { FOREGROUND_WAIT_MS, WDA_READY_TIMEOUT_MS, type DeviceAdapter, type Platform, type UiNode } from '../adapters/types.js';
 import { PIXEL_OVERLAP_SLACK } from '../ui-tree/geometry.js';
 
@@ -142,7 +143,7 @@ const launchIntentInput = z
     data: z.string().optional().describe('Intent data URI'),
     mimeType: z.string().optional(),
     categories: z.array(z.string()).optional(),
-    extras: z.record(z.string()).optional().describe('String extras (--es key value)'),
+    extras: recordRefusingProto(z.string()).optional().describe('String extras (--es key value)'),
   })
   .strict();
 

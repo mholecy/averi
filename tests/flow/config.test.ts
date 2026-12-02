@@ -11,6 +11,7 @@ import {
   type ContainerKind,
   type Step,
 } from '../../src/flow/config.js';
+import { escapeRegExp } from '../../src/util/regex.js';
 
 const VALID = `
 app:
@@ -123,6 +124,49 @@ environments:
     // read into a null-prototype object: no name reaches Object.prototype, nor is a prototype to set
     expect(Object.getPrototypeOf(cfg.credentials)).toBeNull();
     expect(Object.getPrototypeOf(cfg.environments?.dev.credentials)).toBeNull();
+  });
+
+  // Every other record averi.yaml declares (states, flows, environments, a launch step's intent extras) refuses the
+  // key instead: z.record would leave the entry out and the file load as if it were never written.
+  describe('a key named __proto__ in any other record is refused naming its path, not dropped', () => {
+    const only = (line: string) => new RegExp(`^Invalid averi\\.yaml:\\n {2}${escapeRegExp(line)}$`);
+    const PROTO = "__proto__ cannot be a name here (JavaScript reads it as the object's prototype); rename the key";
+
+    it.each([
+      ['a state', 'states:\n  __proto__:\n    detect: { element: { id: x } }\n', 'states.__proto__'],
+      ['a flow', 'flows:\n  __proto__:\n    steps:\n      - launch: {}\n', 'flows.__proto__'],
+      ['an environment', 'environments:\n  __proto__:\n    credentials: { user: u }\n', 'environments.__proto__'],
+      [
+        "a launch step's intent extra",
+        'flows:\n  f:\n    steps:\n      - launch: { intent: { extras: { __proto__: v, k: w } } }\n',
+        'flows.f.steps.0.launch.intent.extras.__proto__',
+      ],
+    ])('%s', (_what, body, path) => {
+      expect(() => parseConfig(`app: {}\n${body}`)).toThrow(only(`${path}: ${PROTO}`));
+    });
+
+    it('a wrong entry beside the __proto__ key is said too, each on its own line', () => {
+      expect(() => parseConfig('app: {}\nenvironments:\n  __proto__: { credentials: { user: u } }\n  dev: {}\n')).toThrow(
+        new RegExp(`^Invalid averi\\.yaml:\\n {2}${escapeRegExp(`environments.__proto__: ${PROTO}`)}\\n {2}environments\\.dev\\.credentials: Required$`),
+      );
+    });
+
+    it('a name Object.prototype merely holds (constructor, toString) is kept in each of them', () => {
+      const cfg = parseConfig(`
+app: {}
+states:
+  constructor: { detect: { element: { id: x } } }
+flows:
+  toString:
+    steps:
+      - launch: { intent: { extras: { constructor: v } } }
+environments:
+  constructor: { credentials: { user: u } }
+`);
+      expect(Object.keys(cfg.states)).toEqual(['constructor']);
+      expect(Object.entries(cfg.flows)).toEqual([['toString', { steps: [{ launch: { intent: { extras: { constructor: 'v' } } } }] }]]);
+      expect(Object.keys(cfg.environments ?? {})).toEqual(['constructor']);
+    });
   });
 
   it('a credentials entry of the wrong type, or none, is refused with its path', () => {

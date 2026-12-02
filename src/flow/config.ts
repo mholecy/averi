@@ -10,6 +10,7 @@ import {
 } from '../ui-tree/element-spec.js';
 import { INTERACTIVE_ROLES } from '../ui-tree/selectors.js';
 import { durationSchema } from '../util/duration.js';
+import { recordRefusingProto } from '../util/record.js';
 import { elementAssertSchema, type ElementAssert } from '../verify/element-assert.js';
 import type { KeyboardDismissal } from '../interact/keyboard.js';
 import { conditionStateRefs, type Condition } from './condition.js';
@@ -202,7 +203,7 @@ const launchIntent: z.ZodType<LaunchIntent> = z
     data: z.string().optional(),
     mimeType: z.string().optional(),
     categories: z.array(z.string()).optional(),
-    extras: z.record(z.string()).optional(),
+    extras: recordRefusingProto(z.string()).optional(),
   })
   .strict();
 
@@ -416,7 +417,8 @@ const step: z.ZodType<Step> = z
  * builds its result in a plain object and leaves out an entry keyed `__proto__`, so a credential declared under that
  * name would vanish at load and `$__proto__` be refused as never declared. The entries are checked by z.record, their
  * issues said with their path as z.record words them, and copied as written into a null-prototype object, where
- * `__proto__` is a name like any other. Lookups stay own-name only (flow/credentials.ts#resolveCredentials).
+ * `__proto__` is a name like any other. Lookups stay own-name only (flow/credentials.ts#resolveCredentials). Every
+ * other record averi.yaml declares refuses the key instead (util/record.ts#recordRefusingProto).
  */
 const credentialSet: z.ZodType<Record<string, string>> = z
   // `any`, as `step`'s: so the schema can be typed with the record as its input as well as its output.
@@ -495,39 +497,35 @@ const configSchema = z
      * Only the keys that actually differ per backend need repeating — in
      * practice that is the username, while password/sms/pin are shared.
      */
-    environments: z.record(z.object({ credentials: credentialSet }).strict()).optional(),
+    environments: recordRefusingProto(z.object({ credentials: credentialSet }).strict()).optional(),
     /** Used when neither the tool call nor `AVERI_ENV` names one. */
     defaultEnvironment: z.string().optional(),
-    states: z
-      .record(
-        z.object({ detect: condition, reach: z.array(z.string()).optional() }).strict(),
-      )
-      .default({}),
-    flows: z
-      .record(
-        z
-          .object({
-            requires: z.string().optional(),
-            /**
-             * Marks a flow as unrepeatable, which keeps it out of the reach
-             * ladder's recovery pass (`flowIsDestructive`, below) and makes the
-             * ladder warn before running it (`flowItselfIsDestructive`). It is
-             * already inferred from `launch { clearState: true }`;
-             * the flag is for the kinds a static walk cannot see — a flow that
-             * taps through "log out", consumes a one-shot SMS code, or deletes
-             * something server-side is just as unrepeatable as a wipe.
-             *
-             * `true` is the only accepted value: the flag can only ADD to what
-             * the engine infers, never subtract. `destructive: false` on a
-             * flow that wipes would read like an override and silently be
-             * none, so it is rejected at parse time instead.
-             */
-            destructive: z.literal(true).optional(),
-            steps: z.array(step).min(1),
-          })
-          .strict(),
-      )
-      .default({}),
+    states: recordRefusingProto(
+      z.object({ detect: condition, reach: z.array(z.string()).optional() }).strict(),
+    ).default({}),
+    flows: recordRefusingProto(
+      z
+        .object({
+          requires: z.string().optional(),
+          /**
+           * Marks a flow as unrepeatable, which keeps it out of the reach
+           * ladder's recovery pass (`flowIsDestructive`, below) and makes the
+           * ladder warn before running it (`flowItselfIsDestructive`). It is
+           * already inferred from `launch { clearState: true }`;
+           * the flag is for the kinds a static walk cannot see — a flow that
+           * taps through "log out", consumes a one-shot SMS code, or deletes
+           * something server-side is just as unrepeatable as a wipe.
+           *
+           * `true` is the only accepted value: the flag can only ADD to what
+           * the engine infers, never subtract. `destructive: false` on a
+           * flow that wipes would read like an override and silently be
+           * none, so it is rejected at parse time instead.
+           */
+          destructive: z.literal(true).optional(),
+          steps: z.array(step).min(1),
+        })
+        .strict(),
+    ).default({}),
   })
   .strict();
 
