@@ -1177,12 +1177,12 @@ getter and a restore that fails with the port free — so the abort's RESTORE an
 (MAJOR, pinned whole both ways); the end-of-run Gradle stop says why its marker was kept (`its build was cut short`, or
 `its --stop failed: <why>`); the lab's WebDriverAgent is ended through one function (`killLabWda`: the pkills, then
 `portFree`), the run's last step too; and, by structure: `freshIn` moved to io.ts, the pure half holding no fs probe;
-ANDROID_HOME's default in configOf (`BatchConfig.androidHome`); `isDeviceCheckSimulator` in lab-device.ts, every guard
-and pattern asking it; NO_UDID and NO_SERIAL in runner-lines.ts; one device-need shape (lab-build.ts's `checkDevice`:
-opened, its build asked, installed, its cells, met — with its warning) and its words; one `gradlew --stop` helper over a
-`GradleCall`; `Opened<T>` for a guarded device; NeedResult's warning typed (`warning?: string`, the lab line rendering
-`WARN — <warning>: <how>`); `canonicalJson` in records.ts, called directly. 8 more hand mutants, each bounded: all
-killed at once.
+ANDROID_HOME's default in configOf (`BatchConfig.androidHome`); `scripts/truth/lab-device.ts#isDeviceCheckSimulator`,
+every guard and pattern asking it; NO_UDID and NO_SERIAL in runner-lines.ts; one device-need shape (lab-build.ts's
+`checkDevice`: opened, its build asked, installed, its cells, met — with its warning) and its words; one
+`gradlew --stop` helper over a `GradleCall`; `Opened<T>` for a guarded device; NeedResult's warning typed
+(`warning?: string`, the lab line rendering `WARN — <warning>: <how>`); `canonicalJson` in records.ts, called directly.
+8 more hand mutants, each bounded: all killed at once.
 
 The mutation run's headroom: the cold run of thirty-one modules takes about 5 minutes (298 to 324 s; 313 s the final)
 against its 600 s bound; a slice like this one adds about 60 s. When a cold run nears the bound (say past 480 s), do not
@@ -1552,8 +1552,8 @@ verdicts whole: outcome, rule, reply kind, and the words live.ts prints and a re
 The rest is code, each change behaviour-identical:
 
 - **(a) T17's gate** loses its two redundant conjuncts. `!holds` goes because a cut geometry never holds a `fully` stop
-  (stopHolds, CUT_GEOMETRIES). `lead !== undefined` goes because `hedgesCut` in replies.ts, false without a lead, is now
-  the type guard. `g !== undefined` stays for the narrowing, as an equivalent survivor.
+  (stopHolds, CUT_GEOMETRIES). `lead !== undefined` goes because `scripts/truth/replies.ts#hedgesCut`, false without a
+  lead, is now the type guard. `g !== undefined` stays for the narrowing, as an equivalent survivor.
 - **(b) judgeCarry** reads the table's clip without a guard: it returns before that point when there is no region, and
   showRegion only ever cuts a region from the clip.
 - **(c) live-carousel.ts's judgeFully** loses its band block's `clip === undefined` arm and its "no carousel clip at
@@ -1561,11 +1561,11 @@ The rest is code, each change behaviour-identical:
 - rectText takes no `null`: its callers pass only LabState's rects, a Rect or absent.
 
 The committed RunRecords — 699: 696 under docs/truth/live-records and 3 under tests/fixtures — were rejudged in process
-(`rejudge` in live-cases.ts) with `--groups forms` and with all six groups. Against a `git archive` of the base
-4ffcf635 the output was byte-identical: 1 398 rejudges, the same sha1. That rejudge exercises (c): the D59b band cases
-are among the records. It does not reach (a), since no record holds a hedged-stop verdict, nor (b) past its early return,
-since every carry result is a MISMATCH. Those two rest on the stopHolds/CUT_GEOMETRIES and showRegion arguments above,
-confirmed by a differential fuzz in the review. The golden stays Changed 0.
+(`scripts/truth/live-cases.ts#rejudge`) with `--groups forms` and with all six groups. Against a `git archive` of the
+base 4ffcf635 the output was byte-identical: 1 398 rejudges, the same sha1. That rejudge exercises (c): the D59b band
+cases are among the records. It does not reach (a), since no record holds a hedged-stop verdict, nor (b) past its early
+return, since every carry result is a MISMATCH. Those two rest on the stopHolds/CUT_GEOMETRIES and showRegion arguments
+above, confirmed by a differential fuzz in the review. The golden stays Changed 0.
 
 | Module | Before (cold) | After (cold) | Floor |
 | --- | --- | --- | --- |
@@ -1653,14 +1653,15 @@ with `--mutate`, whose exit 1 is the fill-type amendment's): floor 98.
 ## Amendment: judgeCarry's view filter is equivalent after all (2026-11-11, backlog D83)
 
 D83 gives judgeCarry's carry past its window a move: a stroke counts only when it moved the table down by more than the
-slack (`MOVE_SLACK` in live-visibility.ts), beside the window test. Without it L, the carry row (`CARRY.tag` in
-live-visibility.ts), when taller than its region and over both its edges, read as carried past by a stroke that moved
-nothing. The window test alone implies a move of more than the region's height less L's, so the conjunct matters only
-when L is as tall as its region give or take the slack; the lab's 64-pt row never is. That takes back what T21's amendment said of the
-view filter. Its counterexample, another view's still stroke read as a carry past a narrow window, moves nothing, so the
-move test rules it out too. Another view's stroke that moves more than the slack is judgeScroll's R-direction before
-the carry is read, a LOUD stop too, and one back by no more than the slack is no turn. The filter's two mutants are
-now argued equivalent in the scope.json baseline. The counterexample's test stays, as a pin on the verdict.
+slack (`scripts/truth/live-visibility.ts#MOVE_SLACK`), beside the window test. Without it L, the carry row
+(`scripts/truth/live-visibility.ts#CARRY.tag`), when taller than its region and over both its edges, read as carried
+past by a stroke that moved nothing. The window test alone implies a move of more than the region's height less L's, so
+the conjunct matters only when L is as tall as its region give or take the slack; the lab's 64-pt row never is. That
+takes back what T21's amendment said of the view filter. Its counterexample, another view's still stroke read as a carry
+past a narrow window, moves nothing, so the move test rules it out too. Another view's stroke that moves more than the
+slack is judgeScroll's R-direction before the carry is read, a LOUD stop too, and one back by no more than the slack is
+no turn. The filter's two mutants are now argued equivalent in the scope.json baseline. The counterexample's test stays,
+as a pin on the verdict.
 
 | Module | Before (cold) | After (cold) | Floor |
 | --- | --- | --- | --- |
@@ -1690,22 +1691,22 @@ the 3 fewer the private copy's; the same survivors), floor 97 kept.
 
 S6b's Android build took its JDK from `java_home -v 17` alone. Inside the agent's sandbox that finds nothing ("Unable
 to locate a Java Runtime") although zulu-17.jdk is installed, so T20b's first run could not build and ended exit 3
-unproven. `jdk17Of` in lab-lines.ts replaces `javaHomeOf` with this order, each source asked only when the ones before
-it failed: JAVA_HOME; `java_home -v 17`; the first `*.jdk` (sorted) in /Library/Java/JavaVirtualMachines, then in
-~/Library/Java/JavaVirtualMachines. A home counts when its release file says `JAVA_VERSION="17"` or `"17.…"` and it
-has `bin/javac` (a JRE would fail Gradle). The probes are injected (the env, the call, the folders, the fs), so the
-lookup stays a pure leaf. A met build's JDK (`JDK 17: <home> (from JAVA_HOME | java_home | JavaVirtualMachines)`) is
-in the `android-build` need's how, and reaches the device need through `askBuild` (BuildRef's `under`), whose line
-names it: lab-run.ts, which lists no build need, prints `LAB android: OK — …; this run's build installed under JDK 17:
-<home> (from …); …`. When an earlier source was passed over (JAVA_HOME set but not a JDK 17, java_home failing), the
-build's warning (`<what each said> — the build used the one from <source>`) is carried there too: `LAB android:
-WARN — …`, the lab check still PASS and the exit 0. The warning is said once: the first line asking the build keeps it
-(a batch that lists `android-build` before `android`, as batch-11's lab block does, says it on the build need's line),
-later answers come without it. None found, the build's why lists every source tried and what it
-said: nothing built, the lab check WARNs and lab-run exits 3.
-The modules stay in the `lab` group: lab-lines.ts 100 % (350 mutants) and lab-build.ts 100 % (312), floor 98;
-lab-run.ts (its `jvms` option, a test's own folders) at its floor 93 — cold, narrowed with `--mutate` (whose exit 1 is
-the fill-type amendment's); the figures are in scope.json.
+unproven. `scripts/truth/batch/lab-lines.ts#jdk17Of` replaces `javaHomeOf` with this order, each source asked only when
+the ones before it failed: JAVA_HOME; `java_home -v 17`; the first `*.jdk` (sorted) in
+/Library/Java/JavaVirtualMachines, then in ~/Library/Java/JavaVirtualMachines. A home counts when its release file says
+`JAVA_VERSION="17"` or `"17.…"` and it has `bin/javac` (a JRE would fail Gradle). The probes are injected (the env, the
+call, the folders, the fs), so the lookup stays a pure leaf. A met build's JDK
+(`JDK 17: <home> (from JAVA_HOME | java_home | JavaVirtualMachines)`) is in the `android-build` need's how, and reaches
+the device need through `askBuild` (BuildRef's `under`), whose line names it: lab-run.ts, which lists no build need,
+prints `LAB android: OK — …; this run's build installed under JDK 17: <home> (from …); …`. When an earlier source was
+passed over (JAVA_HOME set but not a JDK 17, java_home failing), the build's warning
+(`<what each said> — the build used the one from <source>`) is carried there too: `LAB android: WARN — …`, the lab check
+still PASS and the exit 0. The warning is said once: the first line asking the build keeps it (a batch that lists
+`android-build` before `android`, as batch-11's lab block does, says it on the build need's line), later answers come
+without it. None found, the build's why lists every source tried and what it said: nothing built, the lab check WARNs
+and lab-run exits 3. The modules stay in the `lab` group: lab-lines.ts 100 % (350 mutants) and lab-build.ts 100 % (312),
+floor 98; lab-run.ts (its `jvms` option, a test's own folders) at its floor 93 — cold, narrowed with `--mutate` (whose
+exit 1 is the fill-type amendment's); the figures are in scope.json.
 
 ## Amendment: the release gate's modules join the run (2026-11-11, backlog T24)
 
@@ -1763,13 +1764,13 @@ to its caller; only the abort still exits by itself. The T24 list above changes 
   tests/truth/batch/shell.test.ts: 100 %, 10 mutants. Floor 98.
 
 The run's time. A first cut of A21 ran lab-run.test.ts and lab-run-ios.test.ts through
-`scripts/truth/live-cases.ts#summarize`; the cold lab group then passed the 600 s hard bound, as the case tables are a heavy import
-and every live-carousel.ts and live-visibility.ts mutant ran those files too. live-cases.ts is now out of their import
-graph: their fake rejudge writes the failure reasons it is given (tests/truth/batch/lab-fakes.ts), and the cases where
-what `summarize` names matters (the hedged ceiling, a LOUD that fails nothing, a stale premise) are standing.test.ts's
-alone, through tests/truth/batch/standing-fakes.ts. The cold full lab group then passed in 489 s at a load average of
-14 to 37, and, after the review round's moves, in 367 s at a load of 30 falling to 10 (another worktree's core run
-both times); T24's quiet-host figure was 279 s.
+`scripts/truth/live-cases.ts#summarize`; the cold lab group then passed the 600 s hard bound, as the case tables are a
+heavy import and every live-carousel.ts and live-visibility.ts mutant ran those files too. live-cases.ts is now out of
+their import graph: their fake rejudge writes the failure reasons it is given (tests/truth/batch/lab-fakes.ts), and the
+cases where what `summarize` names matters (the hedged ceiling, a LOUD that fails nothing, a stale premise) are
+standing.test.ts's alone, through tests/truth/batch/standing-fakes.ts. The cold full lab group then passed in 489 s at a
+load average of 14 to 37, and, after the review round's moves, in 367 s at a load of 30 falling to 10 (another
+worktree's core run both times); T24's quiet-host figure was 279 s.
 
 **Decision.** Neither figure was measured on a quiet host, so neither is held against the ~480 s line above. Gate A's
 cold mutate (docs/release.md), run on a quiet host, records the lab group's time in the release record. If that time is
@@ -1864,7 +1865,7 @@ run:
   `focusedAppOf`, `CHOOSER_PACKAGES`, `isChooser`) and the fail-closed rule --check reads the focus with
   (`focusedChooserOf`: exactly one `mFocusedApp=` line, `null` no chooser, anything else unread): 100 %, 299 mutants.
   Floor 98 kept.
-- scripts/truth/batch/lab-chooser.ts's `focusOf` calls `focusedChooserOf` instead of src's `chooserInFocus` (ADR
+- `scripts/truth/batch/lab-chooser.ts#focusOf` calls `focusedChooserOf` instead of src's `chooserInFocus` (ADR
   0020); tests/truth/batch/lab-chooser-oracle.test.ts, which pins that with src's parser mocked both ways, joins its
   tests: 99.85 %, 649 mutants, 1 survived (the same equivalent, `chooserOf`), 1 timeout. Floor 97 kept.
 

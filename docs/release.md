@@ -61,8 +61,8 @@ them in the background.
    $G --against "$OUT/golden.json"                  # exit 0
    ```
 
-   The pass criterion (`goldenReport` and `diffReport` in golden.ts and golden-diff.ts; the exit code is `exitCode`
-   in ratchet.ts):
+   The pass criterion (`scripts/differential/golden.ts#goldenReport` and
+   `scripts/differential/golden-diff.ts#diffReport`; the exit code is `scripts/differential/ratchet.ts#exitCode`):
    - each run exits 0. Exit 1 means a mismatch not in KNOWN, a known one that drifted from its class, reply kind,
      calls or pin, a harness fault, or a broken target;
    - the report's first line reads `# Golden: N checks, M mismatches (M known, 0 new), 0 broken targets`. "New" is the
@@ -78,9 +78,9 @@ them in the background.
    this host: …)`. That is expected there; say it in the record. On the owner's Mac nothing is skipped.
 
 6. **Mutation, cold:** `npm run mutate -- --force` (every group: core, batch, android, scene, then lab, each bounded at
-   600 s), exit 0. Each group's floors are met (`checkFloors` in mutate.ts). Keep the per-module score lines and the
-   last lines, and record each group's time (`npm run mutate: <group> passed in N s`); a group over ~480 s on a quiet
-   host means the next change to it moves a module out or adds a group (ADR 0038's threshold rule and its A21
+   600 s), exit 0. Each group's floors are met (`scripts/mutation/mutate.ts#checkFloors`). Keep the per-module score
+   lines and the last lines, and record each group's time (`npm run mutate: <group> passed in N s`); a group over ~480 s
+   on a quiet host means the next change to it moves a module out or adds a group (ADR 0038's threshold rule and its A21
    amendment).
 7. **The package:** `npm pack --dry-run` lists what ships. Then `npm run release:smoke` (after the build in step 4;
    `pack-smoke.ts` in scripts/release) packs the real tarball into a temporary folder and checks it. Its file list
@@ -141,9 +141,9 @@ to act on by hand, and it goes to the owner. Exit 2 means refused, and 3 means u
 the SUMMARY's ERROR section makes the run unproven (exit 3), an unread log's NOTE included. The record keeps the
 SUMMARY (`$OUT/truth-lab/meta/run-<id>/summary.txt`), cleaned.
 
-Each live block's verdict is main's rejudge of its run (`summarize` in live-cases.ts), and its FAIL names the failure
-reasons the rejudge wrote beside its summary (`<block>/run-<id>/android-<group>.rejudge.json`): a case marked `[NOT
-known: …]` (every mismatch must be one live-known.ts lists), `FIXED, not intermittent — strike off live-known.ts`,
+Each live block's verdict is main's rejudge of its run (`scripts/truth/live-cases.ts#summarize`), and its FAIL names the
+failure reasons the rejudge wrote beside its summary (`<block>/run-<id>/android-<group>.rejudge.json`): a case marked
+`[NOT known: …]` (every mismatch must be one live-known.ts lists), `FIXED, not intermittent — strike off live-known.ts`,
 `SKIPPED where a skip proves nothing`, `NO FIRST STATE`, `MISMATCH (hedged ceiling)`, a stale chooser premise. The
 block's line quotes the summary's header, `# Live golden: N cases, … M mismatches (0 not known), …`, and its rejudge
 summary (`android-<group>.rejudge.txt`) holds the rest. The carousel group reads the device's state before and after

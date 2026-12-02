@@ -1397,7 +1397,7 @@ FalseCovers.swift, `TapCatcherScreen`): the four slot targets ungrouped, the `.a
 before them as blur-menu's backdrop is (zIndex 0, the targets' content zIndex 1) — so against A–D the one difference
 from blur-menu is the draw order: the catcher under every target. Truth: A–D `open`, a tap fires each. No src change;
 no Android twin (the question is WDA's and idb's listing of a SwiftUI run, and the Android lab builds none of the blur
-or tap-catcher layers: `scripts/truth/lab-device.ts#LAB_APP.androidLayers`).
+or tap-catcher layers: `scripts/truth/lab-device.ts#LAB_APP.native.androidLayers`).
 
 **The prediction.** WDA lists the cell as it lists blur-menu less the card's rows K and W: the hidden childless
 `Other 0,0 402x874` first, then A–D its siblings, in type, frame, order and `isVisible` (only the ids differ). idb is

@@ -10,16 +10,18 @@ import { corpus, logicalLines, ROOT } from '../helpers/comments.js';
  * restating their rules. A pointer whose target was renamed, deleted or
  * never written sends the next reader nowhere, and nothing else notices:
  * the compiler does not read comments. This test resolves every such
- * reference in src/, scripts/, tests/, ARCHITECTURE.md, the skill docs and
- * the ADRs (docs/adr/) and names each dangling one — an ADR named by its
- * path (`docs/adr/<n>-<title>.md`) included, and a file named with one of
- * its words (`path.ts's camelName`).
+ * reference in the prose PROSE lists (src/, scripts/, tests/, the top-level
+ * guides, docs/release.md, docs/verification.md, the skill docs and the ADRs)
+ * and names each dangling one — an ADR named by its path
+ * (`docs/adr/<n>-<title>.md`) included, and a file named with one of its
+ * words (`path.ts's camelName`).
  *
- * A file part resolves when some file under src/, scripts/ or tests/ ends
- * with it (`capture.ts`, `verify/capture.ts` and `src/verify/capture.ts` all
- * name the same file; `../x.ts` is taken from where it is written); a symbol
- * resolves when one of those files declares its first segment and every
- * further segment inside that declaration. A bug note
+ * A file part resolves when some file of the pool #resolves picks (by the
+ * pointer's prefix and where it is written) ends with it (`capture.ts`,
+ * `verify/capture.ts` and `src/verify/capture.ts` all name the same file;
+ * `../x.ts` is taken from where it is written); a symbol resolves when one of
+ * those files declares its first segment and every further segment inside
+ * that declaration. A bug note
  * resolves when git tracks it — a note that exists only in one checkout is
  * as dangling as a missing one for everyone else.
  */

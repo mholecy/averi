@@ -10,8 +10,8 @@ the AVD was inconclusive for the carousel group (T11), and its records were dele
 - The live device loop sat at the top of the CLI (`live.ts`), and no test ran it. D30, D67, D69 and T7a each added a phase
   to it.
 - It inferred phases from three `c.group` branches: `logsSwipes`, the reads between calls, and the late read.
-- The late-read rule was split between the loop (whether) and `judged` in `live-cases.ts` (how), and the record was built in
-  two places, a skip's and a run's.
+- The late-read rule was split between the loop (whether) and `scripts/truth/live-cases.ts#judged` (how), and the record
+  was built in two places, a skip's and a run's.
 - T7b adds cases. lc1–lc3 and lc4'' are ordinary calls, but lc4' reaches its first screen from the launcher, by a verb the
   harness does not perform, so another phase was coming.
 
@@ -39,7 +39,7 @@ What a case reads is declared on the case (`Case.reads` and three fields beside 
 - **`judged` judges a recorded `late` whatever the case declares today.** A record is what was read then. If `judged` also
   asked `reads.late`, a declaration changed later would turn over the verdicts of old records. The committed records hold
   no late read on a visibility or carousel case, so this is the safe reading rather than a live difference.
-- `caseRecord` in run-case.ts is the one record builder. A skip and a run differ only in what they hand it.
+- `scripts/truth/run-case.ts#caseRecord` is the one record builder. A skip and a run differ only in what they hand it.
 - The rig is the interface: `lab`, `callTool`, `configFor`, `swipes`, and optionally `keepShot`, `note`, `pause`, `now`.
   The CLI keeps argv, selection, the loops over cases and sources, connect and close, printing, `--record`.
 - `note` carries the two lines that must reach the run while the case is still going (a warm-up or a panel read that
@@ -101,17 +101,17 @@ not do the work (`adb` is not on `CaseLab`). T7b can add the start verb at the s
   (`{ home?, before, between, after, teardown? }`) written by `caseRecord`, its reads in `runCase` (before the calls, between
   them, after the final state), and `CaseEvidence`, `judgeOn` and `DeviceLog.focus` for the judge. Each read is
   `AndroidLab.focus`: the window manager's `mCurrentFocus`/`mFocusedApp` lines and the `* Hist #n: ActivityRecord{…}` lines
-  of `dumpsys activity activities`, raw. The grep and the parser (`scripts/truth/live-chooser.ts#frontOf` and `scripts/truth/chooser-readers.ts#isChooser`) are the
-  harness's own, not src's `CHOOSER_FOCUS_COMMAND` and `chooserInFocus`, so the oracle does not share the code it judges.
-  A read taken mid-transition (`mCurrentFocus=null`) is taken again, 300 ms apart, 5 s at most (the last poll shortened),
-  its wait and first window read kept as one field (`settle: { waitedMs, firstWindow }`; review round 1's records keep
-  both at the read's top, and `frontOf` reads either): the first live run read lc4'' 800 ms
-  after monkey's return and found the ResolverActivity record still on the stack, gone about 1.3 s later together with
-  the null focus (measured by hand). Each judge reads what it asks of the read it belongs to (review round 1): what averi's
-  reply claims (`mFocusedApp`) on the first window read, what is left on the stack on the settled one. A read whose wait
-  ran out with a chooser record still listed is a MISMATCH; with none listed, or an old record's unwaited read, the stack
-  is unread (SKIP). The FocusRead type lives in lab-device.ts, the DeviceLog in
-  live-cases.ts, so no type cycle runs through live-chooser.ts.
+  of `dumpsys activity activities`, raw. The grep and the parser (`scripts/truth/live-chooser.ts#frontOf` and
+  `scripts/truth/chooser-readers.ts#isChooser`) are the harness's own, not src's `CHOOSER_FOCUS_COMMAND` and
+  `chooserInFocus`, so the oracle does not share the code it judges. A read taken mid-transition (`mCurrentFocus=null`)
+  is taken again, 300 ms apart, 5 s at most (the last poll shortened), its wait and first window read kept as one field
+  (`settle: { waitedMs, firstWindow }`; review round 1's records keep both at the read's top, and `frontOf` reads
+  either): the first live run read lc4'' 800 ms after monkey's return and found the ResolverActivity record still on the
+  stack, gone about 1.3 s later together with the null focus (measured by hand). Each judge reads what it asks of the
+  read it belongs to (review round 1): what averi's reply claims (`mFocusedApp`) on the first window read, what is left
+  on the stack on the settled one. A read whose wait ran out with a chooser record still listed is a MISMATCH; with none
+  listed, or an old record's unwaited read, the stack is unread (SKIP). The FocusRead type lives in lab-device.ts, the
+  DeviceLog in live-cases.ts, so no type cycle runs through live-chooser.ts.
 - **A first `state()` with no cell (T10).** Not needed: lc4' and lc4'' launch a cell first, so the state file exists, and
   after monkey's start the fresh process writes `cell: ""` (MainActivity.kt, `lab.none()`), which the judges quote but do
   not rest on. T10 stays open.
@@ -119,10 +119,10 @@ not do the work (`adb` is not on `CaseLab`). T7b can add the start verb at the s
   read before the calls is what says the launcher is in front (the judges' premise, else SKIP). No judge reads a made-up
   `LabState`, and no other judge changed.
 - **The teardown.** Measured, not inferred: lc1 leaves the chooser in front every run. When the settled read after the
-  calls names a chooser in front (`scripts/truth/live-chooser.ts#chooserInFront`), `runCase` presses BACK once (`AndroidLab.back`) after the verdict and its screenshot, reads the focus
-  again into `focus.teardown`, and says so through `note` if the chooser is still there. lc1's teardown dropped it in all
-  seven runs. A chooser on the stack but not in front is left: the next launch covers it, and ResolverActivity finishes on
-  stop.
+  calls names a chooser in front (`scripts/truth/live-chooser.ts#chooserInFront`), `runCase` presses BACK once
+  (`AndroidLab.back`) after the verdict and its screenshot, reads the focus again into `focus.teardown`, and says so
+  through `note` if the chooser is still there. lc1's teardown dropped it in all seven runs. A chooser on the stack but
+  not in front is left: the next launch covers it, and ResolverActivity finishes on stop.
 
 **Consequences.** `run-case.ts` (mutation scope) has three new branches, each pinned in tests/truth/run-case.test.ts over
 `FakeAndroidLab`; the group's `reads` is pinned in tests/truth/live-reads.test.ts; the judges' rules in
