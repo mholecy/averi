@@ -603,8 +603,9 @@ export class WdaServer {
    * is not WebDriverAgent answering ends the drain unkilled. /status names no process, though, so a WebDriverAgent
    * answering is killed as ours: the listener is ours or its remains, except in two windows, accepted: another
    * process's WDA binds the port between our refused check and our runner's bind (our start then times out and its
-   * drain kills it), or our runner dies while up and another process's WDA binds the port before this drain. The per-UDID port is NOT the reason: wdaPortFor allocates per
-   * PROCESS, so the same port can mean another simulator in another process.
+   * drain kills it), or our runner dies while up and another process's WDA binds the port before this drain. The
+   * per-UDID port is NOT the reason: wdaPortFor allocates per PROCESS, so the same port can mean another simulator in
+   * another process.
    */
   private drainPort(): Promise<void> {
     this.draining ??= this.doDrainPort().finally(() => {
@@ -956,7 +957,8 @@ export class WdaServer {
       // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
       // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
       // process's WebDriverAgent (claimFreePort never drains). A start or read meanwhile waits for it (`draining`).
-      void this.drainPort();
+      // Nothing awaits this drain, so a rejection would be unhandled and end the MCP server: swallow it.
+      void this.drainPort().catch(() => undefined);
     });
     // ENOENT and friends arrive as an 'error' EVENT, not a spawn throw — with
     // no listener that is an uncaught exception that takes the MCP server
