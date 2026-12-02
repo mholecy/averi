@@ -77,22 +77,18 @@ function failureMessage(failure: CommandFailure): string {
 }
 
 /**
- * What a failed command's ExecError is built from, every part by name: the failure as failure-text.ts words it
- * (CommandFailure, `timedOut` false when left out), what the command printed to stdout, and the error this one wraps
- * when a reader rethrows a failure with a note. `note` goes to the message alone; `cause` becomes Error's own `cause`.
- * ExecError declares neither as a field.
+ * What a failed command's ExecError is built from, every part by name: ExecError's own fields (`timedOut` false,
+ * `stdout` empty and `signal` null when left out), a `note` for the message alone, and the error this one wraps, which
+ * becomes Error's own `cause`. ExecError declares neither of the last two as a field.
  */
-export interface ExecFailure extends Omit<CommandFailure, 'timedOut'> {
-  timedOut?: boolean;
+export interface ExecFailure
+  extends Pick<ExecError, 'command' | 'exitCode' | 'stderr'>,
+    Partial<Pick<ExecError, 'timedOut' | 'stdout' | 'signal'>> {
+  note?: string;
   /**
-   * What the failed command printed to stdout. xcodebuild-style tools put their diagnostics THERE (stderr carries
-   * little more than the "BUILD FAILED" trailer), so callers that persist failure logs need both streams.
-   */
-  stdout?: Buffer;
-  /**
-   * The error a reader of the failure re-reads, beside its `note` (android-start.ts's monkey stdout tail). Both are
-   * given HERE, to a new error, never appended to a thrown one's `message`: V8 writes `stack`'s header once, at
-   * construction, so a message extended afterwards is missing from every logged stack.
+   * The error a reader of the failure re-reads, beside its `note` (ExecError.withNote). Both are given HERE, to a new
+   * error, never appended to a thrown one's `message`: V8 writes `stack`'s header once, at construction, so a message
+   * extended afterwards is missing from every logged stack.
    */
   cause?: unknown;
 }
@@ -108,13 +104,16 @@ export class ExecError extends Error {
   readonly exitCode: number | null;
   readonly stderr: string;
   readonly timedOut: boolean;
-  /** ExecFailure.stdout; empty when the failure gave none. */
+  /**
+   * What the failed command printed to stdout; empty when the failure gave none. xcodebuild-style tools put their
+   * diagnostics THERE (stderr carries little more than the "BUILD FAILED" trailer), so callers that persist failure
+   * logs need both streams.
+   */
   readonly stdout: Buffer;
   /**
    * The signal that ended the command, or null when it exited (or never started). exec's own timeout kills with
-   * SIGKILL and says so in `timedOut` as well. A signal without `timedOut` came from outside (a `kill -9`, the OS) or
-   * from the command's own crash (a SIGABRT, a SIGSEGV), which the signal's name does not tell apart: the command did
-   * not answer, and its stderr is kept. Its readers take either as no answer and ask again (ADR 0043's A109 amendment).
+   * SIGKILL and says so in `timedOut` as well; any other signal came from outside or from the command's own crash, and
+   * the command's stderr is kept. Either way the command did not answer (`didNotAnswer`).
    */
   readonly signal: NodeJS.Signals | null;
 
@@ -127,6 +126,25 @@ export class ExecError extends Error {
     this.timedOut = timedOut;
     this.stdout = stdout;
     this.signal = signal;
+  }
+
+  /**
+   * Whether the command ended without an answer: exec's own timeout (`timedOut`) or any other signal. A signal without
+   * `timedOut` came from outside (a `kill -9`, the OS's out-of-memory kill) or from the command's own crash (a SIGABRT,
+   * a SIGSEGV), and its name does not tell which: the OS kills with SIGKILL, and anyone can send a SIGABRT. Both are no
+   * answer, by choice: forgotten, a crash that repeats costs one more call; kept as the command's answer, one kill from
+   * outside would stand as the host's answer for the process's life (a killed `swiftc --version` cached as
+   * OcrUnavailableError). So a reader asks again or says to retry, and never keeps it as what the command said (ADR
+   * 0043's A109 amendment).
+   */
+  get didNotAnswer(): boolean {
+    return this.timedOut || this.signal !== null;
+  }
+
+  /** This failure again with `note` on its message and this error as its `cause` (ExecFailure.cause: why a new one). */
+  withNote(note: string): ExecError {
+    const { command, exitCode, stderr, timedOut, stdout, signal } = this;
+    return new ExecError({ command, exitCode, stderr, timedOut, stdout, signal, note, cause: this });
   }
 }
 

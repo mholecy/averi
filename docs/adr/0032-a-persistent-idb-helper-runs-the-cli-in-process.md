@@ -34,6 +34,8 @@ Amended 2026-11-12 (A33: live.ts, differential.ts and perf/baseline.ts open and 
 one module — see the amendment at the end; golden Changed 0).
 Amended 2026-11-12 (A41a: the default tree source is `auto`, chosen lazily per adapter at its first tree read — still
 ONE source per adapter, never two trees; ADR 0046).
+Amended 2026-12-02 (A109: the section "Error parity" builds its ExecError from one object, `exec.ts#ExecFailure` —
+ADR 0043's A109 amendment; the replies byte for byte).
 
 ## Context
 
@@ -90,7 +92,8 @@ every call it cannot take, is the CLI as before.**
 
 ### Error parity
 
-What an agent reads must not change with the helper:
+What an agent reads must not change with the helper (amended 2026-12-02, A109: ExecError is built from one object,
+ADR 0043's A109 amendment):
 - A nonzero code throws `new ExecError({ command: 'idb ' + argv, exitCode: code, stderr, stdout })` — the message exec builds for the
   CLI failing alike (`Command failed (exit N): idb ui describe-all --json --udid U` and the stderr); an empty stderr
   is replaced by node's own `Command failed: <command>\n`, as exec's `stderrText || err.message` does.

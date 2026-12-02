@@ -62,8 +62,8 @@ export async function loadConfig(path: string): Promise<AveriConfig> {
 
 /**
  * The text of a project file — averi.yaml, `.env.averi`. A missing one is the error it came as (Node's ENOENT,
- * which names the file), for the caller to tolerate or not (`isMissing`). Any other failure to read it is refused
- * naming the file and why, in util/read-failure.ts#readFailure's words — `Cannot read <path>: EISDIR (it is a
+ * which names the file), for the caller to tolerate or not (`readProjectFileOr`). Any other failure to read it is
+ * refused naming the file and why, in util/read-failure.ts#readFailure's words — `Cannot read <path>: EISDIR (it is a
  * directory, not a file)`: Node's own error for a folder at the path is `EISDIR: illegal operation on a directory,
  * read` — the open succeeds and the read fails — and names no file.
  */
@@ -78,6 +78,16 @@ async function readProjectFile(path: string): Promise<string> {
 
 /** Whether a read failed because there is no file at the path — the one failure a lenient read tolerates. */
 const isMissing = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === 'ENOENT';
+
+/** readProjectFile, or `fallback` when there is no file at the path; any other failure is refused as it refuses one. */
+async function readProjectFileOr<T>(path: string, fallback: T): Promise<string | T> {
+  try {
+    return await readProjectFile(path);
+  } catch (err) {
+    if (isMissing(err)) return fallback;
+    throw err;
+  }
+}
 
 /**
  * Every successful load of a config file comes through here — the strict
@@ -168,14 +178,8 @@ export function appBuildPath(cfg: AveriConfig | undefined, platform: Platform): 
  * for. Any other read error (a directory, no permission) is refused naming the file (`readProjectFile`).
  */
 export async function loadConfigIfPresent(path: string): Promise<AveriConfig | undefined> {
-  let raw: string;
-  try {
-    raw = await readProjectFile(path);
-  } catch (err) {
-    if (isMissing(err)) return undefined;
-    throw err;
-  }
-  return loaded(path, parseConfig(raw, path));
+  const raw = await readProjectFileOr(path, undefined);
+  return raw === undefined ? undefined : loaded(path, parseConfig(raw, path));
 }
 
 /**
@@ -225,14 +229,7 @@ export async function envBeside(
  * refused naming the file (`readProjectFile`): read as empty, every variable it sets would be refused as "not set —
  * set it in .env.averi", the very file the user set it in.
  */
-async function readEnvFile(envPath: string): Promise<string> {
-  try {
-    return await readProjectFile(envPath);
-  } catch (err) {
-    if (isMissing(err)) return '';
-    throw err;
-  }
-}
+const readEnvFile = (envPath: string): Promise<string> => readProjectFileOr(envPath, '');
 
 /** One `.env.averi` assignment: `[export ]NAME=value`, the name a flow/credentials.ts#VARIABLE_NAME. */
 const ENV_LINE = new RegExp(`^\\s*(?:export\\s+)?(${VARIABLE_NAME.source})\\s*=\\s*(.*?)\\s*$`);

@@ -50,16 +50,16 @@ function ereEscape(text: string): string {
 
 /**
  * What pgrep's outcome says (undefined = it exited 0): `yes` a process
- * matched; `no` none did (exit 1); `no-answer` it timed out or a signal
- * killed it (from outside, or a crash: this call only); `unreadable` anything else — exit 2
- * (usage, a regex error), exit 3 (it could not get the process list:
- * measured inside the Claude Code sandbox, 2026-11-02), no exit code and no
- * signal (spawn failed) or an error that is not exec's.
+ * matched; `no` none did (exit 1); `no-answer` it did not answer
+ * (exec.ts#ExecError.didNotAnswer), for this call only; `unreadable` anything
+ * else — exit 2 (usage, a regex error), exit 3 (it could not get the process
+ * list: measured inside the Claude Code sandbox, 2026-11-02), no exit code
+ * and no signal (spawn failed) or an error that is not exec's.
  */
 export function pgrepVerdict(error: unknown): 'yes' | 'no' | 'no-answer' | 'unreadable' {
   if (error === undefined) return 'yes';
   if (!(error instanceof ExecError)) return 'unreadable';
-  if (error.timedOut || error.signal !== null) return 'no-answer';
+  if (error.didNotAnswer) return 'no-answer';
   return error.exitCode === 1 ? 'no' : 'unreadable';
 }
 

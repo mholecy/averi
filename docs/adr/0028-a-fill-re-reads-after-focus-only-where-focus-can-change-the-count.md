@@ -10,6 +10,8 @@ where such a reading is not exactly the value; residual 3 restated). Amended 202
 outer spaces — the ⚠ line counts what the app holds; residual 3 narrowed). Amended 2026-11-11 (A28: the gate is a row
 of one table in fill-landing.ts, the held count beside it; the field's reads one module; no behaviour changed).
 Amended 2026-12-01 (A88: the read after focus also feeds the rect the twin fallback looks for; the gate unaffected).
+Amended 2026-12-02 (A116: WDA's `SearchField` is an input whose masking is unknown, never plain — see the amendment
+below).
 
 ## Context
 

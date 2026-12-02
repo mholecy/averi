@@ -203,10 +203,9 @@ export async function runStart(
  * A non-zero exit with no diagnosis is NOT read as a refusal — exit 255 is
  * also adb's own transport failure — but what the command printed to stdout
  * is kept: its last non-empty lines go onto the message of a NEW ExecError
- * with the same fields, the one that was thrown as its `cause`. A new one,
- * because V8 writes `stack`'s header when an error is made: a tail appended
- * to the thrown error's `message` would leave a logged stack without
- * monkey's reason. With no stdout to add, the error is thrown as it came.
+ * with the same fields, the one that was thrown as its `cause`
+ * (exec.ts#ExecError.withNote; why a new one: exec.ts#ExecFailure.cause).
+ * With no stdout to add, the error is thrown as it came.
  */
 function withStdoutTail(error: ExecError, command: StartCommand): ExecError {
   const tail = error.stdout
@@ -216,15 +215,5 @@ function withStdoutTail(error: ExecError, command: StartCommand): ExecError {
     .filter((line) => line !== '')
     .slice(-STDOUT_TAIL_LINES);
   if (tail.length === 0) return error;
-  const { command: shown, exitCode, stderr, timedOut, stdout, signal } = error;
-  return new ExecError({
-    command: shown,
-    exitCode,
-    stderr,
-    timedOut,
-    stdout,
-    signal,
-    note: `${command} printed: ${tail.join(' / ')}`,
-    cause: error,
-  });
+  return error.withNote(`${command} printed: ${tail.join(' / ')}`);
 }
