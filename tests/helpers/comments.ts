@@ -33,7 +33,7 @@ export const lineAt = (block: CommentBlock, index: number): number => {
 };
 
 /** A comment line's lead: the indent, the `/**`, `/*`, `*` or `//`, the space after. */
-const LEAD = /^\s*(?:\/\*\*?|\*(?!\/)|\/\/+)?\s*/;
+export const LEAD = /^\s*(?:\/\*\*?|\*(?!\/)|\/\/+)?\s*/;
 
 /** A path cut at a hyphen or a slash (`docs/bugs/2026-10-09-`, `scroll-`, `src/`), or a pointer cut after its `#`. */
 const cutPath = (text: string): boolean => /[\w.#/-][-/]$|\.ts#$/.test(text);

@@ -337,7 +337,7 @@ started `.Twin`, row 2's app. Its three dumps on the chooser took 2514, 2020 and
   labels verbatim, centres (`rectCentre`, now in `adapters/types.ts` beside `Rect`, re-exported by
   `ui-tree/geometry.ts`; the alert judge uses it too) and `disabled`. Anything else, or any throw, timeout or XML-less dump, is
   no sheet, and the reply is D55's (or D55b's) byte for byte.
-- The reply (`mcp/tool-text.ts`'s chooserText; `launchChooserNote`, which now takes the `LinkChooser`; both since A10
+- The reply (open_deep_link's chooserText, in mcp/tool-text.ts then; `launchChooserNote`, which now takes the `LinkChooser`; both since A10
   `interact/app-holder-text.ts#appHolderText`) keeps D55's or
   D55b's first sentence and replaces the advice with the sheet and its own advice (`chooserSheetText`:
   `chooserSheetSays`, then `sheetAdvice`, beside `chooserAdvice`, whose ending both share). On the fixture:

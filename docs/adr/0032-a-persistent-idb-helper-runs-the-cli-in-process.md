@@ -589,7 +589,7 @@ Decision (spec-D56, adopting the D56 analysis):
   `interact/app-holder-text.ts`, the amendment below): `alertButtonsText(alert)` (`buttons
   "Cancel" at (127, 474), "Open" at (275, 474)`, "button" for one) and `ALERT_ADVICE` ("Answer it with a tap at the
   chosen button's x and y (averi taps nothing itself); every launch stays behind the alert until it is answered").
-  `mcp/tool-text.ts`'s alertText (open_deep_link's reply) uses both and stays byte-identical (since D57 the advice
+  open_deep_link's reply (`interact/app-holder-text.ts#alertText` since A10) uses both and stays byte-identical (since D57 the advice
   leads with a tap by the label — see that amendment).
 - The note: `iOS has not brought <bundle> forward yet: a system alert is up, "<title>" — buttons "<label>" at (x, y),
   …. <ALERT_ADVICE> — then read again before trusting a read`. Always "a system alert is up", never "it asks": the alert
@@ -667,11 +667,11 @@ first.
 
 Decision (spec-D57, adopting the D57 analysis's option A with a test that pins today's tap):
 
-- Only `ALERT_ADVICE` (`adapters/ios-system-alert.ts`) changes, to "Answer it with tap text:"<label>" for the button you
+- Only `interact/app-holder-text.ts#ALERT_ADVICE` (in adapters/ios-system-alert.ts until A10) changes, to "Answer it with tap text:"<label>" for the button you
   mean, or a tap at its x and y (averi taps nothing itself); every launch stays behind the alert until it is
   answered". `<label>` is literal: the button list before it already quotes every label, so the agent copies one. Both
-  replies follow the one constant — open_deep_link's (then `mcp/tool-text.ts`'s alertText) and launch_app's ⚠ note
-  (then `ios-foreground.ts`'s alertNote; both since A10 `interact/app-holder-text.ts#appHolderText`) — and change
+  replies follow the one constant — open_deep_link's (then in mcp/tool-text.ts) and launch_app's ⚠ note
+  (then in ios-foreground.ts; both since A10 `interact/app-holder-text.ts#appHolderText`) — and change
   together on purpose.
 - No tap code. The selector path already lands on the alert's own Button: idb lists the alert alone (the title and its
   Buttons, nothing of the app or the status bar beneath), and on WDA the alert's layer is the marked top layer
@@ -775,7 +775,7 @@ a link and a `{ note }` sentence for a launch, and `mcp/tool-text.ts` imported `
   are gone, and with them "at most one of the three is set" as a comment.
 - `awaitForeground` answers the same `alert` on both verbs. Whether a link's text says "it asks" stays the fact
   `asksForApp`, judged with the names the wait held. A launch's text never reads it (D56's rule), now in the words.
-- The words move: `alertButtonsText`, `ALERT_ADVICE` and what `alertNote` and `mcp/tool-text.ts`'s alertText said are
+- The words move: `alertButtonsText`, `ALERT_ADVICE` and what launch_app's `alertNote` and open_deep_link's alertText said are
   `interact/app-holder-text.ts#appHolderText`'s, which takes the subject (a link's url or an app's id) and the answer.
   The kind of holder decides the wording; no platform is passed. `ios-system-alert.ts` keeps the detectors alone
   (`alertShapeInIdb`, `titleAsksToOpen`, `alertInWda`, `namesApp`).

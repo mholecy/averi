@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { corpus, linePointers, logicalLines, ROOT } from '../helpers/comments.js';
+import { corpus, LEAD, linePointers, logicalLines, ROOT } from '../helpers/comments.js';
 
 /**
  * The prose of this repo points at its owners by name — `file.ts#symbol`
@@ -14,7 +14,9 @@ import { corpus, linePointers, logicalLines, ROOT } from '../helpers/comments.js
  * guides, docs/release.md, docs/verification.md, the skill docs and the ADRs)
  * and names each dangling one — an ADR named by its path
  * (`docs/adr/<n>-<title>.md`) included, and a file named with one of its
- * words (`path.ts's camelName`, ``path.ts's `name` ``, "`name` (path.ts)").
+ * words (`path.ts's camelName`, ``path.ts's `name` ``, "`name` (path.ts)";
+ * the file in backticks or not, the name with its arguments or not, on one line
+ * or across a line break: acrossBreak).
  * Its markdown points at no line either, as comments.test.ts's rule (b)
  * holds the comments to (tests/helpers/comments.ts#linePointers).
  *
@@ -115,10 +117,10 @@ const owners = (file: string, from: string) => {
 const CAMEL = /^(?:[a-z]+|[A-Z][a-z]+)[A-Z][\w$]*$/;
 const camelName = (name: string): boolean => CAMEL.test(name) && /.[A-Z][a-z]/.test(name);
 
-/** A backticked identifier, dotted or not, its call parentheses dropped. */
+/** A backticked identifier, dotted or not, its call parentheses and the arguments in them dropped (`askedOf(group)`). */
 const IDENT = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const identOf = (quoted: string): string | undefined => {
-  const name = quoted.replace(/\(\)$/, '');
+  const name = quoted.replace(/\([^()]*\)$/, '');
   return IDENT.test(name) ? name : undefined;
 };
 
@@ -128,29 +130,55 @@ const holds = (file: string, name: string, from: string): boolean => {
   return SOURCES.filter(names).some((f) => name.split('.').every((part) => CODE_WORDS.get(f)?.has(part)));
 };
 
+/** A pointer a finder names in a text: where it starts and ends there, and how a report names it. */
+interface Named {
+  at: number;
+  end: number;
+  ref: string;
+}
+
 /**
- * The possessives in a line of `from` that name nothing: `path.ts's camelName`, or ``path.ts's `name` `` (the
- * backticks make it a name, whatever its case), whose file is no source of src/, scripts/ or tests/, or whose code
- * holds no such word (holds).
+ * The possessives in a text of `from` that name nothing: `path.ts's camelName`, or ``path.ts's `name` `` (the
+ * backticks make it a name, whatever its case), the file in backticks or not, whose file is no source of src/, scripts/
+ * or tests/, or whose code holds no such word (holds).
  */
-function possessivesIn(text: string, from: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/([\w./-]+\.m?ts)(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
+function possessives(text: string, from: string): Named[] {
+  const out: Named[] = [];
+  for (const m of text.matchAll(/`?([\w./-]+\.m?ts)`?(?:'s|’s) (?:([A-Za-z_$][\w$]*)|`([^`\n]+)`)/g)) {
     const [, file, word, quoted] = m;
     const name = word !== undefined ? (camelName(word) ? word : undefined) : identOf(quoted);
-    if (name !== undefined && !holds(file, name, from)) out.push(`${file}'s ${name}`);
+    if (name !== undefined && !holds(file, name, from)) out.push({ at: m.index, end: m.index + m[0].length, ref: `${file}'s ${name}` });
   }
   return out;
 }
+const possessivesIn = (text: string, from: string): string[] => possessives(text, from).map((p) => p.ref);
 
-/** The parenthesised pointers in a line of `from` that name nothing: "`name` (path.ts)" whose file's code holds no such word (holds). */
-function parentheticalsIn(text: string, from: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(/`([^`\n]+)` \(([\w./-]+\.m?ts)\)/g)) {
+/** The parenthesised pointers in a text of `from` that name nothing: "`name` (path.ts)", the file in backticks or not, whose file's code holds no such word (holds). */
+function parentheticals(text: string, from: string): Named[] {
+  const out: Named[] = [];
+  for (const m of text.matchAll(/`([^`\n]+)` \(`?([\w./-]+\.m?ts)`?\)/g)) {
     const name = identOf(m[1]);
-    if (name !== undefined && !holds(m[2], name, from)) out.push(m[0]);
+    if (name !== undefined && !holds(m[2], name, from)) out.push({ at: m.index, end: m.index + m[0].length, ref: m[0] });
   }
   return out;
+}
+const parentheticalsIn = (text: string, from: string): string[] => parentheticals(text, from).map((p) => p.ref);
+
+/**
+ * What `find` names across a line break of `source`: each line (logicalLines) joined to the next by one space, the
+ * next's lead (tests/helpers/comments.ts#LEAD) dropped, and only a pointer that straddles the join kept — one on a
+ * single line is left to the pass over the lines — named at the line it starts on. logicalLines joins only a cut path
+ * (tests/helpers/comments.ts#wrapped), and comments.test.ts reads its lines too: this pass widens this guard alone.
+ */
+function acrossBreak(source: string, find: (text: string) => Named[]): { line: number; ref: string }[] {
+  const lines = logicalLines(source);
+  return lines.slice(0, -1).flatMap(({ line, text }, i) => {
+    const head = text.trimEnd();
+    const join = head.length;
+    return find(`${head} ${lines[i + 1].text.replace(LEAD, '')}`)
+      .filter((p) => p.at < join && p.end > join)
+      .map((p) => ({ line, ref: p.ref }));
+  });
 }
 
 /** Every reference in the prose, with where it starts. */
@@ -199,6 +227,28 @@ describe('how a reference resolves', () => {
     expect(parentheticalsIn('`LIVE_SECS` (lab-run.ts), `appAlive()` (run/app-health.ts), `--only` (live.ts)', from)).toEqual([]);
     expect(parentheticalsIn('`LIVE_MINS` (lab-run.ts) and `LIVE_SECS` (no-such-file.ts)', from)).toEqual(['`LIVE_MINS` (lab-run.ts)', '`LIVE_SECS` (no-such-file.ts)']);
   });
+
+  it('a file in backticks is read as the file: "`path.ts`\'s `name`" and "`name` (`path.ts`)"', () => {
+    const from = 'docs/adr/0041-an-android-link-names-the-chooser-in-front.md';
+    expect(possessivesIn("`lab-run.ts`'s `LIVE_SECS`, `run/app-health.ts`’s appAlive", from)).toEqual([]);
+    expect(possessivesIn("`lab-run.ts`'s `LIVE_MINS`", from)).toEqual(["lab-run.ts's LIVE_MINS"]);
+    expect(parentheticalsIn('`LIVE_SECS` (`lab-run.ts`)', from)).toEqual([]);
+    expect(parentheticalsIn('`LIVE_MINS` (`lab-run.ts`)', from)).toEqual(['`LIVE_MINS` (`lab-run.ts`)']);
+  });
+
+  it('a name with arguments is read as the name: "`askedOf(group)`"', () => {
+    const from = 'docs/verification.md';
+    expect(possessivesIn("lab-run.ts's `askedOf(group)`", from)).toEqual([]);
+    expect(parentheticalsIn('`askedMuch(group)` (lab-run.ts)', from)).toEqual(['`askedMuch(group)` (lab-run.ts)']);
+  });
+
+  it('a pointer split across a line break is read whole and named at its first line; one on a single line is left to the line pass', () => {
+    const from = 'src/adapters/simulator-reboot.ts';
+    const comment = ['/**', " * Read by run/app-health.ts's", " * `alive`, then lab-run.ts's `LIVE_MINS`, then lab-run.ts's", ' * `LIVE_SECS`.', ' */'].join('\n');
+    expect(acrossBreak(comment, (text) => possessives(text, from))).toEqual([{ line: 2, ref: "run/app-health.ts's alive" }]);
+    const markdown = ['Asked by `askedOf` (lab-run.ts), then `LIVE_MINS`', '(`lab-run.ts`) and `LIVE_SECS`', '(lab-run.ts).'].join('\n');
+    expect(acrossBreak(markdown, (text) => parentheticals(text, from))).toEqual([{ line: 1, ref: '`LIVE_MINS` (`lab-run.ts`)' }]);
+  });
 });
 
 describe('references in the prose', () => {
@@ -224,14 +274,20 @@ describe('references in the prose', () => {
     expect(dangling).toEqual([]);
   });
 
+  /** What `find` names in every file of the prose, on one line or across a line break (acrossBreak). */
+  const namedInProse = (find: (text: string, from: string) => Named[]): string[] =>
+    PROSE.flatMap((file) => {
+      const source = read(file);
+      const lines = logicalLines(source).flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
+      return [...lines, ...acrossBreak(source, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
+    });
+
   it("every `path.ts's camelName` and ``path.ts's `name` `` names a file that exists and a word of its code", () => {
-    const dangling = PROSE.flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => possessivesIn(text, file).map((p) => `${file}:${line}  ${p}`)));
-    expect(dangling).toEqual([]);
+    expect(namedInProse(possessives)).toEqual([]);
   });
 
   it('"`name` (path.ts)" names a word of its file\'s code', () => {
-    const dangling = PROSE.flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => parentheticalsIn(text, file).map((p) => `${file}:${line}  ${p}`)));
-    expect(dangling).toEqual([]);
+    expect(namedInProse(parentheticals)).toEqual([]);
   });
 
   it('the markdown of the prose points at no line (`live.ts:264`, `#L12`, "line 40 of x.ts")', () => {
