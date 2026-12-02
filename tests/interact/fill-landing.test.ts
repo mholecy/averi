@@ -130,10 +130,13 @@ describe('readingOf — the whole answer about one reading', () => {
    * under every Expectation of the grid, and the three-character readings of the case's own text alone — its value,
    * earlier text and placeholder — with the eager mark (a space). A third character says something new only of that
    * text: the value past the earlier text with a mark (`11 ` after `1`), a tail typed after it (`a1 ` for `11` after
-   * `a`), the value among more of itself (`111`); one foreign to the case (`A`, `b`, `-`, a bullet) gives no answer
-   * that a reading of two does not. Every reading of three of CHARS under the grid is 234 000 readingOf calls, about
-   * six times these, for no answer these miss and no mutant these let live (ADR 0038's A110 amendment, the check);
-   * under a mutation run's load it passed vitest's 5 s timeout, which counts the mutant killed, not an assertion.
+   * `a`), the value among more of itself (`111`); a third character foreign to the case (`A`, `-`, a bullet, a letter
+   * it does not hold) reaches answers for that case these do not, but no answer the grid's readings of up to two do
+   * not give for some case. Every reading of up to three of CHARS under the grid is 234 000 readingOf calls, about six
+   * times these, for no answer these miss across the grid and no mutant these let live: of the hand line mutants
+   * ADR 0038's A110 amendment names, and of the 603 Stryker mutants the sweep covers (its review's run), none killed
+   * by the whole sweep alone. Under a mutation run's load it passed vitest's 5 s timeout, which counts the mutant killed, not
+   * an assertion.
    */
   it('the invariants, over the readings of a small alphabet', () => {
     const CHARS = ['1', '2', 'a', 'A', 'b', ' ', '-', '•'];
