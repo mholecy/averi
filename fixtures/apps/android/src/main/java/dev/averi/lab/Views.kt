@@ -18,6 +18,8 @@ package dev.averi.lab
 // Also the screen-change cells (backlog A136, `swapScreen`): a drag on a list that replaces the screen, the live
 // golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework ActionBar, in a dialog.
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
+// views-dialog-swap's pages are not hosted by the activity's setContentView either: they live in a framework Dialog's
+// window (`dialogOver`), over a bare screen the activity hosts.
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -58,7 +60,7 @@ private object ViewsLayout {
 
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
- * cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
+ * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {

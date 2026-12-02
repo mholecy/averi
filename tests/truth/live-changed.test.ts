@@ -17,7 +17,13 @@ const touchedOnly = state([{ kind: 'touch', tag: '540,1300' }]);
 const CHANGED =
   'ERROR scroll_until id:"lab.views-swap.goal" stopped after 1 swipe — the swipe CHANGED THE SCREEN: none of the 12 elements the read before it listed by id (id:"lab.views-swap.page1", id:"lab.views-swap.list", id:"lab.views-swap.row1", …) is in the tree after it, and nothing it touched down on at (540,1300) is still listed — it most likely dismissed a sheet or a modal presented over the screen, or the app left the screen. The element is in the tree only after that change, on the new screen: not judged, not claimed visible, and no further swipe was sent.';
 const VISIBLE = 'Element id:"lab.views-actionbar-swap.goal" visible after 1 swipe. Rect {"x":127,"y":800,"width":825,"height":176}';
-const TIMED_OUT = 'ERROR scroll_until id:"lab.views-swap.goal": not found within 8000 ms';
+// averi's own stops: the goal absent or out of reach, said of the screen its swipe put in place.
+const MAX_SWIPES = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 30 swipes (maxSwipes) — the element never appeared in the tree.';
+const EXHAUSTED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 3 swipes — the content is exhausted: swiping up no longer changes the screen.';
+// No averi verdict: the client threw (a timeout), the device failed its tree read, the arguments were refused.
+const THROWN = 'ERROR (thrown) MCP error -32001: Request timed out';
+const TREE_FAILED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 0 swipes — last UI tree read failed: adb exited 1';
+const ARGS_REFUSED = 'ERROR scroll_until: maxSwipes must be a positive integer';
 
 describe('the changed cases: scroll_until for the goal on each screen-change cell, Android only, in the visibility group', () => {
   it('three cases on Android, one a cell, each one scroll_until for the goal by id', async () => {
@@ -65,7 +71,15 @@ describe('judgeChangedScroll — the swap logged is the premise, the changed sto
     expect(judgeChangedScroll([CHANGED], swapped, swapped)).toMatchObject({ outcome: 'LOUD', cls: 'no-swap' });
   });
 
-  it('the swap logged and any other reply: LOUD not-reached — the change unsaid, nothing claimed', () => {
-    expect(judgeChangedScroll([TIMED_OUT], swapped, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+  it('the swap logged and averi stopped with the goal absent or out of reach: MISMATCH changed-unsaid — a stop on the screen its own stroke put there', () => {
+    for (const stop of [MAX_SWIPES, EXHAUSTED]) {
+      expect(judgeChangedScroll([stop], swapped, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'changed-unsaid' });
+    }
+  });
+
+  it('the swap logged and a reply that claims nothing: LOUD not-reached — no averi verdict to judge', () => {
+    for (const nothing of [THROWN, TREE_FAILED, ARGS_REFUSED]) {
+      expect(judgeChangedScroll([nothing], swapped, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+    }
   });
 });

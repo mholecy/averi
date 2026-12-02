@@ -541,15 +541,23 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
   });
   // A consistency check of the data, not a second judge: an entry pinning a class on a kind its rule never gives it
   // could never match. live-visibility.ts produces `stop-claim` only on a `visible` reply (live-changed.ts its
-  // `changed-claim` likewise); `tap-claim` on a `Tapped`
+  // `changed-claim` likewise, and its `changed-unsaid` only on scroll_until's own ERROR stop: `not found` or
+  // `refused`); `tap-claim` on a `Tapped`
   // reply (judgeTap), and in an absent-at-end case (`absent:<cell>`, judgeAbsentAtEnd) on any reply but `visible` once
   // the app logged something since the launch.
   const isAbsentAtEndKey = (key: string) => key.split(' ')[2]?.startsWith('absent:') === true;
   const tapClaimable = (key: string, kind: string) => kind === 'Tapped' || (isAbsentAtEndKey(key) && kind !== 'visible');
   const breaksItsRule = ([k, e]: readonly [string, Pick<(typeof LIVE_KNOWN)[string], 'cls' | 'kind'>]) =>
-    ((e.cls === 'stop-claim' || e.cls === 'changed-claim') && e.kind !== 'visible') || (e.cls === 'tap-claim' && !tapClaimable(k, e.kind));
+    ((e.cls === 'stop-claim' || e.cls === 'changed-claim') && e.kind !== 'visible') ||
+    (e.cls === 'changed-unsaid' && e.kind !== 'not found' && e.kind !== 'refused') ||
+    (e.cls === 'tap-claim' && !tapClaimable(k, e.kind));
   it('a claim pins a kind its rule claims on: a stop on `visible`; a tap on `Tapped`, or in an absent-at-end case on any kind but `visible`', () => {
     expect(Object.entries(LIVE_KNOWN).filter(breaksItsRule)).toEqual([]);
+  });
+  it('a changed-unsaid entry pins `not found` or `refused`, never `visible`', () => {
+    expect(breaksItsRule(['android uiautomator changed:views-swap', { cls: 'changed-unsaid', kind: 'not found' }])).toBe(false);
+    expect(breaksItsRule(['android uiautomator changed:views-swap', { cls: 'changed-unsaid', kind: 'refused' }])).toBe(false);
+    expect(breaksItsRule(['android uiautomator changed:views-swap', { cls: 'changed-unsaid', kind: 'visible' }])).toBe(true);
   });
   it('an absent-at-end entry with a tap-claim: on `not found` it pins a kind its rule gives; on `visible`, or on a tap case\'s `not found`, it does not', () => {
     expect(breaksItsRule(['ios wda absent:scroll-top-edge-end', { cls: 'tap-claim', kind: 'not found' }])).toBe(false);

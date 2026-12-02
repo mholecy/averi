@@ -1,3 +1,4 @@
+import { CHANGED_CELLS } from '../../../scripts/truth/live-changed.js';
 import { ANDROID, type KnownFile } from './known.js';
 
 // The views family's ratchet (fixtures/apps/cells/views.json, backlog D77): classic Android Views, views-banner
@@ -13,7 +14,8 @@ import { ANDROID, type KnownFile } from './known.js';
 // Their pairs are read by tests/ui-tree/read-tree.test.ts, their live cases by scripts/truth/live-changed.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
-const SWAP_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'].flatMap((cell) => [cell, `${cell}-two`]);
+/** The six dumps: each screen-change cell (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin. */
+const SWAP_DUMPS = CHANGED_CELLS.flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {
   family: 'views',
@@ -21,6 +23,6 @@ export const views: KnownFile = {
   counts: {
     [`${ANDROID}/views-banner.xml`]: 6,
     [DRAWN_OVER]: 10,
-    ...Object.fromEntries(SWAP_CELLS.map((cell) => [`${ANDROID}/${cell}.xml`, 0])),
+    ...Object.fromEntries(SWAP_DUMPS.map((dump) => [`${ANDROID}/${dump}.xml`, 0])),
   },
 };

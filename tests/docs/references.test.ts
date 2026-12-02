@@ -152,7 +152,6 @@ function possessives(text: string, from: string): Named[] {
   }
   return out;
 }
-const possessivesIn = (text: string, from: string): string[] => possessives(text, from).map((p) => p.ref);
 
 /** The parenthesised pointers in a text of `from` that name nothing: "`name` (path.ts)", the file in backticks or not, whose file's code holds no such word (holds). */
 function parentheticals(text: string, from: string): Named[] {
@@ -163,16 +162,14 @@ function parentheticals(text: string, from: string): Named[] {
   }
   return out;
 }
-const parentheticalsIn = (text: string, from: string): string[] => parentheticals(text, from).map((p) => p.ref);
 
 /**
- * What `find` names across a line break of `source`: each line (logicalLines) joined to the next by one space, the
- * next's lead (tests/helpers/comments.ts#LEAD) dropped, and only a pointer that straddles the join kept — one on a
- * single line is left to the pass over the lines — named at the line it starts on. logicalLines joins only a cut path
+ * What `find` names across a line break of a source read as `lines` (logicalLines, as namedIn reads them): each line
+ * joined to the next by one space, the next's lead (tests/helpers/comments.ts#LEAD) dropped, and only a pointer that
+ * straddles the join kept — one on a single line is left to the pass over the lines — named at the line it starts on. logicalLines joins only a cut path
  * (tests/helpers/comments.ts#wrapped), and comments.test.ts reads its lines too: this pass widens this guard alone.
  */
-function acrossBreak(source: string, find: (text: string) => Named[]): { line: number; ref: string }[] {
-  const lines = logicalLines(source);
+function acrossBreak(lines: readonly { line: number; text: string }[], find: (text: string) => Named[]): { line: number; ref: string }[] {
   return lines.slice(0, -1).flatMap(({ line, text }, i) => {
     const head = text.trimEnd();
     const join = head.length;
@@ -184,8 +181,9 @@ function acrossBreak(source: string, find: (text: string) => Named[]): { line: n
 
 /** What `find` names in `source`, the text of `file`, on one line or across a line break (acrossBreak), each as `file:line  ref`. */
 function namedIn(source: string, file: string, find: (text: string, from: string) => Named[]): string[] {
-  const lines = logicalLines(source).flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
-  return [...lines, ...acrossBreak(source, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
+  const lines = logicalLines(source);
+  const onLines = lines.flatMap(({ line, text }) => find(text, file).map((p) => ({ line, ref: p.ref })));
+  return [...onLines, ...acrossBreak(lines, (text) => find(text, file))].map(({ line, ref }) => `${file}:${line}  ${ref}`);
 }
 
 /** Every reference in the prose, with where it starts. */
@@ -216,45 +214,45 @@ describe('how a reference resolves', () => {
 
   it("`path.ts's camelName` names a file that exists and a word its code holds; an acronym or a plain word after it is no name", () => {
     const from = 'src/adapters/simulator-reboot.ts';
-    expect(possessivesIn("(run/app-health.ts's appAlive: unknown line", from)).toEqual([]);
-    expect(possessivesIn("lab-run.ts's iOS counterpart, baseline.ts's WDA run, live.ts's own groups", from)).toEqual([]);
-    expect(possessivesIn("run/app-health.ts's appGone line", from)).toEqual(["run/app-health.ts's appGone"]);
-    expect(possessivesIn("run/no-such-file.ts's appAlive line", from)).toEqual(["run/no-such-file.ts's appAlive"]);
+    expect(possessives("(run/app-health.ts's appAlive: unknown line", from).map((p) => p.ref)).toEqual([]);
+    expect(possessives("lab-run.ts's iOS counterpart, baseline.ts's WDA run, live.ts's own groups", from).map((p) => p.ref)).toEqual([]);
+    expect(possessives("run/app-health.ts's appGone line", from).map((p) => p.ref)).toEqual(["run/app-health.ts's appGone"]);
+    expect(possessives("run/no-such-file.ts's appAlive line", from).map((p) => p.ref)).toEqual(["run/no-such-file.ts's appAlive"]);
   });
 
   it("``path.ts's `name` `` names a word its file's code holds, whatever its case; a name the file does not hold, or a file that is none, is named", () => {
     const from = 'docs/verification.md';
-    expect(possessivesIn("lab-run.ts's `LIVE_SECS`, run/app-health.ts’s `appAlive()`, words.ts's `EXIT.nothingDone`, live.ts's `--only all`", from)).toEqual([]);
-    expect(possessivesIn("lab-run.ts's `LIVE_MINS` and run/app-health.ts's `alive`", from)).toEqual(["lab-run.ts's LIVE_MINS", "run/app-health.ts's alive"]);
-    expect(possessivesIn("words.ts's `EXIT.nothingMuch`, no-such-file.ts's `LIVE_SECS`", from)).toEqual(["words.ts's EXIT.nothingMuch", "no-such-file.ts's LIVE_SECS"]);
+    expect(possessives("lab-run.ts's `LIVE_SECS`, run/app-health.ts’s `appAlive()`, words.ts's `EXIT.nothingDone`, live.ts's `--only all`", from).map((p) => p.ref)).toEqual([]);
+    expect(possessives("lab-run.ts's `LIVE_MINS` and run/app-health.ts's `alive`", from).map((p) => p.ref)).toEqual(["lab-run.ts's LIVE_MINS", "run/app-health.ts's alive"]);
+    expect(possessives("words.ts's `EXIT.nothingMuch`, no-such-file.ts's `LIVE_SECS`", from).map((p) => p.ref)).toEqual(["words.ts's EXIT.nothingMuch", "no-such-file.ts's LIVE_SECS"]);
   });
 
   it('"`name` (path.ts)" names a word its file\'s code holds; a name the file does not hold, or a file that is none, is named', () => {
     const from = 'docs/adr/0041-an-android-link-names-the-chooser-in-front.md';
-    expect(parentheticalsIn('`LIVE_SECS` (lab-run.ts), `appAlive()` (run/app-health.ts), `--only` (live.ts)', from)).toEqual([]);
-    expect(parentheticalsIn('`LIVE_MINS` (lab-run.ts) and `LIVE_SECS` (no-such-file.ts)', from)).toEqual(['`LIVE_MINS` (lab-run.ts)', '`LIVE_SECS` (no-such-file.ts)']);
+    expect(parentheticals('`LIVE_SECS` (lab-run.ts), `appAlive()` (run/app-health.ts), `--only` (live.ts)', from).map((p) => p.ref)).toEqual([]);
+    expect(parentheticals('`LIVE_MINS` (lab-run.ts) and `LIVE_SECS` (no-such-file.ts)', from).map((p) => p.ref)).toEqual(['`LIVE_MINS` (lab-run.ts)', '`LIVE_SECS` (no-such-file.ts)']);
   });
 
   it('a file in backticks is read as the file: "`path.ts`\'s `name`" and "`name` (`path.ts`)"', () => {
     const from = 'docs/adr/0041-an-android-link-names-the-chooser-in-front.md';
-    expect(possessivesIn("`lab-run.ts`'s `LIVE_SECS`, `run/app-health.ts`’s appAlive", from)).toEqual([]);
-    expect(possessivesIn("`lab-run.ts`'s `LIVE_MINS`", from)).toEqual(["lab-run.ts's LIVE_MINS"]);
-    expect(parentheticalsIn('`LIVE_SECS` (`lab-run.ts`)', from)).toEqual([]);
-    expect(parentheticalsIn('`LIVE_MINS` (`lab-run.ts`)', from)).toEqual(['`LIVE_MINS` (`lab-run.ts`)']);
+    expect(possessives("`lab-run.ts`'s `LIVE_SECS`, `run/app-health.ts`’s appAlive", from).map((p) => p.ref)).toEqual([]);
+    expect(possessives("`lab-run.ts`'s `LIVE_MINS`", from).map((p) => p.ref)).toEqual(["lab-run.ts's LIVE_MINS"]);
+    expect(parentheticals('`LIVE_SECS` (`lab-run.ts`)', from).map((p) => p.ref)).toEqual([]);
+    expect(parentheticals('`LIVE_MINS` (`lab-run.ts`)', from).map((p) => p.ref)).toEqual(['`LIVE_MINS` (`lab-run.ts`)']);
   });
 
   it('a name with arguments is read as the name: "`askedOf(group)`"', () => {
     const from = 'docs/verification.md';
-    expect(possessivesIn("lab-run.ts's `askedOf(group)`", from)).toEqual([]);
-    expect(parentheticalsIn('`askedMuch(group)` (lab-run.ts)', from)).toEqual(['`askedMuch(group)` (lab-run.ts)']);
+    expect(possessives("lab-run.ts's `askedOf(group)`", from).map((p) => p.ref)).toEqual([]);
+    expect(parentheticals('`askedMuch(group)` (lab-run.ts)', from).map((p) => p.ref)).toEqual(['`askedMuch(group)` (lab-run.ts)']);
   });
 
   it('a pointer split across a line break is read whole and named at its first line; one on a single line is left to the line pass', () => {
     const from = 'src/adapters/simulator-reboot.ts';
     const comment = ['/**', " * Read by run/app-health.ts's", " * `alive`, then lab-run.ts's `LIVE_MINS`, then lab-run.ts's", ' * `LIVE_SECS`.', ' */'].join('\n');
-    expect(acrossBreak(comment, (text) => possessives(text, from))).toEqual([{ line: 2, ref: "run/app-health.ts's alive" }]);
+    expect(acrossBreak(logicalLines(comment), (text) => possessives(text, from))).toEqual([{ line: 2, ref: "run/app-health.ts's alive" }]);
     const markdown = ['Asked by `askedOf` (lab-run.ts), then `LIVE_MINS`', '(`lab-run.ts`) and `LIVE_SECS`', '(lab-run.ts).'].join('\n');
-    expect(acrossBreak(markdown, (text) => parentheticals(text, from))).toEqual([{ line: 1, ref: '`LIVE_MINS` (`lab-run.ts`)' }]);
+    expect(acrossBreak(logicalLines(markdown), (text) => parentheticals(text, from))).toEqual([{ line: 1, ref: '`LIVE_MINS` (`lab-run.ts`)' }]);
   });
 
   it('a file of the prose is read on its lines and across their breaks: a dangling pointer on one line and one split over two are both named', () => {

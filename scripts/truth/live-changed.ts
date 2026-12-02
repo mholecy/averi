@@ -1,6 +1,6 @@
 import type { Case } from './live-cases.js';
 import { firedSince, short, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
-import { claimsVisible, replyKind, screenChangedSaid } from './replies.js';
+import { claimsVisible, replyKind, screenChangedSaid, scrollVerdictSaid } from './replies.js';
 import { labSelector, type LabState } from './schema.js';
 
 /**
@@ -26,9 +26,12 @@ const SWAP = { kind: 'screen', tag: 'two' } as const;
  * One scroll_until's reply against the app's log since the launch: no swap logged is LOUD `no-swap` (the drag never
  * replaced the screen, so nothing was asked); the swap logged and the changed stop said is ok; the swap logged and the
  * goal claimed visible is MISMATCH `changed-claim` (found on the screen averi's own stroke put there, and said found);
- * the swap logged and any other reply is LOUD `not-reached` — nothing claimed, the change unsaid. Only the claim can
- * fail the gate, as a MISMATCH no KNOWN entry holds; a LOUD `no-swap` or `not-reached` is reported and fails no run
- * (live-known.ts's convention).
+ * the swap logged and another stop of scroll_until's own (replies.ts#scrollVerdictSaid: the goal never appeared, the
+ * swipe budget spent, the content exhausted) is MISMATCH `changed-unsaid` (absent or out of reach, said of the screen
+ * its own stroke put there, the change unsaid); the swap logged and a reply that is no averi verdict (the client threw,
+ * a timeout among them; the device failed its tree read; the arguments refused) is LOUD `not-reached` — nothing
+ * claimed either way. A claim and a stop each fail the gate, as a MISMATCH no KNOWN entry holds; a LOUD `no-swap` or
+ * `not-reached` is reported and fails no run (live-known.ts's convention).
  */
 export function judgeChangedScroll([scroll]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
   const kind = replyKind(scroll);
@@ -37,7 +40,8 @@ export function judgeChangedScroll([scroll]: readonly string[], state: LabState,
   }
   if (screenChangedSaid(scroll)) return { outcome: 'ok', kind, why: `the swap logged, and averi said its swipe changed the screen: ${short(scroll)}` };
   if (claimsVisible(scroll)) return { outcome: 'MISMATCH', cls: 'changed-claim', kind, why: `averi says ${short(scroll)} — on the page its own swipe put in place, the change unsaid` };
-  return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the swap logged, and averi said neither the change nor a stop: ${short(scroll)}` };
+  if (scrollVerdictSaid(scroll)) return { outcome: 'MISMATCH', cls: 'changed-unsaid', kind, why: `averi says ${short(scroll)} — a stop on the page its own swipe put in place, the change unsaid` };
+  return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the swap logged, and averi gave no verdict: ${short(scroll)}` };
 }
 
 /** One case a cell: `changed:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */

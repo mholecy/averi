@@ -1846,8 +1846,14 @@ app's — two screens sharing one are still one screen (residual 22).
      fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
      the one with the other is not told. A presented window that shares an id of its own with the screen beneath keeps
      it one screen, as on iOS.
-   - The live golden: only a claim fails a run, as an unknown MISMATCH (`changed-claim`); a LOUD `no-swap` (the cell's
-     swap never logged) or `not-reached` fails none (scripts/truth/live-known.ts's convention).
+   - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
+     MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
+     (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
+     cell's swap never logged) or `not-reached` (no averi verdict: the client threw, the tree read failed, the
+     arguments refused) fails none (scripts/truth/live-known.ts's convention).
+   - The theme a cell asks: MainActivity#show recreates the activity when the next cell wants another theme (the
+     framework ActionBar's or the lab's own), the in-process switch from one cell to the next. The lab's launches go
+     through a force-stop and `am start`, so a live case starts its activity in its cell's theme and never recreates.
 
 ## Bug notes
 

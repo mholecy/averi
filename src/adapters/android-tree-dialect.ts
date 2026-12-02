@@ -233,11 +233,25 @@ function someAdjacentPair(root: RawNode, pair: (parent: RawNode, first: RawNode,
   return kids.some((kid, i) => i + 1 < kids.length && pair(root, kid, kids[i + 1])) || kids.some((kid) => someAdjacentPair(kid, pair));
 }
 
+/**
+ * A node's resource-id, read once: `com.bank.app:id/touch_outside` is `{ pkg: 'com.bank.app', entry: 'touch_outside' }`
+ * (split at the first `:id/`). An id with no `:id/` — a Compose test tag dumped as the id — is all entry, no package;
+ * no id, or an empty one, is undefined.
+ */
+interface ResourceId {
+  pkg?: string;
+  entry: string;
+}
+function resourceIdOf(raw: string | undefined): ResourceId | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  const at = raw.indexOf(':id/');
+  return at < 0 ? { entry: raw } : { pkg: raw.slice(0, at), entry: raw.slice(at + ':id/'.length) };
+}
+
 /** A view id's entry name — `touch_outside` of `com.bank.app:id/touch_outside` — or undefined for no `…:id/…` id. */
 function idEntry(n: RawNode): string | undefined {
-  const id = n['resource-id'] ?? '';
-  const at = id.indexOf(':id/');
-  return at < 0 ? undefined : id.slice(at + ':id/'.length);
+  const id = resourceIdOf(n['resource-id']);
+  return id?.pkg === undefined ? undefined : id.entry;
 }
 
 /**
@@ -272,8 +286,8 @@ interface Around {
 const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
   raw.class === 'android.view.View' && !children.some((child) => child.class === 'android.view.ViewGroup');
 
-/** The resource-id namespace of the platform's own views (types.ts#UiNode.frameworkId). */
-const FRAMEWORK_ID_PREFIX = 'android:id/';
+/** The package of the platform's own views' resource-ids, `android:id/…` (types.ts#UiNode.frameworkId). */
+const FRAMEWORK_PACKAGE = 'android';
 
 function normalizeNode(raw: RawNode, around: Around): UiNode {
   const className = raw.class?.split('.').pop() ?? '';
@@ -296,6 +310,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
   // MaterialAutoCompleteTextView, the exposed dropdown) inherit the platform name. The suffix also covers a view that
   // sets its own accessibility class name (no measured case).
   const isTextInput = className.endsWith('EditText') || className.endsWith('AutoCompleteTextView') || composeTextInput;
+  const resourceId = resourceIdOf(raw['resource-id']);
   const { rect, clippedOut } = nodeBounds(raw.bounds, around.parent);
   const clips = raw.scrollable === 'true';
   const inProvider = around.inProvider || providesNodes(raw, rawChildren);
@@ -305,7 +320,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     role: isTextInput ? 'textfield' : (ROLE_MAP[className] ?? (rawChildren.length > 0 ? 'container' : 'other')),
     label: contentDesc ?? text,
     // resource-id is "com.example.app:id/login_button" — selectors use the short name
-    identifier: emptyToNull(raw['resource-id']?.split('/').pop()),
+    identifier: emptyToNull(resourceId?.entry.split('/').pop()),
     value: isTextInput ? rawText : null,
     rect,
     children,
@@ -320,7 +335,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     // Not enabled, as the dump says it (types.ts#UiNode.disabled): a missing attribute stays unknown.
     ...(raw.enabled === 'false' && { disabled: true as const }),
     // The platform's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's own namespace.
-    ...(raw['resource-id']?.startsWith(FRAMEWORK_ID_PREFIX) === true && { frameworkId: true as const }),
+    ...(resourceId?.pkg === FRAMEWORK_PACKAGE && { frameworkId: true as const }),
   };
   // An EMPTY classic EditText dumps its HINT as `text` — AccessibilityNodeInfo
   // .getText() returns the hint while isShowingHintText() — and the API 33
