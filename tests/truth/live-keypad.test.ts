@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { caseConfig, selectCases } from '../../scripts/truth/live-cases.js';
-import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadFlow, motionSaid } from '../../scripts/truth/live-keypad.js';
+import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadCases, keypadFlow, motionSaid } from '../../scripts/truth/live-keypad.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
 // The keypad cases (scripts/truth/live-keypad.ts, backlog A105a): a flow's `type_pin:` with `keypad:` on each keypad
@@ -49,6 +49,10 @@ describe('the keypad cases: each keypad cell by id_pattern and by text_pattern, 
       "a flow's `type_pin:` of 6 digits on a pad whose digits are laid anew 1.5 s after each press, its keys by id_pattern: the pad received the PIN",
       "a flow's `type_pin:` of 6 digits on a pad that slides 600 ms to another offset after each press, its keys by id_pattern: the pad received the PIN",
     ]);
+  });
+
+  it('keypadCases says what its specOf reads, not a table of its own', () => {
+    expect(keypadCases(() => ({ motion: 'shuffle', afterMs: 250 }))[0].says).toContain('laid anew 0.25 s after each press');
   });
 
   it('motionSaid: each motion, at once or late', () => {

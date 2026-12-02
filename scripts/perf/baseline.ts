@@ -57,7 +57,7 @@ import {
  * scroll_until the last row of a 45-row picker (content ~3 screens tall), and ensure_state cold (the app stopped: detect fails, the
  * reach flow launches, taps the catalog row, waits) and warm (right after: detect alone), and a `type_pin:` of six
  * digits on the app's own keypad (keypad-static, Android only: its keys by id_pattern, one round and `twice`; backlog
- * A105a — each key is a tap followed by the flow's settle, so the scenario measures a keypad entry's whole wall clock,
+ * A105a — each key is read settled, then tapped, so the scenario measures a keypad entry's whole wall clock,
  * its breakdown how many tree dumps and sleeps a round of six keys costs). The React Native app
  * runs its own: a tree read and the two fills on rn-field. A scenario that cannot run on this host — the OCR assert where
  * the macOS Vision recognizer does not work — is recorded `unavailable` and the run goes on; one whose reply is an error or
