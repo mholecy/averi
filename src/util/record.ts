@@ -26,6 +26,7 @@ export const recordRefusingProto = <T extends z.ZodTypeAny>(
 ): z.ZodEffects<z.ZodRecord<z.ZodString, T>, Record<string, z.output<T>>, Record<string, z.input<T>>> =>
   z.preprocess((v, ctx) => {
     if (typeof v === 'object' && v !== null && Object.hasOwn(v, '__proto__')) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['__proto__'], message: PROTO_KEY_REFUSED });    }
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['__proto__'], message: PROTO_KEY_REFUSED });
+    }
     return v;
   }, z.record(value)) as z.ZodEffects<z.ZodRecord<z.ZodString, T>, Record<string, z.output<T>>, Record<string, z.input<T>>>;

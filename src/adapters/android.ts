@@ -592,9 +592,10 @@ export class AndroidAdapter implements DeviceAdapter {
       const status = raw.trim().slice(0, 200);
       // "null root node" is uiautomator saying the app has no window to dump YET
       // (cold launch, ~2-3 s; mid-animation); a dump cut short lost its tail,
-      // which the next dump may bring whole, so it waits for nothing. A one-shot read opts into a
-      // single bounded retry for either with `settle` — one in all; pollers do NOT —
-      // their own poll interval already is the retry, and a hidden extra
+      // which the next dump may bring whole, so it waits for nothing. A
+      // one-shot read opts into a single bounded retry for either with
+      // `settle` — one in all; pollers do NOT — their own poll interval
+      // already is the retry, and a hidden extra
       // dump per miss would only shrink the number of probes their deadline
       // affords.
       const nullRoot = tree === 'no-xml' && NULL_ROOT_RE.test(status);

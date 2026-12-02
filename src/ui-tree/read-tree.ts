@@ -597,8 +597,8 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * (`anotherScreen`) — and no stroke among them touched down on a node of that read that the read after STILL LISTS
  * (`touchedPersists`: a labelled node by role and label, a scroll view by its rect; the root and a screen frame
  * aside). Then what the strokes moved was not content but the screen itself: a sheet or a modal they touched down on
- * dismissed, the app gone elsewhere — and a target found now is found on that other screen, not brought into view. Measured under idb: beneath
- * the lab's large sheet (sheet-background), whose tree lists the sheet's button alone and no sign of the sheet,
+ * dismissed, the app gone elsewhere — and a target found now is found on that other screen, not brought into view.
+ * Measured under idb: beneath the lab's large sheet (sheet-background), whose tree lists the sheet's button alone and no sign of the sheet,
  * `scroll_until` for A stroked from (201,175) on the sheet's bare surface, the stroke DISMISSED it, and the next read
  * listed the host's A–D: "fully visible after 1 swipe". It stops there, saying so, and sends nothing more onto the
  * new screen. averi never claims a stop after its own stroke changed the presented layer; where the tree shows the
@@ -626,9 +626,9 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  *   paced (interact/stroke-plan.ts#PACED; ADR 0018, "idb's presented layer", Decision 4), 524 pt in 1.5 s carrying it
  *   ~570 pt and keeping two rows. That narrows the case, not closes it: a list whose rows are taller than a stroke's
  *   overlap, or one that flings further at that pace, still reads `changed`. A sheet's dismiss region or an app's own
- *   dim over the whole screen is a screen frame, so an id it carries (UIKit's `PopoverDismissRegion` under idb and
- *   WDA, the lab's `lab.dim-cover.overlay`) no longer keeps two reads one screen: a stroke that replaces every identified row
- *   of a medium sheet reads `changed` too (ADR 0018, "a screen frame's id names no screen");
+ *   dim over the whole screen is a screen frame, and a screen frame's id never keeps two reads one screen (UIKit's
+ *   `PopoverDismissRegion` under idb and WDA, the lab's `lab.dim-cover.overlay`): a stroke that replaces every
+ *   identified row of a medium sheet reads `changed` too (ADR 0018, "a screen frame's id names no screen");
  * - a stroke whose touched node PERSISTS while the sheet goes — a row label the host repeats by role and label (a
  *   picker sheet over a list of the same items), a title, a scroll view at the very rect of one the host lists — keeps
  *   it unchanged, the stop claimed;

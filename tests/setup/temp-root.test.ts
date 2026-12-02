@@ -18,7 +18,7 @@ describe('leftovers — what a run left in its temporary root that nothing allow
         'averi-golden-ocr-probe',
         'averi-wda-AAAA-1111.log',
         'averi-wda-BUILD-FAIL-1.log',
-        'tsx-502',
+        `tsx-${process.geteuid?.() ?? 'user'}`,
         'node-compile-cache',
         'TemporaryDirectory.26r06u',
       ]),

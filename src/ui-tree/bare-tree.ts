@@ -278,9 +278,9 @@ export const nodeCount = (nodes: readonly UiNode[]): string => countOf(nodes.len
 export const BARE_TREE_CONTENTS = "nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)";
 
 /**
- * What a bare tree holds when its root is marked presented and it shows no spinner (`listsPresentedAlone`), as every sentence that reports one
- * says it in `BARE_TREE_CONTENTS`'s place: the screen is rendered, and the read lists only the layer presented over it,
- * which lists nothing of its own — so no wait changes the read, and each sentence's advice is to close the layer or
+ * What a bare tree holds when its root is marked presented and it shows no spinner (`listsPresentedAlone`), as every
+ * sentence that reports one says it in `BARE_TREE_CONTENTS`'s place: the screen is rendered, and the read lists only
+ * the layer presented over it, which lists nothing of its own — so no wait changes the read, and each sentence's advice is to close the layer or
  * compare with screenshot, never to wait for the screen to render.
  */
 export const PRESENTED_ALONE_CONTENTS = 'only a presented layer, listed alone and listing nothing of its own (the screen beneath it is not in this read)';

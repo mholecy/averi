@@ -42,7 +42,7 @@ Arguments:
 - `intent`: Android only: am start parameters for custom entry points; without activity, resolved within the package (am start -p)
   - `action`: e.g. android.intent.action.SEND (am start -a)
   - `data`: Intent data URI (am start -d)
-  - `mimeType`: MIME type (-t) of the intent's data (am start -t)
+  - `mimeType`: MIME type (-t) of the intent's data
   - `categories`: One -c each: every category is passed to am start as its own -c
   - `extras`: String extras (--es key value)
 

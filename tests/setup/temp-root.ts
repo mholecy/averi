@@ -26,22 +26,15 @@ import { join } from 'node:path';
 const SHARED = ['averi-ocr-bin', 'averi-golden-ocr-probe', `tsx-${process.geteuid?.() ?? 'user'}`, 'node-compile-cache'];
 
 /**
- * What a run may leave in its root: the shared caches by their fixed names (tsx's `tsx-<user>`), a WDA server's log
+ * What a run may leave in its root beside the shared caches (`SHARED`, by their names): a WDA server's log
  * (src/adapters/wda.ts#WdaServer, `averi-wda-<udid>.log`, one fixed name per device), and the folder the Swift driver
  * leaves behind a compile (`TemporaryDirectory.<random>`: the OCR probe's, when its shared cache is cold).
  */
-const ALLOWED: readonly RegExp[] = [
-  /^averi-ocr-bin$/,
-  /^averi-golden-ocr-probe$/,
-  /^averi-wda-.+\.log$/,
-  /^tsx-.+$/,
-  /^node-compile-cache$/,
-  /^TemporaryDirectory\..+$/,
-];
+const ALLOWED: readonly RegExp[] = [/^averi-wda-.+\.log$/, /^TemporaryDirectory\..+$/];
 
 /** The entries of a run's root that nothing allows, in the order given: what a test made and did not remove. */
 export function leftovers(entries: readonly string[]): string[] {
-  return entries.filter((e) => !ALLOWED.some((allowed) => allowed.test(e)));
+  return entries.filter((e) => !SHARED.includes(e) && !ALLOWED.some((allowed) => allowed.test(e)));
 }
 
 /**
