@@ -135,13 +135,13 @@
     "group": "core",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.34 % on 2026-12-02 (round w1b at close, A94's code-review follow-up merged; `npm run mutate -- --group core --force`, cold, 355 s): 242 mutants, 237 killed, 4 survived, 1 runtime error. The floor stays"
+    "baseline": "98.35 % on 2026-12-02 (round w2a at close: A111's FOLDER_END shared by the own home and the own tmp; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts,src/adapters/ios-liveness.ts,src/interact/fill-landing.ts,src/ui-tree/draw-order.ts`, cold, 146 s): 243 mutants, 238 killed, 4 survived, 1 runtime error — the same survivors and the same runtime error as before. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "core",
     "tests": ["tests/adapters/exec.test.ts", "tests/adapters/exec-home.test.ts"],
-    "floor": 76,
-    "baseline": "78.26 % on 2026-12-02 (A93, joined: a closed stdin no crash, an outside kill no timeout; tests/adapters/exec-home.test.ts joins its tests in A98's review round 1; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts`, cold, alone, 25 s at load 2, the core group's tests): 69 mutants, 54 killed, 13 survived, 2 without coverage — execOptions' shape (an undefined key kept: the tests pin behaviour, this ADR's Consequences), the stdin guard and its optional chains, `encoding: 'buffer'` emptied, the cause's undefined arm, a non-numeric exit code read as one, and hostTmp's empty read. Without exec-home.test.ts (A98's first core run) 75.36 %: hostHome's catch uncovered. tests/adapters/exec.test.ts's HOME stubs read process.env through a node:os mock, so they hold under Stryker's worker threads (ADR 0038's A98 amendment). Floor 76, two under the score's whole number"
+    "floor": 79,
+    "baseline": "81.82 % on 2026-12-02 (round w2a at close: A109's ExecFailure details object and its code review's didNotAnswer / withNote; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts,src/adapters/ios-liveness.ts,src/interact/fill-landing.ts,src/ui-tree/draw-order.ts`, cold, 146 s): 77 mutants, 63 killed, 12 survived, 2 without coverage — the same classes as before: execOptions' shape, the stdin guard and its optional chains, the cause's undefined arm and hostTmp's empty read. Floor 79, two under the score's whole number"
   },
   "src/util/regex.ts": {
     "group": "core",
