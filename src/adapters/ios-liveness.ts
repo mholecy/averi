@@ -72,8 +72,11 @@ export function pgrepVerdict(error: unknown): 'yes' | 'no' | 'no-answer' | 'unre
  * exit is worded as android.ts#diagnoseDumpFailure words a killed
  * get-state: `pgrep timed out` for its own timeout (whose kill is a signal
  * too), else `pgrep was killed by SIGNAL` (from outside, or its own crash),
- * the line after either. No exit code and no signal (a spawn failure): the
- * line alone. Not exec's error: its message's first line.
+ * the line after either. Those two keep this leaf total; the stderr line
+ * never carries them, as ios.ts#isAppRunning asks for a reason only after
+ * an `unreadable` verdict, which pgrepVerdict never gives a timeout or a
+ * signal (ADR 0039's A93 amendment). No exit code and no signal (a spawn
+ * failure): the line alone. Not exec's error: its message's first line.
  * Host paths leave the line; `host` is the caller's, as this leaf reads
  * nothing.
  */
