@@ -320,7 +320,7 @@ false-covers, text, react-native, held, views, keypad — scripts/truth/schema.t
 `fixtures/apps/cells.json`, which `node --import tsx scripts/truth/catalog.ts` generates from them (`--check` exits 1
 when it is stale; tests/truth/catalog.test.ts fails then too), each cell stamped with its `family`, by which each app
 routes it to its family's file (`AveriLab/<Family>.swift`, `dev/averi/lab/<Family>.kt`). A cell's `config` is merged
-into the averi.yaml golden replays it under (`differential.ts#configFor`, through the truth's `config`). A cell may
+into the averi.yaml golden replays it under (`differential.ts#replayConfigs`, through the truth's `config`). A cell may
 name the platforms that build it (`platforms`) and, on Android, the navigation mode it is captured under
 (`navigation`): capture-run skips it elsewhere and says why (`catalog.ts#captureRefusal`, asked before the device's
 own `LabDevice.unsupported`), so `bands` (gesture) and `bands-three-button` sit in one run and neither replaces the

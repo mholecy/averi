@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { onTestFinished } from 'vitest';
 import type { FetchFn, SpawnFn, WdaChild } from '../../src/adapters/wda.js';
 import type { ExecFn, ExecResult } from '../../src/adapters/exec.js';
 
@@ -8,9 +9,10 @@ import type { ExecFn, ExecResult } from '../../src/adapters/exec.js';
  * The fakes that drive WdaServer without xcodebuild, a simulator or a socket:
  * an exec that records, a fetch scripted per URL, a spawn whose child never
  * has a pid (so nothing real is ever signalled), and a DerivedData directory
- * with or without an .xctestrun. Shared by the server's tests and the
- * adapter's at the tree-source seam that owns one, so the seam's tests
- * exercise the REAL WdaServer through the same fakes.
+ * with or without an .xctestrun, removed when the test that asked for it
+ * finishes. Shared by the server's tests and the adapter's at the
+ * tree-source seam that owns one, so the seam's tests exercise the REAL
+ * WdaServer through the same fakes.
  */
 export const WDA_STATUS = {
   value: { build: { productBundleIdentifier: 'com.facebook.WebDriverAgentRunner' } },
@@ -102,8 +104,10 @@ export function fakeSpawn(opts: { spawnError?: Error } = {}) {
   return { fn, spawns, kills, children };
 }
 
+/** A DerivedData directory in the temporary folder, removed when the calling test finishes: call it inside a test. */
 export async function tempDerivedData(withXctestrun = false): Promise<{ dd: string; products: string; xctestrun: string }> {
   const dd = await mkdtemp(join(tmpdir(), 'averi-wda-test-'));
+  onTestFinished(() => rm(dd, { recursive: true, force: true }));
   const products = join(dd, 'Build', 'Products');
   const xctestrun = join(products, 'WebDriverAgentRunner_iphonesimulator26.5-arm64.xctestrun');
   if (withXctestrun) {

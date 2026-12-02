@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { errorMessage } from '../../src/util/error-message.js';
@@ -387,23 +387,39 @@ export async function connect(side: Side, recording: Recording, profile: DeviceP
 
 // --- averi.yaml per variant ---
 
-let configDir: string | undefined;
-let configs = 0;
-
 /**
- * An averi.yaml for one recording: its tree source, the dismissal a variant asks for, and — the golden mode's — a lab
- * cell's own settings per platform (schema.ts#CellConfig, merged last: a cell's `ios.keyboardDismiss` is its variant).
+ * The averi.yaml files of one replay (compareRecording's, golden.ts#goldenRecording's) in a temporary folder of their
+ * own, made with the first file; the replay calls `remove` when it ends. The folder lives as long as the replay, not
+ * the process: the vitest workers that replay in process are stopped by a signal, and a signal runs no exit handler.
  */
-export async function configFor(recording: Recording, dismiss: unknown[] | undefined, cell?: CellConfig): Promise<string> {
-  configDir ??= join(tmpdir(), `averi-differential-${process.pid}`);
-  await mkdir(configDir, { recursive: true });
-  const kind = recording.source === 'uiautomator' ? undefined : recording.source;
-  const ios = { bundleId: REPLAYED_APP, ...(kind !== undefined && { treeSource: kind }), ...(dismiss !== undefined && { keyboardDismiss: dismiss }), ...cell?.ios };
-  const android = { package: REPLAYED_APP, ...cell?.android };
-  const path = join(configDir, `averi-${configs++}.yaml`);
-  // JSON is YAML: the config needs no YAML writer.
-  await writeFile(path, JSON.stringify({ app: { android, ios } }));
-  return path;
+export interface ReplayConfigs {
+  /**
+   * An averi.yaml for one recording: its tree source, the dismissal a variant asks for, and — the golden mode's — a lab
+   * cell's own settings per platform (schema.ts#CellConfig, merged last: a cell's `ios.keyboardDismiss` is its variant).
+   */
+  configFor(recording: Recording, dismiss: unknown[] | undefined, cell?: CellConfig): Promise<string>;
+  /** Removes the folder and every file in it; nothing when no file was made. */
+  remove(): Promise<void>;
+}
+
+export function replayConfigs(): ReplayConfigs {
+  let dir: Promise<string> | undefined;
+  let configs = 0;
+  return {
+    async configFor(recording, dismiss, cell) {
+      dir ??= mkdtemp(join(tmpdir(), 'averi-differential-'));
+      const kind = recording.source === 'uiautomator' ? undefined : recording.source;
+      const ios = { bundleId: REPLAYED_APP, ...(kind !== undefined && { treeSource: kind }), ...(dismiss !== undefined && { keyboardDismiss: dismiss }), ...cell?.ios };
+      const android = { package: REPLAYED_APP, ...cell?.android };
+      const path = join(await dir, `averi-${configs++}.yaml`);
+      // JSON is YAML: the config needs no YAML writer.
+      await writeFile(path, JSON.stringify({ app: { android, ios } }));
+      return path;
+    },
+    async remove() {
+      if (dir !== undefined) await rm(await dir, { recursive: true, force: true });
+    },
+  };
 }
 
 // --- one recording ---
@@ -411,6 +427,15 @@ export async function configFor(recording: Recording, dismiss: unknown[] | undef
 const same = (a: Outcome, b: Outcome) => a.reply === b.reply && a.device.length === b.device.length && a.device.every((c, i) => c === b.device[i]);
 
 export async function compareRecording(recording: Recording, oldSide: Side, newSide: Side, opts: Options = {}): Promise<RecordingResult> {
+  const configs = replayConfigs();
+  try {
+    return await compareUnder(configs, recording, oldSide, newSide, opts);
+  } finally {
+    await configs.remove();
+  }
+}
+
+async function compareUnder(configs: ReplayConfigs, recording: Recording, oldSide: Side, newSide: Side, opts: Options): Promise<RecordingResult> {
   const tools = opts.tools ?? EVERY;
   const result: RecordingResult = {
     recording: recording.id,
@@ -447,7 +472,7 @@ export async function compareRecording(recording: Recording, oldSide: Side, newS
 
   // The base variant first: its snapshot names the targets and whether the keyboard is in the tree.
   const base = variantsOf(recording, { targets: [], shared: [], keyboard: false })[0];
-  const baseConfig = await configFor(recording, undefined);
+  const baseConfig = await configs.configFor(recording, undefined);
   let o = await connect(oldSide, recording, base.profile);
   let n = await connect(newSide, recording, base.profile);
   const snap = await both(base.name, o, n, { tool: 'ui_snapshot', args: { platform: recording.platform } }, baseConfig);
@@ -464,7 +489,7 @@ export async function compareRecording(recording: Recording, oldSide: Side, newS
       o = await connect(oldSide, recording, variant.profile);
       n = await connect(newSide, recording, variant.profile);
     }
-    const config = variant.dismiss === undefined ? baseConfig : await configFor(recording, variant.dismiss);
+    const config = variant.dismiss === undefined ? baseConfig : await configs.configFor(recording, variant.dismiss);
     if (variant.name !== base.name && wanted.has('ui_snapshot')) await both(variant.name, o, n, { tool: 'ui_snapshot', args: { platform: recording.platform } }, config);
     for (const call of treeCalls(recording, wanted, snapshot.shared)) await both(variant.name, o, n, call, config);
     const scale = variant.profile.frame.width / (variant.profile.screen ?? recording.screen ?? DEFAULT_SCREEN[recording.platform]).width;

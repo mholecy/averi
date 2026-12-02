@@ -12,5 +12,6 @@ import { scopeOf } from './scripts/mutation/group.mjs';
 export default defineConfig({
   // Its own cache: a mutation run must not overwrite the normal suite's results cache (node_modules/.vite/vitest).
   cacheDir: 'node_modules/.vite-mutation',
-  test: { include: scopeOf(process.env).tests },
+  // The suite's temporary root (tests/setup/temp-root.ts, A131) without its refusal: a mutant may skip a removal.
+  test: { include: scopeOf(process.env).tests, globalSetup: ['tests/setup/mutation.global.ts'] },
 });

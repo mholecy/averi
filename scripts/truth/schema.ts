@@ -134,7 +134,7 @@ export interface CatalogCell {
   /** A form cell: fields, a submit, maybe a picker — no coloured targets. */
   form?: CatalogForm;
   /**
-   * The averi.yaml the golden mode replays the cell under (differential.ts#configFor): merged into its `app.ios` /
+   * The averi.yaml the golden mode replays the cell under (differential.ts#replayConfigs): merged into its `app.ios` /
    * `app.android` — a config variant (calibration.json #7, #19: `ios.keyboardDismiss`). Copied into the truth file
    * (CellTruth.config), so a capture is replayed as it was captured.
    */
