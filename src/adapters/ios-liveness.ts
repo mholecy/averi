@@ -68,7 +68,14 @@ export function pgrepVerdict(error: unknown): 'yes' | 'no' | 'no-answer' | 'unre
  * to launchctl: `exit N: <stderr's last non-empty line>` — not the error's
  * message, whose head is the whole command line with its long pattern.
  * exec puts node's "Command failed: <cmd>" in stderr when the child wrote
- * nothing; that line is dropped (`exit N` alone). No exit code (a spawn
+ * nothing; that line is dropped (`exit N` alone). A signal in place of the
+ * exit is worded as android.ts#diagnoseDumpFailure words a killed
+ * get-state: `pgrep timed out` for its own timeout (whose kill is a signal
+ * too), else `pgrep was killed by SIGNAL` (from outside, or its own crash),
+ * the line after either. Those two keep this leaf total; the stderr line
+ * never carries them, as ios.ts#isAppRunning asks for a reason only after
+ * an `unreadable` verdict, which pgrepVerdict never gives a timeout or a
+ * signal (ADR 0039's A93 amendment). No exit code and no signal (a spawn
  * failure): the line alone. Not exec's error: its message's first line.
  * Host paths leave the line; `host` is the caller's, as this leaf reads
  * nothing.
@@ -81,6 +88,13 @@ export function pgrepReason(error: unknown, host: HostPaths): string {
     .filter((l) => l !== '' && !l.startsWith('Command failed:'))
     .at(-1);
   const line = last === undefined ? undefined : withoutHostPaths(last, host);
-  if (error.exitCode === null) return line ?? 'no exit code';
-  return line === undefined ? `exit ${error.exitCode}` : `exit ${error.exitCode}: ${line}`;
+  const ended = error.timedOut
+    ? 'pgrep timed out'
+    : error.signal !== null
+      ? `pgrep was killed by ${error.signal}`
+      : error.exitCode === null
+        ? undefined
+        : `exit ${error.exitCode}`;
+  if (ended === undefined) return line ?? 'no exit code';
+  return line === undefined ? ended : `${ended}: ${line}`;
 }
