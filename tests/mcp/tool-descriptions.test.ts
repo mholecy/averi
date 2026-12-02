@@ -1,9 +1,5 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AdapterRegistry } from '../../src/mcp/registry.js';
-import { createAveriServer } from '../../src/mcp/tools.js';
 import { snapshotNote } from '../../src/mcp/tool-text.js';
 import { wholeThinWayPast } from '../../src/interact/target-text.js';
 import { boundText } from '../../src/interact/scroll-text.js';
@@ -14,6 +10,7 @@ import { idbFallbackNote } from '../../src/adapters/auto-tree-source.js';
 import { UNMEASURED_CARRY, UNMEASURED_MIN_DRAG } from '../../src/interact/stroke-plan.js';
 import type { LaunchIntent } from '../../src/adapters/types.js';
 import { node } from '../helpers/fake.js';
+import { listedSurface, type ListedTool } from '../helpers/listed-tools.js';
 
 /**
  * The operation defaults a tool description quotes have one owner — the
@@ -94,27 +91,12 @@ vi.mock('../../src/adapters/types.js', async (orig) => ({
   FOREGROUND_WAIT_MS: 3_250,
 }));
 
-type Listed = Awaited<ReturnType<Client['listTools']>>['tools'][number];
-let tools: Map<string, Listed>;
+let tools: Map<string, ListedTool>;
 let instructions: string;
 let close: () => Promise<void>;
 
 beforeAll(async () => {
-  const untouched = (): never => {
-    throw new Error('test harness: listing tools touches no device');
-  };
-  const registry = new AdapterRegistry({ factory: untouched, discovery: { list: untouched, check: untouched } });
-  const server = createAveriServer({ registry, version: '0.0.0-test' });
-  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverSide);
-  const client = new Client({ name: 'tool-descriptions-test', version: '0' });
-  await client.connect(clientSide);
-  tools = new Map((await client.listTools()).tools.map((t) => [t.name, t]));
-  instructions = client.getInstructions() ?? '';
-  close = async () => {
-    await client.close();
-    await server.close();
-  };
+  ({ tools, instructions, close } = await listedSurface());
 });
 afterAll(async () => close());
 
@@ -639,21 +621,19 @@ describe('troubleshooting on scroll_until\'s end proof, unchecked axis and the d
 
 /**
  * The full reference (skill/references/tools.md) is prose no import reaches, so the defaults it quotes are literals:
- * each pinned here against its owner's REAL constant, as the descriptions are against the mocked one above.
+ * each pinned here against its owner's REAL constant, as the descriptions are against the mocked one above. The
+ * defaults its argument lines state (maxSwipes, timeoutMs, maxLines, the contract's tolerances) are the schemas' own
+ * words, pinned with every argument line by tests/docs/tools-arguments.test.ts.
  */
 describe('the full reference quotes each operation default as shipped', () => {
-  it('the settle, assert, foreground and ensure budgets, the swipe reach and the scroll, log and contract defaults', async () => {
+  it('the settle, assert, foreground and ensure budgets and the swipe reach', async () => {
     const actual = async <T>(path: string): Promise<T> => vi.importActual<T>(path);
     const { formatSeconds } = await actual<typeof import('../../src/util/duration.js')>('../../src/util/duration.js');
     const { DEFAULT_SETTLE_TIMEOUT_MS } = await actual<typeof import('../../src/interact/resolve.js')>('../../src/interact/resolve.js');
     const { ASSERT_TIMEOUT_MS, PIXEL_ASSERT_TIMEOUT_MS } = await actual<typeof import('../../src/verify/assert.js')>('../../src/verify/assert.js');
     const { FOREGROUND_WAIT_MS } = await actual<typeof import('../../src/adapters/types.js')>('../../src/adapters/types.js');
     const { SWIPE_REACH_FRACTION } = await actual<typeof import('../../src/interact/swipe.js')>('../../src/interact/swipe.js');
-    const { DEFAULT_MAX_SWIPES, DEFAULT_SCROLL_TIMEOUT_MS } = await actual<typeof import('../../src/interact/scroll.js')>('../../src/interact/scroll.js');
     const { DEFAULT_ENSURE_TIMEOUT_MS } = await actual<typeof import('../../src/flow/engine.js')>('../../src/flow/engine.js');
-    const { LOG_MAX_LINES } = await actual<typeof import('../../src/run/log-excerpt.js')>('../../src/run/log-excerpt.js');
-    const { DEFAULT_TOLERANCE_DE, CONTRACT_TOL_FACTOR } = await actual<typeof import('../../src/verify/color-parity.js')>('../../src/verify/color-parity.js');
-    const { DEFAULT_SIZE_TOLERANCE_PCT } = await actual<typeof import('../../src/verify/text-parity.js')>('../../src/verify/text-parity.js');
 
     for (const tool of ['tap', 'type_text']) expect(full(tool)).toContain(`up to ${formatSeconds(DEFAULT_SETTLE_TIMEOUT_MS)}`);
     expect(full('ui_snapshot')).toContain(`assert polls (${formatSeconds(ASSERT_TIMEOUT_MS)} by default`);
@@ -661,11 +641,6 @@ describe('the full reference quotes each operation default as shipped', () => {
     expect(full('launch_app')).toContain(`waiting at most ${formatSeconds(FOREGROUND_WAIT_MS)}`);
     expect(full('ensure_state')).toContain(`the whole ~${formatSeconds(DEFAULT_ENSURE_TIMEOUT_MS)} second look`);
     expect(full('swipe')).toContain(`a stroke through the screen centre, ${Number((SWIPE_REACH_FRACTION * 100).toFixed(2))}% of the screen either side`);
-    expect(full('scroll_until')).toContain(`\`maxSwipes\`: Default ${DEFAULT_MAX_SWIPES} `);
-    expect(full('scroll_until')).toMatch(new RegExp(`\`timeoutMs\`: Default ${DEFAULT_SCROLL_TIMEOUT_MS}\\s`));
-    expect(full('get_logs')).toContain(`(default ${LOG_MAX_LINES})`);
-    expect(full('verify')).toContain(`primary at tolerance_de, default ${DEFAULT_TOLERANCE_DE}; vs-contract at ${CONTRACT_TOL_FACTOR}x`);
-    expect(full('verify')).toContain(`(tolerance_size_pct, default ${DEFAULT_SIZE_TOLERANCE_PCT}%`);
   });
 });
 
@@ -796,8 +771,7 @@ describe('the shipped skill says what averi does now', () => {
     expect(TROUBLESHOOTING).toContain(`\`${line}\``);
   });
 
-  it('tools.md: the `fully` argument says what the schema says (a default stop is the centre, not an overlap)', () => {
-    expect(TOOLS_MD).toContain(`- \`fully\`: ${property('scroll_until', 'fully').description}\n`);
+  it('tools.md and averi-yaml.md call no stop an overlap (a default stop is the centre; the `fully` line is pinned with every argument line)', () => {
     expect(TOOLS_MD).not.toMatch(/means INTERSECTS|just overlapping/);
     expect(AVERI_YAML).not.toContain('only overlaps the viewport');
   });
