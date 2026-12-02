@@ -150,7 +150,8 @@ export interface FillResult {
   /**
    * Set when the matched node is not an input (role ≠ INPUT_ROLE) AND the
    * read-back did not show the text in it — a node whose value took the
-   * text is an input whatever its role (an iOS search field reads `other`).
+   * text is an input whatever its role (a control its source does not type an
+   * input).
    * `input` is the nearest input on the screen; `none` when the screen has
    * no input; `unread` when the tree to look in could not be read (a hint,
    * not a verdict: the fill does not fail for it).

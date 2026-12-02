@@ -519,6 +519,18 @@ describe('the contract is validated before the legs', () => {
     expect(out.sections.some((s) => s.startsWith('## color parity'))).toBe(true);
   });
 
+  // A116: a contract in memory is held to the schema a file's is (verify/layout-contract.ts#parseLayoutContract) —
+  // the types cannot say that anchor ids are unique, nor that a tolerance_pct is positive.
+  it.each([
+    ['a repeated anchor id', contract([{ id: 'card', x: 10 }, { id: 'card', x: 20 }]), 'layout contract: anchors.1.id: duplicate anchor id "card" (anchors.0 has it)'],
+    ['no anchor at all', contract([]), 'layout contract: anchors: '],
+    ['a tolerance_pct of zero', { ...contract([{ id: 'card', x: 10 }]), tolerance_pct: 0 }, 'layout contract: tolerance_pct: '],
+  ])('a contract in memory with %s is refused by the schema before any adapter call', async (_name, bad, message) => {
+    const { calls, resolve } = untouched();
+    await expect(runVerification(request({ contract: bad }), resolve)).rejects.toThrow(message);
+    expect(calls).toEqual([]);
+  });
+
   it('lists ALL problems across dimensions in one refusal — one edit, not one run per typo', async () => {
     const { calls, resolve } = untouched();
     const bad: LayoutContract = {

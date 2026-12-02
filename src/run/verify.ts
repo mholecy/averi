@@ -18,7 +18,7 @@ import {
   validateColorContract,
   type ColorParityOptions,
 } from '../verify/color-parity.js';
-import { parseLayoutContract, type LayoutContract } from '../verify/layout-contract.js';
+import { checkLayoutContract, parseLayoutContract, type LayoutContract } from '../verify/layout-contract.js';
 import { ocrEngineFor, type OcrEngine } from '../verify/ocr.js';
 import {
   compareRectParity,
@@ -74,7 +74,8 @@ interface VerificationRequestBase extends EngineContext {
  *   must not cost a device run. The path is also what a refusal quotes — a
  *   message that names the file is the one its author can act on.
  * - `contract`: one already in memory (the run-level tests; a caller that
- *   built it). Validated the same way; a refusal cannot name a file.
+ *   built it). Held to the same schema (layout-contract.ts#checkLayoutContract)
+ *   and validated the same way; a refusal cannot name a file.
  */
 type ContractInput =
   | { contractPath?: string; contract?: never }
@@ -359,9 +360,15 @@ export async function runVerification(
   resolveAdapter: (platform: Platform) => Promise<DeviceAdapter>,
 ): Promise<VerificationOutput> {
   const { platforms, cfg, env, specs } = req;
-  // Read and parsed here, first: nothing below may touch a device before the
-  // contract is known to exist, to parse, and (next) to carry usable values.
-  const contract = req.contractPath === undefined ? req.contract : await loadContract({ ...req, contractPath: req.contractPath });
+  // Read and parsed here, first — one in memory held to the schema a file's
+  // is: nothing below may touch a device before the contract is known to
+  // exist, to parse, and (next) to carry usable values.
+  const contract =
+    req.contractPath !== undefined
+      ? await loadContract({ ...req, contractPath: req.contractPath })
+      : req.contract === undefined
+        ? undefined
+        : checkLayoutContract(req.contract);
 
   // Before any leg starts and before any adapter is resolved: a contract the
   // tables can only answer with FAILED must not cost the device run first.

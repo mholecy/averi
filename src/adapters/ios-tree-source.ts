@@ -279,7 +279,8 @@ function idbSpinner(el: IdbElement): boolean {
  * the plain fields (tests/fixtures/truth/ios-iphone17-ios27/form-basic.idb.json); what tells it apart is its traits
  * (`SecureTextField`) and its subrole (`AXSecureTextField`). On a `TextField` or `TextView` only: either says true;
  * one whose traits were printed and that says neither is plain; without traits — an idb that did not print them —
- * nothing is known, and nothing is of any other type (an input-like `other`, a search field, stays unknown).
+ * nothing is known, and nothing is of any other type (an input-like `other` stays unknown, and so does a
+ * `SearchField`, an input of a type this does not read).
  */
 function idbSecure(el: IdbElement): boolean | undefined {
   if (el.type !== 'TextField' && el.type !== 'TextView') return undefined;

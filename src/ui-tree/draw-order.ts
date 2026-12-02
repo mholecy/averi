@@ -1203,8 +1203,8 @@ const NOT_DRAWN = {
    * with no label, value or identifier; it may have none at all.
    * `container` only, not `other`: the iOS parsers give `container` to the
    * wrapper types they name (WDA's `Other`, `Cell`, `Window`, the bars) and
-   * `other` to every type they do NOT map — a SegmentedControl, Stepper,
-   * SearchField — so an unlabelled `other` may be a control and is an item.
+   * `other` to every type they do NOT map — a SegmentedControl, a Stepper —
+   * so an unlabelled `other` may be a control and is an item.
    *
    * `target` (the bug note below): measured under WDA on the stock Contacts "New
    * Contact" sheet (UIKit, iPhone 17, iOS 27): after the title `text 'New

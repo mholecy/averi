@@ -147,10 +147,10 @@ export function withoutWholeToo(d: Difference): Difference {
 /**
  * A non-input proves it took the text only by CHANGING to show it: a WDA StaticText exposes its label as its value,
  * and "Meno".includes("e") is no fill; a label that changes on focus (`Name` → `Name*`) is no fill either, and the
- * clear's wipe and retype would delete ITS length into the focused field. An input-like node of another role (an iOS
- * search field reads `other`) shows the typed text, so it still gets the retry. Masked values cannot show it: for
- * them the change alone is the proof, as their length is for inputs. A reformatted reading (the value split by
- * separators) never contains the value, so a non-input never lands one.
+ * clear's wipe and retype would delete ITS length into the focused field. An input-like node of another role (a
+ * control its source does not type an input) shows the typed text, so it still gets the retry. Masked values cannot
+ * show it: for them the change alone is the proof, as their length is for inputs. A reformatted reading (the value
+ * split by separators) never contains the value, so a non-input never lands one.
  */
 const tookText = (observed: string, e: Pick<Expectation, 'value' | 'isInput' | 'resolvedValue'>): boolean =>
   e.isInput || (observed !== e.resolvedValue && (isMaskedValue(observed) || observed.includes(e.value)));

@@ -65,6 +65,13 @@ const CASES: { name: string; raw: RawIosElement; expected: Omit<UiNode, 'childre
     wda: { secure: false },
   },
   {
+    // A116: a search bar's field holds what was typed into it, as a TextField does. Its type says nothing of masking
+    // to either source (types.ts#UiNode.secure), so it carries no `secure`.
+    name: 'a SearchField is an input, its typed text its value',
+    raw: { type: 'SearchField', label: 'Search', identifier: 'search', value: 'milk', rect: { x: 16, y: 120, width: 370, height: 36 } },
+    expected: { role: 'textfield', label: 'Search', identifier: 'search', value: 'milk', rect: { x: 16, y: 120, width: 370, height: 36 } },
+  },
+  {
     name: 'absent fields are null and a missing rect is the zero rect',
     raw: { type: 'Image' },
     expected: { role: 'image', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 0, height: 0 } },

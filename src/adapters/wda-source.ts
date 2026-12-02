@@ -213,8 +213,9 @@ interface CellPlace {
 }
 
 /**
- * WDA's input types and whether each masks what it holds (UiNode.secure); any other type says nothing. A Map, not an
- * object literal: a type named like a prototype key (`constructor`) must find nothing.
+ * WDA's input types that say whether each masks what it holds (UiNode.secure); any other type says nothing, a
+ * `SearchField` input's too. A Map, not an object literal: a type named like a prototype key (`constructor`) must find
+ * nothing.
  */
 const SECURE_BY_TYPE: ReadonlyMap<string, boolean> = new Map([
   ['SecureTextField', true],

@@ -1099,7 +1099,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
 
   it('a node of another role whose value TOOK the text is an input whatever its role: no not-input finding', async () => {
     resetLayout();
-    const search = el({ role: 'other', identifier: 'search', value: null }); // an iOS SearchField reads `other`
+    const search = el({ role: 'other', identifier: 'search', value: null }); // a control its source does not type an input
     const fake = new FakeAdapter({ s: screen(search) }, 's');
     fake.typeText = async (text: string) => {
       fake.typed.push(text);

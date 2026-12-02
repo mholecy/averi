@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
+import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { Verifier, type AssertSpec } from '../../src/verify/assert.js';
 import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
 
@@ -115,5 +117,23 @@ describe('an element assert never quotes the own text of an input that is not it
         `    (iOS combines a container's children into one accessibility element — use match: "${EXPECTED}" for a cross-platform assert)`);
       noRun(result.detail);
     });
+  });
+});
+
+// A116: an iOS search field is an input as both tree sources read it (adapters/ios-node.ts#IOS_ROLE_MAP), so what was
+// typed into it — its value — is its own text, said by its length like any input's, never quoted.
+describe('an iOS SearchField is an input: its typed text is said by its length', () => {
+  const rect = { x: 0, y: 20, width: 100, height: 10 };
+  const field = { type: 'SearchField', label: 'Search', value: `${OWN} ${EXPECTED}` };
+  const SOURCES: [string, () => UiNode][] = [
+    ['WDA', () => parseWdaSourceValue({ type: 'Window', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [{ ...field, rawIdentifier: 'memo', rect, isVisible: '1' }] })],
+    ['idb', () => parseIdbDescribeAll(JSON.stringify([{ type: field.type, AXLabel: field.label, AXValue: field.value, AXUniqueId: 'memo', frame: rect }]))],
+  ];
+
+  it.each(SOURCES)('%s', async (_source, tree) => {
+    const result = await new Verifier(new FakeAdapter({ s: tree() }, 's'), FAST).assert({ element: { text: EXPECTED } });
+    expect(result.pass).toBe(false);
+    expect(result.detail).toContain(`${HINT}    id=memo value=<its text, 25 characters> at 0,20 100x10\n`);
+    noRun(result.detail);
   });
 });
