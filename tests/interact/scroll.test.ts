@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PersistentReadError, type KeyboardWitness, type Point, type Rect, type SoftKeyboard, type UiNode } from '../../src/adapters/types.js';
 import { ElementNotFoundError } from '../../src/interact/resolve.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { DEFAULT_SCROLL_TIMEOUT_MS, describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
+import { timeoutText } from '../../src/interact/scroll-text.js';
 import { bandNode, el, FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
 import { flingCarry, LazyList } from '../helpers/lazy-list.js';
 import { SETTINGS_ROW_SLIVER } from '../helpers/synthetic-android-trees.js';
@@ -12,6 +13,7 @@ import { remedyThenEscape } from '../helpers/escape-order.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { parseIdbDescribeAll as parseIdbDescribeAllOf } from '../../src/adapters/ios-tree-source.js';
 import { NO_EYES } from '../helpers/eyes.js';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 
 /** The driver's settle pause, observed (passed through to the real sleep): a test sets `onSleep` to see each pause in order with the device's calls. */
 const pauses = vi.hoisted(() => ({ onSleep: undefined as ((ms: number) => void) | undefined }));
@@ -124,14 +126,21 @@ describe('scrollUntilVisible — a read error no wait cures ends the scroll at o
 });
 
 describe('scrollUntilVisible — a timeout says what spent the budget', () => {
-  // The reads are timed by the driver around each tree read; the device's clock is what Date.now says.
-  function slowReads(readMs: number) {
+  // The reads are timed by the driver around each tree read, on the elapsed clock (util/clock.ts#monotonicNow): under
+  // virtual time (tests/helpers/virtual-time.ts) a read takes what it moves the clocks by, and nothing else does.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Each tree read takes `readMs`; `during(n)` runs inside the n-th read (from 0), after its time has passed. */
+  function slowReads(readMs: number, during: (read: number) => void = () => {}) {
+    useVirtualTime();
     const fake = scrollingFake(50_000, 10);
-    let now = 0;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
     const read = fake.uiTree.bind(fake);
+    let reads = 0;
     fake.uiTree = async () => {
-      now += readMs;
+      vi.advanceTimersByTime(readMs);
+      during(reads++);
       return read();
     };
     return fake;
@@ -139,36 +148,61 @@ describe('scrollUntilVisible — a timeout says what spent the budget', () => {
 
   it('a read that outlasts the budget: no swipe was sent, and the read time is quoted', async () => {
     const error = await scrollUntilVisible(slowReads(38_204), 'id:submit_button', { ...FAST, timeoutMs: 15_000 }).catch((e: unknown) => e);
-    vi.restoreAllMocks();
     expect((error as Error).message).toMatch(/^scroll_until id:submit_button failed after 38204ms \(timeout 15000ms; no swipe was sent; 1 tree read took 38204ms\) — /);
   });
 
   it('reads that spent it between swipes: the swipes sent, the reads counted, their total and the last', async () => {
     const fake = slowReads(6_000);
     const error = await scrollUntilVisible(fake, 'id:submit_button', { ...FAST, timeoutMs: 15_000 }).catch((e: unknown) => e);
-    vi.restoreAllMocks();
     expect(fake.swipes).toHaveLength(2);
     expect((error as Error).message).toContain('failed after 18000ms (timeout 15000ms; 2 swipes sent; 3 tree reads took 18000ms, the last 6000ms)');
   });
 
-  it('a read is timed alone, failed or not: the screen-size query after it is not read time, a read that threw is', async () => {
-    const fake = scrollingFake(50_000, 10);
-    let now = 0;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  it('a wall clock set back an hour during a read stretches nothing: the same budget spent, the same read times quoted', async () => {
+    const fake = slowReads(6_000, (read) => {
+      if (read === 0) vi.setSystemTime(Date.now() - 3_600_000);
+    });
+    const error = await scrollUntilVisible(fake, 'id:submit_button', { ...FAST, timeoutMs: 15_000 }).catch((e: unknown) => e);
+    expect(fake.swipes).toHaveLength(2);
+    expect((error as Error).message).toContain('failed after 18000ms (timeout 15000ms; 2 swipes sent; 3 tree reads took 18000ms, the last 6000ms)');
+  });
+
+  it('a wall clock set forward a day during a read cuts nothing: the scroll goes on to the target within its budget', async () => {
+    useVirtualTime();
+    const fake = scrollingFake(3100);
     const read = fake.uiTree.bind(fake);
     let reads = 0;
     fake.uiTree = async () => {
-      now += 6_000;
+      if (reads++ === 0) vi.setSystemTime(Date.now() + 86_400_000);
+      return read();
+    };
+    const result = await scrollUntilVisible(fake, 'id:submit_button', { ...FAST, maxSwipes: 6, timeoutMs: 15_000 });
+    expect(result).toMatchObject({ swipes: 2, visible: 1 });
+  });
+
+  it('the elapsed clock\'s fractions of a millisecond are said in whole milliseconds', () => {
+    const reads = { count: 3, totalMs: 18_000.4999, lastMs: 5_999.5 };
+    expect(timeoutText({ of: 'timeout', timeoutMs: 15_000, elapsedMs: 18_000.71, reads }, 2)).toMatch(
+      /^after 18001ms \(timeout 15000ms; 2 swipes sent; 3 tree reads took 18000ms, the last 6000ms\)/,
+    );
+  });
+
+  it('a read is timed alone, failed or not: the screen-size query after it is not read time, a read that threw is', async () => {
+    useVirtualTime();
+    const fake = scrollingFake(50_000, 10);
+    const read = fake.uiTree.bind(fake);
+    let reads = 0;
+    fake.uiTree = async () => {
+      vi.advanceTimersByTime(6_000);
       if (reads++ === 0) throw new Error('WDA /source timed out');
       return read();
     };
     const viewport = fake.viewport.bind(fake);
     fake.viewport = async () => {
-      now += 500;
+      vi.advanceTimersByTime(500);
       return viewport();
     };
     const error = await scrollUntilVisible(fake, 'id:submit_button', { ...FAST, timeoutMs: 10_000 }).catch((e: unknown) => e);
-    vi.restoreAllMocks();
     expect((error as Error).message).toContain('failed after 13000ms (timeout 10000ms; ');
     expect((error as Error).message).toContain('2 tree reads took 12000ms, the last 6000ms)');
   });
@@ -301,19 +335,19 @@ describe('scrollUntilVisible — the soft keyboard', () => {
     const { fake } = androidForm({ startY: 1960 }); // under the IME → one stroke above it → 1360–1433, clipped at the band
     const keyboard = fake.attachedKeyboard;
     const witness = keyboard.witness.bind(keyboard);
-    // The scroll's clock, stepped by hand: it stands still but for the stop round's witness, which takes 150 ms of a 100 ms budget.
-    let now = 1_000_000;
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    // The scroll's clock, on virtual time (tests/helpers/virtual-time.ts): it stands still but for the stop round's
+    // witness, which takes 150 ms of a 100 ms budget.
+    useVirtualTime();
     let asked = 0;
     keyboard.witness = async () => {
-      if (asked++ === 1) now += 150;
+      if (asked++ === 1) vi.advanceTimersByTime(150);
       return witness();
     };
     let result;
     try {
       result = await scrollUntilVisible(fake, 'id:priority_select', { ...FAST, timeoutMs: 100 });
     } finally {
-      clock.mockRestore();
+      vi.useRealTimers();
     }
     expect(result).toMatchObject({ swipes: 1, clipped: ['bottom'], keyboard: { state: 'shown', frame: IME }, settled: false });
     expect(keyboard.windowAnswers.queries).toBe(2); // the stroke's round and the stop's: no confirming read

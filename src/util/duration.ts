@@ -66,6 +66,9 @@ export const durationSchema: z.ZodEffects<z.ZodUnion<[z.ZodNumber, z.ZodString]>
  * ("5 s", "0.4 s"). The inverse direction of parseDuration for the one
  * place a default is SHOWN rather than read: the MCP tool descriptions cite
  * each module's exported default through it, so the number an agent reads
- * has the module's constant as its one owner.
+ * has the module's constant as its one owner. A time measured on the elapsed
+ * clock (util/clock.ts#monotonicNow) comes in fractions of a millisecond —
+ * verify/pixel-poll.ts's slowest round, the flow engine's held-still time —
+ * and is said to the whole millisecond; a whole-ms input is said as it is.
  */
-export const formatSeconds = (ms: number): string => `${ms / 1000} s`;
+export const formatSeconds = (ms: number): string => `${Math.round(ms) / 1000} s`;

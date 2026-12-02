@@ -1127,14 +1127,16 @@ export function boundText(by: BoundBy, swipes: number, remedy: WithinRemedy = WI
  * The timeout bound's words: the time spent, then the budget it ran past, the swipes sent and what the tree reads took
  * — `after 38204ms (timeout 15000ms; no swipe was sent; 1 tree read took 38204ms)`, `after 18000ms (timeout 15000ms; 2
  * swipes sent; 3 tree reads took 18000ms, the last 6000ms)` — so a budget the reads spent (a tree source slow or
- * restarting under the scroll) does not read as content that never came into view. Exported because the troubleshooting
- * reference quotes its rendering.
+ * restarting under the scroll) does not read as content that never came into view. The times are the elapsed clock's
+ * (interact/scroll.ts#scrollUntilVisible measures on util/clock.ts#monotonicNow, in fractions of a millisecond), said
+ * in whole milliseconds. Exported because the troubleshooting reference quotes its rendering.
  */
 export function timeoutText(by: Extract<BoundBy, { of: 'timeout' }>, swipes: number, remedy: WithinRemedy = WITHIN_REMEDY.rect): string {
   const sent = swipes === 0 ? 'no swipe was sent' : `${swipesText(swipes)} sent`;
   const { count, totalMs, lastMs } = by.reads;
-  const reads = `${countOf(count, 'tree read')} took ${totalMs}ms${count > 1 ? `, the last ${lastMs}ms` : ''}`;
-  return `after ${by.elapsedMs}ms (timeout ${by.timeoutMs}ms; ${sent}; ${reads}${boundBeside(by.beside, '; ', remedy)})`;
+  const ms = (n: number): string => `${Math.round(n)}ms`;
+  const reads = `${countOf(count, 'tree read')} took ${ms(totalMs)}${count > 1 ? `, the last ${ms(lastMs)}` : ''}`;
+  return `after ${ms(by.elapsedMs)} (timeout ${by.timeoutMs}ms; ${sent}; ${reads}${boundBeside(by.beside, '; ', remedy)})`;
 }
 
 /**

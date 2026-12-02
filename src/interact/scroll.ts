@@ -3,6 +3,7 @@ import { pairsSeenBy, type Eyes } from '../ui-tree/eyes.js';
 import { readTreeOrMiss } from '../ui-tree/read-tree.js';
 import { CallWindow } from '../ui-tree/window-mark.js';
 import { readKeyboard, type KeyboardReading } from '../ui-tree/keyboard-cover.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { describeTarget, matchesToJudge, type Target } from './resolve.js';
 import { round, startRounds, type RoundSeen, type Rounds, type RoundStep } from './scroll-rounds.js';
@@ -278,7 +279,7 @@ export async function scrollUntilVisible(
   // cannot be read fails here rather than as "never intersected" — and the
   // frame the rounds judge in until a round reads one of its own.
   const asBuilt = await adapter.viewport();
-  const started = Date.now();
+  const started = monotonicNow();
   const rules = {
     direction: opts.direction ?? 'down',
     maxSwipes: opts.maxSwipes ?? DEFAULT_MAX_SWIPES,
@@ -302,9 +303,9 @@ export async function scrollUntilVisible(
     // alone (`readMs`), failed or not: a timeout says how long the reads took,
     // so one spent by a tree source restarting under the scroll does not read
     // as the content's fault.
-    const readStarted = Date.now();
+    const readStarted = monotonicNow();
     const read = await readTreeOrMiss(adapter);
-    const readMs = Date.now() - readStarted;
+    const readMs = monotonicNow() - readStarted;
     const markedRead = read.tree === undefined ? read : { tree: await window.mark(read.tree, () => matched || matchesToJudge(read.tree, target).length > 0) };
     // The round's screen box (swipe.ts#screenBox), read once and handed to
     // the round whole (`RoundSeen.screen`): the frame it judges in and the
@@ -355,13 +356,13 @@ export async function scrollUntilVisible(
     // The clock is stamped on every call, re-entry included: a witness that
     // waits out its timeout counts against the deadline the round consults
     // after it.
-    let next = round(state, { ...seen, elapsedMs: Date.now() - started });
+    let next = round(state, { ...seen, elapsedMs: monotonicNow() - started });
     while (next.step.do === 'ask') {
       if (next.step.what === 'witness') seen.corroborated = reading !== undefined && (await reading.corroborated());
       else if (next.step.what === 'eyes') seen.eyes = await opts.eyes.fully(next.step.question);
       else if (next.step.what === 'order') seen.order = await pairsSeenBy(opts.eyes, next.step.question);
       else seen.unlocated = reading !== undefined && (await reading.unlocated());
-      next = round(state, { ...seen, elapsedMs: Date.now() - started });
+      next = round(state, { ...seen, elapsedMs: monotonicNow() - started });
     }
     state = next.state;
     const step: Exclude<RoundStep, { do: 'ask' }> = next.step;
