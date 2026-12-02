@@ -38,8 +38,18 @@ interface ShellCallOptions {
 const NULL_ROOT_RE = /null root node/i;
 const NULL_ROOT_RETRY_MS = 1_000;
 const DUMP_TIMEOUT_MS = 15_000;
-/** The close tag of a uiautomator dump's root: where android.ts#dumpedTree stops reading. */
+/**
+ * The close tag of a uiautomator dump's root: where android.ts#dumpedTree stops reading, and without which it reads
+ * nothing (a dump cut short).
+ */
 const HIERARCHY_CLOSE = '</hierarchy>';
+/**
+ * A dump's output that holds no tree (android.ts#dumpedTree): `no-xml`, only uiautomator's own words; `cut`, a dump
+ * whose root never closed.
+ */
+type DumpMiss = 'no-xml' | 'cut';
+/** The retry uiTree spent before the dump it diagnoses (diagnoseDumpFailure): none, after a null root node, after a cut. */
+type DumpRetry = 'none' | 'null-root' | 'cut';
 /** adb's own restart: the recovery diagnoseDumpFailure names when adb hangs, dies or cannot reach the device. */
 const RESTART_ADB = '`adb kill-server && adb start-server`';
 /**
@@ -466,16 +476,16 @@ export class AndroidAdapter implements DeviceAdapter {
   /**
    * The chooser's sheet (android-chooser.ts#chooserSheet) from ONE `uiautomator dump`, asked only once chooserInFront
    * named the chooser (D55c; ADR 0041's D55c amendment). Its own 5 s bound (CHOOSER_TREE_TIMEOUT_MS), and never
-   * uiTree(): its 15 s bound, its "null root node" retry and its diagnosis (an `adb get-state`) are the costs of a read
+   * uiTree(): its 15 s bound, its settle retry and its diagnosis (an `adb get-state`) are the costs of a read
    * the caller needs, not of an optional enrichment. ≈ 2–2.5 s on the chooser path only — the ui_snapshot the
-   * advice sends the agent to is the same dump. Never throws: a failed, timed-out or XML-less dump, or a tree that is
-   * not the measured layout, is undefined, and the reply is D55's (or D55b's) byte for byte.
+   * advice sends the agent to is the same dump. Never throws: a failed, timed-out, XML-less or cut dump, or a tree that
+   * is not the measured layout, is undefined, and the reply is D55's (or D55b's) byte for byte.
    */
   private async chooserSheetInFront(): Promise<ChooserSheet | undefined> {
     try {
       const raw = (await this.execOut(['uiautomator', 'dump', '/dev/tty'], { timeoutMs: CHOOSER_TREE_TIMEOUT_MS })).stdout.toString('utf8');
       const tree = this.dumpedTree(raw);
-      return tree === undefined ? undefined : chooserSheet(tree);
+      return typeof tree === 'string' ? undefined : chooserSheet(tree);
     } catch {
       return undefined;
     }
@@ -484,18 +494,20 @@ export class AndroidAdapter implements DeviceAdapter {
   /**
    * The tree in a `uiautomator dump /dev/tty`'s output: the XML up to the root's close tag (`HIERARCHY_CLOSE`), parsed.
    * uiautomator appends a status line after it, and no later text is read, whatever tags it holds — the first close
-   * tag is the root's, as the dump escapes every `<` in an attribute. An output with no close tag (a dump cut short,
-   * A121) is read up to its last `>`. undefined when the output holds no `<hierarchy` — no dump, only uiautomator's own
-   * words: its status (`null root node`, `Killed`, nothing) or a Java stack trace, whose `<init>` frames hold a `>`
-   * too, which uiTree diagnoses (`diagnoseDumpFailure`). Every dump the parser reads has it:
-   * android-tree-dialect.ts#parseUiautomatorXml takes its nodes from `hierarchy`, whatever windows they hold. Throws
-   * what the parser throws.
+   * tag is the root's, as the dump escapes every `<` in an attribute. The output holds no tree (`DumpMiss`) when:
+   * - `no-xml`: it holds no `<hierarchy` — no dump, only uiautomator's own words: its status (`null root node`,
+   *   `Killed`, nothing) or a Java stack trace, whose `<init>` frames hold a `>` too. Every dump the parser reads has
+   *   it: android-tree-dialect.ts#parseUiautomatorXml takes its nodes from `hierarchy`, whatever windows they hold.
+   * - `cut`: it opens the root and never closes it — a dump cut short. Its nodes up to the cut would parse as a smaller
+   *   tree, the lost tail read as a screen without those nodes, so none of it is read.
+   * uiTree re-dumps or diagnoses either (`diagnoseDumpFailure`); the chooser's read (chooserSheetInFront) takes either
+   * as no sheet. Throws what the parser throws.
    */
-  private dumpedTree(raw: string): UiNode | undefined {
-    if (!raw.includes('<hierarchy')) return undefined;
+  private dumpedTree(raw: string): UiNode | DumpMiss {
+    if (!raw.includes('<hierarchy')) return 'no-xml';
     const close = raw.indexOf(HIERARCHY_CLOSE);
-    const end = close === -1 ? raw.lastIndexOf('>') + 1 : close + HIERARCHY_CLOSE.length;
-    return parseUiautomatorXml(raw.slice(0, end), this.drawnOverStrip);
+    if (close === -1) return 'cut';
+    return parseUiautomatorXml(raw.slice(0, close + HIERARCHY_CLOSE.length), this.drawnOverStrip);
   }
 
   /**
@@ -558,6 +570,7 @@ export class AndroidAdapter implements DeviceAdapter {
 
   async uiTree(opts: { settle?: boolean } = {}): Promise<UiNode> {
     // Dump to stdout; uiautomator appends a status line after the XML.
+    let retry: DumpRetry = 'none';
     for (let attempt = 0; ; attempt++) {
       let raw: string;
       try {
@@ -570,29 +583,32 @@ export class AndroidAdapter implements DeviceAdapter {
         // never has to read a bare adb error.
         if (e instanceof ExecError) {
           const last = hostPathsOut(e.stderr.trim().split('\n').pop() ?? '');
-          throw new Error(await this.diagnoseDumpFailure(e.timedOut ? 'timeout' : 'exec-error', last, false), { cause: e });
+          throw new Error(await this.diagnoseDumpFailure(e.timedOut ? 'timeout' : 'exec-error', last, retry), { cause: e });
         }
         throw e;
       }
       const tree = this.dumpedTree(raw);
-      if (tree !== undefined) return tree;
+      if (typeof tree !== 'string') return tree;
       const status = raw.trim().slice(0, 200);
       // "null root node" is uiautomator saying the app has no window to dump YET
-      // (cold launch, ~2-3 s; mid-animation). A one-shot read opts into a
-      // single bounded retry with `settle`; pollers do NOT —
+      // (cold launch, ~2-3 s; mid-animation); a dump cut short lost its tail,
+      // which the next dump may bring whole, so it waits for nothing. A one-shot read opts into a
+      // single bounded retry for either with `settle` — one in all; pollers do NOT —
       // their own poll interval already is the retry, and a hidden extra
-      // second per miss would only shrink the number of probes their deadline
+      // dump per miss would only shrink the number of probes their deadline
       // affords.
-      if (opts.settle && NULL_ROOT_RE.test(status) && attempt === 0) {
-        await sleep(NULL_ROOT_RETRY_MS);
+      const nullRoot = tree === 'no-xml' && NULL_ROOT_RE.test(status);
+      if (opts.settle && attempt === 0 && (nullRoot || tree === 'cut')) {
+        if (nullRoot) await sleep(NULL_ROOT_RETRY_MS);
+        retry = nullRoot ? 'null-root' : 'cut';
         continue;
       }
-      throw new Error(await this.diagnoseDumpFailure('no-xml', status, opts.settle === true));
+      throw new Error(await this.diagnoseDumpFailure(tree, status, retry));
     }
   }
 
   /**
-   * Turn a dump that produced no XML into a diagnosis the caller can act on.
+   * Turn a dump that produced no XML, or was cut short, into a diagnosis the caller can act on.
    *
    * The dump's own text names the automation tool, never the device:
    * measured on mp-native, an emulator dying underneath
@@ -604,15 +620,17 @@ export class AndroidAdapter implements DeviceAdapter {
    * to GET_STATE_TIMEOUT_MS of device time — hence "diagnose", not "explain".)
    */
   private async diagnoseDumpFailure(
-    kind: 'no-xml' | 'timeout' | 'exec-error',
+    kind: DumpMiss | 'timeout' | 'exec-error',
     status: string,
-    retried: boolean,
+    retry: DumpRetry,
   ): Promise<string> {
     const dump = kind === 'timeout'
       ? `uiautomator dump timed out after ${formatSeconds(DUMP_TIMEOUT_MS)}`
       : kind === 'exec-error'
         ? `adb could not run uiautomator dump: ${status}`
-        : `uiautomator dump returned no XML: ${status}`;
+        : kind === 'cut'
+          ? `uiautomator dump was cut short: no ${HIERARCHY_CLOSE}`
+          : `uiautomator dump returned no XML: ${status}`;
     const notOurs = `Not an averi or uiautomator fault. (${dump})`;
     let state: string;
     try {
@@ -654,9 +672,17 @@ export class AndroidAdapter implements DeviceAdapter {
         `emulator is under load (measured 2026-09-17: an 11.4 s dump at load avg 28). Not a dead app and not a ` +
         `code defect; ease the load (builds, other emulators) and retry.`;
     }
+    if (kind === 'cut') {
+      return `${dump} (${retry === 'none' ? 'read once' : 'read twice'}) — adb get-state says "device", so the dump died ` +
+        `on the guest before it finished (hung or memory-pressured emulator) or its output was lost on the way. ` +
+        `Re-check \`adb devices\` and retry; if it repeats, the emulator, not the app, needs attention.`;
+    }
     if (NULL_ROOT_RE.test(status)) {
+      const reads = retry === 'null-root'
+        ? `retried once after ${formatSeconds(NULL_ROOT_RETRY_MS)}`
+        : retry === 'cut' ? 'read twice, the first dump cut short' : 'read once';
       return `device ${this.serial} is still settling: uiautomator has no window to dump yet ` +
-        `(cold launch or animation; ${retried ? `retried once after ${formatSeconds(NULL_ROOT_RETRY_MS)}` : 'read once'}). ` +
+        `(cold launch or animation; ${reads}). ` +
         `Wait for the screen (\`screenshot\` waits for stability) and retry. (${dump})`;
     }
     return `${dump} — adb get-state says "device", so the dump itself died on the guest ` +

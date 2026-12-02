@@ -406,8 +406,8 @@ const coversWhole = (frame: Rect, whole: Rect): boolean => {
  * by time: IosAdapter.uiTree's one `settle` re-read (IDB_EMPTY_RETRY_MS) for
  * a one-shot caller, which throws this error again with `reread` set so the
  * message says the read was already retried — as Android's settle error says
- * "retried once after 1 s" or "read once" (android.ts), the adapter being
- * the one thing that knows. The unretried form carries no launch sentence:
+ * "retried once after 1 s", "read twice, the first dump cut short" or "read
+ * once" (android.ts), the adapter being the one thing that knows. The unretried form carries no launch sentence:
  * its readers are pollers (assert, scroll, wait timeouts, the keyboard
  * looks), which have read past the launch's first second over their budget,
  * and a one-shot read without `settle` has no reader to advise.
