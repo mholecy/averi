@@ -1489,12 +1489,22 @@ the rule is the one `touchedPersists` already keeps for a touch-down: an id on a
 `content`, `action_bar_root`, a dialog's `coordinator` and `touch_outside`) is every screen's, and `anotherScreen`
 leaves it out of both reads (`ScreenIdentity.ownIds`). One predicate for both questions, not a copy. `sameScreen` (fill's
 read-back) still compares every id: a frame's id there changes nothing, both reads list it. The sentence's `gone` lists
-the ids the read before listed and the read after does not, so it never quotes `content`, which is still there. The
+the identifiers the read before listed and the read after does not, so it never quotes `content`, which is still
+there; and where that leaves none — every identifier still listed, under another role (`button:X` read back as
+`text:X`) or on a node grown into a screen frame (a Compose sheet a stroke on it expanded to the whole screen) — no
+change is told: the screen grew or changed a role, it was not replaced (ui-tree/read-tree.ts#screenChangedUnder). The
 lab's form-keyboard and form-errors dumps now read as another screen; form-keyboard and its read after `back` (the
-keyboard put away) are still one screen by both questions (tests/ui-tree/read-tree.test.ts). iOS: idb's
-`PopoverDismissRegion`, a `Group` over the whole screen, is such a frame too, so two sheets that each list the region
-and share no other id now read as another screen; the medium sheet against the form beneath was already another screen
-by the sheet's own id and still quotes the region as gone. Golden over tests/fixtures/truth: `## Changed: 0` — it reads
+keyboard put away) are still one screen by both questions (tests/ui-tree/read-tree.test.ts).
+
+**The cost on iOS, accepted.** UIKit's `PopoverDismissRegion` over the whole screen — idb's `Group`, WDA's `Other`
+(sheet-medium and sheet-medium-edges under both) — and an app's own dim (dim-cover.wda's `lab.dim-cover.overlay`) are
+screen frames too, so their ids are left out. A dismiss region or a dim leaves with its layer, so a dismissal still
+reads another screen; but where the layer stays and a stroke replaces every other id it lists — the rows of a medium
+sheet's list, recycled by a fling — the read after is now another screen, and with nothing persisting under the
+touch-down `scroll_until` stops `changed`, where before the region's id kept it a scroll. It fails closed and loudly,
+the failure Decision 2 prefers to a claimed stop (pinned on sheet-medium.idb.json given five rows; the RECYCLED ROWS
+residual of ui-tree/read-tree.ts#ScreenChange). The medium sheet against the form beneath was already another screen by
+the sheet's own id and still quotes the region as gone. Golden over tests/fixtures/truth: `## Changed: 0` — it reads
 one tree per case, so the stop shows only live.
 
 ## Residuals accepted
@@ -1768,8 +1778,11 @@ one tree per case, so the stop shows only live.
    lab's recorded dumps alone. A read whose ids all lie on screen frames — the decor's `content` alone (10 of the
    Android fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root
    (views-banner's and views-drawn-over's `run`, left out with the frame) — is never told another screen, as a read
-   with no id at all never was (the amendment "idb's presented layer", its Residuals). A presented window that shares an
-   id of its own with the screen beneath keeps it one screen, as on iOS.
+   with no id at all never was (the amendment "idb's presented layer", its Residuals). The decor's `content` is a frame
+   only where it reaches 90% of the screen (SCREEN_SIZED_FRACTION): beneath a classic ActionBar (~85%) and in a dialog
+   window (dialog-views-fullscreen's, 88.5%) it stays an id of its own, so two such reads still share it and are never
+   another screen — A128 does not help there. A presented window that shares an id of its own with the screen beneath
+   keeps it one screen, as on iOS.
 
 ## Bug notes
 
