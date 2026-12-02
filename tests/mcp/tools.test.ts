@@ -1509,7 +1509,7 @@ describe('assert — results always, health only with a loadable averi.yaml', ()
     await mkdir(configPath);
     const result = await run(configPath);
     expect(result.isError).toBe(true);
-    expect(result.text).toContain(`Cannot read ${configPath}: EISDIR`);
+    expect(result.text).toContain(`Cannot read ${configPath}: EISDIR (it is a directory, not a file)`);
     expect(result.bound).toEqual([]);
   });
 

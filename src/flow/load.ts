@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import type { Platform } from '../adapters/types.js';
 import { inertKeyboardDismissNote, parseConfig, type AveriConfig } from './config.js';
 import { VARIABLE_NAME, type EnvValues } from './credentials.js';
+import { readFailure } from '../util/read-failure.js';
 
 /**
  * Loading: everything that touches the file system to turn a project into a
@@ -62,16 +63,16 @@ export async function loadConfig(path: string): Promise<AveriConfig> {
 /**
  * The text of a project file — averi.yaml, `.env.averi`. A missing one is the error it came as (Node's ENOENT,
  * which names the file), for the caller to tolerate or not (`isMissing`). Any other failure to read it is refused
- * naming the file and the system's code, `Cannot read <path>: EISDIR`: Node's own error for a folder at the path is
- * `EISDIR: illegal operation on a directory, read` — the open succeeds and the read fails — and names no file. The
- * code, not the message: an EACCES message names the path again.
+ * naming the file and why, in util/read-failure.ts#readFailure's words — `Cannot read <path>: EISDIR (it is a
+ * directory, not a file)`: Node's own error for a folder at the path is `EISDIR: illegal operation on a directory,
+ * read` — the open succeeds and the read fails — and names no file.
  */
 async function readProjectFile(path: string): Promise<string> {
   try {
     return await readFile(path, 'utf8');
   } catch (err) {
     if (isMissing(err)) throw err;
-    throw new Error(`Cannot read ${path}: ${(err as NodeJS.ErrnoException).code ?? String(err)}`, { cause: err });
+    throw new Error(`Cannot read ${path}: ${readFailure(err)}`, { cause: err });
   }
 }
 

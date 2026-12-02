@@ -120,6 +120,9 @@ environments:
     expect(Object.hasOwn(cfg.credentials ?? {}, '__proto__') && cfg.credentials?.['__proto__']).toBe('base-secret');
     expect(Object.keys(cfg.environments?.dev.credentials ?? {})).toEqual(['__proto__']);
     expect(cfg.environments?.dev.credentials['__proto__']).toBe('dev-secret');
+    // read into a null-prototype object: no name reaches Object.prototype, nor is a prototype to set
+    expect(Object.getPrototypeOf(cfg.credentials)).toBeNull();
+    expect(Object.getPrototypeOf(cfg.environments?.dev.credentials)).toBeNull();
   });
 
   it('a credentials entry of the wrong type, or none, is refused with its path', () => {

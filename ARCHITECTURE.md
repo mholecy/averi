@@ -351,6 +351,7 @@ one cached adapter per device; **`configPath`** — where the call's averi.yaml 
 
 Leaves every layer may reach: `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
 `count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once),
+`read-failure.ts` (`readFailure`: why a file read failed, one wording for the contract and the project files),
 `regex.ts` (a regex field validated where it is parsed), `sleep.ts` (one owner, so
 "waits, not sleeps" stays a rule), `version.ts` (the package version, read at runtime).
 
