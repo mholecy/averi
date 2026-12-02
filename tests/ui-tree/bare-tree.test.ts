@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { isBareTree, treeShape } from '../../src/ui-tree/bare-tree.js';
+import { BARE_TREE_CONTENTS, bareReadingOf, isBareTree, PRESENTED_ALONE_CONTENTS, treeShape } from '../../src/ui-tree/bare-tree.js';
 import { absenceVerdict, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { idbSpinnerDescribeAll } from '../helpers/live-records.js';
 
 /**
@@ -447,5 +448,28 @@ describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
     ];
     const icon = { type: 'Button', label: 'Skeleton Internal', rect: { x: -2, y: 234, width: 406, height: 406 }, children: [] };
     expect(isBareTree(wda(big, ...statusBar, icon))).toBe(true);
+  });
+});
+
+/**
+ * One reading of a bare tree, the one every sentence that reports it quotes (ui-tree/verdict.ts#bareTimeoutNote,
+ * mcp/tool-text.ts#snapshotNote, flow/engine.ts#describeUnreadCause): its shape, whether it is a presented layer listed
+ * alone with no spinner, and what it holds worded by that. The sentences around it stay their owners'.
+ */
+describe('bareReadingOf: a bare tree read once, for every sentence that reports it', () => {
+  it('a launch\'s bare decor: its shape, not presented alone, holding nothing of the app\'s', () => {
+    const tree = parseDump(androidXml(''));
+    expect(isBareTree(tree)).toBe(true);
+    expect(bareReadingOf(tree)).toEqual({ shape: treeShape(tree), presentedAlone: false, contents: BARE_TREE_CONTENTS });
+  });
+
+  it('a presented layer listed alone, listing nothing of its own — idb\'s empty medium sheet and Android\'s empty dialog window: presented alone, holding only that layer', () => {
+    expect(bareReadingOf(emptySheet())).toEqual({ shape: '4 nodes (roles: other ×3, container ×1)', presentedAlone: true, contents: PRESENTED_ALONE_CONTENTS });
+    expect(bareReadingOf(emptyDialog())).toEqual({ shape: '2 nodes (roles: container ×1, other ×1)', presentedAlone: true, contents: PRESENTED_ALONE_CONTENTS });
+  });
+
+  it('the same layer with a spinner is still loading: not presented alone, holding nothing of the app\'s', () => {
+    expect(bareReadingOf(spinnerSheet())).toEqual({ shape: '5 nodes (roles: other ×3, container ×1, progress ×1)', presentedAlone: false, contents: BARE_TREE_CONTENTS });
+    expect(bareReadingOf(spinnerDialog())).toEqual({ shape: '3 nodes (roles: container ×2, progress ×1)', presentedAlone: false, contents: BARE_TREE_CONTENTS });
   });
 });

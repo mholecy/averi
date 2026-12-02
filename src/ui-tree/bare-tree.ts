@@ -12,8 +12,9 @@ import { countOf } from '../util/count.js';
  * (docs/bugs/2026-10-06-second-look-reads-android-decor-as-not-in-state.md);
  * a selector's miss, or an absence, on a bare tree is `unknown`, never `yes`
  * (ui-tree/verdict.ts). The question lives here, with the rest of what is
- * asked OF a tree, and so does the tree's shape (`treeShape`, `nodeCount` at
- * the end of this file) — a fact about the tree every asker quotes.
+ * asked OF a tree, and so do the tree's shape and its reading (`treeShape`,
+ * `nodeCount`, `bareReadingOf` at the end of this file) — facts about the
+ * tree every asker quotes.
  *
  * Measured (docs/bugs/2026-10-06-ui-snapshot-empty-right-after-launch.md,
  * and its addendum the same day): `role:button` → `[]` two seconds after
@@ -106,11 +107,11 @@ import { countOf } from '../util/count.js';
  * and a hold restarts (flow/hold-tracker.ts). miss.ts#missOf still says the
  * presented layer, which it decides before the bare read, and the bare
  * sentences say it too (mcp/tool-text.ts#snapshotNote,
- * verdict.ts#bareTimeoutNote, flow/engine.ts#describeUnreadCause): a bare
- * tree whose root is marked presented and that shows no spinner
- * (`listsPresentedAlone`) is worded `PRESENTED_ALONE_CONTENTS`, with "close
- * the layer", not loading or stuck; one holding a spinner is a layer still
- * loading, and keeps the loading words.
+ * verdict.ts#bareTimeoutNote, flow/engine.ts#describeUnreadCause, each
+ * drawing on the tree's `bareReadingOf`): a bare tree whose root is marked
+ * presented and that shows no spinner (`listsPresentedAlone`) is worded
+ * `PRESENTED_ALONE_CONTENTS`, with "close the layer", not loading or stuck;
+ * one holding a spinner is a layer still loading, and keeps the loading words.
  * Device-confirmed 2026-10-06: the WDA and uiautomator splash shapes and
  * idb's stuck 0×0 Application (the last a read error at the idb source, see
  * above); the uiautomator decor shape is also what the ladder's second look
@@ -293,10 +294,26 @@ export const PRESENTED_ALONE_CONTENTS = 'only a presented layer, listed alone an
  * tree keeps `BARE_TREE_CONTENTS` and the loading advice. The role is read directly, area or none (the safe direction:
  * the loading words promise nothing a wait cannot keep).
  */
-export const listsPresentedAlone = (tree: UiNode): boolean => presentedAloneOf(tree) !== undefined && ![...everyNode(tree)].some((n) => n.role === 'progress');
+const listsPresentedAlone = (tree: UiNode): boolean => presentedAloneOf(tree) !== undefined && ![...everyNode(tree)].some((n) => n.role === 'progress');
 
 /** `7 nodes (roles: container ×6, image ×1)` — a tree by its shape, for a line that says what a bare read held. */
 export const treeShape = (tree: UiNode): string => {
   const nodes = [...everyNode(tree)];
   return `${nodeCount(nodes)} (roles: ${rolesPresent(nodes)})`;
+};
+
+/**
+ * A bare tree as the sentences that report one draw on it: its `shape` (`treeShape`), whether it is a presented layer
+ * listed alone with no spinner (`presentedAlone`, `listsPresentedAlone`) — a rendered screen no wait changes — and what
+ * it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`). verdict.ts#bareTimeoutNote
+ * and flow/engine.ts#describeUnreadCause quote all three; mcp/tool-text.ts#snapshotNote takes `presentedAlone` and
+ * `contents`, and counts the nodes itself (`nodeCount`). The advice around it stays with each sentence's owner, which
+ * branches on `presentedAlone`.
+ */
+export type BareReading = { readonly shape: string; readonly presentedAlone: boolean; readonly contents: string };
+
+/** `tree`'s BareReading — asked of a tree isBareTree called bare; the words are only true of one. */
+export const bareReadingOf = (tree: UiNode): BareReading => {
+  const presentedAlone = listsPresentedAlone(tree);
+  return { shape: treeShape(tree), presentedAlone, contents: presentedAlone ? PRESENTED_ALONE_CONTENTS : BARE_TREE_CONTENTS };
 };
