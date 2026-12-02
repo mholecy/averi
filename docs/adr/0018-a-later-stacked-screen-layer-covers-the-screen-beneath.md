@@ -65,7 +65,9 @@ tap and fill miss" below; residual 20 narrowed for those waits). Amended again 2
 on main 8e60cb2b): idb's flat list marks an unlabelled, id-less element over the whole screen, not listed first, a
 `backdrop` that covers what the list lists AFTER it — residual 9 closed on idb for the unhidden backdrop (see
 "Amendment: idb's backdrop" below). Amended again 2026-12-02 (backlog A102): scroll_until's CallWindow asks once more a
-word that marked nothing of its read, then keeps it (Decision 3).
+word that marked nothing of its read, then keeps it (Decision 3). Amended again 2026-12-02 (backlog A115): a window is
+told from another by what it lays outside its scroll views, not by its root bounds alone, so a full-screen dialog
+that opens or closes mid-scroll at the screen's very bounds is asked again (Decision 3).
 
 ## Context
 
@@ -1258,9 +1260,12 @@ launcher's and another app's activity windows listed `isVisible=false`). One she
    found with the wrong content, a condition of no element) — the tap's, fill's and presence check's
    (interact/resolve.ts#notFound), every assert's (verify/assert.ts#Verifier.treePoll, verify/pixel-poll.ts), a flow's
    `wait:` (flow/engine.ts#pollUntil) — and by `scroll_until` before a stroke for a
-   target its read does not hold, once per window (`CallWindow`: later reads of the same root bounds marked by the same
-   word; a read of other bounds asked again; a word that marked nothing of its read — `unknown`, a frame not the
-   root's, either may be transient — asked once more on the next read of that window, that second word kept). A
+   target its read does not hold, once per window (`CallWindow`: later reads of the same window marked by the same
+   word; a read of another window asked again — a window told by what it lays outside its scroll views, by role, id
+   and rect, root bounds first (ui-tree/window-mark.ts#windowFrameOf), since a scroll moves only what a scroll view
+   holds while a full-screen dialog can open at the very bounds of the screen it covers; a word that marked nothing
+   of its read — `unknown`, a frame not the root's, either may be transient — asked once more on the next read of
+   that window, that second word kept). A
    flow's detect probe does not ask: it words no miss. A found target costs nothing; a miss one adb call of about
    26 ms — after a 5 s wait, or in place of `scroll_until`'s strokes onto a dialog.
 
