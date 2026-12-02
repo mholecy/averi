@@ -68,9 +68,9 @@ import { countOf } from '../util/count.js';
  * takes (geometry.ts#screenOf): the root's rect, or on a root with no area
  * (idb's synthetic one) the largest rect on layout — not idb's pixel-scale
  * dismiss region at {-402,-874} 1206x2622 under a medium-detent sheet
- * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json), which,
- * read as the screen, would make the labelled Application beside it small
- * enough to count. That assumes every source wraps the screen in a full-size
+ * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json and
+ * sheet-medium-edges.idb.json), which, read as the screen, would make the
+ * labelled Application beside it small enough to count. That assumes every source wraps the screen in a full-size
  * node (idb's Application, WDA's Application/Window, Android's decor): a
  * future source without one, giving only a few labelled equal-size
  * containers, would be called bare. Accepted costs: a labelled
@@ -96,7 +96,18 @@ import { countOf } from '../util/count.js';
  * screen `ensure_state` cannot reach a DESTRUCTIVE rung — the probe reads
  * `bare` for the whole second look and the rung is refused (⛔) rather than
  * run. That is the safe direction (a refusal, never a wipe), and `run_flow`
- * of the rung still runs it deliberately. Device-confirmed 2026-10-06: the
+ * of the rung still runs it deliberately. And idb's read of a presented
+ * sheet that lists nothing of its own is called bare, though the screen is
+ * rendered: measured on tests/fixtures/truth/ios-iphone17-ios27/
+ * sheet-medium-edges.idb.json, which holds only the Application and two
+ * PopoverDismissRegion regions, both wrappers by size. The direction for
+ * each caller is the safe one: presence and absence answer `unknown`
+ * (verdict.ts — an `absent:` on a host element drawn under the dim does not
+ * pass), the ladder refuses a DESTRUCTIVE rung, and a hold restarts
+ * (flow/hold-tracker.ts). miss.ts#missOf still says the presented layer,
+ * which it decides before the bare read. The residual: the bare sentences
+ * (mcp/tool-text.ts#snapshotNote, verdict.ts#bareTimeoutNote,
+ * flow/engine.ts#describeUnreadCause) call that read loading or stuck. Device-confirmed 2026-10-06: the
  * WDA and uiautomator splash shapes and idb's stuck 0×0 Application (the
  * last a read error at the idb source, see above); the uiautomator decor
  * shape is also what the ladder's second look read for +5.3…+13.8 s of a

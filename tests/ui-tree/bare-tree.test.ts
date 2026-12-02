@@ -412,6 +412,8 @@ describe('isBareTree: what the status bar takes, and no more', () => {
  */
 describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
   const SCRIM = ax('Group', 'dismiss popup', { x: -402, y: -874, width: 1206, height: 2622 }, 'PopoverDismissRegion');
+  const labIdb = (cell: string): UiNode =>
+    parseIdbDescribeAll(readFileSync(new URL(`../fixtures/truth/ios-iphone17-ios27/${cell}.idb.json`, import.meta.url), 'utf8'));
 
   it('a labelled Application and the region alone are bare: both are wrappers by size against the Application\'s screen', () => {
     expect(isBareTree(idb(SCRIM))).toBe(true);
@@ -421,11 +423,28 @@ describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
     expect(isBareTree(springBoard(SCRIM, LAUNCH_ICON))).toBe(true);
   });
 
-  it('sheet-medium.idb.json, measured: not bare by its button; with the button taken out, the Application and the two regions are bare', () => {
-    const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json', import.meta.url), 'utf8'));
+  it('sheet-medium.idb.json, measured: not bare by its button', () => {
+    const tree = labIdb('sheet-medium');
     expect(tree.rect).toEqual(ZERO);
     expect(tree.children.map((c) => c.identifier)).toEqual([null, 'PopoverDismissRegion', 'PopoverDismissRegion', 'lab.sheet-medium.S']);
     expect(isBareTree(tree)).toBe(false);
-    expect(isBareTree({ ...tree, children: tree.children.filter((c) => c.role !== 'button') })).toBe(true);
+  });
+
+  it('sheet-medium-edges.idb.json, measured: the Application and the two regions alone, a presented sheet listing nothing of its own, are bare — the accepted cost', () => {
+    const tree = labIdb('sheet-medium-edges');
+    expect(tree.rect).toEqual(ZERO);
+    expect(tree.children.map((c) => c.identifier)).toEqual([null, 'PopoverDismissRegion', 'PopoverDismissRegion']);
+    expect(tree.presentation).toBeDefined();
+    expect(isBareTree(tree)).toBe(true);
+  });
+
+  it('a root with area is the screen, not a larger node on layout: WDA\'s SpringBoard launch tree beside an on-layout 1206x2622 node at 0,0 is bare', () => {
+    const big = { type: 'Other', rect: { x: 0, y: 0, width: 1206, height: 2622 }, children: [] };
+    const statusBar = [
+      { type: 'StaticText', label: '18:29', rect: { x: 50, y: 22, width: 48, height: 22 }, children: [] },
+      { type: 'Other', label: '100 % battery power', rect: { x: 341, y: 25, width: 29, height: 14 }, children: [] },
+    ];
+    const icon = { type: 'Button', label: 'Skeleton Internal', rect: { x: -2, y: 234, width: 406, height: 406 }, children: [] };
+    expect(isBareTree(wda(big, ...statusBar, icon))).toBe(true);
   });
 });

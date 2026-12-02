@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
-import { absenceVerdict } from '../../src/ui-tree/verdict.js';
+import { absenceVerdict, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 
 /**
@@ -67,5 +69,20 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
     const shown = text(0, 100);
     const malformed = { ...node({ role: 'container', rect: box(0, 0) }), children: undefined } as unknown as UiNode;
     expect(absenceVerdict([shown], PORTRAIT, malformed)).toBe('no');
+  });
+});
+
+/**
+ * idb's read of a medium-detent sheet presented over a scrolled host lists the
+ * Application and the sheet's two dismiss regions alone, nothing of the sheet's or
+ * the host's (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json):
+ * a bare tree (ui-tree/bare-tree.ts#isBareTree), so neither question is answered.
+ */
+describe('presenceVerdict and absenceVerdict on an empty medium sheet', () => {
+  const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));
+
+  it('the fail-closed answer for a host target under an empty medium sheet: unknown, present or absent', () => {
+    expect(presenceVerdict([], tree)).toBe('unknown');
+    expect(absenceVerdict([], PORTRAIT, tree)).toBe('unknown');
   });
 });
