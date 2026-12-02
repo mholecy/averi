@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
+import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { caseConfig, selectCases } from '../../scripts/truth/live-cases.js';
 import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadFlow } from '../../scripts/truth/live-keypad.js';
 import type { LabState } from '../../scripts/truth/schema.js';
@@ -29,6 +30,11 @@ describe('the keypad cases: each keypad cell by id_pattern and by text_pattern, 
     const [byId, byText] = cases;
     expect(byId.flows).toEqual({ pin_it: { steps: [{ type_pin: { value: KEYPAD_PIN, keypad: { id_pattern: 'lab.keypad-static.{digit}' } } }] } });
     expect(byText.flows).toEqual({ pin_it: { steps: [{ type_pin: { value: KEYPAD_PIN, keypad: { text_pattern: '{digit}' } } }] } });
+  });
+
+  it('KEYPAD_CELLS is the catalog\'s keypad family, in its order: a cell added there gets its cases, none is left out', async () => {
+    const catalog = await loadCatalog();
+    expect([...KEYPAD_CELLS]).toEqual(catalog.cells.filter((c) => c.family === 'keypad').map((c) => c.id));
   });
 
   it('none on iOS: the keypad cells are built by the Android app alone', async () => {

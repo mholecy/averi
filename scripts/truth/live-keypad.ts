@@ -58,7 +58,7 @@ const MOTION: Record<(typeof KEYPAD_CELLS)[number], string> = {
   'keypad-slide': 'a pad that slides 600 ms to another offset after each press',
 };
 
-/** Two cases a keypad cell: `kp-<motion>-id` by id_pattern, `kp-<motion>-text` by text_pattern. */
+/** Two cases a keypad cell: `kp-<cell without keypad->-id` by id_pattern, `kp-<cell without keypad->-text` by text_pattern. */
 export const KEYPAD_CASES: Omit<Case, 'group'>[] = KEYPAD_CELLS.flatMap((cell) =>
   (['id_pattern', 'text_pattern'] as const).map((pattern) => ({
     id: `kp-${cell.replace('keypad-', '')}-${pattern === 'id_pattern' ? 'id' : 'text'}`,

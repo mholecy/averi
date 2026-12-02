@@ -326,7 +326,8 @@ export interface LabState {
   density?: number;
   frames: Record<string, Rect>;
   /**
-   * `tap` a target's action fired; `dismissed` a layer went away; `button` a layer's own button; on a form cell
+   * `tap` a target's action fired (on a keypad cell, a key's press, `tag` its digit — the keys are no catalog targets,
+   * KeypadSpec); `dismissed` a layer went away; `button` a layer's own button; on a form cell
    * `focus` a field took the focus (`tag` empty: none has it), `submit` the submit fired (`tag` `valid`/`invalid`),
    * `select` a picker row was chosen (`tag` its code); `touch` a touch began in one of the app's windows (`tag` `x,y`,
    * screen coordinates in the state's units) — the probe's positive control.

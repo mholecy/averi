@@ -11,7 +11,8 @@ package dev.averi.lab
 // title and one dot per digit received — no other digit on the screen, so `text_pattern: "{digit}"` names a key alone.
 // After each press, the catalog's `keypad` (scripts/truth/schema.ts#KeypadSpec) says what the pad does `afterMs` later:
 // `none` nothing; `shuffle` the digits laid on the keys anew, in another order; `slide` the whole pad animated over
-// `slideMs` to the next of SLIDE_OFFSETS. A press before a pending motion has run cancels it and schedules its own.
+// `slideMs` to the next of SLIDE_OFFSETS. A press before the last press's motion has finished — still waiting, or a
+// slide partway — cancels it (a slide stops where it is, the next one starting from there) and schedules its own.
 //
 // The oracle (Lab.kt#field): every digit received, in order, as the field `pin` (written "" at launch) — never what a
 // tree reports; each press also a `tap` event tagged with its digit. Each key's frame (`<digit>`) is reported once the
