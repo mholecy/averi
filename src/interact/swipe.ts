@@ -1,4 +1,4 @@
-import { usableSize, type DeviceAdapter, type DeviceScreen, type Rect, type ScrollAxis, type Stroke } from '../adapters/types.js';
+import { SWIPE_DEFAULT_MS, usableSize, type DeviceAdapter, type DeviceScreen, type Rect, type ScrollAxis, type Stroke } from '../adapters/types.js';
 import { axisOfEdge, inferScreenSize, type Edge } from '../ui-tree/geometry.js';
 import { readTreeOrMiss, type TreeRead } from '../ui-tree/read-tree.js';
 import type { Direction } from '../ui-tree/sides.js';
@@ -172,12 +172,11 @@ export const strokeLength = ({ from, to }: Stroke): number => Math.hypot(to.x - 
 
 /**
  * The floor on a `dragMs` duration: the adapters' own swipe default
- * (adapters/android.ts#swipe's `input swipe` and adapters/ios.ts#swipe's
- * idb stroke — kept equal to both, change all three), so a short stroke —
- * a probe, a halved one — is never sent faster than an undragged stroke.
+ * (adapters/types.ts#SWIPE_DEFAULT_MS), so a short stroke — a probe, a
+ * halved one — is never sent faster than an undragged stroke.
  * src/mcp/tools.ts quotes it as the swipe tool's `durationMs` default.
  */
-export const MIN_DRAG_MS = 300;
+export const MIN_DRAG_MS = SWIPE_DEFAULT_MS;
 
 /**
  * How long `stroke` must take for the finger to move at `speed` screens a

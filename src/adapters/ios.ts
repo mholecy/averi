@@ -9,7 +9,7 @@ import { screenshotPng } from './screenshot-bytes.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
 import { errorHeadline } from '../util/error-message.js';
 import { DESCRIBE_ALL_TIMEOUT_MS, IdbEmptyTreeError, type IosTreeSource } from './ios-tree-source.js';
-import type { AppHolder, DeepLinkOptions, DeviceAdapter, DeviceScreen, Key, LaunchOptions, Point, TreeSourceFallback, UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type AppHolder, type DeepLinkOptions, type DeviceAdapter, type DeviceScreen, type Key, type LaunchOptions, type Point, type TreeSourceFallback, type UiNode } from './types.js';
 import { awaitForeground, type ForegroundCheck } from './ios-foreground.js';
 import { appInfoBundle, appInfoNames, type AppBinary } from './simctl-appinfo.js';
 import { noLinkHandler } from './ios-link-failure.js';
@@ -716,12 +716,11 @@ export class IosAdapter implements DeviceAdapter {
   }
 
   /**
-   * `durationMs` defaults to 300 ms (0.3 s to idb), kept equal to
-   * interact/swipe.ts#MIN_DRAG_MS — change both. `scroll_until` passes
+   * `durationMs` defaults to types.ts#SWIPE_DEFAULT_MS (0.3 s to idb).
+   * `scroll_until` passes
    * a feeler's (interact/stroke-plan.ts#FEELER, 600 ms) and, on idb's flat
    * list, a paced full stroke's (interact/stroke-plan.ts#PACED, 349 pt/s:
-   * 524 pt in 1502 ms; its `minDurationMs` floor is kept equal to this
-   * 300 ms default — change both) —
+   * 524 pt in 1502 ms; its `minDurationMs` floor is this default) —
    * on a WDA tree none: this adapter sets no `dragSpeed` (types.ts#DeviceAdapter
    * .dragSpeed; decided with the Android one), which would pace
    * WDA's strokes too and switch the motion ledger to drag rules. A
@@ -742,7 +741,7 @@ export class IosAdapter implements DeviceAdapter {
    * 180-pt scroll view ~259 pt, past a 116-pt window, one run in three).
    * Unmeasured: an iOS List under WDA that drops its rows.
    */
-  async swipe(from: Point, to: Point, durationMs = 300): Promise<void> {
+  async swipe(from: Point, to: Point, durationMs = SWIPE_DEFAULT_MS): Promise<void> {
     await this.idbUi(['swipe',
       String(from.x), String(from.y), String(to.x), String(to.y),
       '--duration', String(durationMs / 1000)]);

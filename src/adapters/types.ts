@@ -273,6 +273,14 @@ export const STRUCTURAL_ROLES: ReadonlySet<string> = new Set(['container', 'othe
 export const SCREEN_SIZED_FRACTION = 0.9;
 
 /**
+ * How long a swipe takes when its caller names no duration: the default of android.ts#AndroidAdapter.swipe's `input
+ * swipe` and of ios.ts#IosAdapter.swipe's idb stroke (0.3 s), which src/mcp/tools.ts quotes as the swipe tool's
+ * `durationMs` default and interact/ takes as its floor (interact/swipe.ts#MIN_DRAG_MS,
+ * interact/stroke-plan.ts#PACED) — here, where both layers may import it, so the four agree by construction.
+ */
+export const SWIPE_DEFAULT_MS = 300;
+
+/**
  * The kinds of PRESENTED LAYER a tree source marks (`UiNode.presentation`) — one closed set: three WDA types by an
  * element (`alert`, `actionSheet`, `popover`); `dialog`, the window uiautomator dumps when it floats over what it was
  * opened from (adapters/android-tree-dialect.ts#presentedWindow); `screen`, a presented screen WDA shows by its

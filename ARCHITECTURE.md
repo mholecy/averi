@@ -142,7 +142,8 @@ question:
   the grammar's own matcher), `verdict.ts` (an element question against one tree: `yes` / `no` / `unknown`, `unknown`
   only on a bare tree), `bare-tree.ts` (`isBareTree`: does the tree hold anything a user could read or act on;
   `treeShape` names one that does not, `bareReadingOf` reads one for the sentences that report it), `miss.ts` (`missOf`:
-  why a target is not in the tree — the one decision behind every not-found reply), `masked-value.ts` (mask characters), `node-words.ts` (how a sentence names a node, `QuotedNode`
+  why a target is not in the tree — the one decision behind every not-found reply), `masked-value.ts` (mask
+  characters), `node-words.ts` (how a sentence names a node, `QuotedNode`
   and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText` — so ADR 0043's A54 rule holds in
   each: an input labelled by its own text is said by that text's length, never quoted).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures

@@ -109,7 +109,7 @@ function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: nu
  * One spelling for both layers, here beside the verdict it explains;
  * `timeout` is the field's name in an averi.yaml step and in an assert spec
  * alike. The ladder's "every UI
- * tree read was bare, the last one …" (flow/engine.ts describeUnreadCause)
+ * tree read was bare, the last one …" (flow/engine.ts#describeUnreadCause)
  * is a different fact — a whole probe, not the last round — and keeps its
  * own sentence around the same reading.
  */

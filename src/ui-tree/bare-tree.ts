@@ -306,9 +306,9 @@ export const treeShape = (tree: UiNode): string => {
  * A bare tree as the sentences that report one draw on it: its `shape` (`treeShape`), whether it is a presented layer
  * listed alone with no spinner (`presentedAlone`, `listsPresentedAlone`) — a rendered screen no wait changes — and what
  * it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`). verdict.ts#bareTimeoutNote
- * and flow/engine.ts#describeUnreadCause quote all three; mcp/tool-text.ts#snapshotNote takes `presentedAlone` and
- * `contents`, and counts the nodes itself (`nodeCount`). The advice around it stays with each sentence's owner, which
- * branches on `presentedAlone`.
+ * quotes all three; flow/engine.ts#describeUnreadCause quotes `shape` and `contents`, and flow/engine.ts#presentedCause
+ * reads `presentedAlone`; mcp/tool-text.ts#snapshotNote takes `presentedAlone` and `contents`, and counts the nodes
+ * itself (`nodeCount`). The advice around it stays with each sentence's owner, which branches on `presentedAlone`.
  */
 export type BareReading = { readonly shape: string; readonly presentedAlone: boolean; readonly contents: string };
 

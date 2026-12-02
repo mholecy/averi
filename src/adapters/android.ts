@@ -11,7 +11,7 @@ import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot
 import { ViewportMemo } from './viewport-memo.js';
 import { sleep } from '../util/sleep.js';
 import { formatSeconds } from '../util/duration.js';
-import type { DeviceAdapter, DeviceScreen, DrawnOverStrip, FocusedWindow, Key, KeyboardOracle, KeyboardTouchable, KeyboardWitness, AppHolder, LaunchIntent, LaunchOptions, Point, ChooserSheet, LinkChooser, ScreenCapture, SoftKeyboard, UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardTouchable, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type ChooserSheet, type LinkChooser, type ScreenCapture, type SoftKeyboard, type UiNode } from './types.js';
 
 const KEYCODES: Record<Key, string> = { back: '4', home: '3', enter: '66' };
 
@@ -940,8 +940,8 @@ export class AndroidAdapter implements DeviceAdapter {
     otherPath: 'averi has no typing path for it on Android (no shell clipboard setter on API 33; ADR 0037): use a value without it, or enter it by hand.',
   };
 
-  /** `durationMs` defaults to 300 ms, kept equal to interact/swipe.ts#MIN_DRAG_MS — change both. */
-  async swipe(from: Point, to: Point, durationMs = 300): Promise<void> {
+  /** `durationMs` defaults to types.ts#SWIPE_DEFAULT_MS. */
+  async swipe(from: Point, to: Point, durationMs = SWIPE_DEFAULT_MS): Promise<void> {
     await this.shell(['input', 'swipe',
       String(from.x), String(from.y), String(to.x), String(to.y), String(durationMs)]);
   }

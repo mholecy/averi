@@ -1,4 +1,4 @@
-import { rectArea, sameRect, type Point, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
+import { rectArea, sameRect, SWIPE_DEFAULT_MS, type Point, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
 import { containsPoint, rectIntersection } from '../ui-tree/geometry.js';
 import { isUntold, toldFrame, type ListedContent, type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
@@ -284,13 +284,13 @@ export const FEELER = { maxTravel: 160, durationMs: 600 } as const;
  * read-tree.ts#screenChangedUnder called it a changed screen: D0's `scroll_until` for country GB failed so in all 5
  * repeats under idb (under WDA it passed in 2 strokes). 524 pt in 1.5 s carried it ~11 rows (~570 pt, the stroke and a
  * little) and kept two rows of the read before; the feeler, 160 pt in 600 ms, ~3 rows. So 524 pt / 1.5 s ≈ 349 pt/s,
- * and a shorter stroke is never sent quicker than the 300 ms the adapter's own default gave it (adapters/ios.ts#swipe's
- * `durationMs` default — kept equal to it, change both; interact/ does not import the adapter).
+ * and a shorter stroke is never sent quicker than the 300 ms the adapter's own default gave it
+ * (adapters/types.ts#SWIPE_DEFAULT_MS).
  * Unmeasured: strokes between 300 ms and 1.5 s (a quicker pace may keep the overlap too); idb on a UIKit table or a
  * sheet-long list; whether a 1.5 s stroke can register as a tap or a selection on a row. A feeler keeps its own time
  * (`FEELER`): its 160 pt / 600 ms is slower still, and its question is a sheet's dismissal (ADR 0018), not a fling.
  */
-export const PACED = { ptPerS: 349, minDurationMs: 300 } as const;
+export const PACED = { ptPerS: 349, minDurationMs: SWIPE_DEFAULT_MS } as const;
 
 /** The time a paced stroke of `travel` pt is sent over (`PACED`). */
 const pacedMs = (travel: number): number => Math.max(PACED.minDurationMs, Math.ceil((travel / PACED.ptPerS) * 1000));

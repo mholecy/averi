@@ -224,7 +224,7 @@ describe('references in the prose', () => {
     expect(dangling).toEqual([]);
   });
 
-  it("every `path.ts's camelName` names a file that exists and a word of its code", () => {
+  it("every `path.ts's camelName` and ``path.ts's `name` `` names a file that exists and a word of its code", () => {
     const dangling = PROSE.flatMap((file) => logicalLines(read(file)).flatMap(({ line, text }) => possessivesIn(text, file).map((p) => `${file}:${line}  ${p}`)));
     expect(dangling).toEqual([]);
   });
