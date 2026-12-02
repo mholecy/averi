@@ -10,6 +10,7 @@ import { appHealth } from './app-health.js';
 import { finalFrame, legText, type FinalFrame } from './run-reply.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { errorMessage } from '../util/error-message.js';
+import { readFailure } from '../util/read-failure.js';
 import type { MeasuredFrame, TreeFrame } from '../verify/capture.js';
 import {
   compareColorParity,
@@ -289,24 +290,6 @@ const contractRefusal = (problems: string[], source?: string): string =>
   'in the tables this run would produce — refused before the run:\n' +
   problems.map((problem) => `- ${problem}`).join('\n') +
   '\nFix the contract and re-run; nothing was run on a device.';
-
-/**
- * Why a file read failed, WITHOUT the path: Node's message ends in
- * `, open '<path>'`, and the sentence around it has already named the file —
- * printing it twice made the one line an agent has to act on harder to read.
- * The system's code is kept (it is what a search finds); an error with no
- * code keeps its whole message.
- */
-const READ_FAILURES: Record<string, string> = {
-  ENOENT: 'no such file',
-  EISDIR: 'it is a directory, not a file',
-  EACCES: 'permission denied',
-};
-function readFailure(e: unknown): string {
-  const code = (e as NodeJS.ErrnoException | undefined)?.code;
-  if (typeof code !== 'string') return errorMessage(e);
-  return READ_FAILURES[code] === undefined ? code : `${code} (${READ_FAILURES[code]})`;
-}
 
 /**
  * The contract file the request names, read and parsed.

@@ -411,6 +411,25 @@ const step: z.ZodType<Step> = z
     return route.wrap(parsed.data);
   });
 
+/**
+ * A set of credentials, `name: template`, with every name averi.yaml declares kept: z.record checks each entry but
+ * builds its result in a plain object and leaves out an entry keyed `__proto__`, so a credential declared under that
+ * name would vanish at load and `$__proto__` be refused as never declared. The entries are checked by z.record, their
+ * issues said with their path as z.record words them, and copied as written into a null-prototype object, where
+ * `__proto__` is a name like any other. Lookups stay own-name only (flow/credentials.ts#resolveCredentials).
+ */
+const credentialSet: z.ZodType<Record<string, string>> = z
+  // `any`, as `step`'s: so the schema can be typed with the record as its input as well as its output.
+  .any()
+  .transform((v: unknown, ctx): Record<string, string> => {
+    const parsed = z.record(z.string()).safeParse(v);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) ctx.addIssue(issue);
+      return z.NEVER;
+    }
+    return Object.assign(Object.create(null) as Record<string, string>, v as Record<string, string>);
+  });
+
 const configSchema = z
   .object({
     app: z
@@ -470,13 +489,13 @@ const configSchema = z
           .optional(),
       })
       .strict(),
-    credentials: z.record(z.string()).optional(),
+    credentials: credentialSet.optional(),
     /**
      * Per-environment credential overrides, layered ON TOP of `credentials:`.
      * Only the keys that actually differ per backend need repeating — in
      * practice that is the username, while password/sms/pin are shared.
      */
-    environments: z.record(z.object({ credentials: z.record(z.string()) }).strict()).optional(),
+    environments: z.record(z.object({ credentials: credentialSet }).strict()).optional(),
     /** Used when neither the tool call nor `AVERI_ENV` names one. */
     defaultEnvironment: z.string().optional(),
     states: z

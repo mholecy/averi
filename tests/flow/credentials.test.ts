@@ -203,6 +203,28 @@ credentials:
     expect(resolveCredentials(cfg, { constructor: 'c0n' }).resolve('${constructor}')).toEqual({ value: 'c0n', secret: true });
   });
 
+  // The other side of the own-name rule: a name averi.yaml DOES declare is one, `__proto__` included. It vanished at
+  // load, so `$__proto__` was refused as never declared.
+  it('a credential declared as __proto__ resolves, and an environment overrides it like any other', () => {
+    const declared = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+credentials:
+  __proto__: \${AVERI_BASE_PASS}
+environments:
+  dev:
+    credentials:
+      __proto__: dev-pass
+`);
+    expect(resolveCredentials(declared, { AVERI_BASE_PASS: 'base-pass' }).resolve('$__proto__')).toEqual({
+      value: 'base-pass',
+      secret: true,
+    });
+    const dev = resolveCredentials(declared, {}, 'dev');
+    expect(dev.resolve('$__proto__')).toEqual({ value: 'dev-pass', secret: true });
+    expect(dev.overriddenNames).toEqual(['__proto__']);
+  });
+
   // A `${` whose name the variable pattern does not match was typed literally (and logged `***`): the run handed the
   // field the text `${APP-PASS}`. It is refused at the step, naming what was written.
   it('a ${ the variable pattern does not match is refused, naming it — never typed literally', () => {

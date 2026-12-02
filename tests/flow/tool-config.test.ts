@@ -63,12 +63,14 @@ describe('loadForCall — the one read of a tool call, judged by its policy', ()
   });
 
   // Only a MISSING file is no config. Any other read error —
-  // here a directory where the file should be — throws as it came under
-  // `optional` too, rather than passing for "no averi.yaml".
-  it('optional: a read error other than a missing file (a directory at the path) fails as it came, EISDIR', async () => {
+  // here a directory where the file should be — fails the call under
+  // `optional` too, naming the file, rather than passing for "no averi.yaml".
+  it('optional: a read error other than a missing file (a directory at the path) fails naming the file, EISDIR', async () => {
     const path = join(dir, 'averi.yaml');
     await mkdir(path);
-    await expect(loadForCall(OPTIONAL_CONFIG, path)).rejects.toThrow(/EISDIR/);
+    await expect(loadForCall(OPTIONAL_CONFIG, path)).rejects.toThrow(
+      `Cannot read ${path}: EISDIR (it is a directory, not a file)`,
+    );
   });
 
   it('optional and required: a file that is not even YAML fails naming it', async () => {

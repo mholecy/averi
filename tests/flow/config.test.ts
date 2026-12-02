@@ -103,6 +103,43 @@ flows:
     expect((err.cause as Error).name).toBe('YAMLParseError');
   });
 
+  // zod's record builds its result in a plain object and leaves an entry keyed `__proto__` out: a credential declared
+  // under that name vanished at load, and `$__proto__` was refused as never declared.
+  it('a credential keyed __proto__ is kept as written, under credentials: and an environment alike', () => {
+    const cfg = parseConfig(`
+app: {}
+credentials:
+  __proto__: base-secret
+  constructor: c0n
+environments:
+  dev:
+    credentials:
+      __proto__: dev-secret
+`);
+    expect(Object.keys(cfg.credentials ?? {})).toEqual(['__proto__', 'constructor']);
+    expect(Object.hasOwn(cfg.credentials ?? {}, '__proto__') && cfg.credentials?.['__proto__']).toBe('base-secret');
+    expect(Object.keys(cfg.environments?.dev.credentials ?? {})).toEqual(['__proto__']);
+    expect(cfg.environments?.dev.credentials['__proto__']).toBe('dev-secret');
+    // read into a null-prototype object: no name reaches Object.prototype, nor is a prototype to set
+    expect(Object.getPrototypeOf(cfg.credentials)).toBeNull();
+    expect(Object.getPrototypeOf(cfg.environments?.dev.credentials)).toBeNull();
+  });
+
+  it('a credentials entry of the wrong type, or none, is refused with its path', () => {
+    expect(() => parseConfig('app: {}\ncredentials:\n  __proto__: 5\n')).toThrow(
+      'Invalid averi.yaml:\n  credentials.__proto__: Expected string, received number',
+    );
+    expect(() => parseConfig('app: {}\ncredentials: [a]\n')).toThrow(
+      'Invalid averi.yaml:\n  credentials: Expected object, received array',
+    );
+    expect(() => parseConfig('app: {}\nenvironments:\n  dev:\n    credentials:\n      user: 5\n')).toThrow(
+      'Invalid averi.yaml:\n  environments.dev.credentials.user: Expected string, received number',
+    );
+    expect(() => parseConfig('app: {}\nenvironments:\n  dev: {}\n')).toThrow(
+      'Invalid averi.yaml:\n  environments.dev.credentials: Required',
+    );
+  });
+
   // D86: a step is judged by its one key — the kind it names — and that kind's own issues are said with their path.
   // Under the union of every kind, a wrong TYPE inside a step's object would collapse to "Unrecognized key(s) in
   // object: 'scroll_until'" at the step: zod's union reports the first member that failed only softly — the platform
