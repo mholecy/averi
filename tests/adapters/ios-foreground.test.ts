@@ -273,6 +273,8 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     expect(launchTextOf(outcome)).toMatch(/^3 s after launching com\.apple\.MobileAddressBook \("Contacts"\), the UI tree was still the app labelled "Skeleton Internal"/);
   });
 
+  // The two appinfo cases pin that the appinfo's extension is measured on the deadline's own clock: a wait all on the
+  // wall clock passes them too (its `+= now − asked` moved with a step as its deadline check did), one that mixes fails.
   it('a wall clock set back an hour during the appinfo takes nothing from the window: the stale window is still waited out', async () => {
     const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, {}, { appinfo: true, ms: -3_600_000 });
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });

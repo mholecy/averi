@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { durationSchema, MAX_DURATION_MS, parseDuration } from '../../src/util/duration.js';
+import { durationSchema, formatSeconds, MAX_DURATION_MS, parseDuration } from '../../src/util/duration.js';
 
 describe('parseDuration', () => {
   it('parses ms, s, m and passes numbers through', () => {
@@ -65,5 +65,16 @@ describe('durationSchema — the one duration every timeout field parses with', 
     const r = durationSchema.safeParse(v);
     expect(r.success).toBe(false);
     expect(r.error?.issues.map((i) => i.message).join()).not.toMatch(/Invalid duration/);
+  });
+});
+
+describe('formatSeconds — ms said as seconds', () => {
+  it('a whole-ms budget is said as it is: "5 s", "0.4 s", "0.04 s"', () => {
+    expect([5_000, 400, 40, 3_000].map(formatSeconds)).toEqual(['5 s', '0.4 s', '0.04 s', '3 s']);
+  });
+
+  it('a time measured on the elapsed clock (util/clock.ts#monotonicNow, in fractions of a millisecond) is said to the whole millisecond', () => {
+    expect(formatSeconds(843.2123449998999)).toBe('0.843 s');
+    expect(formatSeconds(1_499.5)).toBe('1.5 s');
   });
 });
