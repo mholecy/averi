@@ -111,14 +111,22 @@ export async function listAndroidDevices(exec: ExecFn = defaultExec, opts: ListO
 }
 
 /**
+ * androidVersion's bound: a getprop is one `adb shell` round trip (≈30–35 ms, up to ~70 ms — ListOpts' D13 note), so
+ * past 5 s the transport is taken as not answering, and the device is listed with version `unknown` rather than
+ * holding the whole listing for exec.ts#DEFAULT_TIMEOUT_MS (30 s). The version is only displayed (`ListOpts`), so a
+ * slow but live device listed `unknown` costs nothing.
+ */
+const GETPROP_TIMEOUT_MS = 5_000;
+
+/**
  * One device's `getprop ro.build.version.release`, asked beside every other device's (listAndroidDevices); `unknown`
  * when it says nothing or fails. Never throws: a device whose transport fails between `adb devices` and its getprop is
  * still listed in the state adb gave it — the version is the one thing it could not tell — and the other devices
- * with it. A stuck transport still waits out exec's own bound, but beside the others, not before them.
+ * with it. A stuck transport holds the listing for GETPROP_TIMEOUT_MS, beside the others, not before them.
  */
 async function androidVersion(exec: ExecFn, id: string): Promise<string> {
   try {
-    const prop = await exec('adb', adbShellArgv(id, ['getprop', 'ro.build.version.release']));
+    const prop = await exec('adb', adbShellArgv(id, ['getprop', 'ro.build.version.release']), { timeoutMs: GETPROP_TIMEOUT_MS });
     return prop.stdout.toString('utf8').trim() || 'unknown';
   } catch {
     return 'unknown';

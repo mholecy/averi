@@ -67,6 +67,22 @@ describe('AndroidAdapter interactions', () => {
     expect(tree.children).toHaveLength(3);
   });
 
+  // A114: the dump was read up to the LAST `>` of the whole output, so text after the root's close tag that held a tag
+  // was parsed with it — a second `<hierarchy>` there made the parser's root an array and threw "contained no nodes".
+  it('uiTree reads the dump up to its root\'s close tag: later text holding a tag is not read', async () => {
+    const { fn } = fakeExec({ 'adb -s emulator-5554 exec-out uiautomator': `${UIAUTOMATOR_XML}\n<hierarchy rotation="0"></hierarchy>\n` });
+    const tree = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree();
+    expect(tree.children).toHaveLength(3);
+  });
+
+  // The text after the last `>` opens a tag it never finishes: read with the output, the parser throws on it.
+  it('an output with no close tag is still read up to its last `>` (a partial tree: backlog A121)', async () => {
+    const cut = `${UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.indexOf('</hierarchy>'))}Killed <hierarchy rotation="0"`;
+    const { fn } = fakeExec({ 'adb -s emulator-5554 exec-out uiautomator': cut });
+    const tree = await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).uiTree();
+    expect(tree.children).toHaveLength(3);
+  });
+
   // Measured 2026-09-17 (mp-native run 5): an emulator dying underneath answered
   // `Killed`, then `` (empty), while adb exited 0 — the message named uiautomator
   // and three calls went at the tool before `adb` said `device offline`.
