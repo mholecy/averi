@@ -14,7 +14,8 @@ import { join } from 'node:path';
  * process (`averi-test-run-<pid>-<random>`): a run stopped by Ctrl-C or SIGTERM, which vitest ends by exiting, removes
  * it on that exit; one killed outright (a mutation run's SIGKILL) cannot, and the next run's setup removes it once no
  * process holds that pid (staleRoots). A pid the system has given to another process since keeps the root until that
- * process exits too: telling the two apart would need `ps` (a process's start time), which the sandbox denies.
+ * process exits too: telling the two apart would need `ps` (a process's start time), which the Claude Code sandbox the
+ * suite runs in denies.
  */
 
 /**

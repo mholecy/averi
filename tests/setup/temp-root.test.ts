@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAlive, leftovers, staleRoots, tempRoot } from './temp-root.js';
@@ -79,12 +79,16 @@ describe('isAlive — whether a pid names a running process', () => {
 describe('tempRoot — the setup and its teardown, in this process over a private host folder', () => {
   let host: string;
   let before: string | undefined;
+  /** The setup's teardown while it has not run: a test that fails before calling it leaves it to afterEach. */
+  let pending: (() => void) | undefined;
   beforeEach(() => {
     before = process.env.TMPDIR;
     host = mkdtempSync(join(tmpdir(), 'averi-temp-root-host-'));
     process.env.TMPDIR = host;
   });
   afterEach(() => {
+    pending?.();
+    pending = undefined;
     if (before === undefined) delete process.env.TMPDIR;
     else process.env.TMPDIR = before;
     rmSync(host, { recursive: true, force: true });
@@ -93,9 +97,12 @@ describe('tempRoot — the setup and its teardown, in this process over a privat
   it('the teardown removes the root, puts TMPDIR back and takes off the exit hook the setup added', () => {
     const listeners = process.listenerCount('exit');
     const teardown = tempRoot({ refuse: false })();
+    pending = teardown;
     const root = process.env.TMPDIR as string;
-    expect(root).toMatch(new RegExp(`^${host}/averi-test-run-${process.pid}-\\w{6}$`));
+    expect(dirname(root)).toBe(host);
+    expect(basename(root)).toMatch(new RegExp(`^averi-test-run-${process.pid}-\\w{6}$`));
     expect(process.listenerCount('exit')).toBe(listeners + 1);
+    pending = undefined;
     teardown();
     expect(process.listenerCount('exit')).toBe(listeners);
     expect(process.env.TMPDIR).toBe(host);
