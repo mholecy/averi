@@ -129,7 +129,7 @@ emulator-5554 shell echo ok` must answer before you report the run; if it does n
 
 **Its wall time.** About 52 min at the pace of A22's first run on main (2026-11-11, docs/truth/live-records/a22-gate-b/,
 its load not recorded): the build and the chooser group a few minutes, `forms` about 12 min, `visibility` about 31 min
-(181 cases, about 10 s each), `ensure` under 2 min, `carousel` about 5 min. Other agents' mutation runs on the same
+(184 cases since A136, about 10 s each), `ensure` under 2 min, `carousel` about 5 min. Other agents' mutation runs on the same
 machine stretch every group: in A34's runs of the visibility group alone (docs/truth/live-records/a34-visibility/) a
 case took about 10 s while the load stayed under 15 and about 28 s at 50–65, which would take the group about 85 min,
 past its own bound, and the emulator's framework restarted under it both times. Run Gate B when the machine is not

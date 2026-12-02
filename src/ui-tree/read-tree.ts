@@ -525,8 +525,10 @@ export function showsProgress(tree: UiNode): boolean {
  *   and NONE of the one is the other's — not the content moved, which keeps the ids of what still shows (and on idb's
  *   SwiftUI lists, of what lies off the screen too), but the screen replaced: a sheet or a modal dismissed, the app
  *   gone to another screen. Its own: an id on a screen frame (`isScreenFrame`) is left out — uiautomator's decor
- *   `android:id/content`, which the parser strips to `container:content`, is on every Android read, and nothing else
- *   in the dump names a screen; a dismiss region's or a dim's id is left out too, at the cost `isScreenFrame` states.
+ *   `android:id/content`, which the parser strips to `container:content`, is on every Android read (an edge-to-edge
+ *   window's lists nothing else of the decor; under a classic ActionBar the bar's and the system-bar backgrounds' ids
+ *   are listed too, none a frame — ADR 0018, residual 22); a dismiss region's or a dim's id is left out too, at the
+ *   cost `isScreenFrame` states.
  *   A read with no id of its own says nothing either way.
  * One walk, beside `screenOf`'s.
  */
@@ -616,8 +618,9 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * of the app has it, so it persists across any change; sheet-background's (201,175) lies on idb's
  * `Application 'AveriLab'` alone. Residuals, stated:
  * - a screen whose reads list no id at all (idb's UIKit table rows, NI1), or none but a screen frame's (an Android
- *   screen whose views carry no resource-id: the lab's carousels, held-no), is never told changed; on Android the path
- *   rests on the recorded dumps alone, no live run (ADR 0018, residual 22);
+ *   screen whose views carry no resource-id: the lab's carousels, held-no), is never told changed; nor, on Android, is
+ *   a screen replaced under a classic ActionBar, whose decor ids below and around the bar both reads list — measured
+ *   live, where edge to edge and in a centred dialog the change is told (ADR 0018, residual 22);
  * - RECYCLED ROWS give a loud stop: under idb, which lists no scroll view, a fling that replaces every identified row
  *   it lists — touching down on a row or a gap — reads `changed` (the stop where the scroll could have gone on: the
  *   failure the decision prefers to a claimed stop); a list that also lists a node the read after keeps under the

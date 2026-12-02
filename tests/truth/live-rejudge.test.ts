@@ -479,6 +479,12 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // b1d, b7 LOUD, known. The RN app's rfe1–rfe3: rfe3 the same MISMATCH, known since D72 (first read on Android).
     ['d72-outer-spaces/android-forms-d72-fix.json', 'forms', { cases: 58, ok: 55, loud: 2, mismatches: 1 }],
     ['d72-outer-spaces/android-rn-forms-d72-fix.json', 'forms', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    // A136's live check (2026-12-02, test/a136-screen-change-lab): the three changed cases three times, the swap logged
+    // in every run. views-swap and views-dialog-swap ok (the stroke stopped, said changed); views-actionbar-swap the
+    // goal claimed fully visible after 1 swipe — `changed-claim`, known (ADR 0018 residual 22).
+    ['android-changed-a136-1.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    ['android-changed-a136-2.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    ['android-changed-a136-3.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);

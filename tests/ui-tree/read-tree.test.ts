@@ -882,6 +882,48 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
   });
 });
 
+// A136 (ADR 0018 residual 22): the screen-change cells (Views.kt#swapScreen) as the emulator dumped them — page one, a
+// ScrollView of identified rows, and the `-two` twin, the page a drag swaps in, identified as its cell's. The live
+// `changed:` cases (scripts/truth/live-changed.ts) read the same pairs: views-swap and views-dialog-swap said the
+// change, views-actionbar-swap claimed the goal visible.
+describe('screenChangedUnder on the screen-change cells — what their dumps give today', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const read = (dump: string): IdentifiedRead => {
+    const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+    return { tree, identity: screenIdentity(tree) };
+  };
+  const pair = (cell: string) => [read(cell), read(`${cell}-two`)] as const;
+
+  it("views-swap, edge to edge, a stroke from Row 6 (540,1254): changed — the decor's `content` is the whole screen, a frame, and no other id is shared", () => {
+    const [one, two] = pair('views-swap');
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    const change = screenChangedUnder(one, two, [{ x: 540, y: 1254 }]);
+    expect(change?.gone).toEqual(expect.arrayContaining(['lab.views-swap.page1', 'lab.views-swap.list', 'lab.views-swap.row6']));
+    expect(change?.gone).not.toContain('content');
+  });
+
+  it('views-actionbar-swap, under the framework ActionBar: never another screen — `content` (below the bar) and the decor\'s bar and system-bar backgrounds are ids of its own, listed on both pages', () => {
+    const [one, two] = pair('views-actionbar-swap');
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id)).sort()).toEqual([
+      'container:action_bar',
+      'container:action_bar_container',
+      'container:content',
+      'other:navigationBarBackground',
+      'other:statusBarBackground',
+    ]);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1364 }])).toBeUndefined();
+  });
+
+  it("views-dialog-swap, a 320x560 dp dialog: changed — uiautomator dumps the dialog's window alone, so its `content` fills the dump's screen and is a frame", () => {
+    const [one, two] = pair('views-dialog-swap');
+    expect(one.tree.rect).toEqual(one.tree.children[0]?.rect);
+    expect(one.identity.ids.has('container:content') && !one.identity.ownIds.has('container:content')).toBe(true);
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1484 }])?.gone).toContain('lab.views-dialog-swap.row6');
+  });
+});
+
 // THE COST ON iOS, accepted (ADR 0018, "a screen frame's id names no screen"): UIKit's PopoverDismissRegion over the
 // whole screen is a frame, so a stroke that replaces every identified row of the medium sheet as idb lists it
 // (sheet-medium.idb.json, its S replaced by five rows) stops `changed` — loud, where it read a scroll before.

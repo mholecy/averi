@@ -1772,17 +1772,25 @@ one tree per case, so the stop shows only live.
    layers. `scroll_until` for the same targets is residual 6 (strokes for a target not yet in the tree). Golden: the tap
    rows of alert-dim, dim-cover and sheet-background (A–D; tests/differential/golden/presented.known.ts) and of
    form-picker (name, country, submit; tests/differential/golden/forms.known.ts) are filed as this residual.
-22. **On Android, the changed-screen stop rests on recorded dumps, not a live run; a screen with no id of its own says
-   nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"). No live `scroll_until` on the
-   emulator has yet dismissed a sheet or left the screen under a stroke and been stopped so; the rule is proven on the
-   lab's recorded dumps alone. A read whose ids all lie on screen frames — the decor's `content` alone (10 of the
-   Android fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root
-   (views-banner's and views-drawn-over's `run`, left out with the frame) — is never told another screen, as a read
-   with no id at all never was (the amendment "idb's presented layer", its Residuals). The decor's `content` is a frame
-   only where it reaches 90% of the screen (SCREEN_SIZED_FRACTION): beneath a classic ActionBar (~85%) and in a dialog
-   window (dialog-views-fullscreen's, 88.5%) it stays an id of its own, so two such reads still share it and are never
-   another screen — A128 does not help there. A presented window that shares an id of its own with the screen beneath
-   keeps it one screen, as on iOS.
+22. **On Android, a screen replaced under a classic ActionBar is never told changed; a screen with no id of its own
+   says nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"; measured live by A136). The
+   lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of identified rows replaces the page with
+   one that shows the goal; scripts/truth/live-changed.ts) were run three times on the emulator
+   (docs/truth/live-records/android-changed-a136-1…3.json), and their dumps are captured with the page after the swap
+   (the `-two` twins; tests/ui-tree/read-tree.test.ts). Edge to edge (views-swap) the stroke is stopped and said
+   changed: the decor's `content` is the whole screen, a frame, and nothing else is shared. In a centred framework
+   Dialog (views-dialog-swap, 320x560 dp) it is too: uiautomator dumps the dialog's window alone, so its `content`
+   fills the dump's screen and is a frame. Under the framework ActionBar (views-actionbar-swap) the stroke is not told:
+   the two pages share `content` (below the bar, 87% of the screen, no frame), the bar's `action_bar` and
+   `action_bar_container`, and the decor's `statusBarBackground` and `navigationBarBackground` — none a screen frame —
+   so the read after is the same screen, and `scroll_until` claims the goal "fully visible after 1 swipe" on the page
+   its own stroke put there (KNOWN in scripts/truth/live-known.ts). The same holds for a full-screen dialog whose
+   `content` stops short of 90% of the screen (SCREEN_SIZED_FRACTION; dialog-views-fullscreen's, 88.5%), read from
+   its dump. A read whose ids all lie on screen frames — the decor's `content` alone (10 of the Android fixtures: the
+   lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root (views-banner's and
+   views-drawn-over's `run`, left out with the frame) — is never told another screen, as a read with no id at all
+   never was (the amendment "idb's presented layer", its Residuals). A presented window that shares an id of its own
+   with the screen beneath keeps it one screen, as on iOS.
 
 ## Bug notes
 

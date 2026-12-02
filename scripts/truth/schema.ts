@@ -420,9 +420,10 @@ export interface KeyboardState {
  * toolbar's, a FAB) logs `button`, `tag` `<chrome>.<name>` (the chrome's name in LabState.chrome). `phase` a held cell
  * changed what it draws (`tag` `bare`, `spinner`, `welcome`, `home`; `unconfigured` when its catalog entry has no
  * `held`; Held.swift, Held.kt) — the live ensure group's
- * clock (live-ensure.ts).
+ * clock (live-ensure.ts). `screen` a screen-change cell's drag replaced its page (`tag` `two`; Views.kt#swapScreen) —
+ * the live changed cases' premise (live-changed.ts).
  */
-export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase';
+export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase' | 'screen';
 
 /** One thing the app logged, as the truth keeps it. */
 export interface ProbeEvent {

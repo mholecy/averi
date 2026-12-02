@@ -8,6 +8,7 @@ import { HAND_PREFIX } from './chooser-readers.js';
 import { type DeviceLabel, deviceLine } from './device-state.js';
 import { LAB_APP } from './lab-device.js';
 import { CAROUSEL_CASES, hedgedCeiling, type PreDragged, type Shorten, type SwipeEntry } from './live-carousel.js';
+import { changedCases } from './live-changed.js';
 import { CHOOSER_CASES, type FocusReads } from './live-chooser.js';
 import { keypadCases } from './live-keypad.js';
 import { knownEntry, knownLive } from './live-known.js';
@@ -703,6 +704,8 @@ export async function selectCases({ platform, app, groups, only, onlyCells }: Se
       const asserts = PRESENTED_WINDOW_CELLS.includes(truth.cell) ? truth.targets.filter((t) => t.declared === 'presented-over').map((t) => presentedAssertCase(truth.cell, t)) : [];
       for (const v of [...visibilityCases(truth, platform), ...asserts]) cases.push({ ...v, group: 'visibility', judge: (s, replies, source, launched, after) => v.judge(s, replies, launched, source, after) });
     }
+    // A136: a scroll_until whose stroke replaces the screen (live-changed.ts) — cells with no targets, so no truth makes them.
+    for (const c of changedCases()) if (onlyCells === undefined || onlyCells.includes(c.cell)) cases.push({ ...c, group: 'visibility' });
   }
   /**
    * The dismissal's dynamics (#7, #19; iOS): a tap on a field under the keyboard, the cell's own `keyboardDismiss` (the

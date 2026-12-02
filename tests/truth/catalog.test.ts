@@ -86,6 +86,12 @@ describe('the cell catalog', () => {
       'held/held-no-spinner',
       'views/views-banner',
       'views/views-drawn-over',
+      'views/views-swap',
+      'views/views-actionbar-swap',
+      'views/views-dialog-swap',
+      'views/views-swap-two',
+      'views/views-actionbar-swap-two',
+      'views/views-dialog-swap-two',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -158,6 +164,12 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
     const drawnOver = await of('views-drawn-over');
     expect(drawnOver).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'] });
     expect(drawnOver.targets.map((t) => [t.tag, t.slot, t.declared])).toEqual([['A', 0, 'open'], ['B', 0, 'covered'], ['A2', 1, 'open'], ['B2', 1, 'covered']]);
+  });
+
+  it('A136: the screen-change cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
+    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'].flatMap((c) => [c, `${c}-two`])) {
+      expect(await of(id)).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
+    }
   });
 
   it('rn-banner-role: rn-banner\'s targets exactly, built on Android alone (rn-banner stays on both)', async () => {

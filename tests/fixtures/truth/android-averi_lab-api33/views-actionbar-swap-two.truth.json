@@ -1,0 +1,14 @@
+{
+  "cell": "views-actionbar-swap-two",
+  "layer": "none",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [],
+  "navigation": "gesture",
+  "windows": "views-actionbar-swap-two.windows.txt",
+  "displays": "views-actionbar-swap-two.displays.txt"
+}

@@ -8,8 +8,12 @@ import { ANDROID, type KnownFile } from './known.js';
 // views-banner: as predicted. views-drawn-over: B and B2 refused as predicted; A and A2, refused at capture, are
 // tapped since a nested run's later-listed sibling of any kind is an untold peer the eyes lift (ADR 0015's D84
 // amendment; tests/verify/eyes-views-drawn-over.test.ts).
+// The screen-change cells (backlog A136: views-swap, views-actionbar-swap, views-dialog-swap and their `-two` twins,
+// captured 2026-12-02 on the same emulator) have no targets, so no row: each is asked nothing, its count 0, as held's.
+// Their pairs are read by tests/ui-tree/read-tree.test.ts, their live cases by scripts/truth/live-changed.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
+const SWAP_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'].flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {
   family: 'views',
@@ -17,5 +21,6 @@ export const views: KnownFile = {
   counts: {
     [`${ANDROID}/views-banner.xml`]: 6,
     [DRAWN_OVER]: 10,
+    ...Object.fromEntries(SWAP_CELLS.map((cell) => [`${ANDROID}/${cell}.xml`, 0])),
   },
 };

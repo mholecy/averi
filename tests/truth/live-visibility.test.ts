@@ -540,13 +540,14 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
     expect(knownLive('ios', 'wda', 'scroll:no-such.case', 'stop-claim', 'visible')).toBeUndefined();
   });
   // A consistency check of the data, not a second judge: an entry pinning a class on a kind its rule never gives it
-  // could never match. live-visibility.ts produces `stop-claim` only on a `visible` reply; `tap-claim` on a `Tapped`
+  // could never match. live-visibility.ts produces `stop-claim` only on a `visible` reply (live-changed.ts its
+  // `changed-claim` likewise); `tap-claim` on a `Tapped`
   // reply (judgeTap), and in an absent-at-end case (`absent:<cell>`, judgeAbsentAtEnd) on any reply but `visible` once
   // the app logged something since the launch.
   const isAbsentAtEndKey = (key: string) => key.split(' ')[2]?.startsWith('absent:') === true;
   const tapClaimable = (key: string, kind: string) => kind === 'Tapped' || (isAbsentAtEndKey(key) && kind !== 'visible');
   const breaksItsRule = ([k, e]: readonly [string, Pick<(typeof LIVE_KNOWN)[string], 'cls' | 'kind'>]) =>
-    (e.cls === 'stop-claim' && e.kind !== 'visible') || (e.cls === 'tap-claim' && !tapClaimable(k, e.kind));
+    ((e.cls === 'stop-claim' || e.cls === 'changed-claim') && e.kind !== 'visible') || (e.cls === 'tap-claim' && !tapClaimable(k, e.kind));
   it('a claim pins a kind its rule claims on: a stop on `visible`; a tap on `Tapped`, or in an absent-at-end case on any kind but `visible`', () => {
     expect(Object.entries(LIVE_KNOWN).filter(breaksItsRule)).toEqual([]);
   });
@@ -559,7 +560,7 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
   // A visibility case's id names its kind (`tap:<cell>.<target>`, `absent:<cell>`, …); a forms case's is
   // live-cases.ts's own (b1d, p5, rf4: D31).
   it('every entry is keyed `<platform> <source> <case id>` and names a rule', () => {
-    const KEY = /^(android|ios) \w+ ((tap|scroll|turn|carry|absent):\S+|[a-z]+\d+[a-z]*) \S+$/;
+    const KEY = /^(android|ios) \w+ ((tap|scroll|turn|carry|absent|changed):\S+|[a-z]+\d+[a-z]*) \S+$/;
     for (const [k, e] of Object.entries(LIVE_KNOWN)) expect(`${k} ${e.cls}`).toMatch(KEY);
     expect('ios wda absent:scroll-top-edge-end tap-claim').toMatch(KEY);
   });

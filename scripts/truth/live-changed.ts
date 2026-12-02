@@ -1,0 +1,48 @@
+import type { Case } from './live-cases.js';
+import { firedSince, short, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
+import { claimsVisible, replyKind, screenChangedSaid } from './replies.js';
+import { labSelector, type LabState } from './schema.js';
+
+/**
+ * The live golden's changed cases (backlog A136; ADR 0018 residual 22): a `scroll_until` for a goal that no stroke can
+ * bring into view, on a screen-change cell (fixtures/apps/cells/views.json, Views.kt#swapScreen) — the first drag that
+ * moves its list replaces page one with page two, where the goal shows. averi's own stroke changed the screen, so the
+ * answer is the changed stop (read-tree.ts#screenChangedUnder, replies.ts#screenChangedSaid), never a stop claimed on
+ * the new screen. The app's `screen` `two` event is the premise: without it the case proved nothing. In the visibility
+ * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
+ * (tests/truth/live-changed.test.ts).
+ */
+
+/** The screen-change cells, in the catalog's order: edge to edge, under the framework ActionBar, in a dialog. */
+export const CHANGED_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'] as const;
+
+/** What the swap logs (Views.kt#swapScreen). */
+const SWAP = { kind: 'screen', tag: 'two' } as const;
+
+/**
+ * One scroll_until's reply against the app's log since the launch: no swap logged is LOUD `no-swap` (the drag never
+ * replaced the screen, so nothing was asked); the swap logged and the changed stop said is ok; the swap logged and the
+ * goal claimed visible is MISMATCH `changed-claim` (found on the screen averi's own stroke put there, and said found);
+ * the swap logged and any other reply is LOUD `not-reached` — nothing claimed, the change unsaid.
+ */
+export function judgeChangedScroll([scroll]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
+  const kind = replyKind(scroll);
+  if (!firedSince(state, launched).some((e) => e.kind === SWAP.kind && e.tag === SWAP.tag)) {
+    return { outcome: 'LOUD', cls: 'no-swap', kind, why: `the app logged no swap: the drag never replaced the screen, so the case proved nothing — averi: ${short(scroll)}` };
+  }
+  if (screenChangedSaid(scroll)) return { outcome: 'ok', kind, why: `the swap logged, and averi said its swipe changed the screen: ${short(scroll)}` };
+  if (claimsVisible(scroll)) return { outcome: 'MISMATCH', cls: 'changed-claim', kind, why: `averi says ${short(scroll)} — on the page its own swipe put in place, the change unsaid` };
+  return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the swap logged, and averi said neither the change nor a stop: ${short(scroll)}` };
+}
+
+/** One case a cell: `changed:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */
+export const changedCases = (): Omit<Case, 'group'>[] =>
+  CHANGED_CELLS.map((cell) => ({
+    id: `changed:${cell}`,
+    cell,
+    platforms: ['android'] as const,
+    reads: VISIBILITY_READS,
+    says: 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found',
+    calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
+    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeChangedScroll(replies, state, launched),
+  }));

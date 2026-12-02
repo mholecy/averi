@@ -925,6 +925,48 @@
       ]
     },
     {
+      "id": "views-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-actionbar-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-dialog-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-actionbar-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-dialog-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
       "id": "keypad-static",
       "family": "keypad",
       "layer": "none",

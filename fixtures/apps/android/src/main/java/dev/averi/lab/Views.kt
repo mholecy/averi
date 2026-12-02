@@ -12,15 +12,24 @@ package dev.averi.lab
 // residual "Compose, and anything not location-sorted, stay on draw order") — hosted there, these cells would measure
 // that residual instead of the mark (tests/ui-tree/draw-order-android-views-twin.test.ts, P2).
 //
+// Also the screen-change cells (backlog A136, `swapScreen`): a drag on a list that replaces the screen, the live
+// golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework ActionBar, in a dialog.
+//
 // Laid out in PIXELS from Base's slots (Base.kt: 300x64 dp, centred, the centre 142 + 180·slot dp down), each view at a
 // fixed place in one full-screen FrameLayout; the predictions' geometry (1080x2220 at density 2.75) is in that test.
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.Window
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
@@ -52,6 +61,7 @@ private object ViewsLayout {
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
+    swapOf(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
     val density = activity.resources.displayMetrics.density
     val px = { dp: Int -> (dp * density).roundToInt() }
     val pxOf = { dp: Dp -> (dp.value * density).roundToInt() }
@@ -123,6 +133,119 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     // never for a run another cell has replaced.
     run.postDelayed({ if (run.isAttachedToWindow) lab.settled() }, 600)
     return run
+}
+
+// --- the screen-change cells (backlog A136; ADR 0018 residual 22) ---
+
+/** The cells whose first drag on their list replaces the screen (`swapScreen`); each has a `-two` twin, launched on page two. */
+private val SWAP_CELLS = setOf("views-swap", "views-actionbar-swap", "views-dialog-swap")
+private const val SWAP_ACTION_BAR = "views-actionbar-swap"
+private const val SWAP_DIALOG = "views-dialog-swap"
+private const val TWIN = "-two"
+private const val ROWS = 30
+
+/** The screen-change cell `id` is, or is the twin of; null for any other cell. */
+private fun swapOf(id: String): String? = id.removeSuffix(TWIN).takeIf { it in SWAP_CELLS }
+
+/** Whether cell `id` is shown under the framework ActionBar (MainActivity#onCreate sets the theme by it). */
+fun wantsActionBar(id: String?): Boolean = id != null && swapOf(id) == SWAP_ACTION_BAR
+
+/**
+ * A screen-change cell (`swap` its id, the twin's own cell's): page one — a title over a ScrollView of ROWS rows, each
+ * identified — whose first drag that MOVES the list (its scrollY at the drag's ACTION_UP not where the drag began)
+ * replaces it, once the up has been dispatched, with page two: a title over the goal, plainly visible, no scroll view,
+ * no id or label of page one's. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
+ * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
+ * views-dialog-swap's pages are a plain framework Dialog's content (320x560 dp, centred, not cancelable) over a bare
+ * white screen, dismissed when that screen leaves the window; the others' are the activity's own (MainActivity#host).
+ */
+@SuppressLint("ClickableViewAccessibility")
+private fun swapScreen(activity: Activity, cell: Cell, swap: String, lab: Lab): View {
+    val density = activity.resources.displayMetrics.density
+    val px = { dp: Int -> (dp * density).roundToInt() }
+    // What holds the page: its one child replaced by the swap.
+    val holder = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
+    fun text(label: String, tag: String, heightDp: Int, color: Int) = TextView(activity).apply {
+        text = label
+        textSize = 18f
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(px(16), 0, px(16), 0)
+        setBackgroundColor(color)
+        identifiedAs(this, "lab.$swap.$tag")
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(heightDp))
+    }
+    fun page(vararg views: View) = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        // Edge to edge (views-swap's window), the title clear of the status bar.
+        setPadding(0, if (swap == SWAP_ACTION_BAR || swap == SWAP_DIALOG) 0 else px(40), 0, 0)
+        views.forEach(::addView)
+    }
+    val pageTwo = {
+        val goal = text("Goal", "goal", 64, 0xFF43A047.toInt()).apply {
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(px(SLOT_WIDTH.value.roundToInt()), px(64)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = px(120) }
+        }
+        page(text("Page two", "page2", 64, 0xFFFFF59D.toInt()), goal)
+    }
+    val pageOne = {
+        val list = object : ScrollView(activity) {
+            private var downAt = 0
+            private var swapped = false
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) downAt = scrollY
+                val handled = super.dispatchTouchEvent(ev)
+                if (ev.actionMasked == MotionEvent.ACTION_UP && scrollY != downAt && !swapped) {
+                    swapped = true
+                    holder.post {
+                        holder.removeAllViews()
+                        holder.addView(pageTwo())
+                        lab.event("screen", "two")
+                    }
+                }
+                return handled
+            }
+        }
+        identifiedAs(list, "lab.$swap.list")
+        list.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        list.addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            for (n in 1..ROWS) addView(text("Row $n", "row$n", 64, if (n % 2 == 0) 0xFFE3F2FD.toInt() else 0xFFBBDEFB.toInt()))
+        })
+        page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
+    }
+    holder.addView(if (cell.id.endsWith(TWIN)) pageTwo() else pageOne())
+    val screen: View = if (swap == SWAP_DIALOG) dialogOver(activity, holder, lab, px) else holder
+    // Ready once laid out and drawn, as viewsScreen's run; never for a screen another cell has replaced.
+    screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
+    return screen
+}
+
+/**
+ * views-dialog-swap's window: a plain framework Dialog holding `content`, over the bare white screen this returns —
+ * dismissed when that screen leaves the window (another cell shown). Its touches logged as the presented cells' are
+ * (Presented.kt#recordTouches): a dialog is a window of its own, which the activity's dispatchTouchEvent never sees.
+ */
+private fun dialogOver(activity: Activity, content: View, lab: Lab, px: (Int) -> Int): View {
+    val screen = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
+    val dialog = Dialog(activity).apply {
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+        setCancelable(false)
+        setContentView(content)
+    }
+    screen.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) {
+            val restore = dialog.window?.let { recordTouches(it, lab) }
+            dialog.show()
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.WHITE))
+                setLayout(px(320), px(560))
+            }
+            dialog.setOnDismissListener { restore?.invoke() }
+        }
+
+        override fun onViewDetachedFromWindow(v: View) = dialog.dismiss()
+    })
+    return screen
 }
 
 /** A views cell this file cannot build, said on screen and never ready (MainActivity's UnbuiltCell). */

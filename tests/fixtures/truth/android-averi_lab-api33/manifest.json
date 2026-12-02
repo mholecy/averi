@@ -487,6 +487,72 @@
       },
       "screenshot": "views-drawn-over.png",
       "truth": "views-drawn-over.truth.json"
+    },
+    {
+      "file": "views-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-swap.png",
+      "truth": "views-swap.truth.json"
+    },
+    {
+      "file": "views-actionbar-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-actionbar-swap.png",
+      "truth": "views-actionbar-swap.truth.json"
+    },
+    {
+      "file": "views-dialog-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-dialog-swap.png",
+      "truth": "views-dialog-swap.truth.json"
+    },
+    {
+      "file": "views-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-swap-two.png",
+      "truth": "views-swap-two.truth.json"
+    },
+    {
+      "file": "views-actionbar-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-actionbar-swap-two.png",
+      "truth": "views-actionbar-swap-two.truth.json"
+    },
+    {
+      "file": "views-dialog-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-dialog-swap-two.png",
+      "truth": "views-dialog-swap-two.truth.json"
     }
   ]
 }
