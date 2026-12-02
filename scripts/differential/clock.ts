@@ -20,7 +20,8 @@
  */
 
 const realSetTimeout = globalThis.setTimeout;
-const realNow = Date.now;
+/** The host's monotonic clock as found, before driveBothClocks patches `performance.now`: wallNow reads it. */
+const realElapsed = performance.now.bind(performance);
 const START = Date.UTC(2026, 0, 1);
 
 /** Virtual milliseconds since the run's clock last started (`resetClock`). */
@@ -81,5 +82,9 @@ export function virtualSleeps(): number {
   return sleeps;
 }
 
-/** Real wall-clock milliseconds, for the run's own timing. */
-export const wallNow = (): number => realNow();
+/**
+ * Real elapsed milliseconds, for the run's own timing (a shard's, a call's): the host's monotonic clock as it was before
+ * the virtual clock was installed, so neither the virtual time nor a wall clock set under the run moves it. Only the
+ * difference of two readings means anything (src/util/clock.ts#monotonicNow).
+ */
+export const wallNow = (): number => realElapsed();

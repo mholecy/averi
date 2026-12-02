@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installVirtualClock, resetClock, wallNow } from '../../scripts/differential/clock.js';
 import { sleep } from '../../src/util/sleep.js';
 
@@ -25,5 +25,23 @@ describe('installVirtualClock', () => {
     const wall = wallNow();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect([Date.now() - before, performance.now() - elapsed, wallNow() - wall >= 45]).toEqual([0, 0, true]);
+  });
+});
+
+describe('wallNow: the run\'s own timing, on the real elapsed clock', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('a wall clock stepped an hour under the run does not move it; real time does', async () => {
+    // Loaded under faked clocks, so the clocks it captures before any virtual clock are the fakes the test moves.
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    vi.resetModules();
+    const { wallNow: fresh } = await import('../../scripts/differential/clock.js');
+    const before = fresh();
+    vi.setSystemTime(Date.now() + 3_600_000);
+    expect(fresh() - before).toBe(0);
+    vi.advanceTimersByTime(250);
+    expect(fresh() - before).toBe(250);
   });
 });

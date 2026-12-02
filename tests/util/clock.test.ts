@@ -23,23 +23,36 @@ describe('monotonicNow: elapsed time, which a wall clock set under the process d
 });
 
 /**
- * Every file of src/ and scripts/ whose code (comments left out) reads the wall clock's `Date.now`, and why: each a
- * date, or a clock that drives it. A deadline or an elapsed time is on src/util/clock.ts#monotonicNow; a file that
+ * Every file of src/ and scripts/ whose code (comments left out) reads the wall clock as a number, and why: each a date,
+ * or the installer of a virtual clock. A deadline or an elapsed time is on src/util/clock.ts#monotonicNow; a file that
  * needs a date it does not list is added here with its reason.
  */
 const WALL_CLOCK_READERS: Readonly<Record<string, string>> = {
   'src/adapters/ios.ts': "the log window's start is a date: `log show --start` reads the host's wall time",
-  'scripts/differential/clock.ts': 'the replay harness installs its virtual time over Date.now and puts the real one back',
+  'scripts/differential/clock.ts': 'driveBothClocks replaces Date.now with the virtual time and puts the real one back; it reads no time off it',
   'scripts/differential/run.ts': "the default out dir's name is stamped with the date",
   'scripts/truth/run-case.ts': "readAt is compared with the device's log epoch, and the date names a kept screenshot",
   'scripts/truth/device-state.ts': 'a device read is dated (its ISO `t`); its strokes are timed on the elapsed clock',
 };
 
+/**
+ * The wall clock read as a number: `Date.now` (spaced or not), `Date[…]` (a computed `now`), a date's `.getTime()`, and
+ * `+new Date`.
+ */
+const WALL_CLOCK_READ = /\bDate\s*\.\s*now\b|\bDate\s*\[|\.getTime\s*\(|\+\s*new\s+Date\b/;
+
 describe('the wall clock is read for dates only', () => {
-  it('no Date.now in the code of src/ or scripts/ outside the files listed with their reason, and each listed file still reads it', () => {
+  it('the wall clock is read in the code of src/ and scripts/ only by the files listed with their reason, and each listed file still reads it', () => {
     const readers = repoFiles()
       .filter((f) => /^(src|scripts)\//.test(f) && /\.(ts|mts|js|mjs)$/.test(f))
-      .filter((f) => /\bDate\.now\b/.test(codeOf(f, readFileSync(join(ROOT, f), 'utf8'))));
+      .filter((f) => WALL_CLOCK_READ.test(codeOf(f, readFileSync(join(ROOT, f), 'utf8'))));
     expect(readers.sort()).toEqual(Object.keys(WALL_CLOCK_READERS).sort());
+  });
+
+  it('the pattern holds every form of a wall-clock read, and not a date built or parsed', () => {
+    const reads = ['Date.now()', 'Date . now()', "Date['now']()", 'new Date().getTime()', 'stamp.getTime ()', '+new Date()', '+ new Date'];
+    expect(reads.filter((r) => !WALL_CLOCK_READ.test(r))).toEqual([]);
+    const dates = ['new Date(ms).toISOString()', "Date.parse('2026-11-10')", 'Date.UTC(2026, 0, 1)', 'now = monotonicNow', 'nowDate.nowhere'];
+    expect(dates.filter((d) => WALL_CLOCK_READ.test(d))).toEqual([]);
   });
 });
