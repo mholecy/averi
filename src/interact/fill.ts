@@ -217,12 +217,17 @@ export async function fillField(
   // The read after focus, when the table says so (fill-landing.ts#postFocusReadOf: for the masked count — the pre-tap
   // read is stale for exactly the fields the length rule cares about, Android autofill POPULATING a password field on
   // focus and a re-entry screen CLEARING one; for what a clear ALONE deletes; or for where a field a value is typed
-  // into after a clear stands once focus moved it). A field lost on that read keeps its pre-tap node.
+  // into, after a clear or onto plain text, stands once focus moved it). A field lost on that read keeps its pre-tap
+  // node.
   let current: UiNode | undefined = node;
   if (focus.reads) current = (await field.read()).node ?? node;
-  // What the field HOLDS by now, not what it SHOWS (fill-facts.ts#heldText: a reading equal to the named placeholder is
+  // What a typing without a clear starts from — the count and the earlier text — is the field the table counts from
+  // (fill-landing.ts#HeldFrom): as read after focus where that is `after-focus`, else as resolved before the tap. A
+  // value typed onto plain text reads after focus for the twin fallback alone, so it is judged as by a sole `id`.
+  const startsFrom = focus.count === 'after-focus' ? current : node;
+  // What the field HOLDS then, not what it SHOWS (fill-facts.ts#heldText: a reading equal to the named placeholder is
   // empty) — what the masked count is taken of (fill-landing.ts#heldCountOf), before any clear.
-  const heldAfterFocus = heldText(current.value, placeholder);
+  const heldBeforeTyping = heldText(startsFrom.value, placeholder);
   let maskedAppend: FillResult['maskedAppend'];
   // What the clear measured (fill-facts.ts#ClearFacts), or `unmeasured` — undefined without one: FillResult.clear.
   let clearResult: FillResult['clear'];
@@ -251,10 +256,12 @@ export async function fillField(
   }
 
   // What the field showed when typing began — the read-back's mismatch error
-  // says "did not change" when it still shows exactly this.
+  // says "did not change" when it still shows exactly this: after a clear
+  // its last read, else the field the typing starts from (`startsFrom`).
   // An input's null is "" here too (fill-facts.ts#shownText), so a field that
   // stays empty reads "did not change". None: the clear's last read lost it.
-  const shownBeforeTyping = (current === undefined ? undefined : shownText(current, isInput)) ?? null;
+  const typedOnto = clear ? current : startsFrom;
+  const shownBeforeTyping = (typedOnto === undefined ? undefined : shownText(typedOnto, isInput)) ?? null;
   // Nothing typed: the clear's lost field is the read-back's (nothing saw it
   // empty); a clear that ended on its placeholder is reported as a fact
   // (its ClearFacts `end`) and judged by judgeFill.
@@ -286,7 +293,7 @@ export async function fillField(
     await startTyping(value);
   } else {
     // What the masked read-back adds the typed length to, and the masked-append warning.
-    const counted = heldCountOf(focus.count, heldAfterFocus);
+    const counted = heldCountOf(focus.count, heldBeforeTyping);
     maskedAppend = counted.maskedAppend;
     // Typing, the read-back and what is sent again are interact/fill-type.ts's
     // (typeAndConfirm): a masked field compared by length, a non-input proven

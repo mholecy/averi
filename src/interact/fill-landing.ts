@@ -474,9 +474,10 @@ export interface FocusFacts {
 /**
  * What the masked rule counts from (`heldCountOf`): the field as read after the focus tap (`after-focus` — its bullets
  * are the masked-append warning too), the field as resolved before the tap (`before-tap`), or nothing (`unread`:
- * ADR 0028's gate skipped the read). A value typed after a clear is never counted — the masked rule compares its
- * reading to the typed length alone — and takes `before-tap` read after focus or not: no masked-append warning, the
- * clear having deleted what the field held.
+ * ADR 0028's gate skipped the read). Without a clear the earlier text the typing is judged after is taken of the same
+ * field (fill.ts): a field holding plain text read after focus (A125) is still judged by its pre-tap text and count. A
+ * value typed after a clear is never counted — the masked rule compares its reading to the typed length alone — and
+ * takes `before-tap` read after focus or not: no masked-append warning, the clear having deleted what the field held.
  */
 export type HeldFrom = 'after-focus' | 'before-tap' | 'unread';
 
@@ -485,9 +486,10 @@ export type HeldFrom = 'after-focus' | 'before-tap' | 'unread';
  * - `reads`: the field is read after the tap — for the count (`after-focus`: the pre-tap read is stale for exactly
  *   these fields, an autofill populating a password field on focus, a re-entry screen clearing one), or for what a
  *   clear ALONE deletes (an autofill on focus would otherwise be kept, the one fill shape whose whole point is an empty
- *   field), or for the field a value typed after a clear is found again by (A107: keyboard avoidance moves it on focus,
- *   and once the clear changes its text a selector other than a sole `id` no longer matches it — the twin fallback,
- *   fill-refetch.ts#fieldRefetch, looks for it where this read found it);
+ *   field), or for the field a value typed after a clear (A107) or onto plain text (A125) is found again by: keyboard
+ *   avoidance moves it on focus, and once the clear or the typing changes its text a selector other than a sole `id`
+ *   no longer matches it — the twin fallback, fill-refetch.ts#fieldRefetch, looks for it where this read found it, and
+ *   the screen the read saw guards it (fill-refetch.ts#TwinGuard);
  * - `count`: what the masked rule counts from (`HeldFrom`); absent when nothing is typed — no read-back, no count.
  */
 export interface PostFocusRead {
@@ -504,17 +506,20 @@ export interface PostFocusRead {
  * | typed | yes   | any other: the field, as focus may have moved it, before the clear changes it   | yes   | `before-tap`  |
  * | typed | no    | no held count needed (`needsHeldCount`), a sole `id`, no tail retype (ADR 0028) | no    | `unread`      |
  * | typed | no    | holds nothing, or bullets alone (fill-facts.ts#heldText)                        | yes   | `after-focus` |
- * | typed | no    | plain content: an append is judged by where the value lies, never by a count   | no    | `before-tap`  |
+ * | typed | no    | plain content, a sole `id`: an append is judged by where the value lies         | no    | `before-tap`  |
+ * | typed | no    | plain content, any other: the field, as focus may have moved it, for the twin   | yes   | `before-tap`  |
  * With clear no count is asked (the read-back compares to the value, and wipes and retypes a mismatch: `HeldFrom`).
- * The cost of the clear's read: one tree read per such fill (ADR 0028's A107 amendment). The gate's reasons — what the
- * read feeds and why none of it matters on that row — are ADR 0028's and fill.ts's. Pure.
+ * On plain content the read feeds the twin fallback alone: the count and the earlier text stay the pre-tap field's
+ * (`HeldFrom`). The cost of either `before-tap` read: one tree read per such fill (ADR 0028's A107 and A125
+ * amendments). The gate's reasons — what the read feeds and why none of it matters on that row — are ADR 0028's and
+ * fill.ts's. Pure.
  */
 export function postFocusReadOf(f: FocusFacts): PostFocusRead {
   if (f.value === '') return { reads: f.clear && f.field.role === INPUT_ROLE };
   if (f.clear) return { reads: !f.soleId, count: 'before-tap' };
   if (!needsHeldCount(f.field) && f.soleId && !f.retypesTail) return { reads: false, count: 'unread' };
   const held = heldText(f.field.value, f.field.placeholder);
-  return held === '' || isMaskedValue(held) ? { reads: true, count: 'after-focus' } : { reads: false, count: 'before-tap' };
+  return held === '' || isMaskedValue(held) ? { reads: true, count: 'after-focus' } : { reads: !f.soleId, count: 'before-tap' };
 }
 
 /**

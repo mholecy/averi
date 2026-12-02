@@ -474,7 +474,8 @@ describe('fillField — masked fields verify by length', () => {
  * (docs/adr/0028-a-fill-re-reads-after-focus-only-where-focus-can-change-the-count.md): a value typed without `clear`
  * into an EMPTY input its source says is plain (`secure: false`), named by a sole `id` selector, on an adapter that
  * never types a dropped tail again (`may-arrive-late`: Android). The other rows are fill-landing.ts#postFocusReadOf's
- * table: a field holding plain text is not read after focus, nor one a value is typed into after a clear by a sole `id`.
+ * table: a field holding plain text, or one a value is typed into after a clear, is read after focus unless by a sole
+ * `id`.
  * Each case logs what the fill asks of the device in order; between the focus tap and the typing a `read` is the
  * re-read.
  */
@@ -548,6 +549,21 @@ describe('fillField — the post-focus re-read, only where focus can change the 
     const clearText = fake.clearText.bind(fake);
     fake.clearText = async (count: number) => (log.push('delete'), clearText(count));
     const result = await fillField(fake, target, '12', { ...FAST, clear: true });
+    expect(betweenTapAndType(log)).toEqual(between);
+    expect(result.readBack).toEqual({ kind: 'landed' });
+  });
+
+  // A125: as after a clear, the read finds a field moved on focus before the typing changes the text a `value:`, `text:`
+  // or `label:` selector matches; a sole `id` keeps matching, no read. The count and the earlier text stay the pre-tap
+  // field's: the read is for the twin fallback alone.
+  it.each([
+    ['a field holding text by a label selector: one read', 'label:Amount', ['read']],
+    ['a field holding text by its value: one read', 'role:textfield value:"9.99"', ['read']],
+    ['a field holding text by a sole id: no read', 'id:amount_input', []],
+  ] as const)('a value typed onto plain text: %s', async (_name, target, between) => {
+    const fake = field({ secure: false, value: '9.99' });
+    const log = logged(fake);
+    const result = await fillField(fake, target, '12', FAST);
     expect(betweenTapAndType(log)).toEqual(between);
     expect(result.readBack).toEqual({ kind: 'landed' });
   });
@@ -1115,6 +1131,14 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
       expect(moved).toMatchObject({ clear: { cleared: 2 }, readBack: { kind: 'landed' } });
     });
 
+    it('a value typed onto plain text without a clear, by its old value: the read after focus finds it moved, the read-back finds it there — verified', async () => {
+      const fake = idbFloatingLabelFake('IBAN*', 'XX');
+      fake.onTap = pushedUp;
+      const moved = await fillField(fake, 'role:textfield value:"XX"', 'abc', FAST);
+      expect(inputOf(fake)?.value).toBe('XXabc');
+      expect(moved).toMatchObject({ readBack: { kind: 'landed' } });
+    });
+
     it('a value typed after a clear, by a sole id: no read after focus — the id keeps matching the moved field — verified', async () => {
       resetLayout();
       const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');
@@ -1177,8 +1201,8 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
   });
 
   // D79: a `not-taken` reading (a non-input showing its own text) is worded only after a retry
-  // (fill-type.ts). Through fillField its earlier text is its own text — the post-focus re-read is made only of an empty
-  // or all-bullet one (fill.ts) — so its own text again reads `unchanged`, an equal count that says why; no `equal`
+  // (fill-type.ts). Through fillField its earlier text is its own text — what it showed before typing (fill.ts's
+  // `shownBeforeTyping`) — so its own text again reads `unchanged`, an equal count that says why; no `equal`
   // clause reaches this route (the fill-landing rows of `55` after `5` and `1 ` after `1` are Differences no reply
   // words). Pinned: a text `55` that takes the typing (`5555`), then shows its own text after the wipe and retype.
   it('a non-input showing its own `55` again after the retype: worded as unchanged, never bare equal counts (D79)', async () => {
@@ -1374,14 +1398,36 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     expect(result.readBack).toEqual({ kind: 'no-value' }); // no reason rides on any kind but lost
   });
 
-  it('the identity fallback is not asked after typing when nothing was read before it', async () => {
-    // Without clear on a plain field holding text, no tree is read before
-    // typing: there is no screen to compare with, so the value selector's
-    // read-back is honestly unverifiable.
+  // A125: without clear on a plain field holding text, a selector other than a sole `id` reads the field after focus —
+  // the screen the twin is guarded by — so a value selector the typing stops matching is followed: verified.
+  it('the identity fallback is asked after typing onto plain text by a value selector: the read after focus guards it', async () => {
     const fake = idbFloatingLabelFake('IBAN*', 'XX');
     const result = await fillField(fake, 'role:textfield value:"XX"', 'abc', FAST);
     expect(inputOf(fake)?.value).toBe('XXabc');
-    expect(result).toMatchObject({ readBack: { kind: 'lost', why: 'unmatched' } });
+    expect(result).toMatchObject({ readBack: { kind: 'landed' } });
+  });
+
+  // A125: the read after focus feeds the twin fallback alone; the count and the earlier text are the pre-tap field's, so
+  // the verdict is the one a sole `id` (no read) gives. Here focus changes what the field shows and the typing never
+  // reaches it: by the field read after focus, the reformatted one would be worded "did not change" and the masked one
+  // counted from the bullets it showed then.
+  it.each([
+    ['reformats it', 'XX 1'],
+    ['masks it', '••'],
+  ] as const)('typed onto plain text that focus %s, the read after focus words nothing: the reply is the one a sole id gives', async (_name, onFocus) => {
+    const outcomeOf = async (target: string) => {
+      resetLayout();
+      const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', label: 'IBAN', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');
+      fake.onTap = (_id, self) => {
+        self.live().children[0].value = onFocus;
+      };
+      fake.typeText = async (text: string) => void fake.typed.push(text); // the typing never reaches the field
+      const error = await fillField(fake, target, 'abc', FAST).catch((e: unknown) => e);
+      return error instanceof Error ? error.message.replace(target, '<target>') : error;
+    };
+    const bySoleId = await outcomeOf('id:iban');
+    expect(bySoleId).toMatch(/^fill: typed 3 characters but the field shows/);
+    expect(await outcomeOf('label:IBAN')).toBe(bySoleId);
   });
 
   describe('sameField matches exactly one node of the same role, id and rect', () => {
