@@ -101,11 +101,12 @@ export class CallWindow {
  * view holds, so every read of one scroll_until call over one window gives the same frame; a window that opens or
  * closes between two reads gives another, even at the very same root bounds — a full-screen dialog laid over a screen
  * of the screen's size (the lab's dialog-views-fullscreen at `open`'s 1080x2220: decor, title and content frame where
- * the screen has its content alone), whose kept `screenAlone` marked the dialog the app's screen alone, as a kept
- * `stacked` marked the screen beneath a dialog that closed. Labels and values are left out: a header that counts the
- * rows shown, or a field's text, is the same window. What it costs: a read whose fixed part moves (a collapsing app bar,
- * a list no scroll view lists) is asked again, one adb round trip; and a window laid node for node as the one it covers,
- * outside their scroll views, is taken for it — the dump says nothing else of which window it lists.
+ * the screen has its content alone). A word kept on the root's bounds alone would mark that dialog the app's screen
+ * alone (the screen's `screenAlone`), and the screen beneath a dialog that closed `stacked` (the dialog's). Labels and
+ * values are left out: a header that counts the rows shown, or a field's text, is the same window. What it costs: a
+ * read whose fixed part moves (a collapsing app bar, a list no scroll view lists) is asked again, one adb round trip;
+ * and a window laid node for node as the one it covers, outside their scroll views, is taken for it — the dump says
+ * nothing else of which window it lists.
  */
 function windowFrameOf(tree: UiNode): string {
   const parts: string[] = [];

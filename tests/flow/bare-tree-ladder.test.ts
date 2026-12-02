@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { markIdbDialect, parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
@@ -15,12 +16,12 @@ import { parseDump } from '../helpers/android-dumps.js';
 
 // The one sleep owner recorded, not waited on, as in engine.test.ts
 // (tests/helpers/sleep-recorder.ts): every poll cadence collapses to one
-// event-loop turn, and with the Date faked in every test the recorder moves
+// event-loop turn, and with virtual time in every test the recorder moves
 // the clock by each sleep — the timelines below play out in virtual time, the
 // same rounds on any machine, and a whole window costs no wall clock (T1).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -40,7 +41,7 @@ afterEach(() => {
  *
  * The timelines are scaled down (ms, not s) and run against the clock — a
  * faked one, moved by the recorded sleeps: the second look is one
- * Date.now-deadline poll, so "rendered after tapTimeoutMs but before
+ * deadline poll, so "rendered after tapTimeoutMs but before
  * ensureTimeoutMs" can only be said in time.
  */
 
@@ -393,9 +394,9 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
     let relaunched = false;
     const { fake, state } = timeline((ms, read) => (relaunched ? after : at(ms, read)), platform);
     const launch = fake.launch.bind(fake);
-    const seen = { msBeforeLaunch: -1, started: Date.now() };
+    const seen = { msBeforeLaunch: -1, started: performance.now() };
     fake.launch = async (appId, opts) => {
-      if (seen.msBeforeLaunch < 0) seen.msBeforeLaunch = Date.now() - seen.started;
+      if (seen.msBeforeLaunch < 0) seen.msBeforeLaunch = performance.now() - seen.started;
       relaunched = true;
       return launch(appId, opts);
     };
@@ -412,6 +413,19 @@ describe('the second look before a CHEAP rung ends on a held rendered "no" (D2)'
     expect(trace).toContainEqual({ action: 'state logged_out_cheap_only', detail: 'reached after open_app' });
     // Only the entry probe was bare.
     expect(actions(trace).filter((a) => a === '⚠ detect')).toHaveLength(1);
+  });
+
+  // A115: the hold is timed on the poll's elapsed clock (util/clock.ts#monotonicNow), not the wall clock.
+  it('a wall clock set back an hour mid-hold neither restarts the hold nor stretches it to the deadline', async () => {
+    // Entry: decor. Second look: the home screen from its first read on, the wall clock set back an hour at the third.
+    const { fake, seen } = relaunching((_, read) => {
+      if (read === 3) vi.setSystemTime(Date.now() - 3_600_000);
+      return read === 0 ? ANDROID_DECOR : ANDROID_HOME;
+    });
+    await FlowEngine.run(CFG, fake, FAST, { state: 'logged_out_cheap_only' });
+    expect(seen.msBeforeLaunch).toBeGreaterThanOrEqual(40); // reachRecheckMs, whole
+    expect(seen.msBeforeLaunch).toBeLessThan(500);
+    expect(fake.launches).toEqual([expect.objectContaining({ clearState: false })]);
   });
 
   it('the held "no" writes one line, right before the rung, saying why the rung ran before the deadline', async () => {

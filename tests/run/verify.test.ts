@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type DeviceAdapter, type Platform, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { EngineSession } from '../../src/flow/launch.js';
@@ -245,7 +246,7 @@ flows: {}
   });
 
   it('surfaces a failing assert without throwing', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] }); // the assert's whole default budget, in recorded sleeps only
+    useVirtualTime(); // the assert's whole default budget, in recorded sleeps only
     const adapters = { android: fake('android'), ios: fake('ios') };
     const out = await runVerification(
       request({ platforms: ['android'], specs: [{ element: { id: 'nope' } }] }),

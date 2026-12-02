@@ -1,5 +1,6 @@
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, FlowError } from '../../src/flow/engine.js';
@@ -13,7 +14,7 @@ import { NO_EYES } from '../helpers/eyes.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();

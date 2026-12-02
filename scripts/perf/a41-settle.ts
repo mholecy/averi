@@ -13,13 +13,13 @@ import { censoredAt, classesOf, movedId, wrongSettle, type CadencePass, type Tri
  *
  * Virtual time (ReplayClock): a read asked for at trace time T is the first recorded read starting at or after T; the
  * clock then advances by that read's own length, so pollTree's readMs is the device's. The clock is whole
- * milliseconds, as T5's faked Date is. The settle starts at the trial's first read. When the recorded window ends the
+ * milliseconds, as T5's virtual time is. The settle starts at the trial's first read. When the recorded window ends the
  * fake throws a PersistentReadError, which ends the settle at once: not settled in the window. A settle is wrong when
  * a later read in the window has the id at another rect (a41.ts#wrongSettle); a41.ts#CadencePass says
  * which settles are judged.
  *
- * The clock is the caller's: a test fakes Date and mocks src/util/sleep.ts (T5's way); a device-free process installs
- * installReplayClock for itself.
+ * The clock is the caller's: a test fakes the clocks (tests/helpers/virtual-time.ts) and mocks src/util/sleep.ts
+ * (T5's way); a device-free process installs installReplayClock for itself.
  */
 
 export interface ReplayClock {

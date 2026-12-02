@@ -1,10 +1,8 @@
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
-// The real elapsed clock (util/clock.ts#monotonicNow), on a faked `performance` beside a faked Date whose readings lie
-// far from it (helpers/elapsed-clock.ts): a reader of the poll's deadline on the wall clock would be out of time at once.
-vi.unmock('../../src/util/clock.js');
 import { Verifier } from '../../src/verify/assert.js';
 import { FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
 
@@ -36,14 +34,14 @@ afterEach(() => {
 
 describe('a colour assert on the elapsed clock', () => {
   it('measures a still card within its deadline: two captures, settled, the verdict the measure\'s', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    useVirtualTime();
     vi.setSystemTime(Date.UTC(2031, 0, 1));
     const result = await new Verifier(cardFake(), { pollMs: 500, timeoutMs: 3000 }).assert({ element: { id: 'card' }, color: { expected: '#FDFDFD' } });
     expect(result).toMatchObject({ pass: true });
   });
 
   it('a wall clock set back an hour, then forward a day, between its captures: the same verdict', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    useVirtualTime();
     let captures = 0;
     const stepping = cardFake(() => {
       captures++;

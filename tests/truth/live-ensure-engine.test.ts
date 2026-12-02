@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, formatTrace } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
@@ -13,7 +14,7 @@ import { parseDump } from '../helpers/android-dumps.js';
 // tests/flow/bare-tree-ladder.test.ts: every sleep recorded and the faked clock moved by it.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
 });
 afterEach(() => {
   vi.useRealTimers();

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { IosAdapter } from '../../src/adapters/ios.js';
 import { IdbEmptyTreeError, type ApplicationLabel, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { FOREGROUND_POLL_MS } from '../../src/adapters/ios-foreground.js';
@@ -16,7 +17,7 @@ import { execErrorLikeExec } from '../helpers/exec-error.js';
 import { deepLinkText } from '../../src/mcp/tool-text.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
 
-// The one sleep owner, recorded and not waited on; under a Date-only fake clock each recorded sleep moves the clock
+// The one sleep owner, recorded and not waited on; on virtual time (tests/helpers/virtual-time.ts) each recorded sleep moves the clock
 // by its length, so the wait's deadline plays out in virtual time.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
@@ -33,7 +34,7 @@ const stderrLines = () => stderr.mock.calls.map((c: unknown[]) => String(c[0])).
 
 beforeEach(() => {
   resetSleeps();
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
   stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => {
