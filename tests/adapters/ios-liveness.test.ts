@@ -153,6 +153,17 @@ describe("pgrepReason — pgrep's own words for the stderr line, not its command
     expect(pgrepReason(execErrorLikeExec(cmd, null, ''), NO_HOME)).toBe('no exit code');
   });
 
+  it('a signal ended it (from outside, or its own crash): the signal named, as android.ts words a killed get-state (A123)', () => {
+    expect(pgrepReason(execErrorLikeExec(cmd, null, '', { signal: 'SIGKILL' }), NO_HOME)).toBe('pgrep was killed by SIGKILL');
+    expect(pgrepReason(execErrorLikeExec(cmd, null, 'Assertion failed: /Users/lab/x\n', { signal: 'SIGABRT' }), NO_HOME)).toBe(
+      'pgrep was killed by SIGABRT: Assertion failed: ~/x',
+    );
+  });
+
+  it('its own timeout, whose kill is a signal too: the timeout, not the signal (A123)', () => {
+    expect(pgrepReason(execErrorLikeExec(cmd, null, '', { timedOut: true, signal: 'SIGKILL' }), NO_HOME)).toBe('pgrep timed out');
+  });
+
   it("another error: its message's first line", () => {
     expect(pgrepReason(new Error('boom\nmore'), NO_HOME)).toBe('boom');
     expect(pgrepReason('odd', NO_HOME)).toBe('odd');
