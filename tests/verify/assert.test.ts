@@ -561,6 +561,64 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     expect(partly.detail).not.toContain('t)');
   });
 
+  it("says a not-known-plain input's partly masked sole text by its length too — an unlabelled Android password (A103)", async () => {
+    // An Android EditText with no content-desc reads its text as label and value alike: one text, the same `•••••t`
+    // that holds a typed character. Secure or unknown (`secure` absent), the input is said by its length.
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        s: screen(
+          el({ role: 'textfield', identifier: 'secure', label: '•••••t', value: '•••••t', secure: true }),
+          el({ role: 'textfield', identifier: 'unknown', label: '•••••t', value: '•••••t' }),
+        ),
+      },
+      's',
+    );
+    const verifier = new Verifier(fake, FAST);
+    for (const id of ['secure', 'unknown']) {
+      const result = await verifier.assert({ element: { id }, text: 'secret' });
+      expect(result.detail).toBe('element found but content was: <6 characters>');
+    }
+  });
+
+  // A card row's `Visa •••• 4321` and an account's `Checking • 1234` are app text, not a mask over what was typed; an
+  // input the source marks plain (`secure: false`) typed its bullets itself. Only a secure or not-known-plain input's
+  // partly masked reading is said by its length — and a revealed password in a plain field stays quoted.
+  it.each([
+    ['a non-input row beside its label', { role: 'cell', label: 'Card', value: 'Visa •••• 4321' }, '"Card" (value "Visa •••• 4321")'],
+    ['a non-input sole text', { role: 'text', label: 'Checking • 1234', value: null }, '"Checking • 1234"'],
+    ['an input said plain', { role: 'textfield', label: 'Card number', value: '•••• 4321', secure: false }, '"Card number" (value "•••• 4321")'],
+    ['a revealed password in an input said plain', { role: 'textfield', label: 'Password', value: 'hunter2', secure: false }, '"Password" (value "hunter2")'],
+  ] satisfies [string, Partial<UiNode>, string][])('quotes a bullet in full in %s (A103)', async (_case, subject, words) => {
+    resetLayout();
+    const fake = new FakeAdapter({ s: screen(el({ ...subject, identifier: 'subject' })) }, 's');
+    const result = await new Verifier(fake, FAST).assert({ element: { id: 'subject' }, text: 'Savings' });
+    expect(result.detail).toBe(`element found but content was: ${words}`);
+  });
+
+  it('says at most three found nodes, and an error assert their errors (A103)', async () => {
+    // Byte-identical across A103's content words: the cap and the error branch are not theirs.
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        s: screen(
+          el({ role: 'textfield', label: 'A', value: '1' }),
+          el({ role: 'textfield', label: 'B', value: null }),
+          el({ role: 'textfield', label: null, value: 'C' }),
+          el({ role: 'textfield', label: 'D', value: '4' }),
+        ),
+      },
+      's',
+    );
+    const verifier = new Verifier(fake, FAST);
+    expect((await verifier.assert({ element: { role: 'textfield' }, text: 'Z' })).detail).toBe(
+      'element found but content was: "A" (value "1"), "B", "C"',
+    );
+    expect((await verifier.assert({ element: { role: 'textfield' }, error: 'Required' })).detail).toBe(
+      'element found but error was: null, null, null',
+    );
+  });
+
   it("names the field that CONTAINS the text — a labelled field's value as value= (A103)", async () => {
     // The assert's own subject is quoted, its value included (ADR 0043, A66); the hint names the field that holds the
     // text, not the label beside it.

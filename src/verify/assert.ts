@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, win32 } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
-import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { INPUT_ROLE, PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { describeElementSpec, elementSpecSchema, type ElementSpec } from '../ui-tree/element-spec.js';
 import { pollOnVerdict, Undecided, type FirstSample, type PollRound } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
@@ -244,16 +244,27 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
  * toggle holds the asserted value in its value; one text when they agree or only one is there. Quoted, value
  * included: the line is about the assert's own subject, which docs/adr/0043-a-failed-host-commands-words-have-one-seam.md
- * (the A54 amendment) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText. A value masked in
- * part (ui-tree/masked-value.ts#hasBullet, Android's show-the-last-character `•••••t`) holds typed characters, so it
- * is said by its length, `(value <6 characters>)`; a whole mask (`••••`) holds none and stays quoted.
+ * (the A54 and A103 amendments) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText. One
+ * exception, `typedLength`: a secure input's text masked in part, said by its length.
  */
 function contentWords(n: UiNode): string {
-  const said = JSON.stringify(n.label ?? n.value);
-  if (n.label === null || n.value === null || n.value === n.label) return said;
-  const value = hasBullet(n.value) && !isMaskedValue(n.value) ? `<${charactersText(n.value.length)}>` : JSON.stringify(n.value);
-  return `${said} (value ${value})`;
+  const sole = n.label ?? n.value;
+  if (n.label === null || n.value === null || n.value === n.label) return textWords(n, sole);
+  return `${JSON.stringify(n.label)} (value ${textWords(n, n.value)})`;
 }
+
+const textWords = (n: UiNode, text: string | null): string =>
+  text !== null && typedLength(n, text) ? `<${charactersText(text.length)}>` : JSON.stringify(text);
+
+/**
+ * Whether `text` on `n` is said by its length: a reading masked in part (ui-tree/masked-value.ts#hasBullet, Android's
+ * show-the-last-character `•••••t`) holds typed characters, on an input (`INPUT_ROLE`) whose source does not say it
+ * is plain (`secure` true or absent) — whether the text is the value beside a label or the sole text, as an unlabelled
+ * Android EditText's label and value alike are. A whole mask (`••••`) holds none and stays quoted; a bullet in any
+ * other node (a card row's `Visa •••• 4321`) or in an input said plain is the app's own text and is quoted too.
+ */
+const typedLength = (n: UiNode, text: string): boolean =>
+  n.role === INPUT_ROLE && n.secure !== false && hasBullet(text) && !isMaskedValue(text);
 
 export interface VerifierOptions {
   baselineDir?: string;
