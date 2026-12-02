@@ -2,6 +2,7 @@ import { IdbEmptyTreeError, type ApplicationLabel } from './ios-tree-source.js';
 import type { IosTreeSourceKind } from './ios-node.js';
 import { namesApp, titleAsksToOpen } from './ios-system-alert.js';
 import { FOREGROUND_WAIT_MS, type AppHolder, type SystemAlert } from './types.js';
+import { monotonicNow } from '../util/clock.js';
 import { errorHeadline } from '../util/error-message.js';
 import { formatSeconds } from '../util/duration.js';
 import { sleep } from '../util/sleep.js';
@@ -276,7 +277,7 @@ const after = (check: ForegroundCheck): string =>
 
 /** The wait itself: how it ended, and the detail's words. */
 async function poll(check: ForegroundCheck): Promise<WaitEnd> {
-  let deadline = Date.now() + FOREGROUND_WAIT_MS;
+  let deadline = monotonicNow() + FOREGROUND_WAIT_MS;
   let names: readonly string[] | undefined;
   /** The last label that was not a match — what the note names. */
   let stale: string | undefined;
@@ -313,7 +314,7 @@ async function poll(check: ForegroundCheck): Promise<WaitEnd> {
         unlabelled = true;
       } else {
         if (names === undefined) {
-          const asked = Date.now();
+          const asked = monotonicNow();
           try {
             names = await check.names();
           } catch (e) {
@@ -322,7 +323,7 @@ async function poll(check: ForegroundCheck): Promise<WaitEnd> {
             return alert === undefined ? unchecked(check, errorHeadline(e)) : { kind: 'alert', alert, names: [] };
           }
           // The window starts when the names have arrived: a slow lookup is added to it, not taken from it.
-          deadline += Date.now() - asked;
+          deadline += monotonicNow() - asked;
         }
         if (names.includes(read.label)) return { kind: 'matched' };
         const alert = idbAlert(read, names);
@@ -331,7 +332,7 @@ async function poll(check: ForegroundCheck): Promise<WaitEnd> {
       }
     }
     // Pause only if the read after it would START before the deadline.
-    if (Date.now() + FOREGROUND_POLL_MS >= deadline) {
+    if (monotonicNow() + FOREGROUND_POLL_MS >= deadline) {
       // The most telling thing read wins: a system alert (D54), a real label (or bundle), then an unlabelled tree,
       // then nothing at all.
       const alert = staleBundle === SPRINGBOARD_BUNDLE ? await alertAtBound(check) : undefined;

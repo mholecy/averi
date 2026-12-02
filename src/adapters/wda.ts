@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { exec as defaultExec, ExecError, type ExecFn } from './exec.js';
 import { detectXcodeEnv } from './xcode-env.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { formatSeconds } from '../util/duration.js';
 import { errorHeadline, errorMessage } from '../util/error-message.js';
@@ -624,17 +625,19 @@ export class WdaServer {
       if (look.kind === 'stranger') this.disownPort();
       return look.kind === 'refused' || look.kind === 'stranger';
     };
-    const deadline = Date.now() + DRAIN_GONE_MS;
-    while (Date.now() < deadline) {
+    const deadline = monotonicNow() + DRAIN_GONE_MS;
+    while (monotonicNow() < deadline) {
       if (await done(DRAIN_PROBE_MS)) return;
-      if (Date.now() + DRAIN_POLL_MS >= deadline) break; // no sleep we would not use
+      if (monotonicNow() + DRAIN_POLL_MS >= deadline) break; // no sleep we would not use
       await sleep(DRAIN_POLL_MS);
     }
     await this.killListener();
-    const freedBy = Date.now() + DRAIN_FREED_MS;
+    const freedBy = monotonicNow() + DRAIN_FREED_MS;
     for (;;) {
-      if (await done(Math.max(1, Math.min(DRAIN_PROBE_MS, freedBy - Date.now())))) return;
-      const left = freedBy - Date.now();
+      // The elapsed clock leaves the time left in fractions of a millisecond; a probe's budget is whole ones
+      // (AbortSignal.timeout refuses any other, and lookAt would read that refusal as a listener held).
+      if (await done(Math.max(1, Math.min(DRAIN_PROBE_MS, Math.ceil(freedBy - monotonicNow()))))) return;
+      const left = freedBy - monotonicNow();
       if (left <= 0) break;
       await sleep(Math.min(DRAIN_FREED_POLL_MS, left));
     }
@@ -985,8 +988,8 @@ export class WdaServer {
 
   private async awaitReady(epoch: number, myChild: WdaChild): Promise<void> {
     try {
-      const deadline = Date.now() + this.readyTimeoutMs;
-      while (Date.now() < deadline) {
+      const deadline = monotonicNow() + this.readyTimeoutMs;
+      while (monotonicNow() < deadline) {
         if (this.stopEpoch !== epoch) {
           throw new Error(`WdaServer for ${this.udid} was stopped during startup`);
         }

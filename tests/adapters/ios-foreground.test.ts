@@ -12,10 +12,11 @@ import { launchText } from '../../src/mcp/tool-text.js';
 import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { launchTextOf } from '../helpers/app-holder.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// The one sleep owner, recorded and not waited on; under a Date-only fake
-// clock each recorded sleep moves the clock by its length, so the wait's
-// deadline plays out in virtual time.
+// The one sleep owner, recorded and not waited on; under virtual time
+// (tests/helpers/virtual-time.ts) each recorded sleep moves both clocks by
+// its length, so the wait's deadline plays out in virtual time.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
 // docs/bugs/2026-10-09-ios-launch-app-reads-previous-apps-tree.md, measured
@@ -55,11 +56,19 @@ const perBundle = (bundle: string) => (bundle === 'com.finshape.dbosbanking' ? B
 /**
  * An exec whose describe-all answers in turn from `reads` (the last repeats),
  * and whose `simctl appinfo` answers `info` (an Error rejects; a function
- * answers per bundle id). Every command line is recorded.
+ * answers per bundle id). Every command line is recorded. `took` is how long
+ * a read or an appinfo takes, in virtual time; `stepWall` sets the wall
+ * clock alone by its ms (a wall clock set under the process) inside the
+ * n-th describe-all (from 0) or the appinfo.
  */
-function device(reads: string[], info: string | Error | ((bundle: string) => string) = CONTACTS_INFO, took: { readMs?: number; appinfoMs?: number } = {}) {
+function device(
+  reads: string[],
+  info: string | Error | ((bundle: string) => string) = CONTACTS_INFO,
+  took: { readMs?: number; appinfoMs?: number } = {},
+  stepWall: { read?: number; appinfo?: true; ms: number } | undefined = undefined,
+) {
   const calls: string[] = [];
-  /** The virtual time each describe-all STARTED at. */
+  /** The virtual time each describe-all STARTED at, on the elapsed clock. */
   const readStarts: number[] = [];
   let read = 0;
   const fn: ExecFn = async (cmd, args): Promise<ExecResult> => {
@@ -67,11 +76,13 @@ function device(reads: string[], info: string | Error | ((bundle: string) => str
     calls.push(full);
     const out = (s: string) => ({ stdout: Buffer.from(s), stderr: '' });
     if (full.startsWith('idb ui describe-all')) {
-      readStarts.push(Date.now());
-      if (took.readMs !== undefined) vi.setSystemTime(Date.now() + took.readMs);
+      readStarts.push(performance.now());
+      if (took.readMs !== undefined) vi.advanceTimersByTime(took.readMs);
+      if (stepWall?.read === read) vi.setSystemTime(Date.now() + stepWall.ms);
       return out(reads[Math.min(read++, reads.length - 1)]);
     }
-    if (full.startsWith('xcrun simctl appinfo') && took.appinfoMs !== undefined) vi.setSystemTime(Date.now() + took.appinfoMs);
+    if (full.startsWith('xcrun simctl appinfo') && took.appinfoMs !== undefined) vi.advanceTimersByTime(took.appinfoMs);
+    if (full.startsWith('xcrun simctl appinfo') && stepWall?.appinfo === true) vi.setSystemTime(Date.now() + stepWall.ms);
     if (full.startsWith('idb describe --json')) return out(JSON.stringify({ screen_dimensions: { width_points: 402, height_points: 874 } }));
     if (full.startsWith('xcrun simctl appinfo')) {
       if (info instanceof Error) throw info;
@@ -122,7 +133,7 @@ const SPRINGBOARD_APP: ApplicationLabel = { kind: 'bundle', bundleId: 'com.apple
 
 beforeEach(() => {
   resetSleeps();
-  vi.useFakeTimers({ toFake: ['Date'] });
+  useVirtualTime();
   vi.spyOn(console, 'error').mockImplementation(() => undefined); // the accessibility-write announcement
 });
 afterEach(() => {
@@ -184,7 +195,7 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
    */
   it('never in front, the label no app averi launched (the measured case): reads until the bound and no longer, then a note: the previous app\'s tree until a read says otherwise, a localized name only past 20 s', async () => {
     const d = device([BANK]);
-    const started = Date.now();
+    const started = performance.now();
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
     // Instant reads: one every pause, the last one STARTED a pause before the deadline — no pause is taken that would end on it.
     const rounds = FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS - 1;
@@ -232,7 +243,7 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
 
   it('reads that take time: no read STARTS at or after the deadline', async () => {
     const d = device([BANK], CONTACTS_INFO, { readMs: 150 });
-    const started = Date.now();
+    const started = performance.now();
     await d.adapter.launch('com.apple.MobileAddressBook');
     expect(d.readStarts.length).toBeGreaterThan(1);
     for (const at of d.readStarts) expect(at - started).toBeLessThan(FOREGROUND_WAIT_MS);
@@ -244,6 +255,35 @@ describe('IosAdapter.launch waits until the tree is the launched app\'s', () => 
     const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, { appinfoMs: 5_000 });
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
     expect(d.describeAlls()).toBe(3);
+  });
+
+  // The wait's window is on the elapsed clock (util/clock.ts#monotonicNow): a wall clock set under the process — NTP,
+  // a user, a VM resumed — neither cuts it nor stretches it, and a slow appinfo is added on the same clock.
+  it('a wall clock set forward a day during the first read cuts nothing: the stale window is still waited out', async () => {
+    const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, {}, { read: 0, ms: 86_400_000 });
+    expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
+    expect(d.describeAlls()).toBe(3);
+  });
+
+  it('a wall clock set back an hour during the first read stretches nothing: reads until the bound and no longer', async () => {
+    // Contacts from the 41st read on: a wait an hour long would end matched, not on its 3 s bound.
+    const d = device([...Array<string>(40).fill(BANK), CONTACTS], CONTACTS_INFO, {}, { read: 0, ms: -3_600_000 });
+    const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
+    expect(d.describeAlls()).toBe(FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS);
+    expect(launchTextOf(outcome)).toMatch(/^3 s after launching com\.apple\.MobileAddressBook \("Contacts"\), the UI tree was still the app labelled "Skeleton Internal"/);
+  });
+
+  it('a wall clock set back an hour during the appinfo takes nothing from the window: the stale window is still waited out', async () => {
+    const d = device([BANK, BANK, CONTACTS], CONTACTS_INFO, {}, { appinfo: true, ms: -3_600_000 });
+    expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'none' });
+    expect(d.describeAlls()).toBe(3);
+  });
+
+  it('a wall clock set forward a day during the appinfo adds nothing to the window: reads until the bound and no longer', async () => {
+    const d = device([...Array<string>(40).fill(BANK), CONTACTS], CONTACTS_INFO, {}, { appinfo: true, ms: 86_400_000 });
+    const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
+    expect(d.describeAlls()).toBe(FOREGROUND_WAIT_MS / FOREGROUND_POLL_MS);
+    expect(launchTextOf(outcome)).toMatch(/^3 s after launching com\.apple\.MobileAddressBook/);
   });
 
   it("never past SpringBoard: the note calls it SpringBoard's, not \" \"", async () => {
