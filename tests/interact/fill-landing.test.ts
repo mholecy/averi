@@ -125,22 +125,34 @@ describe('readingOf — the whole answer about one reading', () => {
   ];
   for (const [shape, observed, f, reading] of rows) it(shape, () => expect(readingOf(observed, expecting(f))).toEqual(reading));
 
-  /** A small alphabet swept whole: what no row can promise, and every answer there is. */
-  it('the invariants, over every reading of a small alphabet', () => {
+  /**
+   * A small alphabet swept: what no row can promise, and every answer there is. Every reading of up to two of CHARS
+   * under every Expectation of the grid, and the three-character readings of the case's own text alone — its value,
+   * earlier text and placeholder — with the eager mark (a space). A third character says something new only of that
+   * text: the value past the earlier text with a mark (`11 ` after `1`), a tail typed after it (`a1 ` for `11` after
+   * `a`), the value among more of itself (`111`); a third character foreign to the case (`A`, `-`, a bullet, a letter
+   * it does not hold) reaches answers for that case these do not, but no answer the grid's readings of up to two do
+   * not give for some case. Every reading of up to three of CHARS under the grid is 234 000 readingOf calls, about six
+   * times these, for no answer these miss across the grid and no mutant these let live: of the hand line mutants
+   * ADR 0038's A110 amendment names, and of the 603 Stryker mutants the sweep covers (its review's run), none killed
+   * by the whole sweep alone. Under a mutation run's load it passed vitest's 5 s timeout, which counts the mutant killed, not
+   * an assertion.
+   */
+  it('the invariants, over the readings of a small alphabet', () => {
     const CHARS = ['1', '2', 'a', 'A', 'b', ' ', '-', '•'];
-    const readings = [''];
-    for (let at = 0, n = 0; n < 3; n++) {
-      const end = readings.length;
-      for (; at < end; at++) for (const c of CHARS) readings.push(readings[at] + c);
-    }
+    /** Every reading of `alphabet`'s characters of exactly `length`. */
+    const readingsOf = (alphabet: readonly string[], length: number): string[] =>
+      length === 0 ? [''] : readingsOf(alphabet, length - 1).flatMap((r) => alphabet.map((c) => r + c));
+    const short = [0, 1, 2].flatMap((n) => readingsOf(CHARS, n));
     const seen = new Set<string>();
     for (const value of ['1', '11', '12', 'ab', '1 '])
       for (const before of [null, '', '1', '12', 'a'])
         for (const clear of [false, true])
           for (const held of [0, 'unread'] as const)
             for (const placeholder of [undefined, '1'])
-              for (const input of [{ isInput: true, resolvedValue: null }, { isInput: false, resolvedValue: '12' }])
-                for (const observed of readings) {
+              for (const input of [{ isInput: true, resolvedValue: null }, { isInput: false, resolvedValue: '12' }]) {
+                const own = [...new Set([...`${value}${before ?? ''}${placeholder ?? ''} `])];
+                for (const observed of [...short, ...readingsOf(own, 3)]) {
                   const e: Expectation = { value, before, clear, held, placeholder, ...input };
                   const r = readingOf(observed, e);
                   const wrong = (why: string) => new Error(`${why}: ${JSON.stringify({ observed, e, r })}`);
@@ -188,6 +200,7 @@ describe('readingOf — the whole answer about one reading', () => {
                   if (tail?.retypable === true && observed.includes('•')) throw wrong('a bullet proves no tail');
                   if (tail?.retypable === true && differs.kind === 'unchanged') seen.add('retypable and unchanged');
                 }
+              }
     expect([...seen].sort()).toEqual(
       ['case', 'dropped-tail', 'landed', 'length', 'masked', 'masked-said-plain', 'missed', 'not-taken', 'placeholder', 'retypable and unchanged', 'said-plain', 'same-length', 'separated', 'unchanged', 'wholeToo', 'value-itself', 'padded', 'partly-masked', 'equal counts said'].sort(),
     );

@@ -41,6 +41,7 @@ Amended 2026-12-01 (A85, A87: ui-tree/verdict.ts and ui-tree/selectors.ts joined
 amendment below).
 Amended 2026-12-01 (A98: the runner core of scripts/truth/batch/ leaves core for a fifth group, `batch`; A92's
 mcp/lifecycle.ts and A93's adapters/exec.ts joined the run — see the A98 amendment at the end).
+Amended 2026-12-02 (A110: fill-landing.test.ts's small-alphabet sweep bounded — see the A110 amendment at the end).
 
 ## Context
 
@@ -2195,3 +2196,23 @@ The six baselines that still told of runs before a merge (A28's four fill module
 are this run's now, their old texts moved to docs/mutation-ledger.md by the A32 rule. The ledger holds one section per
 scope.json module, src/ui-tree/dialect.ts's first run among them (A45's, replaced in scope.json without moving), and
 tests/mutation/ledger.test.ts holds its headings to scope.json's keys.
+
+## Amendment: the small-alphabet sweep is bounded (2026-12-02, backlog A110)
+
+The A98 amendment left tests/interact/fill-landing.test.ts's small-alphabet sweep as it was: every reading of up to
+three of its eight characters under every Expectation of its grid, 234 000 readingOf calls (not the A98
+amendment's 117 000: 400 Expectations × 585 readings), 241 ms of the file's 297 ms alone, the only case of the file
+past 100 ms. Under a mutant on a loaded host it passed vitest's 5 s test timeout, which Stryker counts as a kill. It now sweeps every reading of up to two characters, and the three-character
+readings of the case's own text alone (its value, earlier text and placeholder, with a space as the eager mark):
+40 904 calls, 63 ms. A third character says something new only of that text (`11 ` after `1`, `a1 ` for `11` after
+`a`); dropped, the sweep no longer reaches a `dropped-tail` at all, and its kinds check fails.
+
+Checked by hand, not by Stryker: the bounded sweep gives every distinct Reading the whole one gives (116), and of 287
+line mutants of the modules it reaches (fill-landing.ts, fill-reformat.ts, fill-facts.ts, masked-value.ts: `===`,
+`&&`, comparison, `!`, `some`/`every`, `startsWith`, boolean and `+ 1` flips) each run against the whole test file,
+every one the whole sweep failed on, the bounded one fails on too (114), and two more by its kinds check; none of
+them did only the sweep kill, the rows killing each. The review's run over Stryker's own 603 mutants the sweep covers
+found the same: none killed by the whole sweep alone; instrumented, under the core group's load, the bounded case took
+244 ms. The bound holds across the grid, not per case: a third character foreign to a case reaches answers for it
+that the bounded readings do not (`•••` for `11`, `1- ` for `1 `), each given for some other case by a reading of up
+to two. No timeout of its own: a longer one would hide the cost, not remove it.
