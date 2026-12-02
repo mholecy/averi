@@ -73,10 +73,12 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
 });
 
 /**
- * idb's read of a medium-detent sheet presented over a scrolled host lists the
- * Application and the sheet's two dismiss regions alone, nothing of the sheet's or
- * the host's (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json):
- * a bare tree (ui-tree/bare-tree.ts#isBareTree), so neither question is answered.
+ * idb's read of a medium-detent sheet presented over a scrolled host lists
+ * the Application and the sheet's two dismiss regions alone, nothing of the
+ * sheet's or the host's
+ * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json): a
+ * bare tree (ui-tree/bare-tree.ts#isBareTree), so neither question is
+ * answered.
  */
 describe('presenceVerdict and absenceVerdict on an empty medium sheet', () => {
   const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));

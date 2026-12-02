@@ -404,11 +404,12 @@ describe('isBareTree: what the status bar takes, and no more', () => {
 });
 
 /**
- * The screen sizes are judged against is geometry.ts#screenOf's: on a rectless
- * idb root, the largest rect ON LAYOUT. idb lists a medium-detent sheet's
- * dismiss region at the pixel-scale {-402,-874} 1206x2622 beside the 402x874
- * Application (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json);
- * read as the screen, it would make the labelled Application small enough to count.
+ * The screen sizes are judged against is geometry.ts#screenOf's: on a
+ * rectless idb root, the largest rect ON LAYOUT. idb lists a medium-detent
+ * sheet's dismiss region at the pixel-scale {-402,-874} 1206x2622 beside the
+ * 402x874 Application
+ * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json); read as
+ * the screen, it would make the labelled Application small enough to count.
  */
 describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
   const SCRIM = ax('Group', 'dismiss popup', { x: -402, y: -874, width: 1206, height: 2622 }, 'PopoverDismissRegion');

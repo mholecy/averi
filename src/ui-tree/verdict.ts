@@ -6,11 +6,11 @@ import { usableScreenOf } from './usable-screen.js';
 /**
  * What one tree says about one element question, in three values: `yes`,
  * `no`, or `unknown` — the tree is BARE (bare-tree.ts: only wrappers,
- * unlabeled decoration, or iOS's status bar and launch icon, a cold
- * launch's Android decor for ~9 s, WDA's 7-node splash, iOS 27's SpringBoard
- * status bar and launch icon for ~2 s, idb's read of an empty presented
- * sheet (the Application and its dismiss regions alone)) and the answer it would give is the
- * one a bare tree gives for ANY selector, so it says nothing about the
+ * unlabeled decoration, or iOS's status bar and launch icon, a cold launch's
+ * Android decor for ~9 s, WDA's 7-node splash, iOS 27's SpringBoard status
+ * bar and launch icon for ~2 s, idb's read of an empty presented sheet (the
+ * Application and its dismiss regions alone)) and the answer it would give is
+ * the one a bare tree gives for ANY selector, so it says nothing about the
  * screen.
  *
  * A boolean cannot say it: were `absent` `absentFromViewport` alone, nothing

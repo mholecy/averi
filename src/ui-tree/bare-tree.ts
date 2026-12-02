@@ -51,67 +51,66 @@ import { countOf } from '../util/count.js';
  * `progress` only where its source names it so (idb's,
  * adapters/ios-tree-source.ts#idbSpinner). A "Bank logo" with a label is
  * something to select and counts. A `container`/`other` counts when it has
- * a LABEL or VALUE (an identifier alone does not: that is the Android
- * decor shape) AND is not a wrapper by
- * size — its area is under SCREEN_SIZED_FRACTION of the screen's
- * (geometry.ts#screenOf), which excludes the labelled full-screen Application
- * of both iOS sources. A tree with NO geometry at all (every rect zero-area) has no
- * screen to judge size against, so there a structural node is a wrapper
- * whatever it says — an app name on a 0×0 root must not read as content.
- * The measured case was idb's stuck 0×0 Application, which the idb source
- * throws as a read error (IdbEmptyTreeError) before it reaches this rule;
- * the clause stays for every other tree with no geometry — a source or
- * fixture that sends no rects, a synthetic root alone (WDA always sends
- * rects, every fixture). Only a status bar is
- * skipped by position (below); the root counts like any node. Sizes are
- * judged against the tree's OWN screen, the one every other reader of it
+ * a LABEL or VALUE (an identifier alone does not: that is the Android decor
+ * shape) AND is not a wrapper by size — its area is under
+ * SCREEN_SIZED_FRACTION of the screen's (geometry.ts#screenOf), which
+ * excludes the labelled full-screen Application of both iOS sources. A tree
+ * with NO geometry at all (every rect zero-area) has no screen to judge size
+ * against, so there a structural node is a wrapper whatever it says — an app
+ * name on a 0×0 root must not read as content. The measured case was idb's
+ * stuck 0×0 Application, which the idb source throws as a read error
+ * (IdbEmptyTreeError) before it reaches this rule; the clause stays for every
+ * other tree with no geometry — a source or fixture that sends no rects, a
+ * synthetic root alone (WDA always sends rects, every fixture). Only a status
+ * bar is skipped by position (below); the root counts like any node. Sizes
+ * are judged against the tree's OWN screen, the one every other reader of it
  * takes (geometry.ts#screenOf): the root's rect, or on a root with no area
  * (idb's synthetic one) the largest rect on layout — not idb's pixel-scale
  * dismiss region at {-402,-874} 1206x2622 under a medium-detent sheet
  * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium.idb.json and
  * sheet-medium-edges.idb.json), which, read as the screen, would make the
- * labelled Application beside it small enough to count. That assumes every source wraps the screen in a full-size
- * node (idb's Application, WDA's Application/Window, Android's decor): a
- * future source without one, giving only a few labelled equal-size
- * containers, would be called bare. Accepted costs: a labelled
- * full-screen RN root alone is called bare — the wrong direction, accepted
- * because that shape (one accessible root collapsing the whole screen)
- * cannot be checked from the tree anyway and the note says to compare with
- * a screenshot before reading anything into it; and, on the safe side, a
- * small labelled overlay during load (LogBox, a Metro banner) makes a
- * loading tree non-bare — safe for a presence check, but the unsafe
- * direction for `absent:` (verdict.ts), which such a tree decides:
- * measured on the iOS dev-client build, expo's "Downloading 100%…" banner
- * over the splash let an absent-`login_username` wait pass ~1.6 s
- * after a cold launch in 3 of 5 launches (docs/plans/
- * 2026-10-08-round3-phase1-device-check.md); a development-build artefact,
- * no release build shows it; and a LOADED screen whose only non-wrapper nodes
- * are identified-but-unlabeled images or spinners (icon-only RN Pressables
- * with a testID and no accessibilityLabel, an Android camera/QR screen whose
- * controls are clickable ImageViews without contentDescription) is called
- * bare — rare, since nearly every loaded screen has a text, button, field,
- * scrollable or labelled node. For ui_snapshot that miss is cheap: a wrong
- * ⚠ sends the agent to a screenshot, never to a conclusion. Since the ladder
- * asks too, it has a second cost: on such an icon-only loaded
- * screen `ensure_state` cannot reach a DESTRUCTIVE rung — the probe reads
- * `bare` for the whole second look and the rung is refused (⛔) rather than
- * run. That is the safe direction (a refusal, never a wipe), and `run_flow`
- * of the rung still runs it deliberately. And idb's read of a presented
- * sheet that lists nothing of its own is called bare, though the screen is
- * rendered: measured on tests/fixtures/truth/ios-iphone17-ios27/
- * sheet-medium-edges.idb.json, which holds only the Application and two
- * PopoverDismissRegion regions, both wrappers by size. The direction for
- * each caller is the safe one: presence and absence answer `unknown`
- * (verdict.ts — an `absent:` on a host element drawn under the dim does not
- * pass), the ladder refuses a DESTRUCTIVE rung, and a hold restarts
- * (flow/hold-tracker.ts). miss.ts#missOf still says the presented layer,
- * which it decides before the bare read. The residual: the bare sentences
- * (mcp/tool-text.ts#snapshotNote, verdict.ts#bareTimeoutNote,
- * flow/engine.ts#describeUnreadCause) call that read loading or stuck. Device-confirmed 2026-10-06: the
- * WDA and uiautomator splash shapes and idb's stuck 0×0 Application (the
- * last a read error at the idb source, see above); the uiautomator decor
- * shape is also what the ladder's second look read for +5.3…+13.8 s of a
- * measured Android cold launch before `login_screen` rendered at +18.3 s.
+ * labelled Application beside it small enough to count. That assumes every
+ * source wraps the screen in a full-size node (idb's Application, WDA's
+ * Application/Window, Android's decor): a future source without one, giving
+ * only a few labelled equal-size containers, would be called bare. Accepted
+ * costs: a labelled full-screen RN root alone is called bare — the wrong
+ * direction, accepted because that shape (one accessible root collapsing the
+ * whole screen) cannot be checked from the tree anyway and the note says to
+ * compare with a screenshot before reading anything into it; and, on the safe
+ * side, a small labelled overlay during load (LogBox, a Metro banner) makes a
+ * loading tree non-bare — safe for a presence check, but the unsafe direction
+ * for `absent:` (verdict.ts), which such a tree decides: measured on the iOS
+ * dev-client build, expo's "Downloading 100%…" banner over the splash let an
+ * absent-`login_username` wait pass ~1.6 s after a cold launch in 3 of 5
+ * launches (docs/plans/2026-10-08-round3-phase1-device-check.md); a
+ * development-build artefact, no release build shows it; and a LOADED screen
+ * whose only non-wrapper nodes are identified-but-unlabeled images or
+ * spinners (icon-only RN Pressables with a testID and no accessibilityLabel,
+ * an Android camera/QR screen whose controls are clickable ImageViews without
+ * contentDescription) is called bare — rare, since nearly every loaded screen
+ * has a text, button, field, scrollable or labelled node. For ui_snapshot
+ * that miss is cheap: a wrong ⚠ sends the agent to a screenshot, never to a
+ * conclusion. Since the ladder asks too, it has a second cost: on such an
+ * icon-only loaded screen `ensure_state` cannot reach a DESTRUCTIVE rung —
+ * the probe reads `bare` for the whole second look and the rung is refused
+ * (⛔) rather than run. That is the safe direction (a refusal, never a wipe),
+ * and `run_flow` of the rung still runs it deliberately. And idb's read of a
+ * presented sheet that lists nothing of its own is called bare, though the
+ * screen is rendered: measured on
+ * tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json, which
+ * holds only the Application and two PopoverDismissRegion regions, both
+ * wrappers by size. The direction for each caller is the safe one: presence
+ * and absence answer `unknown` (verdict.ts — an `absent:` on a host element
+ * drawn under the dim does not pass), the ladder refuses a DESTRUCTIVE rung,
+ * and a hold restarts (flow/hold-tracker.ts). miss.ts#missOf still says the
+ * presented layer, which it decides before the bare read. The residual: the
+ * bare sentences (mcp/tool-text.ts#snapshotNote, verdict.ts#bareTimeoutNote,
+ * flow/engine.ts#describeUnreadCause) call that read loading or stuck.
+ * Device-confirmed 2026-10-06: the WDA and uiautomator splash shapes and
+ * idb's stuck 0×0 Application (the last a read error at the idb source, see
+ * above); the uiautomator decor shape is also what the ladder's second look
+ * read for +5.3…+13.8 s of a measured Android cold launch before
+ * `login_screen` rendered at +18.3 s.
  *
  * SpringBoard's launch tree (2026-10-08, docs/bugs/2026-10-08-ios-launch-
  * transition-tree-reads-as-rendered.md). MEASURED on an iPhone 17 simulator,
