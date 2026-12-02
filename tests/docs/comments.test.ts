@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeOf, commentBlocksOf, commentsOf, corpus, existing, lineAt, titlesOf, wordsOf, type CommentBlock, type Line } from '../helpers/comments.js';
+import { codeOf, commentBlocksOf, commentsOf, corpus, existing, lineAt, linePointers, titlesOf, wordsOf, type CommentBlock, type Line } from '../helpers/comments.js';
 
 /**
  * The comments and test titles of src/, scripts/ and tests/ say nothing a machine can see is false: no path to a file
@@ -84,16 +84,6 @@ function missingPaths(text: string, ctx: Checkout): string[] {
     out.push(p);
   }
   return out;
-}
-
-const SOURCE_EXT = 'm?ts|tsx|m?js|md|kts?|swift|json|sh|ya?ml|py|java|cpp|xml|txt';
-/** (b) A pointer at a line: `file.ts:120`, `#L12`, "line 40 of x.ts". */
-function linePointers(text: string): string[] {
-  return [
-    ...text.matchAll(new RegExp(`\\b[\\w./-]+\\.(?:${SOURCE_EXT}):\\d+\\b`, 'g')),
-    ...text.matchAll(/#L\d+\b/g),
-    ...text.matchAll(new RegExp(`\\blines? \\d+(?:[-–]\\d+)? of [\\w./-]+\\.(?:${SOURCE_EXT})\\b`, 'gi')),
-  ].map((m) => m[0]);
 }
 
 /**

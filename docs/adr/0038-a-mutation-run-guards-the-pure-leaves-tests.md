@@ -973,7 +973,7 @@ Each kit is a function of its options (`iosLab`, `androidLab`, `labBuild`) retur
 alive }`, S6a) and the block helpers, so a batch spreads them into its `needs` and calls the helpers from its blocks.
 The guards are lab-device.ts's, reused through S4's `LabSim` and S5's `LabEmu`, never copied. runner.ts gains three
 generic things: `fs` in a block's and a need's ctx; `asksLive` (a live run's `.cases` before a stretch that may never
-reach it; its ask compared by records.ts's `canonicalJson`); and `lastly`, the run's last steps — abort.ts's `lastly`,
+reach it; its ask compared by scripts/truth/batch/words.ts#canonicalJson); and `lastly`, the run's last steps — abort.ts's `lastly`,
 run on both ends after the kept groups are ended. runner.ts's header now shows how a scratch `batch-N.ts` composes the
 needs, the blocks and the WDA window.
 
@@ -1139,7 +1139,7 @@ What of batch-11's and batch-12's lab plumbing S6b does not port, each with the 
   bound; idb starts its own in a kept group. batch-13 shows whether that holds.
 - the `adb devices` presence check before the Android guard: the guard's `emu avd name` fails for a
   serial adb does not list ("no emulator adb can name"), the same INCONCLUSIVE, one call fewer.
-- the `shasum` of the catalog and of main's APK (batch-12.sh:342, 373): evidence a reader never used; the cells.json
+- the `shasum` of the catalog and of main's APK (two calls in batch-12.sh): evidence a reader never used; the cells.json
   copies kept in the lab folder say what was compared.
 - batch-12's APK_OK (main's APK checked without installing it, for E5's install -r): E5's own step; lab-build.ts proves
   its built APK's cells.json the same way.
@@ -1426,7 +1426,7 @@ tests import each other for some 30 s, while core's 200 s is 280 s under the lin
 Mechanics. `scripts/mutation/group.mjs` (plain JS, so stryker.config.mjs loads it without tsx) checks the groups — an
 entry without one or with an unknown one, or a group no entry names, is an error, and both configs throw on it — and
 gives one Stryker process its group from `AVERI_MUTATE_GROUP`: its modules (stryker.config.mjs's `mutate`), their tests
-(vitest.mutation.config.ts's `include`, read in Stryker's workers too: core's dry run ran 1 525 tests, lab's 346), and
+(the `test.include` of vitest.mutation.config.ts, read in Stryker's workers too: core's dry run ran 1 525 tests, lab's 346), and
 its own incremental file, reports and temp dir (`reports/mutation/stryker-incremental-<group>.json`,
 `mutation-<group>.json`/`.html`, `node_modules/.stryker-tmp-<group>`). No group in the env — Stryker started by hand —
 is the whole scope under the old names, as before. `npm run mutate` (mutate.ts) takes `--group core|lab`; without it, it
@@ -2092,7 +2092,7 @@ module that leaves a group does this once in every checkout holding that group's
   temp dir relied on vitest's default `**/node_modules/**` exclude to keep the tests that a killed run's leftover
   sandbox had copied out of the suite. The new one needs its own exclude.
 
-Not changed: vitest.mutation.config.ts's `cacheDir` (`node_modules/.vite-mutation`) is still shared through the
+Not changed: the `cacheDir` of vitest.mutation.config.ts (`node_modules/.vite-mutation`) is still shared through the
 symlink. It holds vitest's result cache, which only orders test files, so sharing it does not change a score.
 
 Tests: tests/mutation/mutate.test.ts reproduces the failure without Stryker. Its fake Stryker writes the report as

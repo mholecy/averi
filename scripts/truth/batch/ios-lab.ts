@@ -285,7 +285,7 @@ export async function installedCells(lab: IosSim, o: { repo: string; labDir: str
 // ------------------------------------------------------------------------------------------------ the need
 
 export interface IosLabOptions {
-  /** This run's build (lab-build.ts's `kit.ios`): asked by the need itself, installed before the cells check when met. */
+  /** This run's build (lab-build.ts#LabBuild.ios): asked by the need itself, installed before the cells check when met. */
   build?: BuildRef;
   /** A build that failed makes the need not met (default: the app already installed is used). */
   requireBuild?: boolean;

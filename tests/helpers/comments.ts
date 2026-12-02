@@ -5,7 +5,8 @@ import ts from 'typescript';
 
 /**
  * What the comment guards read: the comments and test titles of src/, scripts/ and tests/, as the TypeScript parser
- * finds them, and the words their code is made of. Read once per worker (corpus).
+ * finds them, and the words their code is made of. Read once per worker (corpus). And the one rule both guards apply,
+ * to the comments and to the markdown: no line pointers (linePointers).
  */
 
 /** The averi checkout's root. */
@@ -64,6 +65,19 @@ export function logicalLines(source: string): { line: number; text: string }[] {
     out.push({ line: start + 1, text });
   }
   return out;
+}
+
+const SOURCE_EXT = 'm?ts|tsx|m?js|md|kts?|swift|json|sh|ya?ml|py|java|cpp|xml|txt';
+/**
+ * A pointer at a line: `file.ts:120`, `#L12`, "line 40 of x.ts". Rule (b) of tests/docs/comments.test.ts reads the
+ * comments and titles with it, tests/docs/references.test.ts the markdown of its prose.
+ */
+export function linePointers(text: string): string[] {
+  return [
+    ...text.matchAll(new RegExp(`\\b[\\w./-]+\\.(?:${SOURCE_EXT}):\\d+\\b`, 'g')),
+    ...text.matchAll(/#L\d+\b/g),
+    ...text.matchAll(new RegExp(`\\blines? \\d+(?:[-–]\\d+)? of [\\w./-]+\\.(?:${SOURCE_EXT})\\b`, 'gi')),
+  ].map((m) => m[0]);
 }
 
 const parse = (file: string, source: string) => ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
