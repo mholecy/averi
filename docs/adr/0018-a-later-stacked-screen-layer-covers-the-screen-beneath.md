@@ -67,7 +67,10 @@ on main 8e60cb2b): idb's flat list marks an unlabelled, id-less element over the
 "Amendment: idb's backdrop" below). Amended again 2026-12-02 (backlog A102): scroll_until's CallWindow asks once more a
 word that marked nothing of its read, then keeps it (Decision 3). Amended again 2026-12-02 (backlog A115): a window is
 told from another by what it lays outside its scroll views, not by its root bounds alone, so a full-screen dialog
-that opens or closes mid-scroll at the screen's very bounds is asked again (Decision 3).
+that opens or closes mid-scroll at the screen's very bounds is asked again (Decision 3). Amended again 2026-12-02
+(backlog A128): `anotherScreen` leaves out an id on a screen frame, so uiautomator's decor `content`, on every Android
+read, no longer keeps every two reads one screen (see "Amendment: a screen frame's id names no screen" below;
+residual 22).
 
 ## Context
 
@@ -1474,6 +1477,26 @@ skill's references quote the new words. The golden corpus's 51 tap, colour and `
 (blur-menu-grouped, blur-menu-stacked and blur-menu-unhidden on WDA, blur-menu-unhidden on idb, chooser-over-list) change
 in that phrase only; no verdict moves.
 
+## Amendment: a screen frame's id names no screen (2026-12-02, A128)
+
+Decision 2 of "idb's presented layer" stops only where the read after the strokes is ANOTHER SCREEN by its ids
+(ui-tree/read-tree.ts#anotherScreen): no id of the read before listed after. Every uiautomator read lists
+the decor's `android:id/content`, which the parser strips to `container:content` (all 70 Android XML fixtures), so on
+Android no two reads were ever another screen and the stop never fired: a stroke that dismissed a sheet or left the
+screen there was judged as a scroll. Nothing in a uiautomator dump names a screen — no window title, no activity — so
+the rule is the one `touchedPersists` already keeps for a touch-down: an id on a SCREEN FRAME
+(ui-tree/read-tree.ts#isScreenFrame — a structural node the size of the screen that does not scroll: the decor's
+`content`, `action_bar_root`, a dialog's `coordinator` and `touch_outside`) is every screen's, and `anotherScreen`
+leaves it out of both reads (`ScreenIdentity.ownIds`). One predicate for both questions, not a copy. `sameScreen` (fill's
+read-back) still compares every id: a frame's id there changes nothing, both reads list it. The sentence's `gone` lists
+the ids the read before listed and the read after does not, so it never quotes `content`, which is still there. The
+lab's form-keyboard and form-errors dumps now read as another screen; form-keyboard and its read after `back` (the
+keyboard put away) are still one screen by both questions (tests/ui-tree/read-tree.test.ts). iOS: idb's
+`PopoverDismissRegion`, a `Group` over the whole screen, is such a frame too, so two sheets that each list the region
+and share no other id now read as another screen; the medium sheet against the form beneath was already another screen
+by the sheet's own id and still quotes the region as gone. Golden over tests/fixtures/truth: `## Changed: 0` — it reads
+one tree per case, so the stop shows only live.
+
 ## Residuals accepted
 
 (Numbered as before; 8 replaced by the sheet's bare dim after the full-screen leaf condition removed the Android background case.)
@@ -1739,6 +1762,14 @@ in that phrase only; no verdict moves.
    layers. `scroll_until` for the same targets is residual 6 (strokes for a target not yet in the tree). Golden: the tap
    rows of alert-dim, dim-cover and sheet-background (A–D; tests/differential/golden/presented.known.ts) and of
    form-picker (name, country, submit; tests/differential/golden/forms.known.ts) are filed as this residual.
+22. **On Android, the changed-screen stop rests on recorded dumps, not a live run; a screen with no id of its own says
+   nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"). No live `scroll_until` on the
+   emulator has yet dismissed a sheet or left the screen under a stroke and been stopped so; the rule is proven on the
+   lab's recorded dumps alone. A read whose ids all lie on screen frames — the decor's `content` alone (10 of the
+   Android fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root
+   (views-banner's and views-drawn-over's `run`, left out with the frame) — is never told another screen, as a read
+   with no id at all never was (the amendment "idb's presented layer", its Residuals). A presented window that shares an
+   id of its own with the screen beneath keeps it one screen, as on iOS.
 
 ## Bug notes
 

@@ -15,6 +15,8 @@ import {
   readErrorLine,
   readTreeOrThrow,
   readTreeOrMiss,
+  anotherScreen,
+  sameScreen,
   screenChangedUnder,
   screenIdentity,
   sheetDetent,
@@ -23,6 +25,7 @@ import {
   type IdentifiedRead,
 } from '../../src/ui-tree/read-tree.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
+import { parseDump } from '../helpers/android-dumps.js';
 
 const tree: UiNode = {
   role: 'container',
@@ -810,5 +813,44 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
 
   it('a list that keeps its scroll view at the very same rect while every row id changes: a scroll, not a change', () => {
     expect(screenChangedUnder(listRead(0), listRead(40), [{ x: 201, y: 600 }])).toBeUndefined();
+  });
+});
+
+// ANOTHER SCREEN ON ANDROID (ui-tree/read-tree.ts#anotherScreen): every uiautomator read lists the decor's
+// android:id/content, stripped to `container:content`, on a frame the size of the screen — the lab's two forms as the
+// API 33 emulator dumped them share that id and no other.
+describe('anotherScreen on uiautomator reads — the screen frame\'s id is every screen\'s, so it is left out', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const read = (dump: string): IdentifiedRead => {
+    const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+    return { tree, identity: screenIdentity(tree) };
+  };
+  const keyboard = read('form-keyboard');
+  const errors = read('form-errors');
+
+  it('form-keyboard, then form-errors: another screen, though both list container:content', () => {
+    expect(keyboard.identity.ids.has('container:content') && errors.identity.ids.has('container:content')).toBe(true);
+    expect(anotherScreen(keyboard.identity, errors.identity)).toBe(true);
+  });
+
+  it('form-keyboard, then the same form with the keyboard put away by back: not another screen, and still the same one', () => {
+    const afterBack = read('form-keyboard.after-back');
+    expect(anotherScreen(keyboard.identity, afterBack.identity)).toBe(false);
+    expect(sameScreen(keyboard.identity, afterBack.identity)).toBe(true);
+  });
+
+  it("a stroke from the title 'Transfer details' (540,143), then form-errors: changed, and the sentence quotes the form's ids, not content, which is still listed", () => {
+    const change = screenChangedUnder(keyboard, errors, [{ x: 540, y: 143 }]);
+    expect(change?.gone).toContain('lab.form-keyboard.reference');
+    expect(change?.gone).not.toContain('content');
+  });
+
+  it('an id on a small node of the one read and on the screen frame of the other is left out of both: another screen', () => {
+    const node = (identifier: string, rect: UiNode['rect'], children: UiNode[] = []): UiNode => ({ role: 'container', label: null, identifier, value: null, rect, children });
+    const screen = { x: 0, y: 0, width: 1080, height: 2220 };
+    const small = { x: 0, y: 300, width: 1080, height: 200 };
+    const before = node('root', screen, [node('X', small), node('A', small)]);
+    const after = node('X', screen, [node('B', small)]);
+    expect(anotherScreen(screenIdentity(before), screenIdentity(after))).toBe(true);
   });
 });
