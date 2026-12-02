@@ -817,6 +817,22 @@ describe('the abort SUMMARY: INTERRUPTED, the finished blocks judged device-free
     expect(seam.events).toEqual(['start node analyze.ts', 'SIGTERM -100', 'SIGKILL -100', 'SIGKILL -100']);
   });
 
+  it('the judging budget is elapsed time: the wall clock stepped an hour forward inside a completeness read spends none of it (T2c: on fake time)', async () => {
+    const stepped = () => (vi.setSystemTime(Date.now() + 3_600_000), true);
+    const guard = guardOf([block('kf', { complete: stepped, judge: async () => ['kf verdict: PASS'] }), block('E5', { complete: () => true, judge: async () => ['E5 verdict: PASS'] })], { judgeBudgetSecs: 0.3 });
+    expect(await onFakeTime(() => interruptFaked(guard))).toEqual([130]);
+    expect(summaryText()).toContain('kf verdict: PASS');
+    expect(summaryText()).toContain('E5 verdict: PASS');
+  });
+
+  it('the judging budget is elapsed time: the wall clock stepped an hour back does not lengthen it — two reads that never settle spend 300 ms, not an hour (T2c: on fake time)', async () => {
+    const stepped = () => (vi.setSystemTime(Date.now() - 3_600_000), new Promise<boolean>(() => {}));
+    const guard = guardOf([block('kf', { complete: stepped }), block('E5', { complete: () => new Promise<boolean>(() => {}) })], { judgeBudgetSecs: 0.3 });
+    expect(await onFakeTime(() => interruptFaked(guard))).toEqual([130]);
+    expect(summaryText()).toContain('kf: INTERRUPTED — not judged (completeness not read in time; rerun ONLY=kf)');
+    expect(summaryText()).toContain("E5: INTERRUPTED — not judged (the abort's judging budget of 0.3 s was spent; rerun ONLY=E5)");
+  });
+
   it('the judging budget is 120 s unless given', () => {
     expect(JUDGE_BUDGET_SECS).toBe(120);
   });

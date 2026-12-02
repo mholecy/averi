@@ -1,4 +1,5 @@
 import type { GoldenJson } from '../differential/golden.js';
+import { monotonicNow } from '../../src/util/clock.js';
 import { sideRunOf, WORKING_TREE, type SideRun } from './side-run.js';
 import type { LoadedRun, SideCache } from './side-cache.js';
 
@@ -170,7 +171,7 @@ const keyNow = (s: Sides, side: string): string | undefined => {
 export async function runSides(sides: readonly string[], s: Sides): Promise<{ runs: Map<string, SideRun>; cleanups: (() => void)[]; cached: string[] }> {
   const cacheKeyOf = s.keys();
   const outcomes = await pool(sides, s.jobs, async (side): Promise<SideOutcome> => {
-    const started = Date.now();
+    const started = monotonicNow();
     const key = cacheKeyOf(side);
     const kept = key === undefined || s.mode === 'refresh' ? undefined : await s.cache.get(key);
     let outcome: SideOutcome = kept !== undefined ? { run: kept, cached: true } : await s.run(side);
@@ -179,7 +180,7 @@ export async function runSides(sides: readonly string[], s: Sides): Promise<{ ru
       else if (keyNow(s, side) === key) await s.cache.put(key, outcome.run);
       else outcome = { ...outcome, unkept: UNKEPT.edited };
     }
-    s.log(sideLine(side, outcome, (Date.now() - started) / 1000));
+    s.log(sideLine(side, outcome, (monotonicNow() - started) / 1000));
     return outcome;
   });
   return {

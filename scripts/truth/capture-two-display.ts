@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { shellQuote } from '../../src/adapters/adb-shell.js';
 import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
+import { monotonicNow } from '../../src/util/clock.js';
 import { isMain } from '../is-main.js';
 import { HOME_COMMAND, pause } from './lab-device.js';
 
@@ -65,12 +66,16 @@ const displayIds = (dump: string): number[] => displayBlocks(dump).map((d) => d.
 const display0Focus = (dump: string): string =>
   displayBlock(dump, 0).split('\n').filter((l) => /mCurrentFocus=|mFocusedApp=/.test(l)).map((l) => l.trim()).join(' | ');
 
-async function waitFor<T>(what: string, read: () => Promise<T | undefined>): Promise<T> {
-  const until = Date.now() + WAIT_MS;
+/**
+ * `read` every 500 ms until it answers, for WAIT_MS at most (elapsed time, src/util/clock.ts#monotonicNow: a wall clock
+ * set under the capture neither ends the wait unread nor stretches it); past that, throws naming `what`.
+ */
+export async function waitFor<T>(what: string, read: () => Promise<T | undefined>): Promise<T> {
+  const until = monotonicNow() + WAIT_MS;
   for (;;) {
     const v = await read();
     if (v !== undefined) return v;
-    if (Date.now() > until) throw new Error(`timed out (${WAIT_MS} ms) waiting for ${what}`);
+    if (monotonicNow() > until) throw new Error(`timed out (${WAIT_MS} ms) waiting for ${what}`);
     await pause(500);
   }
 }

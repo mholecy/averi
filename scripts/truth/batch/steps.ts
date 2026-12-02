@@ -1,4 +1,5 @@
 import { writeSync } from 'node:fs';
+import { monotonicNow } from '../../../src/util/clock.js';
 import { isEexist, type BatchFs } from './io.js';
 import { oneLine, stepLine, timeOf, type StepWord } from './words.js';
 
@@ -25,14 +26,15 @@ const GONE = new Set(['EPIPE', 'EBADF', 'EIO']);
  * The default terminal: `text` written whole to `fd` (1, stdout) with a synchronous write, looping over partial
  * writes. EPIPE, EBADF and EIO say `'gone'`. A write that takes nothing — EAGAIN (a non-blocking pipe that is full) or
  * 0 bytes — is tried again `waitMs` later, until `deadlineMs` pass with no byte taken: then `'gone'` too, never a
- * hang. Any byte taken starts the deadline afresh, so a slow reader is never dropped. Any other failure is thrown.
+ * hang (elapsed time, src/util/clock.ts#monotonicNow, unless `now` is given). Any byte taken starts the deadline
+ * afresh, so a slow reader is never dropped. Any other failure is thrown.
  * The deadline covers a non-blocking fd only: a tty paused with Ctrl-S, or a blocking pipe whose reader has stopped
  * reading, blocks inside writeSync itself, which no deadline here can end — S2's abort path must allow for that.
  */
 export function terminalOf(
   fd = 1,
   write: (fd: number, buf: Buffer) => number = writeSync,
-  { waitMs = 2, deadlineMs = 1500, now = Date.now }: { waitMs?: number; deadlineMs?: number; now?: () => number } = {},
+  { waitMs = 2, deadlineMs = 1500, now = monotonicNow }: { waitMs?: number; deadlineMs?: number; now?: () => number } = {},
 ): Terminal {
   return (text) => {
     let buf = Buffer.from(text);

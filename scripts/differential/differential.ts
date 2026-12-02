@@ -6,7 +6,7 @@ import { errorMessage } from '../../src/util/error-message.js';
 import { escapeRegExp } from '../../src/util/regex.js';
 import { connectInProcess } from './connection.js';
 import type { Platform, Recording, Screen } from './corpus.js';
-import { resetClock, wallNow } from './clock.js';
+import { resetClock, elapsedNow } from './clock.js';
 import { deviceCalls, paintFrame, REPLAYED_APP, resetDevice, type DeviceProfile, type Paint } from './fake-device.js';
 import { ANDROID_SERIAL, IOS_UDID, recordedAdapter, type Side } from './side.js';
 import type { CellConfig } from '../truth/schema.js';
@@ -448,14 +448,14 @@ async function compareUnder(configs: ReplayConfigs, recording: Recording, oldSid
     ...(opts.keepAll && { all: [] }),
   };
   const both = async (variant: string, c: Connection, d: Connection, call: Call, configPath: string) => {
-    const t0 = wallNow();
+    const t0 = elapsedNow();
     const o = await c.call(call, configPath);
     const n = await d.call(call, configPath);
     const r: CallResult = { recording: recording.id, variant, call, old: o, new: n };
     result.calls++;
     const t = (result.perTool[call.tool] ??= { calls: 0, diffs: 0, ms: 0 });
     t.calls++;
-    t.ms += wallNow() - t0;
+    t.ms += elapsedNow() - t0;
     for (const line of [...o.device, ...n.device]) {
       if (!line.startsWith('UNMODELLED ')) continue;
       const m = / ×(\d+)$/.exec(line);
