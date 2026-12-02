@@ -274,4 +274,5 @@ Since A111 the own home ends there too (`failure-text.ts#FOLDER_END`): before, i
 home that ended a sentence (`Saved in /srv/me.`) stayed whole, or kept its last word under `/opt` (`…/me.`).
 
 Residuals: a one-segment temporary folder no rule knows (`TMPDIR=/scratch`) matches only at a word's start, like a home of
-one folder, so `/data/scratch/a` stays. Every other failure is byte-identical.
+one folder, so `/data/scratch/a` stays. A dot that a word follows is the name's, so a home glued to the next sentence
+(`/opt/me.Next`) stays, or keeps its last word under `/opt`. Every other failure is byte-identical.

@@ -112,8 +112,8 @@ const withoutTrailingSlashes = (folder: string): string => folder.replace(/\/+$/
 const startOf = (folder: string): string => (folder.split('/').length > 2 ? '' : WORD_START);
 
 /**
- * Where an own folder ends when no path goes on under it: at a mark, a space or a sentence's dot, not inside a word.
- * A dot that a word character or `-` follows is the name's (`/opt/me.old`), one that ends a sentence is not (`/opt/me.`).
+ * Where an own folder ends when no path goes on under it: at the text's end or before a character outside `[\w-]`, a dot
+ * only when no word character or `-` follows it (`/opt/me.` goes, `/opt/me.old` stays).
  */
 const FOLDER_END = String.raw`(?![\w-]|\.[\w-])`;
 
