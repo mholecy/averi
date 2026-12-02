@@ -145,6 +145,12 @@ environments:
       expect(() => parseConfig(`app: {}\n${body}`)).toThrow(only(`${path}: ${PROTO}`));
     });
 
+    it('a wrong entry beside the __proto__ key is said too, each on its own line', () => {
+      expect(() => parseConfig('app: {}\nenvironments:\n  __proto__: { credentials: { user: u } }\n  dev: {}\n')).toThrow(
+        new RegExp(`^Invalid averi\\.yaml:\\n {2}${escapeRegExp(`environments.__proto__: ${PROTO}`)}\\n {2}environments\\.dev\\.credentials: Required$`),
+      );
+    });
+
     it('a name Object.prototype merely holds (constructor, toString) is kept in each of them', () => {
       const cfg = parseConfig(`
 app: {}

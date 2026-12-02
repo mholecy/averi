@@ -21,6 +21,7 @@ import { boundReads } from '../helpers/terminal-read.js';
 import { TOOL_NAMES } from '../helpers/tool-names.js';
 import { IDB_TYPEABLE, WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { escapeRegExp } from '../../src/util/regex.js';
+import { PROTO_KEY_REFUSED } from '../../src/util/record.js';
 
 /**
  * The MCP layer through its interface: every call here goes client →
@@ -558,7 +559,7 @@ describe('launch_app — the entry activity', () => {
     expect(result.isError).toBe(true);
     expect(result.text).toContain('Invalid arguments for tool launch_app');
     expect(result.text).toMatch(/"path": \[\s*"intent",\s*"extras",\s*"__proto__"\s*\]/);
-    expect(result.text).toContain("__proto__ cannot be a name here (JavaScript reads it as the object's prototype); rename the key");
+    expect(result.text).toContain(PROTO_KEY_REFUSED);
     expect(fakes.android!.launches).toEqual([]);
   });
 
