@@ -16,9 +16,8 @@ import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
  * description does not state, and without the description's own pointer into this file ("More: references/tools.md#…",
  * which here would point at itself). `platform` is said once in the server's instructions and listed nowhere;
  * configPath and environment only under "Shared arguments". An argument the schema does not describe goes unlisted:
- * listed, nothing would hold its line, so it fails. Every bullet in a tool's section
- * that reads like an argument line must be one this test reads — in the "Arguments:" block, its name parsed, listed
- * once — so no line escapes the pin.
+ * listed, nothing would hold its line, so it fails. Every bullet in a tool's section that reads like an argument line
+ * must be one this test reads — in the "Arguments:" block, its name parsed, listed once — so no line escapes the pin.
  */
 
 const SHARED = 'Shared arguments';

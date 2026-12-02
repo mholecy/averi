@@ -716,7 +716,8 @@ export class IosAdapter implements DeviceAdapter {
   }
 
   /**
-   * The stroke's duration defaults to 300 ms, and `scroll_until` passes
+   * `durationMs` defaults to 300 ms (0.3 s to idb), kept equal to
+   * interact/swipe.ts#MIN_DRAG_MS — change both. `scroll_until` passes
    * a feeler's (interact/stroke-plan.ts#FEELER, 600 ms) and, on idb's flat
    * list, a paced full stroke's (interact/stroke-plan.ts#PACED, 349 pt/s:
    * 524 pt in 1502 ms; its `minDurationMs` floor is kept equal to this

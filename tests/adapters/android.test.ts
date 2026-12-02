@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { PNG as Pngjs } from 'pngjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { launchText } from '../../src/mcp/tool-text.js';
 import { worded } from '../helpers/app-holder.js';
@@ -39,7 +40,7 @@ function fakeExec(responses: Record<string, string | Buffer>) {
 }
 
 describe('AndroidAdapter interactions', () => {
-  it('drags at 0.45 screens a second (types.ts#dragSpeed, 2026-10-09): the duration a caller passes reaches `input swipe`; none passed is still 300 ms', async () => {
+  it('drags at 0.45 screens a second (types.ts#dragSpeed, 2026-10-09): the duration a caller passes reaches `input swipe`; none passed is interact/swipe.ts#MIN_DRAG_MS', async () => {
     const { fn, calls } = fakeExec({});
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
     expect(adapter.dragSpeed).toBe(0.45);
@@ -47,7 +48,7 @@ describe('AndroidAdapter interactions', () => {
     await adapter.swipe({ x: 540, y: 1776 }, { x: 540, y: 444 });
     expect(calls.filter((c) => c.includes('input swipe'))).toEqual([
       'adb -s emulator-5554 shell input swipe 540 1871 540 1021 851',
-      'adb -s emulator-5554 shell input swipe 540 1776 540 444 300',
+      `adb -s emulator-5554 shell input swipe 540 1776 540 444 ${MIN_DRAG_MS}`,
     ]);
   });
 
