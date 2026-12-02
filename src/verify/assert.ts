@@ -245,12 +245,12 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * toggle holds the asserted value in its value; one text when they agree or only one is there. Quoted, value
  * included: the line is about the assert's own subject, which docs/adr/0043-a-failed-host-commands-words-have-one-seam.md
  * (the A54 and A103 amendments) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText. One
- * exception, `typedLength`: a secure input's text masked in part, said by its length.
+ * exception, `typedLength`: a secure or not-known-plain input's text masked in part, said by its length.
  */
 function contentWords(n: UiNode): string {
   const sole = n.label ?? n.value;
   if (n.label === null || n.value === null || n.value === n.label) return textWords(n, sole);
-  return `${JSON.stringify(n.label)} (value ${textWords(n, n.value)})`;
+  return `${textWords(n, n.label)} (value ${textWords(n, n.value)})`;
 }
 
 const textWords = (n: UiNode, text: string | null): string =>

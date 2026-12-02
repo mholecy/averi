@@ -78,8 +78,8 @@ export interface FillResult {
    * after the deletes saw the field end empty; 0 when it held none (an
    * input's null value is an empty one: the adapters turn "" into null), or
    * when nothing saw it end empty (fill-clear.ts#ClearFacts). When a reply
-   * says these and when `clearDeletes`: fill-verdict.ts#judgeFill, and the
-   * case said wrong before A104 (2026-12-02). `unmeasured` when the
+   * says these and when `clearDeletes`: fill-verdict.ts#judgeFill, which
+   * also tells the case said wrong before A104 (2026-12-02). `unmeasured` when the
    * matched node is not an input: its length is not the field's — a label's
    * text, or no value at all — so no delete was sent (deletes counted off a
    * WDA label's text went into whatever had focus, and a label with no value
