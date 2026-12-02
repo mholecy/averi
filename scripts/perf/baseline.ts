@@ -7,7 +7,7 @@ import type { Platform } from '../../src/adapters/types.js';
 import { errorMessage } from '../../src/util/error-message.js';
 import { AndroidLab, IosLab, LAB_APP, LAB_WDA_PORT } from '../truth/lab-device.js';
 import { KEYPAD_PIN, keypadFlow } from '../truth/live-keypad.js';
-import { allPassed, claimsDone, claimsTap, claimsVisible, firstLine, isError, OCR_FAILED_CLOSED } from '../truth/replies.js';
+import { allPassed, claimsDone, claimsTap, claimsVisible, firstLine, flowDone, isError, OCR_FAILED_CLOSED } from '../truth/replies.js';
 import { labId, labSelector, parseLabApp, type LabApp } from '../truth/schema.js';
 import { installRecorder, Recorder } from './instrument.js';
 import { averiServer, commitOf } from './session.js';
@@ -57,7 +57,8 @@ import {
  * scroll_until the last row of a 45-row picker (content ~3 screens tall), and ensure_state cold (the app stopped: detect fails, the
  * reach flow launches, taps the catalog row, waits) and warm (right after: detect alone), and a `type_pin:` of six
  * digits on the app's own keypad (keypad-static, Android only: its keys by id_pattern, one round and `twice`; backlog
- * A105a — each key a tap through the flow's settle, so the dumps a round are its breakdown's). The React Native app
+ * A105a — each key is a tap followed by the flow's settle, so the scenario measures a keypad entry's whole wall clock,
+ * its breakdown how many tree dumps and sleeps a round of six keys costs). The React Native app
  * runs its own: a tree read and the two fills on rn-field. A scenario that cannot run on this host — the OCR assert where
  * the macOS Vision recognizer does not work — is recorded `unavailable` and the run goes on; one whose reply is an error or
  * does not claim what it was asked is `failed`, and its numbers stay out of the medians (they measure another path).
@@ -139,8 +140,6 @@ const STATE = 'lab_open';
 const SCROLL_TIMEOUT_MS = 90_000;
 /** The keypad flows' cell: a pad that never moves (Keypad.kt), so every key's settle is the engine's alone. */
 const KEYPAD_CELL = 'keypad-static';
-/** run_flow's reply ran the flow to its end: `flow <name>: done` (src/flow/engine.ts), and no ERROR. */
-const flowDone = (flow: string) => (reply: string) => !isError(reply) && reply.includes(`flow ${flow}: done`);
 
 const SCENARIOS: Scenario[] = [
   { id: 'tree', says: 'ui_snapshot of the open cell', app: 'native', setup: { cell: 'open' }, tool: 'ui_snapshot', args: {}, ok: answered },

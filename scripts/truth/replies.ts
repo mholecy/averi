@@ -205,6 +205,12 @@ export function replyKind(reply: string): ReplyKind {
  */
 export const claimsDone = (reply: string) => /^(Filled|Cleared|Tapped)/.test(reply) && !/NOT verified/.test(reply);
 
+/**
+ * run_flow ran the flow `flow` to its end: a trace line `flow <flow>: done` of its own (src/flow/engine.ts#runFlowInner,
+ * joined by formatTrace), and no ERROR — a failed flow's reply quotes the trace before the failure, never as a claim.
+ */
+export const flowDone = (flow: string) => (reply: string) => !isError(reply) && new RegExp(`^flow ${escapeRegExp(flow)}: done$`, 'm').test(reply);
+
 // --- what a reply says beyond its kind ---
 
 /**

@@ -299,10 +299,10 @@ the cell's own keyboardDismiss configured. `ensure` (backlog D30, never by defau
 cells (bare for 6 s, then Welcome; held-no-spinner through 4 s of a spinner): each needs the reply's bare entry probe
 line; h1 and h2 judge the hold ending the second look heldS after Welcome, said in one line, h3 the full window before
 a destructive rung (`scripts/truth/live-ensure.ts`, the app's phase events the oracle); a SKIP among them exits 1.
-Among the `forms` cases, Android only, the keypad cases (backlog A105a, `scripts/truth/live-keypad.ts`:
-`kp-<cell without keypad->-id` and `-text`, `kp-static-id` to `kp-slide-text`) run a flow's `type_pin:` with `keypad:`
-on each keypad cell — static, shuffled at once or 1.5 s late after each press, slid 600 ms — by id_pattern and by
-text_pattern, the digits the pad received the oracle.
+Among the `forms` cases, Android only, the keypad cases (backlog A105a, `scripts/truth/live-keypad.ts`: `kp-static-`,
+`kp-shuffle-`, `kp-shuffle-late-` and `kp-slide-`, each `id` and `text`) run a flow's `type_pin:` with `keypad:` on
+each keypad cell — static, shuffled at once or late after each press, slid to another offset; their timings in
+`fixtures/apps/cells/keypad.json` — by id_pattern and by text_pattern, the digits the pad received the oracle.
 `--rejudge` of a record with ensure cases needs `--groups ensure`. `--side <checkout>` runs an older averi's src (a
 calibrate.ts checkout): a note's live calibration, recorded by hand in calibration.json `live` (rendered by
 calibration-report.ts; `intermittent` where runs of one side differ). A not-ok case an existing note explains is KNOWN

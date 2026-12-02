@@ -191,7 +191,7 @@ class Lab(context: Context, private val screen: Rect) {
         write()
     }
 
-    // --- the form oracle (Forms.kt): what the MODEL holds, never what a tree reports ---
+    // --- the model oracle (Forms.kt; Keypad.kt's pin, by `field`): what the MODEL holds, never what a tree reports ---
 
     /** One field as the model holds it: its value, whether it has the focus, the error it shows (text and id) or none. */
     fun field(tag: String, value: String, focused: Boolean, error: Pair<String, String>?) {

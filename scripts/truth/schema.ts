@@ -85,12 +85,13 @@ export interface CatalogTarget {
  * a target's own parts or a bar that is no cover; `text` text targets carrying P5's sample strings, open and under the
  * bands and chrome (the tree's text and OCR on the real pixels); `react-native` React Native's own controls (its text
  * fields), which only the React Native lab app builds (appOf); `held` screens that render late (backlog D30: bare for
- * seconds, then a screen outside a state — the live golden's `ensure` group, ADR 0033's held "no"), no targets, no
- * truth captured; `views` classic Android Views hosted outside Compose (backlog D77: rn-banner's native twin, a target
- * drawn over a later-listed control), which only the Android lab app builds (Views.kt); `keypad` an app's own PIN pad of
- * digit keys (backlog A105a: static, shuffled at once or late after each press, slid to a new place), the live golden's
- * keypad cases (live-keypad.ts), which only the Android lab app builds (Keypad.kt), no targets, no truth captured. In
- * this order in the generated catalog (scripts/truth/catalog.ts).
+ * seconds, then a screen outside a state — the live golden's `ensure` group, ADR 0033's held "no"), no targets: a
+ * capture keeps their trees, but they get no golden row; `views` classic Android Views hosted outside Compose (backlog
+ * D77: rn-banner's native twin, a target drawn over a later-listed control), which only the Android lab app builds
+ * (Views.kt); `keypad` an app's own PIN pad of digit keys (backlog A105a: static, shuffled at once or late after each
+ * press, slid to a new place), the live golden's keypad cases (live-keypad.ts), which only the Android lab app builds
+ * (Keypad.kt), no targets: a capture keeps their trees, but they get no golden row. In this order in the generated
+ * catalog (scripts/truth/catalog.ts).
  */
 export const FAMILIES = ['base', 'presented', 'forms', 'edges', 'bars', 'false-covers', 'text', 'react-native', 'held', 'views', 'keypad'] as const;
 export type Family = (typeof FAMILIES)[number];

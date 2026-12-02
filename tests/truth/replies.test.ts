@@ -11,7 +11,7 @@ import {
   flushProbesSaid, idbReasonsSaid, inferredAxisSaid, noIdListedSaid, OCR_FAILED_CLOSED, presentedRemedySaid,
   windowHintSaid, heldCutHedged, bandSaid, directionNamed, UNCHANGED_SAID, LIVE_REPLY_WORDS, refusedUnsentSaid,
   scrollVerdictSaid, underBarRemedySaid, untriedSideSaid, chooserSaid, launchedAs, linkHeldSaid, namesUntried,
-  warnedSaid, allPassed, ASSERT_SUMMARY, ASSERTS_FAILED, bareEntry, callReply, claimsDone, claimsVisible,
+  warnedSaid, allPassed, ASSERT_SUMMARY, ASSERTS_FAILED, bareEntry, callReply, claimsDone, claimsVisible, flowDone,
   dismissalCover, failedClosedUnchecked, firstLine, focusTextNotReadSaid, hedgesCut, keyboardUnlistedSaid,
   missedTarget, movedTap, namesKeyboard, notInTree, ownWords, readingOf, readSomething, screenChangedSaid,
   screenUnchangedFor, scrollAdvice, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
@@ -533,6 +533,21 @@ describe('the reads\' bounds (T13)', () => {
   it('bareEntry: the entry probe\'s bare line opens its line', () => {
     expect(bareEntry('environment x\n⚠ detect: c treated as not detected — every UI tree read was bare (3 reads)')).toBe(true);
     expect(bareEntry('note: ⚠ detect: c treated as not detected — every UI tree read was bare (3 reads)')).toBe(false);
+  });
+
+  it('flowDone: the named flow\'s own `flow <name>: done` line, as src/flow/engine.ts#runFlowInner writes it, not an error', () => {
+    // The line's two halves, each as src writes them: the log call and formatTrace's `action: detail` join.
+    expect(src('src/flow/engine.ts')).toContain("this.log(`flow ${name}`, 'done');");
+    expect(src('src/flow/engine.ts')).toContain('`${t.action}: ${t.detail}`');
+    expect(flowDone('pin_it')('flow pin_it: start\ntype_pin: 6 digits\nflow pin_it: done\nappAlive: true')).toBe(true);
+    for (const not of [
+      'flow pin_it: start\ntype_pin: 6 digits',
+      'flow other: start\nflow other: done',
+      'flow pin_it_twice: start\nflow pin_it_twice: done',
+      'flow pin_it: start\n⚠ a line quoting flow pin_it: done',
+      'ERROR Timed out\n\nSteps that ran before the failure:\nflow pin_it: start\nflow pin_it: done',
+      'Tapped id:"lab.keypad-static.4"',
+    ]) expect(flowDone('pin_it')(not), not).toBe(false);
   });
 
   it('claimsDone: Filled, Cleared or Tapped opening the reply, not NOT verified; focusTextNotReadSaid: its hedge on a ⚠ line of its own', () => {
