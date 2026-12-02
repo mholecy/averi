@@ -19,7 +19,7 @@ describe('a host whose home cannot be read', () => {
   });
 
   it('the error is still worded: every rule but the own home holds', () => {
-    expect(new ExecError('c', 1, '/Users/lab/a').message).toBe('Command failed (exit 1): c\n~/a');
+    expect(new ExecError({ command: 'c', exitCode: 1, stderr: '/Users/lab/a' }).message).toBe('Command failed (exit 1): c\n~/a');
   });
 
   it('exec still rejects with it', async () => {

@@ -217,7 +217,7 @@ describe('runIdb with an IdbHelper', () => {
     s.children[0].answer(1, '', stderr);
     const got = await read.catch((e: unknown) => e);
     // What exec.ts builds from execFile's error for `idb <argv>` exiting 1 with this stderr.
-    const want = new ExecError(['idb', ...CLI_ARGV].join(' '), 1, stderr);
+    const want = new ExecError({ command: ['idb', ...CLI_ARGV].join(' '), exitCode: 1, stderr });
     expect(got).toBeInstanceOf(ExecError);
     expect((got as ExecError).message).toBe(want.message);
     expect((got as ExecError).message).toBe(`Command failed (exit 1): idb ui describe-all --json --udid ${UDID}\n${stderr.trim()}`);

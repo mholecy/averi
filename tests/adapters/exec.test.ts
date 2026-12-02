@@ -110,9 +110,22 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
     expect(said?.stderr).toBe('hunter2\n');
   });
 
+  it('is built from one details object: every field by name, the ones left out at their defaults (A109)', () => {
+    const cause = new Error('c');
+    const err = new ExecError({ command: 'adb devices', exitCode: null, stderr: 'said', stdout: Buffer.from('out'), signal: 'SIGABRT', note: 'tail', cause });
+    expect(err).toMatchObject({ command: 'adb devices', exitCode: null, stderr: 'said', timedOut: false, signal: 'SIGABRT', cause });
+    expect(err.stdout.toString('utf8')).toBe('out');
+    expect(err.message).toBe('Command failed (killed by SIGABRT): adb devices\nsaid\ntail');
+    const bare = new ExecError({ command: 'c', exitCode: 1, stderr: 's' });
+    expect(bare).toMatchObject({ timedOut: false, signal: null });
+    expect(bare.stdout).toEqual(Buffer.alloc(0));
+    expect('cause' in bare).toBe(false);
+    expect(new ExecError({ command: 'c', exitCode: null, stderr: '', timedOut: true }).message).toBe('Command timed out: c');
+  });
+
   it('a note and a cause still go through it', () => {
     const cause = new Error('c');
-    const err = new ExecError('adb devices', 1, 'said', false, Buffer.alloc(0), { note: 'tail', cause });
+    const err = new ExecError({ command: 'adb devices', exitCode: 1, stderr: 'said', note: 'tail', cause });
     expect(err.message).toBe('Command failed (exit 1): adb devices\nsaid\ntail');
     expect(err.cause).toBe(cause);
   });
@@ -122,7 +135,7 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
 
     it('is the real one: the rule only an own home has, past a word\'s start, reaches it', () => {
       vi.stubEnv('HOME', '/opt/me');
-      expect(new ExecError('c', 1, 'https://h/opt/me/a').message).toBe('Command failed (exit 1): c\nhttps://h~/a');
+      expect(new ExecError({ command: 'c', exitCode: 1, stderr: 'https://h/opt/me/a' }).message).toBe('Command failed (exit 1): c\nhttps://h~/a');
     });
 
     it('holds the real temporary folder, even under home or in a folder no rule knows (A94)', () => {
@@ -156,16 +169,16 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
   });
 
   it('a failure to word it never destroys the error: the raw shape stands, and the fields', () => {
-    const err = new ExecError('adb devices', 1, undefined as unknown as string, false, Buffer.alloc(0), { note: 'tail' });
+    const err = new ExecError({ command: 'adb devices', exitCode: 1, stderr: undefined as unknown as string, note: 'tail' });
     expect(err.message).toBe('Command failed (exit 1): adb');
     expect(err.exitCode).toBe(1);
     expect(err.stack).toContain('ExecError');
-    expect(new ExecError(undefined as unknown as string, null, '', true).message).toBe('Command timed out: undefined');
-    expect(new ExecError('idb ui text hunter2 --udid U', 1, undefined as unknown as string).message).toBe('Command failed (exit 1): idb');
+    expect(new ExecError({ command: undefined as unknown as string, exitCode: null, stderr: '', timedOut: true }).message).toBe('Command timed out: undefined');
+    expect(new ExecError({ command: 'idb ui text hunter2 --udid U', exitCode: 1, stderr: undefined as unknown as string }).message).toBe('Command failed (exit 1): idb');
   });
 
   it('the same failure without any of it stays exec\'s bytes', () => {
-    expect(new ExecError("adb -s emulator-9998 shell monkey -p dev.averi.lab", 1, "adb: device 'emulator-9998' not found\n").message)
+    expect(new ExecError({ command: "adb -s emulator-9998 shell monkey -p dev.averi.lab", exitCode: 1, stderr: "adb: device 'emulator-9998' not found\n" }).message)
       .toBe("Command failed (exit 1): adb -s emulator-9998 shell monkey -p dev.averi.lab\nadb: device 'emulator-9998' not found");
   });
 });

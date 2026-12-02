@@ -145,7 +145,7 @@ describe('runStart — monkey', () => {
   });
 
   it('a monkey killed from outside keeps its signal on the new ExecError, and its words (A93)', async () => {
-    const failure = new ExecError('adb -s e shell monkey -p p', null, 'Command failed: adb -s e shell monkey -p p\n', false, Buffer.from('one\n'), { signal: 'SIGKILL' });
+    const failure = new ExecError({ command: 'adb -s e shell monkey -p p', exitCode: null, stderr: 'Command failed: adb -s e shell monkey -p p\n', stdout: Buffer.from('one\n'), signal: 'SIGKILL' });
     const thrown = await runStart(MONKEY, throws(failure)).then(
       () => expect.fail('runStart resolved'),
       (e: unknown) => e as ExecError,

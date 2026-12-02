@@ -104,8 +104,8 @@ describe('AndroidAdapter.focusedWindow: one adb call, failing open', () => {
   });
 
   it('an adb exit, a timeout or garbage: unknown', async () => {
-    expect(await adapterAnswering(async () => Promise.reject(new ExecError('adb', 1, 'error: device offline'))).focusedWindow()).toEqual({ of: 'unknown' });
-    expect(await adapterAnswering(async () => Promise.reject(new ExecError('adb', null, '', true))).focusedWindow()).toEqual({ of: 'unknown' });
+    expect(await adapterAnswering(async () => Promise.reject(new ExecError({ command: 'adb', exitCode: 1, stderr: 'error: device offline' }))).focusedWindow()).toEqual({ of: 'unknown' });
+    expect(await adapterAnswering(async () => Promise.reject(new ExecError({ command: 'adb', exitCode: null, stderr: '', timedOut: true }))).focusedWindow()).toEqual({ of: 'unknown' });
     expect(await adapterAnswering(async () => ({ stdout: Buffer.from('garbage'), stderr: '' })).focusedWindow()).toEqual({ of: 'unknown' });
   });
 });

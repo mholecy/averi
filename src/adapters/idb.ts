@@ -87,7 +87,7 @@ export const INPUT_LOST =
 
 /** `command` is the argv as shown (shownCommand): runIdb's, a typed word `<typed text>` in it. */
 export function inputLost(command: string): ExecError {
-  return new ExecError(command, null, INPUT_LOST);
+  return new ExecError({ command, exitCode: null, stderr: INPUT_LOST });
 }
 
 /**
@@ -171,14 +171,14 @@ export async function runIdb(
       reply = await pending;
     } catch (e) {
       end(false);
-      if (e instanceof IdbHelperTimeout) throw new ExecError(command, null, '', true);
+      if (e instanceof IdbHelperTimeout) throw new ExecError({ command, exitCode: null, stderr: '', timedOut: true });
       throw e;
     }
     end(reply.kind === 'answer' && reply.code === 0);
     if (reply.kind === 'answer') {
       // exec passes node's own message when stderr is empty: `Command failed: <command>\n` (child_process.execFile),
       // the shown command in it.
-      if (reply.code !== 0) throw new ExecError(command, reply.code, reply.stderr || `Command failed: ${command}\n`, false, reply.stdout);
+      if (reply.code !== 0) throw new ExecError({ command, exitCode: reply.code, stderr: reply.stderr || `Command failed: ${command}\n`, stdout: reply.stdout });
       return { stdout: reply.stdout, stderr: reply.stderr };
     }
     // `unsent` never reached the helper: the CLI runs it below, input or not. A read the helper died under is retried

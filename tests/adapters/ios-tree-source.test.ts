@@ -535,7 +535,7 @@ describe('IdbTreeSource — an empty tree is a read error, not a screen on which
 describe('IdbTreeSource — "named no frontmost application" is a named error that says only a reboot cures it', () => {
   const NO_FRONTMOST = "The simulator's accessibility service named no frontmost application";
   const failing = (stderr: string): ExecFn => async (cmd, args) => {
-    if (cmd === 'idb') throw new ExecError(['idb', ...args].join(' '), 1, stderr);
+    if (cmd === 'idb') throw new ExecError({ command: ['idb', ...args].join(' '), exitCode: 1, stderr });
     return { stdout: Buffer.alloc(0), stderr: '' };
   };
   const source = (udid: string, stderr = NO_FRONTMOST) => new IdbTreeSource({ udid, exec: failing(stderr) });
@@ -576,7 +576,7 @@ describe('IdbTreeSource — "named no frontmost application" is a named error th
   // accessibility service, and a slow read may well succeed the next time.
   it('a timed-out describe-all stays a plain ExecError, even with the words in its stderr', async () => {
     const timedOut: ExecFn = async (cmd, args) => {
-      if (cmd === 'idb') throw new ExecError(['idb', ...args].join(' '), null, NO_FRONTMOST, true);
+      if (cmd === 'idb') throw new ExecError({ command: ['idb', ...args].join(' '), exitCode: null, stderr: NO_FRONTMOST, timedOut: true });
       return { stdout: Buffer.alloc(0), stderr: '' };
     };
     const error = await new IdbTreeSource({ udid: 'AAAA-1111', exec: timedOut }).read().catch((e: unknown) => e);

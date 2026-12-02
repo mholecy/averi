@@ -273,3 +273,22 @@ a mark or a sentence's dot (`rm: /scratch/run1/T: denied`), not at a word: `/scr
 
 Residuals: a one-segment temporary folder no rule knows (`TMPDIR=/scratch`) matches only at a word's start, like a home of
 one folder, so `/data/scratch/a` stays. Every other failure is byte-identical.
+
+## Amendment: a crash's signal is no answer either, and ExecError is built from one object (2026-12-02, backlog A109)
+
+A signal without `timedOut` comes from outside (a `kill -9`, the OS) or from the command's own crash (a SIGABRT, a
+SIGSEGV), and its name does not tell which: the OS's out-of-memory kill is a SIGKILL, and anyone can send a SIGABRT.
+The readers that take a signal for "did not answer" take a crash's too, by choice: `verify/ocr.ts#probeDidNotAnswer`,
+`ios-liveness.ts#pgrepVerdict` and `android.ts`'s status band ask again. Forgotten, a crash that repeats costs one more
+probe per engine or call; kept, one kill from outside would stand as the host's answer for the process's life (a killed
+`swiftc --version` cached as OcrUnavailableError). The words, `killed by <SIGNAL>`, claim neither.
+
+`android.ts`'s dump diagnosis quoted an `adb get-state` a signal ended as what adb says: node's own `Command failed:
+<argv>` line (exec's stderr for a silent child), or `exit null` for a blank stderr. Like a timed-out one it did not
+answer, and it reads `device S did not answer: adb get-state was killed by SIGKILL before it answered (from outside, or
+adb's own crash) — adb failed, not the app. …`, the dump kept as evidence. Its own timeout, which sets the signal too,
+keeps the timeout's sentence.
+
+`ExecError` took its fields by position, an options bag beside them for `note`, `cause` and `signal`. It takes one
+object now, `exec.ts#ExecFailure`: CommandFailure's fields (`timedOut` false when left out) with `stdout` and `cause`.
+Every other reply is byte-identical.

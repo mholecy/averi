@@ -116,10 +116,12 @@ describe('pgrepVerdict — what pgrep\'s outcome says about the host process lis
     expect(pgrepVerdict(failed(1, true))).toBe('no-answer');
   });
 
-  it('a pgrep killed from outside is no answer either, not an unreadable list (A93)', () => {
-    const killed = (signal: NodeJS.Signals) => new ExecError('/usr/bin/pgrep -f x', null, 'Command failed: /usr/bin/pgrep -f x\n', false, Buffer.alloc(0), { signal });
+  it('a pgrep a signal ended, from outside or its own crash, is no answer either, not an unreadable list (A93, A109)', () => {
+    const killed = (signal: NodeJS.Signals) => new ExecError({ command: '/usr/bin/pgrep -f x', exitCode: null, stderr: 'Command failed: /usr/bin/pgrep -f x\n', signal });
     expect(pgrepVerdict(killed('SIGKILL'))).toBe('no-answer');
     expect(pgrepVerdict(killed('SIGTERM'))).toBe('no-answer');
+    expect(pgrepVerdict(killed('SIGABRT'))).toBe('no-answer');
+    expect(pgrepVerdict(killed('SIGSEGV'))).toBe('no-answer');
   });
 });
 
