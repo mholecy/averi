@@ -211,6 +211,14 @@ export function presentationOf(tree: UiNode, order: readonly Placed[] = walkOf(t
   };
 }
 
+/**
+ * `Presentation.alone` of `tree` without the rest of its presentation: the presented layer the tree lists alone, asked
+ * only when the source marks the root — `alone` answers of a marked root alone, so the test is a cost guard too, and an
+ * unmarked tree pays no walk. For the askers that want nothing else of the presentation (miss.ts#missOf,
+ * bare-tree.ts#listsPresentedAlone).
+ */
+export const presentedAloneOf = (tree: UiNode): MarkedLayer | undefined => (tree.presentation === undefined ? undefined : presentationOf(tree).alone);
+
 // ── By marks: the tree source's facts ────────────────────────────────────────────────────────────────────────────
 
 /**

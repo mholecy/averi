@@ -1,6 +1,6 @@
 import { everyNode, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
 import { rectArea, screenOf } from './geometry.js';
-import { presentationOf } from './presentation.js';
+import { presentedAloneOf } from './presentation.js';
 import { countOf } from '../util/count.js';
 
 /**
@@ -107,8 +107,10 @@ import { countOf } from '../util/count.js';
  * presented layer, which it decides before the bare read, and the bare
  * sentences say it too (mcp/tool-text.ts#snapshotNote,
  * verdict.ts#bareTimeoutNote, flow/engine.ts#describeUnreadCause): a bare
- * tree whose root is marked presented (`listsPresentedAlone`) is worded
- * `PRESENTED_ALONE_CONTENTS`, with "close the layer", never loading or stuck.
+ * tree whose root is marked presented and that shows no spinner
+ * (`listsPresentedAlone`) is worded `PRESENTED_ALONE_CONTENTS`, with "close
+ * the layer", not loading or stuck; one holding a spinner is a layer still
+ * loading, and keeps the loading words.
  * Device-confirmed 2026-10-06: the WDA and uiautomator splash shapes and
  * idb's stuck 0×0 Application (the last a read error at the idb source, see
  * above); the uiautomator decor shape is also what the ladder's second look
@@ -276,7 +278,7 @@ export const nodeCount = (nodes: readonly UiNode[]): string => countOf(nodes.len
 export const BARE_TREE_CONTENTS = "nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)";
 
 /**
- * What a bare tree holds when its root is marked presented (`listsPresentedAlone`), as every sentence that reports one
+ * What a bare tree holds when its root is marked presented and it shows no spinner (`listsPresentedAlone`), as every sentence that reports one
  * says it in `BARE_TREE_CONTENTS`'s place: the screen is rendered, and the read lists only the layer presented over it,
  * which lists nothing of its own — so no wait changes the read, and each sentence's advice is to close the layer or
  * compare with screenshot, never to wait for the screen to render.
@@ -284,12 +286,14 @@ export const BARE_TREE_CONTENTS = "nothing of the app's (only wrappers, unlabele
 export const PRESENTED_ALONE_CONTENTS = 'only a presented layer, listed alone and listing nothing of its own (the screen beneath it is not in this read)';
 
 /**
- * Whether `tree` is a presented layer listed alone (presentation.ts#Presentation.alone: its source marks its root
- * presented — idb's flat list holding UIKit's dismiss region, uiautomator's one presented window): asked of a bare
- * tree, to word it `PRESENTED_ALONE_CONTENTS`. The root-mark test is a cost guard: only a marked root pays the
- * presentation's walk.
+ * Whether `tree` is a presented layer listed alone (presentation.ts#presentedAloneOf: its source marks its root
+ * presented — idb's flat list holding UIKit's dismiss region, uiautomator's one presented window) that shows no
+ * spinner: asked of a bare tree, to word it `PRESENTED_ALONE_CONTENTS`. A `progress` node anywhere in it — an
+ * unlabelled one is decoration here, so the tree stays bare — is a layer still loading, which a wait may yet fill: that
+ * tree keeps `BARE_TREE_CONTENTS` and the loading advice. The role is read directly, area or none (the safe direction:
+ * the loading words promise nothing a wait cannot keep).
  */
-export const listsPresentedAlone = (tree: UiNode): boolean => tree.presentation !== undefined && presentationOf(tree).alone !== undefined;
+export const listsPresentedAlone = (tree: UiNode): boolean => presentedAloneOf(tree) !== undefined && ![...everyNode(tree)].some((n) => n.role === 'progress');
 
 /** `7 nodes (roles: container ×6, image ×1)` — a tree by its shape, for a line that says what a bare read held. */
 export const treeShape = (tree: UiNode): string => {

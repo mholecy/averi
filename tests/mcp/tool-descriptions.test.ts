@@ -9,6 +9,8 @@ import { parseConfig } from '../../src/flow/config.js';
 import { idbFallbackNote } from '../../src/adapters/auto-tree-source.js';
 import { UNMEASURED_CARRY, UNMEASURED_MIN_DRAG } from '../../src/interact/stroke-plan.js';
 import type { LaunchIntent } from '../../src/adapters/types.js';
+import { PRESENTED_ALONE_CONTENTS } from '../../src/ui-tree/bare-tree.js';
+import { emptySheet } from '../helpers/bare-presented.js';
 import { node } from '../helpers/fake.js';
 import { listedSurface, propertiesOf, type ListedProperty, type ListedTool } from '../helpers/listed-tools.js';
 import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
@@ -259,6 +261,16 @@ describe('tool descriptions quote each operation default from its owner', () => 
     const ZERO = { x: 0, y: 0, width: 0, height: 0 };
     const bare = node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] });
     expect(snapshotNote(bare)).toContain('assert polls (3.25 s by default');
+  });
+
+  it('ui_snapshot, tools.md and troubleshooting name the third bare reading — a presented layer listed alone, close it — in the words the note uses', () => {
+    expect(description('ui_snapshot')).toContain('still loading, stuck on a rendered screen, or a presented layer listed alone (close it): compare with screenshot');
+    const note = snapshotNote(emptySheet()) ?? '';
+    expect(note).toContain(`The tree is bare: 4 nodes, ${PRESENTED_ALONE_CONTENTS}.`);
+    expect(full('ui_snapshot')).toContain('the screen beneath the layer is not in the read and no wait changes it — close the layer, or compare with screenshot');
+    expect(readFileSync(new URL('../../skill/references/troubleshooting.md', import.meta.url), 'utf8')).toContain(
+      `- **\`[]\` plus \`⚠ … the tree is bare: N nodes, ${PRESENTED_ALONE_CONTENTS.slice(0, 'only a presented layer, listed alone'.length)} …\`**: a sheet or dialog is presented`,
+    );
   });
 });
 

@@ -120,11 +120,16 @@ const unreadCause = (before: UnreadProbe, secondLook: UnreadProbe): UnreadCause 
   : secondLook;
 
 /**
- * What a retry waits for after `cause`: the presented layer closed when its last bare tree was one listed alone (the
- * screen is rendered, and no wait changes that read), else the screen rendered — `renders` the tense of the sentence
- * it ends.
+ * Whether `cause`'s last bare tree was a presented layer listed alone (ui-tree/bare-tree.ts#listsPresentedAlone): the
+ * screen is rendered, and no wait changes that read.
  */
-const retryWhen = (cause: UnreadCause, renders: string): string => (cause.answer !== 'unknown' && cause.presented ? 'the layer is closed' : `the screen ${renders}`);
+const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknown' && cause.presented;
+
+/**
+ * What a retry waits for after `cause`: the presented layer closed when its last bare tree was one listed alone
+ * (`presentedCause`), else the screen rendered — `renders` the tense of the sentence it ends.
+ */
+const retryWhen = (cause: UnreadCause, renders: string): string => (presentedCause(cause) ? 'the layer is closed' : `the screen ${renders}`);
 
 const readFailed = (e: unknown): string => `last UI tree read failed: ${errorHeadline(e)}`;
 
@@ -168,7 +173,9 @@ export class UnreadTreeRefusal extends Error {
     const lead = 'the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe before it ';
     // The two kinds share every clause but the cause's and the retry's, in
     // a different order: the unread wording is pinned, so the parts are
-    // spelled once and each kind arranges them.
+    // spelled once and each kind arranges them. A bare cause that is a
+    // presented layer listed alone (`presentedCause`) is a rendered screen,
+    // so its read is not called unrendered.
     const unknownState = `so whether the app is in "${state}" is unknown`;
     const retry = (once: string) => `Compare with screenshot; retry once ${once}`;
     const reason =
@@ -176,7 +183,8 @@ export class UnreadTreeRefusal extends Error {
         lead +
         `never read a UI tree, a second look included, ${unknownState} — ${describeUnreadCause(cause)}. ${retry('the tree reads')}`
       : lead +
-        `never read a RENDERED UI tree, a second look included — ${describeUnreadCause(cause)} — ${unknownState}. ` +
+        `never read ${presentedCause(cause) ? "a UI tree that lists the app's content" : 'a RENDERED UI tree'}, a second look included — ` +
+        `${describeUnreadCause(cause)} — ${unknownState}. ` +
         `${retry(retryWhen(cause, 'has rendered'))}, or run_flow "${rung}" runs it deliberately`;
     super(`Refused to run reach flow "${rung}" for state "${state}": ${reason}`);
     this.name = 'UnreadTreeRefusal';
@@ -1795,7 +1803,9 @@ export class FlowEngine {
    * line is that tree's bareness (ui-tree/verdict.ts `bareTimeoutNote`) and
    * what it means — the author's question is why a condition that may well
    * hold was never seen to, and the answer is that the screen had not
-   * rendered. It replaces the caller's own hint (idb's id one):
+   * rendered, or, for a presented layer listed alone with no spinner
+   * (ui-tree/bare-tree.ts#listsPresentedAlone), that the layer hides the
+   * screen beneath it from the read. It replaces the caller's own hint (idb's id one):
    * about a tree that held nothing, a hint on what the tree held would point
    * the wrong way. A later rendered tree that said no clears it — the note
    * is about the last tree only — and pollTimeoutMessage still drops it when
