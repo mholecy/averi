@@ -5,6 +5,7 @@ import {
   type UiNode,
 } from '../adapters/types.js';
 import { errorMessage } from '../util/error-message.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { readTreeOrMiss, type TreeRead } from '../ui-tree/read-tree.js';
 import { inferScreenSize, type ScreenSize } from '../ui-tree/geometry.js';
@@ -442,8 +443,8 @@ export type TreeFrame = StableShot & { measured: MeasuredFrame | Undecoded };
  */
 type CaptureOptions = {
   /**
-   * Absolute time (ms since epoch) the caller must be done by — a polling
-   * assert's own deadline. A re-capture that would end after it is not taken
+   * The time the caller must be done by, on util/clock.ts#monotonicNow — a
+   * polling assert's own deadline (ui-tree/read-tree.ts#PollRound). A re-capture that would end after it is not taken
    * and the frame comes back `moving` (or `unjudged`, with one capture); the first capture is always
    * taken, so even an expired deadline gets one honest look. No deadline:
    * the full stability budget.
@@ -794,8 +795,8 @@ async function stableScreenshot(
   let captures = 1;
   let recaptureMs = 0; // measured cost of the last re-capture (delay + screencap); 0 until one has run
   for (let i = 0; i < STABILITY_ATTEMPTS; i++) {
-    if (deadline !== undefined && Date.now() + recaptureMs >= deadline) break;
-    const started = Date.now();
+    if (deadline !== undefined && monotonicNow() + recaptureMs >= deadline) break;
+    const started = monotonicNow();
     await sleep(STABILITY_DELAY_MS);
     const current = await captureShot(adapter);
     captures += 1;
@@ -808,7 +809,7 @@ async function stableScreenshot(
     // Taken AFTER the region check: its decode is part of
     // what the next re-capture will cost. The fast path above returns first,
     // so a still screen's count and sleeps are untouched.
-    recaptureMs = Date.now() - started;
+    recaptureMs = monotonicNow() - started;
     previous = current;
   }
   // The ONE place "one capture is no verdict" is decided: a

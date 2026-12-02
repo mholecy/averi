@@ -12,5 +12,6 @@ import { scopeOf } from './scripts/mutation/group.mjs';
 export default defineConfig({
   // Its own cache: a mutation run must not overwrite the normal suite's results cache (node_modules/.vite/vitest).
   cacheDir: 'node_modules/.vite-mutation',
-  test: { include: scopeOf(process.env).tests },
+  // The elapsed clock follows the faked Date, as in the normal suite (tests/helpers/elapsed-clock.ts).
+  test: { include: scopeOf(process.env).tests, setupFiles: ['tests/helpers/elapsed-clock.ts'] },
 });

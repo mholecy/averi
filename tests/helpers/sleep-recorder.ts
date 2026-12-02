@@ -8,9 +8,10 @@ import { vi } from 'vitest';
  * clock is a flake, and the real budgets cost whole seconds. Yields a
  * macrotask so a poll that never leaves the microtask queue cannot starve a
  * fake that reacts on a real timer. Under a faked Date (vi.useFakeTimers
- * with Date ONLY — faking setTimeout would hang the yield) each sleep moves
- * the clock by its own length, so a deadline plays out in virtual time,
- * deterministically. fill.test.ts, keyboard-window.test.ts and
+ * with Date, and `performance` where a test reads the real elapsed clock —
+ * helpers/elapsed-clock.ts; never setTimeout, which would hang the yield)
+ * each sleep moves the clock by its own length, both of them where both are
+ * faked, so a deadline plays out in virtual time, deterministically. fill.test.ts, keyboard-window.test.ts and
  * keyboard-in-tree.test.ts keep a no-yield recorder of their own on purpose
  * (their fakes never react on a timer), but share this clock rule: they fake
  * Date for every test and their recorders advance it, so a fake read takes
@@ -21,7 +22,7 @@ export const sleeps: number[] = [];
 
 export const sleep = async (ms: number): Promise<void> => {
   sleeps.push(ms);
-  if (vi.isFakeTimers()) vi.setSystemTime(Date.now() + ms);
+  if (vi.isFakeTimers()) vi.advanceTimersByTime(ms);
   await new Promise((r) => setTimeout(r, 0));
 };
 

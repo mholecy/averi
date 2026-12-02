@@ -11,6 +11,7 @@ import {
 import { containsPoint, screenOf } from './geometry.js';
 import { fillsScreen } from './placed.js';
 import { isScrollViewOf, scrolls } from './scroll-containers.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import type { Verdict } from './verdict.js';
 
@@ -158,7 +159,7 @@ export interface PollOptions {
   observer?: PollObserver;
 }
 
-/** When a tree read started and ended, on `Date.now()` — the clock of a poll's deadline and cadence. */
+/** When a tree read started and ended, on util/clock.ts#monotonicNow — the clock of a poll's deadline and cadence. */
 export interface ReadSpan {
   startedAt: number;
   endedAt: number;
@@ -371,9 +372,10 @@ export interface PollRound {
  *   found-late cases into timeouts AT the deadline (two of them;
  *   tests/ui-tree/read-tree.test.ts states the cases and pins the rule).
  * - The pause after a round is `pauseAfterRead` of the round's READ
- *   (docs/adr/0029-poll-cadence-counts-the-read.md), timed on `Date.now()`,
- *   the clock the deadline already uses, so a test that fakes Date
- *   (tests/helpers/sleep-recorder.ts) plays both out in virtual time. The
+ *   (docs/adr/0029-poll-cadence-counts-the-read.md), timed on the clock the
+ *   deadline uses — util/clock.ts#monotonicNow, elapsed time a wall clock
+ *   set back or forward does not move — so a test that drives virtual time
+ *   (tests/helpers/sleep-recorder.ts) plays both out in it. The
  *   deadline is still checked after each round; the denser cadence moves
  *   where the last read starts relative to it (ADR 0029's R2, the accepted
  *   residual pinned in read-tree.test.ts).
@@ -406,7 +408,7 @@ export async function pollTree<T>(
   ) => Promise<T | typeof Undecided | undefined> | T | typeof Undecided | undefined,
   opts: PollOptions,
 ): Promise<PollOutcome<T>> {
-  const deadline = Date.now() + opts.timeoutMs;
+  const deadline = monotonicNow() + opts.timeoutMs;
   let readError: Error | undefined;
   let treesRead = 0;
   let undecidedTree: UiNode | undefined;
@@ -423,14 +425,15 @@ export async function pollTree<T>(
       return { timedOut: false, value: verdict };
     }
     // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
-    // less what has passed since it ended — nothing, when the clock stepped back since (never a longer pause).
-    const sinceEnded = Math.max(0, Date.now() - handed.endedAt);
+    // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
+    // clock than monotonicNow): never a longer pause.
+    const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
     await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt) - sinceEnded));
   }
   for (;;) {
-    const readStart = Date.now();
+    const readStart = monotonicNow();
     const read = await readTreeOrMiss(adapter);
-    const readEnd = Date.now();
+    const readEnd = monotonicNow();
     const readMs = readEnd - readStart;
     readError = read.error;
     opts.observer?.read({ startedAt: readStart, endedAt: readEnd, ...(read.error !== undefined && { error: read.error }) });
@@ -441,7 +444,7 @@ export async function pollTree<T>(
       undecidedTree = verdict === Undecided ? read.tree : undefined;
       if (verdict !== undefined && verdict !== Undecided) return { timedOut: false, value: verdict };
     }
-    if (Date.now() >= deadline) return { timedOut: true, readError, treesRead, undecidedTree, lastTree };
+    if (monotonicNow() >= deadline) return { timedOut: true, readError, treesRead, undecidedTree, lastTree };
     await sleep(pauseAfterRead(opts.pollMs, readMs));
   }
 }

@@ -25,6 +25,7 @@ import { markedForMiss } from '../ui-tree/window-mark.js';
 import { BARE_TREE_CONTENTS, treeShape } from '../ui-tree/bare-tree.js';
 import { missCarried, MissedError, missNote, missOf, withMissNote, type Miss } from '../ui-tree/miss.js';
 import { bareTimeoutNote, isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
+import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
 // The engine quotes a thrown error by its first line (errorHeadline): a trace entry is a headline, and the rest of a
 // FlowError's message is the trace it already carries — repeating it inside itself reads as a second failure.
@@ -1119,7 +1120,7 @@ export class FlowEngine {
           if (handedOn) return undefined;
           if (isBareTreeMemo(tree)) lastBareTree = tree;
           else rendered++;
-          const heldMs = hold?.observe(tree, Date.now());
+          const heldMs = hold?.observe(tree, monotonicNow());
           return heldMs === undefined ? undefined : { heldMs };
         },
         {

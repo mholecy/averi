@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
+// The real elapsed clock (util/clock.ts#monotonicNow), on a faked `performance` beside the faked Date: the poll's
+// deadline and cadence are measured on it, and a test that sets the wall clock shows they are not (helpers/elapsed-clock.ts).
+vi.unmock('../../src/util/clock.js');
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
@@ -281,7 +284,7 @@ describe('pollTree — the one deadline loop', () => {
   // A predicate that waits bounds its own wait with the deadline it is
   // handed; the loop keeps the slack a late element is found by.
   it('a late round still inside the deadline IS taken: an element appearing at 2 s of 2.5 s is found by a read that ends past it', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     try {
       const start = Date.now();
       let reads = 0;
@@ -289,7 +292,7 @@ describe('pollTree — the one deadline loop', () => {
         uiTree: async () => {
           const at = Date.now() - start;
           reads += 1;
-          vi.setSystemTime(Date.now() + 1000); // a slow dump
+          vi.advanceTimersByTime(1000); // a slow dump
           return { ...tree, children: at >= 2000 ? [tree] : [] };
         },
       };
@@ -304,13 +307,13 @@ describe('pollTree — the one deadline loop', () => {
   });
 
   it('a pause that crosses the deadline still gets one last read', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     try {
       let reads = 0;
       const adapter = {
         uiTree: async () => {
           reads += 1;
-          vi.setSystemTime(Date.now() + 300);
+          vi.advanceTimersByTime(300);
           return tree;
         },
       };
@@ -318,6 +321,27 @@ describe('pollTree — the one deadline loop', () => {
       // Read 0→300, pause of the 700 left of the poll →1000 (past the deadline), one more read →1300, then the check ends it.
       expect(outcome.timedOut).toBe(true);
       expect(reads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A115: the deadline and the cadence are elapsed time, on the monotonic clock (util/clock.ts#monotonicNow). On the wall
+  // clock, one set back a minute during a read stretched a 1 s poll by that minute, and one set forward ended it unread.
+  it('a wall clock set back or forward during a poll neither stretches nor cuts its deadline', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    try {
+      for (const step of [-60_000, 60_000]) {
+        let reads = 0;
+        const adapter = {
+          uiTree: async () => {
+            if (reads++ === 0) vi.setSystemTime(Date.now() + step);
+            return tree;
+          },
+        };
+        // Reads at 0, 500 and 1000 of the elapsed clock, then the deadline — whatever the wall clock did.
+        expect(await pollTree(adapter, () => undefined, { timeoutMs: 1000, pollMs: 500 })).toMatchObject({ timedOut: true, treesRead: 3 });
+      }
     } finally {
       vi.useRealTimers();
     }
@@ -348,7 +372,7 @@ describe('pollTree — the one deadline loop', () => {
         adapter: {
           uiTree: async () => {
             starts.push(Date.now());
-            vi.setSystemTime(Date.now() + readMs);
+            vi.advanceTimersByTime(readMs);
             return tree;
           },
         },
@@ -356,7 +380,7 @@ describe('pollTree — the one deadline loop', () => {
     };
 
     it('a read faster than pollMs is followed by the remainder: a 200 ms read under a 500 ms poll sleeps 300', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         const start = Date.now();
@@ -372,7 +396,7 @@ describe('pollTree — the one deadline loop', () => {
     });
 
     it('a read slower than pollMs leaves only the floor: two snapshots are never back to back', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         const start = Date.now();
@@ -388,7 +412,7 @@ describe('pollTree — the one deadline loop', () => {
     });
 
     it('a pollMs below the floor is slept whole, never more: the floor never lengthens the caller\'s cadence', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         await pollTree(timedAdapter(0).adapter, () => undefined, { timeoutMs: 200, pollMs: 100 });
@@ -401,20 +425,21 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
-    it('a clock that steps BACKWARDS during a read never lengthens the pause past pollMs', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+    it('a wall clock set BACK during a read never lengthens the pause past pollMs, nor the poll', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         let first = true;
         const adapter = {
           uiTree: async () => {
-            if (first) vi.setSystemTime(Date.now() - 1000); // the read "took" −1000 ms
+            if (first) vi.setSystemTime(Date.now() - 1000); // on the wall clock, the read "took" −1000 ms
             first = false;
             return tree;
           },
         };
         await pollTree(adapter, () => undefined, { timeoutMs: 100, pollMs: 500 });
-        expect(sleeps).toEqual([500, 500, 500]);
+        // The read took 0 ms of elapsed time: one pause of pollMs, one more read at 500, past the 100 ms deadline.
+        expect(sleeps).toEqual([500]);
       } finally {
         vi.useRealTimers();
       }
@@ -427,7 +452,7 @@ describe('pollTree — the one deadline loop', () => {
     // Neither cadence ever guaranteed finding an element that appears DURING the last read; the cure (always one read
     // starting at or after the deadline) would cost a full read on every timeout, ensure_state's detect probe included.
     it('accepted residual (R2): an element appearing at 2.5 s of a 3 s budget behind 1 s reads is no longer found by a read the pause pushed late', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       try {
         const start = Date.now();
         const starts: number[] = [];
@@ -435,7 +460,7 @@ describe('pollTree — the one deadline loop', () => {
           uiTree: async () => {
             const at = Date.now() - start;
             starts.push(at);
-            vi.setSystemTime(Date.now() + 1000);
+            vi.advanceTimersByTime(1000);
             return { ...tree, children: at >= 2500 ? [tree] : [] };
           },
         };
@@ -448,14 +473,14 @@ describe('pollTree — the one deadline loop', () => {
     });
 
     it('only the READ is counted: a predicate that spends its own time (a color or ocr capture) does not shrink the pause', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         const { adapter } = timedAdapter(100);
         const outcome = await pollTree(
           adapter,
           () => {
-            vi.setSystemTime(Date.now() + 1500); // the predicate's settled frame
+            vi.advanceTimersByTime(1500); // the predicate's settled frame
             return undefined;
           },
           { timeoutMs: 3000, pollMs: 500 },
@@ -469,13 +494,13 @@ describe('pollTree — the one deadline loop', () => {
     });
 
     it('a failed read is timed like a good one: an error that took 200 ms leaves 300 of a 500 ms poll', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({ toFake: ['Date', 'performance'] });
       resetSleeps();
       try {
         const outcome = await pollTree(
           {
             uiTree: async () => {
-              vi.setSystemTime(Date.now() + 200);
+              vi.advanceTimersByTime(200);
               throw new Error('null root node');
             },
           },
@@ -495,21 +520,21 @@ describe('pollTree — the one deadline loop', () => {
 // and a failed one, which the predicate never sees — without wrapping the adapter.
 describe('pollTree — the read observer', () => {
   it('is told of every fresh read before its predicate runs: when it started and ended, and the error of one that failed', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     resetSleeps();
     try {
-      const t0 = Date.now();
+      const t0 = performance.now(); // a read's span is on the elapsed clock
       const log: string[] = [];
       let reads = 0;
       const outcome = await pollTree(
         {
           uiTree: async () => {
-            vi.setSystemTime(Date.now() + 30); // each read takes 30 ms
+            vi.advanceTimersByTime(30); // each read takes 30 ms
             if (reads++ === 1) throw new Error('null root node');
             return tree;
           },
         },
-        () => (log.push(`predicate @${Date.now() - t0}`), reads === 3 ? 'done' : undefined),
+        () => (log.push(`predicate @${performance.now() - t0}`), reads === 3 ? 'done' : undefined),
         {
           timeoutMs: 10_000,
           pollMs: 500,
@@ -527,7 +552,7 @@ describe('pollTree — the read observer', () => {
 
   it('is never told of a handed-on read — only of the reads this poll took', async () => {
     const told: number[] = [];
-    const now = Date.now();
+    const now = performance.now();
     const outcome = await pollTree({ uiTree: async () => tree }, (_t, round) => (round.handedOn ? undefined : 'fresh'), {
       timeoutMs: 0,
       pollMs: 5,
@@ -621,16 +646,16 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
 
   // A 2300 ms handed read is followed by the floor, less what has passed since it ended.
   it('the fresh read starts as after this poll\'s own previous round', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     resetSleeps();
     try {
-      const now = Date.now();
+      const now = performance.now();
       const dumped = handing({ tree, startedAt: now - 2340, endedAt: now - 40 });
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: dumped.first });
       expect(sleeps).toEqual([SETTLE_FLOOR_MS - 40]);
       resetSleeps();
       // A 100 ms handed read under a 500 ms poll that ended 50 ms ago: 400 − 50.
-      const described = handing({ tree, startedAt: Date.now() - 150, endedAt: Date.now() - 50 });
+      const described = handing({ tree, startedAt: performance.now() - 150, endedAt: performance.now() - 50 });
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: described.first });
       expect(sleeps).toEqual([350]);
     } finally {
@@ -638,13 +663,13 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
-  // The clock stepped back since the handed read ended (it ended "5 s from now"): nothing has passed, so the pause is
-  // the 100 ms read's 400 — not 5 s longer.
-  it('a clock stepped back since the handed read ended: the pause is its read\'s, never lengthened', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
+  // A handed read stamped after now (it ended "5 s from now", a `first` whose span is on another clock than the
+  // poll's): nothing has passed, so the pause is the 100 ms read's 400 — not 5 s longer.
+  it('a handed read that ends after now: the pause is its read\'s, never lengthened', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
     resetSleeps();
     try {
-      const now = Date.now();
+      const now = performance.now();
       const ahead = handing({ tree, startedAt: now + 4900, endedAt: now + 5000 });
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: ahead.first });
       expect(sleeps).toEqual([400]);
