@@ -549,6 +549,19 @@ describe('launch_app — the entry activity', () => {
     expect(launches[0].activity).toBe('.ShareActivity');
   });
 
+  // A JSON `"__proto__"` key is an own key of the parsed arguments, which zod's record would leave out: the launch
+  // would go without the extra the caller sent. The key is refused naming its path instead, and nothing is launched.
+  it('an intent extra keyed __proto__ is an argument error naming its path, and nothing is launched', async () => {
+    const { call, fakes } = await connect();
+    const extras = JSON.parse('{"__proto__": "v", "k": "w"}') as Record<string, string>;
+    const result = await call('launch_app', { platform: 'android', appId: 'md.bank.app', configPath: await validConfig(), intent: { extras } });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('Invalid arguments for tool launch_app');
+    expect(result.text).toMatch(/"path": \[\s*"intent",\s*"extras",\s*"__proto__"\s*\]/);
+    expect(result.text).toContain("__proto__ cannot be a name here (JavaScript reads it as the object's prototype); rename the key");
+    expect(fakes.android!.launches).toEqual([]);
+  });
+
   it('an intent alone suppresses the fallback: the launch carries the intent and no activity', async () => {
     const intent = { action: 'android.intent.action.SEND' };
     const { launches } = await launch({ appId: 'md.bank.app', intent });
