@@ -64,11 +64,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** A keypad cell's pad as the catalog gives it (CatalogCell.keypad): its motion after a press, when, and how long a slide. */
-private data class KeypadSpec(val motion: String, val afterMs: Long, val slideMs: Int)
+/** What the pad does after a press, `json` its catalog spelling (scripts/truth/schema.ts#KeypadSpec's `motion`). */
+private enum class Motion(val json: String) { None("none"), Shuffle("shuffle"), Slide("slide") }
 
-private fun keypadSpecOf(cell: Cell): KeypadSpec? =
-    cell.keypad?.let { KeypadSpec(it.optString("motion", "none"), it.optLong("afterMs", 0), it.optInt("slideMs", 600)) }
+/** A keypad cell's pad as the catalog gives it (CatalogCell.keypad): its motion after a press, when, and how long a slide. */
+private data class KeypadSpec(val motion: Motion, val afterMs: Long, val slideMs: Int)
+
+/**
+ * The cell's pad, or null — the cell then unbuilt, as any cell this app cannot build — when the catalog gives it no
+ * `keypad` or a `motion` this app does not know (a stale build). Its timings read as Held.kt reads its phases: no
+ * default of the app's own, an absent one 0.
+ */
+private fun keypadSpecOf(cell: Cell): KeypadSpec? {
+    val keypad = cell.keypad ?: return null
+    val motion = Motion.entries.find { it.json == keypad.optString("motion") } ?: return null
+    return KeypadSpec(motion, keypad.optLong("afterMs"), keypad.optInt("slideMs"))
+}
 
 /** The digits as the pad first lays them, slot by slot: 1–9 in rows of three, then 0. */
 private val DIGITS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
@@ -123,14 +134,15 @@ internal fun KeypadScreen(cell: Cell, lab: Lab) {
         presses += 1
         lab.event("tap", digit)
         lab.field("pin", pin, false, null)
-        if (spec.motion == "none") return
+        if (spec.motion == Motion.None) return
         val press = presses
         pending?.cancel()
         pending = scope.launch {
             if (spec.afterMs > 0) delay(spec.afterMs)
             when (spec.motion) {
-                "shuffle" -> order = shuffled(order, press)
-                "slide" -> offset.animateTo(SLIDE_OFFSETS[press % SLIDE_OFFSETS.size].toFloat(), tween(spec.slideMs))
+                Motion.None -> Unit
+                Motion.Shuffle -> order = shuffled(order, press)
+                Motion.Slide -> offset.animateTo(SLIDE_OFFSETS[press % SLIDE_OFFSETS.size].toFloat(), tween(spec.slideMs))
             }
             laidOut()
             reportFrames()

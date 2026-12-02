@@ -9,13 +9,13 @@ import { type DeviceLabel, deviceLine } from './device-state.js';
 import { LAB_APP } from './lab-device.js';
 import { CAROUSEL_CASES, hedgedCeiling, type PreDragged, type Shorten, type SwipeEntry } from './live-carousel.js';
 import { CHOOSER_CASES, type FocusReads } from './live-chooser.js';
-import { KEYPAD_CASES } from './live-keypad.js';
+import { keypadCases } from './live-keypad.js';
 import { knownEntry, knownLive } from './live-known.js';
 import { judgeFullWindow, judgeHeldNo } from './live-ensure.js';
 import { FLOATING_PANEL_EVIDENCE, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneAfterBack, judgePhoneScroll, judgeUnderSheet, refusedCapped, refusedKept, refusedOnFocus, refusedUnchanged, short, type Source, valueOf } from './live-forms.js';
 import { hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
 import { allPassed, claimsTap, isError } from './replies.js';
-import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type LabApp, type LabState } from './schema.js';
+import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type KeypadSpec, type LabApp, type LabState } from './schema.js';
 
 /**
  * The live golden's cases and their judging, no device (run-case.ts runs one on a device, scripts/truth/live.ts is the CLI): the forms
@@ -611,9 +611,6 @@ const FORMS: Omit<Case, 'group'>[] = [
   { id: 'rfe1', cell: RFE, says: 'fill, clear, 24 characters into the RN eager field: a drop of the last 4 leaves `… 4263 ` (the eager mark), the full value takes none', calls: [fill(RFE, 'E.field', 'SK3112000000198742637541', true)], judge: holds('E', 'SK31 1200 0000 1987 4263 7541') },
   { id: 'rfe2', cell: RFE, says: 'fill, no clear, 10 characters into the RN eager field: a drop of the last 2 leaves `SK31 1200 ` (the eager mark), the full value ends mid-group', calls: [fill(RFE, 'E.field', 'SK31120000')], judge: holds('E', 'SK31 1200 00') },
   { id: 'rfe3', cell: RFE, says: 'fill, no clear, an IBAN ending on a complete group into the RN eager field — expected MISMATCH failed-holds by design under every source (D53 `separated`: averi refuses the trailing mark, the app holds the value; React Native on Android first read by D72, whose reading keeps the trailing space)', calls: [fill(RFE, 'E.field', 'SK3112000000')], judge: holds('E', 'SK31 1200 0000 ') },
-  // A105a: a flow's `type_pin:` with `keypad:` on each keypad cell (Keypad.kt), by id_pattern and by text_pattern, the
-  // digits the pad received the oracle (live-keypad.ts). Android only, as the cells are.
-  ...KEYPAD_CASES,
 ];
 
 // --- the ensure group (backlog D30, ADR 0033): D2's held "no" on a device ---
@@ -686,8 +683,16 @@ export async function selectCases({ platform, app, groups, only, onlyCells }: Se
     if (spec === undefined) throw new Error(`catalog: held cell ${cell} has no \`held\` (fixtures/apps/cells/held.json)`);
     return spec;
   };
+  const keypadOf = (cell: string): KeypadSpec => {
+    const spec = catalog.cells.find((x) => x.id === cell)?.keypad;
+    if (spec === undefined) throw new Error(`catalog: keypad cell ${cell} has no \`keypad\` (fixtures/apps/cells/keypad.json)`);
+    return spec;
+  };
   const cases: Case[] = [
     ...FORMS.map((c) => ({ ...c, group: 'forms' as const })),
+    // A105a: a flow's `type_pin:` with `keypad:` on each keypad cell (Keypad.kt), by id_pattern and by text_pattern, the
+    // digits the pad received the oracle (live-keypad.ts). Android only, as the cells are.
+    ...keypadCases(keypadOf).map((c) => ({ ...c, group: 'forms' as const })),
     ...ENSURE.map(({ judgeOf, ...c }) => ({ ...c, group: 'ensure' as const, judge: judgeOf(heldOf(c.cell)) })),
     ...CAROUSEL_CASES.map((c) => ({ ...c, group: 'carousel' as const })),
     ...CHOOSER_CASES.map((c) => ({ ...c, group: 'chooser' as const })),

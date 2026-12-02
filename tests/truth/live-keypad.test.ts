@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { caseConfig, selectCases } from '../../scripts/truth/live-cases.js';
-import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadFlow } from '../../scripts/truth/live-keypad.js';
+import { judgeKeypad, KEYPAD_CELLS, KEYPAD_PIN, keypadCases, keypadFlow, motionSaid } from '../../scripts/truth/live-keypad.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
 // The keypad cases (scripts/truth/live-keypad.ts, backlog A105a): a flow's `type_pin:` with `keypad:` on each keypad
@@ -17,12 +17,16 @@ const FAILED = 'ERROR Timed out after 10000ms waiting for element id:"lab.keypad
 describe('the keypad cases: each keypad cell by id_pattern and by text_pattern, Android only, in the forms group', () => {
   it('eight cases, two a cell, each one run_flow of one type_pin step typing KEYPAD_PIN', async () => {
     const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['forms'] })).filter((c) => c.id.startsWith('kp-'));
-    expect(cases.map((c) => [c.id, c.cell])).toEqual(
-      KEYPAD_CELLS.flatMap((cell) => [
-        [`kp-${cell.replace('keypad-', '')}-id`, cell],
-        [`kp-${cell.replace('keypad-', '')}-text`, cell],
-      ]),
-    );
+    expect(cases.map((c) => [c.id, c.cell])).toEqual([
+      ['kp-static-id', 'keypad-static'],
+      ['kp-static-text', 'keypad-static'],
+      ['kp-shuffle-id', 'keypad-shuffle'],
+      ['kp-shuffle-text', 'keypad-shuffle'],
+      ['kp-shuffle-late-id', 'keypad-shuffle-late'],
+      ['kp-shuffle-late-text', 'keypad-shuffle-late'],
+      ['kp-slide-id', 'keypad-slide'],
+      ['kp-slide-text', 'keypad-slide'],
+    ]);
     for (const c of cases) {
       expect(c.calls).toEqual([{ tool: 'run_flow', args: { flow: 'pin_it' } }]);
       expect(c.platforms).toEqual(['android']);
@@ -35,6 +39,26 @@ describe('the keypad cases: each keypad cell by id_pattern and by text_pattern, 
   it('KEYPAD_CELLS is the catalog\'s keypad family, in its order: a cell added there gets its cases, none is left out', async () => {
     const catalog = await loadCatalog();
     expect([...KEYPAD_CELLS]).toEqual(catalog.cells.filter((c) => c.family === 'keypad').map((c) => c.id));
+  });
+
+  it('each case says its pad\'s motion from the cell\'s catalog `keypad` (keypad.json), no copy of its timings', async () => {
+    const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['forms'] })).filter((c) => c.id.startsWith('kp-') && c.id.endsWith('-id'));
+    expect(cases.map((c) => c.says)).toEqual([
+      "a flow's `type_pin:` of 6 digits on a pad that never moves, its keys by id_pattern: the pad received the PIN",
+      "a flow's `type_pin:` of 6 digits on a pad whose digits are laid anew at once after each press, its keys by id_pattern: the pad received the PIN",
+      "a flow's `type_pin:` of 6 digits on a pad whose digits are laid anew 1.5 s after each press, its keys by id_pattern: the pad received the PIN",
+      "a flow's `type_pin:` of 6 digits on a pad that slides 600 ms to another offset after each press, its keys by id_pattern: the pad received the PIN",
+    ]);
+  });
+
+  it('keypadCases says what its specOf reads, not a table of its own', () => {
+    expect(keypadCases(() => ({ motion: 'shuffle', afterMs: 250 }))[0].says).toContain('laid anew 0.25 s after each press');
+  });
+
+  it('motionSaid: each motion, at once or late', () => {
+    expect(motionSaid({ motion: 'none' })).toBe('a pad that never moves');
+    expect(motionSaid({ motion: 'shuffle', afterMs: 250 })).toBe('a pad whose digits are laid anew 0.25 s after each press');
+    expect(motionSaid({ motion: 'slide', afterMs: 2000, slideMs: 300 })).toBe('a pad that slides 300 ms to another offset 2 s after each press');
   });
 
   it('none on iOS: the keypad cells are built by the Android app alone', async () => {
@@ -82,6 +106,13 @@ describe('judgeKeypad: the digits the app received against the PIN, the flow\'s 
   it('the flow failed and the PIN not received: LOUD — loud-untouched with nothing received, loud-changed with some digits', () => {
     expect(judge(state(''), [FAILED], 'uiautomator', state(''))).toMatchObject({ outcome: 'LOUD', cls: 'loud-untouched' });
     expect(judge(state('48'), [FAILED], 'uiautomator', state(''))).toMatchObject({ outcome: 'LOUD', cls: 'loud-changed' });
+  });
+
+  it('a reply that is no error but never says the flow done claims nothing: the PIN received is MISMATCH failed-holds, other digits LOUD', () => {
+    const cut = 'flow pin_it: start\ntype_pin: 6 digits';
+    expect(judge(state(KEYPAD_PIN), [cut], 'uiautomator', state(''))).toMatchObject({ outcome: 'MISMATCH', cls: 'failed-holds', why: expect.stringContaining('averi did not say the flow done') });
+    expect(judge(state('48'), [cut], 'uiautomator', state(''))).toMatchObject({ outcome: 'LOUD', cls: 'loud-changed' });
+    expect(judge(state(KEYPAD_PIN), ['flow other: done'], 'uiautomator', state('')).outcome).not.toBe('ok');
   });
 
   it('a state with no keypad model (an old build, a stale catalog): never ok', () => {

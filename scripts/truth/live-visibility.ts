@@ -62,8 +62,9 @@ export type Outcome = 'ok' | 'LOUD' | 'MISMATCH' | 'SKIP';
  * held and the field as the launch left it; `loud-changed` (LOUD) not held and the field changed — a part typed, or
  * cleared; `fill-claim` a fill that claims done while the app holds another value (`fill-claim-unfocused` where its tap
  * never focused the field, live-forms.ts#refusedOnFocus); `failed-holds`, the same rule as the visibility group's,
- * where the app holds the value but averi failed. The ensure group's (live-ensure.ts): `ensure-claim` ensure_state did
- * not fail while the app never reached the state; `held-early` Continue tapped sooner after Welcome than the held
+ * where the app holds the value but averi failed (the keypad's also: its flow never said done,
+ * live-keypad.ts#judgeKeypad). The ensure group's (live-ensure.ts): `ensure-claim` ensure_state did not fail while the
+ * app never reached the state; `held-early` Continue tapped sooner after Welcome than the held
  * line's heldS − EPS_S (the hold began before Welcome — on the spinner); `held-late` no wipe ahead and the tap later
  * than the hold allows (the look ran on); `held-unsaid` in time, the held line missing; `held-said` a held line where a
  * wipe lies ahead; `window-cut` a wipe ahead and the look ended before its window's end; `entry-not-bare` the reply
@@ -112,8 +113,8 @@ export type VerdictClass =
   | 'off-band'
   | 'unsettled-read'
   | 'no-retry'
-  // The keypad cases (live-keypad.ts#judgeKeypad, A105a): a `type_pin:` flow that did not fail while the pad received
-  // other digits than its PIN.
+  // The keypad cases (live-keypad.ts#judgeKeypad, A105a): a `type_pin:` flow whose reply said it done
+  // (replies.ts#flowDone) while the pad received other digits than its PIN.
   | 'keypad-claim'
   // run-case.ts (T10): no first state to judge, the app wrote none after the calls (live-cases.ts#noFirstState) —
   // a broken lab app, not averi's; it fails the run (summarize).
