@@ -1402,10 +1402,9 @@ export class FlowEngine {
     );
     // The words and their layout are interact/fill-text.ts's, the MCP
     // reply's beside it: what was DONE, never what was asked —
-    // `(cleared N characters first)` only when a delete was sent and a read
-    // saw the field end empty; `(N deletes sent)` on an unverified fill whose
-    // clear no read saw end empty, nothing on a verified one; and a
-    // read-back with nothing to compare makes the line itself `⚠ fill … —
+    // `(cleared N characters first)` or `(N deletes sent)` only as
+    // interact/fill-verdict.ts#judgeFill's `sent` says; and a read-back
+    // with nothing to compare makes the line itself `⚠ fill … —
     // NOT verified: …` (docs/bugs/2026-10-08-ios-fill-unverified-reports-
     // filled-and-cleared.md: an idb label node printed `(cleared)` on a
     // field nothing reached). Masking the value is this engine's call.

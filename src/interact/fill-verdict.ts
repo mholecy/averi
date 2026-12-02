@@ -29,18 +29,8 @@
  *   verified head, and an unverified fill always says why.
  * - Unverified: `did` is `'typed'` ⇔ `typed > 0`; with `typed === 0` it is
  *   `'cleared'` ⇔ a delete went out (`sent` present), else `'focused'`.
- * - `sent` is present ⇔ there is something true to say: characters the
- *   clear was seen to delete (`cleared` > 0, only of a clear a read saw end
- *   empty), or deletes that went out (`clearDeletes`, all rounds, else
- *   `cleared`) of a fill that is NOT verified. It counts `characters` ⇔
- *   there are some and the fill typed or was verified; `deletes` otherwise
- *   — always when `did === 'cleared'` (nothing typed after it and nothing
- *   seen empty, so "cleared … first" would claim both a result and a sequel
- *   that never came), and of an unverified fill whose clear nobody saw end
- *   empty (lost, unchanged, deleted into a placeholder it started with:
- *   "cleared 7 characters first" was said when 5 deletes landed). A
- *   verified fill whose clear nobody saw end empty has no `sent`: the
- *   read-back proved the field, and the success line stays quiet.
+ * - `sent` is present ⇔ there is something true to say, in characters or
+ *   in deletes: `judgeFill`'s rule, stated there.
  * - `reasons` order is render order: the read-back's reason (`no-value`,
  *   `not-taken`, `lost`, `placeholder`) first, then the clear's
  *   (`clear-unmeasured`, `clear-unchanged`, `clear-no-length` — at most
@@ -146,10 +136,7 @@ export interface FillVerdict {
   did: 'filled' | 'typed' | 'cleared' | 'focused';
   /** The length of the text typed — a length, never content. */
   typed: number;
-  /**
-   * Absent when no delete went out (`cleared` undefined, 0 or `'unmeasured'`, and no `clearDeletes`), or when the fill
-   * is verified and its clear was not seen to end empty (the success line stays quiet).
-   */
+  /** What the clear sent, in characters or deletes, or absent: `judgeFill`'s rule. */
   sent?: Sent;
   /** `[]` ⇔ `did === 'filled'` — the only way to say "verified". */
   reasons: Reason[];
@@ -170,14 +157,29 @@ export interface FillVerdict {
  * after every device read is done. The one place that decides "verified",
  * the head verb and the deletes-vs-characters unit — renderers read the
  * result and decide none of it.
+ *
+ * What the clear SENT (`sent`), and in which unit — the one statement of
+ * the rule; the clear's facts, the words and the flow point here:
+ * - characters only when a read saw the clear end empty: `cleared`, what
+ *   the field held when the clear began, is 0 otherwise
+ *   (fill-clear.ts#clearStep) — a lost field, deletes that stopped changing
+ *   it, deletes into a placeholder the reading started with. Said of a fill
+ *   that typed or was verified.
+ * - deletes only on an unverified fill: every delete that went out, all
+ *   rounds (`clearDeletes`, else `cleared`), when there are no characters
+ *   or nothing was typed — always for a clear alone (`did ===
+ *   'cleared'`: nothing typed after it and nothing seen empty, so "cleared
+ *   … first" would claim both a result and a sequel that never came).
+ * - nothing otherwise: no delete went out, or the fill is verified and its
+ *   clear was not seen to end empty — the read-back proved the field, and
+ *   the success line stays quiet.
+ * Before A104 (2026-12-02) a lost clear, or one unchanged after its first
+ * round, still counted what the field held: "cleared 7 characters first"
+ * was said of a field lost after 5 of its 7 deletes had landed, `XX` still
+ * in it (found by the 2026-12-01 audit).
  */
 export function judgeFill(r: FillResult): FillVerdict {
   const { readBack, role, cleared, typed } = r;
-  // Characters: what the clear was SEEN to delete (`cleared`, only of a clear
-  // a read saw end empty), said of a fill that typed or was verified.
-  // Deletes: what went out, all rounds — said only of an unverified fill
-  // whose characters are not (a clear nobody saw end empty), where they help
-  // tell what happened; a verified fill says nothing of such a clear.
   const characters = typeof cleared === 'number' ? cleared : 0;
   const deletes = r.clearDeletes ?? characters;
   const reasons: Reason[] = [];

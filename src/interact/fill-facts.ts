@@ -77,12 +77,9 @@ export interface FillResult {
    * to delete — how many the input held when the clear began, when a read
    * after the deletes saw the field end empty; 0 when it held none (an
    * input's null value is an empty one: the adapters turn "" into null), or
-   * when nothing saw it end empty (fill-clear.ts#ClearFacts): the field was
-   * lost (5 of 7 deletes landed, the keyboard moved the field, and it still
-   * held `XX` behind "cleared 7 characters first"), the deletes stopped
-   * changing it (`clearUnchanged`), or they went into its named placeholder
-   * from a reading that started with it (`clearPlaceholder` `prefix`) —
-   * what such a clear did is `clearDeletes`. `unmeasured` when the
+   * when nothing saw it end empty (fill-clear.ts#ClearFacts). When a reply
+   * says these and when `clearDeletes`: fill-verdict.ts#judgeFill, and the
+   * case said wrong before A104 (2026-12-02). `unmeasured` when the
    * matched node is not an input: its length is not the field's — a label's
    * text, or no value at all — so no delete was sent (deletes counted off a
    * WDA label's text went into whatever had focus, and a label with no value
@@ -101,19 +98,16 @@ export interface FillResult {
    * field reporting a placeholder, after the field had in fact emptied. With
    * a value typed after it, the exact read-back decides (a field that ignores
    * deletes fails there); judgeFill makes it a reason only when the read-back
-   * did not land. Nothing saw the field empty, so `cleared` is 0 — else
-   * "cleared 9 characters first" would be said of an empty hinted field —
-   * and the deletes are `clearDeletes`. Never set on a MASKED reading:
-   * bullets are no hint, and an unchanged masked field fails as clear-twice
-   * (fill-clear.ts, `deletesChangedNothing`).
+   * did not land. Nothing saw the field empty, so `cleared` is 0 and the
+   * deletes are `clearDeletes` (fill-verdict.ts#judgeFill). Never set on a
+   * MASKED reading: bullets are no hint, and an unchanged masked field fails
+   * as clear-twice (fill-clear.ts, `deletesChangedNothing`).
    */
   clearUnchanged?: { shows: number };
   /**
-   * With `clear` on an input only: every delete the clear sent, all rounds
-   * (0 when none) — what a clear that nothing saw end empty is said in when
-   * the fill is not verified (fill-verdict.ts#judgeFill), the unchanged
-   * round included, which deleted nothing anyone saw
-   * (fill-clear.ts#ClearFacts `deletes`).
+   * With `clear` on an input only: every delete the clear sent, all rounds,
+   * the unchanged one included (0 when none; fill-clear.ts#ClearFacts
+   * `deletes`). When a reply says them: fill-verdict.ts#judgeFill.
    */
   clearDeletes?: number;
   /**
