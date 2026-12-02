@@ -9,9 +9,9 @@ import { heldText, type ClearPlaceholder, type FillFailure, type LostWhy } from 
  * and nowhere else: what the field HOLDS (`heldText`: a named placeholder is
  * no content), the unchanged-reading stop and its masked guard
  * (`deletesChangedNothing`), the late re-read, the clear-twice failure and
- * its non-prefix extra round, the placeholder a clear ends on, `cleared` (0
- * when the FIRST round changed nothing) and the deletes summed over every
- * round.
+ * its non-prefix extra round, the placeholder a clear ends on, `cleared`
+ * (what the field held, only when a reading saw the clear end empty) and the
+ * deletes summed over every round.
  *
  * Pure: no adapter, no clock, no I/O, no exceptions but the protocol's own
  * (below). The same shape as scroll_until's round (interact/scroll-rounds.ts)
@@ -53,10 +53,16 @@ export type ClearStep =
 
 /**
  * What the clear MEASURED, for FillResult — facts, never a verdict:
- * - `cleared`: what the first round was SEEN to delete — what the field
- *   held when the clear began, or 0 when it held nothing or that round
- *   changed nothing (else "cleared 9 characters first" would be said of an
- *   empty hinted field). FillResult.cleared.
+ * - `cleared`: the characters the clear was SEEN to delete — what the field
+ *   held when the clear began, when a reading after the deletes saw it end
+ *   empty (`end` `empty`, but not `prefix`); 0 when it held nothing or
+ *   nothing saw it end empty: a `lost` end (5 of 7 deletes landed and the
+ *   field was lost — "cleared 7 characters first" was said over the `XX`
+ *   still in it), an `unchanged` one (an empty hinted field, or one that
+ *   ignores deletes: what is left is unknown), or deleted into the
+ *   placeholder from a reading that started with it. FillResult.cleared.
+ * - `deletes`: every delete sent, all rounds — what a clear nothing saw end
+ *   empty is said in when the fill is not verified. FillResult.clearDeletes.
  * - `end`, how it stopped:
  *   - `empty`: the last reading holds nothing. `placeholder` is set when
  *     that reading was EXACTLY the named placeholder — `shown`: before any
@@ -67,16 +73,17 @@ export type ClearStep =
  *     so it can only be the field showing empty.
  *   - `unchanged`: a round's deletes left the reading exactly as it was,
  *     read twice a poll cadence apart — an empty field showing its hint, or
- *     one that ignores deletes. `shows` its held length, `deletes` every
- *     delete sent, all rounds. FillResult.clearUnchanged.
+ *     one that ignores deletes. `shows` its held length.
+ *     FillResult.clearUnchanged.
  *   - `lost`: a read after deletes did not find the field: nothing saw it
  *     empty.
  */
 export interface ClearFacts {
   cleared: number;
+  deletes: number;
   end:
     | { kind: 'empty'; placeholder?: ClearPlaceholder }
-    | { kind: 'unchanged'; shows: number; deletes: number }
+    | { kind: 'unchanged'; shows: number }
     | { kind: 'lost'; why: LostWhy };
 }
 
@@ -87,7 +94,7 @@ export interface ClearState {
   readonly rounds: number;
   /** Every delete sent, all rounds. */
   readonly deletes: number;
-  /** What the field held when the clear began — `cleared` unless the first round changed nothing. */
+  /** What the field held when the clear began — `cleared` when a reading sees the clear end empty. */
   readonly held: number;
   /** The reading the last round's deletes went into. */
   readonly before: string | null;
@@ -122,7 +129,8 @@ export function startClear(placeholder: string | undefined): ClearState {
  * 4. A reading that holds nothing ends the clear `empty`. Deleted INTO the
  *    named placeholder, it is proof of an empty field only when the reading
  *    before the deletes did not START with the placeholder's text — the
- *    `placeholder` fact says which (ClearFacts); the verdict is judgeFill's.
+ *    `placeholder` fact says which (ClearFacts), and only a proof counts
+ *    the characters `cleared`; the verdict is judgeFill's.
  * 5. Unchanged (still, after the re-read): stop, `unchanged`. An empty
  *    field showing its hint or placeholder reads exactly so — the stock
  *    Android EditText (API 33 dumps the hint as `text`) and iOS fields
@@ -164,12 +172,14 @@ export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearSta
     if ('lost' in seen) throw new Error('clearStep: the clear starts from a reading of the field');
     const existing = heldText(seen.value, placeholder).length;
     if (existing === 0) {
-      return end({ do: 'done', facts: { cleared: 0, end: { kind: 'empty', ...(placeholder !== undefined && seen.value === placeholder && { placeholder: 'shown' as const }) } } });
+      return end({ do: 'done', facts: { cleared: 0, deletes: 0, end: { kind: 'empty', ...(placeholder !== undefined && seen.value === placeholder && { placeholder: 'shown' as const }) } } });
     }
     return deleteRound(seen.value, existing, existing);
   }
 
-  if ('lost' in seen) return end({ do: 'done', facts: { cleared: state.held, end: { kind: 'lost', why: seen.lost } } });
+  // Nothing saw the field end empty (`lost`, `unchanged`, a `prefix` placeholder): no characters claimed, the deletes counted.
+  const unseen = (endOf: ClearFacts['end']) => end({ do: 'done', facts: { cleared: 0, deletes: state.deletes, end: endOf } });
+  if ('lost' in seen) return unseen({ kind: 'lost', why: seen.lost });
   const { before } = state;
   const now = seen.value;
   const unchanged = deletesChangedNothing(before, now, placeholder);
@@ -178,12 +188,10 @@ export function clearStep(state: ClearState, seen: ClearSeen): { state: ClearSta
   const left = heldText(now, placeholder).length;
   if (left === 0) {
     const onPlaceholder = placeholder !== undefined && now === placeholder;
-    const placeholderEnd = onPlaceholder ? { placeholder: (before ?? '').startsWith(placeholder) ? ('prefix' as const) : ('other' as const) } : {};
-    return end({ do: 'done', facts: { cleared: state.held, end: { kind: 'empty', ...placeholderEnd } } });
+    if (onPlaceholder && (before ?? '').startsWith(placeholder)) return unseen({ kind: 'empty', placeholder: 'prefix' });
+    return end({ do: 'done', facts: { cleared: state.held, deletes: state.deletes, end: { kind: 'empty', ...(onPlaceholder && { placeholder: 'other' as const }) } } });
   }
-  if (unchanged) {
-    return end({ do: 'done', facts: { cleared: state.rounds === 1 ? 0 : state.held, end: { kind: 'unchanged', shows: left, deletes: state.deletes } } });
-  }
+  if (unchanged) return unseen({ kind: 'unchanged', shows: left });
   const shortened = (before ?? '').startsWith(now ?? '');
   const attempt = state.rounds - 1;
   if (attempt >= 2 || (attempt >= 1 && shortened)) {

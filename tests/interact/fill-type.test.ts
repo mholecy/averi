@@ -4,7 +4,13 @@ import type { FieldRead } from '../../src/interact/fill-facts.js';
 import { MAX_TAIL_RETYPES, retypesTail, typeAndConfirm, type FieldIo, type TypingIntent } from '../../src/interact/fill-type.js';
 import { node } from '../helpers/fake.js';
 
-vi.mock('../../src/util/sleep.js', () => ({ sleep: async () => undefined }));
+/** Every pause the poll asked for, in order (util/sleep.ts is the one sleep owner) — recorded, never waited on. */
+const { sleeps } = vi.hoisted(() => ({ sleeps: [] as number[] }));
+vi.mock('../../src/util/sleep.js', () => ({
+  sleep: async (ms: number) => {
+    sleeps.push(ms);
+  },
+}));
 
 /**
  * The typing, its poll and what it sends again, through `typeAndConfirm`'s own interface with a scripted field;
@@ -529,10 +535,29 @@ describe('typeAndConfirm — a reading unchanged since typing began is no landin
 
   it('keys that never arrive: the whole poll, then missed as unchanged — nothing wiped or sent again', async () => {
     const lost = arriving('Hello world', 'world', 'never');
-    expect(await typeAndConfirm(lost.io, lost.intent)).toEqual({ kind: 'missed', observed: 'Hello world', again: [], differs: { kind: 'unchanged' } });
+    sleeps.length = 0;
+    expect(await typeAndConfirm(lost.io, { ...lost.intent, pollMs: 400 })).toEqual({ kind: 'missed', observed: 'Hello world', again: [], differs: { kind: 'unchanged' } });
     expect(lost.typed).toEqual(['world']);
     expect(lost.wipes).toEqual([]);
     expect(lost.reads()).toBe(5);
+    // A104: a pause between each two reads, none after the last — nothing reads after it.
+    expect(sleeps).toEqual([400, 400, 400, 400]);
+  });
+
+  it('a poll that lands pauses only between its reads: none after the landing read', async () => {
+    const late = arriving('Hello world', 'world', 3);
+    sleeps.length = 0;
+    expect(await typeAndConfirm(late.io, { ...late.intent, pollMs: 400 })).toMatchObject({ kind: 'landed' });
+    expect(late.reads()).toBe(3);
+    expect(sleeps).toEqual([400, 400]);
+  });
+
+  it('with clear, the whole retype polls again: four pauses for each poll\'s five reads, none after either last read', async () => {
+    const lost = arriving('Hello world', 'world', 'never');
+    sleeps.length = 0;
+    expect(await typeAndConfirm(lost.io, { ...lost.intent, clear: true, pollMs: 400 })).toMatchObject({ kind: 'missed', again: [{ kind: 'whole', wiped: true }] });
+    expect(lost.reads()).toBe(10);
+    expect(sleeps).toEqual([400, 400, 400, 400, 400, 400, 400, 400]);
   });
 
   it('keys that went into another input: missed as unchanged, and the other input is named', async () => {

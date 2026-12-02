@@ -72,11 +72,15 @@ export const elementSpecSchema: z.ZodType<ElementSpec> = elementSpecObject.refin
 /**
  * Render a spec the way a human reads it: `id:"login_button" role:"button"`.
  * User-facing vocabulary — it appears in flow traces AND in assert
- * descriptions, which must agree, so it has one owner.
+ * descriptions, which must agree, so it has one owner. The selector fields
+ * alone (`SELECTOR_FIELDS`), in the order the spec gives them: an extended
+ * payload handed over unstripped never puts its `value` — possibly a
+ * credential — or its `clear` / `timeout` on the line.
  */
 export function describeElementSpec(spec: ElementSpec): string {
+  const selector: readonly string[] = SELECTOR_FIELDS;
   return Object.entries(spec)
-    .filter(([, v]) => v !== undefined)
+    .filter(([k, v]) => selector.includes(k) && v !== undefined)
     .map(([k, v]) => `${k}:${JSON.stringify(v)}`)
     .join(' ');
 }

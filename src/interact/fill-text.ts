@@ -73,10 +73,12 @@ export interface FillStepText {
 
 /**
  * The MCP type_text reply for a fill of `selector`, one string:
- * - `filled`: `Filled <selector> (N characters[, cleared M characters first])`
- * - `typed`: `Typed N characters into <selector>[ (cleared M characters
- *   first)] — NOT verified: <reasons>` — a different verb, so "Filled"
- *   never stands for a fill nobody saw;
+ * - `filled`: `Filled <selector> (N characters[, <sent>])`
+ * - `typed`: `Typed N characters into <selector>[ (<sent>)] — NOT verified:
+ *   <reasons>` — a different verb, so "Filled" never stands for a fill
+ *   nobody saw; `<sent>` is `cleared M characters first`, or — on `typed`
+ *   only — `M deletes sent` of a clear nobody saw end empty (judgeFill's
+ *   `sent`);
  * - `cleared` (a clear alone, deletes sent, not seen to land):
  *   `Cleared <selector> (N deletes sent) — NOT verified: …`;
  * - `focused` (nothing typed, nothing deleted, not verified):
