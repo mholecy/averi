@@ -27,7 +27,9 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/fill-verdict.ts
 
-- 99.35 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 155 mutants, 154 killed, 1 survived — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays- 99.35 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts,src/interact/fill-reformat.ts,src/interact/fill-verdict.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, 167 s at load 57–67): 155 mutants, 1 survived; the floor stays
+- 99.38 % on 2026-12-02 (round w1c at close, A104: a clear nobody saw end empty said in deletes; `npm run mutate -- --group core --force`, cold, 354 s): 162 mutants, 161 killed, 1 survived. The floor stays
+- 99.35 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 155 mutants, 154 killed, 1 survived — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays
+- 99.35 % on 2026-11-11 (A28, unchanged; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts,src/interact/fill-reformat.ts,src/interact/fill-verdict.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, 167 s at load 57–67): 155 mutants, 1 survived; the floor stays
 - 99.35 % on 2026-11-06 (D64b-3, the focus-unread caveat; cold): 155 mutants, 1 survived
 - 99.33 % on 2026-11-01 (D36): 150 mutants, 1 survived
 

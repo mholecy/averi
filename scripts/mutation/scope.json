@@ -27,7 +27,7 @@
     "group": "core",
     "tests": ["tests/interact/fill-verdict.test.ts"],
     "floor": 97,
-    "baseline": "99.38 % on 2026-12-02 (round w1c at close, A104: a clear nobody saw end empty said in deletes; `npm run mutate -- --group core --force`, cold, 354 s): 162 mutants, 161 killed, 1 survived. The floor stays"
+    "baseline": "100 % on 2026-12-02 (round w2b at close, A117: the clear facts as one field, judgeFill derives the old four, one narrowing fill-facts.ts#measuredClear; `npm run mutate -- --group core --force --mutate src/interact/fill-landing.ts,src/interact/fill-verdict.ts,src/ui-tree/geometry.ts,src/ui-tree/verdict.ts`, cold, 80 s): 171 mutants, 171 killed. The floor stays"
   },
   "src/interact/fill-landing.ts": {
     "group": "core",
