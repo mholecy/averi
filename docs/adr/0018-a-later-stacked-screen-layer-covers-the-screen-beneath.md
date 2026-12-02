@@ -75,7 +75,7 @@ and their dump pairs (docs/truth/live-records/android-changed-a136-1…3.json) s
 to edge and in a centred dialog, and not under the ActionBar — and restated for any window whose reads list a decor
 id of its own (no behaviour changes). Amended again 2026-12-02 (backlog A136, its second slice): every `android:id/`
 id is left out of a read's own ids, so a screen replaced under the framework ActionBar, or in a window that lists its
-system-bar backgrounds, is told changed (see "Amendment: a framework id names no screen" below; residual 22
+system-bar backgrounds (read from dumps), is told changed (see "Amendment: a framework id names no screen" below; residual 22
 rewritten).
 
 ## Context
@@ -1525,9 +1525,9 @@ and in a window that is not edge to edge (bottom-sheet-dialog.xml), and `content
 dialog (dialog-views-fullscreen.xml, 88.5%).
 
 **Decision.** Every id in the platform's `android:id/` namespace is left out of a read's own ids — the namespace, not
-a list of names: the platform's views are no screen of the app, and a list would miss the next one. The dialect marks
-the node (adapters/android-tree-dialect.ts#normalizeNode, `UiNode.frameworkId`; `identifier` stays the short name a
-selector asks for) and `screenIdentity` leaves a marked node's id out of `ownIds`, as it leaves a screen frame's
+a list of names: the platform's id names no screen of the app by itself, and a list would miss the next one. The
+dialect marks the node (adapters/android-tree-dialect.ts#normalizeNode, `UiNode.frameworkId`; `identifier` stays the
+short name a selector asks for) and `screenIdentity` leaves a marked node's id out of `ownIds`, as it leaves a screen frame's
 (ui-tree/read-tree.ts#screenIdentity). Nothing else reads the mark: `ids`, `identifiers`, `sameScreen`,
 `isScreenFrame` and `touchedPersists` are as they were, and iOS has no such namespace. `ui_snapshot` does not print it
 (mcp/tools.ts#snapshotJson). No fallback keeps framework ids where a read lists no app id: such a read says nothing,
@@ -1540,10 +1540,14 @@ dialog is still another screen than the form by its own ids (tests/ui-tree/read-
 
 **The cost, stated.** A read whose every id is the platform's — the system's app chooser
 (tests/fixtures/uiautomator-lab-resolver*.xml), a platform AlertDialog — has no id of its own now, so a stroke that
-replaces it, or that leaves the app for it, is not told changed: the "says nothing" of residual 22, pinned. And the
-namespace is the platform's only: AppCompat's chrome carries the app's package (its `action_bar`, and
-`action_bar_root` where it falls short of a frame), and ids an app keeps across its own screens (a toolbar, a bottom navigation, a fragment container) are
-the app's — two screens sharing one are still one screen (residual 22).
+replaces it, or that leaves the app for it, is not told changed: the "says nothing" of residual 22, pinned. So does
+an app's own screen built from platform layouts whose only ids are theirs — `simple_list_item` rows (`text1`,
+`text2`), a ListActivity's or ListFragment's `list` and `empty`, androidx.preference rows (`title`, `summary`,
+`icon`), an AlertDialog's `button1`–`button3` and `message` (AppCompat's too), a TabHost's `tabs` and `tabcontent`:
+it now says nothing either way, failing toward silence (no lab dump shows one). And the namespace is the platform's
+only: AppCompat's chrome carries the app's package (its `action_bar`, and `action_bar_root` where it falls short of a
+frame), and ids an app keeps across its own screens (a toolbar, a bottom navigation, a fragment container) are the
+app's — two screens sharing one are still one screen (residual 22).
 
 ## Residuals accepted
 

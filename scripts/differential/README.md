@@ -469,7 +469,11 @@ the manifest names none — and a tree's id in a report is `<run>/<file>`:
 
 - `source`: `wda` | `idb` (iOS), `uiautomator` (Android). `form`: `raw` — the payload the source read off the device
   (WDA's `/source?format=json` body, idb's `ui describe-all --json` array, the `uiautomator dump` XML) — or
-  `normalized` — a UiNode tree as `ui_snapshot` printed it, replayed without the parser.
+  `normalized` — a UiNode tree as `ui_snapshot` printed it, replayed without the parser. `ui_snapshot` prints no
+  `"secure": false` and no `frameworkId` (src/mcp/tools.ts#snapshotJson), so a normalized Android tree carries
+  neither: on replay its `android:id/` ids count as the screen's own (src/ui-tree/read-tree.ts#screenIdentity), where
+  the parser's tree leaves them out. The normalized Android trees in the corpus are Compose, whose decor `content` is
+  a screen frame and left out as such, so no row reads otherwise.
 - `screen` (in the tree's units: points on iOS, pixels on Android) is what the fake device answers for the screen; a
   capture's own `screen` and `app` override the run's.
 

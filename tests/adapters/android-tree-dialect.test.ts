@@ -1002,8 +1002,8 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
 });
 
 // A136 (ADR 0018, the amendment "a framework id names no screen"): the platform's own views — the decor, the framework
-// ActionBar, the system-bar backgrounds, the system's dialogs — carry `android:id/` ids, and no screen of the app is
-// named by one. The dialect flags them; the identifier stays the short name a selector asks for.
+// ActionBar, the system-bar backgrounds, the system's dialogs — carry `android:id/` ids, which name no screen of the
+// app by themselves. The dialect flags them; the identifier stays the short name a selector asks for.
 describe('parseUiautomatorXml — an android:id/ resource-id is a framework id', () => {
   const tree = parseDump(`<hierarchy rotation="0">
 <node class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,0][1080,2220]">

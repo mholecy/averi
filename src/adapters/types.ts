@@ -340,9 +340,11 @@ export interface UiNode {
    * Set where the identifier is the PLATFORM's, not the app's: Android only, on a node uiautomator dumps with a
    * resource-id in the `android:id/` namespace (adapters/android-tree-dialect.ts#normalizeNode) — the decor's `content`,
    * the framework ActionBar's `action_bar` and `action_bar_container`, the system-bar backgrounds, a system dialog's
-   * every view. `identifier` keeps the short name a selector asks for (`id:content`). What it is for: no screen of the
-   * app is named by such an id, so screen identity leaves it out of the ids a screen owns
-   * (ui-tree/read-tree.ts#screenIdentity; ADR 0018, the amendment "a framework id names no screen"). Not printed by
+   * every view, and the platform layouts an app builds screens from (a simple_list_item row's `text1`, a preference row's
+   * `title`, an AlertDialog's button1). `identifier` keeps the short name a selector asks for (`id:content`). What it
+   * is for: the platform's id names no screen of the app by itself, so screen identity leaves it out of the ids a
+   * screen owns — a screen whose only ids are such then says nothing either way (ui-tree/read-tree.ts#screenIdentity;
+   * ADR 0018, the amendment "a framework id names no screen", its cost). Not printed by
    * `ui_snapshot` (mcp/tools.ts#snapshotJson): the agent selects by the identifier, and the mark would add a line to
    * every Android read. Absent on iOS, and on an app's own ids (its package's, a Compose test tag).
    */

@@ -818,7 +818,9 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
 
 // ANOTHER SCREEN ON ANDROID (ui-tree/read-tree.ts#anotherScreen): every uiautomator read lists the decor's
 // android:id/content, stripped to `container:content`, on a frame the size of the screen — the lab's two forms as the
-// API 33 emulator dumped them share that id and no other.
+// API 33 emulator dumped them share that id and no other. That id is the platform's too, left out as such
+// (UiNode.frameworkId), so form-keyboard → form-errors passes on that rule alone; the frame rule stays guarded by the
+// synthetic "an id on a small node …" test below and the iOS sheet-medium pins.
 describe('anotherScreen on uiautomator reads — the screen frame\'s id is every screen\'s, so it is left out', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const read = (dump: string): IdentifiedRead => {

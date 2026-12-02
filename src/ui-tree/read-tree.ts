@@ -603,8 +603,8 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
 /**
  * THE SCREEN CHANGED UNDER THE STROKE (iOS point 4 of docs/truth/live-ios-2026-10-18-visibility.md; ADR 0018's
  * amendment "idb's presented layer", residual 6): the first read that reads after the strokes since the last one is
- * ANOTHER SCREEN than that read — by identity, none of its own ids is listed any more, a screen frame's aside
- * (`anotherScreen`) — and no stroke among them touched down on a node of that read that the read after STILL LISTS
+ * ANOTHER SCREEN than that read — by identity, none of its own ids is listed any more, a screen frame's or the
+ * platform's aside (`anotherScreen`) — and no stroke among them touched down on a node of that read that the read after STILL LISTS
  * (`touchedPersists`: a labelled node by role and label, a scroll view by its rect; the root and a screen frame
  * aside). Then what the strokes moved was not content but the screen itself: a sheet or a modal they touched down on
  * dismissed, the app gone elsewhere — and a target found now is found on that other screen, not brought into view.
@@ -686,9 +686,10 @@ export function screenChangedUnder(before: IdentifiedRead, after: IdentifiedRead
  * - for a node with a label and no identifier, a node of the same role and label, unidentified too;
  * - for a node that SCROLLS (scroll-containers.ts#scrolls), a scroll view of the very same rect
  *   (scroll-containers.ts#isScrollViewOf) — a list keeps its frame through a fling that recycles every row.
- * Not by its identifier: this is asked only of two reads that share no id but a screen frame's (`anotherScreen`), and a
- * frame is never the node, so an identified node never persists. A sheet's own row, its list, its labelled surface are
- * gone once the stroke dismissed the sheet: no excuse.
+ * Not by its identifier: this is asked only of two reads that share no id of their own (`anotherScreen`: a screen
+ * frame's and the platform's aside), and a frame is never the node, so an identified node never persists; a shared
+ * framework node — `content` below an ActionBar — is identified and does not scroll, so it is not excused. A sheet's
+ * own row, its list, its labelled surface are gone once the stroke dismissed the sheet: no excuse.
  */
 function touchedPersists(tree: UiNode, after: IdentifiedRead, point: Point): boolean {
   const screenArea = rectArea(screenOf(tree));
