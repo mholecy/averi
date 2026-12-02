@@ -6,8 +6,9 @@
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
-    "declaration": true,
-    "sourceMap": true,
+    "noUnusedLocals": true,
+    "declaration": false,
+    "sourceMap": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true

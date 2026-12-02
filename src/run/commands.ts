@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import type { DeviceAdapter, Platform } from '../adapters/types.js';
+import type { DeviceAdapter } from '../adapters/types.js';
 import type { AveriConfig } from '../flow/config.js';
 import { configDir, projectConfigPath, type ProjectConfig } from '../flow/load.js';
 import { preflight } from './preflight.js';

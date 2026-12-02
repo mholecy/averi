@@ -32,7 +32,6 @@ import {
   formatTextParity,
   textMeasurement,
   validateTextContract,
-  type TextCapture,
 } from '../verify/text-parity.js';
 import type { Contribution } from '../verify/contribution.js';
 import { countOf } from '../util/count.js';

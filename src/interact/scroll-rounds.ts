@@ -6,7 +6,7 @@ import type { MarkedLayer } from '../ui-tree/presentation.js';
 import { screenChangedUnder, screenIdentity, type IdentifiedRead, type ScreenChange, type SheetDetent } from '../ui-tree/read-tree.js';
 import { drawOrderFound, type Cover } from '../ui-tree/cover.js';
 import { askedOf, eyesQuestion, pairQuestion, reachesPoint, sameQuestion, type EyesAnswer, type EyesAsked, type EyesFinding, type EyesQuestion, type PairQuestion } from '../ui-tree/eyes.js';
-import { seenOrderOf, type OrderSeen, type PairSeen } from '../ui-tree/seen-order.js';
+import { seenOrderOf, type OrderSeen } from '../ui-tree/seen-order.js';
 import { hasArea, tapPoint } from '../ui-tree/selectors.js';
 import { dialectOf, type TopLayerOnlySource } from '../ui-tree/dialect.js';
 import { missOf, saysTopLayerOnly, type Miss } from '../ui-tree/miss.js';

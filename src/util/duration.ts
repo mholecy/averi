@@ -9,16 +9,24 @@ import { z } from 'zod';
 
 const DURATION = /^(\d+(?:\.\d+)?)(ms|s|m)$/;
 
+/** The longest duration a timer holds, 2³¹−1 ms (about 24.8 days): Node runs a longer setTimeout after 1 ms. */
+export const MAX_DURATION_MS = 2 ** 31 - 1;
+
 /**
  * A duration read: its ms, or why it is no duration — one reading, so parseDuration throws and durationSchema
- * refuses in the same words. A number is ms as it is; a negative or non-finite one is no duration.
+ * refuses in the same words. A number is ms as it is; a negative or non-finite one is no duration. Past
+ * MAX_DURATION_MS is none either, a string of digits too long for a double (Infinity) among them: a timer would end
+ * such a budget at once.
  */
 function readDuration(value: string | number): { ms: number } | { issue: string } {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) && value >= 0 ? { ms: value } : { issue: `Invalid duration ${value} — use e.g. 500ms, 15s, 2m` };
-  }
-  const m = DURATION.exec(value);
-  return m ? { ms: Number(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60_000) } : { issue: `Invalid duration "${value}" — use e.g. 500ms, 15s, 2m` };
+  const shown = typeof value === 'number' ? `${value}` : `"${value}"`;
+  const m = typeof value === 'number' ? undefined : DURATION.exec(value);
+  const ms =
+    typeof value === 'number' ? (Number.isFinite(value) && value >= 0 ? value : undefined)
+    : m ? Number(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60_000)
+    : undefined;
+  if (ms === undefined) return { issue: `Invalid duration ${shown} — use e.g. 500ms, 15s, 2m` };
+  return ms <= MAX_DURATION_MS ? { ms } : { issue: `Invalid duration ${shown} — at most ${MAX_DURATION_MS} ms` };
 }
 
 /**

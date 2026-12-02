@@ -19,6 +19,8 @@ const ALWAYS = ['README.md', 'LICENSE', 'package.json'] as const;
 const FORBIDDEN_TREES = ['tests', 'fixtures', 'docs', 'reports', 'src', 'scripts', 'node_modules'] as const;
 /** A compiled test (a `*.test.*` or `*.spec.*` anywhere): never shipped. */
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
+/** A declaration file or a source map (`*.d.ts`, `*.d.mts`, `*.map`): of use only beside src, which is not shipped. */
+const BUILD_AID = /\.(?:d\.[cm]?ts|map)$/;
 
 const strip = (path: string) => (path.startsWith('./') ? path.slice(2) : path);
 const under = (path: string, tree: string) => path.startsWith(`${tree}/`);
@@ -34,7 +36,7 @@ export function packFileProblems(packed: readonly string[], pkg: PackageShape): 
     if ((ALWAYS as readonly string[]).includes(entry) || files.has(entry)) continue;
     if (![...files].some((f) => under(f, entry))) problems.push(`missing: anything under ${entry} (package.json files)`);
   }
-  for (const f of packed.map(strip)) if (FORBIDDEN_TREES.some((t) => under(f, t)) || TEST_FILE.test(f)) problems.push(`not for the package: ${f}`);
+  for (const f of packed.map(strip)) if (FORBIDDEN_TREES.some((t) => under(f, t)) || TEST_FILE.test(f) || BUILD_AID.test(f)) problems.push(`not for the package: ${f}`);
   return problems;
 }
 

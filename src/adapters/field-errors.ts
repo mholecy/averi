@@ -1,4 +1,4 @@
-import { everyNode, type UiNode } from './types.js';
+import type { UiNode } from './types.js';
 
 /**
  * Pair validation messages with their inputs. Two conventions are measured,

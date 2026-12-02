@@ -4,7 +4,7 @@ import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCen
 import { emptyFrame, FRAME_EXCUSES, fillsScreen, framesOnly, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
-import { clips, isScrollViewOf, scrolls } from './scroll-containers.js';
+import { isScrollViewOf, scrolls } from './scroll-containers.js';
 import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';

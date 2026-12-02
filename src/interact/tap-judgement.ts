@@ -1,4 +1,4 @@
-import type { DeviceAdapter, Point, Rect, UiNode } from '../adapters/types.js';
+import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
 import { coverText, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
