@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   androidUnusable,
   defaultDiscoveryDeps,
@@ -54,6 +54,42 @@ emulator-5556          offline transport_id:2
     expect(await listAndroidDevices(fn)).toEqual([
       { id: 'R58M123', platform: 'android', name: 'R58M123', osVersion: 'unknown', state: 'booted' },
     ]);
+  });
+
+  // A100 (2026-12-01 audit, B-19): the getprops ran one after another, uncaught — one device whose transport failed
+  // rejected the whole listing (the registry then caught it as no Android device at all), and a stuck transport held
+  // every device behind it for exec's 30 s.
+  it('one device whose getprop REJECTS is listed with version `unknown`, beside the other, not lost with it', async () => {
+    const fn: ExecFn = async (cmd, args) => {
+      const full = [cmd, ...args].join(' ');
+      if (full === 'adb devices -l') {
+        return { stdout: Buffer.from('List of devices attached\nemulator-5554 device model:a\nemulator-5556 device model:b\n'), stderr: '' };
+      }
+      if (full.startsWith('adb -s emulator-5554 ')) throw new Error("error: device 'emulator-5554' not found");
+      return { stdout: Buffer.from('14\n'), stderr: '' };
+    };
+    expect(await listAndroidDevices(fn)).toEqual([
+      { id: 'emulator-5554', platform: 'android', name: 'a', osVersion: 'unknown', state: 'booted' },
+      { id: 'emulator-5556', platform: 'android', name: 'b', osVersion: '14', state: 'booted' },
+    ]);
+  });
+
+  it('asks every device for its version at once: the second getprop starts while the first is still unanswered', async () => {
+    const asked: string[] = [];
+    const answers: ((out: string) => void)[] = [];
+    const fn: ExecFn = async (cmd, args) => {
+      const full = [cmd, ...args].join(' ');
+      if (full === 'adb devices -l') {
+        return { stdout: Buffer.from('List of devices attached\nemulator-5554 device model:a\nemulator-5556 device model:b\n'), stderr: '' };
+      }
+      asked.push(full);
+      return { stdout: Buffer.from(await new Promise<string>((r) => answers.push(r))), stderr: '' };
+    };
+    const listing = listAndroidDevices(fn);
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    answers[1]('14\n');
+    answers[0]('13\n');
+    expect((await listing).map((d) => [d.id, d.osVersion])).toEqual([['emulator-5554', '13'], ['emulator-5556', '14']]);
   });
 
   // D13 (2026-10-31): the registry's per-call probe (mcp/registry.ts#get)
