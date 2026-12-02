@@ -16,7 +16,7 @@ import type { TapOptions } from './tap.js';
 import { describeTarget, type Target } from './resolve.js';
 import { assertTypeable } from './type-text.js';
 import { fillFailureText, focusTapNote } from './fill-text.js';
-import { heldText, shownText, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
+import { heldText, measuredClear, shownText, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
 import { fieldRefetch } from './fill-refetch.js';
 import { clearStep, startClear } from './fill-clear.js';
 import { heldCountOf, postFocusReadOf } from './fill-landing.js';
@@ -224,8 +224,8 @@ export async function fillField(
   // empty) — what the masked count is taken of (fill-landing.ts#heldCountOf), before any clear.
   const heldAfterFocus = heldText(current.value, placeholder);
   let maskedAppend: FillResult['maskedAppend'];
-  // What the clear measured (fill-facts.ts#ClearFacts), or `unmeasured` — undefined without one.
-  let clearFacts: FillResult['clear'];
+  // What the clear measured (fill-facts.ts#ClearFacts), or `unmeasured` — undefined without one: FillResult.clear.
+  let clearResult: FillResult['clear'];
   if (clear && !isInput) {
     // Not an input: what it shows is not the field's length — a label's own
     // text (deletes counted off it went into whatever had focus) or nothing
@@ -233,7 +233,7 @@ export async function fillField(
     // says so. An input-like node of another role (no measured case: iOS's
     // `SearchField` reads `textfield`) still ends as the value: the read-back
     // sees its value move, and the mismatch retry below wipes and retypes.
-    clearFacts = 'unmeasured';
+    clearResult = 'unmeasured';
   } else if (clear) {
     // Every rule of the clear is fill-clear.ts's (clearStep): this loop only
     // performs the step it is given — the deletes, or the poll cadence's
@@ -247,7 +247,7 @@ export async function fillField(
       next = clearStep(next.state, read.node === undefined ? { lost: read.lost } : { value: read.node.value });
     }
     if (next.step.do === 'fail') throw failure(next.step.failure);
-    clearFacts = next.step.facts;
+    clearResult = next.step.facts;
   }
 
   // What the field showed when typing began — the read-back's mismatch error
@@ -258,8 +258,8 @@ export async function fillField(
   // Nothing typed: the clear's lost field is the read-back's (nothing saw it
   // empty); a clear that ended on its placeholder is reported as a fact
   // (its ClearFacts `end`) and judged by judgeFill.
-  let readBack: ReadBack =
-    value === '' && clearFacts !== 'unmeasured' && clearFacts?.end.kind === 'lost' ? { kind: 'lost', why: clearFacts.end.why } : { kind: 'nothing-typed' };
+  const clearEnd = measuredClear(clearResult)?.end;
+  let readBack: ReadBack = value === '' && clearEnd?.kind === 'lost' ? { kind: 'lost', why: clearEnd.why } : { kind: 'nothing-typed' };
   let retyped: number[] = [];
   let reformatted: FillResult['reformatted'];
   let focusUnread: FillResult['focusUnread'];
@@ -354,7 +354,7 @@ export async function fillField(
     maskedAppend,
     role: node.role,
     typed: value.length,
-    clear: clearFacts,
+    clear: clearResult,
     readBack,
     ...(retyped.length > 0 && { retyped }),
     ...(reformatted !== undefined && { reformatted }),

@@ -191,6 +191,9 @@ export interface ClearFacts {
     | { kind: 'lost'; why: LostWhy };
 }
 
+/** What a clear measured (FillResult.clear), or undefined — without a clear, and on an `unmeasured` one. */
+export const measuredClear = (clear: FillResult['clear']): ClearFacts | undefined => (clear === 'unmeasured' ? undefined : clear);
+
 /**
  * Which reading a clear that ended on EXACTLY the named placeholder came
  * from (ClearFacts `end`), spelled once, here:

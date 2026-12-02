@@ -27,8 +27,10 @@ the floor apart (for a `pollMs` at or above it).**
   and ocr predicates capture a settled frame of their own, up to 1.5 s, and letting that eat the pause would shrink the
   gap between the two TREES a settle compares.
 - The floor (`SETTLE_FLOOR_MS`, exported beside `pollTree`) keeps two reads from ever running back to back. A `pollMs`
-  below it is slept whole: the pause is never longer than the caller's cadence, and `min(pollMs, …)` also keeps a clock
-  that steps backwards mid-read from lengthening it.
+  below it is slept whole: the pause is never longer than the caller's cadence. A fresh read's duration on
+  util/clock.ts#monotonicNow is never negative; `min(pollMs, …)` still bounds the pause after a handed-on read, whose
+  span is stamped by its producer — one stamped on another clock may end after now, or before it starts — so no span
+  lengthens it past `pollMs`.
 - The deadline rule is unchanged: it is checked after each round, never before a read, so the next read is still
   taken when a round ends inside the deadline. Where that last read starts relative to the deadline moves with the
   cadence (R2).
@@ -77,8 +79,9 @@ and its captures run inside the predicate, so they are not counted against the p
   deadline — would cost a full read on every timeout, `ensure_state`'s detect probe included, so it is not taken.
 - (R3) Tests that pin the settle pause as an exact `pollMs` at or above the floor need a deterministic clock: on a real
   clock a fake read that straddles a millisecond tick shortens the pause by 1. The files that pin it
-  (`tests/interact/keyboard-*.test.ts`, two tests of `tests/interact/fill.test.ts`) fake Date, as
-  `tests/helpers/sleep-recorder.ts` already does.
+  (`tests/interact/keyboard-*.test.ts`, two tests of `tests/interact/fill.test.ts`) run on virtual time
+  (`tests/helpers/virtual-time.ts`: `Date` and `performance` faked together), and their sleep recorders advance both
+  clocks by each sleep, as `tests/helpers/sleep-recorder.ts` does.
 
 ## Device measurement
 

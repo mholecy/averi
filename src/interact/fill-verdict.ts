@@ -63,7 +63,7 @@
  * fill-text.ts, and fill.ts → fill-text.ts for its errors' words.
  */
 
-import { hasPoint, type ClearFacts, type FillResult, type LostWhy, type NearbyInput, type PointedReformat, type Reformat } from './fill-facts.js';
+import { hasPoint, measuredClear, type ClearFacts, type FillResult, type LostWhy, type NearbyInput, type PointedReformat, type Reformat } from './fill-facts.js';
 
 /**
  * Why a fill is NOT verified — one code per reason, in render order:
@@ -182,7 +182,7 @@ export interface FillVerdict {
 export function judgeFill(r: FillResult): FillVerdict {
   const { readBack, role, typed } = r;
   // The clear's facts, absent without a clear and on an `unmeasured` one: no character seen deleted, no delete sent.
-  const clear = r.clear === 'unmeasured' ? undefined : r.clear;
+  const clear = measuredClear(r.clear);
   const characters = clear?.cleared ?? 0;
   const deletes = clear?.deletes ?? 0;
   const reasons: Reason[] = [];

@@ -11,8 +11,8 @@ import { IDB_TYPING } from './ios-typing.js';
 
 /**
  * The lab app (dev.averi.lab, scheme `averilab`) on an IosAdapter with a fake exec — the D49a/D54/D56 foreground-wait
- * fakes. A caller mocks src/util/sleep.js with the sleep recorder and fakes Date, so the wait's deadline plays out in
- * virtual time.
+ * fakes. A caller mocks src/util/sleep.js with the sleep recorder and runs on virtual time
+ * (tests/helpers/virtual-time.ts), so the wait's deadline plays out in it.
  */
 
 export const LAB = 'dev.averi.lab';

@@ -103,10 +103,12 @@ export class CallWindow {
  * of the screen's size (the lab's dialog-views-fullscreen at `open`'s 1080x2220: decor, title and content frame where
  * the screen has its content alone). A word kept on the root's bounds alone would mark that dialog the app's screen
  * alone (the screen's `screenAlone`), and the screen beneath a dialog that closed `stacked` (the dialog's). Labels and
- * values are left out: a header that counts the rows shown, or a field's text, is the same window. What it costs: a
- * read whose fixed part moves (a collapsing app bar, a list no scroll view lists) is asked again, one adb round trip;
- * and a window laid node for node as the one it covers, outside their scroll views, is taken for it — the dump says
- * nothing else of which window it lists.
+ * values are left out: a header that counts the rows shown, or a field's text, is the same window. Rects compare
+ * exactly, not within a pixel as `markByWindow`'s frame does (types.ts#sameRectWithinPixel): Android's rects are whole
+ * pixels, and a 1-px change outside the scroll views reads as another window, which costs one ask, never a wrong word.
+ * What it costs: a read whose fixed part moves (a collapsing app bar, a list no scroll view lists, a node a pixel off)
+ * is asked again, one adb round trip; and a window laid node for node as the one it covers, outside their scroll
+ * views, is taken for it — the dump says nothing else of which window it lists.
  */
 function windowFrameOf(tree: UiNode): string {
   const parts: string[] = [];

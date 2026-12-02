@@ -2277,7 +2277,7 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
     const reads = [3000, 800];
     const origTree = FakeAdapter.prototype.uiTree.bind(fake);
     fake.uiTree = async () => {
-      vi.advanceTimersByTime((reads.shift() ?? 800));
+      vi.advanceTimersByTime(reads.shift() ?? 800);
       return origTree();
     };
     const result = await new Verifier(fake, { pollMs: 300, timeoutMs: 6000 }).assert({
