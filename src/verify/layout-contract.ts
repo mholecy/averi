@@ -86,6 +86,20 @@ const anchorSchema = z
   })
   .passthrough();
 
+/**
+ * One anchor per id: every table keys its rows by the anchor's id (color-parity.ts reads a row's verdict off the
+ * findings that name its id), so a second anchor of one id took the first one's findings as its own. Each repeat is
+ * refused, naming the anchor it repeats; ids compare exactly, as the tree's do (ui-tree/selectors.ts#findBySpec).
+ */
+function uniqueIds(anchors: { id: string }[], ctx: z.RefinementCtx): void {
+  const first = new Map<string, number>();
+  anchors.forEach(({ id }, i) => {
+    const at = first.get(id);
+    if (at === undefined) first.set(id, i);
+    else ctx.addIssue({ code: z.ZodIssueCode.custom, path: [i, 'id'], message: `duplicate anchor id ${JSON.stringify(id)} (anchors.${at} has it)` });
+  });
+}
+
 const contractSchema = z
   .object({
     screen: z.string().optional(),
@@ -113,7 +127,7 @@ const contractSchema = z
      */
     tolerance_aspect_pct: z.unknown().optional(),
     figma_frame_width: z.number().positive().optional(),
-    anchors: z.array(anchorSchema).min(1),
+    anchors: z.array(anchorSchema).min(1).superRefine(uniqueIds),
   })
   .passthrough();
 

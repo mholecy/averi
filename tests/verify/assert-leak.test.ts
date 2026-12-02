@@ -26,8 +26,9 @@ const INPUTS: [string, Partial<UiNode>, string][] = [
     { label: `${OWN}, ${EXPECTED}`, value: `${OWN}, ${EXPECTED}` },
     '    id=memo label=<its text, 26 characters> at 0,20 100x10\n',
   ],
-  ['an input with no label', { label: null, value: `${OWN} – ${EXPECTED}` }, '    id=memo label=<its text, 27 characters> at 0,20 100x10\n'],
-  ['an iOS input with a title', { label: 'Note', value: `${OWN} ${EXPECTED}` }, '    id=memo label="Note"\n'],
+  // The field that holds the text is named, `value=` for an input's value (A103).
+  ['an input with no label', { label: null, value: `${OWN} – ${EXPECTED}` }, '    id=memo value=<its text, 27 characters> at 0,20 100x10\n'],
+  ['an iOS input with a title', { label: 'Note', value: `${OWN} ${EXPECTED}` }, '    id=memo value=<its text, 25 characters> at 0,20 100x10\n'],
 ];
 
 const HINT = 'no node has this exact text, but 1 node(s) CONTAIN it as a whole segment:\n';

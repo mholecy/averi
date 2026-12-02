@@ -83,20 +83,23 @@ export function textHint(expected: string, scope: { subject: UiNode[] } | { tree
 /** A node whose text CONTAINS the expected string as a whole segment (a combined label); `quoted`: the nodes are the assert's subject. */
 function containsTextHint(candidates: UiNode[], expected: string, quoted: boolean): string | undefined {
   if (expected === '') return undefined;
-  const hits = candidates.filter((n) =>
-    [n.label, n.value]
-      .filter((v): v is string => v !== null)
+  // The field that holds the string is the one named, as foldedTextHint names its own: a labelled field's value is
+  // `value=`, never the label beside it.
+  const hits: { node: UiNode; field: 'label' | 'value'; text: string }[] = [];
+  for (const node of candidates) {
+    for (const field of ['label', 'value'] as const) {
+      const text = node[field];
       // Strictly CONTAINS: an exact match is not a hint, it is a pass, and
       // reporting it would describe a failure that cannot have happened.
-      .some((v) => v !== expected && occursAsSegment(v, expected)),
-  );
+      if (text === null || text === expected || !occursAsSegment(text, expected)) continue;
+      hits.push({ node, field, text });
+      break;
+    }
+  }
   if (hits.length === 0) return undefined;
   const shown = hits
     .slice(0, 3)
-    .map((n) => {
-      const text = n.label ?? n.value;
-      return `    id=${n.identifier ?? '(none)'} label=${quoted ? JSON.stringify(text) : listedText(n, text)}`;
-    })
+    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${quoted ? JSON.stringify(text) : listedText(node, text)}`)
     .join('\n');
   return (
     `no node has this exact text, but ${hits.length} node(s) CONTAIN it as a whole segment:\n${shown}\n` +
