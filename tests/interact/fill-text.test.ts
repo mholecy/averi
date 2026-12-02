@@ -218,7 +218,7 @@ describe('fillReply and fillStepText — the MCP reply and the flow line of the 
       flow: [['⚠ fill', 'text:"IBAN*" =  — NOT verified: clear sent no delete — a role text node\'s length is not the field\'s']],
     });
     // Not produced by fillField (a lost clear has deleted).
-    expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: seen(0) })).reply).toBe(
+    expect(both('id:x', fact({ typed: 0, readBack: { kind: 'lost', why: 'unmatched' }, clear: unseen(0, lostEnd) })).reply).toBe(
       'Focused id:x — NOT verified: the field could not be found again (the selector no longer matches it)',
     );
     // Not produced by fillField either (no clear: an empty value is `nothing-typed`, verified).

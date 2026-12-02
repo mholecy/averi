@@ -259,7 +259,7 @@ export async function fillField(
   // empty); a clear that ended on its placeholder is reported as a fact
   // (its ClearFacts `end`) and judged by judgeFill.
   let readBack: ReadBack =
-    value === '' && typeof clearFacts === 'object' && clearFacts.end.kind === 'lost' ? { kind: 'lost', why: clearFacts.end.why } : { kind: 'nothing-typed' };
+    value === '' && clearFacts !== 'unmeasured' && clearFacts?.end.kind === 'lost' ? { kind: 'lost', why: clearFacts.end.why } : { kind: 'nothing-typed' };
   let retyped: number[] = [];
   let reformatted: FillResult['reformatted'];
   let focusUnread: FillResult['focusUnread'];
