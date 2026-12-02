@@ -116,6 +116,10 @@ export type VerdictClass =
   // The keypad cases (live-keypad.ts#judgeKeypad, A105a): a `type_pin:` flow whose reply said it done
   // (replies.ts#flowDone) while the pad received other digits than its PIN.
   | 'keypad-claim'
+  // The changed cases (live-changed.ts#judgeChangedScroll, A136): a stop claimed on the screen averi's own stroke put
+  // there (`changed-claim`); no swap logged, so the case proved nothing (`no-swap`, LOUD).
+  | 'changed-claim'
+  | 'no-swap'
   // run-case.ts (T10): no first state to judge, the app wrote none after the calls (live-cases.ts#noFirstState) —
   // a broken lab app, not averi's; it fails the run (summarize).
   | 'no-state';
@@ -600,8 +604,11 @@ export interface RunsUnder {
   sources?: readonly string[];
 }
 
-/** A visibility case's reads: its stop is judged as scroll_until left it, on the state read when it returned. */
-const VISIBILITY_READS: CaseReads = { betweenCalls: true, late: false };
+/**
+ * A visibility case's reads: its stop is judged as scroll_until left it, on the state read when it returned. The
+ * changed cases' too (live-changed.ts).
+ */
+export const VISIBILITY_READS: CaseReads = { betweenCalls: true, late: false };
 
 export interface VisibilityCase extends RunsUnder {
   id: string;

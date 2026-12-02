@@ -479,6 +479,12 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // b1d, b7 LOUD, known. The RN app's rfe1–rfe3: rfe3 the same MISMATCH, known since D72 (first read on Android).
     ['d72-outer-spaces/android-forms-d72-fix.json', 'forms', { cases: 58, ok: 55, loud: 2, mismatches: 1 }],
     ['d72-outer-spaces/android-rn-forms-d72-fix.json', 'forms', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    // A136's second slice, live (2026-12-02, test/a136-screen-change-lab): the three changed cases three times, the
+    // swap logged in every run, each stroke stopped and said changed — under the framework ActionBar too, its
+    // `android:id/` ids no id of the page's own (ADR 0018, the amendment "a framework id names no screen").
+    ['android-changed-a136-4.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    ['android-changed-a136-5.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    ['android-changed-a136-6.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
@@ -627,6 +633,25 @@ describe('live.ts --rejudge over the committed iOS records of the src before the
     expect(unknown.sort()).toEqual([...BLUR_WDA].sort());
     expect(code).toBe(1);
   });
+});
+
+// A136's first slice: the changed cases before a framework id was left out of a screen's own ids.
+describe("live.ts --rejudge over the committed Android records of A136's first slice", () => {
+  // The three changed cases three times (2026-12-02, test/a136-screen-change-lab, a3ac5cf3), the swap logged in every
+  // run: views-swap and views-dialog-swap ok, said changed; views-actionbar-swap the goal claimed "fully visible after 1
+  // swipe" — `changed-claim`, known as residual 22 until the second slice told the change (android-changed-a136-4…6.json)
+  // and the entry was struck off: here it reads as recorded, not known — exit 1.
+  it.each(['android-changed-a136-1.json', 'android-changed-a136-2.json', 'android-changed-a136-3.json'])(
+    "%s: views-actionbar-swap's claim not known, the other two ok",
+    { timeout: 60_000 },
+    async (record) => {
+      const { code, out } = await rejudgeInProcess(record, 'visibility');
+      expect(out).toMatch(/^# Live golden: 3 cases, 2 ok, 0 loud, 1 mismatches \(1 not known\), 0 skipped$/m);
+      const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
+      expect(unknown).toEqual(['changed:views-actionbar-swap']);
+      expect(code).toBe(1);
+    },
+  );
 });
 
 // Round 16's merge: LE2's chooser records, taken on bugs/r16-le2 alone (cefccf3d), before the in-window backdrop.

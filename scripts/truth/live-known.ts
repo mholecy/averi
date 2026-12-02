@@ -91,7 +91,11 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // before any stroke), ok in three runs of three (android-vis-r1023b-r19-1…3.json). (LW1's four scroll cases beneath
   // the Views BottomSheetDialog — A's and B's stroke up on the touch_outside scrim dismissing the sheet, C's and D's two strokes
   // on it — struck off by round 7's A7, f924893e: the window marked presented by Material's ids, scroll_until stops
-  // before any stroke, ok in three runs of three: android-vis-sheet-dialog-run1…3.json.)
+  // before any stroke, ok in three runs of three: android-vis-sheet-dialog-run1…3.json.) (A136's
+  // changed:views-actionbar-swap — under the framework ActionBar the drag swapped the page and averi claimed the goal
+  // "fully visible after 1 swipe", the two pages sharing the decor's `android:id/` ids, android-changed-a136-1…3.json —
+  // struck off by A136's second slice: no `android:id/` id is a screen's own (ADR 0018's amendment "a framework id
+  // names no screen"), the change said, ok in three runs of three: android-changed-a136-4…6.json.)
   // iOS, idb: no scroll view listed (LE2, docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md),
   // partly fixed by round 14's 11daf08 — ADR 0010's residual 5 the rest. P.fully and S.fully no longer claim a stop:
   // the eyes see the clip line, the stop fails after two strokes over the screen — P's touching down below `lower`,

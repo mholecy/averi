@@ -45,11 +45,23 @@ class MainActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
     /** Whether the content view is the Compose root (`compose`), not a views cell's run (Views.kt). */
     private var composing = false
+    /**
+     * Whether this activity was created under the framework ActionBar (Views.kt#wantsActionBar: views-actionbar-swap
+     * and its twin). A window's theme is set once, before its decor exists, so `show` creates the activity again for
+     * a cell that wants the other.
+     */
+    private var actionBarTheme = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Edge to edge: the activity's window is the whole screen, so the cell lays its slots out from the screen's
-        // top as the iOS app does (`ignoresSafeArea`).
-        enableEdgeToEdge()
+        actionBarTheme = wantsActionBar(cellOf(intent))
+        if (actionBarTheme) {
+            // The framework ActionBar over the content, not edge to edge: the decor's `content` lies below the bar.
+            setTheme(android.R.style.Theme_Material_Light_DarkActionBar)
+        } else {
+            // Edge to edge: the activity's window is the whole screen, so the cell lays its slots out from the
+            // screen's top as the iOS app does (`ignoresSafeArea`).
+            enableEdgeToEdge()
+        }
         super.onCreate(savedInstanceState)
         catalog = Catalog.load(this)
         lab = Lab(this, windowManager.maximumWindowMetrics.bounds)
@@ -87,14 +99,23 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent?): Boolean {
-        val id = intent?.getStringExtra("cell")
-            ?: intent?.data?.takeIf { it.scheme == "averilab" && it.host == "cell" }?.pathSegments?.firstOrNull()
-            ?: return false
+        val id = cellOf(intent) ?: return false
         show(id)
         return true
     }
 
+    /** The cell an intent asks for: its extra `cell`, else averilab://cell/<id>; null for neither. */
+    private fun cellOf(intent: Intent?): String? =
+        intent?.getStringExtra("cell")
+            ?: intent?.data?.takeIf { it.scheme == "averilab" && it.host == "cell" }?.pathSegments?.firstOrNull()
+
     private fun show(id: String) {
+        if (wantsActionBar(id) != actionBarTheme) {
+            // The other theme: the activity created again for `id` (onCreate reads it from the intent, the extra first).
+            setIntent(Intent(intent).putExtra("cell", id))
+            recreate()
+            return
+        }
         val found = catalog.firstOrNull { it.id == id }
         lab.show(id, found)
         cell = found ?: Cell(id, "unknown", emptyList())

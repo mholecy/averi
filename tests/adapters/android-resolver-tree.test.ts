@@ -29,13 +29,13 @@ const oneById = (root: UiNode, id: string): UiNode => {
 };
 
 describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator parser yields today', () => {
-  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66) and the `readingOrder` marks (D75, below)', () => {
+  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below) and the `frameworkId` marks (A136, below), which ui_snapshot does not print', () => {
     const reply = readFileSync(new URL('../fixtures/android-ui-snapshot-lab-resolver.json', import.meta.url), 'utf8');
     // The node's own indent, then everything up to its (empty) children: the mark is the node's last key.
     const marked = (id: string) => new RegExp(`^( *)("identifier": "${id}",[\\s\\S]*?"children": \\[\\])`, 'm');
     const expected = reply.replace(marked('button_once'), '$1$2,\n$1"disabled": true').replace(marked('button_always'), '$1$2,\n$1"disabled": true');
     expect(expected.match(/"disabled": true/g)).toHaveLength(2);
-    expect(JSON.stringify(chooserTree, (key, value: unknown) => (key === 'readingOrder' ? undefined : value), 2)).toBe(expected);
+    expect(JSON.stringify(chooserTree, (key, value: unknown) => (key === 'readingOrder' || key === 'frameworkId' ? undefined : value), 2)).toBe(expected);
   });
 
   it('marks `readingOrder` (D75) on the seven classic runs of two or more children, each in AOSP\'s location order, and prints it', () => {
@@ -91,14 +91,21 @@ describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator p
     ]);
   });
 
+  it('every id the chooser lists is the platform\'s, `android:id/`, and marked `frameworkId` (A136; ADR 0018, the amendment "a framework id names no screen")', () => {
+    const identified = [...everyNode(chooserTree)].filter((n) => n.identifier !== null);
+    expect(identified.length).toBeGreaterThan(0);
+    expect(identified.every((n) => n.frameworkId === true)).toBe(true);
+    expect([...everyNode(chooserTree)].filter((n) => n.identifier === null && n.frameworkId !== undefined)).toEqual([]);
+  });
+
   it('"Just once" and "Always" by their ids, buttons marked `disabled` as the dump\'s enabled="false" says (D66); no other node is', () => {
     // D66: without the mark, a tap on one would reply a bare "Tapped" while nothing happened. The fresh layout's
     // buttons stay disabled until a row is selected; D55c reads the mark.
     expect(raw).toMatch(/text="Just once" resource-id="android:id\/button_once" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     expect(raw).toMatch(/text="Always" resource-id="android:id\/button_always" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     const root = chooserTree;
-    expect(oneById(root, 'button_once')).toEqual({ role: 'button', label: 'Just once', identifier: 'button_once', value: null, rect: { x: 604, y: 1983, width: 238, height: 149 }, children: [], disabled: true });
-    expect(oneById(root, 'button_always')).toEqual({ role: 'button', label: 'Always', identifier: 'button_always', value: null, rect: { x: 842, y: 1983, width: 188, height: 149 }, children: [], disabled: true });
+    expect(oneById(root, 'button_once')).toEqual({ role: 'button', label: 'Just once', identifier: 'button_once', value: null, rect: { x: 604, y: 1983, width: 238, height: 149 }, children: [], disabled: true, frameworkId: true });
+    expect(oneById(root, 'button_always')).toEqual({ role: 'button', label: 'Always', identifier: 'button_always', value: null, rect: { x: 842, y: 1983, width: 188, height: 149 }, children: [], disabled: true, frameworkId: true });
     expect(raw.match(/enabled="true"/g)).toHaveLength(25);
     expect([...everyNode(root)].filter((n) => n.disabled !== undefined).map((n) => n.identifier)).toEqual(['button_once', 'button_always']);
   });

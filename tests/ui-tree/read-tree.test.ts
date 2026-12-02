@@ -818,7 +818,9 @@ describe('screenChangedUnder — another screen by identity, and nothing the str
 
 // ANOTHER SCREEN ON ANDROID (ui-tree/read-tree.ts#anotherScreen): every uiautomator read lists the decor's
 // android:id/content, stripped to `container:content`, on a frame the size of the screen — the lab's two forms as the
-// API 33 emulator dumped them share that id and no other.
+// API 33 emulator dumped them share that id and no other. That id is the platform's too, left out as such
+// (UiNode.frameworkId), so form-keyboard → form-errors passes on that rule alone; the frame rule stays guarded by the
+// synthetic "an id on a small node …" test below and the iOS sheet-medium pins.
 describe('anotherScreen on uiautomator reads — the screen frame\'s id is every screen\'s, so it is left out', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const read = (dump: string): IdentifiedRead => {
@@ -845,9 +847,11 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
     expect(change?.gone).not.toContain('content');
   });
 
-  it("form-keyboard, then the Views full-screen dialog: another screen — the dialog's own `content` (88.5% of the screen) is its own id, the form's decor `content` a frame's", () => {
+  it("form-keyboard, then the Views full-screen dialog: another screen — by the dialog's lab id; its `content` (88.5% of the screen, no frame) is android:id/, no id of its own", () => {
     const dialog = read('dialog-views-fullscreen');
-    expect(dialog.identity.ownIds.has('container:content')).toBe(true);
+    expect(dialog.identity.ids.has('container:content')).toBe(true);
+    expect(dialog.identity.ownIds.has('container:content')).toBe(false);
+    expect([...dialog.identity.ownIds]).toEqual(['text:title', 'other:lab.dialog-views-fullscreen.S']);
     expect(anotherScreen(keyboard.identity, dialog.identity)).toBe(true);
   });
 
@@ -880,6 +884,71 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
     const reads = [before, after].map((tree): IdentifiedRead => ({ tree, identity: screenIdentity(tree) }));
     expect(screenChangedUnder(reads[0], reads[1], [{ x: 540, y: 400 }])).toBeUndefined();
   });
+});
+
+// A136 (ADR 0018, the amendment "a framework id names no screen"; residual 22): the screen-change cells
+// (Views.kt#swapScreen) as the emulator dumped them — page one, a ScrollView of identified rows, and the `-two` twin,
+// the page a drag swaps in, identified as its cell's. The live `changed:` cases (scripts/truth/live-changed.ts) read
+// the same pairs, and all three say the change. Each stroke starts where the live run's did, its recorded touch-down
+// (docs/truth/live-records/android-changed-a136-1.json; the same in -2 and -3).
+describe('screenChangedUnder on the screen-change cells — what their dumps give', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const read = (dump: string): IdentifiedRead => {
+    const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+    return { tree, identity: screenIdentity(tree) };
+  };
+  const pair = (cell: string) => [read(cell), read(`${cell}-two`)] as const;
+
+  it("views-swap, edge to edge, the live stroke from Row 9 (540,1833): changed — the decor's `content` is the whole screen, a frame, and no other id is shared", () => {
+    const [one, two] = pair('views-swap');
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    const change = screenChangedUnder(one, two, [{ x: 540, y: 1833 }]);
+    expect(change?.gone).toEqual(expect.arrayContaining(['lab.views-swap.page1', 'lab.views-swap.list', 'lab.views-swap.row9']));
+    expect(change?.gone).not.toContain('content');
+  });
+
+  it("views-actionbar-swap, under the framework ActionBar, the live stroke from Row 8 (540,1802): changed — the decor's `content` (below the bar), the bar's ids and the system-bar backgrounds are android:id/ ids, none the page's own", () => {
+    const [one, two] = pair('views-actionbar-swap');
+    expect(['container:action_bar', 'container:action_bar_container', 'container:content', 'other:navigationBarBackground', 'other:statusBarBackground'].every((id) => one.identity.ids.has(id) && two.identity.ids.has(id))).toBe(true);
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual([]);
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])?.gone).toEqual([
+      'lab.views-actionbar-swap.page1',
+      'lab.views-actionbar-swap.list',
+      ...Array.from({ length: 10 }, (_, i) => `lab.views-actionbar-swap.row${i + 1}`),
+    ]);
+  });
+
+  it("views-dialog-swap, a 320x560 dp dialog, the live stroke from Row 7 (540,1607): changed — uiautomator dumps the dialog's window alone, so its `content` fills the dump's screen and is a frame", () => {
+    const [one, two] = pair('views-dialog-swap');
+    expect(one.tree.rect).toEqual(one.tree.children[0]?.rect);
+    expect(one.identity.ids.has('container:content') && !one.identity.ownIds.has('container:content')).toBe(true);
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1607 }])?.gone).toContain('lab.views-dialog-swap.row7');
+  });
+
+  // Not the ActionBar alone: a window under three-button navigation, or one not edge to edge, lists the system-bar
+  // background behind its bar — an android:id/ id, so not its own (residual 22: read from these dumps, not run live).
+  it("bands-three-button, edge to edge under three-button navigation: its own ids are its five lab rows, the navigation bar's background left out", () => {
+    const bands = read('bands-three-button');
+    expect(bands.identity.ids.has('other:navigationBarBackground')).toBe(true);
+    expect([...bands.identity.ownIds].sort()).toEqual(['N', 'O', 'Q', 'S', 'W'].map((row) => `other:lab.bands-three-button.${row}`));
+  });
+
+  it('bands-three-button, then bottom-sheet-dialog (not edge to edge): another screen — the navigation bar background both list is no id of either', () => {
+    expect(anotherScreen(read('bands-three-button').identity, read('bottom-sheet-dialog').identity)).toBe(true);
+  });
+
+  // THE COST, stated (ADR 0018, the amendment "a framework id names no screen"): a read whose every id is the
+  // platform's — the system's app chooser, a platform AlertDialog — has no id of its own, so it says nothing either way.
+  it.each(['uiautomator-lab-resolver', 'uiautomator-lab-resolver-selected', 'uiautomator-lab-resolver-with-default-pair', 'uiautomator-lab-resolver-with-default-shared'])(
+    '%s, the system chooser: every id android:id/, so no id of its own',
+    (dump) => {
+      const identity = screenIdentity(parseDump(readFileSync(new URL(`../fixtures/${dump}.xml`, import.meta.url), 'utf8')));
+      expect(identity.ids.size).toBeGreaterThan(0);
+      expect([...identity.ownIds]).toEqual([]);
+    },
+  );
 });
 
 // THE COST ON iOS, accepted (ADR 0018, "a screen frame's id names no screen"): UIKit's PopoverDismissRegion over the

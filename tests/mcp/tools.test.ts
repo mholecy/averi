@@ -1023,6 +1023,18 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     ]);
   });
 
+  it("ui_snapshot prints no `frameworkId` — screen identity's mark (types.ts#UiNode.frameworkId), not the agent's: the snapshot reads as before it", async () => {
+    const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
+    const marked = { ...plain, frameworkId: true as const };
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts[0];
+    };
+    expect(await read(marked)).toBe(await read(plain));
+    expect(await read(marked)).not.toContain('frameworkId');
+    expect(await read(marked, 'id:content')).not.toContain('frameworkId');
+  });
+
   it('ui_snapshot: a filter nothing matches in a tree WITH content returns `[]` and a second block with the tree size — no warning', async () => {
     const { call } = await connect({ android: pin(), ios: home() });
     const result = await call('ui_snapshot', { platform: 'android', filter: 'role:textfield' });
