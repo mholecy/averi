@@ -192,6 +192,14 @@ export function parseLayoutContract(jsonText: string, source = 'layout contract'
   } catch (e) {
     throw new Error(`${source}: not valid JSON — ${errorMessage(e)}`);
   }
+  return checkLayoutContract(raw, source);
+}
+
+/**
+ * parseLayoutContract past its JSON: a contract already in memory held to the one schema, so what its type cannot
+ * say — one anchor per id, at least one anchor, a positive `tolerance_pct` — is refused here, worded alike.
+ */
+export function checkLayoutContract(raw: unknown, source = 'layout contract'): LayoutContract {
   const result = contractSchema.safeParse(raw);
   if (!result.success) {
     const issues = result.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');

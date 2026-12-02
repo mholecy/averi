@@ -30,7 +30,8 @@ Amended 2026-12-01 (A88: the read after focus also feeds the rect the twin fallb
 - WDA: the type — `SecureTextField` true, `TextField`/`TextView` false.
 - idb, on a `TextField`/`TextView` only: `traits` naming `SecureTextField` or `subrole` `AXSecureTextField` true (idb
   types a secure field `TextField`); one whose traits were printed and say neither false.
-- Unknown: every other role, an iOS search field (`other`), a source or dump that does not print it.
+- Unknown: every other role, WDA's `SearchField` (an input; its type names no masking — the A116 amendment), a source
+  or dump that does not print it.
 - Pinned on the lab's form-basic and form-prefilled captures, all three sources: the PIN true, the four others false
   (tests/adapters/secure-field.test.ts).
 
@@ -318,6 +319,16 @@ looked for the twin at the pre-tap rect.
 Proof: unit tests — tests/interact/fill-refetch.test.ts ("the identity follows the field until typing starts"), and
 fill.test.ts's "a field that MOVED on focus" cases (a placeholder `text:` selector typed without a clear, and a clear
 alone, now verified; a value after a clear still `lost`). The golden replay never types: Changed 0.
+
+## Amendment: a search field is an input, of unknown masking (2026-12-02, A116)
+
+WDA types a search bar's field `SearchField` (mp-native's Account Detail,
+tests/fixtures/wda-capture-account-detail-bar-shown.json), and adapters/ios-node.ts#IOS_ROLE_MAP now reads it
+`textfield`, as idb's `TextField` for the same field already was (tests/fixtures/idb-modal-listed-before-content.json).
+Its type names no masking, so `secure` stays absent: unknown, never plain. The gate's skipped row needs `secure ===
+false` on Android, so it is never taken for a search field; the Decision's "Unknown" line says so. Proof:
+tests/interact/fill.test.ts ("clear + value on WDA's empty search field"), tests/adapters/ios-tree-source.test.ts (the
+`SearchField` row, through both parsers). Golden: Changed 0.
 
 ## Residuals accepted
 

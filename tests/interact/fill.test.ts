@@ -8,6 +8,7 @@ import { el, FakeAdapter, idbFloatingLabelFake, node, PERMISSIVE, resetLayout, s
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on: a cadence
 // is a sequence of delays, and asserting the sequence is exact where a wall
@@ -1099,7 +1100,7 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
 
   it('a node of another role whose value TOOK the text is an input whatever its role: no not-input finding', async () => {
     resetLayout();
-    const search = el({ role: 'other', identifier: 'search', value: null }); // an iOS SearchField reads `other`
+    const search = el({ role: 'other', identifier: 'search', value: null }); // constructed: no measured input reads `other`
     const fake = new FakeAdapter({ s: screen(search) }, 's');
     fake.typeText = async (text: string) => {
       fake.typed.push(text);
@@ -1506,6 +1507,32 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       expect(real()).toBe('Acme');
       expect(result).toMatchObject({ cleared: 0, readBack: { kind: 'landed' } });
       expect(result.clearUnchanged).toBeUndefined();
+    });
+
+    // A116: WDA's search field as measured on mp-native's Account Detail (tests/fixtures/wda-capture-account-detail-bar-shown.json):
+    // type `SearchField`, empty, its value its placeholderValue "Search". It reads as an input, so its placeholder is
+    // no content to delete, and a fill into it is an input's fill.
+    it("clear + value on WDA's empty search field: no delete, typed, Filled, no not-input", async () => {
+      const tree = parseWdaSourceValue({
+        type: 'Window',
+        rect: { x: 0, y: 0, width: 402, height: 874 },
+        children: [
+          { type: 'SearchField', rawIdentifier: 'accounts.detail.search_field', value: 'Search', placeholderValue: 'Search', isVisible: '1', isEnabled: '1', rect: { x: 14, y: 67, width: 322, height: 48 } },
+        ],
+      });
+      const fake = new FakeAdapter({ detail: tree }, 'detail');
+      let real = '';
+      fake.typeText = async (t: string) => {
+        fake.typed.push(t);
+        real += t;
+        if (fake.focused) fake.focused.value = real;
+      };
+      const result = await fillField(fake, 'id:accounts.detail.search_field', 'Loan', { ...FAST, clear: true });
+      expect(fake.deletes).toEqual([]);
+      expect(fake.typed).toEqual(['Loan']);
+      expect(result).toMatchObject({ role: 'textfield', cleared: 0, readBack: { kind: 'landed' } });
+      expect(result.notInput).toBeUndefined();
+      expect(fillReply(result, 'id:accounts.detail.search_field')).toBe('Filled id:accounts.detail.search_field (4 characters)');
     });
 
     it('clear + value on a field holding "Zed": one round, stopped by the placeholder, no deletes into the empty field', async () => {

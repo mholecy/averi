@@ -65,6 +65,17 @@ const CASES: { name: string; raw: RawIosElement; expected: Omit<UiNode, 'childre
     wda: { secure: false },
   },
   {
+    // A116: a search bar's field holds what was typed into it, as a TextField does. WDA types mp-native's search field
+    // `SearchField` (tests/fixtures/wda-capture-account-detail-bar-shown.json, `accounts.detail.search_field`) — the
+    // measured case. idb types that same field `TextField` (tests/fixtures/idb-modal-listed-before-content.json;
+    // docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md), so the idb row here is constructed: it
+    // pins the shared map, not a payload idb was seen to print. The type names no masking (types.ts#UiNode.secure), so
+    // the node carries no `secure`.
+    name: 'a SearchField is an input, its typed text its value (WDA measured, idb constructed)',
+    raw: { type: 'SearchField', label: 'Search', identifier: 'search', value: 'milk', rect: { x: 16, y: 120, width: 370, height: 36 } },
+    expected: { role: 'textfield', label: 'Search', identifier: 'search', value: 'milk', rect: { x: 16, y: 120, width: 370, height: 36 } },
+  },
+  {
     name: 'absent fields are null and a missing rect is the zero rect',
     raw: { type: 'Image' },
     expected: { role: 'image', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 0, height: 0 } },

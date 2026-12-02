@@ -586,8 +586,8 @@ export interface UiNode {
    * `TextField`/`TextView` → false, adapters/wda-source.ts#toUiNode), and on idb's `TextField`/`TextView` only, its
    * `traits` naming `SecureTextField` or its `subrole` `AXSecureTextField` → true, traits printed naming neither →
    * false (idb types a secure field `TextField` too: the lab's `lab.form-basic.pin`,
-   * adapters/ios-tree-source.ts#idbSecure). ABSENT is unknown, never plain: a node of another role, an input-like node
-   * of another one (an iOS search field reads `other`), a source or a dump that did not print it. An Android fill's
+   * adapters/ios-tree-source.ts#idbSecure). ABSENT is unknown, never plain: a node of another role, an input whose
+   * type names no masking (iOS's `SearchField`), a source or a dump that did not print it. An Android fill's
    * post-focus re-read is skipped for an empty input that says `false` (interact/fill-landing.ts,
    * docs/adr/0028-a-fill-re-reads-after-focus-only-where-focus-can-change-the-count.md), and a field said plain that
    * reads as bullets then fails unless it shows exactly the typed length. A mark of the source, like `heading`:

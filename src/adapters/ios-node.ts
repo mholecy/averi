@@ -36,6 +36,7 @@ export const IOS_ROLE_MAP: Record<string, string> = {
   TextField: 'textfield',
   SecureTextField: 'textfield',
   TextView: 'textfield',
+  SearchField: 'textfield',
   Image: 'image',
   Switch: 'switch',
   Toggle: 'switch',
