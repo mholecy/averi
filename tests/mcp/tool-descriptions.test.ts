@@ -10,7 +10,8 @@ import { idbFallbackNote } from '../../src/adapters/auto-tree-source.js';
 import { UNMEASURED_CARRY, UNMEASURED_MIN_DRAG } from '../../src/interact/stroke-plan.js';
 import type { LaunchIntent } from '../../src/adapters/types.js';
 import { node } from '../helpers/fake.js';
-import { listedSurface, type ListedTool } from '../helpers/listed-tools.js';
+import { listedSurface, propertiesOf, type ListedProperty, type ListedTool } from '../helpers/listed-tools.js';
+import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
 
 /**
  * The operation defaults a tool description quotes have one owner — the
@@ -101,8 +102,7 @@ beforeAll(async () => {
 afterAll(async () => close());
 
 const description = (tool: string): string => tools.get(tool)?.description ?? '';
-const property = (tool: string, name: string): { description?: string; default?: unknown } =>
-  ((tools.get(tool)?.inputSchema.properties ?? {}) as Record<string, { description?: string; default?: unknown }>)[name] ?? {};
+const property = (tool: string, name: string): ListedProperty => propertiesOf(tools.get(tool))[name] ?? {};
 
 /**
  * One tool's section of the full reference (skill/references/tools.md, `## \`<tool>\`` to the next `## `), its
@@ -110,13 +110,7 @@ const property = (tool: string, name: string): { description?: string; default?:
  * against the owners' REAL sentences and numbers — the mocks above reach only the descriptions, no import reaches the
  * file — as troubleshooting.md is.
  */
-const TOOLS_MD = readFileSync(new URL('../../skill/references/tools.md', import.meta.url), 'utf8');
-const full = (tool: string): string => {
-  const start = TOOLS_MD.indexOf(`\n## \`${tool}\`\n`);
-  if (start < 0) return '';
-  const end = TOOLS_MD.indexOf('\n## ', start + 1);
-  return TOOLS_MD.slice(start, end < 0 ? undefined : end).replace(/\n- /g, ' ');
-};
+const full = (tool: string): string => (referenceSection(`\`${tool}\``) ?? '').replace(/\n- /g, ' ');
 
 describe('tool descriptions quote each operation default from its owner', () => {
   it('tap and type_text: the settle budget (interact/resolve.ts DEFAULT_SETTLE_TIMEOUT_MS)', () => {
@@ -718,7 +712,7 @@ describe('every description keeps the rules an agent must not break', () => {
   ];
 
   it.each(KEPT)('%s: "%s"', (tool, phrase) => {
-    const where = tool === 'instructions' ? [instructions] : [description(tool), ...Object.keys(tools.get(tool)?.inputSchema.properties ?? {}).map((p) => property(tool, p).description ?? '')];
+    const where = tool === 'instructions' ? [instructions] : [description(tool), ...Object.keys(propertiesOf(tools.get(tool))).map((p) => property(tool, p).description ?? '')];
     expect(where.some((text) => text.includes(phrase)), `${tool} no longer says: ${phrase}`).toBe(true);
   });
 });

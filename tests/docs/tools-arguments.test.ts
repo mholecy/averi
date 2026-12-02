@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { listedSurface } from '../helpers/listed-tools.js';
+import { listedSurface, propertiesOf, type ListedProperty } from '../helpers/listed-tools.js';
+import { referenceSection, TOOLS_MD } from '../helpers/tools-reference.js';
 
 /**
  * The full reference's argument lines (skill/references/tools.md, each tool's "Arguments:" block and its "Shared
@@ -20,36 +20,26 @@ import { listedSurface } from '../helpers/listed-tools.js';
  * one this test reads — in the "Arguments:" block, its name parsed, listed once — so no line escapes the pin.
  */
 
-interface Property {
-  description?: string;
-  default?: unknown;
-  properties?: Record<string, Property>;
-}
-
 const SHARED = 'Shared arguments';
 const SHARED_ARGUMENTS: ReadonlySet<string> = new Set(['configPath', 'environment']);
 const UNLISTED: ReadonlySet<string> = new Set(['platform']);
 
 /** Each tool's arguments by path: a top-level name, or `parent.name` for one inside an object argument. */
-let schemas: Map<string, Map<string, Property>>;
+let schemas: Map<string, Map<string, ListedProperty>>;
 let close: () => Promise<void>;
 
-const flatten = (properties: Record<string, Property>, prefix = ''): [string, Property][] =>
+const flatten = (properties: Record<string, ListedProperty>, prefix = ''): [string, ListedProperty][] =>
   Object.entries(properties).flatMap(([name, property]) => [
-    [`${prefix}${name}`, property] as [string, Property],
+    [`${prefix}${name}`, property] as [string, ListedProperty],
     ...flatten(property.properties ?? {}, `${prefix}${name}.`),
   ]);
 
 beforeAll(async () => {
   const surface = await listedSurface();
-  schemas = new Map(
-    [...surface.tools].map(([name, tool]) => [name, new Map(flatten((tool.inputSchema.properties ?? {}) as Record<string, Property>))]),
-  );
+  schemas = new Map([...surface.tools].map(([name, tool]) => [name, new Map(flatten(propertiesOf(tool)))]));
   close = surface.close;
 });
 afterAll(async () => close());
-
-const TOOLS_MD = readFileSync(new URL('../../skill/references/tools.md', import.meta.url), 'utf8');
 
 /** Every `## ` heading's text: a tool's is its backticked name. */
 const HEADINGS = [...TOOLS_MD.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
@@ -70,14 +60,13 @@ interface ArgumentLine {
  * Undefined when the section is not there.
  */
 const sectionLines = (heading: string): { lines: ArgumentLine[]; unread: string[] } | undefined => {
-  const start = TOOLS_MD.indexOf(`\n## ${heading}\n`);
-  if (start < 0) return undefined;
-  const end = TOOLS_MD.indexOf('\n## ', start + 1);
+  const section = referenceSection(heading);
+  if (section === undefined) return undefined;
   const lines: ArgumentLine[] = [];
   const unread: string[] = [];
   let armed = heading === SHARED;
   let parent: string | undefined;
-  for (const line of TOOLS_MD.slice(start + 1, end < 0 ? undefined : end).split('\n')) {
+  for (const line of section.split('\n')) {
     if (line === 'Arguments:') armed = true;
     if (!ARGUMENT_LIKE.test(line)) continue;
     const m = ARGUMENT_LINE.exec(line);
@@ -93,7 +82,7 @@ const sectionLines = (heading: string): { lines: ArgumentLine[]; unread: string[
 };
 
 /** What the reference's line on an argument must open with (above), or undefined for one the schema does not describe. */
-const schemaWords = (property: Property): string | undefined => {
+const schemaWords = (property: ListedProperty): string | undefined => {
   if (property.description === undefined) return undefined;
   const own = property.description.replace(/\s*More: references\/tools\.md#[a-z_]+\.$/, '');
   if (property.default === undefined) return own;
