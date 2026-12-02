@@ -722,12 +722,14 @@ export class AndroidAdapter implements DeviceAdapter {
    * it; `scroll_until` keeps it).
    *
    * Why this memo is written out beside `viewportMemo` rather than folded
-   * into ViewportMemo (weighed and left): an
-   * invalidate hook for `launch` would be clean — ViewportMemo's identity
-   * check (`#pending === attempt`) already keeps a superseded read from
-   * landing, so a forget hook would do what `#bandFloor` does — and the
-   * three outcomes could be mapped onto it (a timeout resolved as none and
-   * kept, a fast failure rejected and dropped, the caller catching it). What
+   * into ViewportMemo (weighed and left): an invalidate hook for `launch`
+   * would be clean. ViewportMemo's identity check (`#pending === attempt`)
+   * already keeps a superseded read from landing, the order `#bandFloor`
+   * keeps between two reads in flight (the later-started one's answer
+   * stands), so a forget hook would cover only the floor's other half: the
+   * drop on a launch or a link. The three outcomes could be mapped onto it
+   * too (a timeout resolved as none and kept, a fast failure rejected and
+   * dropped, the caller catching it). What
    * does not map is a FRESH read: here the last answer stands until the
    * fresh read settles — a concurrent plain `viewport()` is answered from it
    * meanwhile, and a fresh read that fails fast leaves it kept — where
