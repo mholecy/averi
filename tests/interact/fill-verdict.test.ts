@@ -77,9 +77,10 @@ describe('judgeFill — what the facts mean', () => {
   // `no-value`, so no reason blames a node for giving no length to delete.
   it('a clear that deleted nothing adds no reason of its own: a lost field that held nothing is not blamed — and no reason says the node gave no length', () => {
     expect(judgeFill(fact({ typed: 3, readBack: { kind: 'lost', why: 'unmatched' }, clear: seen(0) })).reasons).toEqual([{ code: 'lost', why: 'unmatched' }]);
+    // The red of this case is the type check (`npm run lint`), not vitest: the directive fails as unused if the reason
+    // comes back.
     // @ts-expect-error — no such reason: a measured clear never meets a `no-value` read-back.
     const noLength: Reason = { code: 'clear-no-length' };
-    expect(noLength.code).toBe('clear-no-length');
   });
 
   it('a lost read-back carries its why; with something typed, a clear seen to end empty is still counted in characters', () => {

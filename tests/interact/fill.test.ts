@@ -555,7 +555,7 @@ describe('fillField — the post-focus re-read, only where focus can change the 
 
   // A125: as after a clear, the read finds a field moved on focus before the typing changes the text a `value:`, `text:`
   // or `label:` selector matches; a sole `id` keeps matching, no read. The count and the earlier text stay the pre-tap
-  // field's: the read is for the twin fallback alone.
+  // field's; the read's screen feeds the twin fallback and `whereTyped` (the on-return cases below).
   it.each([
     ['a field holding text by a label selector: one read', 'label:Amount', ['read']],
     ['a field holding text by its value: one read', 'role:textfield value:"9.99"', ['read']],
@@ -603,6 +603,40 @@ describe('fillField — the post-focus re-read, only where focus can change the 
     };
     const result = await fillField(fake, { id: 'phone' }, '903123456', FAST);
     expect(result).toMatchObject({ readBack: { kind: 'landed' }, retyped: [6] });
+  });
+
+  // A125: the read after focus feeds more than the twin. Its screen is the one `whereTyped` (fill-type.ts) takes the
+  // other inputs from, keyed by rect; with no read they come from the resolution's tree. On an adapter that types a
+  // dropped tail again (on-return: iOS), a layout moved on focus proves the tail by a `label:` and leaves it unproven
+  // by a sole `id`: the same field, typed onto the same plain text, lands by one selector and fails by the other.
+  it.each([
+    ['by a sole id: no read, the other inputs gone from where the pre-tap tree had them — unproven, no retype, a mismatch', 'id:name', { message: expect.stringMatching(/^fill: typed 6 characters but the field shows 5/) }],
+    ['by a label: read after focus, the other inputs where that read found them — the tail typed again, landed', 'label:Name', { readBack: { kind: 'landed' }, retyped: [4] }],
+  ] as const)('on-return, plain text, a layout that moves on focus: %s', async (_name, target, outcome) => {
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        form: screen(
+          el({ role: 'textfield', identifier: 'name', label: 'Name', value: 'Jan', secure: false }),
+          el({ role: 'textfield', identifier: 'note', secure: false }),
+        ),
+      },
+      'form',
+    );
+    fake.typingDelivery = 'on-return';
+    const origTap = fake.tap.bind(fake);
+    fake.tap = async (x: number, y: number) => {
+      await origTap(x, y);
+      for (const n of fake.live().children) n.rect = { ...n.rect, y: n.rect.y - 150 };
+    };
+    let first = true;
+    const origType = fake.typeText.bind(fake);
+    fake.typeText = async (text: string) => {
+      const sent = first ? text.slice(0, 2) : text; // the first typing keeps 2 of ` Novak`
+      first = false;
+      return origType(sent);
+    };
+    expect(await fillField(fake, target, ' Novak', FAST).catch((e: unknown) => e)).toMatchObject(outcome);
   });
 
   it('kept: a plain-said field reading MASKED before the tap (the masked pre-read is the re-read\'s own case)', async () => {
@@ -1407,14 +1441,25 @@ describe('fillField — what it did, not what was asked (measured iOS idb shapes
     expect(result).toMatchObject({ readBack: { kind: 'landed' } });
   });
 
-  // A125: the read after focus feeds the twin fallback alone; the count and the earlier text are the pre-tap field's, so
-  // the verdict is the one a sole `id` (no read) gives. Here focus changes what the field shows and the typing never
+  // After a clear the earlier text is what the clear left (its last read), not the field the typing would start from
+  // without one: a typing that never reaches the emptied field reads "did not change", not a text that vanished.
+  it('a value after a clear that never reaches the field: the earlier text is the cleared one — worded "did not change"', async () => {
+    resetLayout();
+    const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');
+    fake.typeText = async (text: string) => void fake.typed.push(text); // the typing never reaches the field
+    await expect(fillField(fake, 'id:iban', 'abc', { ...FAST, clear: true })).rejects.toThrow(/the field did not change/);
+    expect(fake.deletes).toEqual([2]);
+  });
+
+  // A125: the count and the earlier text are the pre-tap field's whatever the selector, so what the field's text decides
+  // is decided as for a sole `id` (no read) — not all of the verdict: `whereTyped` takes the read's screen (the on-return
+  // cases of the post-focus re-read's describe). Here focus changes what the field shows and the typing never
   // reaches it: by the field read after focus, the reformatted one would be worded "did not change" and the masked one
   // counted from the bullets it showed then.
   it.each([
     ['reformats it', 'XX 1'],
     ['masks it', '••'],
-  ] as const)('typed onto plain text that focus %s, the read after focus words nothing: the reply is the one a sole id gives', async (_name, onFocus) => {
+  ] as const)('typed onto plain text that focus %s, its count and earlier text are as before the tap: the reply is the one a sole id gives', async (_name, onFocus) => {
     const outcomeOf = async (target: string) => {
       resetLayout();
       const fake = new FakeAdapter({ form: screen(node({ role: 'textfield', identifier: 'iban', label: 'IBAN', value: 'XX', rect: { x: 26, y: 366, width: 350, height: 30 } })) }, 'form');

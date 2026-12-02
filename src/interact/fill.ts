@@ -223,7 +223,10 @@ export async function fillField(
   if (focus.reads) current = (await field.read()).node ?? node;
   // What a typing without a clear starts from — the count and the earlier text — is the field the table counts from
   // (fill-landing.ts#HeldFrom): as read after focus where that is `after-focus`, else as resolved before the tap. A
-  // value typed onto plain text reads after focus for the twin fallback alone, so it is judged as by a sole `id`.
+  // value typed onto plain text by any selector but a sole `id` reads after focus, yet its count and earlier text are a
+  // sole `id`'s. The read's tree still feeds the twin fallback and `whereTyped`'s other inputs (fill-type.ts), as on
+  // every row that reads: on iOS a layout moved on focus can have its dropped tail typed again and land where a sole
+  // `id`, unread, fails.
   const startsFrom = focus.count === 'after-focus' ? current : node;
   // What the field HOLDS then, not what it SHOWS (fill-facts.ts#heldText: a reading equal to the named placeholder is
   // empty) — what the masked count is taken of (fill-landing.ts#heldCountOf), before any clear.

@@ -507,10 +507,10 @@ export interface PostFocusRead {
  * | typed | no    | no held count needed (`needsHeldCount`), a sole `id`, no tail retype (ADR 0028) | no    | `unread`      |
  * | typed | no    | holds nothing, or bullets alone (fill-facts.ts#heldText)                        | yes   | `after-focus` |
  * | typed | no    | plain content, a sole `id`: an append is judged by where the value lies         | no    | `before-tap`  |
- * | typed | no    | plain content, any other: the field, as focus may have moved it, for the twin   | yes   | `before-tap`  |
+ * | typed | no    | plain content, any other: the field, as focus may have moved it, and its screen | yes   | `before-tap`  |
  * With clear no count is asked (the read-back compares to the value, and wipes and retypes a mismatch: `HeldFrom`).
- * On plain content the read feeds the twin fallback alone: the count and the earlier text stay the pre-tap field's
- * (`HeldFrom`). The cost of either `before-tap` read: one tree read per such fill (ADR 0028's A107 and A125
+ * On plain content the count and the earlier text stay the pre-tap field's (`HeldFrom`), a sole `id`'s; the read's
+ * screen still feeds the twin fallback and `whereTyped`'s other inputs (fill-type.ts), as on every row that reads. The cost of either `before-tap` read: one tree read per such fill (ADR 0028's A107 and A125
  * amendments). The gate's reasons — what the read feeds and why none of it matters on that row — are ADR 0028's and
  * fill.ts's. Pure.
  */
