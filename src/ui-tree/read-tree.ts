@@ -526,9 +526,10 @@ export function showsProgress(tree: UiNode): boolean {
  *   SwiftUI lists, of what lies off the screen too), but the screen replaced: a sheet or a modal dismissed, the app
  *   gone to another screen. Its own: an id on a screen frame (`isScreenFrame`) is left out — uiautomator's decor
  *   `android:id/content`, which the parser strips to `container:content`, is on every Android read (an edge-to-edge
- *   window's lists nothing else of the decor; under a classic ActionBar the bar's and the system-bar backgrounds' ids
- *   are listed too, none a frame — ADR 0018, residual 22); a dismiss region's or a dim's id is left out too, at the
- *   cost `isScreenFrame` states.
+ *   window under gesture navigation lists nothing else of the decor; one under three-button navigation lists its
+ *   navigation bar's background, one not edge to edge its system-bar backgrounds, one under an ActionBar the bar's ids
+ *   with a `content` that no longer fills the screen — ids of its own, none a frame, ADR 0018, residual 22); a dismiss
+ *   region's or a dim's id is left out too, at the cost `isScreenFrame` states.
  *   A read with no id of its own says nothing either way.
  * One walk, beside `screenOf`'s.
  */
@@ -619,8 +620,10 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * `Application 'AveriLab'` alone. Residuals, stated:
  * - a screen whose reads list no id at all (idb's UIKit table rows, NI1), or none but a screen frame's (an Android
  *   screen whose views carry no resource-id: the lab's carousels, held-no), is never told changed; nor, on Android, is
- *   a screen replaced under a classic ActionBar, whose decor ids below and around the bar both reads list — measured
- *   live, where edge to edge and in a centred dialog the change is told (ADR 0018, residual 22);
+ *   a screen replaced in a window whose reads both list a decor id of its own — the ActionBar's, or the system-bar
+ *   backgrounds of a window not edge to edge or under three-button navigation. Measured live under the ActionBar,
+ *   where edge to edge under gesture navigation and in a centred dialog the change is told; the rest read from their
+ *   dumps (ADR 0018, residual 22);
  * - RECYCLED ROWS give a loud stop: under idb, which lists no scroll view, a fling that replaces every identified row
  *   it lists — touching down on a row or a gap — reads `changed` (the stop where the scroll could have gone on: the
  *   failure the decision prefers to a claimed stop); a list that also lists a node the read after keeps under the

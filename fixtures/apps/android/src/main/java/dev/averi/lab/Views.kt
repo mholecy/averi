@@ -12,11 +12,12 @@ package dev.averi.lab
 // residual "Compose, and anything not location-sorted, stay on draw order") — hosted there, these cells would measure
 // that residual instead of the mark (tests/ui-tree/draw-order-android-views-twin.test.ts, P2).
 //
-// Also the screen-change cells (backlog A136, `swapScreen`): a drag on a list that replaces the screen, the live
-// golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework ActionBar, in a dialog.
-//
 // Laid out in PIXELS from Base's slots (Base.kt: 300x64 dp, centred, the centre 142 + 180·slot dp down), each view at a
 // fixed place in one full-screen FrameLayout; the predictions' geometry (1080x2220 at density 2.75) is in that test.
+//
+// Also the screen-change cells (backlog A136, `swapScreen`): a drag on a list that replaces the screen, the live
+// golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework ActionBar, in a dialog.
+// They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 
 import android.annotation.SuppressLint
 import android.app.Activity

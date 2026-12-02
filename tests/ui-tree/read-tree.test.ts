@@ -885,7 +885,8 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
 // A136 (ADR 0018 residual 22): the screen-change cells (Views.kt#swapScreen) as the emulator dumped them — page one, a
 // ScrollView of identified rows, and the `-two` twin, the page a drag swaps in, identified as its cell's. The live
 // `changed:` cases (scripts/truth/live-changed.ts) read the same pairs: views-swap and views-dialog-swap said the
-// change, views-actionbar-swap claimed the goal visible.
+// change, views-actionbar-swap claimed the goal visible. Each stroke starts where the live run's did, its recorded
+// touch-down (docs/truth/live-records/android-changed-a136-1.json; the same in -2 and -3).
 describe('screenChangedUnder on the screen-change cells — what their dumps give today', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const read = (dump: string): IdentifiedRead => {
@@ -894,15 +895,15 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
   };
   const pair = (cell: string) => [read(cell), read(`${cell}-two`)] as const;
 
-  it("views-swap, edge to edge, a stroke from Row 6 (540,1254): changed — the decor's `content` is the whole screen, a frame, and no other id is shared", () => {
+  it("views-swap, edge to edge, the live stroke from Row 9 (540,1833): changed — the decor's `content` is the whole screen, a frame, and no other id is shared", () => {
     const [one, two] = pair('views-swap');
     expect(anotherScreen(one.identity, two.identity)).toBe(true);
-    const change = screenChangedUnder(one, two, [{ x: 540, y: 1254 }]);
-    expect(change?.gone).toEqual(expect.arrayContaining(['lab.views-swap.page1', 'lab.views-swap.list', 'lab.views-swap.row6']));
+    const change = screenChangedUnder(one, two, [{ x: 540, y: 1833 }]);
+    expect(change?.gone).toEqual(expect.arrayContaining(['lab.views-swap.page1', 'lab.views-swap.list', 'lab.views-swap.row9']));
     expect(change?.gone).not.toContain('content');
   });
 
-  it('views-actionbar-swap, under the framework ActionBar: never another screen — `content` (below the bar) and the decor\'s bar and system-bar backgrounds are ids of its own, listed on both pages', () => {
+  it('views-actionbar-swap, under the framework ActionBar, the live stroke from Row 8 (540,1802): never another screen — `content` (below the bar) and the decor\'s bar and system-bar backgrounds are ids of its own, listed on both pages', () => {
     const [one, two] = pair('views-actionbar-swap');
     expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id)).sort()).toEqual([
       'container:action_bar',
@@ -912,15 +913,21 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
       'other:statusBarBackground',
     ]);
     expect(anotherScreen(one.identity, two.identity)).toBe(false);
-    expect(screenChangedUnder(one, two, [{ x: 540, y: 1364 }])).toBeUndefined();
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
   });
 
-  it("views-dialog-swap, a 320x560 dp dialog: changed — uiautomator dumps the dialog's window alone, so its `content` fills the dump's screen and is a frame", () => {
+  it("views-dialog-swap, a 320x560 dp dialog, the live stroke from Row 7 (540,1607): changed — uiautomator dumps the dialog's window alone, so its `content` fills the dump's screen and is a frame", () => {
     const [one, two] = pair('views-dialog-swap');
     expect(one.tree.rect).toEqual(one.tree.children[0]?.rect);
     expect(one.identity.ids.has('container:content') && !one.identity.ownIds.has('container:content')).toBe(true);
     expect(anotherScreen(one.identity, two.identity)).toBe(true);
-    expect(screenChangedUnder(one, two, [{ x: 540, y: 1484 }])?.gone).toContain('lab.views-dialog-swap.row6');
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1607 }])?.gone).toContain('lab.views-dialog-swap.row7');
+  });
+
+  // Not the ActionBar alone: a window that is not edge to edge, or one under three-button navigation, lists the
+  // system-bar background behind its bar as an id of its own, and two screens of it share that id (residual 22).
+  it('bands-three-button, edge to edge under three-button navigation: the navigation bar\'s background is an id of its own', () => {
+    expect([...read('bands-three-button').identity.ownIds]).toContain('other:navigationBarBackground');
   });
 });
 

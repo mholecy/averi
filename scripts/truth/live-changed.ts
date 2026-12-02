@@ -23,7 +23,9 @@ const SWAP = { kind: 'screen', tag: 'two' } as const;
  * One scroll_until's reply against the app's log since the launch: no swap logged is LOUD `no-swap` (the drag never
  * replaced the screen, so nothing was asked); the swap logged and the changed stop said is ok; the swap logged and the
  * goal claimed visible is MISMATCH `changed-claim` (found on the screen averi's own stroke put there, and said found);
- * the swap logged and any other reply is LOUD `not-reached` — nothing claimed, the change unsaid.
+ * the swap logged and any other reply is LOUD `not-reached` — nothing claimed, the change unsaid. Only the claim can
+ * fail the gate, as a MISMATCH no KNOWN entry holds; a LOUD `no-swap` or `not-reached` is reported and fails no run
+ * (live-known.ts's convention).
  */
 export function judgeChangedScroll([scroll]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
   const kind = replyKind(scroll);
