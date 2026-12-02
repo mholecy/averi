@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
-import { absenceVerdict, presenceVerdict } from '../../src/ui-tree/verdict.js';
+import { absenceVerdict, bareTimeoutNote, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 
 /**
@@ -86,5 +86,24 @@ describe('presenceVerdict and absenceVerdict on an empty medium sheet', () => {
   it('the fail-closed answer for a host target under an empty medium sheet: unknown, present or absent', () => {
     expect(presenceVerdict([], tree)).toBe('unknown');
     expect(absenceVerdict([], PORTRAIT, tree)).toBe('unknown');
+  });
+
+  // Its root is marked presented (adapters/ios-tree-source.ts#listsPresentedLayer): the screen is rendered, and no
+  // longer poll brings in what lies beneath the sheet — so the timeout's note says the layer, not "had not rendered".
+  it('a poll that timed out on it: the note says the presented layer listed alone and to close it — not "a longer timeout may be all it needs"', () => {
+    expect(bareTimeoutNote(tree)).toBe(
+      'the last UI tree read was bare, 4 nodes (roles: other ×3, container ×1) holding only a presented layer, listed alone and listing nothing ' +
+        'of its own (the screen beneath it is not in this read), so it could not decide this — the screen is rendered and no longer timeout ' +
+        'changes this read: close the layer, or compare with screenshot',
+    );
+  });
+
+  it('the root\'s mark is the switch: the same read unmarked keeps the bare note byte for byte', () => {
+    const { presentation: _mark, ...unmarked } = tree;
+    expect(bareTimeoutNote(unmarked)).toBe(
+      "the last UI tree read was bare, 4 nodes (roles: other ×3, container ×1) holding nothing of the app's (only wrappers, unlabeled decoration, " +
+        "or iOS's status bar and launch icon), so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, " +
+        'and a longer timeout may be all it needs',
+    );
   });
 });

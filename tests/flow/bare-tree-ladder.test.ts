@@ -859,3 +859,76 @@ describe('iOS 27 idb: SpringBoard\'s launch tree is bare — no wipe, no absence
     });
   });
 });
+
+/**
+ * idb's read of a medium sheet presented over a scrolled host, measured
+ * (tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json): the
+ * Application and the sheet's two dismiss regions alone, its root marked
+ * presented (adapters/ios-tree-source.ts#listsPresentedLayer). Bare
+ * (ui-tree/bare-tree.ts#isBareTree), so the ladder still wipes nothing — but
+ * the screen is rendered and no wait changes the read, so every line names the
+ * presented layer and says to close it, never to wait for the screen to render.
+ */
+describe('idb\'s empty medium sheet: bare, no wipe, and every unread line names the presented layer listed alone', () => {
+  const SHEET = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));
+  const HELD =
+    `every UI tree read was bare, the last one ${treeShape(SHEET)} holding only a presented layer, listed alone and listing nothing of its own ` +
+    '(the screen beneath it is not in this read)';
+  const LOOP_CFG = parseConfig(`
+app:
+  ios: { bundleId: ${PKG} }
+states:
+  host:
+    detect: { element: { id: login_screen } }
+    reach: [back_round, fresh_launch]
+  host_no_reach:
+    detect: { element: { id: login_screen } }
+flows:
+  back_round:
+    requires: host
+    steps:
+      - tap: { id: later }
+  fresh_launch:
+    steps:
+      - launch: { clearState: true }
+`);
+  const REFUSED =
+    'refused: the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe before it never read a ' +
+    `RENDERED UI tree, a second look included — ${HELD} — so whether the app is in "host" is unknown. ` +
+    'Compare with screenshot; retry once the layer is closed, or run_flow "fresh_launch" runs it deliberately';
+
+  it('the measured read is bare and its root is marked presented', () => {
+    expect(isBareTree(SHEET)).toBe(true);
+    expect(SHEET.presentation).toBeDefined();
+  });
+
+  it('ensure_state: ⚠ detect names the layer; the re-entry and the ⛔ refusal say to close it; nothing is wiped', async () => {
+    const { fake } = timeline(() => SHEET, 'ios');
+    const error = await failure(FlowEngine.run(LOOP_CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'host' }));
+    expect(fake.launches).toEqual([]);
+    expect(error.trace.find((t) => t.action === '⚠ detect')?.detail).toBe(`element id:"login_screen" treated as not detected — ${HELD}`);
+    expect(error.trace.find((t) => t.action === '⚠ reach back_round')?.detail).toContain(
+      `ensure_state host re-entered itself: states.host → flows.back_round → states.host — none of this loop's states could be read on this probe (${HELD}), ` +
+        'so its rungs can only call each other; retry once the layer is closed, or drop the requires: that closes the loop',
+    );
+    expect(error.trace.find((t) => t.action === '⛔ reach fresh_launch')?.detail).toBe(REFUSED);
+  });
+
+  it('the sheet, then a second look whose every read failed: the refusal still names the layer, and the failure after it', async () => {
+    const lost = new Error('idb describe-all failed');
+    const { fake } = timeline((_, read) => (read === 0 ? SHEET : lost), 'ios');
+    const error = await failure(FlowEngine.run(CFG, fake, { ...FAST, ensureTimeoutMs: 120 }, { state: 'logged_out' }));
+    expect(fake.launches).toEqual([]);
+    expect(error.trace.find((t) => t.action === '⛔ reach fresh_launch')?.detail).toBe(
+      'refused: the rung is DESTRUCTIVE (it wipes app state, and any device registration with it), and the detect probe before it never read a ' +
+        `RENDERED UI tree, a second look included — ${HELD}, and every read after it failed (last UI tree read failed: ${lost.message}) — ` +
+        'so whether the app is in "logged_out" is unknown. Compare with screenshot; retry once the layer is closed, or run_flow "fresh_launch" runs it deliberately',
+    );
+  });
+
+  it('no reach flows: "could not be checked", the layer named', async () => {
+    const { fake } = timeline(() => SHEET, 'ios');
+    const error = await failure(FlowEngine.run(LOOP_CFG, fake, FAST, { state: 'host_no_reach' }));
+    expect(error.message.split('\n')[0]).toBe(`State "host_no_reach" could not be checked (${HELD}) and it has no reach flows`);
+  });
+});

@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { deepLinkText, launchText, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
+import type { UiNode } from '../../src/adapters/types.js';
 import { el, node, screen } from '../helpers/fake.js';
 
 describe('tap and type_text response lines', () => {
@@ -110,6 +113,29 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
       `⚠ The tree is bare: 2 nodes, nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon). ${BARE_TAIL}`,
     );
     expect(snapshotNote(node({ role: 'container', rect: ZERO }))).toMatch(/^⚠ The tree is bare: 1 node, nothing of the app's/);
+  });
+
+  /**
+   * idb's read of a medium sheet presented over a scrolled host, measured: the Application and the sheet's two dismiss
+   * regions alone, its root marked presented (adapters/ios-tree-source.ts#listsPresentedLayer). Bare, but on a
+   * rendered screen no wait changes: the note says the presented layer, not "loading" or "stuck".
+   */
+  const SHEET = (): UiNode =>
+    parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));
+  const PRESENTED_TAIL =
+    "only a presented layer, listed alone and listing nothing of its own (the screen beneath it is not in this read). " +
+    'The screen is rendered and no wait changes this read: close the layer, or compare with screenshot — do not read the element as absent.';
+
+  it('a bare tree whose root is marked presented (idb\'s empty medium sheet): the layer listed alone, close it — no "still loading", no "stuck", no assert', () => {
+    expect(snapshotNote(SHEET(), match('label~"Row 7"'))).toBe(`⚠ 0 matches for label~"Row 7", and the tree is bare: 4 nodes, ${PRESENTED_TAIL}`);
+    expect(snapshotNote(SHEET())).toBe(`⚠ The tree is bare: 4 nodes, ${PRESENTED_TAIL}`);
+  });
+
+  it('the root\'s mark is the switch: the same read unmarked keeps the bare note byte for byte', () => {
+    const { presentation: _mark, ...unmarked } = SHEET();
+    expect(snapshotNote(unmarked)).toBe(
+      `⚠ The tree is bare: 4 nodes, nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon). ${BARE_TAIL}`,
+    );
   });
 });
 
