@@ -66,6 +66,7 @@ describe('missOf — (tree, target) → Miss, one table', () => {
 
     // A layer listed alone outranks idb's dialect: the screen beneath is not in the list at all.
     ['idb, a sheet over the screen (its dismiss region listed)', { tree: idb('sheet-medium') }, 'id:lab.sheet-medium.A', { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' }],
+    ['idb, a sheet listing nothing of its own over a host (sheet-medium-edges, a bare tree): the presented layer is decided before the bare read', { tree: idb('sheet-medium-edges') }, 'id:lab.sheet-medium-edges.M', { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' }],
     ['idb, a large sheet with no dismiss region, listing the sheet\'s own ids: idb\'s dialect', { tree: idb('sheet-background') }, 'id:lab.sheet-background.A', idR('lab.sheet-background.A')],
 
     // Android: the windows uiautomator lists.
