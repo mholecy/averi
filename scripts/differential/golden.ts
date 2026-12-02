@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import type { Recording } from './corpus.js';
-import { configFor, connect, type Outcome } from './differential.js';
+import { connect, replayConfigs, type Outcome } from './differential.js';
 import { absentExpectations, expectations, formExpectations, sent, type Expectation, type Verb } from './golden-spec.js';
 import { replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
@@ -153,8 +153,13 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
     ...(windowDisplays !== undefined && { windowDisplays }),
     ...(windowManager !== undefined && { windowManager }),
   };
-  const config = await configFor(recording, undefined, truth.config);
-  const c = await connect(side, recording, profile);
+  // The replay's averi.yaml, removed when the replay ends: below, or here when the connection is refused.
+  const configs = replayConfigs();
+  const config = await configs.configFor(recording, undefined, truth.config);
+  const c = await connect(side, recording, profile).catch(async (e: unknown) => {
+    await configs.remove();
+    throw e;
+  });
   // One row asked and judged, keyed by its target (`tag` unless the row names its own, Expectation.target): an `ocr` row
   // on a host whose recognizer cannot read is skipped, not asked (ocrAvailability).
   const ask = async (e: Expectation, tag: string): Promise<void> => {
@@ -192,6 +197,7 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
     }
   } finally {
     await c.close();
+    await configs.remove();
   }
   return result;
 }

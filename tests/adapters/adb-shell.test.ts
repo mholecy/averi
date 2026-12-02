@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -86,9 +86,14 @@ describe('shellCommandLine — the device sh receives the argv unchanged', () =>
 
 describe('the stand-in device sh (tests/helpers/device-sh.ts) runs nothing but its recorders', () => {
   it('an unlisted command fails loudly instead of executing on the host', () => {
-    const marker = join(mkdtempSync(join(tmpdir(), 'averi-device-sh-')), 'ran');
-    expect(() => runOnDeviceSh(`am start; touch ${marker}`)).toThrow(/should not have.*touch/s);
-    expect(existsSync(marker)).toBe(false);
+    const dir = mkdtempSync(join(tmpdir(), 'averi-device-sh-'));
+    try {
+      const marker = join(dir, 'ran');
+      expect(() => runOnDeviceSh(`am start; touch ${marker}`)).toThrow(/should not have.*touch/s);
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it('an injected command does too', () => {
     expect(() => runOnDeviceSh('am start -d app://x/;id')).toThrow(/should not have/);

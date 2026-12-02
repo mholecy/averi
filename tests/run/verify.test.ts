@@ -1404,18 +1404,21 @@ describe('baselineDir reaches the Verifier', () => {
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
     const dir = await mkdtemp(join(tmpdir(), 'averi-baseline-'));
+    try {
+      const out = await runVerification(
+        request({
+          platforms: ['android'],
+          baselineDir: dir,
+          specs: [{ screenshot: { baseline: 'dash' } }],
+        }),
+        async () => fake('android'),
+      );
 
-    const out = await runVerification(
-      request({
-        platforms: ['android'],
-        baselineDir: dir,
-        specs: [{ screenshot: { baseline: 'dash' } }],
-      }),
-      async () => fake('android'),
-    );
-
-    expect(out.sections[0]).toContain('baseline created at');
-    expect(await readdir(join(dir, 'android'))).toEqual(['dash.png']);
+      expect(out.sections[0]).toContain('baseline created at');
+      expect(await readdir(join(dir, 'android'))).toEqual(['dash.png']);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

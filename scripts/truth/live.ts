@@ -1,11 +1,11 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import type { IosTreeSourceKind } from '../../src/adapters/ios-node.js';
 import { listIosDevices } from '../../src/adapters/discovery.js';
 import { errorMessage } from '../../src/util/error-message.js';
+import { processTempDir } from '../process-temp-dir.js';
 import { connectInProcess, type InProcess } from '../differential/connection.js';
 import type { Platform } from '../differential/corpus.js';
 import { liveIosLine, loadSide } from '../differential/side.js';
@@ -216,11 +216,11 @@ function connect(): Promise<InProcess> {
   return connectInProcess(averi!, registry, 'live-golden');
 }
 
-const configDir = join(tmpdir(), `averi-live-${process.pid}`);
-await mkdir(configDir, { recursive: true });
+/** The run's averi.yaml files: made with the first case's, removed when the process exits (a rejudge makes none). */
+const configDir = processTempDir('averi-live');
 async function configFor(source: Source, c: Case): Promise<string> {
   const { dismiss, flows, states } = c;
-  const path = join(configDir, `averi-${source}${dismiss === undefined ? '' : '-dismiss'}${flows === undefined && states === undefined ? '' : `-${c.id}`}.yaml`);
+  const path = join(configDir(), `averi-${source}${dismiss === undefined ? '' : '-dismiss'}${flows === undefined && states === undefined ? '' : `-${c.id}`}.yaml`);
   // JSON is YAML (live-cases.ts#caseConfig).
   await writeFile(path, JSON.stringify(caseConfig(source, c, app)));
   return path;

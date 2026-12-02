@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
-import { configFor, type Outcome } from '../../scripts/differential/differential.js';
+import { dirname } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { replayConfigs, type Outcome } from '../../scripts/differential/differential.js';
 import { absentExpectations, directionRow, dismissRow, expectations, landed, strokeable, strokesOff, type Expectation } from '../../scripts/differential/golden-spec.js';
 import type { AbsentTarget, CellTruth, Geometry, Rect, TargetTruth } from '../../scripts/truth/schema.js';
 
@@ -452,6 +454,9 @@ describe('R-dismiss and R-direction', () => {
 
 describe('a cell\'s averi.yaml variant (CellTruth.config)', () => {
   const rec = { id: 'r/x.wda.json', run: 'r', file: 'x.wda.json', platform: 'ios' as const, source: 'wda' as const, form: 'raw' as const, payload: '/dev/null' };
+  const configs = replayConfigs();
+  const configFor = configs.configFor;
+  afterAll(() => configs.remove());
   it('without one, the config is what it always was', async () => {
     expect(JSON.parse(await readFile(await configFor(rec, undefined), 'utf8'))).toEqual({ app: { android: { package: 'differential.app' }, ios: { bundleId: 'differential.app', treeSource: 'wda' } } });
   });
@@ -463,6 +468,32 @@ describe('a cell\'s averi.yaml variant (CellTruth.config)', () => {
     const c = JSON.parse(await readFile(await configFor(rec, ['escape'], { ios: { keyboardDismiss: ['accessory'] } }), 'utf8'));
     expect(c.app.ios.keyboardDismiss).toEqual(['accessory']);
     expect(JSON.parse(await readFile(await configFor(rec, ['escape']), 'utf8')).app.ios.keyboardDismiss).toEqual(['escape']);
+  });
+});
+
+describe('a replay\'s averi.yaml files (differential.ts#replayConfigs): one folder, removed when the replay ends', () => {
+  const rec = { id: 'r/x.wda.json', run: 'r', file: 'x.wda.json', platform: 'ios' as const, source: 'wda' as const, form: 'raw' as const, payload: '/dev/null' };
+  it('every file of one replay in one folder; remove takes the folder with them', async () => {
+    const configs = replayConfigs();
+    const first = await configs.configFor(rec, undefined);
+    const second = await configs.configFor(rec, ['escape']);
+    expect(dirname(second)).toBe(dirname(first));
+    expect(second).not.toBe(first);
+    await configs.remove();
+    expect(existsSync(dirname(first))).toBe(false);
+  });
+  it('two replays, two folders: one replay\'s remove leaves the other\'s files', async () => {
+    const a = replayConfigs();
+    const b = replayConfigs();
+    const fromA = await a.configFor(rec, undefined);
+    const fromB = await b.configFor(rec, undefined);
+    expect(dirname(fromA)).not.toBe(dirname(fromB));
+    await a.remove();
+    expect(existsSync(fromB)).toBe(true);
+    await b.remove();
+  });
+  it('a replay that wrote no file removes nothing, and says nothing', async () => {
+    await expect(replayConfigs().remove()).resolves.toBeUndefined();
   });
 });
 
