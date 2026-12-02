@@ -423,7 +423,7 @@
     "group": "lab",
     "tests": ["tests/truth/replies.test.ts"],
     "floor": 96,
-    "baseline": "98.08 % on 2026-11-10 (T15 after review round 1: hedgeWhy, its clause read between the lead and ` — it may be cut there`, HEDGE_WHYS tied to src's Flush at compile time; cold): 418 mutants, 416 valid (2 runtime errors), 7 survived, 1 without coverage — T13's seven, none in T15's code; floor 95 → 96"
+    "baseline": "98.11 % on 2026-12-02 (A105a review: flowDone, a non-error reply holding its own `flow <name>: done` line; narrowed run, cold): 426 mutants, 424 valid (2 runtime errors), 7 survived, 1 without coverage — T13's seven and its uncovered one, none in flowDone's code"
   },
   "scripts/truth/live-carousel.ts": {
     "group": "lab",

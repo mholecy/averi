@@ -449,6 +449,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/replies.ts
 
+- 98.08 % on 2026-11-10 (T15 after review round 1: hedgeWhy, its clause read between the lead and ` — it may be cut there`, HEDGE_WHYS tied to src's Flush at compile time; cold): 418 mutants, 416 valid (2 runtime errors), 7 survived, 1 without coverage — T13's seven, none in T15's code; floor 95 → 96
 - 97.86 % on 2026-11-10 (T13, joined; cold): 376 mutants, 374 valid (2 runtime errors), 7 survived, 1 without coverage, all equivalent, its own test alone (the same score with the judges' tests in the group) — HEDGE_WHAT_PATTERN's longest-first sort removed or broken three ways (the alternation is followed by `): `, so backtracking reaches the longest whatever the order); bareEntry's `first !== undefined` true (RegExp.test(undefined) reads "undefined", which never matches); MOVED_TAP's last `\d+` cut to `\d` (an unanchored tail: any reply the whole pattern takes, the cut one takes); namesUntried's `end >= 0` as `> 0` (a found end lies past the lead); snapshotNodes' `end < 2` false (end 1 slices `[`, which JSON.parse refuses into the same undefined) and its catch emptied (undefined either way, no coverage). The bandSaid test's one device record copied into the sandbox
 
 ## scripts/truth/live-carousel.ts
