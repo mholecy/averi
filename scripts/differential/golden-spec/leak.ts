@@ -246,7 +246,11 @@ function inTreeRead(row: Replied, run: string): boolean {
   return tree.split(run).length === row.reply.split(run).length;
 }
 
-/** A bullet of a mask (src/ui-tree/masked-value.ts#BULLETS), and a text that is nothing else. */
+/**
+ * A bullet of a mask (src/ui-tree/masked-value.ts#BULLETS), and a text that is nothing else: the harness's own reading,
+ * no averi code, so the bullets alone — a text averi also takes for a mask (masked-value.ts#ALSO_MASKS, `****`) is not
+ * MASK's here, and a quote of it is judged.
+ */
 const MASKED = /[•●]/;
 const ALL_MASKED = /^[•●]+$/;
 
@@ -278,8 +282,8 @@ export const MASKED_TREE_READ: Excuse = {
 /**
  * A secure input's reading with no bullet in ui_snapshot's JSON: idb gives an empty secure field's placeholder
  * (`4 digits`) as its AXValue, which is no typed character, and a revealed password may stay marked secure (Android's
- * `password="true"` over plain text), whose plain value ADR 0043 already lets be quoted. Named apart from the tree read
- * so the count says which.
+ * `password="true"` over plain text, not measured), whose plain value is ADR 0043's residual of a revealed password
+ * (its A149 paragraph). Named apart from the tree read so the count says which.
  */
 export const UNMASKED_SECURE_TREE_READ: Excuse = {
   name: 'an unmasked secure reading in the tree read',

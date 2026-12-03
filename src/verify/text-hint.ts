@@ -1,6 +1,6 @@
 import { everyNode, type UiNode } from '../adapters/types.js';
 import { escapeRegExp } from '../util/regex.js';
-import { listedText } from '../ui-tree/node-words.js';
+import { listedText, type TextPolicy } from '../ui-tree/node-words.js';
 import { namePairs, readingDifference, type RecognizerDifference } from './ocr-fold.js';
 import { normalizeText } from './text-parity.js';
 
@@ -76,13 +76,12 @@ function occursAsSegment(haystack: string, needle: string): boolean {
  * by its length and rect).
  */
 export function textHint(expected: string, scope: { subject: UiNode[] } | { tree: UiNode }): string | undefined {
-  const isSubject = 'subject' in scope;
-  const candidates = isSubject ? scope.subject : [...everyNode(scope.tree)];
-  return containsTextHint(candidates, expected, isSubject) ?? foldedTextHint(candidates, expected);
+  const [candidates, policy]: [UiNode[], TextPolicy] = 'subject' in scope ? [scope.subject, 'subject'] : [[...everyNode(scope.tree)], 'own-text'];
+  return containsTextHint(candidates, expected, policy) ?? foldedTextHint(candidates, expected);
 }
 
-/** A node whose text CONTAINS the expected string as a whole segment (a combined label); `isSubject`: the nodes are the assert's subject. */
-function containsTextHint(candidates: UiNode[], expected: string, isSubject: boolean): string | undefined {
+/** A node whose text CONTAINS the expected string as a whole segment (a combined label), each said under `policy`. */
+function containsTextHint(candidates: UiNode[], expected: string, policy: TextPolicy): string | undefined {
   if (expected === '') return undefined;
   // The field that holds the string is the one named, as foldedTextHint names its own: a labelled field's value is
   // `value=`, never the label beside it.
@@ -100,7 +99,7 @@ function containsTextHint(candidates: UiNode[], expected: string, isSubject: boo
   if (hits.length === 0) return undefined;
   const shown = hits
     .slice(0, 3)
-    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${listedText(node, text, isSubject ? 'subject' : 'own-text')}`)
+    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${listedText(node, text, policy)}`)
     .join('\n');
   return (
     `no node has this exact text, but ${hits.length} node(s) CONTAIN it as a whole segment:\n${shown}\n` +

@@ -242,7 +242,7 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * One node an element assert found, as its content line says it: its label, and its value beside it when it has both
  * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
  * toggle holds the asserted value in its value; one text when they agree or only one is there. Each text is said as
- * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54 and A103
+ * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54, A103 and A147
  * amendments): quoted, value included, except a secure or not-known-plain input's reading masked in part, said by its
  * length; other nodes are said by ui-tree/node-words.ts#listedText.
  */

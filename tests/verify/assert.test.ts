@@ -639,7 +639,7 @@ describe('exact-text misses hint at a combined accessibility element', () => {
   });
 
   it("says a not-known-plain input's partly masked value by its length in the hint too, as its content line does (A147)", async () => {
-    // The hint names the assert's subject as the content line does (ui-tree/node-words.ts#NamingPolicy `subject`): a
+    // The hint names the assert's subject as the content line does (ui-tree/node-words.ts#SubjectPolicy): a
     // partly masked reading of an input not known to be plain holds typed characters, so the hint gives it by its
     // length and rect, never quoted.
     resetLayout();

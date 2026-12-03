@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
+import { ocrFold, readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
 
 /**
  * The recognizer's fold over strings (src/verify/ocr-fold.ts): what a `match`
@@ -139,5 +139,15 @@ describe('readingDifference', () => {
 
   it('composed and decomposed letters differ in no pair', () => {
     expect(readingDifference('ť', 'ť')).toEqual({ pairs: [], reason: 'the same letters, encoded differently' });
+  });
+});
+
+// verify/text-hint.ts#foldedTextHint quotes its hit in either scope, a masked input's reading included, because a
+// fold touches no mask character: a partly masked reading is folded to no other text, so the hint never says it as
+// anything the caller did not write (A147).
+describe('ocr-fold — the mask characters are no recognizer reading', () => {
+  it.each(['•', '●', '∙', '·', '*'])('%s folds to itself and is read as nothing else', (mask) => {
+    expect(ocrFold(`${mask}${mask}t`)).toBe(`${mask}${mask}t`);
+    expect(readingDifference(`${mask}${mask}t`, 'abt')).toBeUndefined();
   });
 });

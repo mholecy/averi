@@ -525,7 +525,7 @@ function differingSpans(a: readonly ReadUnit[], b: readonly string[]): { pairs: 
   return { pairs, kinds };
 }
 
-/** How a reading matches a `match` pattern: as read, or only with characters folded. */
+/** How a reading matches a `match` pattern: as read (`{}`, no `folded`), or only with characters folded. */
 export interface ReadingMatch {
   /** The characters folded for the match; absent when the reading matched as read. */
   folded?: FoldedMatch;

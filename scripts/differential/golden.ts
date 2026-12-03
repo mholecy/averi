@@ -172,9 +172,9 @@ export async function goldenRecording(recording: Recording, side: Side, options:
   try {
     const config = await configs.configFor(recording, undefined, truth.config);
     const c = await connect(side, recording, profile);
-    // The rows asked, with their replies: the leak judge's input, and the rows the sentinel replay asks again.
-    const asked: Replied[] = [];
-    const calls: Call[] = [];
+    // The rows asked, each its reply and the call that drew it: the leak judge's input, and the rows the sentinel
+    // replay asks again.
+    const asked: Asked[] = [];
     // One row asked and judged, keyed by its target (`tag` unless the row names its own, Expectation.target): an `ocr`
     // row on a host whose recognizer cannot read is skipped, not asked (ocrAvailability).
     const ask = async (e: Expectation, tag: string): Promise<void> => {
@@ -185,8 +185,7 @@ export async function goldenRecording(recording: Recording, side: Side, options:
       }
       const outcome = await c.call(e.call, config);
       result.checks.push(checkOf(recording.id, e.target ?? tag, e.verb, e.says, e.judge(outcome), outcome, e.read?.(outcome)));
-      asked.push({ target: e.target ?? tag, verb: e.verb, tool: e.call.tool, args: e.call.args, reply: outcome.reply });
-      calls.push(e.call);
+      asked.push({ row: { target: e.target ?? tag, verb: e.verb, tool: e.call.tool, args: e.call.args, reply: outcome.reply }, call: e.call });
     };
     try {
       for (const t of truth.targets) {
@@ -219,12 +218,26 @@ export async function goldenRecording(recording: Recording, side: Side, options:
     // A capture no row asked (views-autocomplete) has no reply to judge: no leak check either.
     const trees = [recording.payload, ...(afterBackXml === undefined ? [] : [afterBackXml])];
     const inputs = trees.flatMap((t) => inputsIn(t, recording.source));
-    if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked, inputs, excuses));
-    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay(recording, side, profile, config, asked, calls, excuses));
+    if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked.map((a) => a.row), inputs, excuses));
+    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses));
   } finally {
     await configs.remove();
   }
   return result;
+}
+
+/** A row asked in a capture's replay: its reply as the leak judge reads it, and the call that drew it. */
+interface Asked {
+  readonly row: Replied;
+  readonly call: Call;
+}
+
+/** The capture a replay serves, and where: what the sentinel replay serves again with its tree changed. */
+interface Served {
+  readonly recording: Recording;
+  readonly side: Side;
+  readonly profile: DeviceProfile;
+  readonly config: string;
 }
 
 /**
@@ -232,11 +245,11 @@ export async function goldenRecording(recording: Recording, side: Side, options:
  * one sentinel per field across both — with every input's text a sentinel of its own, and every row asked in the
  * capture's replay asked again, each argument that is a recorded text the same sentinel (leak.ts#swapped: an expected
  * text that is the value, or a selector condition whose whole value it is, names the sentinel, so the call reaches what
- * it reached). The fake device serves
- * the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge reads these replies — the rows' own
- * judges asked the recorded tree — as `<capture> sentinels leak`; a reply with a harness fault is that check's fault.
+ * it reached). The fake device serves the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge
+ * reads these replies — the rows' own judges asked the recorded tree — as `<capture> sentinels leak`; a reply with a
+ * harness fault is that check's fault.
  */
-async function sentinelReplay(recording: Recording, side: Side, profile: DeviceProfile, config: string, asked: readonly Replied[], calls: readonly Call[], excuses: readonly Excuse[]): Promise<GoldenCheck> {
+async function sentinelReplay({ recording, side, profile, config }: Served, asked: readonly Asked[], excuses: readonly Excuse[]): Promise<GoldenCheck> {
   const shown = sentinelled(recording.payload, recording.source);
   const back = profile.afterBackXml === undefined ? undefined : sentinelled(profile.afterBackXml, recording.source, shown.sentinels);
   const swaps = [...shown.swaps, ...(back?.swaps.filter(([v]) => !shown.swaps.some(([w]) => w === v)) ?? [])];
@@ -244,8 +257,7 @@ async function sentinelReplay(recording: Recording, side: Side, profile: DeviceP
   const replied: Replied[] = [];
   const faults: string[] = [];
   try {
-    for (const [i, row] of asked.entries()) {
-      const call = calls[i];
+    for (const { row, call } of asked) {
       const outcome = await c.call({ ...call, args: swapped(call.args, swaps) }, config);
       replied.push({ ...row, args: swapped(row.args, swaps), reply: outcome.reply });
       faults.push(...faultsOf(outcome).map((f) => `${row.target} ${row.verb}: ${f}`));

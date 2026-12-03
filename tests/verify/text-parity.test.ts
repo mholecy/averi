@@ -6,7 +6,6 @@ import { measuredFrameFor, type MeasuredFrame, type TreeFrame, type Undecoded } 
 import { sizeOnlyPng } from '../helpers/fake.js';
 import type { PollVerdict } from '../../src/verify/poll-verdict.js';
 import { windowWidth } from '../../src/verify/scale.js';
-import { ocrFold, readingDifference } from '../../src/verify/ocr-fold.js';
 import { escapeRegExp } from '../../src/util/regex.js';
 import { parseLayoutContract, type LayoutContract } from '../../src/verify/layout-contract.js';
 import { OcrUnavailableError, ocrUnavailableReason, type OcrEngine, type OcrLine, type OcrRegion, type OcrRegionResult } from '../../src/verify/ocr.js';
@@ -1109,16 +1108,6 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
   it('case is not folded', () => {
     expect(evaluateOcrAssert({ text: 'Payee’s Name' }, [line("Payee's name", 30)], 1080).pass).toBe(false);
     expect(evaluateOcrAssert({ text: 'CONTINUE' }, [line('Continue', 30)], 1080).pass).toBe(false);
-  });
-});
-
-// verify/text-hint.ts#foldedTextHint quotes its hit in either scope, a masked input's reading included, because a
-// fold touches no mask character: a partly masked reading is folded to no other text, so the hint never says it as
-// anything the caller did not write (A147).
-describe('ocr-fold — the mask characters are no recognizer reading', () => {
-  it.each(['•', '●', '∙', '·', '*'])('%s folds to itself and is read as nothing else', (mask) => {
-    expect(ocrFold(`${mask}${mask}t`)).toBe(`${mask}${mask}t`);
-    expect(readingDifference(`${mask}${mask}t`, 'abt')).toBeUndefined();
   });
 });
 
