@@ -51,17 +51,29 @@ export function judgeChangedScroll([scroll]: readonly string[], state: LabState,
   return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the swap logged, and averi gave no verdict: ${short(scroll)}` };
 }
 
-/** One case a cell: `changed:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */
-export const changedCases = (): Omit<Case, 'group'>[] =>
-  CHANGED_CELLS.map((cell) => ({
-    id: `changed:${cell}`,
+/**
+ * One case a cell of `cells`: `<prefix>:<cell>`, Android only, scroll_until for its goal by id (lab.<cell>.goal), no
+ * direction given, its reply judged by `judge`.
+ */
+const goalCases = (
+  prefix: string,
+  cells: readonly string[],
+  says: string,
+  judge: (replies: readonly string[], state: LabState, launched: LabState) => LiveVerdict,
+): Omit<Case, 'group'>[] =>
+  cells.map((cell) => ({
+    id: `${prefix}:${cell}`,
     cell,
     platforms: ['android'] as const,
     reads: VISIBILITY_READS,
-    says: 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found',
+    says,
     calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
-    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeChangedScroll(replies, state, launched),
+    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judge(replies, state, launched),
   }));
+
+/** One case a cell: `changed:<cell>` (`goalCases`). */
+export const changedCases = (): Omit<Case, 'group'>[] =>
+  goalCases('changed', CHANGED_CELLS, 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found', judgeChangedScroll);
 
 /**
  * The live golden's scrolled cases (backlog A141; ADR 0018 residual 22), the changed cases' counters: a `scroll_until`
@@ -94,14 +106,6 @@ export function judgeScrolled([scroll]: readonly string[], state: LabState, laun
   return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the jump logged, and averi gave no verdict: ${short(scroll)}` };
 }
 
-/** One case a cell: `scrolled:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */
+/** One case a cell: `scrolled:<cell>` (`goalCases`). */
 export const scrolledCases = (): Omit<Case, 'group'>[] =>
-  SCROLLED_CELLS.map((cell) => ({
-    id: `scrolled:${cell}`,
-    cell,
-    platforms: ['android'] as const,
-    reads: VISIBILITY_READS,
-    says: 'the goal on the list the first drag scrolls past every row it showed, the screen kept: scroll_until claims it visible, no change said',
-    calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
-    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeScrolled(replies, state, launched),
-  }));
+  goalCases('scrolled', SCROLLED_CELLS, 'the goal on the list the first drag scrolls past every row it showed, the screen kept: scroll_until claims it visible, no change said', judgeScrolled);

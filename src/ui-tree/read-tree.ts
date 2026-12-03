@@ -676,12 +676,17 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  * `gone` the page's identifiers.
  */
 export interface ScreenChange {
-  /** Where the strokes since the read before touched down, in order — none of them on a node the read after still lists. */
+  /**
+   * Where the strokes since the read before touched down, in order — none of them on a node that persists into the read
+   * after (`touchedPersists`). A kept container (`inside`) holds them all and is listed in both reads, yet is no such
+   * node: it is identified and does not scroll.
+   */
   readonly touchDowns: readonly Point[];
   /**
    * The identifiers that read listed (`ScreenIdentity`) and the read after does not — a screen frame's, listed at both,
    * left out — each once, in tree order: what the sentence quotes, as selectors (`id:"…"`). Inside a kept container,
-   * its descendants' only.
+   * only its descendants' are asked, each against every identifier the whole read after lists, so one that moved out of
+   * the container is not gone, and where every one did, no change is told.
    */
   readonly gone: readonly string[];
   /** The kept container's identifier, when the change was told inside one (`keptScope`); absent when the whole screen was replaced. */
@@ -695,13 +700,21 @@ export interface IdentifiedRead {
 }
 
 /**
- * The screen changed under the strokes (`ScreenChange`): `touchDowns` is not empty, the read after is another screen by
- * identity (`anotherScreen`), and no touch-down lies on a node of the read before that the read after still lists
- * (`touchedPersists`), and some identifier the read before listed is not listed after (`gone`). Undefined otherwise — no
- * stroke between the two reads, an id of its own kept, a stroke that dragged what is still there, or every identifier
- * still listed: under another role (a `button` read back as `text`), or on what has grown into a screen frame (a sheet
- * a stroke on it expanded to the whole screen) — the screen grew or changed a role, it was not replaced. Where the
- * whole screen's ids keep the reads one screen, the page inside a kept container is asked the same (`changedInside`).
+ * The screen changed under the strokes (`ScreenChange`), told of the whole screen or of the page inside one kept
+ * container. Undefined when `touchDowns` is empty: no stroke between the two reads. Otherwise, by which of the two the
+ * reads' identities ask:
+ * - THE WHOLE SCREEN, where the read after is another screen by identity (`anotherScreen`): changed when no touch-down
+ *   lies on a node of the read before that persists in the read after (`touchedPersists`) and some identifier the read
+ *   before listed is not listed after (`gone`). Undefined when a stroke dragged what is still there, or every
+ *   identifier is still listed: under another role (a `button` read back as `text`), or on what has grown into a screen
+ *   frame (a sheet a stroke on it expanded to the whole screen) — the screen grew or changed a role, it was not
+ *   replaced.
+ * - THE KEPT CONTAINER the touch-downs landed in, where an id of its own keeps the reads one screen, on uiautomator
+ *   reads alone (`changedInside`): changed, with `inside` naming the container, when the page in it is another screen
+ *   by its own ids, no touch-down lies on a node that persists or on a scroll view of the page after, and some
+ *   identifier of the page before is listed nowhere in the read after. Undefined when either read is another source's,
+ *   no one kept container holds the touch-downs (`keptScope`), the page keeps an id of its own, a touch-down lies on
+ *   what persists or on that scroll view, or every identifier of the page is still listed somewhere.
  */
 export function screenChangedUnder(before: IdentifiedRead, after: IdentifiedRead, touchDowns: readonly Point[]): ScreenChange | undefined {
   if (touchDowns.length === 0) return undefined;
@@ -712,7 +725,7 @@ export function screenChangedUnder(before: IdentifiedRead, after: IdentifiedRead
 
 /**
  * The change of a read before that listed `listed` (the whole read's identifiers, or a kept container's descendants'):
- * those of them the read after does not list are `gone`, and none gone is no change.
+ * those of them the whole read after does not list are `gone`, and none gone is no change.
  */
 function changeOf(touchDowns: readonly Point[], listed: readonly string[], after: IdentifiedRead, inside?: string): ScreenChange | undefined {
   const listedAfter = new Set(after.identity.identifiers);
@@ -725,16 +738,19 @@ function changeOf(touchDowns: readonly Point[], listed: readonly string[], after
  * both reads are uiautomator's (dialect.ts#TreeDialect.activeWindow), the strokes touched down in one kept container
  * (`keptScope`), its descendants' own ids in the two reads are another screen's (`anotherScreen`), and no touch-down
  * lies on a node that persists (`touchedPersists`) or on a scroll view among the container's descendants in the read
- * after. Undefined otherwise.
+ * after, and some identifier of its descendants before is listed nowhere in the read after (`changeOf`). Undefined
+ * otherwise.
  */
 function changedInside(before: IdentifiedRead, after: IdentifiedRead, touchDowns: readonly Point[]): ScreenChange | undefined {
   if (dialectOf(before.tree).activeWindow === undefined || dialectOf(after.tree).activeWindow === undefined) return undefined;
-  const scope = keptScope(before.tree, after.tree, touchDowns);
+  const screenArea = rectArea(screenOf(before.tree));
+  const scope = keptScope(before.tree, after.tree, touchDowns, screenArea);
   if (scope === undefined) return undefined;
-  const inBefore = identityOf(descendants(scope.before), rectArea(screenOf(before.tree)));
-  const inAfter = identityOf(descendants(scope.after), rectArea(screenOf(after.tree)));
+  const pageAfter = descendants(scope.after);
+  const inBefore = identityOf(descendants(scope.before), screenArea);
+  const inAfter = identityOf(pageAfter, rectArea(screenOf(after.tree)));
   if (!anotherScreen(inBefore, inAfter)) return undefined;
-  const scrollViewAfter = (p: Point): boolean => descendants(scope.after).some((m) => scrolls(m) && rectArea(m.rect) > 0 && containsPoint(m.rect, p));
+  const scrollViewAfter = (p: Point): boolean => pageAfter.some((m) => scrolls(m) && rectArea(m.rect) > 0 && containsPoint(m.rect, p));
   if (touchDowns.some((p) => touchedPersists(before.tree, after, p) || scrollViewAfter(p))) return undefined;
   return changeOf(touchDowns, inBefore.identifiers, after, scope.identifier);
 }
@@ -753,29 +769,40 @@ const KEPT_SCOPE_FLOOR = 0.5;
 /**
  * THE KEPT CONTAINER the strokes touched down in: the deepest node of the read before that carries an identifier not a
  * framework's (`UiNode.frameworkId`), is structural (STRUCTURAL_ROLES) and does not scroll, holds every touch-down,
- * covers KEPT_SCOPE_FLOOR of the screen or more, and whose role and identifier each read lists exactly once, at the
- * same rect — with its node in the read after, and its identifier. Undefined when no node is all that, or two at one
- * depth are. No upper bound: a container the size of the screen is a screen frame, whose descendants are the page.
+ * covers KEPT_SCOPE_FLOOR of the screen of area `screenArea` (the read before's) or more, and whose role and identifier
+ * each read lists exactly once, at the same rect — with its node in the read after, and its identifier. Undefined when
+ * no node is all that, or two at one depth are. No upper bound: a container the size of the screen is a screen frame,
+ * whose descendants are the page.
  */
-function keptScope(before: UiNode, after: UiNode, touchDowns: readonly Point[]): { before: UiNode; after: UiNode; identifier: string } | undefined {
-  const floor = KEPT_SCOPE_FLOOR * rectArea(screenOf(before));
-  const onlyOne = (tree: UiNode, n: UiNode): UiNode | undefined => {
-    const listed = [...everyNode(tree)].filter((m) => m.role === n.role && m.identifier === n.identifier);
-    return listed.length === 1 ? listed[0] : undefined;
-  };
+function keptScope(before: UiNode, after: UiNode, touchDowns: readonly Point[], screenArea: number): { before: UiNode; after: UiNode; identifier: string } | undefined {
+  const floor = KEPT_SCOPE_FLOOR * screenArea;
+  const onceBefore = listedOnceById(before);
+  const onceAfter = listedOnceById(after);
   let deepest: { before: UiNode; after: UiNode; identifier: string; depth: number } | undefined;
   let tied = false;
   const walk = (n: UiNode, depth: number): void => {
     for (const child of n.children) walk(child, depth + 1);
     if (n.identifier === null || n.frameworkId === true || !STRUCTURAL_ROLES.has(n.role) || scrolls(n)) return;
     if (rectArea(n.rect) < floor || !touchDowns.every((p) => containsPoint(n.rect, p))) return;
-    const kept = onlyOne(after, n);
-    if (onlyOne(before, n) !== n || kept === undefined || !sameRect(kept.rect, n.rect)) return;
+    const id = `${n.role}:${n.identifier}`;
+    const inAfter = onceAfter.get(id);
+    if (onceBefore.get(id) !== n || inAfter === undefined || inAfter === null || !sameRect(inAfter.rect, n.rect)) return;
     if (deepest !== undefined && depth === deepest.depth) tied = true;
-    else if (deepest === undefined || depth > deepest.depth) [deepest, tied] = [{ before: n, after: kept, identifier: n.identifier, depth }, false];
+    else if (deepest === undefined || depth > deepest.depth) [deepest, tied] = [{ before: n, after: inAfter, identifier: n.identifier, depth }, false];
   };
   walk(before, 0);
   return deepest === undefined || tied ? undefined : deepest;
+}
+
+/** Each `role:identifier` pair `tree` lists (`ScreenIdentity.ids`), to its node — null where the tree lists it twice or more. */
+function listedOnceById(tree: UiNode): Map<string, UiNode | null> {
+  const nodes = new Map<string, UiNode | null>();
+  for (const n of everyNode(tree)) {
+    if (n.identifier === null) continue;
+    const id = `${n.role}:${n.identifier}`;
+    nodes.set(id, nodes.has(id) ? null : n);
+  }
+  return nodes;
 }
 
 /**
@@ -787,10 +814,10 @@ function keptScope(before: UiNode, after: UiNode, touchDowns: readonly Point[]):
  * - for a node that SCROLLS (scroll-containers.ts#scrolls), a scroll view of the very same rect
  *   (scroll-containers.ts#isScrollViewOf) — a list keeps its frame through a fling that recycles every row.
  * Not by its identifier: this is asked only of two reads that share no id of their own (`anotherScreen`: a screen
- * frame's and a framework's aside), and a frame is never the node, so an identified node never persists; a shared
- * framework node — `content` below an ActionBar, AppCompat's bar — is identified and does not scroll, so it is not
- * excused. A sheet's
- * own row, its list, its labelled surface are gone once the stroke dismissed the sheet: no excuse.
+ * frame's and a framework's aside), or whose pages inside a kept container share none (`changedInside`), and a frame
+ * is never the node, so an identified node never persists; a shared node — `content` below an ActionBar, AppCompat's
+ * bar, the kept container itself — is identified and does not scroll, so it is not excused. A sheet's own row, its
+ * list, its labelled surface are gone once the stroke dismissed the sheet: no excuse.
  */
 function touchedPersists(tree: UiNode, after: IdentifiedRead, point: Point): boolean {
   const screenArea = rectArea(screenOf(tree));

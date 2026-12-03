@@ -1033,8 +1033,9 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
 
 // THE SCOPED COMPARISON's edges (ui-tree/read-tree.ts#keptScope; ADR 0018, the amendment "a page swapped inside a kept
 // container"): views-chrome-swap's pair, each read edited at one point, the live touch-down (540,1635) inside
-// fragment_container unless said otherwise. Each edit takes the scope away, or keeps an id of the page, so the reads
-// are one screen again by their ids, and no change is told.
+// fragment_container unless said otherwise. An edit that takes the scope away, or keeps an id of the page, leaves the
+// reads one screen by their ids, and no change is told; a container at half the screen exactly, and a tie shallower
+// than the container, keep the scope.
 describe('screenChangedUnder inside a kept container — only where one container, the same in both reads, holds the strokes', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const xml = (dump: string): string => readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8');
@@ -1067,6 +1068,32 @@ describe('screenChangedUnder inside a kept container — only where one containe
     const twice = TWO.replace('</node></hierarchy>', `${holder}</node></hierarchy>`);
     expect(twice).not.toBe(TWO);
     expect(changed(ONE, twice)).toBeUndefined();
+  });
+
+  it("the container's id listed twice in the read before (the same second holder): no change", () => {
+    const holder = zeroAreaView('dev.averi.lab:id/fragment_container', 0, 0).replace(/ \/>$/, `>${zeroAreaView('lab.views-chrome-swap.empty', 0, 0)}</node>`);
+    const twice = ONE.replace('</node></hierarchy>', `${holder}</node></hierarchy>`);
+    expect(twice).not.toBe(ONE);
+    expect(changed(twice, TWO)).toBeUndefined();
+  });
+
+  /** A container with id `id` at the rect fragment_container has, no children. */
+  const twin = (id: string): string => zeroAreaView(`dev.averi.lab:id/${id}`, 0, 0).replace('bounds="[0,0][0,0]"', 'bounds="[0,264][1080,1934]"');
+  /** The dump with `nodes` put just before the node whose resource-id is `id`, as its elder siblings. */
+  const elderOf = (dump: string, id: string, nodes: string): string => {
+    const edited = dump.replace(new RegExp(`<node [^>]*resource-id="${id.replace(/[.:/]/g, '\\$&')}"`), (node) => `${nodes}${node}`);
+    expect(edited).not.toBe(dump);
+    return edited;
+  };
+
+  it("a sibling of the container's, at its rect and kept as it is (the bottom navigation's elder): two at the deepest depth tie, no change", () => {
+    const tied = (dump: string): string => elderOf(dump, 'dev.averi.lab:id/bottom_navigation', twin('twin'));
+    expect(changed(tied(ONE), tied(TWO))).toBeUndefined();
+  });
+
+  it('two such containers tied at a shallower depth (the decor content\'s elder siblings): the deeper container still wins, changed inside fragment_container', () => {
+    const shallow = (dump: string): string => elderOf(dump, 'android:id/content', twin('twin_a') + twin('twin_b'));
+    expect(changed(shallow(ONE), shallow(TWO))?.inside).toBe('fragment_container');
   });
 
   it('touch-downs in two containers — the page, and the toolbar (540,187): no one container holds them, no change', () => {
