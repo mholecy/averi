@@ -1,0 +1,244 @@
+{
+  "cell": "form-format",
+  "layer": "none",
+  "device": "averi-lab iPhone 17 simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [],
+  "form": {
+    "fields": [
+      {
+        "tag": "iban",
+        "id": "lab.form-format.iban",
+        "kind": "iban",
+        "title": "IBAN – grouped as typed",
+        "titleId": "lab.form-format.iban.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 160
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 171.33333333333331,
+          "x": 20,
+          "y": 136
+        }
+      },
+      {
+        "tag": "amount",
+        "id": "lab.form-format.amount",
+        "kind": "amount",
+        "title": "Amount in EUR – thousands grouped",
+        "titleId": "lab.form-format.amount.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 234
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 252.66666666666663,
+          "x": 20,
+          "y": 210
+        }
+      },
+      {
+        "tag": "ibanShown",
+        "id": "lab.form-format.ibanShown",
+        "kind": "iban",
+        "title": "IBAN – grouped on screen only",
+        "titleId": "lab.form-format.ibanShown.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 308
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 212.33333333333331,
+          "x": 20,
+          "y": 284
+        }
+      },
+      {
+        "tag": "date",
+        "id": "lab.form-format.date",
+        "kind": "text",
+        "title": "Due date – dotted as typed",
+        "titleId": "lab.form-format.date.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 382
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 187,
+          "x": 20,
+          "y": 358
+        }
+      },
+      {
+        "tag": "phone",
+        "id": "lab.form-format.phone",
+        "kind": "text",
+        "title": "Payee’s phone",
+        "titleId": "lab.form-format.phone.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 456
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 99,
+          "x": 20,
+          "y": 432
+        }
+      }
+    ],
+    "controls": [
+      {
+        "tag": "iban",
+        "id": "lab.form-format.iban",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 160
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,177.0"
+          }
+        ]
+      },
+      {
+        "tag": "amount",
+        "id": "lab.form-format.amount",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 234
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,251.0"
+          }
+        ]
+      },
+      {
+        "tag": "ibanShown",
+        "id": "lab.form-format.ibanShown",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 308
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,325.0"
+          }
+        ]
+      },
+      {
+        "tag": "date",
+        "id": "lab.form-format.date",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 382
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,399.0"
+          }
+        ]
+      },
+      {
+        "tag": "phone",
+        "id": "lab.form-format.phone",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 456
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,473.0"
+          }
+        ]
+      },
+      {
+        "tag": "submit",
+        "id": "lab.form-format.submit",
+        "kind": "button",
+        "frame": {
+          "height": 46.33333333333326,
+          "width": 362,
+          "x": 20,
+          "y": 514
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,537.0"
+          }
+        ]
+      }
+    ],
+    "keyboard": null,
+    "screenError": null,
+    "submits": []
+  }
+}

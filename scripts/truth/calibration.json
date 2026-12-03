@@ -252,6 +252,24 @@
           "why": "the same cover judgement on idb's flat list: N's label read as under its own field (green at 16ae6bb), green again from 8c0fb41 (fix/r6-ios-top) — first-parent bisect over round 7's RN corpus: red at b75b8b5 … dff7381, green at 8c0fb41 and every merge after; no note (the RN corpus did not exist then), LR1/LR2's rows on the other sources fixed by ce19c23 + f3a7043"
         },
         {
+          "rows": ["ios-rn-iphone17-ios27/rn-format.wda.json G tap", "ios-rn-iphone17-ios27/rn-format.wda.json G scroll_until", "ios-rn-iphone17-ios27/rn-format.wda.json A tap", "ios-rn-iphone17-ios27/rn-format.wda.json A scroll_until", "ios-rn-iphone17-ios27/rn-format-eager.wda.json E tap", "ios-rn-iphone17-ios27/rn-format-eager.wda.json E scroll_until", "ios-rn-iphone17-ios27/rn-format-eager.wda.json P tap", "ios-rn-iphone17-ios27/rn-format-eager.wda.json P scroll_until"],
+          "broke": "13d68a2",
+          "fixed": "ce19c23",
+          "why": "rn-field's WDA shape (LR1) in the two RN format cells' iOS captures (T6, 2026-12-03, after its full calibrate): each floating label, its RN text input listed inside an unnamed wrapper of its own rect, read as under its own field by 13d68a2's cover judgement (green at 16ae6bb), fixed by A8's ce19c23, f3a7043 keeping it green — golden --side --only over the two captures at every side calibrate runs: red at 13d68a2 and every side up to ce19c23^ (565bcb9), green at ce19c23, f3a7043 and every later side; first-parent walk of main: red from b75b8b5 until 0e99c7d (A8's merge into round 7)"
+        },
+        {
+          "rows": ["ios-rn-iphone17-ios27/rn-format.idb.json G tap", "ios-rn-iphone17-ios27/rn-format.idb.json G scroll_until", "ios-rn-iphone17-ios27/rn-format-eager.idb.json E tap", "ios-rn-iphone17-ios27/rn-format-eager.idb.json E scroll_until"],
+          "broke": "13d68a2",
+          "fixed": "8c0fb41",
+          "why": "rn-field N's idb shape in the two RN format cells' iOS captures (T6, 2026-12-03): the top field's label read as under its own field on idb's flat list (green at 16ae6bb) — first-parent walk of main over the two captures: red at b75b8b5 … dff7381, green from 8c0fb41 (fix/r6-ios-top), as rn-field's N"
+        },
+        {
+          "rows": ["ios-rn-iphone17-ios27/rn-format.idb.json A tap", "ios-rn-iphone17-ios27/rn-format.idb.json A scroll_until", "ios-rn-iphone17-ios27/rn-format-eager.idb.json P tap", "ios-rn-iphone17-ios27/rn-format-eager.idb.json P scroll_until"],
+          "broke": "13d68a2",
+          "fixed": "81a7d62",
+          "why": "the same on idb's flat list for the second field's label (A, P), its rect a point past its field's: read as under its own field (green at 16ae6bb) until 81a7d62 (fix/r7-covers, #18: a label's own field is no cover) — first-parent walk of main over the two captures: red from b75b8b5 to 81a7d62's first parent (d2b7744), green from 81a7d62; the round-6 sides branched before it (20053ae, 8a55d2b, 21f1deb) read red"
+        },
+        {
           "rows": ["ios-iphone17-ios27/chooser-over-list.idb.json O tap", "ios-iphone17-ios27/chooser-over-list.idb.json O scroll_until", "ios-iphone17-ios27/chooser-over-list.idb.json S tap", "ios-iphone17-ios27/chooser-over-list.idb.json S scroll_until"],
           "broke": "13d68a2",
           "fixed": "8a55d2b",
@@ -678,6 +696,18 @@
           "broke": "596a379",
           "fixed": "ce19c23",
           "why": "the ocr assert asks the covers the tap asks: WDA's wrapped RN input fails M's label closed as under its own field (green at ad7ed11) — lab note LR1 (docs/bugs/2026-10-19-lab-ios-wda-rn-text-input-wrapped-in-its-component-view-reads-as-a-cover-of-its-own-label.md), fixed by A8's ce19c23, f3a7043 keeping it green"
+        },
+        {
+          "rows": ["android-rn-averi_lab-api33/rn-format.xml G ocr", "android-rn-averi_lab-api33/rn-format.xml A ocr", "android-rn-averi_lab-api33/rn-format-eager.xml E ocr", "android-rn-averi_lab-api33/rn-format-eager.xml P ocr"],
+          "broke": "596a379",
+          "fixed": "ce19c23",
+          "why": "rn-field M's ocr row (LR2) in the two RN format cells, whose ocr rows no full calibrate on an OCR host had asked before: the ocr assert asks the covers the tap asks, and fails each floating label, overhanging its EditText, closed as under its own field (green at ad7ed11) — fixed by A8's ce19c23, f3a7043 keeping it green (#6 records the same cells' tap and scroll_until rows); found by T6's full calibrate on the owner's OCR host (2026-12-03), whose cached runs read the four rows red at 596a379 and at ce19c23^ (565bcb9), green at f3a7043 and every later side; at ce19c23 itself golden --side --only rn-format,rn-format-eager reads the same labels' tap and scroll_until green (the ocr rows not asked in a sandbox)"
+        },
+        {
+          "rows": ["ios-rn-iphone17-ios27/rn-format.wda.json G ocr", "ios-rn-iphone17-ios27/rn-format.wda.json A ocr", "ios-rn-iphone17-ios27/rn-format-eager.wda.json E ocr", "ios-rn-iphone17-ios27/rn-format-eager.wda.json P ocr"],
+          "broke": "596a379",
+          "fixed": "ce19c23",
+          "why": "rn-field M's WDA ocr row (LR1) in the two RN format cells' iOS captures (T6, 2026-12-03, after its full calibrate): the ocr assert asks the covers the tap asks, and fails each floating label closed as under its own field — fixed by A8's ce19c23, f3a7043 keeping it green (#6 records the same captures' tap and scroll_until rows). Asked in a sandbox past a stand-in for the harness's OCR probe (the side's own recognizer refused there): at ad7ed11 every row passes the cover and reaches the recognizer, at 596a379 and at ce19c23^ (565bcb9) fails closed naming its field, at ce19c23 and f3a7043 reaches the recognizer again; the rows on idb reach it at every one of these sides. That the recognizer reads each label at ad7ed11 is the reading an OCR host gives (the Android twins' rows read so in T6's full calibrate)"
         }
       ]
     },
@@ -1483,7 +1513,15 @@
         "android-rn-averi_lab-api33/rn-banner.xml C tap",
         "android-rn-averi_lab-api33/rn-banner.xml C colour"
       ],
-      "remark": "T6's Android capture of rn-banner (2026-11-09, averi_lab API 33): uiautomator lists each cover before its target, though React Native draws it over — C's too, whose frame starts below its target's — so every tap is Tapped and every colour assert passes on the cover #263238 (LR3's Android twin; backlog D75). Fixed by D75 (fix/d75-android-reading-order; ADR 0015 amendment 2026-11-09 \"Android Views list children by location\": AOSP sorts a classic ViewGroup's accessibility children by location, so the uiautomator parser marks such a run readingOrder and LR3's rules apply — each cover a peer the eyes tell, a named leaf drawn): the six rows green, nothing else in the corpus changed."
+      "remark": "T6's Android capture of rn-banner (2026-11-09, averi_lab API 33): uiautomator lists each cover before its target, though React Native draws it over — C's too, whose frame starts below its target's — so every tap is Tapped and every colour assert passes on the cover #263238 (LR3's Android twin; backlog D75). Fixed by D75 (fix/d75-android-reading-order; ADR 0015 amendment 2026-11-09 \"Android Views list children by location\": AOSP sorts a classic ViewGroup's accessibility children by location, so the uiautomator parser marks such a run readingOrder and LR3's rules apply — each cover a peer the eyes tell, a named leaf drawn): the six rows green, nothing else in the corpus changed. views-drawn-over, captured after it (D77), regressed at it: `regressions`.",
+      "regressions": [
+        {
+          "rows": ["android-averi_lab-api33/views-drawn-over.xml A tap", "android-averi_lab-api33/views-drawn-over.xml A colour", "android-averi_lab-api33/views-drawn-over.xml A scroll_until", "android-averi_lab-api33/views-drawn-over.xml A2 tap", "android-averi_lab-api33/views-drawn-over.xml A2 colour", "android-averi_lab-api33/views-drawn-over.xml A2 scroll_until"],
+          "broke": "9d4e391",
+          "fixed": "4fb2687",
+          "why": "views-drawn-over (D77, captured 2026-11-11, after D75): A drawn over the later-listed B by child order, A2 over B2 by translationZ. 9d4e391's mark reads the classic View run in reading order, where B, listed after A and no control, stays the draw order's `drawn` cover the eyes are never asked about: A's and A2's taps refused, their colour asserts failed closed, scroll_until stopped after 3 swipes (green at 7eb998d, the run unmarked) — backlog D84, fixed by D84's 4fb2687 (src/ui-tree/reading-order.ts#peersOf: a sibling listed after the target, of any kind, an untold peer the eyes lift; ADR 0015's D84 amendment), merged as aaad4ec; found by T6's full calibrate (2026-12-03) and checked by golden --side --only views-drawn-over: red at 9d4e391, at aaad4ec's first parent (f3548b7) and at 4fb2687^ (3aad202), green at 7eb998d, 4fb2687 and aaad4ec"
+        }
+      ]
     }
   ],
   "excluded": [

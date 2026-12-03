@@ -47,6 +47,50 @@
       },
       "screenshot": "rn-banner.png",
       "truth": "rn-banner.truth.json"
+    },
+    {
+      "file": "rn-format.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-format.png",
+      "truth": "rn-format.truth.json"
+    },
+    {
+      "file": "rn-format.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-format.png",
+      "truth": "rn-format.truth.json"
+    },
+    {
+      "file": "rn-format-eager.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-format-eager.png",
+      "truth": "rn-format-eager.truth.json"
+    },
+    {
+      "file": "rn-format-eager.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-format-eager.png",
+      "truth": "rn-format-eager.truth.json"
     }
   ]
 }

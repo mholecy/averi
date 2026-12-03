@@ -44,5 +44,11 @@ export const forms: KnownFile = {
     [`${IOS}/form-prefilled.wda.json`]: 16,
     [`${IOS}/form-shared-id.idb.json`]: 10,
     [`${IOS}/form-shared-id.wda.json`]: 10,
+    [`${IOS}/form-format.idb.json`]: 11,
+    [`${IOS}/form-format.wda.json`]: 11,
+    [`${IOS}/form-grouped.idb.json`]: 5,
+    [`${IOS}/form-grouped.wda.json`]: 5,
+    [`${IOS}/form-focus-prefix.idb.json`]: 5,
+    [`${IOS}/form-focus-prefix.wda.json`]: 5,
   },
 };

@@ -1,0 +1,72 @@
+{
+  "cell": "rn-format",
+  "layer": "none",
+  "device": "averi-lab iPhone 17 simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [
+    {
+      "tag": "G",
+      "id": "lab.rn-format.G",
+      "text": "IBAN",
+      "color": "#B2EBF2",
+      "declared": "open",
+      "frame": {
+        "height": 22.333328247070312,
+        "width": 34.333335876464844,
+        "x": 69,
+        "y": 131
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "86.0,142.0"
+        },
+        {
+          "kind": "focus",
+          "tag": "G"
+        }
+      ],
+      "drawn": 0.992,
+      "seen": "#B2EBF2",
+      "textListed": {
+        "wda": true,
+        "idb": true
+      }
+    },
+    {
+      "tag": "A",
+      "id": "lab.rn-format.A",
+      "text": "Amount",
+      "color": "#FFE0B2",
+      "declared": "open",
+      "frame": {
+        "height": 22.333343505859375,
+        "width": 53.666664123535156,
+        "x": 69,
+        "y": 311
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "96.0,322.0"
+        },
+        {
+          "kind": "focus",
+          "tag": "A"
+        }
+      ],
+      "drawn": 0.99,
+      "seen": "#FFE0B2",
+      "textListed": {
+        "wda": true,
+        "idb": true
+      }
+    }
+  ]
+}

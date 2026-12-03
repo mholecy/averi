@@ -1,0 +1,57 @@
+{
+  "cell": "form-focus-prefix",
+  "events": [],
+  "fields": {
+    "dialLands": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    },
+    "dialRefuses": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    }
+  },
+  "frames": {
+    "dialLands": {
+      "height": 34,
+      "width": 362,
+      "x": 20,
+      "y": 160
+    },
+    "dialLands.title": {
+      "height": 18,
+      "width": 169.33333333333331,
+      "x": 20,
+      "y": 136
+    },
+    "dialRefuses": {
+      "height": 34,
+      "width": 362,
+      "x": 20,
+      "y": 234
+    },
+    "dialRefuses.title": {
+      "height": 18,
+      "width": 194.33333333333331,
+      "x": 20,
+      "y": 210
+    },
+    "submit": {
+      "height": 46.333333333333314,
+      "width": 362,
+      "x": 20,
+      "y": 292
+    }
+  },
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  },
+  "submits": []
+}

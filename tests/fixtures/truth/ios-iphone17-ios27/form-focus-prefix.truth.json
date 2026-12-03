@@ -1,0 +1,121 @@
+{
+  "cell": "form-focus-prefix",
+  "layer": "none",
+  "device": "averi-lab iPhone 17 simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [],
+  "form": {
+    "fields": [
+      {
+        "tag": "dialLands",
+        "id": "lab.form-focus-prefix.dialLands",
+        "kind": "text",
+        "title": "Phone – dial code added",
+        "titleId": "lab.form-focus-prefix.dialLands.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 160
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 169.33333333333331,
+          "x": 20,
+          "y": 136
+        }
+      },
+      {
+        "tag": "dialRefuses",
+        "id": "lab.form-focus-prefix.dialRefuses",
+        "kind": "text",
+        "title": "Phone – dial code, no typing",
+        "titleId": "lab.form-focus-prefix.dialRefuses.title",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 234
+        },
+        "error": null,
+        "focused": false,
+        "value": "",
+        "titleFrame": {
+          "height": 18,
+          "width": 194.33333333333331,
+          "x": 20,
+          "y": 210
+        }
+      }
+    ],
+    "controls": [
+      {
+        "tag": "dialLands",
+        "id": "lab.form-focus-prefix.dialLands",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 160
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,177.0"
+          }
+        ]
+      },
+      {
+        "tag": "dialRefuses",
+        "id": "lab.form-focus-prefix.dialRefuses",
+        "kind": "field",
+        "frame": {
+          "height": 34,
+          "width": 362,
+          "x": 20,
+          "y": 234
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,251.0"
+          }
+        ]
+      },
+      {
+        "tag": "submit",
+        "id": "lab.form-focus-prefix.submit",
+        "kind": "button",
+        "frame": {
+          "height": 46.333333333333314,
+          "width": 362,
+          "x": 20,
+          "y": 292
+        },
+        "situation": "open",
+        "reached": true,
+        "probe": [
+          {
+            "kind": "touch",
+            "tag": "201.0,315.0"
+          }
+        ]
+      }
+    ],
+    "keyboard": null,
+    "screenError": null,
+    "submits": []
+  }
+}
