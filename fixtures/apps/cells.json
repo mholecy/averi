@@ -1030,6 +1030,62 @@
       "targets": []
     },
     {
+      "id": "views-edge-collapse",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-list-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-edge-collapse-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-list-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-appcompat-toolbar",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-appcompat-actionmode",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-appcompat-toolbar-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-appcompat-actionmode-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
       "id": "keypad-static",
       "family": "keypad",
       "layer": "none",

@@ -972,17 +972,49 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1701 }])).toBeUndefined();
   });
 
-  // The residual beside residual 22 (ADR 0018, the amendment "a page swapped inside a kept container", its cost): the
-  // same list with no kept chrome around it — every id of the app's package taken off — is asked by the whole
-  // screen's ids alone, and its scroll view, grown, does not persist under the touch-down: a loud changed stop.
-  it("residual: views-chrome-collapse with the chrome's ids taken off — changed by the whole screen's ids, the rows gone", () => {
-    const bare = (dump: string): IdentifiedRead => {
-      const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8').replace(/resource-id="dev\.averi\.lab:id\/[^"]*"/g, 'resource-id=""'));
-      return { tree, identity: screenIdentity(tree) };
-    };
-    const change = screenChangedUnder(bare('views-chrome-collapse'), bare('views-chrome-collapse-two'), [{ x: 540, y: 1701 }]);
-    expect(change?.inside).toBeUndefined();
-    expect(change?.gone).toContain('lab.views-chrome-collapse.row1');
+  // The residual beside residual 22 (ADR 0018, its bullet "Told where it should not be"; backlog A145): the same
+  // collapsing list edge to edge, in no kept container (ViewsChromeSwap.kt#ChromeScrollCell's EDGE_COLLAPSE), is asked
+  // by the whole screen's ids alone, and its scroll view, grown on its top alone, does not persist under the
+  // touch-down: a loud changed stop, as live (android-changed-a145-1…3.json, KNOWN). The live stroke from (540,1899).
+  it('residual: views-edge-collapse, the live stroke from (540,1899): changed by the whole screen\'s ids — every row it listed gone, the list grown on its top alone', () => {
+    const [one, two] = pair('views-edge-collapse');
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1899 }])).toEqual({
+      touchDowns: [{ x: 540, y: 1899 }],
+      gone: Array.from({ length: 10 }, (_, i) => `lab.views-edge-collapse.row${i + 1}`),
+    });
+  });
+
+  // Its counter (Views.kt#SwapCell's LIST): views-swap's page one swapped, edge to edge, for another list under the
+  // touch-down whose rect differs from page one's on the top and both sides — a screen replaced, a scroll view under the
+  // touch-down in both reads. The live stroke from (540,1833) (android-changed-a145-1…3.json).
+  it("views-list-swap, the live stroke from (540,1833): changed — page one's ids all gone, though a scroll view lies under the touch-down in both reads", () => {
+    const [one, two] = pair('views-list-swap');
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1833 }])).toEqual({
+      touchDowns: [{ x: 540, y: 1833 }],
+      gone: ['lab.views-list-swap.page1', 'lab.views-list-swap.list', ...Array.from({ length: 11 }, (_, i) => `lab.views-list-swap.row${i + 1}`)],
+    });
+  });
+
+  // A143 (residual 22): a real AppCompatActivity (ViewsAppCompat.kt#AppCompatCellActivity, NoActionBar, its own Toolbar
+  // dev.averi.lab:id/toolbar the support ActionBar) shows views-swap's pages under that Toolbar, which both pages keep:
+  // the two reads share it, so they are one screen, and no kept container holds the list (the page's holder has no
+  // id), so nothing is told — the toolbar-tied swap residual 22 states. No live case; a stroke on the list at
+  // (540,1802). views-appcompat-actionmode's pages each run an action mode, whose close button and title, inflated by
+  // AppCompat's ActionBarContextView in the app's package, are listed by both pages too.
+  it('views-appcompat-toolbar, a stroke on the list at (540,1802): one screen by the toolbar alone, so not told', () => {
+    const [one, two] = pair('views-appcompat-toolbar');
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual(['container:toolbar']);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
+  });
+
+  it("views-appcompat-actionmode, a stroke on the list at (540,1802): one screen by the action mode's close button and title and the toolbar, so not told", () => {
+    const [one, two] = pair('views-appcompat-actionmode');
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual(['image:action_mode_close_button', 'text:action_bar_title', 'container:toolbar']);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
   });
 
   // THE COST, stated (the same amendment): a read whose only ids are the platform's and AppCompat's sub-decor's — an

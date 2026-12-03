@@ -1,0 +1,52 @@
+{
+  "cell": "rn-format",
+  "events": [],
+  "fields": {
+    "A": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    },
+    "G": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    }
+  },
+  "focus": null,
+  "frames": {
+    "A": {
+      "height": 22.333343505859375,
+      "width": 53.666664123535156,
+      "x": 69,
+      "y": 311
+    },
+    "A.box": {
+      "height": 64,
+      "width": 300,
+      "x": 51,
+      "y": 290
+    },
+    "G": {
+      "height": 22.333328247070312,
+      "width": 34.333335876464844,
+      "x": 69,
+      "y": 131
+    },
+    "G.box": {
+      "height": 64,
+      "width": 300,
+      "x": 51,
+      "y": 110
+    }
+  },
+  "keyboard": null,
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  }
+}

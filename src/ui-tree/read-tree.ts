@@ -655,14 +655,22 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  *   overlap, or one that flings further at that pace, still reads `changed`. A sheet's dismiss region or an app's own
  *   dim over the whole screen is a screen frame, and a screen frame's id never keeps two reads one screen (UIKit's
  *   `PopoverDismissRegion` under idb and WDA, the lab's `lab.dim-cover.overlay`): a stroke that replaces every
- *   identified row of a medium sheet reads `changed` too (ADR 0018, "a screen frame's id names no screen");
+ *   identified row of a medium sheet reads `changed` too (ADR 0018, "a screen frame's id names no screen"). On Android,
+ *   edge to edge and in no KEPT CONTAINER, a list whose header collapses on the drag — the list's top alone moves —
+ *   and whose identified rows all recycle reads `changed` where it scrolled: a scroll view persists only at its very
+ *   rect (`touchedPersists`), and that one grew. Measured live on the lab's views-edge-collapse, the loud stop in three
+ *   runs of three (ADR 0018, beside residual 22). Kept so (backlog A145): excusing a scroll view grown on its leading
+ *   edge alone would also excuse a sheet's list dismissed over a host list, and, measured 2026-12-03 over the corpus's
+ *   70 Android dumps then (before A143's four), 154 of the 1202 pairs of distinct dumps holding a scroll view that read
+ *   `changed` (a form's dumps against a carousel list's among them);
  * - a stroke whose touched node PERSISTS while the sheet goes — a row label the host repeats by role and label (a
  *   picker sheet over a list of the same items), a title, a scroll view at the very rect of one the host lists — keeps
  *   it unchanged, the stop claimed;
  * - a presented layer that shares an id with the screen beneath, or a keyboard's ids listed at both reads, keeps it
  *   unchanged.
- * Source-agnostic: on WDA and uiautomator trees a fling keeps its scroll view's rect, so it is excused; a dismissal
- * there is their marks' to stop for first.
+ * Source-agnostic: on WDA and uiautomator trees a fling that keeps its scroll view's rect is excused (outside a kept
+ * container, one whose list a collapsing header resizes is not: RECYCLED ROWS); a dismissal there is their marks' to
+ * stop for first.
  *
  * A PAGE SWAPPED INSIDE A KEPT CONTAINER (ADR 0018, the amendment "a page swapped inside a kept container"): where the
  * whole screen's ids keep the two reads one screen — an app's toolbar, fragment container and bottom navigation kept

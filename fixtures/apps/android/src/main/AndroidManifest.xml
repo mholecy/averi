@@ -63,5 +63,14 @@
                 <data android:scheme="averilab" android:host="pair" />
             </intent-filter>
         </activity-alias>
+        <!-- The AppCompat cells' own activity (ViewsAppCompat.kt#AppCompatCellActivity, backlog A143), started by
+             MainActivity alone: a real AppCompatActivity under AppCompat's NoActionBar theme, its own Toolbar the
+             support ActionBar. -->
+        <activity
+            android:name=".AppCompatCellActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
     </application>
 </manifest>

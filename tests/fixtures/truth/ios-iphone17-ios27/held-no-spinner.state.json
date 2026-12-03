@@ -1,0 +1,19 @@
+{
+  "cell": "held-no-spinner",
+  "events": [
+    {
+      "at": 1796311608.4277291,
+      "kind": "phase",
+      "tag": "bare"
+    }
+  ],
+  "frames": {},
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  }
+}

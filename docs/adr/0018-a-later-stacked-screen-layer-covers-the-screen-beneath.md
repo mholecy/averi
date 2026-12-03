@@ -1939,7 +1939,9 @@ had, not toward a false `changed`.
      inside `fragment_container`, the container that holds its touch-down (android-changed-a141-4…6.json); before it,
      the same claim (a139-1…6, a141-1…3). Its counters in the same chrome, a list whose every listed row a drag
      carries out of the tree at the same rect (views-chrome-fling) and at a rect its collapsing header changes
-     (views-chrome-collapse), read as a scroll before the rule and after it.
+     (views-chrome-collapse), read as a scroll before the rule and after it. Edge to edge, views-swap's page one swapped
+     for another list under the touch-down, its rect differing on the top and both sides (views-list-swap), is said
+     changed (android-changed-a145-1…3.json).
    - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
      `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
      the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
@@ -1963,11 +1965,20 @@ had, not toward a false `changed`.
      after excuses it (the amendment's cost). A presented window that shares an id of its own with the screen beneath
      keeps it one screen, as on iOS, which is never compared inside a container. No lab cell holds these shapes; the
      edges are pinned on edited views-chrome-swap dumps (tests/ui-tree/read-tree.test.ts).
-   - *Told where it should not be* (not this residual's, stated beside it): a list edge to edge, in no kept container,
-     whose header collapses on the drag (its rect changes) and whose rows carry ids that all recycle reads as another
-     screen by the whole screen's ids, nothing persisting under the touch-down — a loud `changed` (the RECYCLED ROWS
-     residual of read-tree.ts#ScreenChange; pinned on views-chrome-collapse's pair with the chrome's ids taken off,
-     tests/ui-tree/read-tree.test.ts; backlog).
+   - *Told where it should not be* (not this residual's, stated beside it; the RECYCLED ROWS residual of
+     read-tree.ts#ScreenChange): on Android, a list edge to edge, in no kept container, whose header collapses on the
+     drag (the list's top alone moves) and whose identified rows all recycle is told changed where it scrolled — read as
+     another screen by the whole screen's ids, nothing persisting under the touch-down, since `touchedPersists` excuses
+     a scroll view only at its very rect: loud, and by the code's reading cleared by calling again (the header
+     collapsed, a next stroke the same way leaves the list at its rect, so its scroll view persists; not run live).
+     Measured live on the lab's views-edge-collapse: `scroll-called-changed` in three runs of three
+     (android-changed-a145-1…3.json), a KNOWN entry in scripts/truth/live-known.ts; its pair pinned in
+     tests/ui-tree/read-tree.test.ts. Not excused (backlog A145, which declined the excuse): a scroll view grown on its
+     leading edge alone would also have excused, measured 2026-12-03 over the corpus's 70 Android dumps then (before
+     A143's four), 154 of the 1202 pairs of distinct dumps holding a scroll view that read changed (form-* against
+     carousel-in-list* among them), and a sheet's list dismissed over a host list has that very shape, which no Android
+     presented dump holds to test. Reopen when a presented cell lists a scroll view over a host list and
+     read-tree.ts#screenChangedUnder is given the stroke's direction.
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the

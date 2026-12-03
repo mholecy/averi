@@ -1,0 +1,57 @@
+{
+  "cell": "form-grouped",
+  "events": [],
+  "fields": {
+    "ibanEager": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    },
+    "phoneGrouped": {
+      "error": null,
+      "focused": false,
+      "value": ""
+    }
+  },
+  "frames": {
+    "ibanEager": {
+      "height": 34,
+      "width": 362,
+      "x": 20,
+      "y": 160
+    },
+    "ibanEager.title": {
+      "height": 18,
+      "width": 239.33333333333331,
+      "x": 20,
+      "y": 136
+    },
+    "phoneGrouped": {
+      "height": 34,
+      "width": 362,
+      "x": 20,
+      "y": 234
+    },
+    "phoneGrouped.title": {
+      "height": 18,
+      "width": 236,
+      "x": 20,
+      "y": 210
+    },
+    "submit": {
+      "height": 46.333333333333314,
+      "width": 362,
+      "x": 20,
+      "y": 292
+    }
+  },
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  },
+  "submits": []
+}

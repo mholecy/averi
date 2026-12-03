@@ -14,17 +14,19 @@ import { labSelector, type LabState } from './schema.js';
  * keeps on both pages (backlog A139): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt), no screen's own
  * either (the amendment "AppCompat's decor id names no screen"); under an app's kept chrome, its toolbar, container and
  * bottom navigation (ViewsChromeSwap.kt), which tie the two pages by the whole screen's ids, so the page inside the
- * container is compared alone (backlog A141; the amendment "a page swapped inside a kept container"). The app's `screen` `two`
- * event is the premise: without it the case proved nothing. In the visibility
+ * container is compared alone (backlog A141; the amendment "a page swapped inside a kept container"). One more swaps
+ * page one, edge to edge, for another list under the touch-down whose rect differs from page one's on the top and both
+ * sides (backlog A145): what a rule excusing a scroll view under the touch-down in both reads would read as a scroll.
+ * The app's `screen` `two` event is the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
  */
 
 /**
  * The screen-change cells, in the catalog's order: edge to edge, under the framework ActionBar, in a dialog, under
- * AppCompat's chrome, inside an app's kept chrome.
+ * AppCompat's chrome, inside an app's kept chrome, and edge to edge swapped for another list.
  */
-export const CHANGED_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap'] as const;
+export const CHANGED_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap', 'views-list-swap'] as const;
 
 /** What the swap logs (Views.kt#swapScreen). */
 const SWAP = { kind: 'screen', tag: 'two' } as const;
@@ -76,14 +78,16 @@ export const changedCases = (): Omit<Case, 'group'>[] =>
   goalCases('changed', CHANGED_CELLS, 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found', judgeChangedScroll);
 
 /**
- * The live golden's scrolled cases (backlog A141; ADR 0018 residual 22), the changed cases' counters: a `scroll_until`
- * for a goal on a list inside views-chrome-swap's kept chrome (ViewsChromeSwap.kt#chromeScrollScreen) whose first
- * drag carries every row the list showed out of the tree — the goal whole after it, the screen not replaced. The
- * cells, in the catalog's order: the list keeping its rect, and the list growing as a header above it collapses. The
- * comparison inside the kept container (read-tree.ts#screenChangedUnder; ADR 0018, the amendment "a page swapped
- * inside a kept container") must read both as a scroll.
+ * The live golden's scrolled cases (backlog A141, A145; ADR 0018 residual 22), the changed cases' counters: a
+ * `scroll_until` for a goal on a list (ViewsChromeSwap.kt#chromeScrollScreen) whose first drag carries every row the
+ * list showed out of the tree — the goal whole after it, the screen not replaced. The cells, in the catalog's order:
+ * inside views-chrome-swap's kept chrome, the list keeping its rect, and the list growing as a header above it
+ * collapses — which the comparison inside the kept container (read-tree.ts#screenChangedUnder; ADR 0018, the amendment
+ * "a page swapped inside a kept container") reads as a scroll; and the collapsing list edge to edge, in no kept
+ * container, which the whole screen's ids read as another screen (read-tree.ts#ScreenChange, RECYCLED ROWS; a KNOWN
+ * entry, live-known.ts).
  */
-export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse'] as const;
+export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse', 'views-edge-collapse'] as const;
 
 /** What the jump logs (ViewsChromeSwap.kt#chromeScrollScreen). */
 const JUMP = { kind: 'jump', tag: 'list' } as const;

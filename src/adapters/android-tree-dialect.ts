@@ -49,7 +49,7 @@ interface RawNode {
   class?: string;
   'resource-id'?: string;
   text?: string;
-  /** Not in the API 33 dump (measured); read when a newer one carries it — see normalizeNode. */
+  /** Not in the lab's API 33 dumps (measured, every node); read when a dump carries it — see normalizeNode. */
   hint?: string;
   'content-desc'?: string;
   focusable?: string;
@@ -296,7 +296,7 @@ const FRAMEWORK_PACKAGE = 'android';
  * the bar and its container, the action mode's bar and its stub. Only with a package: the same name with none is a
  * test tag the app chose.
  */
-const APPCOMPAT_DECOR_ENTRIES: ReadonlySet<string> = new Set([
+export const APPCOMPAT_DECOR_ENTRIES: ReadonlySet<string> = new Set([
   'action_bar_root',
   'decor_content_parent',
   'action_bar_container',
@@ -358,15 +358,13 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     // A framework's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's, or AppCompat's sub-decor's.
     ...(isFrameworkId(resourceId) && { frameworkId: true as const }),
   };
-  // An EMPTY classic EditText dumps its HINT as `text` — AccessibilityNodeInfo
-  // .getText() returns the hint while isShowingHintText() — and the API 33
-  // dump has no attribute that says so (measured on the Pixel_3a AVD,
-  // Android 13: the Contacts editor's `text="Last name"`, the Settings
-  // search's `text="Search settings"`, both empty). A dump that
-  // DOES name the hint (newer uiautomator builds, the uiautomator2 server's
-  // `hint`) hands it to fill as the node's placeholder (UiNode), read
-  // opportunistically: no captured dump carries it yet. Compose placeholders
-  // are not dumped as text at all (measured), so need none.
+  // A `hint` attribute, on a text input, is the node's placeholder (types.ts#UiNode.placeholder). Read
+  // opportunistically, for a dumper that writes one: `uiautomator dump` on the lab's API 33 never does — every node of
+  // the captured corpus carries the same seventeen attributes, `NAF` where set, and nothing else (the census in
+  // tests/adapters/android-tree-dialect.test.ts). There an EMPTY classic EditText or AutoCompleteTextView dumps its
+  // hint AS its `text` (AccessibilityNodeInfo.getText() returns the hint while isShowingHintText()), with nothing that
+  // says so: the hint reads as the value and no placeholder is named — not told apart from the dump alone (A144,
+  // closed). Compose placeholders are not dumped as text at all (measured), so need none.
   // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md
   const hint = isTextInput ? emptyToNull(raw.hint) : null;
   if (hint !== null) node.placeholder = hint;
