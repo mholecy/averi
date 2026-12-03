@@ -12,7 +12,7 @@ open note on the working tree. See the script for the verdicts.
 | 3 | 2026-10-06-pixel-assert-measures-the-keyboard-over-its-element | calibrate | 926b826 → 95f75f4 | CALIBRATED |
 | 4 | 2026-10-08-ios-tap-off-screen-reported-done | calibrate | 2ae8b10 → 1221b0f | CALIBRATED |
 | 5 | 2026-10-08-scroll-until-ignores-android-soft-keyboard | calibrate | 98e49b7 → 9131730 | CALIBRATED |
-| 6 | 2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome | calibrate | 16ae6bb → 13d68a2 | CALIBRATED, regressed elsewhere: 48 rows (recorded) |
+| 6 | 2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome | calibrate | 16ae6bb → 13d68a2 | CALIBRATED, regressed elsewhere: 64 rows (recorded) |
 | 7.1 | 2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar | calibrate | 5cff2ad → 7542021 | CALIBRATED; live ios: CALIBRATED |
 | 7.2 | 2026-10-08-wda-dismissal-shadowed-by-fullscreen-swiftui-toolbar | calibrate | d928789 → c3ebc62 | CALIBRATED; live ios: CALIBRATED-ON-DEFECT |
 | 8.1 | 2026-10-09-android-compose-button-text-refused-as-under-its-own-button | calibrate | dd50327 → cccf6b8 | CALIBRATED |
@@ -31,7 +31,7 @@ open note on the working tree. See the script for the verdicts.
 | 19.2 | 2026-10-09-ios-wda-childless-toolbar-refuses-keyboard-dismissal | calibrate | c11d179 → cd4d177 | STILL-RED-AFTER |
 | 20 | 2026-10-09-wda-offscreen-cell-text-parked-at-sheet-origin-reads-visible | calibrate | 7566443 → 83e282a | CALIBRATED (partial: R-off only), regressed elsewhere: 1 row (recorded) |
 | 21 | 2026-10-10-android-tap-and-scroll-until-treat-the-system-status-bar-as-app-screen | calibrate | 0cb8b62 → 5e47ff4 | CALIBRATED |
-| 22 | 2026-10-10-ios-pixel-asserts-sample-the-chrome-over-their-element | calibrate | ad7ed11 → 596a379 | CALIBRATED-ON-DEFECT (partial: the overlay half, the status band and the pinned button (iOS), the colour and the OCR asserts), regressed elsewhere: 12 rows (recorded) |
+| 22 | 2026-10-10-ios-pixel-asserts-sample-the-chrome-over-their-element | calibrate | ad7ed11 → 596a379 | CALIBRATED-ON-DEFECT (partial: the overlay half, the status band and the pinned button (iOS), the colour and the OCR asserts), regressed elsewhere: 16 rows (recorded) |
 | 23 | 2026-10-12-android-pixel-asserts-read-a-text-cut-at-the-navigation-bar | calibrate | 94bae14 → e85bcdf | CALIBRATED (partial: the band's pixel half: a text across the gesture navigation band (text-nav-cut's T), its colour assert) |
 | 24 | 2026-10-13-android-fab-host-layer-refuses-taps-beside-the-fab | residual:accepted (round 13: the FAB host layer is a cover) | — | — |
 | 25 | 2026-10-13-ios-idb-quicktype-bar-lies-above-the-keyboard-band-and-is-tapped | residual:ADR 0007 (idb's QuickType bar) | — | — |
@@ -281,6 +281,22 @@ Regressed elsewhere at 13d68a2 (green at 16ae6bb):
   - RED ios-rn-iphone17-ios27/rn-field.wda.json N scroll_until — stopped: ERROR scroll_until text:"Payee’s name" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-field.N.field (69,132 264x20) at its centre (116,143), drawn over it — 13% of it
   - RED ios-rn-iphone17-ios27/rn-field.wda.json M tap — not tapped: ERROR text:"Message for the recipient" is under container "Horizontal scroll bar, 1 page" (69,499 264x10) at its centre (157,503), drawn over it; only a 175x2 part of it shows, under the 24x24 a tap m
   - RED ios-rn-iphone17-ios27/rn-field.wda.json M scroll_until — stopped: ERROR scroll_until text:"Message for the recipient" failed after 2 swipes — element is in the viewport but under container "Horizontal scroll bar, 1 page" (69,499 264x10) at its centre (157,503), draw
+  - RED ios-rn-iphone17-ios27/rn-format-eager.idb.json E tap — not tapped: ERROR text:"IBAN" is under textfield id:lab.rn-format-eager.E.field (69,132 264x20) at its centre (86,142), drawn over it; only a 34x1 part of it shows, under the 24x24 a tap may be moved to — scroll_
+  - RED ios-rn-iphone17-ios27/rn-format-eager.idb.json E scroll_until — stopped: ERROR scroll_until text:"IBAN" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format-eager.E.field (69,132 264x20) at its centre (86,142), drawn over it — 9% of it sh
+  - RED ios-rn-iphone17-ios27/rn-format-eager.idb.json P tap — not tapped: ERROR text:"Phone" is under textfield id:lab.rn-format-eager.P.field (69,312 264x20) at its centre (91,322), drawn over it; only a 44x1 part of it shows, under the 24x24 a tap may be moved to — scroll
+  - RED ios-rn-iphone17-ios27/rn-format-eager.idb.json P scroll_until — stopped: ERROR scroll_until text:"Phone" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format-eager.P.field (69,312 264x20) at its centre (91,322), drawn over it — 9% of it s
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json E tap — not tapped: ERROR text:"IBAN" is under textfield id:lab.rn-format-eager.E.field (69,132 264x20) at its centre (87,143), drawn over it; only a 35x2 part of it shows, under the 24x24 a tap may be moved to — scroll_
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json E scroll_until — stopped: ERROR scroll_until text:"IBAN" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format-eager.E.field (69,132 264x20) at its centre (87,143), drawn over it — 13% of it s
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json P tap — not tapped: ERROR text:"Phone" is under textfield id:lab.rn-format-eager.P.field (69,312 264x20) at its centre (91,323), drawn over it; only a 44x2 part of it shows, under the 24x24 a tap may be moved to — scroll
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json P scroll_until — stopped: ERROR scroll_until text:"Phone" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format-eager.P.field (69,312 264x20) at its centre (91,323), drawn over it — 13% of it 
+  - RED ios-rn-iphone17-ios27/rn-format.idb.json G tap — not tapped: ERROR text:"IBAN" is under textfield id:lab.rn-format.G.field (69,132 264x20) at its centre (86,142), drawn over it; only a 34x1 part of it shows, under the 24x24 a tap may be moved to — scroll_until 
+  - RED ios-rn-iphone17-ios27/rn-format.idb.json G scroll_until — stopped: ERROR scroll_until text:"IBAN" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format.G.field (69,132 264x20) at its centre (86,142), drawn over it — 9% of it shows — 
+  - RED ios-rn-iphone17-ios27/rn-format.idb.json A tap — not tapped: ERROR text:"Amount" is under textfield id:lab.rn-format.A.field (69,312 264x20) at its centre (96,322), drawn over it; only a 54x1 part of it shows, under the 24x24 a tap may be moved to — scroll_unti
+  - RED ios-rn-iphone17-ios27/rn-format.idb.json A scroll_until — stopped: ERROR scroll_until text:"Amount" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format.A.field (69,312 264x20) at its centre (96,322), drawn over it — 9% of it shows 
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json G tap — not tapped: ERROR text:"IBAN" is under textfield id:lab.rn-format.G.field (69,132 264x20) at its centre (87,143), drawn over it; only a 35x2 part of it shows, under the 24x24 a tap may be moved to — scroll_until 
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json G scroll_until — stopped: ERROR scroll_until text:"IBAN" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format.G.field (69,132 264x20) at its centre (87,143), drawn over it — 13% of it shows —
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json A tap — not tapped: ERROR text:"Amount" is under textfield id:lab.rn-format.A.field (69,312 264x20) at its centre (96,323), drawn over it; only a 54x2 part of it shows, under the 24x24 a tap may be moved to — scroll_unti
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json A scroll_until — stopped: ERROR scroll_until text:"Amount" failed after 2 swipes — element is in the viewport but under textfield id:lab.rn-format.A.field (69,312 264x20) at its centre (96,323), drawn over it — 13% of it shows
 
 Regressions recorded:
 
@@ -655,6 +671,10 @@ Regressed elsewhere at 596a379 (green at ad7ed11):
   - RED ios-iphone17-ios27/tabbar-hidden-push.wda.json B colour — failed: FAIL  element id:"lab.tabbar-hidden-push.B" fill within dE00 8 of #1E88E5 — button "More" (283,754 82x64, reaching 283,741 82x77) is drawn over the element (element 51,698 300x64) — the capture would 
   - RED ios-iphone17-ios27/tabbar-hidden-push.wda.json C colour — failed: FAIL  element id:"lab.tabbar-hidden-push.C" fill within dE00 8 of #43A047 — button "Cards" (201,754 82x64, reaching 201,741 82x77) is drawn over the element (element 51,778 300x64) — the capture would
   - RED ios-rn-iphone17-ios27/rn-field.wda.json M ocr — failed: FAIL  element text:"Message for the recipient" renders text "Message for the recipient" — textfield id:lab.rn-field.M.field (69,492 264x20) is drawn over the element (element 69,491 175x23) — the capt
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json E ocr — failed: FAIL  element text:"IBAN" renders text "IBAN" — textfield id:lab.rn-format-eager.E.field (69,132 264x20) is drawn over the element (element 69,131 35x23) — the capture would show it, not the element; 
+  - RED ios-rn-iphone17-ios27/rn-format-eager.wda.json P ocr — failed: FAIL  element text:"Phone" renders text "Phone" — textfield id:lab.rn-format-eager.P.field (69,312 264x20) is drawn over the element (element 69,311 44x23) — the capture would show it, not the element
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json G ocr — failed: FAIL  element text:"IBAN" renders text "IBAN" — textfield id:lab.rn-format.G.field (69,132 264x20) is drawn over the element (element 69,131 35x23) — the capture would show it, not the element; scroll
+  - RED ios-rn-iphone17-ios27/rn-format.wda.json A ocr — failed: FAIL  element text:"Amount" renders text "Amount" — textfield id:lab.rn-format.A.field (69,312 264x20) is drawn over the element (element 69,311 54x23) — the capture would show it, not the element; sc
 
 Regressions recorded:
 
