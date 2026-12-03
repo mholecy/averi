@@ -1086,13 +1086,15 @@ tests/mcp/tools.test.ts: a `timeoutMs` of 2³¹ is refused at parse with nothing
 `src/interact/stroke-plan.ts#strokeRoom`'s `'any axis'` pass takes the nearest with room whatever its axis. D59b kept it
 on purpose before a read finds the target: a page told across the stroke may still hold the target further on. Once a
 read HAS found it, the candidates are the target's own scroll views, and one told across the stroke moves nothing of
-them. Measured on the averi_lab AVD (D37's lab cell dialog-carousel-cut, docs/truth/live-records/android-dialog-edge-w9-1.json
+them. Measured on the averi_lab AVD (D37's lab cell dialog-carousel-cut,
+docs/truth/live-records/android-dialog-edge-w9-1.json
 to -3): `scroll_until` C with `fully: true`, direction down. C was read at once, clipped at right inside a carousel
 told horizontal, its only scroll view. Each call sent three vertical strokes inside the carousel
 (`540 1246 → 1106` twice, `540 1106 → 1176`); the offset stayed 418, and the app logged C's tap about 306 ms after
 each touch-down. A Compose clickable fires on lift-off when no scroll container consumed the drag, and a
 `horizontalScroll` does not consume a vertical one. A read pressed the card it was asked to reveal, three times, and
-the reply said only "content exhausted" (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
+the reply said only "content exhausted"
+(docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
 
 **Decision.** (a) The rule narrows to that path. In `src/interact/stroke-plan.ts#planStroke`, when the target is read
 (`Memory.target` set) and the room `strokeRoom` returns came from the `'any axis'` pass (`roomless` defined: the
@@ -1127,13 +1129,15 @@ WDA's `Table` or content extent. An unknown axis is never across. idb lists no s
 content is seen carried, the motion ledger's region stands for its scroll view with the axis it moved on
 (`src/interact/motion-shown.ts`). That view is marked untold (`src/interact/stroke-plan.ts#untoldView`), it stays
 untold until a read's tree tells its rect, and it makes no across fact: on idb the fallback over the region is as
-before (review round 1: an auto-advancing banner seen carried sideways would else have stopped a `down` call with "the
-tree shows none that may scroll vertically", which idb's tree cannot say). Unchanged too: the fallback before the target is read (D59b), `clearLane`, the `fully: true` probe (already never sent
+before (else an auto-advancing banner seen carried sideways would stop a `down` call with "the tree shows none
+that may scroll vertically", which idb's tree cannot say). Unchanged too: the fallback before the target is read (D59b),
+`clearLane`, the `fully: true` probe (already never sent
 across), and `strokedAcross` after strokes that were sent.
 
 **Residuals.** (1) The unread path whose every candidate is across (D59b's page) and the strokes over the screen box
 still go as before, and so does idb's stroke over a region its motion showed. Whether they press what they land on is
-not measured (backlog D89). (2) The stop sends nothing, so a target in a carousel told horizontal and asked for `down` now fails at once, where it failed after its swipes before. The reply names the
+not measured (backlog D89). (2) The stop sends nothing, so a target in a carousel told horizontal and asked for `down`
+now fails at once, where it failed after its swipes before. The reply names the
 directions that do scroll it.
 
 **Golden.** Against round/2026-12-03-w9: 1791 checks, mismatches 107 as before, Changed 1 —
