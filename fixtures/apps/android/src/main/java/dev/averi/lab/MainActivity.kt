@@ -34,8 +34,9 @@ import androidx.compose.ui.unit.dp
 // in Compose. One cell per launch — the intent extra `cell` or averilab://cell/<id>; with neither, the catalog as a
 // list, for a person poking at the app. One file per cell family (fixtures/apps/cells/<family>.json): Base.kt,
 // Presented.kt, Forms.kt, Edges.kt, Bars.kt, FalseCovers.kt, Text.kt, Held.kt, Keypad.kt; CellRouter below sends a cell
-// to its family's screen — but the views family (Views.kt), whose classic Views the activity hosts itself (`host`),
-// outside Compose.
+// to its family's screen — but the views family (Views.kt, its field cell ViewsAutoComplete.kt, its swap cells'
+// windows ViewsAppCompat.kt and ViewsChromeSwap.kt), whose classic Views the activity hosts itself (`host`), outside
+// Compose.
 
 class MainActivity : ComponentActivity() {
     private lateinit var lab: Lab
@@ -46,21 +47,29 @@ class MainActivity : ComponentActivity() {
     /** Whether the content view is the Compose root (`compose`), not a views cell's run (Views.kt). */
     private var composing = false
     /**
-     * Whether this activity was created under the framework ActionBar (Views.kt#wantsActionBar: views-actionbar-swap
-     * and its twin). A window's theme is set once, before its decor exists, so `show` creates the activity again for
-     * a cell that wants the other.
+     * The bar this activity was created under (`barOf`): FRAMEWORK_BAR for views-actionbar-swap, APP_COMPAT_BAR for
+     * views-appcompat-swap, and their twins; null, edge to edge, for every other cell. A window's theme is set once,
+     * before its decor exists, so `show` creates the activity again for a cell that wants another.
      */
-    private var actionBarTheme = false
+    private var bar: SwapWindow? = null
+    /**
+     * AppCompat's decor (ViewsAppCompat.kt), made when `bar` is APP_COMPAT_BAR and read only then: a views cell's run
+     * is set through it.
+     */
+    private lateinit var appCompat: AppCompatWindow
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        actionBarTheme = wantsActionBar(cellOf(intent))
-        if (actionBarTheme) {
-            // The framework ActionBar over the content, not edge to edge: the decor's `content` lies below the bar.
-            setTheme(android.R.style.Theme_Material_Light_DarkActionBar)
-        } else {
+        bar = barOf(cellOf(intent))
+        when (bar) {
+            // An ActionBar over the content, not edge to edge: the decor's `content` lies below the bar.
+            SwapWindow.FRAMEWORK_BAR -> setTheme(android.R.style.Theme_Material_Light_DarkActionBar)
+            SwapWindow.APP_COMPAT_BAR -> {
+                setTheme(androidx.appcompat.R.style.Theme_AppCompat_Light_DarkActionBar)
+                appCompat = AppCompatWindow(this, savedInstanceState)
+            }
             // Edge to edge: the activity's window is the whole screen, so the cell lays its slots out from the
             // screen's top as the iOS app does (`ignoresSafeArea`).
-            enableEdgeToEdge()
+            else -> enableEdgeToEdge()
         }
         super.onCreate(savedInstanceState)
         catalog = Catalog.load(this)
@@ -109,8 +118,14 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("cell")
             ?: intent?.data?.takeIf { it.scheme == "averilab" && it.host == "cell" }?.pathSegments?.firstOrNull()
 
+    /** The bar cell `id`'s activity is created under: its SwapWindow if that is a bar's, null for any other cell. */
+    private fun barOf(id: String?): SwapWindow? = when (val window = SwapCell.of(id)?.window) {
+        SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR -> window
+        SwapWindow.EDGE_TO_EDGE, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME, null -> null
+    }
+
     private fun show(id: String) {
-        if (wantsActionBar(id) != actionBarTheme) {
+        if (barOf(id) != bar) {
             // The other theme: the activity created again for `id` (onCreate reads it from the intent, the extra first).
             setIntent(Intent(intent).putExtra("cell", id))
             recreate()
@@ -134,7 +149,8 @@ class MainActivity : ComponentActivity() {
         val c = cell
         if (c != null && c.supported && c.family == "views") {
             composing = false
-            setContentView(viewsScreen(this, c, lab))
+            val run = viewsScreen(this, c, lab)
+            if (bar == SwapWindow.APP_COMPAT_BAR) appCompat.setContentView(run) else setContentView(run)
         } else if (!composing) {
             compose()
         }

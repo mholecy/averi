@@ -471,11 +471,12 @@ the manifest names none — and a tree's id in a report is `<run>/<file>`:
   (WDA's `/source?format=json` body, idb's `ui describe-all --json` array, the `uiautomator dump` XML) — or
   `normalized` — a UiNode tree as `ui_snapshot` printed it, replayed without the parser. `ui_snapshot` prints no
   `"secure": false` and no `frameworkId` (src/mcp/tools.ts#snapshotJson), so a normalized Android tree carries
-  neither: on replay its `android:id/` ids count as the screen's own (src/ui-tree/read-tree.ts#screenIdentity), where
-  the parser's tree leaves them out. The normalized Android trees in the corpus are Compose, whose decor `content` is
-  a screen frame and left out as such, so no row reads otherwise; tests/differential/corpus.test.ts fails on one
-  in git (the committed corpus's, and the Compose snapshots `convert.ts --repo` adds) that lists an `android:id/` entry
-  outside a frame; a device run's trees, out of git, are not checked.
+  neither: on replay a framework's ids (`android:id/`, and AppCompat's sub-decor ids in the app's package) count as
+  the screen's own (src/ui-tree/read-tree.ts#screenIdentity), where the parser's tree leaves them out. The normalized
+  Android trees in the corpus are Compose, whose decor `content` and `action_bar_root` are screen frames and
+  left out as such, so no row reads otherwise; tests/differential/corpus.test.ts fails on one in git (the committed
+  corpus's, and the Compose snapshots `convert.ts --repo` adds) that lists, outside a frame, an entry the parser marks
+  a framework's in the committed raw dumps; a device run's trees, out of git, are not checked.
 - `screen` (in the tree's units: points on iOS, pixels on Android) is what the fake device answers for the screen; a
   capture's own `screen` and `app` override the run's.
 

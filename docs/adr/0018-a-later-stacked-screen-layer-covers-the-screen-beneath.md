@@ -76,7 +76,10 @@ to edge and in a centred dialog, and not under the ActionBar — and restated fo
 id of its own (no behaviour changes). Amended again 2026-12-02 (backlog A136, its second slice): every `android:id/`
 id is left out of a read's own ids, so a screen replaced under the framework ActionBar, or in a window that lists its
 system-bar backgrounds (read from dumps), is told changed (see "Amendment: a framework id names no screen" below; residual 22
-rewritten).
+rewritten). Amended again 2026-12-03 (backlog A139): AppCompat's sub-decor ids, which dump in the app's package, are
+left out of a read's own ids as the platform's are, so a screen replaced under AppCompat's ActionBar is told changed;
+an app's own kept chrome still ties two screens (see "Amendment: AppCompat's decor id names no screen" below;
+residual 22 rewritten).
 
 ## Context
 
@@ -1547,7 +1550,43 @@ an app's own screen built from platform layouts whose only ids are theirs — `s
 it now says nothing either way, failing toward silence (no lab dump shows one). And the namespace is the platform's
 only: AppCompat's chrome carries the app's package (its `action_bar`, and `action_bar_root` where it falls short of a
 frame), and ids an app keeps across its own screens (a toolbar, a bottom navigation, a fragment container) are the
-app's — two screens sharing one are still one screen (residual 22).
+app's — two screens sharing one are still one screen (residual 22). The next amendment takes AppCompat's sub-decor
+out of that: its ids are left out by name.
+
+## Amendment: AppCompat's decor id names no screen (2026-12-03, A139)
+
+The platform's namespace was not the only decor. AppCompat inflates its sub-decor from its own layouts into the app,
+so its ids dump in the app's package (`dev.averi.lab:id/action_bar`) on every screen an AppCompat activity shows. The
+lab's views-appcompat-swap cell (ViewsAppCompat.kt, Theme.AppCompat.Light.DarkActionBar) measured it live: a drag that
+replaced the page was claimed "fully visible after 1 swipe" in three runs of three
+(docs/truth/live-records/android-changed-a139-1…3.json), the two pages sharing `action_bar_container` and `action_bar`,
+none a screen frame. Its twin views-chrome-swap (ViewsChromeSwap.kt: a MaterialToolbar, a page holder, a Material
+BottomNavigationView, all with ids of the app's) claimed the same, sharing 14 ids of the app's own.
+
+**Decision.** An id names no screen when its package is present, is not `android`, and its entry is one of AppCompat's
+sub-decor ids: `action_bar_root`, `decor_content_parent`, `action_bar_container`, `action_bar`, `action_context_bar`,
+`action_mode_bar`, `action_mode_bar_stub` (adapters/android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES). The dialect
+marks such a node as it marks the platform's — the one mark, `UiNode.frameworkId`, which now says a framework's id,
+the platform's or AppCompat's — and `screenIdentity` leaves it out of `ownIds` unchanged. The same name with no
+package is a test tag the app chose, and stays its own. A list of names, where the platform's rule is a namespace:
+AppCompat has no namespace of its own in a dump, and the seven are the ids its sub-decor layouts declare. Not chosen:
+chrome told by role or class (a MaterialToolbar and a BottomNavigationView dump as a ViewGroup and a FrameLayout, as any
+container does), a fraction of ids shared (no measured threshold), and a comparison scoped to the smallest persistent
+id-carrying container under the touch-down — the one rule that could tell views-chrome-swap, but with no counter-pair
+in the corpus yet (backlog).
+
+**What it changes.** Of the 81 Android dumps, ten list one of the seven under an app's package; eight already had it
+on a screen frame (`action_bar_root` in the React Native dumps and the Views bottom-sheet-dialog), so only the two
+AppCompat dumps lose own ids: views-appcompat-swap 14 → 12 (`action_bar`, `action_bar_container`), its `-two` 4 → 2;
+no dump is left owning none. The two pages are another screen, and the drag is said changed: ok in three runs of three
+(android-changed-a139-4…6.json; the `changed:views-appcompat-swap` entry struck from scripts/truth/live-known.ts).
+views-chrome-swap is unchanged, its claim still known. Golden over tests/fixtures/truth: `## Changed: 0`.
+`ui_snapshot` prints no mark, so its output is as before.
+
+**The cost, stated.** An AppCompat screen whose only ids are the decor's and AppCompat's sub-decor's now owns none, so
+it says nothing either way (pinned by a synthetic read in tests/ui-tree/read-tree.test.ts). An app that gives one of
+the seven names to a view of its own, in its package, loses that id from its screen's own: the names are AppCompat's
+declared ids, and an app's view reusing one shares the resource with AppCompat's.
 
 ## Residuals accepted
 
@@ -1816,8 +1855,9 @@ app's — two screens sharing one are still one screen (residual 22).
    form-picker (name, country, submit; tests/differential/golden/forms.known.ts) are filed as this residual.
 22. **On Android, a screen that shares an app id of its own with the next is never told changed; a screen with no id
    of its own says nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"; A136, the
-   amendment "a framework id names no screen"). `anotherScreen` compares the ids a read owns: no screen frame's, and
-   none in the platform's `android:id/` namespace. What that leaves:
+   amendment "a framework id names no screen"; 2026-12-03, A139, the amendment "AppCompat's decor id names no screen").
+   `anotherScreen` compares the ids a read owns: no screen frame's, none in the platform's `android:id/` namespace,
+   and none of AppCompat's sub-decor ids in the app's package. What that leaves:
    - *Told, measured live* (A136): the lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of
      identified rows replaces the page with one that shows the goal; scripts/truth/live-changed.ts; their dumps with
      the page after the swap, the `-two` twins, in tests/ui-tree/read-tree.test.ts). Edge to edge under gesture
@@ -1827,7 +1867,11 @@ app's — two screens sharing one are still one screen (residual 22).
      two pages share only `android:id/` ids — `content` below the bar, `action_bar`, `action_bar_container` and the
      system-bar backgrounds — and since A136's second slice the stroke is said changed there too
      (android-changed-a136-4…6.json); before it, `scroll_until` claimed the goal "fully visible after 1 swipe" on the
-     page its own stroke put there (a136-1…3).
+     page its own stroke put there (a136-1…3). Under AppCompat's ActionBar (views-appcompat-swap,
+     Theme.AppCompat.Light.DarkActionBar) the two pages share only the decor's `android:id/` ids and AppCompat's
+     sub-decor ids in the app's package — `decor_content_parent` (a screen frame, from the status bar to the
+     navigation bar), `action_bar_container` and `action_bar` — and since A139's rule the stroke is said changed
+     (android-changed-a139-4…6.json); before it, the same claim (a139-1…3).
    - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
      `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
      the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
@@ -1838,21 +1882,27 @@ app's — two screens sharing one are still one screen (residual 22).
    - *Says nothing*: a read whose ids all lie on screen frames — the decor's `content` alone (10 of the Android
      fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root (views-banner's
      and views-drawn-over's `run`, left out with the frame) — and a read whose every id is the platform's: the system's
-     app chooser (tests/fixtures/uiautomator-lab-resolver*.xml, owning no id, pinned), a platform AlertDialog. Such a
-     read is never told another screen, as a read with no id at all never was (the amendment "idb's presented layer",
-     its Residuals).
-   - *Still one screen*: ids an app's own package carries across its screens. AppCompat's chrome is the app's (its
-     `action_bar`, and `action_bar_root` where it falls short of a frame), and so is a toolbar, a bottom navigation or a
-     fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
+     app chooser (tests/fixtures/uiautomator-lab-resolver*.xml, owning no id, pinned), a platform AlertDialog — or the
+     platform's and AppCompat's sub-decor's alone (an AppCompat screen whose views carry no id of the app's; a synthetic
+     read pinned in tests/ui-tree/read-tree.test.ts, no lab dump). Such a read is never told another screen, as a read
+     with no id at all never was (the amendment "idb's presented layer", its Residuals).
+   - *Still one screen*: other ids an app's own package carries across its screens — a toolbar, a bottom navigation or
+     a fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
      the one with the other is not told. A presented window that shares an id of its own with the screen beneath keeps
-     it one screen, as on iOS.
+     it one screen, as on iOS. Measured live (A139, android-changed-a139-1…6.json; the pair's shared ids pinned in
+     tests/truth/live-changed.test.ts): inside an app's kept chrome (views-chrome-swap) the two pages share the
+     toolbar, the fragment container, which holds the stroke's touch-down, the bottom navigation, and its items' ids
+     (each item its menu id, its parts Material's `navigation_bar_item_…` ids). It claimed the goal "fully visible
+     after 1 swipe" in six runs of six, known (scripts/truth/live-known.ts). What could tell it — the comparison scoped
+     to the smallest persistent container holding the touch-down, Material's item-part ids read as library chrome — waits
+     on a counter-pair measured live (backlog).
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
      cell's swap never logged) or `not-reached` (no averi verdict: the client threw, the tree read failed, the
      arguments refused) fails none (scripts/truth/live-known.ts's convention).
    - The theme a cell asks: MainActivity#show recreates the activity when the next cell wants another theme (the
-     framework ActionBar's or the lab's own), the in-process switch from one cell to the next. The lab's launches go
+     framework ActionBar's, AppCompat's or the lab's own), the in-process switch from one cell to the next. The lab's launches go
      through a force-stop and `am start`, so a live case starts its activity in its cell's theme and never recreates.
 
 ## Bug notes

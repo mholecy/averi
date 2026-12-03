@@ -999,6 +999,19 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
     expect(text.placeholder).toBeUndefined();
     expect(text.secure).toBeUndefined();
   });
+
+  // A83b: the lab's views-autocomplete (ViewsAutoComplete.kt), captured on the averi_lab AVD (API 33) — an empty
+  // AutoCompleteTextView showing its hint `Name`. The API 33 dump names no hint: it dumps the hint as `text`, so the
+  // value read is the hint's text and no placeholder is named (the fill's clear reads such a field as empty by its own
+  // rule, fill-clear.ts#startClear); not masked.
+  it('the lab\'s captured views-autocomplete: a textfield by its lab id, its value the hint the dump shows, not secure', () => {
+    const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-autocomplete.xml', import.meta.url), 'utf8');
+    const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
+    expect(fields).toHaveLength(1);
+    expect(fields[0]).toMatchObject({ identifier: 'lab.views-autocomplete.name', value: 'Name', secure: false });
+    expect(fields[0].placeholder).toBeUndefined();
+    expect(xml).toContain('class="android.widget.AutoCompleteTextView"');
+  });
 });
 
 // A136 (ADR 0018, the amendment "a framework id names no screen"): the platform's own views — the decor, the framework
@@ -1020,5 +1033,32 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
 
   it("an app package's id, a Compose test tag, and a package that only ends in 'android' are not", () => {
     for (const id of ['title', 'lab.form.reference', 'row']) expect(byId(id)).not.toHaveProperty('frameworkId');
+  });
+});
+
+// A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat builds its sub-decor from its own
+// layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
+// app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the
+// app chose, and an app id of another name is the app's.
+describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, in any app's package", () => {
+  const SUB_DECOR = ['action_bar_root', 'decor_content_parent', 'action_bar_container', 'action_bar', 'action_context_bar', 'action_mode_bar', 'action_mode_bar_stub'];
+  const nodes = (ids: readonly string[]) =>
+    ids.map((id, i) => `  <node class="android.widget.FrameLayout" resource-id="${id}" bounds="[0,${i * 10}][1080,${i * 10 + 10}]" />`).join('\n');
+  const tree = (ids: readonly string[]) =>
+    [...everyNode(parseDump(`<hierarchy rotation="0">\n<node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">\n${nodes(ids)}\n</node>\n</hierarchy>`))].filter(
+      (n) => n.identifier !== null,
+    );
+
+  it.each(['dev.averi.lab', 'com.bank.app'])('each of the seven under %s: flagged, its identifier the entry', (pkg) => {
+    const read = tree(SUB_DECOR.map((entry) => `${pkg}:id/${entry}`));
+    expect(read.map((n) => [n.identifier, n.frameworkId])).toEqual(SUB_DECOR.map((entry) => [entry, true]));
+  });
+
+  it('the platform\'s own `android:id/action_bar` stays flagged', () => {
+    expect(tree(['android:id/action_bar'])).toMatchObject([{ identifier: 'action_bar', frameworkId: true }]);
+  });
+
+  it('the same names with no package (test tags), and an app id of another name, are not', () => {
+    for (const n of tree([...SUB_DECOR, 'dev.x:id/toolbar', 'dev.x:id/action_bar_title', 'dev.x:id/fragment_container'])) expect(n).not.toHaveProperty('frameworkId');
   });
 });

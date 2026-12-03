@@ -12,9 +12,15 @@ import { ANDROID, type KnownFile } from './known.js';
 // The screen-change cells (backlog A136: views-swap, views-actionbar-swap, views-dialog-swap and their `-two` twins,
 // captured 2026-12-02 on the same emulator) have no targets, so no row: each is asked nothing, its count 0, as held's.
 // Their pairs are read by tests/ui-tree/read-tree.test.ts, their live cases by scripts/truth/live-changed.ts.
+// views-autocomplete (backlog A83b, captured 2026-12-03 on the same emulator), one AutoCompleteTextView and no
+// targets: no row, its count 0. Its field is read by tests/adapters/android-tree-dialect.test.ts, its live case is
+// the forms group's ac1 (scripts/truth/live-cases.ts).
+// The shared-app-id screen-change cells (backlog A139: views-appcompat-swap, views-chrome-swap and their `-two` twins,
+// captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs' shared ids are read by
+// tests/truth/live-changed.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
-/** The six dumps: each screen-change cell (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin. */
+/** Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin's. */
 const SWAP_DUMPS = CHANGED_CELLS.flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {
@@ -24,5 +30,6 @@ export const views: KnownFile = {
     [`${ANDROID}/views-banner.xml`]: 6,
     [DRAWN_OVER]: 10,
     ...Object.fromEntries(SWAP_DUMPS.map((dump) => [`${ANDROID}/${dump}.xml`, 0])),
+    [`${ANDROID}/views-autocomplete.xml`]: 0,
   },
 };

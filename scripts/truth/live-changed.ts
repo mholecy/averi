@@ -10,14 +10,20 @@ import { labSelector, type LabState } from './schema.js';
  * answer is the changed stop (read-tree.ts#screenChangedUnder, replies.ts#screenChangedSaid), never a stop claimed on
  * the new screen. Each cell holds one way a screen is told another on Android: edge to edge, the decor's `content` a
  * screen frame; in a dialog, its window dumped alone; under the framework ActionBar, the decor's ids all `android:id/`
- * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). The app's `screen` `two` event is
- * the premise: without it the case proved nothing. In the visibility
+ * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). Two hold ids the app's own package
+ * keeps on both pages (backlog A139): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt), no screen's own
+ * either (the amendment "AppCompat's decor id names no screen"); under an app's kept chrome, its toolbar, container and
+ * bottom navigation (ViewsChromeSwap.kt), which tie the two pages (residual 22). The app's `screen` `two`
+ * event is the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
  */
 
-/** The screen-change cells, in the catalog's order: edge to edge, under the framework ActionBar, in a dialog. */
-export const CHANGED_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'] as const;
+/**
+ * The screen-change cells, in the catalog's order: edge to edge, under the framework ActionBar, in a dialog, under
+ * AppCompat's chrome, inside an app's kept chrome.
+ */
+export const CHANGED_CELLS = ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap'] as const;
 
 /** What the swap logs (Views.kt#swapScreen). */
 const SWAP = { kind: 'screen', tag: 'two' } as const;

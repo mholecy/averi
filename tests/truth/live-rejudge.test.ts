@@ -485,6 +485,21 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-changed-a136-4.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
     ['android-changed-a136-5.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
     ['android-changed-a136-6.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    // A140's APK (2026-12-03, refactor/a140-swap-cell-enum: Views.kt#SwapCell in place of the cell-id strings): the
+    // three changed cases once, as A136's second slice left them.
+    ['android-changed-a140-1.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    // A83b's live check (2026-12-03, test/a83b-autocomplete-cell): ac1, a fill into views-autocomplete's
+    // AutoCompleteTextView, three times — Filled, the app holding `Jan Novak` each time.
+    ['android-forms-a83b-1.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    ['android-forms-a83b-2.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    ['android-forms-a83b-3.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    // A139's rule, live (2026-12-03, fix/a139-appcompat-decor-ids): the two changed cases whose pages list ids in the
+    // app's own package, three times, the swap logged in every run — views-appcompat-swap stopped and said changed, its
+    // sub-decor ids no id of the page's own (ADR 0018, the amendment "AppCompat's decor id names no screen");
+    // views-chrome-swap the goal claimed "fully visible after 1 swipe", `changed-claim`, known (residual 22).
+    ['android-changed-a139-4.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
+    ['android-changed-a139-5.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
+    ['android-changed-a139-6.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
@@ -649,6 +664,25 @@ describe("live.ts --rejudge over the committed Android records of A136's first s
       expect(out).toMatch(/^# Live golden: 3 cases, 2 ok, 0 loud, 1 mismatches \(1 not known\), 0 skipped$/m);
       const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
       expect(unknown).toEqual(['changed:views-actionbar-swap']);
+      expect(code).toBe(1);
+    },
+  );
+});
+
+// A139's measurement: the changed cases before AppCompat's sub-decor ids were left out of a screen's own ids.
+describe("live.ts --rejudge over the committed Android records of A139's measurement", () => {
+  // The two changed cases three times (2026-12-03, test/a139-shared-app-ids-lab), the swap logged in every run, each
+  // the goal claimed "fully visible after 1 swipe" — `changed-claim`, both known as residual 22 until A139's rule told
+  // views-appcompat-swap's change (android-changed-a139-4…6.json) and its entry was struck off: here it reads as
+  // recorded, not known — exit 1; views-chrome-swap's stays known.
+  it.each(['android-changed-a139-1.json', 'android-changed-a139-2.json', 'android-changed-a139-3.json'])(
+    "%s: views-appcompat-swap's claim not known, views-chrome-swap's known",
+    { timeout: 60_000 },
+    async (record) => {
+      const { code, out } = await rejudgeInProcess(record, 'visibility');
+      expect(out).toMatch(/^# Live golden: 2 cases, 0 ok, 0 loud, 2 mismatches \(1 not known\), 0 skipped$/m);
+      const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
+      expect(unknown).toEqual(['changed:views-appcompat-swap']);
       expect(code).toBe(1);
     },
   );

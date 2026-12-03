@@ -92,6 +92,11 @@ describe('the cell catalog', () => {
       'views/views-swap-two',
       'views/views-actionbar-swap-two',
       'views/views-dialog-swap-two',
+      'views/views-autocomplete',
+      'views/views-appcompat-swap',
+      'views/views-chrome-swap',
+      'views/views-appcompat-swap-two',
+      'views/views-chrome-swap-two',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -166,10 +171,14 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
     expect(drawnOver.targets.map((t) => [t.tag, t.slot, t.declared])).toEqual([['A', 0, 'open'], ['B', 0, 'covered'], ['A2', 1, 'open'], ['B2', 1, 'covered']]);
   });
 
-  it('A136: the screen-change cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
-    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'].flatMap((c) => [c, `${c}-two`])) {
+  it('A136, A139: the screen-change cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
+    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap'].flatMap((c) => [c, `${c}-two`])) {
       expect(await of(id)).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
     }
+  });
+
+  it('A83b: views-autocomplete, Android only, no targets (no golden row; the forms case ac1 fills it)', async () => {
+    expect(await of('views-autocomplete')).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
   });
 
   it('rn-banner-role: rn-banner\'s targets exactly, built on Android alone (rn-banner stays on both)', async () => {
