@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type PlannedStroke, type StrokeMemory } from '../../src/interact/stroke-plan.js';
+import { acrossUnstroked, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type PlannedStroke, type StrokeMemory } from '../../src/interact/stroke-plan.js';
 import { shortenStroke, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
@@ -382,12 +382,24 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     expect(stroke.points).toEqual({ from: { x: 372, y: 450 }, to: { x: 280, y: 450 } });
   });
 
-  it('mp-native Account Detail as captured: the carousel is no child of the list — a card right of it, stroked for `down`, has no scroll view along the stroke, and the plan falls back to the nearest, the carousel (the stated fallback); for `right`, the carousel', async () => {
+  it('mp-native Account Detail as captured: the carousel is no child of the list — a card right of it, read, stroked for `down`, has no scroll view along the stroke, so NO stroke: the plan says the carousel it would have gone across (a vertical drag on a card presses it, measured on dialog-carousel-cut); for `right`, the carousel', async () => {
     const tree = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-account-detail-bar-shown.json', import.meta.url), 'utf8'));
     const card = [...everyNode(tree)].find((x) => x.identifier === 'accounts.detail.header' && x.rect.x === 378)!;
     const carousel: Rect = { x: 24, y: 138, width: 354, height: 85 };
-    expect(planOn(tree, 'down', { target: card, gesture: PHONE }).stroke).toMatchObject({ box: carousel, points: { from: { x: 201, y: 207 } } });
-    expect(planOn(tree, 'right', { target: card, gesture: PHONE }).stroke).toMatchObject({ box: carousel, points: swipeVector(carousel, 'right', 'content') });
+    const down = planOn(tree, 'down', { target: card, gesture: PHONE });
+    expect(down.stroke).toEqual({ kind: 'full', toward: 'down', reach: 1 });
+    expect(down.presented).toBeUndefined();
+    expect(down.across).toEqual({ rect: carousel, axis: 'horizontal', toward: 'down', roomless: [] });
+    const right = planOn(tree, 'right', { target: card, gesture: PHONE });
+    expect(right.stroke).toMatchObject({ box: carousel, points: swipeVector(carousel, 'right', 'content') });
+    expect(right.across).toBeUndefined();
+  });
+
+  it('before a read has found the target the all-across fallback stays (D59b): the page that scrolls only across a sideways stroke is still stroked, and no across fact', () => {
+    const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...LIST } })]);
+    const plan = planOn(tree, 'right');
+    expect(plan.stroke).toMatchObject({ box: LIST });
+    expect(plan.across).toBeUndefined();
   });
 
   it('Android: the class says the axis — a HorizontalScrollView under the list\'s touch-down is kept off; a lazy row (a View with the flag) is not', () => {
@@ -559,20 +571,33 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     const suggestions = wdaScroll(strip, cards({ x: 0, y: 560, width: 300, height: 44 }));
     const keyboard = node({ role: 'keyboard', ofKeyboard: true, rect: { x: 0, y: 560, width: 402, height: 314 }, children: [suggestions] });
     const tree = wdaScreen([page, keyboard]);
-    const sent = strokeSent(planOn(tree, 'right', { target: row, gesture: PHONE }).memory);
-    expect(strokedAcross(sent, factsOf(tree), 'right', PHONE)).toEqual({ rect: page.rect, axis: 'vertical' });
+    // The target read: no stroke across the page (`StrokePlan.across`), its sentence's `along` asked the same way.
+    const across = planOn(tree, 'right', { target: row, gesture: PHONE }).across!;
+    expect(acrossUnstroked(across, factsOf(tree), PHONE)).toEqual({ rect: page.rect, axis: 'vertical' });
     // The same strip outside the keyboard is named.
     const loose = wdaScreen([page, wdaScroll(strip, cards({ x: 0, y: 560, width: 300, height: 44 }))]);
-    expect(strokedAcross(strokeSent(planOn(loose, 'right', { target: row, gesture: PHONE }).memory), factsOf(loose), 'right', PHONE)?.along?.view.rect).toEqual(strip);
+    expect(acrossUnstroked(planOn(loose, 'right', { target: row, gesture: PHONE }).across!, factsOf(loose), PHONE).along?.view.rect).toEqual(strip);
   });
 
-  it('…said to be named once a read found the target (`targetRead`, D78): its own scroll views were the candidates, so a `within` naming the one along would be ignored', () => {
+  it('…said to be named once a read found the target (`targetRead`, D78): its own scroll views were the candidates, so a `within` naming the one along would be ignored — the strokes sent across before the read, or none sent after it', () => {
     const row = node({ role: 'button', identifier: 'row', rect: { x: 0, y: 300, width: 1080, height: 100 } });
     const chips = node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 2000, width: 1080, height: 150 } });
     const tree = screenOf([node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children: [row] }), chips]);
     const view = { role: 'scrollable', label: null, identifier: null, rect: chips.rect };
-    expect(strokedAcross(strokeSent(planOn(tree, 'right', { target: row }).memory), factsOf(tree), 'right', BOX)?.along).toEqual({ view, targetRead: true });
-    expect(strokedAcross(strokeSent(planOn(tree, 'right').memory), factsOf(tree), 'right', BOX)?.along).toEqual({ view });
+    const sentUnread = strokeSent(planOn(tree, 'right').memory);
+    expect(strokedAcross(sentUnread, factsOf(tree), 'right', BOX)?.along).toEqual({ view });
+    const readAfter = seeRead(sentUnread, { facts: factsOf(tree), keyboard: undefined, target: row });
+    expect(strokedAcross(readAfter, factsOf(tree), 'right', BOX)?.along).toEqual({ view, targetRead: true });
+    expect(acrossUnstroked(planOn(tree, 'right', { target: row }).across!, factsOf(tree), BOX)).toEqual({ rect: PAGE, axis: 'vertical', along: { view, targetRead: true } });
+  });
+
+  it('acrossUnstroked: a candidate along the stroke judged without room before the across one (a 60-px-wide strip holding the target, in the page) is named with that', () => {
+    const card = node({ role: 'button', identifier: 'card', rect: { x: 0, y: 900, width: 60, height: 200 } });
+    const strip = node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 900, width: 60, height: 200 }, children: [card] });
+    const tree = page(strip);
+    const across = planOn(tree, 'right', { target: card }).across!;
+    expect(across).toEqual({ rect: PAGE, axis: 'vertical', toward: 'right', roomless: [strip.rect] });
+    expect(acrossUnstroked(across, factsOf(tree), BOX)).toEqual({ rect: PAGE, axis: 'vertical', along: { view: { role: 'scrollable', label: null, identifier: null, rect: strip.rect }, noRoom: true, targetRead: true } });
   });
 
   it('…and one that WAS a candidate along the stroke but had no room (a 60-px-wide strip nested in the page) is named with that', () => {

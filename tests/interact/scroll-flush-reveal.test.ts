@@ -105,12 +105,17 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(failureOf(spent, `id:"${S_ID}"`).message).toContain('failed after 1 swipe (maxSwipes) — element reached the viewport but its bottom edge still lies on');
   });
 
-  it('no reveal can be drawn on the read that proved the cut (a tree changed: only a list across the axis): no "fully visible" — the read is short of the cut', () => {
-    const played = play(RULES, [sAt(0), sAt(60, {}, true), { ...sAt(60, {}, true), elapsedMs: 15_000 }]);
-    expect(played.steps.map((s) => s.do)).not.toContain('confirm');
-    expect(played.outcome).toMatchObject({ kind: 'bound', short: { of: 'flushCut', edge: 'bottom', container: LOWER, revealed: 60, why: 'axis' } });
+  // The read that proved the cut tells only a list across the axis: no reveal can be drawn, and the course's stroke
+  // `down` would go across that list (interact/stroke-plan.ts#StrokePlan.across) — none is sent. Before the across stop
+  // a stroke was sent there, which moved nothing; the stuck stop and a reveal after such a stroke followed from it.
+  it('no reveal can be drawn on the read that proved the cut (a tree changed: only a list across the axis), nor a stroke across that list: the across stop, short of the cut — no "fully visible", no stroke after the probe', () => {
+    const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 1, toward: 'down', across: { rect: LOWER, axis: 'horizontal' }, short: { of: 'flushCut', edge: 'bottom', container: LOWER, revealed: 60, why: 'axis' } });
     expect(failureOf(played, `id:"${S_ID}"`).message).toContain(
-      'and a probe swipe toward it showed 60 px more of it — part of it lay past that edge, so it may still be cut there, and every scroll container around it from that one outward scrolls only sideways, so no swipe can reveal the rest (last rect {"x":128,"y":1459,"width":825,"height":82}); check with a screenshot',
+      'stopped after 1 swipe, without swiping further — element reached the viewport but its bottom edge still lies on its scroll container\'s (0,1046 1080x495), where Android cuts a node\'s bounds to the container, ' +
+        'and a probe swipe toward it showed 60 px more of it — part of it lay past that edge, so it may still be cut there, and every scroll container around it from that one outward scrolls only sideways, so no swipe can reveal the rest (last rect {"x":128,"y":1459,"width":825,"height":82}); check with a screenshot — ' +
+        'its scroll view 0,1046 1080x495 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on, and no further swipe was sent',
     );
   });
 
@@ -123,23 +128,10 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     );
   });
 
-  it('the proof is kept while it lies flush on that edge: a later read, after a stroke that was no reveal, reveals at once — no confirm, no quarter probe', () => {
-    const played = play(RULES, [sAt(0), sAt(60, {}, true), sAt(60), sAt(280), sAt(280)]);
-    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stroke', 'stroke', 'confirm', 'stop']);
-    const [probe, course, reveal] = strokes(played);
-    expect(probe).toMatchObject({ probe: true, reach: 0.25 });
-    expect(course).not.toHaveProperty('probe');
-    expect(reveal).toMatchObject({ probe: true, reach: 1, maxTravel: 206 });
-    expect(resultOf(played)).toEqual({ swipes: 3, visible: 1, clipped: [] });
-  });
-
-  it('strokes that no longer move a match on a proven cut it cannot reveal: the stuck stop names the cut, never "fully visible"', () => {
+  it('the reads after it are not reached: neither a reveal after a stroke across the list nor the stuck stop on strokes that moved nothing — the across read ends the call', () => {
     const across = sAt(60, {}, true);
-    const played = play(RULES, [sAt(0), across, across, across, across]);
-    expect(played.outcome).toMatchObject({ kind: 'stuck', short: { of: 'flushCut', why: 'axis', revealed: 60 } });
-    expect(failureOf(played, `id:"${S_ID}"`).message).toContain(
-      'so no swipe can reveal the rest — and swiping down no longer moves it, nor does swiping up; check with a screenshot. Last rect {"x":128,"y":1459,"width":825,"height":82}',
-    );
+    expect(() => play(RULES, [sAt(0), across, sAt(60), sAt(280), sAt(280)])).toThrow(/row 2 after the stop/);
+    expect(() => play(RULES, [sAt(0), across, across, across, across])).toThrow(/row 2 after the stop/);
   });
 
   it('a probe after which it lies flush on the same edge with LESS of it showing proved nothing: confirmed and probed again, no reveal', () => {

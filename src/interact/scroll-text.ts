@@ -816,7 +816,39 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
       return { message: changedText(o, describe) };
     case 'within':
       return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${withinText(o.within, o.refused, remedy)}` };
+    case 'across': {
+      // The target read, and the stroke would have gone across its scroll view (scroll-rounds.ts#ScrollOutcome's
+      // `across`): what the read judged of it, kept — what alone held its stop back (a cut a probe proved, a surface
+      // the eyes saw, the region its motion showed) in the bound's words, as that says more — then why no swipe was
+      // sent. A plain Error: the element was seen.
+      const { judged, viewport, short } = o;
+      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
+      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
+      // The bound's words quote the last rect themselves.
+      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes)}${last}` };
+    }
   }
+}
+
+/**
+ * Why the `across` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `across`), modelled on `withinText`'s `across`
+ * refusal: `its scroll view <rect> scrolls horizontally and the tree shows none that may scroll vertically, so a swipe
+ * down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction
+ * left or right`. With a scroll view the tree tells along the stroke (`along`, stroke-plan.ts#acrossUnstroked) it is
+ * named — `but which had no room for a swipe` where the plan judged it so, else `which is not one of the element's
+ * scroll views` — with the way in by hand after the direction (the target is read, so `within` would be ignored, D78).
+ * Not acrossText's "each went across …": no swipe of these went across it.
+ */
+function acrossStopText({ rect, axis, along }: StrokedAcross, toward: Direction, swipes: number): string {
+  const way = OTHER_AXIS[axis];
+  const sent = swipes === 0 ? 'none was sent' : 'no further swipe was sent';
+  const moves = `so a swipe ${toward} over it would move nothing but may press what it touches down on, and ${sent}`;
+  const directions = `scroll_until with direction ${DIRECTIONS_ON[axis]}`;
+  const view = `its scroll view ${rectText(rect)} scrolls ${axis}ly`;
+  if (along === undefined) return `${view} and the tree shows none that may scroll ${way}ly, ${moves} — ${directions}`;
+  const why = along.noRoom === true ? 'but which had no room for a swipe' : "which is not one of the element's scroll views";
+  return `${view}, ${moves}; the tree shows ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${directions}, or swipe inside that one (swipe, its coordinates), then scroll_until it`;
 }
 
 /**

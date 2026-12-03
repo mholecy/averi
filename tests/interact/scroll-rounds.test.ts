@@ -2681,11 +2681,11 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
 
   // LE4's note, its residual: Account Detail's card carousel (24,138 354x85, read horizontal from its cards past its
   // frame) under the transactions list (0,180 402x694, listed after it, no ancestor of the carousel): a card right of
-  // the carousel, scrolled for `down`, has no scroll view that scrolls along the stroke, and the stroke plan falls back
-  // to the nearest, the carousel — a vertical 52-pt stroke touching down where the list is drawn over it
-  // (stroke-plan.ts#strokeRoom). A carousel nested IN the list gives way to the list
-  // (tests/interact/stroke-plan.test.ts, "the axis").
-  it('a card of a horizontal carousel no list holds, scrolled for `down`: no scroll view along the stroke, so the vertical stroke goes inside the carousel (the fallback), and the failure names the list drawn over its touch-down', () => {
+  // the carousel, scrolled for `down`, has no scroll view that scrolls along the stroke. The stroke plan's fallback, the
+  // nearest — the carousel, a vertical stroke inside it — is no stroke once the card is read (stroke-plan.ts
+  // #StrokePlan.across): on dialog-carousel-cut each such stroke pressed the card it touched down on. A carousel nested
+  // IN the list gives way to the list (tests/interact/stroke-plan.test.ts, "the axis").
+  const accountDetail = (told?: 'vertical'): { row: Row; carousel: Rect } => {
     const CAROUSEL: Rect = { x: 24, y: 138, width: 354, height: 85 };
     const card = node({ role: 'other', label: 'My Account', rect: { x: 378, y: 138, width: 354, height: 85 } });
     const tree = node({
@@ -2694,15 +2694,29 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
       rect: { x: 0, y: 0, width: 402, height: 874 },
       children: [
         node({ role: 'scrollable', rect: CAROUSEL, children: [node({ role: 'other', label: 'Card 1', rect: { ...CAROUSEL } }), card] }),
-        node({ role: 'scrollable', identifier: 'transactions.list.container', rect: { x: 0, y: 180, width: 402, height: 694 }, children: [node({ role: 'cell', label: 'Row', rect: { x: 0, y: 300, width: 402, height: 60 } })] }),
+        node({ role: 'scrollable', identifier: 'transactions.list.container', ...(told !== undefined && { scrollAxis: told }), rect: { x: 0, y: 180, width: 402, height: 694 }, children: [node({ role: 'cell', label: 'Row', rect: { x: 0, y: 300, width: 402, height: 60 } })] }),
       ],
     });
-    const row: Row = { tree, found: [card] };
-    const played = play({ ...IPHONE, maxSwipes: 2 }, [row, row, row]);
-    const sent = strokes(played);
-    expect(sent.map((s) => s.box)).toEqual([CAROUSEL, CAROUSEL]);
-    expect(sent.map((s) => s.from)).toEqual([{ x: 201, y: 207 }, { x: 201, y: 207 }]); // as the differential replays the captured tree: 201 207 → 155
-    expect(failureOf(played, 'label:"My Account"').message).toMatch(/they touched down at 201,207 on scrollable \(id transactions\.list\.container\) at 0,180 402x694, drawn over the list 24,138 354x85/);
+    return { row: { tree, found: [card] }, carousel: CAROUSEL };
+  };
+
+  it('a card of a horizontal carousel no list holds, read, scrolled for `down`: no scroll view along the stroke, so NO stroke — the stop names the carousel and the other directions (the list\'s axis untold: its rows fit it)', () => {
+    const { row, carousel } = accountDetail();
+    const played = play({ ...IPHONE, maxSwipes: 2 }, [row]);
+    expect(strokes(played)).toEqual([]);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 0, toward: 'down', across: { rect: carousel, axis: 'horizontal' } });
+    expect(failureOf(played, 'label:"My Account"').message).toContain(
+      'stopped before any swipe — element lies outside its scroll view scrollable (24,138 354x85): nothing of it is drawn — its scroll view 24,138 354x85 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction left or right. Last rect ',
+    );
+  });
+
+  it('…and where the tree tells a list along the stroke that is not one of the card\'s scroll views (its axis told), the stop names it with the way in by hand', () => {
+    const { row } = accountDetail('vertical');
+    const played = play({ ...IPHONE, maxSwipes: 2 }, [row]);
+    expect(strokes(played)).toEqual([]);
+    expect(failureOf(played, 'label:"My Account"').message).toContain(
+      "— its scroll view 24,138 354x85 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on, and none was sent; the tree shows scrollable id:transactions.list.container (0,180 402x694), which scrolls vertically, which is not one of the element's scroll views — scroll_until with direction left or right, or swipe inside that one (swipe, its coordinates), then scroll_until it. Last rect ",
+    );
   });
 
 });

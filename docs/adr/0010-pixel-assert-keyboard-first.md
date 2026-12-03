@@ -354,7 +354,8 @@ Bug note: docs/bugs/2026-10-16-lab-android-uiautomator-bounds-past-the-scroll-co
    views alone says so, `flush.why: 'axis'` — Android only in practice: WDA's clipping chain is empty). Still
    UNMEASURED on a device: what a carousel hands the outer scroller of a cross-axis drag (~51 pt a stroke, inferred);
    the lab's `carousel-in-list` cell (harness task H2) is to show it, and a lazy-row carousel there reads of unknown
-   axis on Android. See the D59b amendment below.
+   axis on Android. See the D59b amendment below, and "No stroke toward a read target over a scroll view told across
+   it" (2026-12-03): once a read has found the target, the first fallback across a told axis is no stroke.
 8. **An ocr assert on a text line cut at its scroll view's edge** reads only the drawn part, so its glyphs may be cut (a
    21-pt line with 15 pt drawn is read on clipped glyphs). Android's glyph readers fail closed on a node that may be cut
    at the navigation bar (`ui-tree/standing.ts#cutAtNavigationBar`); there is no counterpart at a scroll view's edge yet.
@@ -1078,6 +1079,69 @@ budget. A refinement lists nothing, so an agent learns the bound from the refusa
 **Tests.** tests/util/duration.test.ts: 2³¹−1 as a number and as `2147483647ms` passes; `2147483648`, `2147483648ms`,
 `35792m` and an overflowing string are refused with the bound's words; durationSchema refuses `2592000s` the same way.
 tests/mcp/tools.test.ts: a `timeoutMs` of 2³¹ is refused at parse with nothing bound, and 2³¹−1 is not refused for it.
+
+## Amendment: No stroke toward a read target over a scroll view told across it (2026-12-03)
+
+**Context.** Residual 7's first fallback: when no candidate along the stroke (or of unknown axis) has room,
+`src/interact/stroke-plan.ts#strokeRoom`'s `'any axis'` pass takes the nearest with room whatever its axis. D59b kept it
+on purpose before a read finds the target: a page told across the stroke may still hold the target further on. Once a
+read HAS found it, the candidates are the target's own scroll views, and one told across the stroke moves nothing of
+them. Measured on the averi_lab AVD (D37's lab cell dialog-carousel-cut, docs/truth/live-records/android-dialog-edge-w9-1.json
+to -3): `scroll_until` C with `fully: true`, direction down. C was read at once, clipped at right inside a carousel
+told horizontal, its only scroll view. Each call sent three vertical strokes inside the carousel
+(`540 1246 → 1106` twice, `540 1106 → 1176`); the offset stayed 418, and the app logged C's tap about 306 ms after
+each touch-down. A Compose clickable fires on lift-off when no scroll container consumed the drag, and a
+`horizontalScroll` does not consume a vertical one. A read pressed the card it was asked to reveal, three times, and
+the reply said only "content exhausted" (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
+
+**Decision.** (a) The rule narrows to that path. In `src/interact/stroke-plan.ts#planStroke`, when the target is read
+(`Memory.target` set) and the room `strokeRoom` returns came from the `'any axis'` pass (`roomless` defined: the
+candidate taken scrolls only across the stroke), no stroke is drawn: no box, no points, not the gesture box whole. The
+plan returns `src/interact/stroke-plan.ts#StrokePlan.across` (`AcrossOnly`: the scroll view's rect, the axis the tree
+tells, the stroke's `toward`, and the candidates along it judged without room), beside D80's `noRoom`.
+
+(b) The round (`src/interact/scroll-rounds.ts#round`) stops before `send`, as D80's `noRoom` stop does, after the
+bound and before the presented hold. It is judged every round and for each `toward`, so the turn of a `fully: true`
+call's course is refused too; `centreStroke` stops visible rather than send it. A round whose tree did not read holds
+for one read first, as D80's stop does. The outcome is `src/interact/scroll-rounds.ts#ScrollOutcome`'s `across`, with
+the judged match, what it was short of (`shortfall` with no bound), and the scroll view as
+`src/interact/stroke-plan.ts#acrossUnstroked` gives it: its rect and axis, and the largest scroll view of the whole
+tree told along the stroke, if any (the same walk as `strokedAcross`'s `along`).
+
+(c) The words (`src/interact/scroll-text.ts#acrossStopText`), after the judged shortfall as the exhausted stop words
+it: `scroll_until id:"lab.dialog-carousel-cut.C" stopped before any swipe — element is in the viewport but CLIPPED at
+right, at most 90% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge —
+its scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe
+down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with
+direction left or right`. With a scroll view told along the stroke it is named, `but which had no room for a swipe`
+where the plan judged it so, else `which is not one of the element's scroll views`, and the way out adds `or swipe
+inside that one (swipe, its coordinates), then scroll_until it` (the target is read, so `within` would be ignored).
+
+(d) The sources are the told axes only: uiautomator's class (`src/adapters/android-tree-dialect.ts#AXIS_BY_CLASS`) and
+WDA's `Table` or content extent. An unknown axis is never across, so idb, which lists no scroll view, is unchanged.
+Unchanged too: the fallback before the target is read (D59b), `clearLane`, the `fully: true` probe (already never sent
+across), and `strokedAcross` after strokes that were sent.
+
+**Residuals.** (1) The unread path whose every candidate is across (D59b's page) and the strokes over the screen box
+still go as before. Whether they press what they land on is not measured (backlog D89). (2) The stop sends nothing, so a target in a carousel told
+horizontal and asked for `down` now fails at once, where it failed after its swipes before. The reply names the
+directions that do scroll it.
+
+**Golden.** Against round/2026-12-03-w9: 1791 checks, mismatches 107 as before, Changed 1 —
+android-averi_lab-api33/dialog-carousel-cut.xml C `fully`: 3 swipes, then "content exhausted", became 0 swipes and
+the across stop. Strike 0, re-pin 0.
+
+**Tests.** tests/interact/stroke-plan.test.ts: mp-native Account Detail as captured, `down` gives no stroke and the
+across fact, `right` unchanged; a D59b control (a vertical list stroked `right` with no target read keeps the list's
+box); `acrossUnstroked` with and without `along`, and with a strip judged without room. tests/interact/scroll-rounds.test.ts:
+Account Detail `down` stops before any swipe, with and without a list told vertical; the stroke across a vertical list
+of full-width rows (direction right) stays green. tests/interact/scroll-dialog-edge-cell.test.ts: dialog-carousel-cut
+`fully: true` down, no stroke, the whole sentence. tests/interact/scroll-flush-reveal.test.ts: the flush-cut chain's
+turn across the list is refused, the flush cut kept in the reply.
+
+**Live.** docs/truth/live-records/android-dialog-edge-w9-4.json to -6 (emulator-5554): each run exit 0, the `fully`
+case LOUD and said so, the app's log holding one touch per case, the judge's own tap at 694,1176, and the carousel's
+offset 418 unchanged.
 
 ## Bug note
 

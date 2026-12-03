@@ -99,4 +99,18 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
       "CLIPPED at right by its scroll view scrollable (199,1059 682x234): at most 90% of it is drawn — uiautomator does not say how far it runs past the window's right edge",
     );
   });
+
+  // Measured live (round w9, docs/truth/live-records/android-dialog-edge-w9-1.json to -3): the strokes for `down` went
+  // vertically inside the carousel, the only scroll view C lies in, and each lifted off on C and pressed it — C's tap
+  // logged three times a call. Now none is sent: the stop names the carousel and the way out.
+  it('`fully: true` down (the truth\'s default): C read, its one scroll view told horizontal — NO stroke, the shortfall and why none was sent', () => {
+    const p = played({ ...RIGHT, direction: 'down', fully: true });
+    expect(p.steps.map((s) => s.do)).toEqual(['stop']);
+    expect(p.outcome).toMatchObject({ kind: 'across', swipes: 0, toward: 'down', across: { rect: CLIP, axis: 'horizontal' } });
+    const message = failureOf(p, `id:"${C_ID}"`).message;
+    expect(message).toContain(`scroll_until id:"${C_ID}" stopped before any swipe — element is in the viewport but CLIPPED at right, at most 90% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge`);
+    expect(message).toContain(
+      ' — its scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction left or right. Last rect ',
+    );
+  });
 });

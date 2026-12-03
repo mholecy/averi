@@ -517,10 +517,15 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-bands-3btn-1.json', 'visibility', { cases: 5, ok: 5, loud: 0, mismatches: 0 }],
     // D37's dialog root edge (2026-12-03, branch test/w9-dialog-root-edge): dialog-carousel-cut three times — C, cut at
     // the dialog window's edge, tapped and stopped on "at most 90%"; `fully: true` down not reached and said so (LOUD
-    // not-reached), its three swipes touching down on C (tests/interact/scroll-dialog-edge-cell.test.ts).
+    // not-reached). In -1 to -3, the src before the stop across a told axis, its three swipes touched down on C and
+    // pressed it; in -4 to -6 none was sent, the app's log holding the judge's tap alone
+    // (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
     ['android-dialog-edge-w9-1.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
     ['android-dialog-edge-w9-2.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
     ['android-dialog-edge-w9-3.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
+    ['android-dialog-edge-w9-4.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
+    ['android-dialog-edge-w9-5.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
+    ['android-dialog-edge-w9-6.json', 'visibility', { cases: 3, ok: 2, loud: 1, mismatches: 0 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
