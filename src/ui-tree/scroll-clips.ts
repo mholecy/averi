@@ -275,8 +275,8 @@ export interface DrawnFrame {
    * The sides along which the node runs on an UNKNOWN distance past its listed rect (`cutAtScreenEdges`): each lies on
    * the screen's edge while the frame's side lies inside the screen, on a tree whose source cuts a node's bounds at the
    * screen whatever scroll view it lies past (`clipsOf`'s `cutAtScreen`, dialect.ts#TreeDialect.cutsAtScreen:
-   * uiautomator's). There the listed rect is the screen's cut, not the
-   * node's: its visible fraction is an upper bound and its centre along that axis unknown
+   * uiautomator's; the screen is the root's rect, a dialog's window on its dump). There the listed rect is the screen's
+   * cut, not the node's: its visible fraction is an upper bound and its centre along that axis unknown
    * (ui-tree/standing.ts#StandingFacts.unknownPast). Absent when none.
    */
   readonly unknownPast?: readonly Edge[];
@@ -295,6 +295,9 @@ const SCREEN_EDGE_SLACK = 1;
  * inside the screen on that side. Measured (API 33): the carousel `[66,380][1014,614]`, its card C laid at
  * x 586 948 wide, dumped `[586,380][1080,614]` — right; at rest `[1014,380][1080,614]` — right, its left known. A
  * full-width row of a full-width list lies on the screen's edges with its frame: none. In the order of `EDGES`.
+ * `screen` is the tree's root rect (geometry.ts#screenOf), on a dialog's dump the dialog's window — and uiautomator
+ * cuts there: measured on the lab's dialog-carousel-cut (API 33), C laid at x 463–1145 in the window
+ * `[155,861][925,1359]` is dumped `[463,1059][925,1293]`, cut at the window's edge, not the screen's.
  */
 export function cutAtScreenEdges(rect: Rect, frame: Rect, screen: Rect): Edge[] {
   return EDGES.filter((edge) => Math.abs(distanceInside(rect, screen, edge)) <= SCREEN_EDGE_SLACK && distanceInside(frame, screen, edge) > SCREEN_EDGE_SLACK);

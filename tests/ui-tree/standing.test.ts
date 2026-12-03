@@ -1559,6 +1559,8 @@ describe('Scene.standing — the drawn frame on Android: bounds uiautomator did 
       // T6d: C dumped at x 44, past its clip at 66 (uncut), as predicted.
       'truth/android-averi_lab-api33/carousel-in-list-cut.xml lab.carousel-in-list-cut.C',
       'truth/android-averi_lab-api33/carousel-in-list.xml lab.carousel-in-list.C',
+      // D37: C dumped to the dialog window's edge at 925, past its clip at 881 (tests/interact/scroll-dialog-edge-cell.test.ts).
+      'truth/android-averi_lab-api33/dialog-carousel-cut.xml lab.dialog-carousel-cut.C',
       'truth/android-averi_lab-api33/form-picker.xml lab.form-picker.country.FO',
       'truth/android-averi_lab-api33/scroll-bounded-flush.xml Target P',
       'truth/android-averi_lab-api33/scroll-bounded-flush.xml Target S',

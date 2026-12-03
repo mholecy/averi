@@ -45,7 +45,7 @@ export const LAB_APP: Record<LabApp, LabAppIdentity> = {
     bundle: 'dev.averi.lab',
     package: 'dev.averi.lab',
     source: { ios: 'fixtures/apps/ios', android: 'fixtures/apps/android' },
-    androidLayers: new Set(['none', 'sheet-medium', 'alert', 'dialog-fullscreen', 'bottom-sheet-dialog', 'dialog-views-fullscreen']),
+    androidLayers: new Set(['none', 'sheet-medium', 'alert', 'dialog-fullscreen', 'bottom-sheet-dialog', 'dialog-views-fullscreen', 'dialog-carousel']),
   },
   'react-native': { name: 'AveriLabRN', bundle: 'dev.averi.lab.rn', package: 'dev.averi.lab.rn', source: { ios: 'fixtures/apps/rn', android: 'fixtures/apps/rn' }, androidLayers: 'any' },
 };

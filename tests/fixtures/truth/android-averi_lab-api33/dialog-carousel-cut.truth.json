@@ -1,0 +1,62 @@
+{
+  "cell": "dialog-carousel-cut",
+  "layer": "dialog-carousel",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [
+    {
+      "tag": "C",
+      "id": "lab.dialog-carousel-cut.C",
+      "color": "#D81B60",
+      "declared": "open",
+      "frame": {
+        "x": 463,
+        "y": 1059,
+        "width": 682,
+        "height": 234
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "804,1176"
+        }
+      ],
+      "drawn": 0.613,
+      "seen": "#D81B60",
+      "geometry": "partly-centre-in",
+      "visible": {
+        "x": 463,
+        "y": 1059,
+        "width": 418,
+        "height": 234
+      },
+      "piece": {
+        "x": 463,
+        "y": 1059,
+        "width": 418,
+        "height": 234
+      },
+      "scrollView": "carousel",
+      "listed": {
+        "uiautomator": true
+      },
+      "reachedAtPiece": true
+    }
+  ],
+  "scrollViews": {
+    "carousel": {
+      "x": 199,
+      "y": 1059,
+      "width": 682,
+      "height": 234
+    }
+  },
+  "navigation": "gesture",
+  "windows": "dialog-carousel-cut.windows.txt",
+  "displays": "dialog-carousel-cut.displays.txt"
+}

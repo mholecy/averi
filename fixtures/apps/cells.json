@@ -197,6 +197,15 @@
       ]
     },
     {
+      "id": "dialog-carousel-cut",
+      "family": "presented",
+      "layer": "dialog-carousel",
+      "platforms": ["android"],
+      "targets": [
+        { "tag": "C", "color": "#D81B60", "slot": 0, "in": "layer", "declared": "open", "scrollView": "carousel" }
+      ]
+    },
+    {
       "id": "form-basic",
       "family": "forms",
       "layer": "none",

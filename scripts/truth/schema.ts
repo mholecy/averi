@@ -127,7 +127,7 @@ export interface CatalogCell {
   family?: Family;
   /**
    * `none`, `sheet-medium`, `alert`; a form cell's own picker sheet, `sheet-large`; Android's `dialog-fullscreen` and
-   * `bottom-sheet-dialog`, `dialog-views-fullscreen`; the iOS app's own layers.
+   * `bottom-sheet-dialog`, `dialog-views-fullscreen`, `dialog-carousel`; the iOS app's own layers.
    */
   layer: string;
   targets: CatalogTarget[];

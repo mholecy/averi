@@ -473,7 +473,14 @@ centre 633), then "visible after 1 swipe — CLIPPED at right, at most 93 % …"
   by shape ABOVE a bar the room keeps the touch-down over — tested (tests/interact/scroll-carousel-android.test.ts, the
   by-shape sheet with a bar over the list's lower half): the plain stop is made, and `fully: true` fails as a presented
   stop whose shortfall says "at most".
-- The cut is read at the root's rect. A dialog window's edge is taken to be the screen's, which is unmeasured.
+- The cut is read at the root's rect, which on a dialog's dump is the dialog's window. Measured (backlog D37,
+  2026-12-03, averi_lab API 33, the lab cell `dialog-carousel-cut`): uiautomator cuts a node that runs past a dialog's
+  window at the WINDOW's edge — C, laid at x 463–1145 in a Compose Dialog whose window (the dump's root) is
+  `[155,861][925,1359]`, its carousel's clip 199–881, is dumped `[463,1059][925,1293]`, not cut at the clip, at the
+  screen (1080) or not at all. So the rule holds in a dialog: its right side is marked unknown and its share an upper
+  bound ("at most 90 %", 61 % truly; tests/interact/scroll-dialog-edge-cell.test.ts; live 3 runs of 3,
+  docs/truth/live-records/android-dialog-edge-w9-1.json, -2 and -3). Left: the clip sentence names "the screen's
+  right edge" where the edge is the dialog window's (interact/scroll-text.ts#unknownPastText).
 - `cutAtScreen` is set on every uiautomator tree. A source that cuts at the screen only in Compose (a classic View tree
   may cut at the scroll container, LE1's note) does not change the rule: there no side lies on the screen's edge past
   its frame.
