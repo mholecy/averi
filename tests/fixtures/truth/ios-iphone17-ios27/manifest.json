@@ -423,6 +423,72 @@
       "truth": "form-shared-id.truth.json"
     },
     {
+      "file": "form-format.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-format.png",
+      "truth": "form-format.truth.json"
+    },
+    {
+      "file": "form-format.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-format.png",
+      "truth": "form-format.truth.json"
+    },
+    {
+      "file": "form-grouped.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-grouped.png",
+      "truth": "form-grouped.truth.json"
+    },
+    {
+      "file": "form-grouped.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-grouped.png",
+      "truth": "form-grouped.truth.json"
+    },
+    {
+      "file": "form-focus-prefix.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-focus-prefix.png",
+      "truth": "form-focus-prefix.truth.json"
+    },
+    {
+      "file": "form-focus-prefix.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "form-focus-prefix.png",
+      "truth": "form-focus-prefix.truth.json"
+    },
+    {
       "file": "scroll-bounded.wda.json",
       "source": "wda",
       "form": "raw",
@@ -883,6 +949,50 @@
       },
       "screenshot": "text-under-bar.png",
       "truth": "text-under-bar.truth.json"
+    },
+    {
+      "file": "held-no.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-no.png",
+      "truth": "held-no.truth.json"
+    },
+    {
+      "file": "held-no.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-no.png",
+      "truth": "held-no.truth.json"
+    },
+    {
+      "file": "held-no-spinner.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-no-spinner.png",
+      "truth": "held-no-spinner.truth.json"
+    },
+    {
+      "file": "held-no-spinner.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-no-spinner.png",
+      "truth": "held-no-spinner.truth.json"
     }
   ]
 }
