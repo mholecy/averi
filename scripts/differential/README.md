@@ -113,7 +113,8 @@ fake device serves that screenshot instead of the grey frame (and refuses a prof
 `golden-spec.ts` says what each verb must answer for each kind of truth (tapped or refused and the remedy, colour pass
 or fail, scroll_until reached or stopped, a tap or a stroke sent or not) — classes, not wording. It is a façade over one
 file per cell family (`golden-spec/<family>.ts`: base, presented, forms, edges, bars, false-covers, text), the judges
-they share (`golden-spec/judges.ts`) and phase 3's row types (`golden-spec/rows.ts`: R-off, R-outside-sv, R-sliver,
+they share (`golden-spec/judges.ts`), the leak judge over every capture's replies (`golden-spec/leak.ts`, below) and
+phase 3's row types (`golden-spec/rows.ts`: R-off, R-outside-sv, R-sliver,
 R-stroke, R-land, R-fully, R-band, R-under-chrome, R-overlap, R-dismiss; R-direction declared live only — golden never
 asks a row marked `live`). Every tap and scroll_until row asks its target as an agent and the live golden do
 (truth.ts#selectorOf: a text target by its string, a label target by its label, any other by its identifier; the colour
@@ -177,12 +178,13 @@ carousel-in-list-cut).
 
 ```sh
 node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth [--side <git ref | path>] [--worktrees <dir>] \
-  [--only <cell>[,<cell>…]] [--json | --against <base.json>] [--pin <pins.json>]
+  [--only <cell>[,<cell>…]] [--json | --against <base.json> | --census] [--pin <pins.json>]
 ```
 
 `--only` keeps the captures a token names (a cell, a capture with or without its extension, either behind its run; a
-token naming none is an error); `--json` prints the results as data (`GoldenJson`) in place of the report. `--against`
-a `--json` file of an earlier run (the one before a fix) prints, in place of the report, what changed since
+token naming none is an error); `--json` prints the results as data (`GoldenJson`) in place of the report; `--census`, the
+leak judge's census (below). `--against` a `--json` file of an earlier run (the one before a fix) prints, in place of
+the report, what changed since
 (`golden-diff.ts`): every check whose verdict, reply, device calls or faults differ, and every check only one run asks —
 of the captures both runs replayed (one only this run replayed is named, not compared); the ratchet's KNOWN rows this
 run finds green or no longer asks, as the keys to strike, per family file (a row skipped for want of OCR, or of a
@@ -280,28 +282,39 @@ OCR half beside its colour row (golden-spec/forms.ts).
 The leak judge (`golden-spec/leak.ts`, A149) holds ADR 0043's A54 rule over every replay: no reply quotes an input's own
 text. After a capture's rows, golden reads the inputs of the raw tree it replayed (and of an Android capture's
 after-back dump) on its own, no averi code: WDA's `value` where it is not the `placeholderValue`, idb's `AXValue` (idb
-tells no placeholder apart, so a placeholder counts as a text), uiautomator's `text` of an EditText,
-AutoCompleteTextView or a Compose text input. A reply holding 4 characters in a row (code points) of one of those texts
-quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such run through: **own arguments** (the call's own
-selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
-`ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged) and **a mask** (a text all
-bullets says its length only, A103). A capture with a row asked gets up to two checks, verb `leak`, no device calls:
-`<capture> values leak` over the recorded texts, where the tree holds one; and `<capture> sentinels leak`, where it
-holds any input: every row asked again over the tree with each input's text — empty ones too — a sentinel of its own
-(`ZqaXvaKwa`, `ZqbXvbKwb`, …; a masked one `••••Zq…`, `leak.ts#sentinelled`) and each recorded text in the call's
-arguments swapped for its sentinel (`leak.ts#swapped`), so a short or common value (`0,00`, `+421`, `Name`) can neither
-hide a quote nor fake one. Only the leak judge reads the sentinel replies. A green check's reply counts the replies and
-texts judged and the quotes each excuse let through (`No reply quotes an input's text: 16 replies, 5 texts (excused: the
-tree read 25, own arguments 6, a mask 1)`); a red one is class `quotes an input's text`, its reply a line per row and
-input quoted, the quoted part said by its length (`<11 characters of lab.form-basic.name#0>`) — never the text. They
-count in COUNTS as any check; `--against` a run without them shows each under `## Changed` as `- NEW <capture> sentinels
-leak: ok`. The census that named the excuses (every hit of the committed corpus with none) found no real leak. A real
-one is not excused: it is filed as a KNOWN row like any other mismatch — `{ cls: "quotes an input's text", kind, calls:
-[], note, as: 'bug:<docs/bugs note>' }` under the capture's family file, pinned with `--pin` — so golden exits 0 until
-it is fixed, and a further quote in the same capture changes the pinned reply and exits 1. The four hand-written sweeps
-(tests/adapters/typed-text-leak.test.ts, tests/interact/fill-leak.test.ts, tests/interact/node-words-leak.test.ts,
-tests/verify/assert-leak.test.ts) stay as the rule's pins, over what golden never asks (a fill, typing, node shapes no
-capture holds).
+tells no placeholder apart, so a placeholder counts as a text), uiautomator's `text` of an EditText, an
+AutoCompleteTextView, a Compose text input or any node marked `password="true"`; each marked secure where its source
+says so (WDA's `SecureTextField`, idb's `AXSecureTextField`, `password="true"`).
+`tests/differential/golden-leak-parity.test.ts` holds that reading to averi's own parsers over the committed corpus:
+every node they read as a `textfield` is an input with the same text and secure mark, but for a WDA field whose value is
+its placeholder (empty to the judge) and idb's React Native multiline `TextArea` (an input to the judge only). Golden
+refuses a normalized capture, whose tree holds no raw input. A reply holding 4 characters in a row (code points) of an
+input's text quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such run through: **own arguments** (the
+call's own selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
+`ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged; a text with no bullet), **a
+partly masked reading in the tree read** (the same, for a text with a bullet that is not all bullets: ADR 0043's
+declared residual, which backlog A157 closes) and **a mask** (a text all bullets says its length only, A103). The three
+on the tree's text are told apart by its bullets, so they are disjoint. A capture with a row asked gets up to two
+checks, verb `leak`, no device calls: `<capture> values leak` over the recorded texts, where the tree holds one; and
+`<capture> sentinels leak`, where it holds any input: every row asked again over the tree with each input's text, empty
+ones too, a sentinel of its own (`ZqaXvaKwa`, `ZqbXvbKwb`, …; a secure field's, empty or not, `••••Zq…`,
+`leak.ts#sentinelled`), and each argument that is a recorded text, or a selector's `text:`, `label:` or `value:`
+condition whose whole value is one, swapped for its sentinel (`leak.ts#swapped`; a string that only holds one keeps it).
+So a short or common value (`0,00`, `+421`, `Name`) can neither hide a quote nor fake one. Only the leak judge reads the
+sentinel replies. A green check's reply counts the replies and texts judged and the quotes each excuse let through (`No
+reply quotes an input's text: 16 replies, 5 texts (excused: the tree read 20, a partly masked reading in the tree read
+5)`); a red one is class `quotes an input's text`, its reply a line per row and input quoted, every input's text in the
+excerpt, excused or not, said by its length (`<11 characters of lab.form-basic.name#0>`): never the text. They count in
+COUNTS as any check; `--against` a run without them shows each under `## Changed` as `- NEW <capture> sentinels leak:
+ok`. `golden.ts --corpus tests/fixtures/truth --census` replays with no excuse and prints every leak check with its full
+reply (exit 0, nothing judged): over the committed corpus every quote it lists falls under one of the four excuses, so
+with them every leak check is green, and the partly masked reading appears only in the sentinel replays of the nine
+captures with a secure field, never in a recorded text. A real leak is not excused: it is filed as a KNOWN row like any
+other mismatch (`{ cls: "quotes an input's text", kind, calls: [], note, as: 'bug:<docs/bugs note>' }` under the
+capture's family file, pinned with `--pin`), so golden exits 0 until it is fixed, and a further quote in the same
+capture changes the pinned reply and exits 1. The four hand-written sweeps (tests/adapters/typed-text-leak.test.ts,
+tests/interact/fill-leak.test.ts, tests/interact/node-words-leak.test.ts, tests/verify/assert-leak.test.ts) stay as the
+rule's pins, over what golden never asks (a fill, typing, node shapes no capture holds).
 
 What a replayed tree cannot judge — a fill, a clear, typing into the focused field, a dismissal — the live golden runs
 on the lab simulator through averi's MCP tools, the app's model as the oracle (not a vitest test; it needs the
