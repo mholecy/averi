@@ -18,7 +18,7 @@ import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, t
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
 import { MIN_STROKE_BOX, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type TouchedOn } from './stroke-plan.js';
-import { axisOf, EDGE_TOWARD, OPPOSITE, TOUCH_SLOP, type Direction } from './swipe.js';
+import { axisOf, EDGE_TOWARD, OPPOSITE, OTHER_AXIS, TOUCH_SLOP, type Direction } from './swipe.js';
 import { isRect, WithinRefusedError, type Within, type WithinRefusal } from './within.js';
 import { cutSliverText, hideClause, hideKeyboardBriefly, hideKeyboardHow, hideKeyboardInFlow, pastSideText, ridingKeyboard, underKeyboardText, untriedSideText, type KeyboardUp } from './target-text.js';
 import { stuckCutText, touchRemedyText } from './touch-remedy.js';
@@ -826,7 +826,7 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       // The bound's words quote the last rect themselves.
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
-      return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes)}${last}` };
+      return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes, o.unread === true)}${last}` };
     }
   }
 }
@@ -834,18 +834,20 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
 /**
  * Why the `across` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `across`), modelled on `withinText`'s `across`
  * refusal: `its scroll view <rect> scrolls horizontally and the tree shows none that may scroll vertically, so a swipe
- * down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction
- * left or right`. With a scroll view the tree tells along the stroke (`along`, stroke-plan.ts#acrossUnstroked) it is
+ * down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with
+ * direction left or right`. After swipes, `stoppedWhen` has said no further one was sent, so the sentence ends at
+ * "touches down on". With a scroll view the tree tells along the stroke (`along`, stroke-plan.ts#acrossUnstroked) it is
  * named — `but which had no room for a swipe` where the plan judged it so, else `which is not one of the element's
  * scroll views` — with the way in by hand after the direction (the target is read, so `within` would be ignored, D78).
- * Not acrossText's "each went across …": no swipe of these went across it.
+ * On a round whose tree did not read (`unread`) nothing is said of the tree's other scroll views: none was walked. Not
+ * acrossText's "each went across …": no swipe of these went across it.
  */
-function acrossStopText({ rect, axis, along }: StrokedAcross, toward: Direction, swipes: number): string {
+function acrossStopText({ rect, axis, along }: StrokedAcross, toward: Direction, swipes: number, unread: boolean): string {
   const way = OTHER_AXIS[axis];
-  const sent = swipes === 0 ? 'none was sent' : 'no further swipe was sent';
-  const moves = `so a swipe ${toward} over it would move nothing but may press what it touches down on, and ${sent}`;
+  const moves = `so a swipe ${toward} over it would move nothing but may press what it touches down on${swipes === 0 ? ', and none was sent' : ''}`;
   const directions = `scroll_until with direction ${DIRECTIONS_ON[axis]}`;
   const view = `its scroll view ${rectText(rect)} scrolls ${axis}ly`;
+  if (unread) return `${view}, ${moves} — ${directions}`;
   if (along === undefined) return `${view} and the tree shows none that may scroll ${way}ly, ${moves} — ${directions}`;
   const why = along.noRoom === true ? 'but which had no room for a swipe' : "which is not one of the element's scroll views";
   return `${view}, ${moves}; the tree shows ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${directions}, or swipe inside that one (swipe, its coordinates), then scroll_until it`;
@@ -864,8 +866,6 @@ export const withinRect = ({ x, y, width, height }: Rect): string => JSON.string
 const withinSaid = (within: Within): string => (isRect(within) ? withinRect(within) : describeTarget(within));
 
 const DIRECTIONS_ON: Readonly<Record<ScrollAxis, string>> = { vertical: 'up or down', horizontal: 'left or right' };
-
-const OTHER_AXIS: Readonly<Record<ScrollAxis, ScrollAxis>> = { vertical: 'horizontal', horizontal: 'vertical' };
 
 /** A scroll view named with its rect as `within` takes it — `<node> as within: {…}` (D76). */
 const asWithin = (n: QuotedNode): string => `${nodeText(n)} as within: ${withinRect(n.rect)}`;

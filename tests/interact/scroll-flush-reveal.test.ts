@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import type { RoundRules } from '../../src/interact/scroll-rounds.js';
-import { describeScrollResult } from '../../src/interact/scroll-text.js';
+import { describeScrollResult, scrollFailure } from '../../src/interact/scroll-text.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { decided, failureOf, play, resultOf, type Row } from '../helpers/rounds.js';
 
@@ -106,8 +106,8 @@ describe('a probe that revealed more of a match still flush on the same edge pro
   });
 
   // The read that proved the cut tells only a list across the axis: no reveal can be drawn, and the course's stroke
-  // `down` would go across that list (interact/stroke-plan.ts#StrokePlan.across) — none is sent. Before the across stop
-  // a stroke was sent there, which moved nothing; the stuck stop and a reveal after such a stroke followed from it.
+  // `down` would go across that list (interact/stroke-plan.ts#StrokePlan.across) — none is sent, so these reads reach
+  // neither a reveal after such a stroke nor the stuck stop on strokes that moved nothing (pinned below as worded).
   it('no reveal can be drawn on the read that proved the cut (a tree changed: only a list across the axis), nor a stroke across that list: the across stop, short of the cut — no "fully visible", no stroke after the probe', () => {
     const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
@@ -115,7 +115,7 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(failureOf(played, `id:"${S_ID}"`).message).toContain(
       'stopped after 1 swipe, without swiping further — element reached the viewport but its bottom edge still lies on its scroll container\'s (0,1046 1080x495), where Android cuts a node\'s bounds to the container, ' +
         'and a probe swipe toward it showed 60 px more of it — part of it lay past that edge, so it may still be cut there, and every scroll container around it from that one outward scrolls only sideways, so no swipe can reveal the rest (last rect {"x":128,"y":1459,"width":825,"height":82}); check with a screenshot — ' +
-        'its scroll view 0,1046 1080x495 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on, and no further swipe was sent',
+        'its scroll view 0,1046 1080x495 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on; the tree shows scrollable (0,303 1080x605), which scrolls vertically, which is not one of the element\'s scroll views',
     );
   });
 
@@ -128,10 +128,18 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     );
   });
 
-  it('the reads after it are not reached: neither a reveal after a stroke across the list nor the stuck stop on strokes that moved nothing — the across read ends the call', () => {
-    const across = sAt(60, {}, true);
-    expect(() => play(RULES, [sAt(0), across, sAt(60), sAt(280), sAt(280)])).toThrow(/row 2 after the stop/);
-    expect(() => play(RULES, [sAt(0), across, across, across, across])).toThrow(/row 2 after the stop/);
+  // The stuck stop keeps a cut a probe proved as its short (scroll-rounds.ts#round, `unlisted ?? flushCut ?? …`); no
+  // read of this capture reaches it now that the stroke across the list is not sent, so its words are pinned on the
+  // stop as built from the across stop's short.
+  it('the stuck stop on a proven cut it cannot reveal names the cut, never "fully visible": its words', () => {
+    const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
+    if (played.outcome?.kind !== 'across') throw new Error(`ended ${played.outcome?.kind}`);
+    const { short, viewport } = played.outcome;
+    if (short.of !== 'flushCut') throw new Error(`short of ${short.of}`);
+    const stuck = { kind: 'stuck' as const, swipes: 4, short, lastStroke: 'down' as const, viewport, otherWay: 'unmoved' as const };
+    expect(scrollFailure(stuck, `id:"${S_ID}"`).message).toContain(
+      'so no swipe can reveal the rest — and swiping down no longer moves it, nor does swiping up; check with a screenshot. Last rect {"x":128,"y":1459,"width":825,"height":82}',
+    );
   });
 
   it('a probe after which it lies flush on the same edge with LESS of it showing proved nothing: confirmed and probed again, no reveal', () => {

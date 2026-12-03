@@ -113,4 +113,19 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
       ' — its scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction left or right. Last rect ',
     );
   });
+
+  // The cell's tree edited: C taller than the carousel, running past the window's bottom, listed cut there as
+  // uiautomator cuts a card (at the window, not at its carousel's clip), so C's BOTTOM is the side left unknown; its top
+  // 61 px inside the carousel's, room for course.ts#unknownCentreNeeds's stroke. That one stroke toward the unknown side
+  // (scroll-rounds.ts#centreStroke) would go down across the carousel; it is not sent, and the stop is made on the read
+  // as it stands.
+  it('the plain stop down, C cut at the window\'s bottom past the carousel: no stroke toward the unknown side across the carousel, the stop made as it stands', () => {
+    const edited = fixture('dialog-carousel-cut.xml').replace('bounds="[463,1059][925,1293]"', 'bounds="[300,1120][800,1359]"');
+    const tree = parseDump(edited);
+    const c = [...everyNode(tree)].find((n) => n.identifier === C_ID);
+    if (c === undefined) throw new Error('no C');
+    const p = play({ ...RIGHT, direction: 'down' }, [{ tree, found: [c] }]);
+    expect(p.steps.map((s) => s.do)).toEqual(['stop']);
+    expect(p.outcome).toMatchObject({ kind: 'visible', swipes: 0, judged: { standing: { facts: { unknownPast: ['bottom'] } } } });
+  });
 });

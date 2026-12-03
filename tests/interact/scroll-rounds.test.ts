@@ -2719,6 +2719,61 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
     );
   });
 
+  // A card of a carousel told horizontal, cut by the screen's top: `fully: true` down needs its top, so the course's
+  // stroke is the TURN up — across the carousel all the same, and refused as the caller's direction is.
+  const cutAtTop = (present = true): Row => {
+    const carousel = node({ role: 'scrollable', scrollAxis: 'horizontal', rect: { x: 24, y: -40, width: 354, height: 200 }, children: present ? [node({ role: 'other', label: 'My Account', rect: { x: 40, y: -40, width: 300, height: 200 } })] : [] });
+    const tree = node({ role: 'container', unclippedFrames: true, rect: { ...IPHONE_BOX }, children: [carousel] });
+    return { tree, found: present ? [...everyNode(tree)].filter((n) => n.label === 'My Account') : [] };
+  };
+
+  it('`fully: true` down on a card the screen cuts at its top, inside a carousel told horizontal: the turn up is no stroke either — stopped, toward up', () => {
+    const played = play({ ...IPHONE, fully: true }, [cutAtTop()]);
+    expect(strokes(played)).toEqual([]);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 0, toward: 'up', across: { rect: { x: 24, y: -40, width: 354, height: 200 }, axis: 'horizontal' } });
+    expect(failureOf(played, 'label:"My Account"').message).toContain('so a swipe up over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction left or right');
+  });
+
+  it('…after a swipe down over the screen (the card not yet listed): the turn up refused, said once — "without swiping further", no second "no further swipe"', () => {
+    const played = play({ ...IPHONE, fully: true }, [cutAtTop(false), cutAtTop()]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
+    expect(strokesToward(played)).toEqual(['down']);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 1, toward: 'up' });
+    const message = failureOf(played, 'label:"My Account"').message;
+    expect(message).toMatch(/^scroll_until label:"My Account" stopped after 1 swipe, without swiping further — /);
+    expect(message).toContain(' — its scroll view 24,-40 354x200 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe up over it would move nothing but may press what it touches down on — scroll_until with direction left or right');
+    expect(message).not.toContain('no further swipe');
+  });
+
+  it('a card in a carousel nested in a 30-px strip told vertical: the strip had no room, so the stop names it so — "but which had no room for a swipe"', () => {
+    const strip: Rect = { x: 0, y: 600, width: 402, height: 30 };
+    // The card's top 10 cut by the strip: `fully: true` turns up for it.
+    const card = node({ role: 'other', label: 'My Account', rect: { x: 20, y: 590, width: 300, height: 20 } });
+    const carousel = node({ role: 'scrollable', scrollAxis: 'horizontal', rect: { x: 0, y: 560, width: 402, height: 120 }, children: [card] });
+    const tree = node({ role: 'container', unclippedFrames: true, rect: { ...IPHONE_BOX }, children: [node({ role: 'scrollable', identifier: 'strip', scrollAxis: 'vertical', rect: strip, children: [carousel] })] });
+    const played = play({ ...IPHONE, fully: true }, [{ tree, found: [card] }]);
+    expect(strokes(played)).toEqual([]);
+    expect(failureOf(played, 'label:"My Account"').message).toContain(
+      '— its scroll view 0,560 402x120 scrolls horizontally, so a swipe up over it would move nothing but may press what it touches down on, and none was sent; the tree shows scrollable id:strip (0,600 402x30), which scrolls vertically, but which had no room for a swipe — scroll_until with direction left or right, or swipe inside that one (swipe, its coordinates), then scroll_until it',
+    );
+  });
+
+  it('a round whose tree did not read stops on the plan as it stands, after its confirming reads — and says nothing of the tree\'s other scroll views, none walked', () => {
+    // The page (told vertical) took the first stroke; then the reads fail and the gesture box shrinks to the band below
+    // it, where only the carousel, nested in the page and told horizontal, has room.
+    const card = node({ role: 'other', label: 'My Account', rect: { x: 20, y: 640, width: 300, height: 300 } });
+    const carousel = node({ role: 'scrollable', scrollAxis: 'horizontal', rect: { x: 0, y: 640, width: 402, height: 200 }, children: [card] });
+    const tree = node({ role: 'container', unclippedFrames: true, rect: { ...IPHONE_BOX }, children: [node({ role: 'scrollable', scrollAxis: 'vertical', rect: { x: 0, y: 100, width: 402, height: 560 }, children: [carousel] })] });
+    const band: Rect = { x: 0, y: 650, width: 402, height: 224 };
+    const failed: Row = { error: 'boom', screen: { box: band, boxes: [band], oriented: band, from: 'device' } };
+    const played = play({ ...IPHONE, fully: true, timeoutMs: 15_000 }, [{ tree, found: [card] }, failed, failed, failed, failed]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'confirm', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 1, toward: 'down', unread: true, across: { rect: { x: 0, y: 640, width: 402, height: 200 }, axis: 'horizontal' } });
+    const message = failureOf(played, 'label:"My Account"').message;
+    expect(message).toContain('— last UI tree read failed: boom — its scroll view 0,640 402x200 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on — scroll_until with direction left or right');
+    expect(message).not.toContain('the tree shows');
+  });
+
 });
 
 describe('round — fully: true on a row its scroll view cuts, the content exhausted', () => {

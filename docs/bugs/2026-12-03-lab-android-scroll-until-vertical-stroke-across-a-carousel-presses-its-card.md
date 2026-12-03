@@ -53,7 +53,9 @@ across the stroke is not taken; the plan returns the across view's rect
 and axis instead of the gesture box, and the rounds stop before `send`, every round and for each direction tried, so
 the `fully` turn is refused too. The reply names the scroll view and its axis, keeps the judged shortfall, and points
 to `direction` left or right (or, where the tree shows a scroll view along the stroke, to a swipe inside that one).
-An unknown axis is not across; idb is unchanged; the fallback before the target is read stays.
+An unknown axis is not across. On idb, whose tree tells no scroll view, the region the target's motion showed stands
+for its scroll view with the axis it moved on; that view is marked untold (stroke-plan.ts#untoldView) and makes no
+across fact, so idb strokes as before. The fallback before the target is read stays.
 
 After the fix (w9-4 to -6), each `fully` case logs one touch, the judge's tap at 694,1176, and the reply
 `stopped before any swipe — … — its scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that

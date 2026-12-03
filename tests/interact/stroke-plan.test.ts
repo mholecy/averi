@@ -1064,6 +1064,16 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
     expect(planStroke(memory, { ...ask, toward: 'right', screenBox: true }).stroke.box).toEqual(ROW);
   });
 
+  it('a region the motion showed moving sideways, the target read, stroked for `down`: no across fact — its axis is the strokes\', not the tree\'s (idb tells none) — so the stroke goes over the region as before', () => {
+    const tree = idb();
+    const c = byId(tree, 'lab.carousel-in-list.C');
+    const region: Rect = { x: 24, y: 140, width: 354, height: 80 };
+    const memory = seeRead(startStrokes(), { facts: factsOf(tree), keyboard: undefined, target: c, region: { rect: region, axis: 'horizontal' } });
+    const plan = planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: c } });
+    expect(plan.across).toBeUndefined();
+    expect(plan.stroke.box).toEqual(region);
+  });
+
   it('a region lying below the keyboard line has no room for a sideways stroke (A89): the row above the keys takes it, never the region on them', () => {
     const tree = idb();
     const c = byId(tree, 'lab.carousel-in-list.C');

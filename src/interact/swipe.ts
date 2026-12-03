@@ -20,6 +20,9 @@ export const EDGE_TOWARD: Readonly<Record<Direction, Edge>> = { up: 'top', down:
 /** The axis a scroll toward `direction` moves the content along — the axis of the edge it brings content in through (ui-tree/geometry.ts#axisOfEdge). */
 export const axisOf = (direction: Direction): ScrollAxis => axisOfEdge(EDGE_TOWARD[direction]);
 
+/** The axis across `axis`: what a stroke along one does not move of a scroll view told on the other. */
+export const OTHER_AXIS: Readonly<Record<ScrollAxis, ScrollAxis>> = { vertical: 'horizontal', horizontal: 'vertical' };
+
 /**
  * Which thing `direction` names. A `swipe:` step names the FINGER's movement
  * (swipe up = finger travels up, revealing content below), and so does the
