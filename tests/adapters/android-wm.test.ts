@@ -644,7 +644,7 @@ describe('parseInputShown — the input method\'s own word (the parser AndroidAd
   });
 });
 
-describe('parseTouchableRegion — the IME window\'s touchable region (the parser AndroidAdapter.keyboard.touchable reads with)', () => {
+describe('parseTouchableRegion — the IME window\'s touchable region (the parser AndroidAdapter\'s keyboardTouchable reads with, behind `keyboard.panels`)', () => {
   it('reads the four measured regions as rects: floating (panel + strip), docked (the band), hidden (the strip), stale landscape', () => {
     expect(parseTouchableRegion(GBOARD.floating.touchable)).toEqual([GBOARD_PANEL, GBOARD_STRIP]);
     expect(parseTouchableRegion(GBOARD.docked.touchable)).toEqual([{ x: 0, y: 1398, width: 1080, height: 822 }]);

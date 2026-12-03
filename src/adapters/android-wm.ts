@@ -270,7 +270,8 @@ export function parseTouchableRegion(out: string): readonly Rect[] | undefined {
  * "shown" (the same fact as the oracle's `witness()`, from the same call as the region, so the two are of one moment)
  * and the keyboard window's touchable region as rects in screen units — `undefined` when the call failed, printed no
  * region, or printed one parseTouchableRegion could not read whole. Raw facts, no policy: what of it counts is
- * `panelsBeyond`'s. Exported for the live golden's kf judges (scripts/truth/live-forms.ts#measuredPanel).
+ * `panelsBeyond`'s. Exported as android.ts#AndroidAdapter.keyboardTouchable's answer, and for the tests'
+ * tests/helpers/android-dumps.ts#admitted.
  */
 export interface TouchableRead {
   witness: KeyboardWitness;
@@ -355,8 +356,8 @@ function refusalText(refusal: RegionRefusal): string {
  * measured; each refusal is SAID once (`refused`), so a device check can
  * tell them apart.
  *
- * Exported for the live golden's kf judges (measuredPanel in scripts/truth/live-forms.ts), which admit a floating panel
- * by these rules and no others.
+ * Applied by android.ts#AndroidAdapter.keyboardPanels, and by the live golden's kf judges (measuredPanel in
+ * scripts/truth/live-forms.ts), which admit a floating panel by these rules and no others.
  */
 export function panelsBeyond(band: Rect, read: TouchableRead): { panels: readonly Rect[]; refused?: RegionRefusal } {
   const { witness, region } = read;

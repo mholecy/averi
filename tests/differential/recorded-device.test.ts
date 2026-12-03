@@ -193,9 +193,12 @@ describe('the fake device records what a tool would have sent', () => {
     // no rect of that band — refused, so the region served is the capture's, not the stock one.
     expect(await android.keyboard!.panels({ x: 0, y: 1300, width: 1080, height: 920 })).toStrictEqual({ panels: [], whole: true });
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(await android.keyboard!.panels({ x: 0, y: 1398, width: 1080, height: 822 })).toStrictEqual({ panels: [], whole: false });
-    expect(said.mock.calls[0]?.[0]).toContain('touchable region 0,1300 1080x920 beside its band 0,1398 1080x822 — no rect of it is the band');
-    said.mockRestore();
+    try {
+      expect(await android.keyboard!.panels({ x: 0, y: 1398, width: 1080, height: 822 })).toStrictEqual({ panels: [], whole: false });
+      expect(said.mock.calls[0]?.[0]).toContain('touchable region 0,1300 1080x920 beside its band 0,1398 1080x822 — no rect of it is the band');
+    } finally {
+      said.mockRestore();
+    }
     expect(await android.keyboard!.witness()).toBe('shown');
     await android.pressKey('back');
     expect(await android.keyboard!.witness()).toBe('hidden');
