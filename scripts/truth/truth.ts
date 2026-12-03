@@ -80,7 +80,8 @@ export const selectorOf = (t: Pick<TargetTruth, 'id' | 'text' | 'label'>) => {
   return 'text' in e ? `text:"${e.text}"` : 'label' in e ? `label:"${e.label}"` : `id:"${e.id}"`;
 };
 
-const decodeXml = (v: string) =>
+/** A uiautomator attribute's value as the app wrote it: the named entities and numeric character references decoded. */
+export const decodeXml = (v: string) =>
   v.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
     e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()],
   );

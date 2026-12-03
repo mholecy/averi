@@ -67,6 +67,7 @@ export * from './golden-spec/judges.js';
 export { pairingOf, type FormExpectation, type PairingRule } from './golden-spec/forms.js';
 export { dismissalOf, dismissRows, ownPartsRows } from './golden-spec/false-covers.js';
 export * from './golden-spec/rows.js';
+export * from './golden-spec/leak.js';
 
 /**
  * A coloured target's rows, by its truth: beneath a presented layer (presented.ts); covered by a sibling drawn over its
