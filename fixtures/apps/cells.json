@@ -14,6 +14,12 @@
       ]
     },
     {
+      "id": "open-disabled",
+      "family": "base",
+      "layer": "none",
+      "targets": []
+    },
+    {
       "id": "sheet-medium",
       "family": "presented",
       "layer": "sheet-medium",
@@ -194,6 +200,15 @@
         { "tag": "C", "color": "#43A047", "slot": 2, "declared": "presented-over" },
         { "tag": "D", "color": "#FB8C00", "slot": 3, "declared": "presented-over" },
         { "tag": "S", "color": "#8E24AA", "slot": 0, "in": "layer", "declared": "open" }
+      ]
+    },
+    {
+      "id": "dialog-carousel-cut",
+      "family": "presented",
+      "layer": "dialog-carousel",
+      "platforms": ["android"],
+      "targets": [
+        { "tag": "C", "color": "#D81B60", "slot": 0, "in": "layer", "declared": "open", "scrollView": "carousel" }
       ]
     },
     {
@@ -888,6 +903,18 @@
       ]
     },
     {
+      "id": "rn-spinner",
+      "family": "react-native",
+      "layer": "none",
+      "targets": []
+    },
+    {
+      "id": "rn-disabled",
+      "family": "react-native",
+      "layer": "none",
+      "targets": []
+    },
+    {
       "id": "held-no",
       "family": "held",
       "layer": "none",
@@ -900,6 +927,13 @@
       "layer": "none",
       "targets": [],
       "held": { "bareMs": 6000, "spinnerMs": 4000 }
+    },
+    {
+      "id": "held-spinners",
+      "family": "held",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
     },
     {
       "id": "views-banner",

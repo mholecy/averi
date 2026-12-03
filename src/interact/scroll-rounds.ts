@@ -17,7 +17,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, scrollViewsOf, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokePlan, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokePlan, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -266,6 +266,9 @@ export type RoundStep =
  *   (interact/within.ts#WithinRefusal) — no swipe sent, whatever that read held of the target; or (D80) the scroll
  *   view it names has no room for the round's stroke while no read has found the target (`noRoom`, the stroke plan's)
  *   — that stroke not sent.
+ * - `across`: a read has found the target, and the round's stroke would go across the scroll view the plan fell back
+ *   to, one told to scroll on the other axis (interact/stroke-plan.ts#StrokePlan.across) — that stroke not sent, the
+ *   turn of a `fully: true` call's course among them; what the target was short of (`short`) and that scroll view said.
  * - `changed`: the screen changed under the strokes (ui-tree/read-tree.ts#ScreenChange) — the
  *   first read after them is another screen than the read before them; no
  *   stop is judged on it and no further stroke sent, whether the target is
@@ -334,6 +337,15 @@ export type ScrollOutcome = (
    * (`noRoom`), at any round before a read finds the target — after the swipes sent so far.
    */
   | { kind: 'within'; swipes: number; within: Within; refused: WithinRefusal }
+  /**
+   * Once a read has found the target, the round's stroke `toward` would have gone ACROSS a scroll view told to scroll
+   * on the other axis — no candidate along it had room (interact/stroke-plan.ts#StrokePlan.across) — so it is not
+   * sent: it would move nothing and may press what it touches down on. `across` the scroll view, with the one the tree
+   * tells along the stroke (stroke-plan.ts#acrossUnstroked); `judged` this round's match, or none (then `short`, what
+   * the target was short of, says it). `unread`: this round's tree did not read, so `across` is the plan's rect and
+   * axis alone and nothing is said of the tree's other scroll views.
+   */
+  | { kind: 'across'; swipes: number; toward: Direction; across: StrokedAcross; judged: Judged | undefined; viewport: Rect; short: Shortfall; unread?: true }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
 
 /**
@@ -1276,6 +1288,19 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
     return stop(s, { kind: 'within', swipes: s.swipes, within: s.rules.within, refused: { of: 'noRoom', ...plan.noRoom } });
   }
+  // THE STROKE ACROSS (interact/stroke-plan.ts#StrokePlan.across): the target read, and the stroke would go across the
+  // scroll view the plan fell back to — it moves nothing of it and lifts off on what it touched down on (measured: each
+  // of dialog-carousel-cut's three vertical strokes inside its carousel pressed the card). Stopped as the named scroll
+  // view without room is, the stroke not sent; judged every round, for the stroke as drawn, so a `fully` turn across
+  // it is refused too. A round whose tree did not read holds for one read first, as that stop does.
+  if (plan.across !== undefined) {
+    if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
+    const short = shortfall(s, { readError, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
+    const { toward } = plan.across;
+    if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: plan.across.rect, axis: plan.across.axis }, judged: best, viewport, short, unread: true });
+    const across = acrossUnstroked(plan.across, now.facts, clearOfSystemBands(s.frame.box, s.frame));
+    return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short });
+  }
   if (plan.presented !== undefined) {
     return holdPresented(s, { kind: 'presented', swipes: s.swipes, judged: best, viewport, next: plan.presented }, current === 'settle' && presentedBefore, seen.elapsedMs);
   }
@@ -1308,8 +1333,9 @@ type VisibleStop = Extract<ScrollOutcome, { kind: 'visible' }>;
  * next read's stop is made as it stands, its share "at most" (interact/scroll-text.ts).
  * Decided and sent HERE, never left to the rest of the round (which could turn it, hold it, or bound it): the course's
  * next stroke as it stands — sent only when it is no turn (a stroke against the course is none of this rule's), its
- * plan touches down on no presented screen (`StrokePlan.presented`), and it has a box to be drawn in (a round with no
- * gesture box draws none); else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a
+ * plan touches down on no presented screen (`StrokePlan.presented`), and it has a box to be drawn in — a round with no
+ * gesture box draws none, nor does a plan whose stroke would go across a scroll view told on the other axis
+ * (`StrokePlan.across`); else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a
  * card whole at one offset only, and a rule that stroked until the centre were known could swing it to and fro. Not at
  * the bound (no swipe or time left).
  */
@@ -1467,13 +1493,12 @@ interface BoundRound {
 }
 
 /**
- * What the target was short of at a bound (`by`). In the frame on an
- * earlier read and not on this one: "never" would be false — a fling carried it off, or a lazy list dropped it once it scrolled
- * away. Last found beyond the far edge, the side (`Shortfall.past`); never
- * found, the side left unread when the strokes ran to the end of the
- * content without a turn (`Shortfall.absent`'s `unsearched`).
+ * What the target was short of at a bound (`by`), or at the `across` stop (no `by`: no bound was reached). In the frame
+ * on an earlier read and not on this one: "never" would be false — a fling carried it off, or a lazy list dropped it
+ * once it scrolled away. Last found beyond the far edge, the side (`Shortfall.past`); never found, the side left unread
+ * when the strokes ran to the end of the content without a turn (`Shortfall.absent`'s `unsearched`).
  */
-function shortfall(s: State, { readError, found, best, viewport, cover, miss, held }: BoundRound, by: BoundBy): Shortfall {
+function shortfall(s: State, { readError, found, best, viewport, cover, miss, held }: BoundRound, by: BoundBy | undefined): Shortfall {
   if (readError !== undefined) return callEvidence(s).of === 'unread' ? { of: 'neverRead', error: readError } : { of: 'readFailed', error: readError };
   if (held !== undefined) return held;
   if (best !== undefined && best.standing.facts.visible > 0) return shortOf(best);
@@ -1483,9 +1508,9 @@ function shortfall(s: State, { readError, found, best, viewport, cover, miss, he
     if (left !== undefined) return { of: 'gone', inFrameAfter: left };
     if (s.inTreeAfter !== undefined) return { of: 'left', inTreeAfter: s.inTreeAfter, ...(past !== undefined && { past }) };
     // Never found: no turn was drawn (each needs a sighting), so the far side is unstroked.
-    const ranToEnd = treeMoved(s.motion) && by.of === 'exhausted' && by.unchanged === 'tree' && by.touched === undefined;
+    const ranToEnd = treeMoved(s.motion) && by?.of === 'exhausted' && by.unchanged === 'tree' && by.touched === undefined;
     // Strokes over blank content up to a bound that is not the content's end: they may have moved it (UnseenStrokes).
-    const unseen = by.of === 'exhausted' ? undefined : unseenStrokes(s.motion);
+    const unseen = by?.of === 'exhausted' ? undefined : unseenStrokes(s.motion);
     return { of: 'absent', ...(ranToEnd && { unsearched: far }), ...(miss !== undefined && { miss }), ...(unseen !== undefined && { unseen }) };
   }
   // In the tree: scroll-read.ts#judge scores every match, so this read judged one and `past` is this read's.

@@ -1,0 +1,32 @@
+{
+  "cell": "dialog-carousel-cut",
+  "ready": true,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "density": 2.75,
+  "frames": {
+    "C": {
+      "x": 463,
+      "y": 1059,
+      "width": 682,
+      "height": 234
+    }
+  },
+  "events": [],
+  "scrollViews": {
+    "carousel": {
+      "x": 199,
+      "y": 1059,
+      "width": 682,
+      "height": 234
+    }
+  },
+  "offsets": {
+    "carousel": 418
+  }
+}

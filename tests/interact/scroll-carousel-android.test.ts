@@ -63,7 +63,7 @@ describe("a card cut at the screen's edge (D17): its centre unknown — one more
     expect(second.do === 'stroke' && second.box).toEqual(CAROUSEL);
     expect(played.outcome).toMatchObject({ kind: 'visible', swipes: 2 });
     expect(describeScrollResult(resultOf(played))).toBe(
-      "visible after 2 swipes — CLIPPED at right, at most 92% of it is in the viewport — uiautomator does not say how far it runs past the screen's right edge. A rect assert or screenshot on this element will measure the CLIPPED box",
+      "visible after 2 swipes — CLIPPED at right, at most 92% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge. A rect assert or screenshot on this element will measure the CLIPPED box",
     );
   });
 
@@ -92,7 +92,7 @@ describe("a card cut at the screen's edge (D17): its centre unknown — one more
   it("never as a turn: content asked LEFT, C's unknown side on the right — a stroke toward it would turn the course: the plain stop, \"at most\"", () => {
     const played = play({ ...RULES, direction: 'left' }, [cAt(382)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stop']);
-    expect(describeScrollResult(resultOf(played))).toMatch(/at most 91% of it is in the viewport — uiautomator does not say how far it runs past the screen's right edge/);
+    expect(describeScrollResult(resultOf(played))).toMatch(/at most 91% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge/);
   });
 
   it('nor at the bound: the last swipe spent, or the time — the stop is made', () => {
@@ -128,18 +128,18 @@ describe("the failures say \"at most\" too — stuck at its scroll view's edge, 
   const STUCK_ROWS = 4;
   it('stuck: `fully: true`, the strokes leaving C where it was', () => {
     const played = play(FULLY, Array.from({ length: STUCK_ROWS }, () => cAt(382)));
-    expect(failureOf(played, 'C').message).toMatch(/at most \d+% of it is drawn — uiautomator does not say how far it runs past the screen's right edge/);
+    expect(failureOf(played, 'C').message).toMatch(/at most \d+% of it is drawn — uiautomator does not say how far it runs past the window's right edge/);
   });
   it('the bound: `fully: true` at maxSwipes, C clipped', () => {
     const played = play({ ...FULLY, maxSwipes: 1 }, [cAt(1014), cAt(382)]);
-    expect(failureOf(played, 'C').message).toMatch(/CLIPPED at right, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the screen's right edge/);
+    expect(failureOf(played, 'C').message).toMatch(/CLIPPED at right, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge/);
   });
 });
 
 describe('the layout-defect failure says "at most" too', () => {
   it('stuck with its centre past the carousel (C dumped `[960,380][1080,614]`, the strokes leaving it there): the layout-defect sentence', () => {
     const played = play(RULES, Array.from({ length: 4 }, () => cAt(960)));
-    expect(failureOf(played, 'C').message).toMatch(/CLIPPED at right, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the screen's right edge/);
+    expect(failureOf(played, 'C').message).toMatch(/CLIPPED at right, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge/);
   });
 });
 
@@ -245,7 +245,7 @@ describe("a vertical list's row cut at the screen's bottom (D17): the lab's form
   it('`fully: true`, the keyboard up over its bottom, the strokes leaving it there: the keyboard sentence says "at most"', () => {
     const band = { x: 0, y: 2120, width: 1080, height: 100 };
     const played = play({ ...RULES, direction: 'down', fully: true }, Array.from({ length: 4 }, () => ({ ...at(2080), cover: coverOver(band) })));
-    expect(failureOf(played, 'FO').message).toMatch(/at most \d+% of it is in the viewport above the soft keyboard over \[0,2120\]\[1080,2220\] — uiautomator does not say how far it runs past the screen's bottom edge/);
+    expect(failureOf(played, 'FO').message).toMatch(/at most \d+% of it is in the viewport above the soft keyboard over \[0,2120\]\[1080,2220\] — uiautomator does not say how far it runs past the window's bottom edge/);
   });
 });
 
@@ -277,13 +277,13 @@ describe("a sheet presented BY SHAPE (ADR 0018's fallback, on every Android tree
   it("with a bar over the list's lower half the touch-down lands on the sheet above it: the centre stroke is not sent — the plain stop is made at once, its share \"at most\"", () => {
     const played = play({ ...RULES, direction: 'down' }, [shaped(r(0, 600, 1080, 700), r(0, 1400, 1080, 300))]);
     expect(played.steps.map((s) => s.do)).toEqual(['stop']);
-    expect(describeScrollResult(resultOf(played))).toMatch(/^visible after 0 swipes — CLIPPED at bottom, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the screen's bottom edge/);
+    expect(describeScrollResult(resultOf(played))).toMatch(/^visible after 0 swipes — CLIPPED at bottom, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the window's bottom edge/);
   });
 
   it('…and `fully: true` there fails as a presented stop whose shortfall says "at most"', () => {
     const row = (): Row => shaped(r(0, 600, 1080, 700), r(0, 1400, 1080, 300));
     const played = play({ ...RULES, direction: 'down', fully: true }, [row(), row()]);
-    expect(failureOf(played, 'FO').message).toMatch(/element is in the viewport but CLIPPED at bottom, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the screen's bottom edge, and the next swipe would touch down at \(540,1165\) on scrollable \(0,600 1080x700\)/);
+    expect(failureOf(played, 'FO').message).toMatch(/element is in the viewport but CLIPPED at bottom, at most \d+% of it is in the viewport — uiautomator does not say how far it runs past the window's bottom edge, and the next swipe would touch down at \(540,1165\) on scrollable \(0,600 1080x700\)/);
   });
 });
 

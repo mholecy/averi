@@ -1720,6 +1720,10 @@
     {
       "note": "2026-11-02-lab-fill-fails-a-date-the-field-dots-as-typed-though-the-app-holds-it.md",
       "why": "lab finding (batch-3 block H, backlog D37/D51): `31122026` typed without clear into form-format's date field, which dots it — the app holds `31.12.2026`, averi replies \"ERROR fill: typed 8 characters but the field shows 10\" under idb, WDA and uiautomator (docs/truth/live-records/*-forms-d37-1.json; ADR 0034 failed a `.` group that is no thousands): typing, live only — the golden never types; fixed by D51 (ADR 0034's amendment), its three live entries struck off, device-checked by batch-4 (docs/truth/live-records/*-forms-d51-1.json, 4/4 ok under idb, WDA and uiautomator)"
+    },
+    {
+      "note": "2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md",
+      "why": "lab finding (round w9, backlog D37): `scroll_until` dialog-carousel-cut's C `fully: true` down, C read, sent three vertical strokes inside the carousel told horizontal, and each lifted off on C and fired its tap (the app's log: docs/truth/live-records/android-dialog-edge-w9-1.json to -3) — a press, live only: a replay sends no touch, and the golden row is ok on both sides (a `fully` not reached and said so, as the truth allows), so it cannot be red before; fixed by commit 7609ef8b (ADR 0010's amendment \"No stroke toward a read target over a scroll view told across it\"): golden Changed 1, that row's 3 swipes become none and its reply the across stop; device-checked by docs/truth/live-records/android-dialog-edge-w9-4.json to -6, 3/3, the app's log the judge's tap alone"
     }
   ]
 }

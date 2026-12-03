@@ -16,6 +16,17 @@
       "truth": "open.truth.json"
     },
     {
+      "file": "open-disabled.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "open-disabled.png",
+      "truth": "open-disabled.truth.json"
+    },
+    {
       "file": "sheet-medium.xml",
       "source": "uiautomator",
       "form": "raw",
@@ -69,6 +80,17 @@
       },
       "screenshot": "dialog-views-fullscreen.png",
       "truth": "dialog-views-fullscreen.truth.json"
+    },
+    {
+      "file": "dialog-carousel-cut.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "dialog-carousel-cut.png",
+      "truth": "dialog-carousel-cut.truth.json"
     },
     {
       "file": "form-basic.xml",

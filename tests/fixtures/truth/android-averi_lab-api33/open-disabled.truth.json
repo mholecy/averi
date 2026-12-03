@@ -1,0 +1,14 @@
+{
+  "cell": "open-disabled",
+  "layer": "none",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [],
+  "navigation": "gesture",
+  "windows": "open-disabled.windows.txt",
+  "displays": "open-disabled.displays.txt"
+}

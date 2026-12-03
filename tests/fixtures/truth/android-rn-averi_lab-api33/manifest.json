@@ -58,6 +58,28 @@
       },
       "screenshot": "rn-banner-role.png",
       "truth": "rn-banner-role.truth.json"
+    },
+    {
+      "file": "rn-spinner.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-spinner.png",
+      "truth": "rn-spinner.truth.json"
+    },
+    {
+      "file": "rn-disabled.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-disabled.png",
+      "truth": "rn-disabled.truth.json"
     }
   ]
 }

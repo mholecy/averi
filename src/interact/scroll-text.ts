@@ -18,7 +18,7 @@ import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, t
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
 import { MIN_STROKE_BOX, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type TouchedOn } from './stroke-plan.js';
-import { axisOf, EDGE_TOWARD, OPPOSITE, TOUCH_SLOP, type Direction } from './swipe.js';
+import { axisOf, EDGE_TOWARD, OPPOSITE, OTHER_AXIS, TOUCH_SLOP, type Direction } from './swipe.js';
 import { isRect, WithinRefusedError, type Within, type WithinRefusal } from './within.js';
 import { cutSliverText, hideClause, hideKeyboardBriefly, hideKeyboardHow, hideKeyboardInFlow, pastSideText, ridingKeyboard, underKeyboardText, untriedSideText, type KeyboardUp } from './target-text.js';
 import { stuckCutText, touchRemedyText } from './touch-remedy.js';
@@ -246,12 +246,17 @@ type ClipFacts = { readonly clipped: readonly Edge[]; readonly visible: number; 
 /** The share is only an upper bound: the element runs past some side an unknown distance (`ScrollUntilResult.unknownPast`). */
 const boundedBy = (unknownPast: readonly Edge[] | undefined): unknownPast is readonly Edge[] => unknownPast !== undefined && unknownPast.length > 0;
 
-/** An element's share in the frame as the clip sentences quote it: `N%`, or `at most N%` where the tree does not say how far it runs past the screen's edge (`boundedBy`). */
+/** An element's share in the frame as the clip sentences quote it: `N%`, or `at most N%` where the tree does not say how far it runs past the window's edge (`boundedBy`). */
 const shareText = (visible: number, unknownPast: readonly Edge[] | undefined): string => `${boundedBy(unknownPast) ? 'at most ' : ''}${percent(visible)}%`;
 
-/** Why a share is only an upper bound (`shareText`), or nothing: the source cut the element at the screen's edge there (D17, ui-tree/dialect.ts#TreeDialect.cutsAtScreen — uiautomator's only). */
+/**
+ * Why a share is only an upper bound (`shareText`), or nothing: the source cut the element at its window's edge there
+ * (D17, ui-tree/dialect.ts#TreeDialect.cutsAtScreen — uiautomator's only): the dump's root, the screen for an app's
+ * own window, a dialog's window for a dialog (measured at its right edge, the others assumed alike:
+ * ui-tree/scroll-clips.ts#cutAtScreenEdges) — so the sentence names the window's edge, true of both.
+ */
 const unknownPastText = (unknownPast: readonly Edge[] | undefined): string =>
-  boundedBy(unknownPast) ? ` — uiautomator does not say how far it runs past the screen's ${unknownPast.join('/')} edge` : '';
+  boundedBy(unknownPast) ? ` — uiautomator does not say how far it runs past the window's ${unknownPast.join('/')} edge` : '';
 
 /**
  * The head of a failure on an element its frame cuts, judged by what of it is drawn: `scroll_until <describe> failed
@@ -564,8 +569,8 @@ const landingText = ({ touchDown, surface, reach }: PresentedTouchDown): string 
 const pointText = (p: Point): string => `(${p.x},${p.y})`;
 
 /**
- * The failure for every outcome but `visible`, and its class: `stuck` and
- * `presented` a plain Error (the element was there and seen); `covered` and `bound`
+ * The failure for every outcome but `visible`, and its class: `stuck`, `presented` and
+ * `across` a plain Error (the element was there and seen); `covered` and `bound`
  * through resolve.ts#absenceError — ElementNotFoundError only when no read
  * at any swipe held a match and the last read succeeded, so an `optional:`
  * scroll_until to an element not on this screen is skipped "(not present)"
@@ -811,7 +816,40 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
       return { message: changedText(o, describe) };
     case 'within':
       return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${withinText(o.within, o.refused, remedy)}` };
+    case 'across': {
+      // The target read, and the stroke would have gone across its scroll view (scroll-rounds.ts#ScrollOutcome's
+      // `across`): what the read judged of it, kept — what alone held its stop back (a cut a probe proved, a surface
+      // the eyes saw, the region its motion showed) in the bound's words, as that says more — then why no swipe was
+      // sent. A plain Error: the element was seen.
+      const { judged, viewport, short } = o;
+      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
+      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
+      // The bound's words quote the last rect themselves.
+      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes, o.unread === true)}${last}` };
+    }
   }
+}
+
+/**
+ * Why the `across` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `across`), modelled on `withinText`'s `across`
+ * refusal: `its scroll view <rect> scrolls horizontally and the tree shows none that may scroll vertically, so a swipe
+ * down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with
+ * direction left or right`. After swipes, `stoppedWhen` has said no further one was sent, so the sentence ends at
+ * "touches down on". With a scroll view the tree tells along the stroke (`along`, stroke-plan.ts#acrossUnstroked) it is
+ * named — `but which had no room for a swipe` where the plan judged it so, else `which is not one of the element's
+ * scroll views` — with the way in by hand after the direction (the target is read, so `within` would be ignored, D78).
+ * On a round whose tree did not read (`unread`) nothing is said of the tree's other scroll views: none was walked. Not
+ * acrossText's "each went across …": no swipe of these went across it.
+ */
+function acrossStopText({ rect, axis, along }: StrokedAcross, toward: Direction, swipes: number, unread: boolean): string {
+  const { scrolls, mayScroll, way, directions } = acrossWords(axis);
+  const moves = `so a swipe ${toward} over it would move nothing but may press what it touches down on${swipes === 0 ? ', and none was sent' : ''}`;
+  const view = `its scroll view ${rectText(rect)} ${scrolls}`;
+  if (unread) return `${view}, ${moves} — ${directions}`;
+  if (along === undefined) return `${view} and the tree shows none that ${mayScroll}, ${moves} — ${directions}`;
+  const why = along.noRoom === true ? 'but which had no room for a swipe' : "which is not one of the element's scroll views";
+  return `${view}, ${moves}; the tree shows ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${directions}, or swipe inside that one (swipe, its coordinates), then scroll_until it`;
 }
 
 /**
@@ -828,7 +866,15 @@ const withinSaid = (within: Within): string => (isRect(within) ? withinRect(with
 
 const DIRECTIONS_ON: Readonly<Record<ScrollAxis, string>> = { vertical: 'up or down', horizontal: 'left or right' };
 
-const OTHER_AXIS: Readonly<Record<ScrollAxis, ScrollAxis>> = { vertical: 'horizontal', horizontal: 'vertical' };
+/**
+ * The words every sentence of a stroke across a scroll view shares (`acrossStopText`, `acrossText`, `withinText`'s
+ * `across`), from the axis the view is told on: `scrolls vertically`, `may scroll horizontally`, the other axis
+ * (`way`), and the remedy `scroll_until with direction up or down`.
+ */
+function acrossWords(axis: ScrollAxis): { scrolls: string; mayScroll: string; way: ScrollAxis; directions: string } {
+  const way = OTHER_AXIS[axis];
+  return { scrolls: `scrolls ${axis}ly`, mayScroll: `may scroll ${way}ly`, way, directions: `scroll_until with direction ${DIRECTIONS_ON[axis]}` };
+}
 
 /** A scroll view named with its rect as `within` takes it — `<node> as within: {…}` (D76). */
 const asWithin = (n: QuotedNode): string => `${nodeText(n)} as within: ${withinRect(n.rect)}`;
@@ -919,8 +965,8 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
       return `${w} is the rect of no scroll view in the tree; the tree shows ${shows}`;
     }
     case 'across': {
-      const way = OTHER_AXIS[refused.axis];
-      return `${w} names the scroll view ${rectText(refused.rect)}, which scrolls ${refused.axis}ly and holds none that may scroll ${way}ly, so a swipe ${refused.toward} over it would move nothing — scroll_until with direction ${DIRECTIONS_ON[refused.axis]}, or name a scroll view that scrolls ${way}ly`;
+      const { scrolls, mayScroll, way, directions } = acrossWords(refused.axis);
+      return `${w} names the scroll view ${rectText(refused.rect)}, which ${scrolls} and holds none that ${mayScroll}, so a swipe ${refused.toward} over it would move nothing — ${directions}, or name a scroll view that scrolls ${way}ly`;
     }
     case 'untold':
       return `${w} cannot be resolved: idb lists no scroll view — set app.ios.treeSource: wda, or swipe inside it by coordinates (swipe) until the element shows, then scroll_until it without within`;
@@ -1198,8 +1244,8 @@ function boundBeside(beside: StrokedBeside | undefined, lead: ': ' | '; ', remed
  * does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it`.
  */
 function acrossText({ rect, axis, along }: StrokedAcross, remedy: WithinRemedy): string {
-  const way = OTHER_AXIS[axis];
-  const drawn = `each went across the scroll view it was drawn over, ${rectText(rect)}, which scrolls ${axis}ly, and the tree shows`;
+  const { scrolls, mayScroll, way } = acrossWords(axis);
+  const drawn = `each went across the scroll view it was drawn over, ${rectText(rect)}, which ${scrolls}, and the tree shows`;
   if (along !== undefined) {
     const why = along.noRoom === true ? 'but which had no room for a swipe' : 'and which the swipes did not go over';
     // D78: one the swipes did not go over, the target not read yet, is the next call's `within`; else the way in by
@@ -1210,7 +1256,7 @@ function acrossText({ rect, axis, along }: StrokedAcross, remedy: WithinRemedy):
         : `scroll_until it again ${remedy.into(along.view.rect)}`;
     return `${drawn} ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${into}`;
   }
-  return `${drawn} no scroll view that may scroll ${way}ly — if the element lies in a ${way} list the tree does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it`;
+  return `${drawn} no scroll view that ${mayScroll} — if the element lies in a ${way} list the tree does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it`;
 }
 
 /**
