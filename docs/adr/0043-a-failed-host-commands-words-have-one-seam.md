@@ -6,7 +6,8 @@ tool description changes. Amended 2026-12-01 (A94): the host's own temporary fol
 assert's content line says a labelled node's value, and a secure input's partly masked text by its length.
 Amended 2026-12-02 (A111, folded into the A94 amendment): the own home ends at a sentence's dot, as an own temporary
 folder does. Amended 2026-12-02 (A109): a crash's signal is no answer either, a signal-killed `adb get-state` names
-its signal, and ExecError is built from one object.
+its signal, and ExecError is built from one object. Amended 2026-12-03 (A147): an assert's contains-hint says its
+subject's partly masked input reading by its length too, and node-words names the subject.
 
 ## Context
 
@@ -225,7 +226,10 @@ its hint, since that content is what it was asked about. Its content line quotes
 partly masked reading is said by its length, `(value <6 characters>)`, beside a label or as its sole text — an
 unlabelled Android EditText's label and value alike — since Android's show-the-last-character mask keeps a typed
 character. A bullet in any other node (a card row's `Visa •••• 4321`) or in an input its source says plain is quoted.
-The residual: a revealed (non-secure) password field's plain value is quoted. A folded hint (`foldedTextHint`) quotes
+The residual: a revealed (non-secure) password field's plain value is quoted. The contains-hint over the subject says
+that reading by the same exception, by its length and rect, `id=card value=<9 characters> at 0,20 100x10` (2026-12-03,
+backlog A147; it had quoted it): one form of node-words names the subject, `ui-tree/node-words.ts#SubjectPolicy`, which
+the content line takes through `ui-tree/node-words.ts#subjectWords` and the hint through `listedText`. A folded hint (`foldedTextHint`) quotes
 in either scope: its node differs from the expected text only in recognizer readings, which the hint names. That
 covers averi's own derivation; a label the app built around the text (another case, the first keys, digits regrouped)
 is not recognisable, so once the focus tap has landed a re-read's refusal lists every label by its length and rect,
@@ -241,7 +245,8 @@ its value. One module names a node, `ui-tree/node-words.ts`: `QuotedNode` carrie
 (`ownText`, never the value), and `nodeText`, `coverText`, `outsideScrollViewText`, `coverName`, `labelWords` and
 `listedText` are forms of one function, so the input is said `textfield <its text, 8 characters> (0,40 100x10)` where
 the sentence gives the rect itself and `<its text, 8 characters> at 0,40 100x10` in a list. A fill's every-label refusal
-is that module's `NamingPolicy` (`every-label`), which `ResolveOptions.naming` carries. `tests/interact/node-words-leak.test.ts`
+is that module's `NamingPolicy` (`every-label`), which `ResolveOptions.naming` carries; an assert's subject is its
+`SubjectPolicy`, a type of its own so that no list of other nodes can take it (2026-12-03, backlog A147). `tests/interact/node-words-leak.test.ts`
 sweeps the tap's, the pixel assert's, `scroll_until`'s and the dismissal's sentences. The keyboard's accessory button
 is named through `labelWords` too, and can never take the own-text form: `accessoryDismissButton` takes a button only,
 and only an input's label can be its own text.

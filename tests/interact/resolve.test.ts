@@ -10,7 +10,7 @@ import { PersistentReadError, type Rect, type UiNode } from '../../src/adapters/
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { tapText } from '../../src/mcp/tool-text.js';
-import { absenceError, AmbiguityRefusal, DEFAULT_POLL_MS, DEFAULT_SETTLE_TIMEOUT_MS, ElementNotFoundError, resolveNow, resolvePresent, resolveSettled, settleCadence } from '../../src/interact/resolve.js';
+import { absenceError, AmbiguityRefusal, DEFAULT_POLL_MS, DEFAULT_SETTLE_TIMEOUT_MS, ElementNotFoundError, resolveNow, resolvePresent, resolveSettled, settleCadence, type ResolveOptions } from '../../src/interact/resolve.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { ClippedRefusal, CoveredRefusal, OffScreenRefusal } from '../../src/interact/tap-judgement.js';
 import { fillField } from '../../src/interact/fill.js';
@@ -167,6 +167,13 @@ describe('resolveNow — the one resolution policy, applied to one tree', () => 
       expect(() => resolveNow(tree, 'id:dup', { ...REFUSE, naming: 'every-label' })).toThrow(`Selector matches 3 elements: id:dup\n  ${listed.split('; ').join('\n  ')}\n`);
       // Without it, the same candidates as every verb lists them: the app's label quoted.
       expect(resolveNow(tree, 'id:dup', FIRST)?.note).toContain('label="ZQ7VXK2§, Password"');
+    });
+
+    // A147: the assert's subject policy quotes an input's own text, so an ambiguity's list of other nodes cannot take it.
+    it('naming takes no subject policy (a type check)', () => {
+      // @ts-expect-error — ResolveOptions.naming is a NamingPolicy, never node-words.ts#SubjectPolicy
+      const naming: ResolveOptions['naming'] = 'subject';
+      expect(naming).toBe('subject');
     });
 
     it('a refusal is not a miss: resolveSettled propagates it at once instead of waiting out the budget', async () => {
