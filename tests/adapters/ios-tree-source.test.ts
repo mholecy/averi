@@ -329,6 +329,8 @@ describe('parseIdbDescribeAll — idb\'s two spellings of a spinner (D50)', () =
     expect(one(at(41, 20)).role).toBe('other');
     expect(one(at(20, 41)).role).toBe('other');
     expect(one(at(0, 0)).role).toBe('other');
+    expect(one(at(0, 20)).role).toBe('other');
+    expect(one(at(20, 0)).role).toBe('other');
     expect(one({ ...spinner, traits: ['NotEnabled', 'Scrollable'] }).role).toBe('other');
     expect(one({ ...spinner, traits: [] }).role).toBe('other');
     expect(one({ ...spinner, traits: null }).role).toBe('other');
