@@ -92,6 +92,7 @@ describe('the cell catalog', () => {
       'views/views-swap-two',
       'views/views-actionbar-swap-two',
       'views/views-dialog-swap-two',
+      'views/views-autocomplete',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -170,6 +171,10 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
     for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap'].flatMap((c) => [c, `${c}-two`])) {
       expect(await of(id)).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
     }
+  });
+
+  it('A83b: views-autocomplete, Android only, no targets (no golden row; the forms case ac1 fills it)', async () => {
+    expect(await of('views-autocomplete')).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
   });
 
   it('rn-banner-role: rn-banner\'s targets exactly, built on Android alone (rn-banner stays on both)', async () => {

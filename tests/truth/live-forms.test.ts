@@ -1168,3 +1168,24 @@ describe('fp1 and fp2 (D64b): a dial code inserted on focus, the keys taken or r
     expect(knownEntry('android', 'uiautomator', 'h2')).toBeUndefined();
   });
 });
+
+/**
+ * A83b: views-autocomplete (fixtures/apps/cells/views.json; ViewsAutoComplete.kt), a classic AutoCompleteTextView with
+ * a hint and no adapter — the proof on the device of A83a (android-tree-dialect.ts#normalizeNode reads it as a text
+ * input). ac1 fills it with no clear; the app's model (Lab.kt#field, `name`) the oracle. Android only, as the cell is.
+ */
+describe('ac1 (A83b): a fill into a classic AutoCompleteTextView, Android only', () => {
+  it('in the forms group on Android, one type_text into lab.views-autocomplete.name, judged by what the app holds', async () => {
+    const [ac1] = await selectCases({ platform: 'android', app: 'native', groups: ['forms'], only: ['ac1'] });
+    expect(ac1).toMatchObject({ id: 'ac1', cell: 'views-autocomplete', group: 'forms', platforms: ['android'] });
+    expect(ac1.calls).toEqual([{ tool: 'type_text', args: { selector: 'id:"lab.views-autocomplete.name"', text: 'Jan Novak' } }]);
+    const held = (value: string): LabState => ({ cell: 'views-autocomplete', ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: [], fields: { name: { value, focused: true, error: null } } }) as LabState;
+    expect(ac1.judge(held('Jan Novak'), ['Filled id:"lab.views-autocomplete.name" (9 characters)'], 'uiautomator', held(''), [])).toMatchObject({ outcome: 'ok' });
+    expect(ac1.judge(held(''), ['Filled id:"lab.views-autocomplete.name" (9 characters)'], 'uiautomator', held(''), [])).toMatchObject({ outcome: 'MISMATCH', cls: 'fill-claim' });
+  });
+
+  it('not on iOS, nor in any other group', async () => {
+    expect(await selectCases({ platform: 'ios', app: 'native', groups: ['forms'], only: ['ac1'] })).toEqual([]);
+    expect(await selectCases({ platform: 'android', app: 'native', groups: ['visibility', 'ensure', 'carousel', 'chooser'], only: ['ac1'] })).toEqual([]);
+  });
+});

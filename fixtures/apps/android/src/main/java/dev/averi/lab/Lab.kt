@@ -100,7 +100,8 @@ class Lab(context: Context, private val screen: Rect) {
     /** Where each container last came to rest: a stroke's `from` (its offset may move in the frame it starts). */
     private val rest = mutableMapOf<String, Int>()
     // A form cell's oracle (Forms.kt; scripts/truth/schema.ts#LabState's fields, focus, keyboard, submits): null — absent
-    // from the file — on every other cell, but a keypad cell's `fields` (Keypad.kt: its one `pin`).
+    // from the file — on every other cell, but a keypad cell's `fields` (Keypad.kt: its one `pin`) and those of a cell
+    // that reports a field (`field`: ViewsAutoComplete.kt's `name`).
     private var fields: LinkedHashMap<String, JSONObject>? = null
     private var focus: String? = null
     private var keyboard: JSONObject? = null
@@ -193,11 +194,14 @@ class Lab(context: Context, private val screen: Rect) {
 
     // --- the model oracle (Forms.kt; Keypad.kt's pin, by `field`): what the MODEL holds, never what a tree reports ---
 
-    /** One field as the model holds it: its value, whether it has the focus, the error it shows (text and id) or none. */
+    /**
+     * One field as the model holds it: its value, whether it has the focus, the error it shows (text and id) or none. A
+     * cell with no `form` or `keypad` in its catalog entry has no `fields` until it reports one (a views cell's field).
+     */
     fun field(tag: String, value: String, focused: Boolean, error: Pair<String, String>?) {
         val f = JSONObject().put("value", value).put("focused", focused)
             .put("error", error?.let { JSONObject().put("text", it.first).put("id", it.second) } ?: JSONObject.NULL)
-        val all = fields ?: return
+        val all = fields ?: linkedMapOf<String, JSONObject>().also { fields = it }
         if (all[tag]?.toString() == f.toString()) return
         all[tag] = f
         write()

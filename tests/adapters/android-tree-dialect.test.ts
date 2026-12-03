@@ -999,6 +999,19 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
     expect(text.placeholder).toBeUndefined();
     expect(text.secure).toBeUndefined();
   });
+
+  // A83b: the lab's views-autocomplete (ViewsAutoComplete.kt), captured on the averi_lab AVD (API 33) — an empty
+  // AutoCompleteTextView showing its hint `Name`. The API 33 dump names no hint: it dumps the hint as `text`, so the
+  // value read is the hint's text and no placeholder is named (the fill's clear reads such a field as empty by its own
+  // rule, fill-clear.ts#startClear); not masked.
+  it('the lab\'s captured views-autocomplete: a textfield by its lab id, its value the hint the dump shows, not secure', () => {
+    const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-autocomplete.xml', import.meta.url), 'utf8');
+    const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
+    expect(fields).toHaveLength(1);
+    expect(fields[0]).toMatchObject({ identifier: 'lab.views-autocomplete.name', value: 'Name', secure: false });
+    expect(fields[0].placeholder).toBeUndefined();
+    expect(xml).toContain('class="android.widget.AutoCompleteTextView"');
+  });
 });
 
 // A136 (ADR 0018, the amendment "a framework id names no screen"): the platform's own views — the decor, the framework

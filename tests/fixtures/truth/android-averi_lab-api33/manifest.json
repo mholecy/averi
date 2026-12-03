@@ -553,6 +553,17 @@
       },
       "screenshot": "views-dialog-swap-two.png",
       "truth": "views-dialog-swap-two.truth.json"
+    },
+    {
+      "file": "views-autocomplete.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-autocomplete.png",
+      "truth": "views-autocomplete.truth.json"
     }
   ]
 }

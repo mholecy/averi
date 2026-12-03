@@ -21,6 +21,8 @@ package dev.averi.lab
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // views-dialog-swap's pages are not hosted by the activity's setContentView either: they live in a framework Dialog's
 // window (`dialogOver`), over a bare screen the activity hosts.
+//
+// And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt).
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -40,9 +42,9 @@ import kotlin.math.roundToInt
 
 /**
  * dp to px at `activity`'s density, rounded as Kotlin's roundToInt (half up): `px(16)` for whole dp, `px(SLOT_WIDTH)`
- * for a Dp. viewsScreen's and swapScreen's.
+ * for a Dp. viewsScreen's, swapScreen's and ViewsAutoComplete.kt#fieldScreen's.
  */
-private class Px(activity: Activity) {
+internal class Px(activity: Activity) {
     val density = activity.resources.displayMetrics.density
     operator fun invoke(dp: Int): Int = (dp * density).roundToInt()
     operator fun invoke(dp: Dp): Int = (dp.value * density).roundToInt()
@@ -71,11 +73,13 @@ private object ViewsLayout {
 
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
- * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
+ * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a field cell
+ * ViewsAutoComplete.kt#fieldScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     SwapCell.of(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
+    FieldCell.of(cell.id)?.let { return fieldScreen(activity, cell, it, lab) }
     val px = Px(activity)
     val density = px.density
     val screenWidth = activity.windowManager.maximumWindowMetrics.bounds.width()

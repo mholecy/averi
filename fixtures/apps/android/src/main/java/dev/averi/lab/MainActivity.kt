@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 // in Compose. One cell per launch — the intent extra `cell` or averilab://cell/<id>; with neither, the catalog as a
 // list, for a person poking at the app. One file per cell family (fixtures/apps/cells/<family>.json): Base.kt,
 // Presented.kt, Forms.kt, Edges.kt, Bars.kt, FalseCovers.kt, Text.kt, Held.kt, Keypad.kt; CellRouter below sends a cell
-// to its family's screen — but the views family (Views.kt), whose classic Views the activity hosts itself (`host`),
-// outside Compose.
+// to its family's screen — but the views family (Views.kt, its field cell ViewsAutoComplete.kt), whose classic Views
+// the activity hosts itself (`host`), outside Compose.
 
 class MainActivity : ComponentActivity() {
     private lateinit var lab: Lab

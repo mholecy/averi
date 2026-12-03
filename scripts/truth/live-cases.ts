@@ -213,6 +213,7 @@ const RF = 'rn-format';
 const G = 'form-grouped';
 const RFE = 'rn-format-eager';
 const FP = 'form-focus-prefix';
+const AC = 'views-autocomplete';
 const NBSP = '\u00A0';
 /** A flow that taps a field and types into it with a `type:` step (blind: no read-back), or fills it with a `fill:` one. */
 const typeFlow = (cell: string, tag: string, value: string) => ({ type_it: { steps: [{ tap: { id: labId(cell, tag) } }, { type: { value } }] } });
@@ -612,6 +613,10 @@ const FORMS: Omit<Case, 'group'>[] = [
   { id: 'rfe1', cell: RFE, says: 'fill, clear, 24 characters into the RN eager field: a drop of the last 4 leaves `… 4263 ` (the eager mark), the full value takes none', calls: [fill(RFE, 'E.field', 'SK3112000000198742637541', true)], judge: holds('E', 'SK31 1200 0000 1987 4263 7541') },
   { id: 'rfe2', cell: RFE, says: 'fill, no clear, 10 characters into the RN eager field: a drop of the last 2 leaves `SK31 1200 ` (the eager mark), the full value ends mid-group', calls: [fill(RFE, 'E.field', 'SK31120000')], judge: holds('E', 'SK31 1200 00') },
   { id: 'rfe3', cell: RFE, says: 'fill, no clear, an IBAN ending on a complete group into the RN eager field — expected MISMATCH failed-holds by design under every source (D53 `separated`: averi refuses the trailing mark, the app holds the value; React Native on Android first read by D72, whose reading keeps the trailing space)', calls: [fill(RFE, 'E.field', 'SK3112000000')], judge: holds('E', 'SK31 1200 0000 ') },
+  // A83b: a classic AutoCompleteTextView (views-autocomplete, ViewsAutoComplete.kt: a hint, no adapter, so no
+  // suggestion popup), the device's proof of A83a — android-tree-dialect.ts#normalizeNode reads it as a text input, so
+  // the fill reads its value back. Android only, as the cell is.
+  { id: 'ac1', cell: AC, platforms: ['android'], says: 'fill, no clear, a name into a classic AutoCompleteTextView showing its hint (A83)', calls: [fill(AC, 'name', 'Jan Novak')], judge: holds('name', 'Jan Novak') },
 ];
 
 // --- the ensure group (backlog D30, ADR 0033): D2's held "no" on a device ---
