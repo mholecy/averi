@@ -17,7 +17,8 @@ import { failureOf, play, type Row } from '../helpers/rounds.js';
  * app at x 463–1145: half inside the clip, past the window's right edge (925) and past the screen's (1080). The dump
  * lists C `[463,1059][925,1293]`: cut at the WINDOW's edge — not at the clip, not at the screen, not uncut. The root's
  * rect is that window, so scroll-clips.ts#cutAtScreenEdges, which reads the cut at geometry.ts#screenOf(tree), marks
- * C's right side unknown as it does a full-screen carousel's card cut at the screen: the rule holds in a dialog.
+ * C's right side unknown as it does a full-screen carousel's card cut at the screen: the rule holds at a dialog's right
+ * edge. Its other edges are assumed alike, not measured: C lies inside the window top to bottom.
  */
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/truth/android-averi_lab-api33/${name}`, import.meta.url), 'utf8');
@@ -115,10 +116,10 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
   });
 
   // The cell's tree edited: C taller than the carousel, running past the window's bottom, listed cut there as
-  // uiautomator cuts a card (at the window, not at its carousel's clip), so C's BOTTOM is the side left unknown; its top
-  // 61 px inside the carousel's, room for course.ts#unknownCentreNeeds's stroke. That one stroke toward the unknown side
-  // (scroll-rounds.ts#centreStroke) would go down across the carousel; it is not sent, and the stop is made on the read
-  // as it stands.
+  // uiautomator was measured to cut a card at the right edge (at the window, not at its carousel's clip; the bottom
+  // assumed alike), so C's BOTTOM is the side left unknown; its top 61 px inside the carousel's, room for
+  // course.ts#unknownCentreNeeds's stroke. That one stroke toward the unknown side (scroll-rounds.ts#centreStroke)
+  // would go down across the carousel; it is not sent, and the stop is made on the read as it stands.
   it('the plain stop down, C cut at the window\'s bottom past the carousel: no stroke toward the unknown side across the carousel, the stop made as it stands', () => {
     const edited = fixture('dialog-carousel-cut.xml').replace('bounds="[463,1059][925,1293]"', 'bounds="[300,1120][800,1359]"');
     const tree = parseDump(edited);

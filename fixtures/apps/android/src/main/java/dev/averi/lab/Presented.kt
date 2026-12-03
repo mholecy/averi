@@ -48,9 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +68,6 @@ import androidx.compose.ui.platform.LocalSavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /**
  * Every touch the window of the dialog this is composed in receives — a dialog and a modal sheet are windows of their
@@ -309,25 +306,14 @@ private object DialogCarouselLayout {
 }
 
 /**
- * A layout's frame on the screen, unclipped, in a composition whose root view need not lie at its window's origin (a
- * dialog's): its position in that root plus the root's place on the screen, at its laid-out size.
- */
-private fun rootFrame(view: android.view.View, c: LayoutCoordinates): android.graphics.Rect {
-    val at = IntArray(2).also(view::getLocationOnScreen)
-    val p = c.positionInRoot()
-    val x = at[0] + p.x.roundToInt()
-    val y = at[1] + p.y.roundToInt()
-    return android.graphics.Rect(x, y, x + c.size.width, y + c.size.height)
-}
-
-/**
  * The dialog root edge (`dialog-carousel`, backlog D37; ADR 0021's D17 amendment): a Compose Dialog at the platform's
  * default width — a window narrower than the screen, centred, the dim outside it — holding a told-axis carousel (a
  * Compose horizontalScroll, free) whose cards are as wide as its clip, scrolled on appear so C, the layer's target,
  * starts inside the clip and runs past the dialog window's right edge and the screen's. Where uiautomator lists C's
  * right edge tells where it cuts a node that runs past a dialog's window: at the clip, the window, the screen, or not
- * at all; the app's own frame (rootFrame, unclipped) is the truth. The carousel reports its clip, offset and strokes
- * as `carousel` (Lab.scrollView, ReportScroll). A tap outside the window, or back, dismisses it.
+ * at all; the app's own frame (Lab.kt#screenFrame from the dialog's root view, unclipped) is the truth. The carousel
+ * reports its clip, offset and strokes as `carousel` (Lab.scrollView, ReportScroll). A tap outside the window, or back,
+ * dismisses it.
  */
 @Composable
 private fun DialogCarousel(cell: Cell, lab: Lab, dismissed: () -> Unit) {
@@ -348,7 +334,7 @@ private fun DialogCarousel(cell: Cell, lab: Lab, dismissed: () -> Unit) {
                 Modifier
                     .padding(horizontal = l.INSET)
                     .size(cardWidth, l.CARD_HEIGHT)
-                    .onGloballyPositioned { lab.scrollView("carousel", rootFrame(view, it)) }
+                    .onGloballyPositioned { lab.scrollView("carousel", screenFrame(view, it, inRoot = true)) }
                     .horizontalScroll(carousel),
             ) {
                 Row {
@@ -362,7 +348,7 @@ private fun DialogCarousel(cell: Cell, lab: Lab, dismissed: () -> Unit) {
                                     .semantics { contentDescription = "Target ${c.tag}" }
                                     .background(Color(c.color))
                                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { lab.event("tap", c.tag) }
-                                    .onGloballyPositioned { lab.frame(c.tag, rootFrame(view, it)) },
+                                    .onGloballyPositioned { lab.frame(c.tag, screenFrame(view, it, inRoot = true)) },
                             )
                         } else {
                             Box(Modifier.size(cardWidth, l.CARD_HEIGHT).background(Color(0xFF90A4AE)))
