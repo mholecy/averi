@@ -2141,8 +2141,8 @@ number) the floors are geometry.ts 95 (was 93) and scroll-clips.ts 90. The split
 Two pure leaves the 2026-12-01 audit's rows changed join the `core` group. src/ui-tree/verdict.ts
 (`absenceVerdict`, now judged on the usable screen, A85) is tested by tests/ui-tree/verdict.test.ts,
 bare-tree.test.ts, tests/flow/condition.test.ts and tests/flow/bare-tree-ladder.test.ts (the last pins
-`bareTimeoutNote`'s words). src/ui-tree/selectors.ts (the selector grammar, a condition's regex compiled at parse,
-`selectorString`, A87) is tested by tests/ui-tree/selectors.test.ts. Both merged with a placeholder floor of 1 and
+the bare note's words, src/ui-tree/miss.ts#missNote since A150). src/ui-tree/selectors.ts (the selector
+grammar, a condition's regex compiled at parse, `selectorString`, A87) is tested by tests/ui-tree/selectors.test.ts. Both merged with a placeholder floor of 1 and
 were measured before the round reached main, in one cold group run with no other Stryker on the machine (`npm run
 mutate -- --group core --force`, 501 s): verdict.ts 87.18 % (39 mutants, 4 survived, 1 without coverage), floor 85;
 selectors.ts 80.88 % (204 mutants, 27 survived, 12 without coverage, 5 timeouts counted killed), floor 78. Every other
