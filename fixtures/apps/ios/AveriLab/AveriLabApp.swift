@@ -63,8 +63,9 @@ enum CellRouter {
         case "false-covers": FalseCoversScreen(cell: cell)
         case "text": TextScreen(cell: cell)
         case "held": HeldScreen(cell: cell)
-        // The coloured-target host (Base.swift); a presented cell's host and layer (Presented.swift).
-        case "base": CellScreen(cell: cell)
+        // The coloured-target host, or open-disabled's buttons (Base.swift); a presented cell's host and layer
+        // (Presented.swift).
+        case "base": BaseScreen(cell: cell)
         case "presented": PresentedScreen(cell: cell)
         // Classic Android Views (Views.kt, backlog D77): built by the Android app alone, the cells `platforms: ["android"]`.
         case "views": UnbuiltCell(cell: cell)

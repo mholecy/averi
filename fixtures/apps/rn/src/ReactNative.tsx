@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dimensions, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
+import { ActivityIndicator, Dimensions, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
 import { formatted, type FieldFormat } from './format';
 import type { Cell, Lab, Target } from './lab';
 
@@ -48,6 +48,9 @@ import type { Cell, Lab, Target } from './lab';
 // target would clip the cover's dumped bounds to it (View#getBoundsOnScreen clips to each parent), which fails the
 // location check alone, and the cell would not tell the role from the clip. Predicted: each target refused under its
 // cover (ADR 0015 residual 5): tests/ui-tree/draw-order-android-views-twin.test.ts, P3.
+//
+// `rn-spinner` (backlog D37/D50) and `rn-disabled` (backlog D66): no targets, a static screen (StaticScreen) — React
+// Native's spinner, and a Pressable it disables beside its enabled twin, as each tree source spells them.
 
 export const SLOT = { width: 300, height: 64 };
 const slotTop = (slot: number) => 142 + 180 * slot - SLOT.height / 2;
@@ -66,6 +69,11 @@ const ROLE_SLOT = { x: 20, y: 10 };
 const COVER_LEFT = -20;
 /** Each rn-banner target's cover, in the slot's coordinates: its top against the target's, and whether it is a labelled toast. */
 const COVERS: Record<string, { top: number; label?: string }> = { T: { top: -10, label: 'Saved' }, U: { top: -10 }, C: { top: 10 } };
+
+/** The cell of one spinner (D37/D50). */
+const SPINNER = 'rn-spinner';
+/** The cell of a disabled Pressable and its enabled twin (D66). */
+const DISABLED = 'rn-disabled';
 
 /** The fields of a cell: one per target (none in rn-banner and rn-banner-role, whose targets are no fields). */
 export const fieldsOf = (cell: Cell) => (isBanner(cell) ? [] : cell.targets.map((t) => t.tag));
@@ -93,6 +101,7 @@ export function ReactNativeScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
       subs.forEach((s) => s.remove());
     };
   }, [lab]);
+  if (cell.id === SPINNER || cell.id === DISABLED) return <StaticScreen cell={cell} lab={lab} />;
   const width = Dimensions.get('screen').width;
   return (
     <View style={styles.screen}>
@@ -225,8 +234,35 @@ function CoveredTarget({ cell, target, lab, inset }: { cell: Cell; target: Targe
   );
 }
 
+/**
+ * rn-spinner: one animating ActivityIndicator (lab.<cell>.spinner) at the screen's centre. rn-disabled: a Pressable with
+ * `disabled` showing "Disabled" (lab.<cell>.off) above its enabled twin "Enabled" (lab.<cell>.on); a press of one that
+ * takes it logs its `tap`.
+ */
+function StaticScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
+  return (
+    <View style={[styles.screen, styles.centred]}>
+      {cell.id === SPINNER ? (
+        <ActivityIndicator animating testID={`lab.${cell.id}.spinner`} />
+      ) : (
+        <>
+          <Pressable testID={`lab.${cell.id}.off`} disabled style={styles.button} onPress={() => lab.event('tap', 'off')}>
+            <Text style={styles.buttonText}>Disabled</Text>
+          </Pressable>
+          <Pressable testID={`lab.${cell.id}.on`} style={styles.button} onPress={() => lab.event('tap', 'on')}>
+            <Text style={styles.buttonText}>Enabled</Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  centred: { alignItems: 'center', justifyContent: 'center', gap: 80 },
+  button: { paddingHorizontal: 24, paddingVertical: 12, borderRadius: 8, backgroundColor: '#1E88E5' },
+  buttonText: { color: '#FFFFFF', fontSize: 17 },
   slot: { position: 'absolute', width: SLOT.width, height: SLOT.height },
   box: { flex: 1 },
   label: { position: 'absolute', left: 18, top: 21, fontSize: 15, lineHeight: 22, color: '#1F2933' },

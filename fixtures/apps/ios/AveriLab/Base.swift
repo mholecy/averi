@@ -1,9 +1,10 @@
 import SwiftUI
+import UIKit
 
 // The base family (fixtures/apps/cells/base.json): the coloured-target host every coloured-target cell is drawn on —
 // four slots down the screen, each target a solid rectangle of its own colour reporting its frame. The `open` cell is
 // this host alone; a presented cell raises its layer over it (Presented.swift#PresentedLayer, which also marks the
-// state ready).
+// state ready). `open-disabled` (backlog D66) is no host: DisabledScreen's buttons, disabled and enabled.
 
 /// Where a slot's target is centred, in points from the screen's top-left: four rows down the screen, clear of the
 /// status band (62 pt on the iPhone 17).
@@ -61,4 +62,60 @@ struct CellScreen: View {
         .ignoresSafeArea()
         .modifier(PresentedLayer(cell: cell))
     }
+}
+
+/// The base family's screen: open-disabled's buttons (DisabledScreen), else the coloured-target host.
+struct BaseScreen: View {
+    let cell: Cell
+
+    var body: some View {
+        if cell.id == DisabledScreen.cell { DisabledScreen(cell: cell) } else { CellScreen(cell: cell) }
+    }
+}
+
+/// `open-disabled`: a SwiftUI Button `.disabled(true)` (lab.<cell>.off, "Disabled"), its enabled twin (lab.<cell>.on,
+/// "Enabled") and a UIKit UIButton with isEnabled false (DisabledUIButton, lab.<cell>.uikit-off, "UIKit disabled"),
+/// down the screen's middle; ready once drawn. A press of a button that takes it logs its `tap`.
+struct DisabledScreen: View {
+    static let cell = "open-disabled"
+    @EnvironmentObject var lab: Lab
+    let cell: Cell
+
+    var body: some View {
+        ZStack {
+            Color.white
+            VStack(spacing: 80) {
+                Button("Disabled") { lab.event("tap", "off") }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(true)
+                    .accessibilityIdentifier("lab.\(cell.id).off")
+                Button("Enabled") { lab.event("tap", "on") }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("lab.\(cell.id).on")
+                DisabledUIButton(id: "lab.\(cell.id).uikit-off", title: "UIKit disabled")
+                    .frame(width: 200, height: 44)
+            }
+        }
+        .ignoresSafeArea()
+        .task {
+            try? await Task.sleep(for: .milliseconds(800))
+            lab.settled()
+        }
+    }
+}
+
+/// A UIKit system UIButton titled `title`, identified `id`, with isEnabled false — a UIKit screen's disabled control.
+struct DisabledUIButton: UIViewRepresentable {
+    let id: String
+    let title: String
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.accessibilityIdentifier = id
+        button.isEnabled = false
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {}
 }
