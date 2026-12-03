@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import type { Recording } from './corpus.js';
-import { connect, replayConfigs, type Outcome } from './differential.js';
-import { absentExpectations, expectations, formExpectations, sent, type Expectation, type Verb } from './golden-spec.js';
+import { connect, replayConfigs, type Call, type Outcome } from './differential.js';
+import type { DeviceProfile } from './fake-device.js';
+import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type Verb } from './golden-spec.js';
 import { replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
 import { pct, type CellTruth, type ImeCapture } from '../truth/schema.js';
@@ -20,7 +21,9 @@ import { exitCode, judgeThenPin, PINS_FILE, ratchetLines, readPins, type Ratchet
  * The golden mode (docs/plans/2026-10-15-ground-truth-lab-app.md): ground-truth captures (scripts/truth/capture.ts)
  * replayed through ONE side, the fake device serving the screenshot the device showed, and each verb's answer judged
  * against what the truth implies (golden-spec.ts) — not against another checkout. A mismatch is a bug found without a
- * device round; a target whose truth's sources disagree is a broken cell, reported and not judged.
+ * device round; a target whose truth's sources disagree is a broken cell, reported and not judged. Each capture's
+ * replies are judged once more, by the leak judge (golden-spec/leak.ts, ADR 0043's A54 rule): its checks are keyed
+ * `<capture> values leak` and `<capture> sentinels leak` (goldenRecording) and ratcheted as any other.
  *
  *   node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth [--side <git ref | path>]
  *     [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json>] [--pin <pins.json>]
@@ -126,7 +129,13 @@ export interface GoldenResult {
   broken: string[];
 }
 
-export async function goldenRecording(recording: Recording, side: Side): Promise<GoldenResult> {
+/**
+ * One capture through golden: each row asked and judged, then the leak judge over its replies (golden-spec/leak.ts,
+ * ADR 0043's A54 rule) — `<capture> values leak` over the inputs' recorded texts where the tree holds one, and, where it
+ * holds any input, `<capture> sentinels leak`: every row asked again over the tree with each input's text a sentinel
+ * (sentinelReplay). `excuses`: what lets a run of a text through (leak.ts#EXCUSES; none for a raw census).
+ */
+export async function goldenRecording(recording: Recording, side: Side, options: { excuses?: readonly Excuse[] } = {}): Promise<GoldenResult> {
   if (recording.truth === undefined || recording.screenshot === undefined) throw new Error(`golden: ${recording.id} names no truth or screenshot`);
   const truth = JSON.parse(await readFile(recording.truth, 'utf8')) as CellTruth;
   const screenshot = await readFile(recording.screenshot);
@@ -158,6 +167,9 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
   try {
     const config = await configs.configFor(recording, undefined, truth.config);
     const c = await connect(side, recording, profile);
+    // The rows asked, with their replies: the leak judge's input, and the rows the sentinel replay asks again.
+    const asked: Replied[] = [];
+    const calls: Call[] = [];
     // One row asked and judged, keyed by its target (`tag` unless the row names its own, Expectation.target): an `ocr`
     // row on a host whose recognizer cannot read is skipped, not asked (ocrAvailability).
     const ask = async (e: Expectation, tag: string): Promise<void> => {
@@ -168,6 +180,8 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
       }
       const outcome = await c.call(e.call, config);
       result.checks.push(checkOf(recording.id, e.target ?? tag, e.verb, e.says, e.judge(outcome), outcome, e.read?.(outcome)));
+      asked.push({ target: e.target ?? tag, verb: e.verb, tool: e.call.tool, args: e.call.args, reply: outcome.reply });
+      calls.push(e.call);
     };
     try {
       for (const t of truth.targets) {
@@ -196,10 +210,46 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
     } finally {
       await c.close();
     }
+    const excuses = options.excuses ?? EXCUSES;
+    // A capture no row asked (views-autocomplete) has no reply to judge: no leak check either.
+    const trees = [recording.payload, ...(afterBackXml === undefined ? [] : [afterBackXml])];
+    const inputs = trees.flatMap((t) => inputsIn(t, recording.source));
+    if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked, inputs, excuses));
+    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay(recording, side, profile, config, asked, calls, excuses));
   } finally {
     await configs.remove();
   }
   return result;
+}
+
+/**
+ * The sentinel replay (golden-spec/leak.ts#sentinelled): the capture's tree — and an Android capture's after-back dump,
+ * one sentinel per field across both — with every input's text a sentinel of its own, and every row asked in the
+ * capture's replay asked again, each recorded text in its arguments the same sentinel (leak.ts#swapped: a selector or an
+ * expected text that named the value names the sentinel, so the call reaches what it reached). The fake device serves
+ * the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge reads these replies — the rows' own
+ * judges asked the recorded tree — as `<capture> sentinels leak`; a reply with a harness fault is that check's fault.
+ */
+async function sentinelReplay(recording: Recording, side: Side, profile: DeviceProfile, config: string, asked: readonly Replied[], calls: readonly Call[], excuses: readonly Excuse[]): Promise<GoldenCheck> {
+  const shown = sentinelled(recording.payload, recording.source);
+  const back = profile.afterBackXml === undefined ? undefined : sentinelled(profile.afterBackXml, recording.source, shown.sentinels);
+  const swaps = [...shown.swaps, ...(back?.swaps.filter(([v]) => !shown.swaps.some(([w]) => w === v)) ?? [])];
+  const c = await connect(side, { ...recording, payload: shown.payload }, { ...profile, ...(back !== undefined && { afterBackXml: back.payload }) });
+  const replied: Replied[] = [];
+  const faults: string[] = [];
+  try {
+    for (const [i, row] of asked.entries()) {
+      const call = calls[i];
+      const outcome = await c.call({ ...call, args: swapped(call.args, swaps) }, config);
+      replied.push({ ...row, args: swapped(row.args, swaps), reply: outcome.reply });
+      faults.push(...faultsOf(outcome).map((f) => `${row.target} ${row.verb}: ${f}`));
+    }
+  } finally {
+    await c.close();
+  }
+  const sentinels = [...(back ?? shown).sentinels].map(([key, value]) => ({ key, value }));
+  const check = leakCheck(recording.id, 'sentinels', replied, sentinels, excuses);
+  return faults.length === 0 ? check : { ...check, faults };
 }
 
 /**
