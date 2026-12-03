@@ -504,7 +504,7 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // scroll cells, three times, each premise logged in every run — every changed case said changed (views-list-swap's
     // page two another list under the touch-down among them), views-chrome-fling and views-chrome-collapse found;
     // views-edge-collapse, edge to edge in no kept container, said changed where its list scrolled,
-    // `scroll-called-changed`, known (residual 22, "Told where it should not be").
+    // `scroll-called-changed`, known (beside residual 22: ADR 0018's "Told where it should not be").
     ['android-changed-a145-1.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
     ['android-changed-a145-2.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
     ['android-changed-a145-3.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],

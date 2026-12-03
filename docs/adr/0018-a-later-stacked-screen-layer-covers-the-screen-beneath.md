@@ -1974,10 +1974,11 @@ had, not toward a false `changed`.
      Measured live on the lab's views-edge-collapse: `scroll-called-changed` in three runs of three
      (android-changed-a145-1…3.json), a KNOWN entry in scripts/truth/live-known.ts; its pair pinned in
      tests/ui-tree/read-tree.test.ts. Not excused (backlog A145, which declined the excuse): a scroll view grown on its
-     leading edge alone would also excuse 154 of the 1202 pairs of distinct Android dumps holding a scroll view that
-     read changed (form-* against carousel-in-list* among them), and a sheet's list dismissed over a host list has that
-     very shape, which no Android presented dump holds to test. Reopen when a presented cell lists a scroll view over a
-     host list and read-tree.ts#screenChangedUnder is given the stroke's direction.
+     leading edge alone would also have excused, measured 2026-12-03 over the corpus's 70 Android dumps then (before
+     A143's four), 154 of the 1202 pairs of distinct dumps holding a scroll view that read changed (form-* against
+     carousel-in-list* among them), and a sheet's list dismissed over a host list has that very shape, which no Android
+     presented dump holds to test. Reopen when a presented cell lists a scroll view over a host list and
+     read-tree.ts#screenChangedUnder is given the stroke's direction.
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the

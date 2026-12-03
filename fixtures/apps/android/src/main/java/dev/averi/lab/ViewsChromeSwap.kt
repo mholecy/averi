@@ -67,12 +67,19 @@ internal fun keptChrome(activity: Activity, container: FrameLayout, px: Px): Vie
  * ADR 0018 residual 22), keyed by its cell `id`; each has a `-two` twin, launched in the after state. They differ by
  * whether a header above the list `collapses` on the jump, so that the list's rect changes with it, and by the `window`
  * the page lies in: KEPT_CHROME inside the kept chrome (`keptChrome`), EDGE_TO_EDGE the activity's own content, clear of
- * the status bar, with no identified container around the list.
+ * the status bar, with no identified container around the list — no other window builds one. The name is the kept
+ * chrome's, whose counters these scrolls are: EDGE_COLLAPSE is COLLAPSE's scroll with that chrome taken away.
  */
 internal enum class ChromeScrollCell(val id: String, val collapses: Boolean, val window: SwapWindow) {
     FLING("views-chrome-fling", false, SwapWindow.KEPT_CHROME),
     COLLAPSE("views-chrome-collapse", true, SwapWindow.KEPT_CHROME),
     EDGE_COLLAPSE("views-edge-collapse", true, SwapWindow.EDGE_TO_EDGE);
+
+    init {
+        require(window == SwapWindow.KEPT_CHROME || window == SwapWindow.EDGE_TO_EDGE) {
+            "$id: a scroll cell lies in KEPT_CHROME or EDGE_TO_EDGE, not $window"
+        }
+    }
 
     companion object {
         /** The scroll cell `id` is, or is the twin of; null for any other cell, or for none. */

@@ -121,8 +121,13 @@ internal fun toolbarOver(activity: Activity, holder: FrameLayout, px: Px): View 
 
 /**
  * Where `swap` has an `actionMode` (Views.kt#SwapCell), the page now in `holder` starts one, once it is laid in the
- * window (AppCompatCellActivity.select); nothing for any other cell.
+ * window (AppCompatCellActivity.select) — and fails at once, naming the cell, where `activity` is not an
+ * AppCompatCellActivity; nothing for any other cell.
  */
 internal fun selectOn(activity: Activity, swap: SwapCell, holder: View) {
-    if (swap.actionMode) holder.post { (activity as AppCompatCellActivity).select() }
+    if (!swap.actionMode) return
+    val host = checkNotNull(activity as? AppCompatCellActivity) {
+        "${swap.id}: an actionMode page needs AppCompatCellActivity, not ${activity.javaClass.name}"
+    }
+    holder.post { host.select() }
 }

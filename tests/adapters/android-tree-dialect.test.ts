@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillField } from '../../src/interact/fill.js';
 import { fillReply } from '../../src/interact/fill-text.js';
 import { tapElement } from '../../src/interact/tap.js';
-import { parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
+import { APPCOMPAT_DECOR_ENTRIES, parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
 import { parseDump, UIAUTOMATOR_XML } from '../helpers/android-dumps.js';
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
@@ -647,54 +647,77 @@ describe('parseUiautomatorXml — a text input\'s hint (2026-10-09)', () => {
   });
 });
 
-// A144 (closed: not possible from the dump alone). Every node of every captured Android dump carries the attributes
-// below and no other — `NAF` only where uiautomator sets it — so nothing in a dump names a hint or says one is showing:
-// an EMPTY classic field dumps its hint as its `text` (views-autocomplete's `text="Name"`), indistinguishable from a
-// field holding that text. normalizeNode's `hint` read stays for a dump that carries one. A capture whose node carries
-// any other attribute fails here; a `hint` (or a showing-hint flag) reopens A144.
-const DUMPED_ATTRIBUTES: ReadonlySet<string> = new Set([
+// A144 (closed: not possible from the dump alone). Every node of every uiautomator dump under tests/fixtures — the
+// truth corpus's captures and the loose dumps beside it — carries exactly the seventeen attributes below, `NAF` as well
+// where uiautomator sets it, and no other: nothing in a dump names a hint or says one is showing, so an EMPTY classic
+// field dumps its hint as its `text` (views-autocomplete's `text="Name"`), indistinguishable from a field holding that
+// text. normalizeNode's `hint` read stays for a dump that carries one. A dump whose node lacks one of the seventeen or
+// carries any other attribute fails here; a `hint` (or a showing-hint flag) reopens A144.
+const DUMPED_ATTRIBUTES: readonly string[] = [
   'index', 'text', 'resource-id', 'class', 'package', 'content-desc', 'checkable', 'checked', 'clickable', 'enabled',
-  'focusable', 'focused', 'scrollable', 'long-clickable', 'password', 'selected', 'bounds', 'NAF',
-]);
+  'focusable', 'focused', 'scrollable', 'long-clickable', 'password', 'selected', 'bounds',
+];
+/** The one attribute a node may lack: uiautomator sets `NAF` (not accessibility friendly) on some nodes only. */
+const OPTIONAL_ATTRIBUTE = 'NAF';
 
-/** Each node of a uiautomator dump whose attributes leave DUMPED_ATTRIBUTES, as `<class> [<bounds>]: <names>`. */
-function beyondDumpedAttributes(xml: string): string[] {
+/**
+ * Each node of a uiautomator dump whose attributes are not exactly DUMPED_ATTRIBUTES (OPTIONAL_ATTRIBUTE aside), as
+ * `<class> [<bounds>]: +<one it carries beyond>, -<one it lacks>`.
+ */
+function offDumpedAttributes(xml: string): string[] {
   type Raw = { node?: Raw[] } & Record<string, unknown>;
   const parsed = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', isArray: (name) => name === 'node' }).parse(xml) as { hierarchy?: Raw };
   const out: string[] = [];
   const walk = (n: Raw): void => {
-    const extra = Object.keys(n).filter((k) => k.startsWith('@_') && !DUMPED_ATTRIBUTES.has(k.slice(2))).map((k) => k.slice(2));
-    if (extra.length > 0) out.push(`${String(n['@_class'])} ${String(n['@_bounds'])}: ${extra.join(', ')}`);
+    const carried = Object.keys(n).filter((k) => k.startsWith('@_')).map((k) => k.slice(2));
+    const beyond = carried.filter((a) => a !== OPTIONAL_ATTRIBUTE && !DUMPED_ATTRIBUTES.includes(a)).map((a) => `+${a}`);
+    const lacking = DUMPED_ATTRIBUTES.filter((a) => !carried.includes(a)).map((a) => `-${a}`);
+    if (beyond.length + lacking.length > 0) out.push(`${String(n['@_class'])} ${String(n['@_bounds'])}: ${[...beyond, ...lacking].join(', ')}`);
     for (const child of n.node ?? []) walk(child);
   };
   for (const root of parsed.hierarchy?.node ?? []) walk(root);
   return out;
 }
 
-const TRUTH = new URL('../fixtures/truth/', import.meta.url);
-/** Every uiautomator dump of the truth corpus, as `<capture dir>/<file>`. */
-const CAPTURED_DUMPS: readonly string[] = readdirSync(TRUTH)
-  .filter((d) => d.startsWith('android-'))
-  .flatMap((d) => readdirSync(new URL(`${d}/`, TRUTH)).filter((f) => f.endsWith('.xml')).map((f) => `${d}/${f}`));
+const FIXTURES = new URL('../fixtures/', import.meta.url);
+/** Every uiautomator dump under tests/fixtures (an `.xml` with a `<hierarchy` root), as its path from there. */
+const UIAUTOMATOR_DUMPS: readonly string[] = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
+  .filter((f) => f.endsWith('.xml') && /<hierarchy[\s>]/.test(readFileSync(new URL(f, FIXTURES), 'utf8')))
+  .sort();
 
 describe('the census of what a captured uiautomator dump says of a node (A144)', () => {
-  it('the corpus is there', () => {
-    expect(CAPTURED_DUMPS.length).toBeGreaterThanOrEqual(66);
+  /** One node carrying every one of DUMPED_ATTRIBUTES, `over` laid on them (`null` leaves one out). */
+  const node = (over: Readonly<Record<string, string | null>>): string => {
+    const all = { ...Object.fromEntries(DUMPED_ATTRIBUTES.map((a) => [a, ''])), class: 'android.widget.EditText', bounds: '[0,100][1080,220]', ...over };
+    return `<node ${Object.entries(all).flatMap(([a, v]) => (v === null ? [] : [`${a}="${v}"`])).join(' ')} />`;
+  };
+  const dump = (...nodes: string[]) => `<hierarchy rotation="0">${nodes.join('')}</hierarchy>`;
+
+  it('the corpus is there: the truth captures and the loose dumps', () => {
+    expect(UIAUTOMATOR_DUMPS.filter((f) => f.startsWith('truth/')).length).toBeGreaterThanOrEqual(74);
+    expect(UIAUTOMATOR_DUMPS.filter((f) => !f.startsWith('truth/')).length).toBeGreaterThanOrEqual(19);
   });
 
-  it('every node of every captured dump carries only the measured attributes: none names a hint', () => {
-    const found = CAPTURED_DUMPS.flatMap((f) => beyondDumpedAttributes(readFileSync(new URL(f, TRUTH), 'utf8')).map((n) => `${f}  ${n}`));
-    expect(found, `A captured dump carries an attribute the census has not seen. A \`hint\` (or a showing-hint flag) reopens A144: the dump can then tell an empty field's hint from its value:\n${found.join('\n')}\n`).toEqual([]);
+  it('every node of every dump carries exactly the measured attributes: none names a hint', () => {
+    const found = UIAUTOMATOR_DUMPS.flatMap((f) => offDumpedAttributes(readFileSync(new URL(f, FIXTURES), 'utf8')).map((n) => `${f}  ${n}`));
+    expect(found, `A dump's node lacks a measured attribute or carries one the census has not seen. A \`hint\` (or a showing-hint flag) reopens A144: the dump can then tell an empty field's hint from its value:\n${found.join('\n')}\n`).toEqual([]);
+  });
+
+  it('a node with every attribute, NAF or not, is not named', () => {
+    expect(offDumpedAttributes(dump(node({}), node({ NAF: 'true' })))).toEqual([]);
   });
 
   it('a node carrying `hint=` is named, with what else it carries beyond the set', () => {
-    const xml = `<hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node index="0" text="Name" hint="Name" showing-hint="true" class="android.widget.EditText" password="false" bounds="[0,100][1080,220]" /></node></hierarchy>`;
-    expect(beyondDumpedAttributes(xml)).toEqual(['android.widget.EditText [0,100][1080,220]: hint, showing-hint']);
+    expect(offDumpedAttributes(dump(node({ text: 'Name', hint: 'Name', 'showing-hint': 'true' })))).toEqual(['android.widget.EditText [0,100][1080,220]: +hint, +showing-hint']);
+  });
+
+  it('a node lacking any of the seventeen is named, with what it lacks', () => {
+    expect(offDumpedAttributes(dump(node({ 'long-clickable': null, password: null })))).toEqual(['android.widget.EditText [0,100][1080,220]: -long-clickable, -password']);
   });
 
   it('the measured set holds the views-autocomplete capture: its empty field shows its hint as `text`', () => {
-    const xml = readFileSync(new URL('android-averi_lab-api33/views-autocomplete.xml', TRUTH), 'utf8');
-    expect(beyondDumpedAttributes(xml)).toEqual([]);
+    const xml = readFileSync(new URL('truth/android-averi_lab-api33/views-autocomplete.xml', FIXTURES), 'utf8');
+    expect(offDumpedAttributes(xml)).toEqual([]);
     expect(xml).toMatch(/<node [^>]*text="Name"[^>]*class="android\.widget\.AutoCompleteTextView"/);
   });
 });
@@ -1055,8 +1078,9 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
 
   // A83b: the lab's views-autocomplete (ViewsAutoComplete.kt), captured on the averi_lab AVD (API 33) — an empty
   // AutoCompleteTextView showing its hint `Name`. The API 33 dump names no hint: it dumps the hint as `text`, so the
-  // value read is the hint's text and no placeholder is named (the fill's clear reads such a field as empty by its own
-  // rule, fill-clear.ts#startClear); not masked.
+  // value read is the hint's text and no placeholder is named; not masked. The fill's clear does not read such a field
+  // as empty: it deletes the hint's length, reads the field unchanged and ends `unchanged` (fill-clear.ts#clearStep) —
+  // with a value the read-back decides, alone fill-verdict.ts#judgeFill says `clear-unchanged`, not verified.
   it('the lab\'s captured views-autocomplete: a textfield by its lab id, its value the hint the dump shows, not secure', () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-autocomplete.xml', import.meta.url), 'utf8');
     const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
@@ -1093,8 +1117,7 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
 // layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
 // app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the
 // app chose, and an app id of another name is the app's.
-/** AppCompat's sub-decor entries, as android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES lists them. */
-const SUB_DECOR = ['action_bar_root', 'decor_content_parent', 'action_bar_container', 'action_bar', 'action_context_bar', 'action_mode_bar', 'action_mode_bar_stub'];
+const SUB_DECOR: readonly string[] = [...APPCOMPAT_DECOR_ENTRIES];
 
 describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, in any app's package", () => {
   const nodes = (ids: readonly string[]) =>
@@ -1105,6 +1128,7 @@ describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, i
     );
 
   it.each(['dev.averi.lab', 'com.bank.app'])('each of the seven under %s: flagged, its identifier the entry', (pkg) => {
+    expect(SUB_DECOR).toHaveLength(7);
     const read = tree(SUB_DECOR.map((entry) => `${pkg}:id/${entry}`));
     expect(read.map((n) => [n.identifier, n.frameworkId])).toEqual(SUB_DECOR.map((entry) => [entry, true]));
   });
@@ -1126,9 +1150,9 @@ describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, i
 // inflated id) are AppCompat's; the toolbar the lab gave its id, and the close button and title the action mode's bar
 // inflates, are not — no entry of the sub-decor's is among them.
 describe("parseUiautomatorXml — a real AppCompatActivity's app-package ids (A143)", () => {
-  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const LAB_CAPTURES = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const split = (dump: string) => {
-    const xml = readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8');
+    const xml = readFileSync(new URL(`${dump}.xml`, LAB_CAPTURES), 'utf8');
     const nodes = [...everyNode(parseDump(xml))];
     const flagged = (entry: string) => nodes.find((n) => n.identifier === entry)?.frameworkId === true;
     const entries = [...xml.matchAll(/resource-id="dev\.averi\.lab:id\/([^"]+)"/g)].map((m) => m[1]!);
