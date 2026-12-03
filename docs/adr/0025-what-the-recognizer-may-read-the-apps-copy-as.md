@@ -87,7 +87,8 @@ is named. A unit's ways:
   I on idb and WDA); nothing else changed. calibrate: OC1 and OC2 CALIBRATED.
 - `ocr-fold.ts`'s exported surface shrinks: two functions out (`differsOnlyByOcrFold`, `foldDifference`), one in
   (`readingDifference`, with its type `RecognizerDifference`); `ocrFold`, `ocrFoldPattern`, `foldFree`, `readingFolds`,
-  `foldReason` and `namePairs` are unchanged in use (`namePairs` of no pair names the composed-vs-decomposed case).
+  `foldReason` and `namePairs` were then unchanged in use (`namePairs` of no pair names the composed-vs-decomposed
+  case) — until A148, below.
 - A new measured misreading is one entry in `MISREADINGS`, with its note; a new forgivable shape is one more way of a
   unit, one way, named with its reason.
 - 2026-12-03 (A148, the decision applied, not reopened): the `match` answer is the fold's too.
