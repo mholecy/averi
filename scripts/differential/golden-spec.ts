@@ -60,13 +60,15 @@ import type { Expectation } from './golden-spec/judges.js';
  * tests/differential/golden/false-covers.known.ts, as every family's author does — a label target (CatalogTarget.label,
  * an icon button's icon) through ownPartsRows too, asked by its label. A text target (CatalogTarget.text) of any family
  * adds golden-spec/text.ts's rows (its string read back from the tree and, `ocr`, by the host's recognizer from the
- * screenshot) to those its geometry asks.
+ * screenshot) to those its geometry asks. golden-spec/leak.ts is no row: the leak judge, asked by golden.ts of every
+ * capture's replies after its rows (ADR 0043's A54 rule), re-exported here.
  */
 
 export * from './golden-spec/judges.js';
 export { pairingOf, type FormExpectation, type PairingRule } from './golden-spec/forms.js';
 export { dismissalOf, dismissRows, ownPartsRows } from './golden-spec/false-covers.js';
 export * from './golden-spec/rows.js';
+export * from './golden-spec/leak.js';
 
 /**
  * A coloured target's rows, by its truth: beneath a presented layer (presented.ts); covered by a sibling drawn over its

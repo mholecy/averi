@@ -42,6 +42,7 @@ amendment below).
 Amended 2026-12-01 (A98: the runner core of scripts/truth/batch/ leaves core for a fifth group, `batch`; A92's
 mcp/lifecycle.ts and A93's adapters/exec.ts joined the run — see the A98 amendment at the end).
 Amended 2026-12-02 (A110: fill-landing.test.ts's small-alphabet sweep bounded — see the A110 amendment at the end).
+Amended 2026-12-03 (A146: ui-tree/screen-identity.ts joined the core run — see the A146 amendment at the end).
 
 ## Context
 
@@ -2225,3 +2226,13 @@ found the same: none killed by the whole sweep alone; instrumented, under the co
 244 ms. The bound holds across the grid, not per case: a third character foreign to a case reaches answers for it
 that the bounded readings do not (`•••` for `11`, `1- ` for `1 `), each given for some other case by a reading of up
 to two. No timeout of its own: a longer one would hide the cost, not remove it.
+
+## Amendment: screen-identity.ts joins the run (2026-12-03, backlog A146)
+
+src/ui-tree/screen-identity.ts, what two reads say of each other, moved out of ui-tree/read-tree.ts whole, is a pure
+leaf and joins the `core` group. It is tested by tests/ui-tree/screen-identity.test.ts and by the tests that pin its
+rules on real reads: tests/interact/scroll-screen-change.test.ts and its sequences, tests/flow/hold-tracker.test.ts and
+tests/truth/live-changed.test.ts. tests/interact/motion-ledger.test.ts, which reaches it too, imports
+ui-tree/standing.ts and so stays in the `scene` group's run; screen-identity.test.ts asks nodeIdentity, listedOnce and
+sameTreeWithinPixel directly instead. Measured cold and alone (`npm run mutate -- --group core --force --mutate
+src/ui-tree/screen-identity.ts`, 30 s): 88.64 %, 308 mutants, 35 survived, 0 without coverage; floor 86.

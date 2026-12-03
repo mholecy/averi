@@ -60,7 +60,7 @@ export interface Row {
    */
   mainContent?: readonly UiNode[];
   /**
-   * The rest of the screen — a text node of this label (read-tree.ts
+   * The rest of the screen — a text node of this label (screen-identity.ts
    * #treeFingerprint reads it): two rows with the same matches, containers
    * and `rest` are the same tree. Default none, so rows that differ in
    * nothing read as one unchanged screen, as on a device.
@@ -80,7 +80,7 @@ export interface Row {
    * Default false; no scrollers with it.
    */
   flatList?: boolean;
-  /** The tree shows a progress node (read-tree.ts#showsProgress); default false. */
+  /** The tree shows a progress node (screen-identity.ts#showsProgress); default false. */
   loading?: boolean;
   /** The answer to `ask witness` (the reading's `corroborated()`); default true. */
   corroborated?: boolean;

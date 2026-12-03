@@ -4,7 +4,7 @@ import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { holdTracker } from '../../src/flow/hold-tracker.js';
-import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 
 // What idb and WDA say of a control its app disables (backlog D66, ADR 0042: a node its source marks not enabled is

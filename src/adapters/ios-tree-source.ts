@@ -281,7 +281,7 @@ const spinnerSide = (side: number | undefined): boolean =>
  *   `uikit`; tests/fixtures/truth/ios-rn-iphone17-ios27/rn-spinner.idb.json) list valued `'1'` with the one trait
  *   `Scrollable`, 20×20 — so that, at most TRAITLESS_SPINNER_MAX_PT a side and with area, reads as one too.
  * No label test on either: idb gives UIKit's spinner a label of its own ("In progress", localised), and a labelled one
- * is a spinner still. So it reads `progress` — read-tree.ts#showsProgress stops a hold on it, and bare-tree.ts counts
+ * is a spinner still. So it reads `progress` — screen-identity.ts#showsProgress stops a hold on it, and bare-tree.ts counts
  * it as decoration when unlabelled, as content when labelled — as WDA's `ActivityIndicator` does (D27). Here, not in
  * the shared IOS_ROLE_MAP: the rule reads traits, which WDA does not print. What narrows it: `GenericElement` alone is
  * too wide (the keyboard's unlabelled `["Scrollable","Spacer"]` element, 402×284, would read as loading on every

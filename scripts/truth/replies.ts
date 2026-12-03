@@ -261,7 +261,7 @@ export const noIdListedSaid = (reply: string) => reply.includes(NO_ID_LISTED);
 export const idbReasonsSaid = (reply: string) => reply.includes(IDB_UNLISTS) && reply.includes(COVERED_FIRST);
 
 /**
- * scroll_until's changed stop (src/interact/scroll-text.ts#changedText, src/ui-tree/read-tree.ts#ScreenChange): its
+ * scroll_until's changed stop (src/interact/scroll-text.ts#changedText, src/ui-tree/screen-identity.ts#ScreenChange): its
  * swipe replaced the screen — "stopped after N swipe(s) — the swipe CHANGED THE SCREEN: …", or the page inside a kept
  * container, which it names as a selector (src/interact/scroll-text.ts#changedInsideText: "… CHANGED THE SCREEN inside
  * id:"fragment_container": …") — and nothing found after it is claimed. In its own words, not in a selector it echoes.

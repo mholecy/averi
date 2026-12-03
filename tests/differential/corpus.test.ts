@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { failedCaptureLines, loadCorpus, runLines } from '../../scripts/differential/corpus.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
-import { screenIdentity } from '../../src/ui-tree/read-tree.js';
+import { screenIdentity } from '../../src/ui-tree/screen-identity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 
 // The corpus a differential run reads (scripts/differential/README.md, "Corpus format"): one directory per capture
@@ -135,7 +135,7 @@ describe('failedCaptureLines', () => {
 
 // A normalized Android tree carries no `frameworkId` (src/mcp/tools.ts#snapshotJson), so on replay a framework's ids —
 // `android:id/`, and AppCompat's sub-decor ids in the app's package — count as the screen's own
-// (src/ui-tree/read-tree.ts#screenIdentity) where the parser's tree leaves them out. scripts/differential/README.md
+// (src/ui-tree/screen-identity.ts#screenIdentity) where the parser's tree leaves them out. scripts/differential/README.md
 // ("Corpus format") holds that no normalized Android tree of the corpus lists one outside a screen frame — Compose, its
 // decor `content` and its `action_bar_root` frames. A normalized tree keeps only an id's entry, so a framework's
 // are told by name: every entry the parser flags `frameworkId` in the committed raw dumps. The normalized Android trees in git:

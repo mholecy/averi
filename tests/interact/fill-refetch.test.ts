@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { fieldRefetch, findAgain, sameField, type TwinGuard } from '../../src/interact/fill-refetch.js';
-import { screenIdentity } from '../../src/ui-tree/read-tree.js';
+import { screenIdentity } from '../../src/ui-tree/screen-identity.js';
 import { node } from '../helpers/fake.js';
 
 /**

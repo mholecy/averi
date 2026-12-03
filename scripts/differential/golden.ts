@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import type { Recording } from './corpus.js';
-import { connect, replayConfigs, type Outcome } from './differential.js';
-import { absentExpectations, expectations, formExpectations, sent, type Expectation, type Verb } from './golden-spec.js';
+import { connect, replayConfigs, type Call, type Outcome } from './differential.js';
+import type { DeviceProfile } from './fake-device.js';
+import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type Verb } from './golden-spec.js';
 import { replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
 import { pct, type CellTruth, type ImeCapture } from '../truth/schema.js';
@@ -20,10 +21,12 @@ import { exitCode, judgeThenPin, PINS_FILE, ratchetLines, readPins, type Ratchet
  * The golden mode (docs/plans/2026-10-15-ground-truth-lab-app.md): ground-truth captures (scripts/truth/capture.ts)
  * replayed through ONE side, the fake device serving the screenshot the device showed, and each verb's answer judged
  * against what the truth implies (golden-spec.ts) — not against another checkout. A mismatch is a bug found without a
- * device round; a target whose truth's sources disagree is a broken cell, reported and not judged.
+ * device round; a target whose truth's sources disagree is a broken cell, reported and not judged. Each capture's
+ * replies are judged once more, by the leak judge (golden-spec/leak.ts, ADR 0043's A54 rule): its checks are keyed
+ * `<capture> values leak` and `<capture> sentinels leak` (goldenRecording) and ratcheted as any other.
  *
  *   node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth [--side <git ref | path>]
- *     [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json>] [--pin <pins.json>]
+ *     [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json> | --census] [--pin <pins.json>]
  *
  * The side defaults to this checkout; an older commit's src is loaded by this checkout's harness (side.ts). `--only`
  * keeps the captures a token names (selectRecordings); `--json` prints the results as data (GoldenJson) in place of the
@@ -32,6 +35,9 @@ import { exitCode, judgeThenPin, PINS_FILE, ratchetLines, readPins, type Ratchet
  * writes the known mismatches' replies to a pins file (ratchet.ts#repinned: the pin of a row skipped here, or of a
  * capture not replayed, held), beside any of them. A check whose reply is a harness or JavaScript error, or whose call
  * sent a command the fake device does not model, carries it as `faults` (faultsOf), in the JSON and the report.
+ * `--census` replays with the leak judge given no excuse and prints, in place of the report, every leak check with its
+ * full reply (censusReport): every quote of an input's text the replies hold, each said by its length — what the
+ * excuses (golden-spec/leak.ts#EXCUSES) were read from; it judges nothing and exits 0.
  *
  * The exit code is the ratchet's (ratchet.ts, as golden.test.ts holds it): this checkout's KNOWN and its COMMITTED pins
  * (tests/differential/golden/pins.json), over the captures replayed — judged before `--pin` writes anything
@@ -126,8 +132,16 @@ export interface GoldenResult {
   broken: string[];
 }
 
-export async function goldenRecording(recording: Recording, side: Side): Promise<GoldenResult> {
+/**
+ * One capture through golden: each row asked and judged, then the leak judge over its replies (golden-spec/leak.ts,
+ * ADR 0043's A54 rule) — `<capture> values leak` over the inputs' recorded texts where the tree holds one, and, where it
+ * holds any input, `<capture> sentinels leak`: every row asked again over the tree with each input's text a sentinel
+ * (sentinelReplay). `excuses`: what lets a run of a text through (leak.ts#EXCUSES; none for a raw census).
+ */
+export async function goldenRecording(recording: Recording, side: Side, options: { excuses?: readonly Excuse[] } = {}): Promise<GoldenResult> {
   if (recording.truth === undefined || recording.screenshot === undefined) throw new Error(`golden: ${recording.id} names no truth or screenshot`);
+  // The leak judge reads a RAW tree's inputs (golden-spec/leak.ts#inputsIn): a normalized one would hold none, silently.
+  if (recording.form !== 'raw') throw new Error(`golden: ${recording.id} is a ${recording.form} capture — golden replays raw trees only`);
   const truth = JSON.parse(await readFile(recording.truth, 'utf8')) as CellTruth;
   const screenshot = await readFile(recording.screenshot);
   const png = PNG.sync.read(screenshot);
@@ -158,6 +172,9 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
   try {
     const config = await configs.configFor(recording, undefined, truth.config);
     const c = await connect(side, recording, profile);
+    // The rows asked, each its reply and the call that drew it: the leak judge's input, and the rows the sentinel
+    // replay asks again.
+    const asked: Asked[] = [];
     // One row asked and judged, keyed by its target (`tag` unless the row names its own, Expectation.target): an `ocr`
     // row on a host whose recognizer cannot read is skipped, not asked (ocrAvailability).
     const ask = async (e: Expectation, tag: string): Promise<void> => {
@@ -168,6 +185,7 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
       }
       const outcome = await c.call(e.call, config);
       result.checks.push(checkOf(recording.id, e.target ?? tag, e.verb, e.says, e.judge(outcome), outcome, e.read?.(outcome)));
+      asked.push({ row: { target: e.target ?? tag, verb: e.verb, tool: e.call.tool, args: e.call.args, reply: outcome.reply }, call: e.call });
     };
     try {
       for (const t of truth.targets) {
@@ -196,10 +214,74 @@ export async function goldenRecording(recording: Recording, side: Side): Promise
     } finally {
       await c.close();
     }
+    const excuses = options.excuses ?? EXCUSES;
+    // A capture no row asked (views-autocomplete) has no reply to judge: no leak check either.
+    const trees = [recording.payload, ...(afterBackXml === undefined ? [] : [afterBackXml])];
+    const inputs = trees.flatMap((t) => inputsIn(t, recording.source));
+    if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked.map((a) => a.row), inputs, excuses));
+    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses));
   } finally {
     await configs.remove();
   }
   return result;
+}
+
+/** A row asked in a capture's replay: its reply as the leak judge reads it, and the call that drew it. */
+interface Asked {
+  readonly row: Replied;
+  readonly call: Call;
+}
+
+/** The capture a replay serves, and where: what the sentinel replay serves again with its tree changed. */
+interface Served {
+  readonly recording: Recording;
+  readonly side: Side;
+  readonly profile: DeviceProfile;
+  readonly config: string;
+}
+
+/**
+ * The sentinel replay (golden-spec/leak.ts#sentinelled): the capture's tree — and an Android capture's after-back dump,
+ * one sentinel per field across both — with every input's text a sentinel of its own, and every row asked in the
+ * capture's replay asked again, each argument that is a recorded text the same sentinel (leak.ts#swapped: an expected
+ * text that is the value, or a selector condition whose whole value it is, names the sentinel, so the call reaches what
+ * it reached). The fake device serves the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge
+ * reads these replies — the rows' own judges asked the recorded tree — as `<capture> sentinels leak`; a reply with a
+ * harness fault is that check's fault.
+ */
+async function sentinelReplay({ recording, side, profile, config }: Served, asked: readonly Asked[], excuses: readonly Excuse[]): Promise<GoldenCheck> {
+  const shown = sentinelled(recording.payload, recording.source);
+  const back = profile.afterBackXml === undefined ? undefined : sentinelled(profile.afterBackXml, recording.source, shown.sentinels);
+  const swaps = [...shown.swaps, ...(back?.swaps.filter(([v]) => !shown.swaps.some(([w]) => w === v)) ?? [])];
+  const c = await connect(side, { ...recording, payload: shown.payload }, { ...profile, ...(back !== undefined && { afterBackXml: back.payload }) });
+  const replied: Replied[] = [];
+  const faults: string[] = [];
+  try {
+    for (const { row, call } of asked) {
+      const outcome = await c.call({ ...call, args: swapped(call.args, swaps) }, config);
+      replied.push({ ...row, args: swapped(row.args, swaps), reply: outcome.reply });
+      faults.push(...faultsOf(outcome).map((f) => `${row.target} ${row.verb}: ${f}`));
+    }
+  } finally {
+    await c.close();
+  }
+  // Secure where either tree marks the field so (Input.secure): its sentinel carries the bullets in front.
+  const secure = new Set([shown, ...(back === undefined ? [] : [back])].flatMap((t) => inputsIn(t.payload, recording.source)).filter((i) => i.secure).map((i) => i.key));
+  const sentinels = [...(back ?? shown).sentinels].map(([key, value]) => ({ key, value, secure: secure.has(key) }));
+  const check = leakCheck(recording.id, 'sentinels', replied, sentinels, excuses);
+  return faults.length === 0 ? check : { ...check, faults };
+}
+
+/**
+ * The census (`--census`): each capture's leak checks, run with no excuse, each headed `## <capture> <target> leak` and
+ * its verdict, then its reply — every quote line, the text said by its length; the capture with none, nothing.
+ */
+export function censusReport(results: readonly GoldenResult[]): string {
+  const leaks = results.flatMap((r) => r.checks.filter((c) => c.verb === 'leak'));
+  const red = leaks.filter((c) => c.mismatch !== undefined);
+  const lines = [`# Leak census, no excuse: ${leaks.length} leak checks, ${red.length} quoting`];
+  for (const c of leaks) lines.push('', `## ${c.recording} ${c.target} leak — ${c.mismatch ?? 'ok'}`, ...c.reply.split('\n'), ...(c.faults ?? []).map((f) => `FAULT ${f}`));
+  return lines.join('\n');
 }
 
 /**
@@ -269,10 +351,20 @@ export interface GoldenJson {
 
 if (isMain(import.meta.url)) {
   const { values } = parseArgs({
-    options: { corpus: { type: 'string' }, side: { type: 'string' }, worktrees: { type: 'string' }, only: { type: 'string' }, json: { type: 'boolean' }, against: { type: 'string' }, pin: { type: 'string' } },
+    options: {
+      corpus: { type: 'string' },
+      side: { type: 'string' },
+      worktrees: { type: 'string' },
+      only: { type: 'string' },
+      json: { type: 'boolean' },
+      against: { type: 'string' },
+      census: { type: 'boolean' },
+      pin: { type: 'string' },
+    },
   });
-  if (values.corpus === undefined || (values.json === true && values.against !== undefined)) {
-    throw new Error('usage: golden.ts --corpus <dir> [--side <ref|path>] [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json>] [--pin <pins.json>]');
+  const census = values.census === true;
+  if (values.corpus === undefined || [values.json === true, values.against !== undefined, census].filter(Boolean).length > 1 || (census && values.pin !== undefined)) {
+    throw new Error('usage: golden.ts --corpus <dir> [--side <ref|path>] [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json> | --census] [--pin <pins.json>]');
   }
   // The pins are this checkout's replies (the ratchet compares this checkout's runs with them): another side's are not.
   if (values.pin !== undefined && values.side !== undefined) throw new Error("golden --pin: the pins are this checkout's replies — not with --side");
@@ -295,22 +387,26 @@ if (isMain(import.meta.url)) {
     for (const line of await failedCaptureLines(resolve(values.corpus))) console.error(line);
     const corpus = selectRecordings((await loadCorpus(resolve(values.corpus))).filter((r) => r.truth !== undefined), parseOnly(values.only));
     const results: GoldenResult[] = [];
-    for (const r of corpus) results.push(await goldenRecording(r, side));
-    // The ratchet's files are this checkout's: KNOWN, the rows to strike and the counts to write are in them.
-    const { KNOWN, KNOWN_FILES } = await import('../../tests/differential/golden/files.js');
-    // Judged against the committed pins, before `--pin` writes (judgeThenPin): `--pin` only writes.
-    const committed = await readPins(PINS_FILE);
-    const pinFile = values.pin === undefined ? undefined : resolve(values.pin);
-    const { verdict, written } = await judgeThenPin(results, KNOWN, committed, pinFile);
-    if (written !== undefined) console.error(`golden --pin: ${Object.keys(written).length} pins written to ${pinFile}`);
-    if (base !== undefined) {
-      const { diffReport, goldenDiff } = await import('./golden-diff.js');
-      console.log(diffReport(base.against, goldenDiff(base.results, results, KNOWN_FILES, KNOWN, committed)));
-    } else console.log(values.json === true ? JSON.stringify({ side: side.root, results } satisfies GoldenJson) : goldenReport(results, verdict));
-    // The report carries the ratchet's findings; the JSON and the diff do not, so they go to stderr — but the re-pins,
-    // which the diff's own Re-pin section already shows.
-    if (base !== undefined || values.json === true) for (const l of ratchetLines(verdict, { repin: base === undefined })) console.error(l);
-    process.exitCode = exitCode(verdict);
+    for (const r of corpus) results.push(await goldenRecording(r, side, census ? { excuses: [] } : {}));
+    // The census judges nothing: no ratchet, exit 0.
+    if (census) console.log(censusReport(results));
+    else {
+      // The ratchet's files are this checkout's: KNOWN, the rows to strike and the counts to write are in them.
+      const { KNOWN, KNOWN_FILES } = await import('../../tests/differential/golden/files.js');
+      // Judged against the committed pins, before `--pin` writes (judgeThenPin): `--pin` only writes.
+      const committed = await readPins(PINS_FILE);
+      const pinFile = values.pin === undefined ? undefined : resolve(values.pin);
+      const { verdict, written } = await judgeThenPin(results, KNOWN, committed, pinFile);
+      if (written !== undefined) console.error(`golden --pin: ${Object.keys(written).length} pins written to ${pinFile}`);
+      if (base !== undefined) {
+        const { diffReport, goldenDiff } = await import('./golden-diff.js');
+        console.log(diffReport(base.against, goldenDiff(base.results, results, KNOWN_FILES, KNOWN, committed)));
+      } else console.log(values.json === true ? JSON.stringify({ side: side.root, results } satisfies GoldenJson) : goldenReport(results, verdict));
+      // The report carries the ratchet's findings; the JSON and the diff do not, so they go to stderr — but the re-pins,
+      // which the diff's own Re-pin section already shows.
+      if (base !== undefined || values.json === true) for (const l of ratchetLines(verdict, { repin: base === undefined })) console.error(l);
+      process.exitCode = exitCode(verdict);
+    }
   } finally {
     cleanup?.();
   }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
-import { screenIdentity } from '../../src/ui-tree/read-tree.js';
+import { screenIdentity } from '../../src/ui-tree/screen-identity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { selectCases } from '../../scripts/truth/live-cases.js';
@@ -54,7 +54,7 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
   });
 
   // The AppCompat-activity pair (backlog A143) has twins but no live case: its dump pairs alone are read
-  // (tests/ui-tree/read-tree.test.ts).
+  // (tests/ui-tree/screen-identity.test.ts).
   const DUMP_ONLY = ['views-appcompat-toolbar', 'views-appcompat-actionmode'];
 
   it('CHANGED_CELLS and SCROLLED_CELLS are the views family\'s cells with a `-two` twin, but the dump-only ones, each in the catalog\'s order', async () => {
@@ -210,9 +210,9 @@ describe('A145: the edge-to-edge pairs, as their dumps give them', () => {
 
 // A139 (ADR 0018, the amendment "AppCompat's decor id names no screen", and residual 22): the two pairs whose pages
 // list ids in the app's own package on both, as the emulator dumped them (tests/fixtures/truth/android-averi_lab-api33,
-// page one and its `-two` twin) — the ids each page lists as its own (read-tree.ts#screenIdentity: a screen frame's,
+// page one and its `-two` twin) — the ids each page lists as its own (screen-identity.ts#screenIdentity: a screen frame's,
 // the platform's and AppCompat's sub-decor's left out) that the other lists too. While one is shared,
-// read-tree.ts#anotherScreen tells no change.
+// screen-identity.ts#anotherScreen tells no change.
 describe('A139: the own ids page one and page two share, as their dumps give them', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const ownIds = (dump: string) => screenIdentity(parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'))).ownIds;

@@ -19,7 +19,7 @@ import { escapeRegExp } from '../util/regex.js';
  *   way round: a typographic expectation read as ASCII and an ASCII one read
  *   typographic are alike, and a `match` pattern either has its own characters
  *   folded (`ocrFoldPattern`) or, naming none (`foldFree`), meets the folded
- *   reading.
+ *   reading (`readingMatch`).
  * - the copy's MISREADINGS and dropped SEPARATORS run copy → reading only: a
  *   letter of the copy read as other characters (`MISREADINGS`), a space
  *   between a grouped number's groups read as nothing (`GROUPED_NUMBER`) —
@@ -84,7 +84,7 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  * itself accepts some string that folds to it. Only the pattern's own
  * typographic and accented characters are folded here; a pattern with none
  * (`foldFree`) is run as written on the folded reading instead
- * (verify/text-parity.ts#evaluateOcrAssert), which holds the same. So:
+ * (`readingMatch`), which holds the same. So:
  * - a literal character outside a class — bare or as an identity escape (`\–`)
  *   — becomes its fold as one unit, `(?:…)`, so a quantifier after it still
  *   binds to the whole fold (`…?` is `(?:\.\.\.)?`, never `\.\.\.?`);
@@ -103,7 +103,7 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   turns a letter into a word character (`é` → `e`), which would move the
  *   boundary; a punctuation fold keeps a non-word character non-word.
  */
-export function ocrFoldPattern(source: string): { source: string; folded: [string, string][] } | undefined {
+function ocrFoldPattern(source: string): { source: string; folded: [string, string][] } | undefined {
   const cps = [...source];
   const folded: [string, string][] = [];
   let out = '';
@@ -175,7 +175,7 @@ export function ocrFoldPattern(source: string): { source: string; folded: [strin
  * (`ocrFoldPattern` folds it instead): `(?<!’)s$` must still see the `’` a
  * reading has.
  */
-export function foldFree(source: string): boolean {
+function foldFree(source: string): boolean {
   if (ocrFold(source) !== source) return false;
   for (const m of source.matchAll(/\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2}))/g)) {
     if (parseInt(m[1] ?? m[2], 16) > 0x7f) return false;
@@ -189,7 +189,7 @@ export function foldFree(source: string): boolean {
  * it stood, `end` included) — what a match found there in the folded reading
  * took on trust.
  */
-export function readingFolds(read: string, start: number, end: number): [string, string][] {
+function readingFolds(read: string, start: number, end: number): [string, string][] {
   const pairs: [string, string][] = [];
   let at = 0;
   for (const c of charsOf(read)) {
@@ -328,7 +328,7 @@ const reasonFor = (kinds: ReadonlySet<Kind>): string =>
  * both — `the recognizer does not tell typographic punctuation from its ASCII
  * look-alike, nor a letter with diacritics from one without`.
  */
-export const foldReason = (pairs: readonly (readonly [string, string])[]): string =>
+const foldReason = (pairs: readonly (readonly [string, string])[]): string =>
   reasonFor(new Set(pairs.flatMap(([a, b]) => foldKinds(a + b))));
 
 /**
@@ -523,6 +523,79 @@ function differingSpans(a: readonly ReadUnit[], b: readonly string[]): { pairs: 
     if (rawA !== spanB) for (const kind of foldKinds(rawA + spanB)) kinds.add(kind);
   }
   return { pairs, kinds };
+}
+
+/** How a reading matches a `match` pattern: as read (`{}`, no `folded`), or only with characters folded. */
+export interface ReadingMatch {
+  /** The characters folded for the match; absent when the reading matched as read. */
+  folded?: FoldedMatch;
+}
+
+/** The characters a `match` pattern's answer took on trust, and of which side. */
+export interface FoldedMatch {
+  /** Whose characters were folded: the pattern's own (`ocrFoldPattern`) or the reading's (`foldFree`). */
+  of: 'pattern' | 'reading';
+  /** The characters folded, as `[as written, folded]`. */
+  pairs: readonly (readonly [string, string])[];
+  /** Why that is forgiven — the recognizer's reason for the kinds of fold named. */
+  reason: string;
+}
+
+/**
+ * Whether `read` matches the `match` pattern `pattern` — undefined when it
+ * does not, even folded.
+ *
+ * Tried in this order, the first that matches answering: the pattern as
+ * written on the reading as read; the folded pattern (`ocrFoldPattern`) on
+ * the folded reading; and, for a pattern naming no character the fold
+ * changes (`foldFree`), the pattern as written on the folded reading. The
+ * fold only, both ways round, never a misreading or a dropped separator
+ * (ADR 0025's residual R1), and case is not folded: `^Payee's game$` still
+ * fails on `Payee’s name`.
+ *
+ * The pattern as written must compile (an assert refuses one at parse that
+ * does not). A folded attempt the engine cannot run — a pattern the fold
+ * leaves uncompilable, or one too large to run (V8 compiles a pattern
+ * lazily: a long folded one overflows the stack on its first test) — is no
+ * match: it never throws.
+ */
+export function readingMatch(pattern: string, read: string): ReadingMatch | undefined {
+  if (new RegExp(pattern).test(read)) return {};
+  const ofPattern = patternFoldMatch(pattern, read);
+  if (ofPattern !== undefined) return { folded: { of: 'pattern', pairs: ofPattern, reason: foldReason(ofPattern) } };
+  const ofReading = readingFoldMatch(pattern, read);
+  if (ofReading !== undefined) return { folded: { of: 'reading', pairs: ofReading, reason: foldReason(ofReading) } };
+  return undefined;
+}
+
+/** The folded pattern on the folded reading: the pattern's characters it folded when that matches, else undefined. */
+function patternFoldMatch(pattern: string, read: string): [string, string][] | undefined {
+  const fold = ocrFoldPattern(pattern);
+  if (fold === undefined) return undefined;
+  try {
+    return new RegExp(fold.source).test(ocrFold(read)) ? fold.folded : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The pattern as written on the folded reading, for a pattern with nothing of
+ * its own to fold (`foldFree`): the reading's characters it folded where the
+ * pattern matched — all it folded when the match spans none of them (`(?<=')s`
+ * on `’s`) — else undefined.
+ */
+function readingFoldMatch(pattern: string, read: string): [string, string][] | undefined {
+  const folded = ocrFold(read);
+  if (folded === read || !foldFree(pattern)) return undefined;
+  try {
+    const m = new RegExp(pattern).exec(folded);
+    if (m === null) return undefined;
+    const here = readingFolds(read, m.index, m.index + m[0].length);
+    return here.length > 0 ? here : readingFolds(read, 0, folded.length);
+  } catch {
+    return undefined;
+  }
 }
 
 /** A combining mark shown on a dotted circle, so a note can print it on its own. */

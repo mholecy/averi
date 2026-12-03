@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
-import { coverName, coverText, labelWords, listedText, nodeText, outsideScrollViewText, quoted } from '../../src/ui-tree/node-words.js';
+import { coverName, coverText, labelWords, listedText, nodeText, outsideScrollViewText, quoted, subjectWords } from '../../src/ui-tree/node-words.js';
 import { node } from '../helpers/fake.js';
 
 /** ui-tree/node-words.ts: how a sentence names a node, and the A54 rule in every form of it. */
@@ -82,5 +82,33 @@ describe('an input labelled by its own text: said by its length in every form, n
   it('listedText under `every-label`: every label by its length and rect, `null` for none', () => {
     expect(listedText({ ...input, label: 'Card 4111 1111' }, 'Card 4111 1111', 'every-label')).toBe('<14 characters> at 0,40 100x10');
     expect(listedText({ ...input, label: null }, null, 'every-label')).toBe('null at 0,40 100x10');
+  });
+});
+
+describe("an assert's own subject (`subject`): quoted, but a not-known-plain input's partly masked reading by its length (ADR 0043, A103)", () => {
+  const field = (over: Partial<UiNode>): UiNode =>
+    node({ role: 'textfield', label: 'Password', value: '•••••t', identifier: 'pw', rect: rect(0, 40, 100, 10), ...over });
+
+  it.each([
+    ['a secure input', field({ secure: true })],
+    ['an input whose source names no masking', field({})],
+    ['a quoted copy of an input, which keeps no `secure`', quoted(field({ secure: false }))],
+  ])('a partly masked reading of %s: by its length, untrimmed, and the rect in a list', (_, n) => {
+    expect(subjectWords(n, ' •••••t')).toBe('<7 characters>');
+    expect(listedText(n, '•••••t', 'subject')).toBe('<6 characters> at 0,40 100x10');
+  });
+
+  it.each([
+    ['an input said plain', field({ secure: false }), '•••••t'],
+    ['a whole mask, which holds no typed character', field({ secure: true }), '••••••'],
+    ['a non-input', field({ role: 'cell' }), 'Visa •••• 4321'],
+    ["an input's own plain text (no own-text rule: the assert quotes its subject)", field({ label: 'hunter2', value: 'hunter2' }), 'hunter2'],
+  ])('quoted: %s', (_, n, text) => {
+    expect(subjectWords(n, text)).toBe(JSON.stringify(text));
+    expect(listedText(n, text, 'subject')).toBe(JSON.stringify(text));
+  });
+
+  it('`null` for no text', () => {
+    expect(subjectWords(field({}), null)).toBe('null');
   });
 });

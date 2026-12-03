@@ -58,7 +58,7 @@ its top: nothing moves, and the same reply is true there.)
 ## Cause (src/interact/scroll-rounds.ts, the target-not-in-the-tree rule; not changed here)
 
 For a target not in the tree, a round counts as unmoved when the WHOLE tree's fingerprint (`TreeFacts.fingerprint`,
-ui-tree/read-tree.ts) is unchanged, and two such strokes in a row end the call "exhausted" (`UNMOVED_STROKES_EXHAUST`).
+ui-tree/screen-identity.ts) is unchanged, and two such strokes in a row end the call "exhausted" (`UNMOVED_STROKES_EXHAUST`).
 uiautomator dumps no scroll offset, and a stretch of content that holds no node — blank space, a decorative image with
 no content description, a row the dump leaves out — dumps the same tree at every offset: two strokes through it read
 as the content's end. The rule's own residual names a silent fetch; this is the same blindness without any loading.

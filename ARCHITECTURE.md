@@ -144,12 +144,20 @@ question:
   `treeShape` names one that does not, `bareReadingOf` reads one for the sentences that report it), `miss.ts` (`missOf`:
   why a target is not in the tree — the one decision behind every not-found reply), `masked-value.ts` (mask
   characters), `node-words.ts` (how a sentence names a node, `QuotedNode`
-  and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText` — so ADR 0043's A54 rule holds in
-  each: an input labelled by its own text is said by that text's length, never quoted).
+  and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR 0043's A54
+  rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except under
+  `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a not-known-plain
+  input's partly masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the
   last read handed to the next poll only as a first sample or a positive verdict, ADR 0030).
+- **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
+  (`screenIdentity`, `sameScreen`) and whether the strokes between them replaced it (`screenChangedUnder`,
+  `ScreenChange`, ADR 0018's amendments: a screen frame's or a framework's id names no screen, a page swapped inside a
+  kept container); which of their nodes are one node (`nodeIdentity`, `listedOnce`); whether anything moved at all
+  (`treeFingerprint`, `sameTreeWithinPixel`), beside a spinner that keeps the fingerprint (`showsProgress`) and a
+  sheet's detent (`sheetDetent`).
 - **Geometry** — `geometry.ts`: screen inference, viewport predicates, rect and edge arithmetic; `scroll-clips.ts`:
   `clipsOf` (each node's clipping ancestors, slivers, drawn frame, scroll axes, one walk per question);
   `scroll-containers.ts` (a node `clips` and/or `scrolls`, `clips ⇒ scrolls`); `sides.ts` (a rect's sides and the
@@ -263,7 +271,8 @@ Asserts, the layout contract, rect/colour/text parity, OCR and screenshot diffin
   `fail-closed.ts` (the one sentence of a check not done: never a pass), `text-hint.ts` (why an exact text missed while
   on screen).
 - **OCR** — `ocr.ts` (anchored OCR: what the user sees inside an element's rect, macOS Vision), `ocr-fold.ts`
-  (`readingDifference`: the one notion of a recognizer difference, ADR 0025).
+  (`readingDifference`: the one notion of a recognizer difference, and `readingMatch`, what a `match` pattern accepts
+  of a reading; ADR 0025).
 - **Parity** — `layout-contract.ts` (one contract feeds every dimension), `rect-parity.ts`, `color-parity.ts`
   (`ciede2000.ts`), `text-parity.ts`, `contribution.ts` (what one leg contributes), `table.ts` (column mechanics only;
   deliberately not a reporting framework).

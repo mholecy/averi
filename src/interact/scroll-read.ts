@@ -6,7 +6,7 @@ import type { SurfaceFinding } from '../ui-tree/eyes.js';
 import type { KeyboardCover } from '../ui-tree/keyboard-cover.js';
 import { coverLine, type KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { lookAt, lookTold, type Look } from '../ui-tree/look.js';
-import { sheetDetent, showsProgress, treeFingerprint, type SheetDetent } from '../ui-tree/read-tree.js';
+import { sheetDetent, showsProgress, treeFingerprint, type SheetDetent } from '../ui-tree/screen-identity.js';
 import type { SeenOrder } from '../ui-tree/seen-order.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { keyboardUp, type KeyboardUp } from './target-text.js';
@@ -127,14 +127,14 @@ export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
    */
   mainScroller: Rect | undefined;
   /**
-   * A cheap fingerprint of the WHOLE tree (ui-tree/read-tree.ts
+   * A cheap fingerprint of the WHOLE tree (ui-tree/screen-identity.ts
    * #treeFingerprint) — every node's role, label, identifier, value and
    * rect — for "the strokes changed nothing at all" when the target is not
    * in the tree (UNMOVED_STROKES_EXHAUST).
    */
   fingerprint: string;
   /**
-   * The tree shows a progress indicator (ui-tree/read-tree.ts#showsProgress:
+   * The tree shows a progress indicator (ui-tree/screen-identity.ts#showsProgress:
    * a `progress` node with area — Android's ProgressBar, which a Compose
    * progress indicator also dumps as; through WDA an iOS ActivityIndicator,
    * D27; through idb its spinner spellings, D50) — the screen may be
@@ -143,7 +143,7 @@ export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
    */
   loading: boolean;
   /**
-   * The tree's top sheet's grabber: its detent and how many grabbers the tree holds (ui-tree/read-tree.ts#sheetDetent),
+   * The tree's top sheet's grabber: its detent and how many grabbers the tree holds (ui-tree/screen-identity.ts#sheetDetent),
    * undefined when it holds none — compared between the scroll's first and last reads (scroll-rounds.ts#DetentMove).
    */
   detent: SheetDetent | undefined;

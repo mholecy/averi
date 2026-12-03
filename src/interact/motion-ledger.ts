@@ -1,7 +1,7 @@
 import type { Rect, ScrollAxis, Stroke, UiNode } from '../adapters/types.js';
 import { sameRectWithinPixel, sameSizeWithinPixel } from '../ui-tree/geometry.js';
 import { isUntold } from '../ui-tree/scroll-clips.js';
-import { listedOnce, nodeIdentity, sameTreeWithinPixel } from '../ui-tree/read-tree.js';
+import { listedOnce, nodeIdentity, sameTreeWithinPixel } from '../ui-tree/screen-identity.js';
 import { carriedUnder, goesOver, NO_REGION, seeRegion, type CarriedUnder, type MotionShown, type RegionMemory } from './motion-shown.js';
 import { FIT_ROOM_PX, SPAN, type Since, type TreeFacts } from './scroll-read.js';
 import { sameStroke, type Direction } from './swipe.js';
@@ -41,11 +41,11 @@ export type { CarriedUnder, MotionShown } from './motion-shown.js';
  *   match, since the judged one can be a static duplicate while the real one moved;
  * - the TREE unmoved: the same fingerprint, nothing loading, and no blank read (`UnseenStrokes`) — where the platform
  *   flings (`StrokePhysics`, iOS, whose sources round a resting list's frames a point either way), the same tree within
- *   a pixel (ui-tree/read-tree.ts#sameTreeWithinPixel); after a stroke that may have rebounded off a list's end
+ *   a pixel (ui-tree/screen-identity.ts#sameTreeWithinPixel); after a stroke that may have rebounded off a list's end
  *   (`rebounding`), the settled read's tree against the read BEFORE the stroke;
- * - the REBOUND (`carriedShort`): a node listed once in both reads (ui-tree/read-tree.ts#listedOnce), at the same size
+ * - the REBOUND (`carriedShort`): a node listed once in both reads (ui-tree/screen-identity.ts#listedOnce), at the same size
  *   within a pixel, carried along the stroke's axis by more than a pixel, and none as far as the finger drew;
- * - SLOWING: the same node (ui-tree/read-tree.ts#nodeIdentity) moved less over this settle than over the one before;
+ * - SLOWING: the same node (ui-tree/screen-identity.ts#nodeIdentity) moved less over this settle than over the one before;
  * - the CARRY SAMPLE: the same node at the same size (within a pixel each way) after a course stroke;
  * - the CARD MOVE: the same node after a stroke, its position shifted more than a pixel along one axis and not across
  *   it (`cardMoved`) — a size change alone is no move;
@@ -172,7 +172,7 @@ export interface MotionLedger {
 interface Memory {
   /** Every match's rect at the last read that read. */
   readonly rects: readonly Rect[] | undefined;
-  /** The judged match at the last read that had one: its rect and its identity (ui-tree/read-tree.ts#nodeIdentity). */
+  /** The judged match at the last read that had one: its rect and its identity (ui-tree/screen-identity.ts#nodeIdentity). */
   readonly judged: { readonly rect: Rect; readonly identity: string } | undefined;
   /** The whole tree's fingerprint at the last read that read. */
   readonly fingerprint: string | undefined;

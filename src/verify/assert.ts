@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, win32 } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
-import { INPUT_ROLE, PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { describeElementSpec, elementSpecSchema, type ElementSpec } from '../ui-tree/element-spec.js';
 import { pollOnVerdict, Undecided, type FirstSample, type PollRound } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
@@ -31,8 +31,7 @@ import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import { absenceVerdict, bareTimeoutNote } from '../ui-tree/verdict.js';
 import { textHint } from './text-hint.js';
-import { hasBullet, isMaskedValue } from '../ui-tree/masked-value.js';
-import { charactersText } from '../util/count.js';
+import { subjectWords } from '../ui-tree/node-words.js';
 
 /**
  * Declarative checks (ARCHITECTURE.md §5, the `assert` tool), cheapest
@@ -167,7 +166,7 @@ const ocrAssert = z
     ocr: z
       .object({
         text: z.string().optional(),
-        /** Unanchored, no flags — text-parity.ts compiles it as `new RegExp(match)`; refused at parse when it does not compile. */
+        /** Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `new RegExp(match)`; refused at parse when it does not compile. */
         match: regexSource().optional(),
         /** Ink height in % of screen width, e.g. 3.8 — see text-parity.ts. */
         heightPct: z.number().positive().optional(),
@@ -242,29 +241,16 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
 /**
  * One node an element assert found, as its content line says it: its label, and its value beside it when it has both
  * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
- * toggle holds the asserted value in its value; one text when they agree or only one is there. Quoted, value
- * included: the line is about the assert's own subject, which docs/adr/0043-a-failed-host-commands-words-have-one-seam.md
- * (the A54 and A103 amendments) has an assert quote; other nodes are said by ui-tree/node-words.ts#listedText. One
- * exception, `typedLength`: a secure or not-known-plain input's text masked in part, said by its length.
+ * toggle holds the asserted value in its value; one text when they agree or only one is there. Each text is said as
+ * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54, A103 and A147
+ * amendments): quoted, value included, except a secure or not-known-plain input's reading masked in part, said by its
+ * length; other nodes are said by ui-tree/node-words.ts#listedText.
  */
 function contentWords(n: UiNode): string {
   const sole = n.label ?? n.value;
-  if (n.label === null || n.value === null || n.value === n.label) return textWords(n, sole);
-  return `${textWords(n, n.label)} (value ${textWords(n, n.value)})`;
+  if (n.label === null || n.value === null || n.value === n.label) return subjectWords(n, sole);
+  return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)})`;
 }
-
-const textWords = (n: UiNode, text: string | null): string =>
-  text !== null && typedLength(n, text) ? `<${charactersText(text.length)}>` : JSON.stringify(text);
-
-/**
- * Whether `text` on `n` is said by its length: a reading masked in part (ui-tree/masked-value.ts#hasBullet, Android's
- * show-the-last-character `•••••t`) holds typed characters, on an input (`INPUT_ROLE`) whose source does not say it
- * is plain (`secure` true or absent) — whether the text is the value beside a label or the sole text, as an unlabelled
- * Android EditText's label and value alike are. A whole mask (`••••`) holds none and stays quoted; a bullet in any
- * other node (a card row's `Visa •••• 4321`) or in an input said plain is the app's own text and is quoted too.
- */
-const typedLength = (n: UiNode, text: string): boolean =>
-  n.role === INPUT_ROLE && n.secure !== false && hasBullet(text) && !isMaskedValue(text);
 
 export interface VerifierOptions {
   baselineDir?: string;

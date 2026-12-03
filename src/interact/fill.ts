@@ -7,7 +7,8 @@ import {
   type Rect,
   type UiNode,
 } from '../adapters/types.js';
-import { readTreeOrMiss, screenIdentity } from '../ui-tree/read-tree.js';
+import { readTreeOrMiss } from '../ui-tree/read-tree.js';
+import { screenIdentity } from '../ui-tree/screen-identity.js';
 import { soleIdOf } from '../ui-tree/selectors.js';
 import { errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';

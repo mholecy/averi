@@ -6,7 +6,9 @@ tool description changes. Amended 2026-12-01 (A94): the host's own temporary fol
 assert's content line says a labelled node's value, and a secure input's partly masked text by its length.
 Amended 2026-12-02 (A111, folded into the A94 amendment): the own home ends at a sentence's dot, as an own temporary
 folder does. Amended 2026-12-02 (A109): a crash's signal is no answer either, a signal-killed `adb get-state` names
-its signal, and ExecError is built from one object.
+its signal, and ExecError is built from one object. Amended 2026-12-03 (A147): an assert's contains-hint says its
+subject's partly masked input reading by its length too, and node-words names the subject. Amended 2026-12-03 (A149):
+`ui_snapshot`'s JSON is the tree, and a secure input's partly masked reading in it is a declared residual.
 
 ## Context
 
@@ -225,14 +227,18 @@ its hint, since that content is what it was asked about. Its content line quotes
 partly masked reading is said by its length, `(value <6 characters>)`, beside a label or as its sole text — an
 unlabelled Android EditText's label and value alike — since Android's show-the-last-character mask keeps a typed
 character. A bullet in any other node (a card row's `Visa •••• 4321`) or in an input its source says plain is quoted.
-The residual: a revealed (non-secure) password field's plain value is quoted. A folded hint (`foldedTextHint`) quotes
-in either scope: its node differs from the expected text only in recognizer readings, which the hint names. That
-covers averi's own derivation; a label the app built around the text (another case, the first keys, digits regrouped)
-is not recognisable, so once the focus tap has landed a re-read's refusal lists every label by its length and rect,
-`label=<18 characters> at 0,60 100x10` (`ResolveOptions.naming` `every-label`, passed by `fill-refetch.ts`). The cost: an
-agent loses the label words of a refusal mid-fill, and keeps the ids and rects to tell the candidates apart.
-`tests/interact/fill-leak.test.ts` sweeps fillField's errors, `fillReply` and `fillStepText`, under `ambiguous: refuse`
-and `first`, for the typed value and the field's text, a level above `typed-text-leak.test.ts`.
+The residual: a revealed (non-secure) password field's plain value is quoted. The contains-hint over the subject says
+that reading by the same exception, by its length and rect, `id=card value=<9 characters> at 0,20 100x10` (2026-12-03,
+backlog A147; it had quoted it): one form of node-words names the subject, `ui-tree/node-words.ts#SubjectPolicy`, which
+the content line takes through `ui-tree/node-words.ts#subjectWords` and the hint through `listedText`. A folded hint
+(`foldedTextHint`) quotes in either scope: its node differs from the expected text only in recognizer readings, which
+the hint names. That covers averi's own derivation; a label the app built around the text (another case, the first keys,
+digits regrouped) is not recognisable, so once the focus tap has landed a re-read's refusal lists every label by its
+length and rect, `label=<18 characters> at 0,60 100x10` (`ResolveOptions.naming` `every-label`, passed by
+`fill-refetch.ts`). The cost: an agent loses the label words of a refusal mid-fill, and keeps the ids and rects to tell
+the candidates apart. `tests/interact/fill-leak.test.ts` sweeps fillField's errors, `fillReply` and `fillStepText`,
+under `ambiguous: refuse` and `first`, for the typed value and the field's text, a level above
+`typed-text-leak.test.ts`.
 
 The rule covers every sentence that names a node (2026-11-17, backlog A67). The cover a tap moved off or was refused
 under, a pixel assert's cover, a `within` refusal's matches, the node `scroll_until`'s strokes touched down on and a
@@ -241,10 +247,25 @@ its value. One module names a node, `ui-tree/node-words.ts`: `QuotedNode` carrie
 (`ownText`, never the value), and `nodeText`, `coverText`, `outsideScrollViewText`, `coverName`, `labelWords` and
 `listedText` are forms of one function, so the input is said `textfield <its text, 8 characters> (0,40 100x10)` where
 the sentence gives the rect itself and `<its text, 8 characters> at 0,40 100x10` in a list. A fill's every-label refusal
-is that module's `NamingPolicy` (`every-label`), which `ResolveOptions.naming` carries. `tests/interact/node-words-leak.test.ts`
+is that module's `NamingPolicy` (`every-label`), which `ResolveOptions.naming` carries; an assert's subject is its
+`SubjectPolicy`, a type of its own so that `ResolveOptions.naming` cannot carry it: only the assert's content line and
+its contains-hint over its own subject take it (2026-12-03, backlog A147). `tests/interact/node-words-leak.test.ts`
 sweeps the tap's, the pixel assert's, `scroll_until`'s and the dismissal's sentences. The keyboard's accessory button
 is named through `labelWords` too, and can never take the own-text form: `accessoryDismissButton` takes a button only,
 and only an input's label can be its own text.
+
+The rule is about sentences (2026-12-03, backlog A149). `ui_snapshot`'s JSON is the tree itself and prints each node's
+label and value as the source gives them, a plain input's text included: that is what the tool is for, and the golden
+leak judge (`scripts/differential/golden-spec/leak.ts`, backlog A149) excuses it by name. One residual: a secure
+input's partly masked reading (Android's show-the-last-character `•••••t`, and the same text as the label of an
+EditText with no content-desc) is printed as read, so the JSON can hold the one typed character an assert says by its
+length (A103). No committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its
+own excuse, `a partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A
+secure input's reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree
+read`: idb gives an empty secure field's placeholder (`4 digits`) as its `AXValue`; and a revealed password may stay
+marked secure (Android's `password="true"` over plain text, not measured), whose plain value the JSON prints as an
+assert's content line quotes it (A103 says only a reading masked in part by its length) — the residual above, a
+revealed password's plain value, whether or not its source still says it secure.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

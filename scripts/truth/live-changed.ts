@@ -7,7 +7,7 @@ import { labSelector, type LabState } from './schema.js';
  * The live golden's changed cases (backlog A136; ADR 0018 residual 22): a `scroll_until` for a goal that no stroke can
  * bring into view, on a screen-change cell (fixtures/apps/cells/views.json, Views.kt#swapScreen) — the first drag that
  * moves its list replaces page one with page two, where the goal shows. averi's own stroke changed the screen, so the
- * answer is the changed stop (read-tree.ts#screenChangedUnder, replies.ts#screenChangedSaid), never a stop claimed on
+ * answer is the changed stop (screen-identity.ts#screenChangedUnder, replies.ts#screenChangedSaid), never a stop claimed on
  * the new screen. Each cell holds one way a screen is told another on Android: edge to edge, the decor's `content` a
  * screen frame; in a dialog, its window dumped alone; under the framework ActionBar, the decor's ids all `android:id/`
  * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). Two hold ids the app's own package
@@ -82,9 +82,9 @@ export const changedCases = (): Omit<Case, 'group'>[] =>
  * `scroll_until` for a goal on a list (ViewsChromeSwap.kt#chromeScrollScreen) whose first drag carries every row the
  * list showed out of the tree — the goal whole after it, the screen not replaced. The cells, in the catalog's order:
  * inside views-chrome-swap's kept chrome, the list keeping its rect, and the list growing as a header above it
- * collapses — which the comparison inside the kept container (read-tree.ts#screenChangedUnder; ADR 0018, the amendment
+ * collapses — which the comparison inside the kept container (screen-identity.ts#screenChangedUnder; ADR 0018, the amendment
  * "a page swapped inside a kept container") reads as a scroll; and the collapsing list edge to edge, in no kept
- * container, which the whole screen's ids read as another screen (read-tree.ts#ScreenChange, RECYCLED ROWS; a KNOWN
+ * container, which the whole screen's ids read as another screen (screen-identity.ts#ScreenChange, RECYCLED ROWS; a KNOWN
  * entry, live-known.ts).
  */
 export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse', 'views-edge-collapse'] as const;

@@ -3,7 +3,7 @@ import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { holdTracker } from '../../src/flow/hold-tracker.js';
 import { isBareTree } from '../../src/ui-tree/bare-tree.js';
-import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { idbSpinnerDescribeAll } from '../helpers/live-records.js';
 
 /**
