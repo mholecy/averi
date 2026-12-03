@@ -8,10 +8,10 @@ import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
 // The LEAK SWEEP of an element assert's failure (A66), in the style of tests/interact/fill-leak.test.ts: an input that is
 // NOT the assert's subject — on the screen when the spec matched nothing, so the hint lists the whole tree — never has
 // its own text in the reply, which may be a password a fill typed a moment ago. Its text is said by its length and rect
-// (ui-tree/node-words.ts#listedText). The assert's own subject is quoted, but for an input's reading masked in part
-// (node-words.ts#NamingPolicy `subject`; assert.test.ts pins both), and so is a
-// folded hint's node (text-hint.ts#foldedTextHint: it differs from the expected string only in recognizer readings, so
-// it says nothing the caller did not write). Each case's sentence is asserted first, so a case that stops reaching its
+// (ui-tree/node-words.ts#listedText). The assert's own subject is quoted, but for an input's reading masked in part,
+// said by its length (node-words.ts#SubjectPolicy; assert.test.ts pins both). A folded hint's node is quoted in either
+// scope (text-hint.ts#foldedTextHint: it differs from the expected string only in recognizer readings, so it says
+// nothing the caller did not write). Each case's sentence is asserted first, so a case that stops reaching its
 // path fails as such.
 
 /** The input's own text: a string no sentence of averi holds, nor any four characters of it in a row. */

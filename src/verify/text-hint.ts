@@ -76,13 +76,13 @@ function occursAsSegment(haystack: string, needle: string): boolean {
  * by its length and rect).
  */
 export function textHint(expected: string, scope: { subject: UiNode[] } | { tree: UiNode }): string | undefined {
-  const quoted = 'subject' in scope;
-  const candidates = quoted ? scope.subject : [...everyNode(scope.tree)];
-  return containsTextHint(candidates, expected, quoted) ?? foldedTextHint(candidates, expected);
+  const isSubject = 'subject' in scope;
+  const candidates = isSubject ? scope.subject : [...everyNode(scope.tree)];
+  return containsTextHint(candidates, expected, isSubject) ?? foldedTextHint(candidates, expected);
 }
 
-/** A node whose text CONTAINS the expected string as a whole segment (a combined label); `quoted`: the nodes are the assert's subject. */
-function containsTextHint(candidates: UiNode[], expected: string, quoted: boolean): string | undefined {
+/** A node whose text CONTAINS the expected string as a whole segment (a combined label); `isSubject`: the nodes are the assert's subject. */
+function containsTextHint(candidates: UiNode[], expected: string, isSubject: boolean): string | undefined {
   if (expected === '') return undefined;
   // The field that holds the string is the one named, as foldedTextHint names its own: a labelled field's value is
   // `value=`, never the label beside it.
@@ -100,7 +100,7 @@ function containsTextHint(candidates: UiNode[], expected: string, quoted: boolea
   if (hits.length === 0) return undefined;
   const shown = hits
     .slice(0, 3)
-    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${listedText(node, text, quoted ? 'subject' : 'own-text')}`)
+    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${listedText(node, text, isSubject ? 'subject' : 'own-text')}`)
     .join('\n');
   return (
     `no node has this exact text, but ${hits.length} node(s) CONTAIN it as a whole segment:\n${shown}\n` +

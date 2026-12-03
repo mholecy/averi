@@ -5,11 +5,14 @@ import { hasBullet, isMaskedValue } from './masked-value.js';
 
 /**
  * HOW A SENTENCE NAMES A NODE, in every verb's reply: `nodeText`, `coverText`, `outsideScrollViewText`, `coverName`,
- * `listedText` and `labelWords` are forms of one function, `textWords`, so one rule holds in all of them (ADR 0043, the
- * A54 amendment): an input labelled by its own text is said by that text's length, never quoted. An Android EditText
- * with no content-desc is labelled by its text (android-tree-dialect.ts), and that text may be a password typed a
- * moment ago. It covers averi's own derivation only: a label the app built around the text (a content-desc holding it)
- * is quoted, unless the caller's `NamingPolicy` says every label by its length.
+ * `listedText`, `labelWords` and `subjectWords` are forms of one function, `textWords`, so one rule holds in all but one
+ * (ADR 0043, the A54 amendment): an input labelled by its own text is said by that text's length, never quoted. An
+ * Android EditText with no content-desc is labelled by its text (android-tree-dialect.ts), and that text may be a
+ * password typed a moment ago. It covers averi's own derivation only: a label the app built around the text (a
+ * content-desc holding it) is quoted, unless the caller's `NamingPolicy` says every label by its length. The one form
+ * not under that rule, on purpose, names an assert's own subject (`SubjectPolicy`, `subjectWords`): quoted, its own text
+ * included, since its content is what the assert was asked about (ADR 0043, the A54, A103 and A147 amendments) — except
+ * a not-known-plain input's reading masked in part, said by its length.
  *
  * A leaf of the UI-tree layer: it takes the rect's spelling from geometry.ts#rectText and imports no verb.
  */
@@ -27,13 +30,19 @@ export interface QuotedNode extends Pick<UiNode, 'role' | 'label' | 'identifier'
 export type NamedNode = QuotedNode | UiNode;
 
 /**
- * Whose labels a list says by their length: `own-text`, the input's own text only (the rule); `every-label`, every
- * label, for a fill's re-reads after the focus tap (interact/fill-refetch.ts), when any label may hold the field's text
- * in any form an app makes of it (another case, the first keys, digits regrouped); `subject`, an assert's own subject
- * (verify/assert.ts, verify/text-hint.ts), quoted since its content is what the assert was asked about (ADR 0043, the
- * A54 and A103 amendments), except an input's reading masked in part (`typedLength`).
+ * Whose labels a list of other nodes says by their length: `own-text`, the input's own text only (the rule);
+ * `every-label`, every label, for a fill's re-reads after the focus tap (interact/fill-refetch.ts), when any label may
+ * hold the field's text in any form an app makes of it (another case, the first keys, digits regrouped). Both keep the
+ * rule; a caller that names other nodes (interact/resolve.ts#ResolveOptions) takes this type and no other.
  */
-export type NamingPolicy = 'own-text' | 'every-label' | 'subject';
+export type NamingPolicy = 'own-text' | 'every-label';
+
+/**
+ * How an assert names its own subject (verify/assert.ts, verify/text-hint.ts), apart from `NamingPolicy` so a list of
+ * other nodes cannot take it: quoted, its own text included, since that content is what the assert was asked about (ADR
+ * 0043, the A54, A103 and A147 amendments) — except an input's reading masked in part (`typedLength`), by its length.
+ */
+export type SubjectPolicy = 'subject';
 
 /** The input's own text, trimmed, when `text` is it; else undefined. A quoted copy says so by its flag. */
 function ownTextOf(n: NamedNode, text: string | null): string | undefined {
@@ -68,7 +77,7 @@ export const quoted = (n: NamedNode): QuotedNode => {
  * `subject`, an input's reading masked in part, untrimmed (`<6 characters>`; its own plain text stays quoted).
  * `byLength`: said by its length, so the node's rect must follow to tell two such nodes apart.
  */
-function textWords(n: NamedNode, text: string | null, policy: NamingPolicy): { readonly words: string; readonly byLength: boolean } {
+function textWords(n: NamedNode, text: string | null, policy: NamingPolicy | SubjectPolicy): { readonly words: string; readonly byLength: boolean } {
   if (policy === 'every-label') return { words: text === null ? 'null' : `<${charactersText(text.trim().length)}>`, byLength: true };
   if (policy === 'subject') {
     const byLength = text !== null && typedLength(n, text);
@@ -100,7 +109,7 @@ export const subjectWords = (n: NamedNode, text: string | null): string => textW
  * `subject`, the assert's own subject): JSON-quoted, or by its length and the node's rect, `<its text, 8 characters> at
  * 0,40 100x10` — the rect tells two inputs without an id apart.
  */
-export function listedText(n: NamedNode, text: string | null, policy: NamingPolicy = 'own-text'): string {
+export function listedText(n: NamedNode, text: string | null, policy: NamingPolicy | SubjectPolicy = 'own-text'): string {
   const { words, byLength } = textWords(n, text, policy);
   return byLength ? `${words} at ${rectText(n.rect)}` : words;
 }
