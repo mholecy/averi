@@ -61,3 +61,45 @@ export const changedCases = (): Omit<Case, 'group'>[] =>
     calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
     judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeChangedScroll(replies, state, launched),
   }));
+
+/**
+ * The live golden's scrolled cases (backlog A141; ADR 0018 residual 22), the changed cases' counters: a `scroll_until`
+ * for a goal on a list inside views-chrome-swap's kept chrome (ViewsChromeSwap.kt#chromeScrollScreen) whose first
+ * drag carries every row the list showed out of the tree — the goal whole after it, the screen not replaced. The
+ * cells, in the catalog's order: the list keeping its rect, and the list growing as a header above it collapses. A
+ * rule that compares ids inside the kept container (residual 22's open question) must still read both as a scroll.
+ */
+export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse'] as const;
+
+/** What the jump logs (ViewsChromeSwap.kt#chromeScrollScreen). */
+const JUMP = { kind: 'jump', tag: 'list' } as const;
+
+/**
+ * One scroll_until's reply against the app's log since the launch: no jump logged is LOUD `no-jump` (the drag never
+ * carried the list past its rows, so nothing was asked); the jump logged and the changed stop said is MISMATCH
+ * `scroll-called-changed` (a scroll read as another screen); the jump logged and the goal claimed visible is ok; the
+ * jump logged and another stop of scroll_until's own (replies.ts#scrollVerdictSaid) is MISMATCH `scroll-stopped` (the
+ * goal lay whole on the list); a reply that is no averi verdict is LOUD `not-reached`, as judgeChangedScroll's.
+ */
+export function judgeScrolled([scroll]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
+  const kind = replyKind(scroll);
+  if (!firedSince(state, launched).some((e) => e.kind === JUMP.kind && e.tag === JUMP.tag)) {
+    return { outcome: 'LOUD', cls: 'no-jump', kind, why: `the app logged no jump: the drag never carried the list past its rows, so the case proved nothing — averi: ${short(scroll)}` };
+  }
+  if (screenChangedSaid(scroll)) return { outcome: 'MISMATCH', cls: 'scroll-called-changed', kind, why: `averi says ${short(scroll)} — of a list its swipe scrolled, the screen kept` };
+  if (claimsVisible(scroll)) return { outcome: 'ok', kind, why: `the jump logged, and averi found the goal the scroll brought: ${short(scroll)}` };
+  if (scrollVerdictSaid(scroll)) return { outcome: 'MISMATCH', cls: 'scroll-stopped', kind, why: `averi says ${short(scroll)} — a stop where the scroll brought the goal whole` };
+  return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the jump logged, and averi gave no verdict: ${short(scroll)}` };
+}
+
+/** One case a cell: `scrolled:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */
+export const scrolledCases = (): Omit<Case, 'group'>[] =>
+  SCROLLED_CELLS.map((cell) => ({
+    id: `scrolled:${cell}`,
+    cell,
+    platforms: ['android'] as const,
+    reads: VISIBILITY_READS,
+    says: 'the goal on the list the first drag scrolls past every row it showed, the screen kept: scroll_until claims it visible, no change said',
+    calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
+    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeScrolled(replies, state, launched),
+  }));
