@@ -7,7 +7,8 @@ assert's content line says a labelled node's value, and a secure input's partly 
 Amended 2026-12-02 (A111, folded into the A94 amendment): the own home ends at a sentence's dot, as an own temporary
 folder does. Amended 2026-12-02 (A109): a crash's signal is no answer either, a signal-killed `adb get-state` names
 its signal, and ExecError is built from one object. Amended 2026-12-03 (A147): an assert's contains-hint says its
-subject's partly masked input reading by its length too, and node-words names the subject.
+subject's partly masked input reading by its length too, and node-words names the subject. Amended 2026-12-03 (A149):
+`ui_snapshot`'s JSON is the tree, and a secure input's partly masked reading in it is a declared residual.
 
 ## Context
 
@@ -250,6 +251,17 @@ is that module's `NamingPolicy` (`every-label`), which `ResolveOptions.naming` c
 sweeps the tap's, the pixel assert's, `scroll_until`'s and the dismissal's sentences. The keyboard's accessory button
 is named through `labelWords` too, and can never take the own-text form: `accessoryDismissButton` takes a button only,
 and only an input's label can be its own text.
+
+The rule is about sentences (2026-12-03, backlog A149). `ui_snapshot`'s JSON is the tree itself and prints each node's
+label and value as the source gives them, a plain input's text included: that is what the tool is for, and the golden
+leak judge (`scripts/differential/golden-spec/leak.ts`, backlog A149) excuses it by name. One residual: a secure
+input's partly masked reading (Android's show-the-last-character `•••••t`, and the same text as the label of an
+EditText with no content-desc) is printed as read, so the JSON can hold the one typed character an assert says by its
+length (A103). No committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its
+own excuse, `a partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A
+secure input's reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree
+read`: idb gives an empty secure field's placeholder (`4 digits`) as its `AXValue`, and a revealed password may stay
+marked secure, whose plain value this amendment already lets be quoted.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

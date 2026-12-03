@@ -17,8 +17,9 @@ import type { StopAsk, TapAsk } from '../../truth/target-contract.js';
  * `<file> <tag> fully`), not one. `ocr` is the `ocr` assert, judged against the real pixels (the host's recognizer
  * reading the captured screenshot) — skipped, and said so, where the host has none (golden.ts#ocrAvailability).
  * `snapshot` is ui_snapshot read for what it says of one field (golden-spec/forms.ts#snapshotRow: its `error` column).
+ * `leak` is no call of its own: the leak judge over a capture's replies (golden-spec/leak.ts#leakCheck).
  */
-export const VERBS = ['tap', 'colour', 'scroll_until', 'fully', 'error', 'text', 'ocr', 'snapshot'] as const;
+export const VERBS = ['tap', 'colour', 'scroll_until', 'fully', 'error', 'text', 'ocr', 'snapshot', 'leak'] as const;
 export type Verb = (typeof VERBS)[number];
 
 export interface Expectation {

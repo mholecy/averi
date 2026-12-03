@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installVirtualClock } from '../../scripts/differential/clock.js';
-import { loadCorpus } from '../../scripts/differential/corpus.js';
+import { loadCorpus, type Recording } from '../../scripts/differential/corpus.js';
 import { installFakeDevice } from '../../scripts/differential/fake-device.js';
 import { goldenRecording, type GoldenResult } from '../../scripts/differential/golden.js';
 import { loadSide } from '../../scripts/differential/side.js';
@@ -18,6 +18,7 @@ const RUN = fileURLToPath(new URL('../fixtures/truth/android-averi_lab-api33/', 
 
 let dir: string;
 let result: GoldenResult;
+let replayed: Recording;
 beforeAll(async () => {
   installFakeDevice();
   installVirtualClock();
@@ -60,6 +61,7 @@ beforeAll(async () => {
     }),
   );
   const [recording] = await loadCorpus(dir);
+  replayed = recording;
   result = await goldenRecording(recording, await loadSide(ROOT));
 }, 120_000);
 afterAll(async () => {
@@ -85,5 +87,12 @@ describe('golden over a capture whose truth carries a measured geometry', () => 
   });
   it('never asks a live-only row: off the screen, R-off\'s three and not R-direction', () => {
     expect(asked('B')).toEqual(['tap: R-off', 'colour: fails (R-off', 'scroll_until: R-off, R-stroke']);
+  });
+});
+
+describe('golden over a normalized capture', () => {
+  // The leak judge reads a raw tree's inputs (golden-spec/leak.ts#inputsIn): a normalized tree would give it none.
+  it('refuses it rather than judge no input', async () => {
+    await expect(goldenRecording({ ...replayed, form: 'normalized' }, await loadSide(ROOT))).rejects.toThrow(/is a normalized capture — golden replays raw trees only/);
   });
 });
