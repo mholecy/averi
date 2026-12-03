@@ -3,7 +3,7 @@ import { describeElementSpec } from '../ui-tree/element-spec.js';
 import { lookOn } from '../ui-tree/look.js';
 import { listedText, type NamingPolicy } from '../ui-tree/node-words.js';
 import { dialectOf } from '../ui-tree/dialect.js';
-import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, presentedAloneHeadline, type Miss } from '../ui-tree/miss.js';
+import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, presentedAloneHeadline, type Miss } from '../ui-tree/miss.js';
 import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample } from '../ui-tree/read-tree.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
@@ -374,15 +374,18 @@ export interface WaitEvidence {
 
 /**
  * THE rule for when a wait that gave up is absence: ElementNotFoundError
- * when no round matched the target, at least one tree was read and the last
- * read succeeded; a plain Error with the same message otherwise — the
+ * when no round matched the target, at least one tree was read, the last
+ * read succeeded and its miss saw the screen (ui-tree/miss.ts#missSawScreen:
+ * not a bare read, which decided nothing, nor a layer listed alone over the
+ * screen beneath); a plain Error with the same message otherwise — the
  * element was seen, or nobody could see the screen at the end (see
  * ElementNotFoundError). The caller words the message (with `seen.miss`'s
  * note in it, ui-tree/miss.ts), and the absence carries that miss for a
  * one-line reader.
  */
 export function absenceError(message: string, seen: WaitEvidence): Error {
-  return !seen.sighted && seen.treesRead > 0 && seen.readError === undefined ? new ElementNotFoundError(message, seen.miss ?? { of: 'none' }) : new Error(message);
+  const absent = !seen.sighted && seen.treesRead > 0 && seen.readError === undefined && (seen.miss === undefined || missSawScreen(seen.miss));
+  return absent ? new ElementNotFoundError(message, seen.miss ?? { of: 'none' }) : new Error(message);
 }
 
 /**
@@ -393,11 +396,14 @@ export function absenceError(message: string, seen: WaitEvidence): Error {
  * ElementNotFoundError's purpose, nothing was ever ACTIONABLE).
  * The last tree is first marked by the window manager's word on its window, when it may type it (one call, on this
  * miss only: ui-tree/window-mark.ts#markedForMiss).
- * The miss's note goes beneath the headline (pollTimeoutMessage drops it when the
- * last read failed: `unread`). A `presented` miss says itself in place of the
+ * The miss's note goes beneath the headline (pollTimeoutMessage says a failed last
+ * read's whole error there instead: `unread`). A `presented` miss says itself in place of the
  * headline, as a plain Error: beneath a presented window listed alone the target is
  * not known absent — nobody saw the screen beneath (an optional step is skipped with
- * this headline, never "(not present)", as scroll_until's stop there).
+ * this headline, never "(not present)", as scroll_until's stop there). A `bare` miss
+ * is no absence either — the read decided nothing — so it is a MissedError carrying
+ * that miss, never ElementNotFoundError: an optional step's one-line skip says its
+ * note once, after this headline (flow/engine.ts#skipReason).
  * Under idb with its soft keyboard band read up by shape (`keyboardMissNote`), the keyboard and the way out go first,
  * on a line of their own above the miss's note (D32 K1).
  */
@@ -411,9 +417,11 @@ async function notFound(
   const tree = await markedForMiss(adapter, outcome, target);
   const miss = missOf({ tree, readError: outcome.readError, target });
   if (miss.of === 'presented') return new Error(`Timed out after ${timeoutMs}ms: ${presentedAloneHeadline(`element ${describeTarget(target)}`, miss)}`);
-  const keyboard = tree === undefined || miss.of === 'zeroArea' || miss.of === 'unread' ? undefined : keyboardMissNote(adapter, tree);
+  const keyboard = tree === undefined || miss.of === 'zeroArea' || miss.of === 'unread' || miss.of === 'bare' ? undefined : keyboardMissNote(adapter, tree);
   const hints = [keyboard, missNote(miss)].filter((h) => h !== undefined);
-  return absenceError(pollTimeoutMessage(`element ${describeTarget(target)} to appear`, timeoutMs, outcome.readError, hints), { sighted: false, ...outcome, miss });
+  const message = pollTimeoutMessage(`element ${describeTarget(target)} to appear`, timeoutMs, outcome.readError, hints);
+  if (miss.of === 'bare') return new MissedError(message, miss);
+  return absenceError(message, { sighted: false, ...outcome, miss });
 }
 
 /**
@@ -424,7 +432,8 @@ async function notFound(
  * with the adapter's own remedy, short (ui-tree/keyboard-cover.ts#readKeyboard: how it hides it, said briefly).
  * Undefined on any other tree — WDA and uiautomator list what lies beneath the keyboard, so a miss there is not the
  * keyboard's — and on an idb read with no band. Not said where the target matched only at 0×0 (`zeroArea`: it IS in the
- * tree), after a failed last read (`unread`: the hints are dropped) nor beneath a presented layer's own headline. Asked
+ * tree), after a failed last read (`unread`: the hints are dropped), on a bare read (`bare`: it decided nothing, the
+ * keyboard included) nor beneath a presented layer's own headline. Asked
  * of the last read only, on a miss only: one draw-order walk.
  */
 function keyboardMissNote(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdvice'>, tree: UiNode): string | undefined {

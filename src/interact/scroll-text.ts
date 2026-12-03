@@ -4,7 +4,7 @@ import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type Qu
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
 import { UNLOCATED_KEYBOARD } from '../ui-tree/keyboard-cover.js';
 import { tapPoint } from '../ui-tree/selectors.js';
-import { ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, withMissNote } from '../ui-tree/miss.js';
+import { ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { coverClause, marginBand, type Cover } from '../ui-tree/cover.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
@@ -1320,18 +1320,16 @@ function unseenText({ strokes, within, toward }: UnseenStrokes): string {
 }
 
 /**
- * A failure's words when the device's tree read failed (`readFailed`, `neverRead`): the device's fault, not a reading.
- * Exported so the truth reader can tell it from averi's own refusals.
+ * What the target was short of at the bound — one switch over the shortfall. A failed tree read (`readFailed`,
+ * `neverRead`) is the device's fault, not a reading, quoted by its first line as every one-line reply quotes it
+ * (ui-tree/miss.ts#unreadWords).
  */
-export const TREE_READ_FAILED = 'last UI tree read failed';
-
-/** What the target was short of at the bound — one switch over the shortfall. */
 function shortText(short: Shortfall): string {
   switch (short.of) {
     case 'readFailed':
-      return `${TREE_READ_FAILED}: ${short.error.message}`;
+      return unreadWords(short.error);
     case 'neverRead':
-      return `no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — ${TREE_READ_FAILED}: ${short.error.message}`;
+      return `no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — ${unreadWords(short.error)}`;
     case 'clipped': {
       const { judged } = short;
       const { facts } = judged.standing;

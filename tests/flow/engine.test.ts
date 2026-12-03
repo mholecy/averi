@@ -2350,15 +2350,31 @@ flows:
       expect(tap).not.toContain(ACTIVE_WINDOW_HINT);
     });
 
-    it('a wait: whose every read was bare (a launch\'s): the bare-tree note is the message, and the window manager is not asked', async () => {
+    // A presented layer listed alone is no absence (ui-tree/miss.ts#missSawScreen, A150): nobody saw the screen beneath,
+    // so scroll_until's bound there is a plain Error and its skip is the stop's own line, the note inside it once.
+    // Before A150 it was ElementNotFoundError: `skipped step (not present) (a sheet or modal is presented over it, …)`.
+    it('an optional scroll_until bound on the window typed stacked: skipped with its own line, never "(not present)"', async () => {
+      const fake = formPicker();
+      fake.focusedWindow = async () => ({ of: 'stacked', frame: { x: 0, y: 0, width: 1080, height: 2220 }, screen: { width: 1080, height: 2220 } });
+      expect(await skipOf(fake, 'scroll_until: { element: { id: lab.form-picker.nope }, maxSwipes: 1 }')).toEqual([
+        'skipped step (scroll_until id:"lab.form-picker.nope" failed after 1 swipe (maxSwipes) — element never appeared in the tree (a sheet or modal is presented over it, and the tree lists only that window — close it first))',
+      ]);
+    });
+
+    // The window manager is asked for every wait with a target, bare or not (A150, ui-tree/miss.ts#missOf decides what
+    // its word changes): a bare decor it types `stacked` is a presented layer with nothing of its own — "close it
+    // first", as tap and assert say there — and the optional wait's skip carries that note once after its headline.
+    // Before A150 the window manager was not asked and the skip was the headline alone.
+    it('a wait: whose every read was bare, the window typed stacked: the presented note after the headline, the window manager asked once', async () => {
       const bare = parseDump(`<?xml version='1.0' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" clickable="false" bounds="[0,0][1080,2220]" /></hierarchy>`);
       const fake = new FakeAdapter({ s: bare }, 's');
       const asked: number[] = [];
       fake.focusedWindow = async () => (asked.push(1), { of: 'stacked', frame: { x: 0, y: 0, width: 1080, height: 2220 }, screen: { width: 1080, height: 2220 } });
       const [wait] = await skipOf(fake, 'wait: { element: { id: lab.nothing }, timeout: 50ms }');
-      // The skip's line is the headline alone; the bare-tree note is beneath it — and no window's word beside it.
-      expect(wait).toBe('skipped step (Timed out after 50ms waiting for element id:"lab.nothing")');
-      expect(asked).toHaveLength(0);
+      expect(wait).toBe(
+        'skipped step (Timed out after 50ms waiting for element id:"lab.nothing" (a sheet or modal is presented over it, and the tree lists only that window — close it first))',
+      );
+      expect(asked).toHaveLength(1);
     });
 
     // A target matched only at 0×0 is absence too ("(not present)"), and the skip says what the wait's message says
@@ -4071,29 +4087,36 @@ flows:
     /** A rendered idb read that lists no identifier on any element (the lab's UIKit table, docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md). */
     const idbNoIds = markIdbDialect(screen(el({ role: 'text', label: 'Target R' }), el({ role: 'text', label: 'Row 2' })));
     it('idb\'s note, with the flow advice after the unlisted-id one, only for a non-absent element condition whose SOLE selector is an id, on a tree idb gave — and its miss to carry', () => {
-      expect(waitTimeoutHint(id, idbList)).toEqual({ hint: `${missNote({ of: 'idUnlisted', id: 'x' })}, or wait on an id idb does list`, miss: { of: 'idUnlisted', id: 'x' } });
+      expect(waitTimeoutHint(id, { tree: idbList })).toEqual({ hint: `${missNote({ of: 'idUnlisted', id: 'x' })}, or wait on an id idb does list`, miss: { of: 'idUnlisted', id: 'x' } });
       // A read that lists no identifier at all: its own note, which names text:/label: — no advice to wait on an id idb shows.
-      expect(waitTimeoutHint(id, idbNoIds)).toEqual({ hint: missNote({ of: 'noIdListed', id: 'x' }), miss: { of: 'noIdListed', id: 'x' } });
-      expect(waitTimeoutHint(id, screen())).toEqual({ hint: undefined, miss: { of: 'none' } });
-      // A bare idb read (a launch's): its ids say nothing of the screen — no note of idb's dialect.
-      expect(waitTimeoutHint(id, markIdbDialect(screen()))).toEqual({ hint: undefined, miss: { of: 'none' } });
-      expect(waitTimeoutHint(id, undefined)).toEqual({ hint: undefined, miss: { of: 'unread' } });
-      expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, idbList)).toEqual({});
-      expect(waitTimeoutHint({ element: { text: 'x' } }, idbList).hint).toBeUndefined();
-      expect(waitTimeoutHint({ element: { id: 'x', text: 'y' } }, idbList).hint).toBeUndefined();
-      expect(waitTimeoutHint({ element: { id: 'x', role: 'button' } }, idbList).hint).toBeUndefined();
-      expect(waitTimeoutHint({ element: { id: 'x', label: 'y' } }, idbList).hint).toBeUndefined();
-      expect(waitTimeoutHint({ state: 's' }, idbList)).toEqual({});
-      expect(waitTimeoutHint({ any: [id] }, idbList)).toEqual({});
-      expect(waitTimeoutHint({ all: [id] }, idbList)).toEqual({});
+      expect(waitTimeoutHint(id, { tree: idbNoIds })).toEqual({ hint: missNote({ of: 'noIdListed', id: 'x' }), miss: { of: 'noIdListed', id: 'x' } });
+      expect(waitTimeoutHint(id, { tree: screen(el({ role: 'text', label: 'Home' })) })).toEqual({ hint: undefined, miss: { of: 'none' } });
+      // A bare idb read (a launch's): its ids say nothing of the screen — no note of idb's dialect, the bare note
+      // (ui-tree/miss.ts's `bare`; before A150 it said nothing, its miss `none`).
+      const bareIdb = waitTimeoutHint(id, { tree: markIdbDialect(screen()) });
+      expect(bareIdb.miss?.of).toBe('bare');
+      expect(bareIdb.hint).toMatch(/^the last UI tree read was bare, .* a longer timeout may be all it needs$/);
+      // No tree read: `unread`, its words the read error's first line — pollTimeoutMessage drops the hint and says the
+      // error whole, and the wait throws a plain Error, so neither reaches a reply.
+      expect(waitTimeoutHint(id, {})).toEqual({ hint: undefined, miss: { of: 'unread' } });
+      expect(waitTimeoutHint(id, { readError: new Error('gone\nadvice') }).hint).toBe('last UI tree read failed: gone');
+      expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, { tree: idbList })).toEqual({});
+      expect(waitTimeoutHint({ element: { text: 'x' } }, { tree: idbList }).hint).toBeUndefined();
+      expect(waitTimeoutHint({ element: { id: 'x', text: 'y' } }, { tree: idbList }).hint).toBeUndefined();
+      expect(waitTimeoutHint({ element: { id: 'x', role: 'button' } }, { tree: idbList }).hint).toBeUndefined();
+      expect(waitTimeoutHint({ element: { id: 'x', label: 'y' } }, { tree: idbList }).hint).toBeUndefined();
+      expect(waitTimeoutHint({ state: 's' }, { tree: idbList })).toEqual({});
+      expect(waitTimeoutHint({ any: [id] }, { tree: idbList })).toEqual({});
+      expect(waitTimeoutHint({ all: [id] }, { tree: idbList })).toEqual({});
     });
 
     it('the active-window hint, and its miss to carry, for any present-element condition whose last tree lists the active window only — never for an absent one, a state, or another tree', () => {
-      const activeOnly = { ...screen(), activeWindowOnly: true as const };
-      expect(waitTimeoutHint({ element: { text: 'x', role: 'button' } }, activeOnly)).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
-      expect(waitTimeoutHint(id, activeOnly)).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
-      expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, activeOnly)).toEqual({});
-      expect(waitTimeoutHint({ state: 's' }, activeOnly)).toEqual({});
+      // Rendered: a bare tree's miss is `bare` before `activeWindow` (ui-tree/miss.ts#missOf's order).
+      const activeOnly = { ...screen(el({ role: 'text', label: 'Home' })), activeWindowOnly: true as const };
+      expect(waitTimeoutHint({ element: { text: 'x', role: 'button' } }, { tree: activeOnly })).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
+      expect(waitTimeoutHint(id, { tree: activeOnly })).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
+      expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, { tree: activeOnly })).toEqual({});
+      expect(waitTimeoutHint({ state: 's' }, { tree: activeOnly })).toEqual({});
     });
   });
 });

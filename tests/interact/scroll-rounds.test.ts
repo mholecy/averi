@@ -141,6 +141,19 @@ describe('round — the judgement and the stop', () => {
     );
   });
 
+  // One line quotes a read error's first line, the cause — never the advice beneath it (ui-tree/miss.ts#unreadWords,
+  // A150). Before A150 the whole message was spliced in, its advice paragraph breaking the one-line reply.
+  it('a failed read\'s error is quoted by its first line, whether no read succeeded or the last one failed', () => {
+    const empty: Row = { error: 'idb returned an empty accessibility tree (Application)\nThe app may still be rendered: compare with screenshot' };
+    const never = failureOf(play({ ...SCROLLING, direction: 'up' }, [empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button').message;
+    expect(never).toMatch(/— no UI tree read succeeded, and no swipe is drawn blind \(it could land on a sheet, alert or cover over the screen\) — last UI tree read failed: idb returned an empty accessibility tree \(Application\)$/);
+    expect(never).not.toContain('may still be rendered');
+    const failedLast = failureOf(play(SCROLLING, [{ found: [button(50_000)] }, empty, empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button').message;
+    expect(failedLast).toContain('last UI tree read failed: idb returned an empty accessibility tree (Application)');
+    expect(failedLast).not.toContain('\n');
+    expect(failedLast).not.toContain('may still be rendered');
+  });
+
   it('once a read has read, a failed read later in the call strokes on: the read before it is the evidence, and the next read is compared with it', () => {
     const failed: Row = { error: 'WDA /source timed out' };
     const played = play(SCROLLING, [{ found: [button(50_000)] }, failed, { found: [button(49_980)] }, { found: [button(49_970)] }, { found: [button(49_960)] }]);

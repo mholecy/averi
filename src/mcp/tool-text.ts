@@ -110,7 +110,7 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  *   `assert` as the poller (its default budget quoted from verify/assert.ts's
  *   ASSERT_TIMEOUT_MS, not restated); what the tree holds is the `contents`
  *   of its bare-tree.ts#bareReadingOf. A bare tree whose root is marked
- *   presented (`presentedAlone` there) is neither of the two: the
+ *   presented with no spinner (its `cure` there `closeLayer`) is neither of the two: the
  *   screen is rendered and no wait changes the read, so ⚠, what it holds
  *   (bare-tree.ts#PRESENTED_ALONE_CONTENTS), close the layer or compare
  *   with screenshot, and the one thing not to do — no `assert`. The
@@ -126,8 +126,8 @@ export const snapshotNote = (tree: UiNode, match?: { selector: string; matched: 
   if (match !== undefined && match.matched.length > 0) return undefined;
   if (isBareTree(tree)) {
     const lead = `⚠ ${match === undefined ? 'The' : `0 matches for ${match.selector}, and the`} tree is bare: ${nodeCount([...everyNode(tree)])}`;
-    const { presentedAlone, contents } = bareReadingOf(tree);
-    if (presentedAlone) {
+    const { cure, contents } = bareReadingOf(tree);
+    if (cure === 'closeLayer') {
       return (
         `${lead}, ${contents}. ` +
         'The screen is rendered and no wait changes this read: close the layer, or compare with screenshot — do not read the element as absent.'

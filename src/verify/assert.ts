@@ -29,7 +29,8 @@ import { decodePng, type RawImage } from './png.js';
 import { DEFAULT_TOLERANCE_PCT, evaluateRectAssert, type RectExpectation } from './rect-parity.js';
 import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
-import { absenceVerdict, bareTimeoutNote } from '../ui-tree/verdict.js';
+import { absenceVerdict } from '../ui-tree/verdict.js';
+import { missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
@@ -682,13 +683,15 @@ export class Verifier {
         },
         {
           timeoutMs,
-          // An unreadable tree is NOT evidence of absence — it is why we could
-          // not tell, so it outranks "still visible"; and the last read failing
-          // is the fresher fact than the bare tree before it.
-          timeoutDetail: ({ readError, undecidedTree }) =>
-            readError !== undefined ? `could not verify within ${formatSeconds(timeoutMs)} (last UI tree read failed: ${readError.message})`
-            : undecidedTree !== undefined ? `could not verify within ${formatSeconds(timeoutMs)} (${bareTimeoutNote(undecidedTree)})`
-            : `still visible after ${formatSeconds(timeoutMs)}`,
+          // An unreadable or bare last tree is NOT evidence of absence — it is
+          // why we could not tell, so it outranks "still visible"; which of the
+          // two, and its words, is the one decision's (ui-tree/miss.ts#missOf:
+          // the failed read first, the fresher fact). Asked with no target: a
+          // decided absence words no not-found, so no note of the tree's windows.
+          timeoutDetail: ({ readError, undecidedTree, lastTree }) => {
+            const miss = missOf({ tree: undecidedTree ?? lastTree, readError, undecided: undecidedTree !== undefined });
+            return missUndecided(miss) ? withMissNote(`could not verify within ${formatSeconds(timeoutMs)}`, miss) : `still visible after ${formatSeconds(timeoutMs)}`;
+          },
         },
       );
     };

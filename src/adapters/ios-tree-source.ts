@@ -508,8 +508,9 @@ const describeEmptyPayload = (types: readonly (string | undefined)[]): string =>
  * the boot completes, or the WDA tree source, which does not read through idb.
  *
  * The first line carries the cause AND that it lasts until a reboot: a trace line, the launch's foreground note
- * (adapters/ios-foreground.ts#unchecked) and the flow engine's `readFailed` quote only the first line, and here the
- * first line alone must already keep a reader from waiting it out. The measurement and the cure follow beneath it.
+ * (adapters/ios-foreground.ts#unchecked) and every one-line quote of a read error (ui-tree/miss.ts#unreadWords) keep
+ * only the first line, and here the first line alone must already keep a reader from waiting it out. The measurement
+ * and the cure follow beneath it.
  * Matched on idb's stderr — the CLI's and the helper's alike (runIdb throws the helper's nonzero answer as the same
  * ExecError) — on the words of the measured message, not its first word's case; the ExecError is kept as `cause`.
  * The stream and the exit status are fb-idb's, read from its source, not measured: the device run captured the CLI

@@ -1,7 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { FOCUS_TEXT_NOT_READ } from '../../src/interact/fill-text.js';
-import { boundText, HEDGE_WHATS, HEDGED_LEAD, type HedgeWhat, TREE_READ_FAILED, UNTRIED_END, UNTRIED_LEAD } from '../../src/interact/scroll-text.js';
-import { ACTIVE_WINDOW_HINT, COVERED_FIRST, IDB_UNLISTS, KEYBOARD_UNLISTED, NO_ID_LISTED } from '../../src/ui-tree/miss.js';
+import { boundText, HEDGE_WHATS, HEDGED_LEAD, type HedgeWhat, UNTRIED_END, UNTRIED_LEAD } from '../../src/interact/scroll-text.js';
+import { ACTIVE_WINDOW_HINT, COVERED_FIRST, IDB_UNLISTS, KEYBOARD_UNLISTED, NO_ID_LISTED, READ_FAILED } from '../../src/ui-tree/miss.js';
 import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
@@ -457,10 +457,10 @@ export const directionNamed = (reply: string, direction: Direction) => reply.inc
 
 /**
  * scroll_until's own refusal (src/interact/scroll-text.ts: `scroll_until <target> failed …` / `stopped …`, the tool's
- * ERROR prefix before it), not the device failing its tree read (TREE_READ_FAILED) and not another tool error
+ * ERROR prefix before it), not the device failing its tree read (ui-tree/miss.ts#READ_FAILED) and not another tool error
  * (live-forms.ts's kf3).
  */
-export const scrollVerdictSaid = (reply: string): boolean => /^ERROR scroll_until [^\s:]/.test(reply) && !reply.includes(TREE_READ_FAILED);
+export const scrollVerdictSaid = (reply: string): boolean => /^ERROR scroll_until [^\s:]/.test(reply) && !reply.includes(READ_FAILED);
 
 /**
  * A scroll_until failure that names a side it never read: `if it lies above, try direction: "up"` (src/interact/

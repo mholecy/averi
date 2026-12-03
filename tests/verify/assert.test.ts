@@ -2266,13 +2266,19 @@ describe('the polling asserts and the stability budget (2026-10-05)', () => {
   });
 
   it('the tree asserts keep the 3 s default — only the pixel asserts pay for a round of captures', async () => {
+    // A rendered screen (the card beside a text): the unlabeled card alone is a bare read (ui-tree/bare-tree.ts), whose
+    // not-found carries the bare note (ui-tree/miss.ts's `bare`) — this test is about the budget, not the note.
+    const rendered = () => {
+      resetLayout();
+      return new FakeAdapter({ detail: screen(node({ role: 'text', label: 'Title' }), node({ identifier: 'card', rect: { ...CARD } })) }, 'detail');
+    };
     // element exists: never found
-    expect((await new Verifier(cardFake()).assert({ element: { id: 'ghost' } })).detail).toBe('not found within 3 s');
+    expect((await new Verifier(rendered()).assert({ element: { id: 'ghost' } })).detail).toBe('not found within 3 s');
     // text content: never found
-    const text = await new Verifier(cardFake()).assert({ element: { id: 'ghost' }, text: 'x' });
+    const text = await new Verifier(rendered()).assert({ element: { id: 'ghost' }, text: 'x' });
     expect(text.detail).toBe('not found within 3 s');
     // rect: never found
-    const rect = await new Verifier(cardFake()).assert({ element: { id: 'ghost' }, rect: { x: 100, frameWidth: 1000 } });
+    const rect = await new Verifier(rendered()).assert({ element: { id: 'ghost' }, rect: { x: 100, frameWidth: 1000 } });
     expect(rect.detail).toBe('not found within 3 s');
     // absent: present the whole time — the poll gives up at 3 s
     const fake = cardFake();
@@ -2468,6 +2474,26 @@ describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
     const result = await new Verifier(fake, FAST).assert({ element: { id: 'gone' }, absent: true });
     expect(result.pass).toBe(false);
     expect(result.detail).toContain('could not verify');
+  });
+
+  // The one-line reply quotes the read error's first line, the cause (ui-tree/miss.ts#unreadWords) — never idb's
+  // paragraph of advice beneath it, which would break the parenthesis.
+  it('an absent assert whose last read threw a two-line error says its first line only', async () => {
+    const fake = seesThenBlinds();
+    fake.uiTree = async () => {
+      throw new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered');
+    };
+    const result = await new Verifier(fake, { pollMs: 5, timeoutMs: 1000 }).assert({ element: { id: 'gone' }, absent: true });
+    expect(result.detail).toBe('could not verify within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))');
+    expect(result.detail).not.toContain('may still be rendered');
+  });
+
+  // A reader that words no not-found says a note only for a read that decided nothing (ui-tree/miss.ts#missUndecided):
+  // on a rendered tree whose source lists the active window only, never the active-window hint.
+  it('an absent assert on a rendered uiautomator tree whose element stays visible: exactly "still visible", no note', async () => {
+    const fake = new FakeAdapter({ s: { ...screen(node({ role: 'text', identifier: 'toast', label: 'Saved', rect: { x: 0, y: 100, width: 300, height: 40 } })), activeWindowOnly: true } }, 's');
+    const result = await new Verifier(fake, { pollMs: 5, timeoutMs: 1000 }).assert({ element: { id: 'toast' }, absent: true });
+    expect(result.detail).toBe('still visible after 1 s');
   });
 });
 

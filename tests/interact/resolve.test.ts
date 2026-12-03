@@ -21,13 +21,16 @@ import { tapElement } from '../../src/interact/tap.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
 import { CLASSIC_VIEWS, SETTINGS_ROW_SLIVER } from '../helpers/synthetic-android-trees.js';
 import { bandNode, dropBand, el, FakeAdapter, iosLoginFake, node, recorded, resetLayout, screen } from '../helpers/fake.js';
-import { missNote } from '../../src/ui-tree/miss.js';
+import { missCarried, missNote } from '../../src/ui-tree/miss.js';
+import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
 const FAST = { eyes: NO_EYES, ambiguous: 'first' as const, timeoutMs: 60, pollMs: 2 };
 const FIRST = { ambiguous: 'first' as const };
 const REFUSE = { ambiguous: 'refuse' as const };
+/** A rendered screen holding nothing a test looks for: one text, so the read is not bare (an empty `screen()` is — ui-tree/miss.ts's `bare`). */
+const rendered = (): UiNode => screen(node({ role: 'text', label: 'Home' }));
 
 describe('resolveSettled — the deadline rule (2026-10-05)', () => {
   // The optional-tap shape: timeout 1500 (optionalTimeoutMs), poll 500, a
@@ -247,7 +250,7 @@ describe('resolveSettled — appear AND hold still', () => {
   // guess which one it got.
   it('a target that NEVER resolves times out as ElementNotFoundError, worded "to appear" — nothing about settling', async () => {
     resetLayout();
-    const fake = new FakeAdapter({ s: screen() }, 's');
+    const fake = new FakeAdapter({ s: rendered() }, 's');
     const error = await resolveSettled(fake, { id: 'nope' }, { ...FIRST, timeoutMs: 20, pollMs: 2 }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ElementNotFoundError);
     expect((error as Error).message).toBe('Timed out after 20ms waiting for element id:"nope" to appear');
@@ -519,7 +522,7 @@ describe('resolvePresent — appear only, the optional tap\'s presence check (20
   });
 
   it('an absent target is ElementNotFoundError in the never-found wording, after one read even on a zero budget', async () => {
-    const fake = new FakeAdapter({ s: screen() }, 's');
+    const fake = new FakeAdapter({ s: rendered() }, 's');
     let reads = 0;
     const real = fake.uiTree.bind(fake);
     fake.uiTree = async () => (reads++, real());
@@ -1119,7 +1122,7 @@ describe('a selector that matched only 0×0 nodes: the never-found timeout says 
     const fake = scrolledAbove();
     let reads = 0;
     const real = fake.uiTree.bind(fake);
-    fake.uiTree = async () => (reads++ === 0 ? real() : screen());
+    fake.uiTree = async () => (reads++ === 0 ? real() : rendered());
     const error = await resolveSettled(fake, 'id:iban', { ...REFUSE, timeoutMs: 20, pollMs: 2 }).catch((e: unknown) => e);
     expect((error as Error).message).toBe('Timed out after 20ms waiting for element id:iban to appear');
   });
@@ -1636,7 +1639,7 @@ describe('resolveSettled — a handed-on first sample (ADR 0030)', () => {
 
   // The target gone from every fresh read is not found — not "never held still".
   it('a handed sighting is not a sighting', async () => {
-    const { adapter } = reading(screen());
+    const { adapter } = reading(rendered());
     const opts = { ambiguous: 'first', pollMs: 5, timeoutMs: 20, first: handing(at(100)) } as const;
     const settling = resolveSettled(adapter, { id: 'go' }, opts);
     await expect(settling).rejects.toBeInstanceOf(ElementNotFoundError);
@@ -1736,5 +1739,91 @@ describe('resolveSettled — at the adapter\'s settle cadence (ADR 0040)', () =>
     fake.uiTree = async () => (reads++ === 0 ? screen() : structuredClone(present));
     await resolvePresent(fake, { id: 'target' }, FIRST);
     expect(sleeps).toEqual([500]);
+  });
+});
+
+/**
+ * A wait whose last read was BARE decided nothing (ui-tree/miss.ts#missOf, A150): the tap says the bare note beneath
+ * "… to appear" — not the active-window hint, not idb's dialect, not "close it first" on a layer still loading — and
+ * is no absence (miss.ts#missSawScreen): a MissedError carrying the bare miss, never ElementNotFoundError. An empty
+ * presented layer keeps its own headline, a plain Error.
+ */
+describe('resolvePresent on a bare last read: the bare note, and no absence', () => {
+  const LAB = new URL('../fixtures/truth/', import.meta.url);
+  const heldNo = async (): Promise<UiNode> => {
+    const raw = await readFile(new URL('android-averi_lab-api33/held-no.xml', LAB), 'utf8');
+    return parseDump(raw.slice(0, raw.lastIndexOf('>') + 1));
+  };
+  const heldNoIdb = async (): Promise<UiNode> => parseIdbDescribeAll(await readFile(new URL('ios-iphone17-ios27/held-no.idb.json', LAB), 'utf8'));
+  const loading = (shape: string): string =>
+    `the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
+    'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs';
+  /** What `wait` rejected with — a wait that resolved fails the test. */
+  const rejection = (wait: Promise<unknown>): Promise<Error> =>
+    wait.then(
+      () => {
+        throw new Error('the wait resolved');
+      },
+      (e: unknown) => e as Error,
+    );
+  const missOn = (tree: UiNode, target: { id: string }) => rejection(resolvePresent(new FakeAdapter({ s: tree }, 's'), target, { ...FIRST, timeoutMs: 50, pollMs: 5 }));
+
+  beforeEach(() => {
+    useVirtualTime();
+  });
+
+  it('uiautomator\'s bare decor (held-no): the bare note, not the active-window hint', async () => {
+    const error = await missOn(await heldNo(), { id: 'ghost' });
+    expect(error.message).toBe(`Timed out after 50ms waiting for element id:"ghost" to appear\n  (${loading('6 nodes (roles: container ×5, other ×1)')})`);
+    expect(error).not.toBeInstanceOf(ElementNotFoundError);
+    expect(missCarried(error)?.of).toBe('bare');
+  });
+
+  it('idb\'s bare launch read (held-no), an id alone: the bare note, not idb\'s dialect', async () => {
+    const error = await missOn(await heldNoIdb(), { id: 'ghost' });
+    expect(error.message).toBe(`Timed out after 50ms waiting for element id:"ghost" to appear\n  (${loading('2 nodes (roles: container ×1, other ×1)')})`);
+    expect(missCarried(error)?.of).toBe('bare');
+  });
+
+  it('a presented layer holding a spinner is still loading: the bare loading note, not "close it first"', async () => {
+    const sheet = await missOn(spinnerSheet(), { id: 'login' });
+    expect(sheet.message).toBe(`Timed out after 50ms waiting for element id:"login" to appear\n  (${loading('5 nodes (roles: other ×3, container ×1, progress ×1)')})`);
+    expect(sheet).not.toBeInstanceOf(ElementNotFoundError);
+    expect(missCarried(sheet)?.of).toBe('bare');
+    const dialog = await missOn(spinnerDialog(), { id: 'login' });
+    expect(dialog.message).toBe(`Timed out after 50ms waiting for element id:"login" to appear\n  (${loading('3 nodes (roles: container ×2, progress ×1)')})`);
+    expect(missCarried(dialog)?.of).toBe('bare');
+  });
+
+  it('an empty presented layer: its own headline, a plain Error carrying nothing', async () => {
+    const error = await missOn(emptyDialog(), { id: 'login' });
+    expect(error.message).toBe(
+      'Timed out after 50ms: element id:"login" is not in the tree, which lists only the window presented on top (the tree source lists the active window alone) — a dialog is presented over it — close it first',
+    );
+    expect(error).not.toBeInstanceOf(ElementNotFoundError);
+    expect(missCarried(error)).toBeUndefined();
+  });
+
+  it('a failed last read carries no miss: the raw read error never rides out on a MissedError', async () => {
+    const fake = new FakeAdapter({}, 'unused');
+    fake.uiTree = async () => {
+      throw new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered');
+    };
+    const error = await rejection(resolvePresent(fake, { id: 'login' }, { ...FIRST, timeoutMs: 50, pollMs: 5 }));
+    expect(missCarried(error)).toBeUndefined();
+    expect(error.message).toContain('The app may still be rendered');
+  });
+});
+
+describe('absenceError — absence only where the miss saw the screen', () => {
+  const seen = { sighted: false, treesRead: 2 };
+  it('a rendered miss is ElementNotFoundError; a bare or presented one is a plain Error', () => {
+    expect(absenceError('m', { ...seen, miss: { of: 'activeWindow' } })).toBeInstanceOf(ElementNotFoundError);
+    expect(absenceError('m', { ...seen, miss: { of: 'none' } })).toBeInstanceOf(ElementNotFoundError);
+    expect(absenceError('m', seen)).toBeInstanceOf(ElementNotFoundError);
+    const bare = absenceError('m', { ...seen, miss: { of: 'bare', reading: { shape: 's', cure: 'awaitRender', contents: 'c' } } });
+    expect(bare).not.toBeInstanceOf(ElementNotFoundError);
+    expect(missCarried(bare)).toBeUndefined();
+    expect(absenceError('m', { ...seen, miss: { of: 'presented', layer: { kind: 'dialog' }, listed: 'window' } })).not.toBeInstanceOf(ElementNotFoundError);
   });
 });

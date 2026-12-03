@@ -6,20 +6,25 @@ import { clips } from './scroll-containers.js';
 import { findTarget, hasArea, soleIdOf, type Target } from './selectors.js';
 import { clippedOutText, revealText } from './sides.js';
 import { presentedLayerName, presentedRemedy } from './remedy-text.js';
+import { bareReadingOf, type BareReading } from './bare-tree.js';
 import { isBareTreeMemo } from './verdict.js';
+import { errorHeadline } from '../util/error-message.js';
 
 /**
- * WHY A TARGET IS NOT IN THE TREE: the one decision behind every reply that says a target is not in the tree. Asked
- * once, of the target and the LAST read the miss made (`missOf`), and worded once (`missNote`, and
- * `presentedAloneHeadline` for the one reply whose headline it is); each reply only picks the layout — beneath a thrown
- * poll timeout's headline (ui-tree/read-tree.ts#pollTimeoutMessage), or after a one-line not-found in a parenthesis
- * (`withMissNote`) — and adds its own headline and flow-step advice.
+ * WHY A WAIT ENDED UNANSWERED: the one decision behind every reply that says a target is not in the tree, or that a
+ * poll could not decide. Asked once, of the target and the LAST read the wait made (`missOf`), and worded once
+ * (`missNote`, and `presentedAloneHeadline` for the one reply whose headline it is); each reply only picks the layout —
+ * beneath a thrown poll timeout's headline (ui-tree/read-tree.ts#pollTimeoutMessage), or after a one-line not-found in
+ * a parenthesis (`withMissNote`) — and adds its own headline and flow-step advice. Which misses are absence
+ * (`missSawScreen`) and which decided nothing (`missUndecided`) are ruled here too.
  *
- * The facts, in the one precedence (ADR 0018 decision 5):
- * - `unread`: the last read failed — its error is the story, which each reply already words where it puts it (a
- *   note about what an earlier tree held would point the wrong way);
+ * The facts, in the one precedence (ADR 0018 decision 5, its A150 amendment):
+ * - `unread`: the last read failed — its error is the story (a note about what an earlier tree held would point the
+ *   wrong way), carried for its one-line words (`unreadWords`: the first line, the cause, never a paragraph of advice);
+ *   a thrown poll timeout says the whole error beneath its headline itself (read-tree.ts#pollTimeoutMessage);
  * - `zeroArea`: the last tree matched the target, but only with zero-area nodes — which says it IS in the tree, so it
- *   outranks every fact about what the tree does not list. Asked of every match the tree holds (selectors.ts
+ *   outranks every fact about what the tree does not list, the tree's bareness among them (a match of any area
+ *   answers presence: verdict.ts#presenceVerdict). Asked of every match the tree holds (selectors.ts
  *   #findTarget), so it is said only by a reader whose resolution filters zero-area nodes out and still missed
  *   (interact/resolve.ts#resolveNow); a tree assert, a `wait:` and `scroll_until` count such a node found, and
  *   never miss on a tree that holds one. idb reports a node scrolled above the top of a scroll view as 0×0, and the
@@ -27,6 +32,14 @@ import { isBareTreeMemo } from './verdict.js';
  *   the note names both (docs/bugs/2026-10-08-ios-tap-off-screen-reported-done.md). Where every such match was dumped
  *   clipped out of its scroll container (Android's inverted bounds, UiNode.clippedOut: Settings' `Apps` under the
  *   collapsing app bar read "0×0" for a `126x-239` node) the note says where, and the way back when the sides agree;
+ * - `bare`: the last tree was bare (bare-tree.ts: only wrappers, unlabeled decoration, a launch's decor or splash),
+ *   so it could not decide the question — no knowledge, whatever the source says of its windows: its BareReading and
+ *   cure (bare-tree.ts#bareReadingOf, where A124's spinner exception is decided). Said for a target no bare read
+ *   matched whose cure is `awaitRender` (a screen not rendered yet, or a presented layer still loading); one whose cure
+ *   is `closeLayer` is a presented layer listed alone, and a reader with a target hears it as `presented` (below),
+ *   decision 4's words for the same cure. A reader with no target says `bare` only where its own verdict on the tree
+ *   was `unknown` (`undecided`, the poll's fact: a bare tree can decide an absent check, a wrapper matched and
+ *   visible), with either cure;
  * - `presented`: the tree's source marks its root presented — a layer listed ALONE (ui-tree/presentation.ts
  *   #Presentation.alone: Android's dialog, a sheet whose scrim the dump carries, its active window; idb's flat list
  *   holding UIKit's dismiss region, its top layer: `ListedAs`), the screen beneath unlisted: the layer named
@@ -46,9 +59,9 @@ import { isBareTreeMemo } from './verdict.js';
  *   Where the window manager typed the window after the read (ui-tree/window-mark.ts, on a miss only), its word is in
  *   the root's marks: a Dialog's window is `presented` (above), and the activity's own window alone (`activeWindow`
  *   `screenAlone`) is `none` — no hint; with no word (the call failed, the frames disagree) the hint stays;
- * - `noIdListed`: the tree is idb's flat list (its own mark, below), the target named an id ALONE, nothing matched, the
- *   read is not bare (ui-tree/verdict.ts#isBareTreeMemo: a launch-transition read lists nothing of the app's, so its
- *   ids say nothing of the screen), and no element of the read carries an identifier at all — a fact the read states,
+ * - `noIdListed`: the tree is idb's flat list (its own mark, below), the target named an id ALONE, nothing matched (on
+ *   a read that is not bare — a bare one was decided above: a launch-transition read lists nothing of the app's, so
+ *   its ids say nothing of the screen), and no element of the read carries an identifier at all — a fact the read states,
  *   so no `id:` selector can match anything in it: the wait is hopeless, not late. Why the read lists none is not in
  *   the read, so the words give the fact and idb's dialect as possibilities (`IDB_UNLISTS`), with the remedies a
  *   read without ids leaves: close what lies over the element, a `text:` or `label:` selector, or WDA. Measured on a
@@ -57,22 +70,25 @@ import { isBareTreeMemo } from './verdict.js';
  * - `idUnlisted`: the same, on a read that lists other identifiers — the tree is idb's flat list (its own mark,
  *   dialect.ts#TreeDialect.topLayerOnly — the tree's, not averi.yaml's nor the adapter's: the mark is on every tree idb's parser gives,
  *   adapters/ios-tree-source.ts#markIdbDialect, and on no other), the target named an id ALONE (selectors.ts
- *   #soleIdOf), no read held it, and the read is not bare. idb returns the accessibility elements of the top layer
+ *   #soleIdOf), and no read held it. idb returns the accessibility elements of the top layer
  *   only, so an id can be in no read for any of idb's reasons (`IDB_UNLISTS`): set on a CONTAINER (SwiftUI
  *   `.accessibilityElement(children: .contain)`, a React Native `testID` on a non-interactive host view: measured
  *   2026-10-05, docs/bugs/2026-10-06-wait-timeout-no-hint-for-ids-idb-cannot-see.md), dropped (the UIKit cell), or
  *   on an element beneath the keyboard or a presented sheet, alert or cover (the lab's form-keyboard, sheet-background,
  *   dim-cover, form-picker captures). The miss knows only that the id was in no tree it read, so it names them all —
  *   possibilities, never the cause;
- * - `none`: a tree that lists every window (WDA), or idb's with no presented layer marked and no id-alone target, or
- *   a bare read, and matched nothing.
+ * - `none`: a tree that lists every window (WDA), or idb's with no presented layer marked and no id-alone target, and
+ *   matched nothing.
  *
- * A reader that asks of the tree alone — a table of `scroll_until` rounds — passes no target, and gets no fact of the
- * target: no `zeroArea`, no `noIdListed`, no `idUnlisted`.
+ * A reader that asks of the tree alone passes no target, and gets no fact of the target: no `zeroArea`, no
+ * `noIdListed`, no `idUnlisted`, and `bare` only where it says it was `undecided`. One that words no not-found (an
+ * absent assert, a flow's `wait:` on an absence or a state, a `branch:`) says a note only for a miss that decided
+ * nothing (`missUndecided`), never the tree's window facts (ADR 0018 decision 5).
  */
 export type Miss =
-  | { readonly of: 'unread' }
+  | { readonly of: 'unread'; readonly error?: Error }
   | { readonly of: 'zeroArea'; readonly clippedOut: readonly Edge[] }
+  | { readonly of: 'bare'; readonly reading: BareReading }
   | { readonly of: 'presented'; readonly layer: MarkedLayer; readonly listed: ListedAs; readonly mayLieIn?: InPresentedWindow }
   | { readonly of: 'activeWindow' }
   | { readonly of: 'noIdListed'; readonly id: string }
@@ -120,13 +136,19 @@ const PRESENTED_ALONE: Record<ListedAs, string> = {
 /**
  * THE decision: why `target` is not in the last read of a miss (`Miss`, in its precedence). `tree` is that read, or
  * `readError` the error that stood in for it; `target` what the miss looked for, when the reader has it; `scrolled` —
- * the reader stroked the presented window's own scroll view for it already (`scroll_until`), so no `mayLieIn`. Asked
+ * the reader stroked the presented window's own scroll view for it already (`scroll_until`), so no `mayLieIn`;
+ * `undecided` — the reader's own verdict on `tree` was `unknown` (read-tree.ts#PollOutcome's `undecidedTree`). Asked
  * after a miss: of a tree that holds a match with area it says only the tree's own facts (`presented`, `activeWindow`).
  */
-export function missOf({ tree, readError, target, scrolled }: { tree?: UiNode; readError?: Error; target?: Target; scrolled?: boolean }): Miss {
-  if (readError !== undefined || tree === undefined) return { of: 'unread' };
+export function missOf({ tree, readError, target, scrolled, undecided }: { tree?: UiNode; readError?: Error; target?: Target; scrolled?: boolean; undecided?: boolean }): Miss {
+  if (readError !== undefined || tree === undefined) return { of: 'unread', ...(readError !== undefined && { error: readError }) };
   const matched = target === undefined ? [] : findTarget(tree, target);
   if (matched.length > 0 && !matched.some(hasArea)) return { of: 'zeroArea', clippedOut: clippedOutOf(matched) };
+  if (undecided === true || (target !== undefined && matched.length === 0 && isBareTreeMemo(tree))) {
+    const reading = bareReadingOf(tree);
+    // A layer listed alone with no spinner: to a reader with a target, `presented` below says the same cure.
+    if (reading.cure === 'awaitRender' || target === undefined) return { of: 'bare', reading };
+  }
   const dialect = dialectOf(tree);
   const alone = presentedAloneOf(tree);
   if (alone !== undefined) {
@@ -139,7 +161,7 @@ export function missOf({ tree, readError, target, scrolled }: { tree?: UiNode; r
   }
   if (dialect.activeWindow === 'mayHide') return { of: 'activeWindow' };
   const id = dialect.topLayerOnly === 'idb' && target !== undefined && matched.length === 0 ? soleIdOf(target) : undefined;
-  if (id === undefined || isBareTreeMemo(tree)) return { of: 'none' };
+  if (id === undefined) return { of: 'none' };
   return listsNoId(tree) ? { of: 'noIdListed', id } : { of: 'idUnlisted', id };
 }
 
@@ -211,11 +233,55 @@ const idUnlistedNote = (id: string): string =>
  */
 export const saysTopLayerOnly = (miss: Miss): boolean => miss.of === 'noIdListed' || miss.of === 'idUnlisted';
 
-/** THE words a miss says beneath or after its not-found; undefined for `unread` and `none`, which add nothing. */
+/** THE opening of every reply's words for a failed tree read — the thrown block's (read-tree.ts#pollTimeoutMessage) and the one-line `unreadWords`. */
+export const READ_FAILED = 'last UI tree read failed';
+
+/**
+ * A failed read in one line: the error's first line, the cause, never the paragraph of advice after it (idb's empty
+ * tree: adapters/ios-tree-source.ts#IdbEmptyTreeError) — the rule util/error-message.ts#errorHeadline states. Quotes
+ * the error's scrubbed `message` alone, never its `stderr`, `stdout`, `command` or `cause` (ADR 0043).
+ */
+export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHeadline(error)}`;
+
+/**
+ * A bare read's note (`bare`): `the last UI tree read was bare, 7 nodes (roles: container ×6, image ×1) holding
+ * nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), so it could not
+ * decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all
+ * it needs`. The shape and what it holds are the tree's bare-tree.ts#bareReadingOf; a presented layer listed alone
+ * (cure `closeLayer`) holds bare-tree.ts#PRESENTED_ALONE_CONTENTS instead, on a rendered screen no longer timeout
+ * changes: its advice is to close the layer. `timeout` is the field's name in an averi.yaml step and in an assert spec
+ * alike. The ladder's "every UI tree read was bare, the last one …" (flow/engine.ts#describeUnreadCause) is a
+ * different fact — a whole probe, not the last round — and keeps its own sentence around the same reading.
+ */
+const bareNote = ({ shape, cure, contents }: BareReading): string =>
+  `the last UI tree read was bare, ${shape} holding ${contents}, so it could not decide this — ` +
+  (cure === 'closeLayer' ?
+    'the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'
+  : 'the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs');
+
+/**
+ * Whether the miss saw the screen, so a target it did not find is ABSENT (interact/resolve.ts#absenceError,
+ * ElementNotFoundError): not after a failed read (`unread`), a bare read that decided nothing (`bare`), nor beneath a
+ * layer listed alone, where nobody saw the screen beneath (`presented`).
+ */
+export const missSawScreen = (miss: Miss): boolean => miss.of !== 'unread' && miss.of !== 'bare' && miss.of !== 'presented';
+
+/**
+ * Whether the miss decided nothing — the read failed, or was bare. A reader that words no not-found (an absent assert,
+ * a flow's `wait:` on an absence or a state, a `branch:`) says a note only for such a miss: of a decided condition,
+ * a note on the tree's windows would read as a not-found.
+ */
+export const missUndecided = (miss: Miss): boolean => miss.of === 'unread' || miss.of === 'bare';
+
+/** THE words a miss says beneath or after its not-found; undefined for `none`, and for `unread` with no error, which add nothing. */
 export function missNote(miss: Miss): string | undefined {
   switch (miss.of) {
+    case 'unread':
+      return miss.error === undefined ? undefined : unreadWords(miss.error);
     case 'zeroArea':
       return zeroAreaNote(miss.clippedOut);
+    case 'bare':
+      return bareNote(miss.reading);
     case 'presented': {
       const beneath = `${presentedLayerName(miss.layer)} is presented over it, and the tree lists only that ${miss.listed} — close it first`;
       return miss.mayLieIn === undefined ? beneath : `the tree lists only the window on top: ${scrollFirst(miss.layer)}`;
@@ -226,7 +292,6 @@ export function missNote(miss: Miss): string | undefined {
       return noIdListedNote(miss.id);
     case 'idUnlisted':
       return idUnlistedNote(miss.id);
-    case 'unread':
     case 'none':
       return undefined;
   }

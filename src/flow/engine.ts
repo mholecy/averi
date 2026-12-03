@@ -23,8 +23,8 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { missCarried, MissedError, missNote, missOf, withMissNote, type Miss } from '../ui-tree/miss.js';
-import { bareTimeoutNote, isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
+import { missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type Miss } from '../ui-tree/miss.js';
+import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
 // The engine quotes a thrown error by its first line (errorHeadline): a trace entry is a headline, and the rest of a
@@ -120,10 +120,10 @@ const unreadCause = (before: UnreadProbe, secondLook: UnreadProbe): UnreadCause 
   : secondLook;
 
 /**
- * Whether `cause`'s last bare tree was a presented layer listed alone (its BareReading's `presentedAlone`): the
- * screen is rendered, and no wait changes that read.
+ * Whether `cause`'s last bare tree was a presented layer listed alone with no spinner (its BareReading's `cure`,
+ * `closeLayer`): the screen is rendered, and no wait changes that read.
  */
-const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknown' && cause.reading.presentedAlone;
+const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknown' && cause.reading.cure === 'closeLayer';
 
 /**
  * What a retry waits for after `cause`: the presented layer closed when its last bare tree was one listed alone
@@ -131,11 +131,9 @@ const presentedCause = (cause: UnreadCause): boolean => cause.answer !== 'unknow
  */
 const retryWhen = (cause: UnreadCause, renders: string): string => (presentedCause(cause) ? 'the layer is closed' : `the screen ${renders}`);
 
-const readFailed = (e: unknown): string => `last UI tree read failed: ${errorHeadline(e)}`;
-
 /**
  * What an unread probe (or the refusal's cause) learned, as one clause:
- * `last UI tree read failed: …` or `every UI tree read was bare, the last
+ * `last UI tree read failed: …` (ui-tree/miss.ts#unreadWords, the error's first line) or `every UI tree read was bare, the last
  * one 7 nodes (roles: …) holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon)`
  * — its shape and what it holds are that tree's BareReading, so a presented
  * layer listed alone holds ui-tree/bare-tree.ts#PRESENTED_ALONE_CONTENTS. One
@@ -144,9 +142,9 @@ const readFailed = (e: unknown): string => `last UI tree read failed: ${errorHea
  * it is its own, its retry `retryWhen`'s.
  */
 const describeUnreadCause = (cause: UnreadCause): string => {
-  if (cause.answer === 'unknown') return readFailed(cause.readError);
+  if (cause.answer === 'unknown') return unreadWords(cause.readError);
   const bare = `every UI tree read was bare, the last one ${cause.reading.shape} holding ${cause.reading.contents}`;
-  return cause.answer === 'bare' ? bare : `${bare}, and every read after it failed (${readFailed(cause.readError)})`;
+  return cause.answer === 'bare' ? bare : `${bare}, and every read after it failed (${unreadWords(cause.readError)})`;
 };
 
 /**
@@ -423,15 +421,6 @@ export interface EngineOptions {
  * EngineOptions' own.
  */
 export type EngineContext = Pick<EngineOptions, 'environment' | 'session'>;
-
-/**
- * What a wait says of its last read at a timeout (`waitTimeoutHint`): `missing` — the element whose not-found it words,
- * which the window manager's word is asked about (ui-tree/window-mark.ts#markedForMiss) — and `say`, the words.
- */
-interface TimeoutHint {
-  readonly missing: ElementSpec | undefined;
-  readonly say: (lastTree: UiNode | undefined) => { hint?: string; miss?: Miss };
-}
 
 /**
  * A `wait:` on an element that timed out with what its last read saw said beneath its headline (ui-tree/miss.ts):
@@ -1172,7 +1161,7 @@ export class FlowEngine {
     // the trace says why. Right after a cold launch (no window yet) it is the
     // normal case.
     if (outcome.readError !== undefined && allBareTree === undefined) {
-      this.log('⚠ detect', `${subject} — ${readFailed(outcome.readError)}`);
+      this.log('⚠ detect', `${subject} — ${unreadWords(outcome.readError)}`);
     }
     // A probe that read NO tree in any round is unknown, not "no" (the
     // measured incident of 2026-10-06: the idb 0×0 tree) — the ladder refuses
@@ -1478,12 +1467,7 @@ export class FlowEngine {
     const timeoutMs = spec.timeout !== undefined ? parseDuration(spec.timeout) : this.waitTimeoutMs;
     const cond: Condition = spec.element ? { element: spec.element } : { state: spec.state };
     // A producer of the hand-off (ADR 0030): the read that ended the wait is the screen the next step meets.
-    await this.handOff.producing(() =>
-      this.waitFor(cond, timeoutMs, describeCondition(cond), {
-        missing: missedElement(cond),
-        say: (lastTree) => waitTimeoutHint(cond, lastTree),
-      }),
-    );
+    await this.handOff.producing(() => this.waitFor(cond, timeoutMs, describeCondition(cond)));
     this.log('wait', describeCondition(cond));
   }
 
@@ -1771,16 +1755,15 @@ export class FlowEngine {
   /**
    * Wait for `cond` to be `yes`. `no` and `unknown` both keep polling: the
    * screen may still change either way, and a wait on a state detected by
-   * an absence must not pass on a cold launch's decor. A timeout whose last
-   * tree could not decide the condition says so beneath its headline
-   * (pollUntil), in place of `hint`.
+   * an absence must not pass on a cold launch's decor. A timeout says why
+   * beneath its headline (pollUntil, of `cond`).
    */
-  private async waitFor(cond: Condition, timeoutMs: number, what: string, hint?: TimeoutHint): Promise<void> {
+  private async waitFor(cond: Condition, timeoutMs: number, what: string): Promise<void> {
     await this.pollUntil(
       async (tree) => pollOnVerdict(await this.evaluate(cond, tree), true),
       timeoutMs,
       what,
-      hint,
+      cond,
     );
   }
 
@@ -1789,46 +1772,40 @@ export class FlowEngine {
    * `pollTree` (ui-tree/read-tree.ts: a failed READ is a miss, the last read
    * error is remembered, the predicate's own errors propagate at once); what
    * this adds is the flow's verdict on a timeout — an exception, worded as
-   * the step the caller was waiting on, with the read error beneath it so a
-   * genuinely broken device stays diagnosable. A caller's `hint` (a probable
-   * cause it knows of the wait's last tree read, see waitTimeoutHint) is
-   * asked at the timeout and handed over as is — whether it
-   * shows beneath a failed read is pollTimeoutMessage's rule, not this one's.
+   * the step the caller was waiting on, with why its last read did not
+   * answer beneath it: the read error, so a genuinely broken device stays
+   * diagnosable (pollTimeoutMessage, which then drops every other note), or
+   * the note of `cond`'s miss (waitTimeoutHint, over ui-tree/miss.ts#missOf).
    *
    * The predicate is three-valued like the conditions it polls
    * (flow/condition.ts): a value (done), `undefined` (the tree said
    * no) or `Undecided` (the tree was bare and could not say; pollTree keeps
    * that tree as `undecidedTree` while it is the last one read). Both misses
-   * keep polling. On a timeout, when the LAST tree read was undecided, the hint
-   * line is that tree's bareness (ui-tree/verdict.ts `bareTimeoutNote`) and
-   * what it means — the author's question is why a condition that may well
-   * hold was never seen to, and the answer is that the screen had not
-   * rendered, or, for a presented layer listed alone with no spinner
-   * (ui-tree/bare-tree.ts#listsPresentedAlone), that the layer hides the
-   * screen beneath it from the read. It replaces the caller's own hint (idb's id one):
-   * about a tree that held nothing, a hint on what the tree held would point
-   * the wrong way. A later rendered tree that said no clears it — the note
-   * is about the last tree only — and pollTimeoutMessage still drops it when
-   * the last READ failed, the fresher fact.
+   * keep polling. On a timeout the miss is asked of the last tree, told
+   * whether that tree was undecided — the author's question is why a
+   * condition that may well hold was never seen to, and on a bare tree the
+   * answer is that the screen had not rendered, or that a presented layer
+   * hides the screen beneath it from the read (miss.ts's `bare` and
+   * `presented`). A later rendered tree that said no clears it — the note is
+   * about the last tree only. The window manager's word on that tree's window
+   * is asked first, for every element the wait missed (ui-tree/window-mark.ts
+   * #markedForMiss), bare or not; with no element (an absence, a state, a
+   * `branch:`) it is not asked.
    */
   private async pollUntil<T>(
     fn: (tree: UiNode) => Promise<T | undefined | typeof Undecided>,
     timeoutMs: number,
     what: string,
-    hint?: TimeoutHint,
+    cond?: Condition,
   ): Promise<T> {
     const outcome = await pollTree(this.adapter, fn, { timeoutMs, pollMs: this.pollMs });
     if (!outcome.timedOut) return outcome.value;
-    const bareNote = outcome.undecidedTree === undefined ? undefined : bareTimeoutNote(outcome.undecidedTree);
-    // The window manager's word on the last tree's window, asked now the wait has given up (ui-tree/window-mark.ts) —
-    // not where the bare-tree note is the message, which words no miss.
-    const lastTree = await markedForMiss(this.adapter, outcome, bareNote === undefined ? hint?.missing : undefined);
-    const { hint: said, miss } = hint?.say(lastTree) ?? {};
-    const note = bareNote ?? said;
-    const message = pollTimeoutMessage(what, timeoutMs, outcome.readError, note === undefined ? [] : [note]);
-    // The miss rides on the error only where its note is what the message says beneath the headline.
-    const saidMiss = miss !== undefined && bareNote === undefined && outcome.readError === undefined && missNote(miss) !== undefined;
-    throw saidMiss ? new WaitMissedError(message, miss) : new Error(message);
+    const lastTree = await markedForMiss(this.adapter, outcome, cond === undefined ? undefined : missedElement(cond));
+    const { hint, miss } = waitTimeoutHint(cond, { tree: lastTree, readError: outcome.readError, undecided: outcome.undecidedTree !== undefined });
+    const message = pollTimeoutMessage(what, timeoutMs, outcome.readError, hint === undefined ? [] : [hint]);
+    // The miss rides on the error only where its note is what the message says beneath the headline: never a read
+    // error, which the message says whole in the note's place.
+    throw miss !== undefined && miss.of !== 'unread' && hint !== undefined ? new WaitMissedError(message, miss) : new Error(message);
   }
 
   /**
@@ -1910,22 +1887,27 @@ const WAIT_ON_A_LISTED_ID = 'or wait on an id idb does list';
 const missedElement = (cond: Condition): ElementSpec | undefined => (cond.absent ? undefined : cond.element);
 
 /**
- * What a `wait:` timeout says beneath its headline, and the miss its error carries — only for a step that waited for
- * an element to be PRESENT (`absent` waits are about something that stayed; a state/any/all condition is not one
- * target's story): why the last tree read did not hold the element (ui-tree/miss.ts#missOf, asked with the
- * element: it decides every not-found reply), its note (`missNote`) — and after idb's `idUnlisted` note, the
- * flow-step advice (`WAIT_ON_A_LISTED_ID`). The miss reads the tree source from the tree's own mark
- * (ui-tree/dialect.ts#TreeDialect.topLayerOnly), not from the adapter or averi.yaml: idb's parser marks every tree it gives
- * (adapters/ios-tree-source.ts#markIdbDialect) and no other source does, and a read that failed has no tree to say
- * anything of — its error is the story (pollTimeoutMessage drops the hint beneath a failed last read).
+ * What a wait's timeout says beneath its headline, and the miss its error carries: why the last read did not answer
+ * (ui-tree/miss.ts#missOf, the one decision, asked with the element the wait waited to be PRESENT — `missedElement` —
+ * and told whether the poll could decide that tree, `undecided`), its note (`missNote`) — and after idb's
+ * `idUnlisted` note, the flow-step advice (`WAIT_ON_A_LISTED_ID`). A wait with no such element (an `absent` wait is
+ * about something that stayed; a state/any/all condition, or a `branch:` with no `cond`, is not one target's story)
+ * words no not-found: it says a note only for a miss that decided nothing (miss.ts#missUndecided), never the tree's
+ * window facts. The miss reads the tree source from the tree's own mark (ui-tree/dialect.ts#TreeDialect.topLayerOnly),
+ * not from the adapter or averi.yaml: idb's parser marks every tree it gives (adapters/ios-tree-source.ts
+ * #markIdbDialect) and no other source does; a read that failed is `unread` — its error is the story, which
+ * pollTimeoutMessage says whole in the note's place.
  *
- * The miss rides on the error (`WaitMissedError`) whatever its kind, so an optional step's skip line says its note —
- * without the flow advice, which is for a failed `wait:` step.
+ * The miss rides on the error (`WaitMissedError`, FlowEngine's pollUntil) whatever its kind but `unread`, so an
+ * optional step's skip line says its note — without the flow advice, which is for a failed `wait:` step.
  */
-export function waitTimeoutHint(cond: Condition, lastTree: UiNode | undefined): { hint?: string; miss?: Miss } {
-  const element = missedElement(cond);
-  if (element === undefined) return {};
-  const miss = missOf({ tree: lastTree, target: element });
+export function waitTimeoutHint(
+  cond: Condition | undefined,
+  last: { tree?: UiNode; readError?: Error; undecided?: boolean },
+): { hint?: string; miss?: Miss } {
+  const element = cond === undefined ? undefined : missedElement(cond);
+  const miss = missOf({ ...last, target: element });
+  if (element === undefined && !missUndecided(miss)) return {};
   const note = missNote(miss);
   return { hint: miss.of === 'idUnlisted' ? `${note}, ${WAIT_ON_A_LISTED_ID}` : note, miss };
 }

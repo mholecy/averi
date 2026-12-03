@@ -452,24 +452,25 @@ describe('isBareTree: a pixel-scale dismiss region is no screen', () => {
 });
 
 /**
- * One reading of a bare tree, the one every sentence that reports it quotes (ui-tree/verdict.ts#bareTimeoutNote,
- * mcp/tool-text.ts#snapshotNote, flow/engine.ts#describeUnreadCause): its shape, whether it is a presented layer listed
- * alone with no spinner, and what it holds worded by that. The sentences around it stay their owners'.
+ * One reading of a bare tree, the one every sentence that reports it quotes (ui-tree/miss.ts#missNote,
+ * mcp/tool-text.ts#snapshotNote, flow/engine.ts#describeUnreadCause): its shape, its cure (a presented layer listed
+ * alone with no spinner is closed, anything else awaited), and what it holds worded by that. The sentences around it
+ * stay their owners'.
  */
 describe('bareReadingOf: a bare tree read once, for every sentence that reports it', () => {
   it('a launch\'s bare decor: its shape, not presented alone, holding nothing of the app\'s', () => {
     const tree = parseDump(androidXml(''));
     expect(isBareTree(tree)).toBe(true);
-    expect(bareReadingOf(tree)).toEqual({ shape: treeShape(tree), presentedAlone: false, contents: BARE_TREE_CONTENTS });
+    expect(bareReadingOf(tree)).toEqual({ shape: treeShape(tree), cure: 'awaitRender', contents: BARE_TREE_CONTENTS });
   });
 
   it('a presented layer listed alone, listing nothing of its own — idb\'s empty medium sheet and Android\'s empty dialog window: presented alone, holding only that layer', () => {
-    expect(bareReadingOf(emptySheet())).toEqual({ shape: '4 nodes (roles: other ×3, container ×1)', presentedAlone: true, contents: PRESENTED_ALONE_CONTENTS });
-    expect(bareReadingOf(emptyDialog())).toEqual({ shape: '2 nodes (roles: container ×1, other ×1)', presentedAlone: true, contents: PRESENTED_ALONE_CONTENTS });
+    expect(bareReadingOf(emptySheet())).toEqual({ shape: '4 nodes (roles: other ×3, container ×1)', cure: 'closeLayer', contents: PRESENTED_ALONE_CONTENTS });
+    expect(bareReadingOf(emptyDialog())).toEqual({ shape: '2 nodes (roles: container ×1, other ×1)', cure: 'closeLayer', contents: PRESENTED_ALONE_CONTENTS });
   });
 
   it('the same layer with a spinner is still loading: not presented alone, holding nothing of the app\'s', () => {
-    expect(bareReadingOf(spinnerSheet())).toEqual({ shape: '5 nodes (roles: other ×3, container ×1, progress ×1)', presentedAlone: false, contents: BARE_TREE_CONTENTS });
-    expect(bareReadingOf(spinnerDialog())).toEqual({ shape: '3 nodes (roles: container ×2, progress ×1)', presentedAlone: false, contents: BARE_TREE_CONTENTS });
+    expect(bareReadingOf(spinnerSheet())).toEqual({ shape: '5 nodes (roles: other ×3, container ×1, progress ×1)', cure: 'awaitRender', contents: BARE_TREE_CONTENTS });
+    expect(bareReadingOf(spinnerDialog())).toEqual({ shape: '3 nodes (roles: container ×2, progress ×1)', cure: 'awaitRender', contents: BARE_TREE_CONTENTS });
   });
 });

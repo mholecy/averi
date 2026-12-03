@@ -105,11 +105,11 @@ import { countOf } from '../util/count.js';
  * and absence answer `unknown` (verdict.ts — an `absent:` on a host element
  * drawn under the dim does not pass), the ladder refuses a DESTRUCTIVE rung,
  * and a hold restarts (flow/hold-tracker.ts). miss.ts#missOf still says the
- * presented layer, which it decides before the bare read, and the bare
- * sentences say it too (mcp/tool-text.ts#snapshotNote,
- * verdict.ts#bareTimeoutNote, flow/engine.ts#describeUnreadCause, each
- * drawing on the tree's `bareReadingOf`): a bare tree whose root is marked
- * presented and that shows no spinner (`listsPresentedAlone`) is worded
+ * presented layer to a reader with a target, and the bare sentences say it
+ * too (mcp/tool-text.ts#snapshotNote, miss.ts#missNote,
+ * flow/engine.ts#describeUnreadCause, each drawing on the tree's
+ * `bareReadingOf`): a bare tree whose root is marked presented and that
+ * shows no spinner (`listsPresentedAlone`, cure `closeLayer`) is worded
  * `PRESENTED_ALONE_CONTENTS`, with "close the layer", not loading or stuck;
  * one holding a spinner is a layer still loading, and keeps the loading words.
  * Device-confirmed 2026-10-06: the WDA and uiautomator splash shapes and
@@ -303,17 +303,24 @@ export const treeShape = (tree: UiNode): string => {
 };
 
 /**
- * A bare tree as the sentences that report one draw on it: its `shape` (`treeShape`), whether it is a presented layer
- * listed alone with no spinner (`presentedAlone`, `listsPresentedAlone`) — a rendered screen no wait changes — and what
- * it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`). verdict.ts#bareTimeoutNote
- * quotes all three; flow/engine.ts#describeUnreadCause quotes `shape` and `contents`, and flow/engine.ts#presentedCause
- * reads `presentedAlone`; mcp/tool-text.ts#snapshotNote takes `presentedAlone` and `contents`, and counts the nodes
- * itself (`nodeCount`). The advice around it stays with each sentence's owner, which branches on `presentedAlone`.
+ * What cures a bare read (`BareReading`'s `cure`), decided here once — A124's spinner exception with it: `closeLayer`,
+ * a presented layer listed alone with no spinner (`listsPresentedAlone`), a rendered screen no wait changes; else
+ * `awaitRender`, a screen not rendered yet, or a presented layer still loading (a spinner in it).
  */
-export type BareReading = { readonly shape: string; readonly presentedAlone: boolean; readonly contents: string };
+export type BareCure = 'closeLayer' | 'awaitRender';
+
+/**
+ * A bare tree as the sentences that report one draw on it: its `shape` (`treeShape`), what cures it (`cure`,
+ * `BareCure`), and what it holds worded by that (`contents`: `PRESENTED_ALONE_CONTENTS` or `BARE_TREE_CONTENTS`).
+ * ui-tree/miss.ts#missNote quotes all three in a `bare` miss's note; flow/engine.ts#describeUnreadCause quotes `shape`
+ * and `contents`, and flow/engine.ts#presentedCause reads `cure`; mcp/tool-text.ts#snapshotNote takes `cure` and
+ * `contents`, and counts the nodes itself (`nodeCount`). The advice around it stays with each sentence's owner, which
+ * branches on `cure`.
+ */
+export type BareReading = { readonly shape: string; readonly cure: BareCure; readonly contents: string };
 
 /** `tree`'s BareReading — asked of a tree isBareTree called bare; the words are only true of one. */
 export const bareReadingOf = (tree: UiNode): BareReading => {
   const presentedAlone = listsPresentedAlone(tree);
-  return { shape: treeShape(tree), presentedAlone, contents: presentedAlone ? PRESENTED_ALONE_CONTENTS : BARE_TREE_CONTENTS };
+  return { shape: treeShape(tree), cure: presentedAlone ? 'closeLayer' : 'awaitRender', contents: presentedAlone ? PRESENTED_ALONE_CONTENTS : BARE_TREE_CONTENTS };
 };
