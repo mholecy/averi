@@ -265,7 +265,8 @@ class Lab(context: Context, private val screen: Rect) {
         if (offsets.isNotEmpty()) json.put("offsets", JSONObject().apply { offsets.forEach { (k, v) -> put(k, v) } })
         if (strokes.length() > 0) json.put("strokes", JSONArray(strokes.toString()))
         fields?.let { all -> json.put("fields", JSONObject().apply { all.forEach { (k, v) -> put(k, v) } }) }
-        // A form cell's alone: a keypad cell has fields but no focus, keyboard or submits.
+        // A form cell's alone: a keypad cell, or a views cell that reports a field (`field`), has fields but no focus,
+        // keyboard or submits — a views field's focus reaches its `fields` entry and the log's `focus` event alone.
         submits?.let { all ->
             json.put("focus", focus ?: JSONObject.NULL)
             json.put("keyboard", keyboard ?: JSONObject.NULL)

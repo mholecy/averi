@@ -37,8 +37,9 @@ private const val HINT = "Name"
  * A field cell's screen: its field at Base's slot 0 (Base.kt: 300x64 dp, centred, the centre 142 dp down), empty,
  * showing its hint, identified lab.<cell>.name, on a white screen. No suggestions or capitals from the IME, as
  * Forms.kt's fields (no autocorrect, no capitalization): the model holds what was typed. Every change of its text or
- * focus is reported to the state's `fields.name` (Lab.kt#field) and the focus as a form's (Lab.kt#focused) — what the
- * MODEL holds, never what a tree reports.
+ * focus is reported to the state's `fields.name` (Lab.kt#field), and each change of focus as the log's `focus` event
+ * (Lab.kt#focused) — not the state's `focus`, which a form cell's state alone holds — what the MODEL holds, never what
+ * a tree reports.
  */
 internal fun fieldScreen(activity: Activity, cell: Cell, field: FieldCell, lab: Lab): View {
     val px = Px(activity)
@@ -68,7 +69,6 @@ internal fun fieldScreen(activity: Activity, cell: Cell, field: FieldCell, lab: 
         topMargin = px(slotTop(0))
     })
     report()
-    // Ready once laid out and drawn, as Views.kt#viewsScreen's run; never for a screen another cell has replaced.
-    screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
+    settleWhenDrawn(screen, lab)
     return screen
 }
