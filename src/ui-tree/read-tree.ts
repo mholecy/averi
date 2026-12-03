@@ -501,8 +501,9 @@ export function sameTreeWithinPixel(a: UiNode, b: UiNode): boolean {
  * CircularProgressIndicator / LinearProgressIndicator also dumps as (its
  * progress-range semantics give the node that class name); iOS's
  * ProgressIndicator; through WDA an ActivityIndicator — React Native's
- * <ActivityIndicator>; through idb SwiftUI's ProgressView
- * (adapters/ios-tree-source.ts#idbSpinner). A spinner keeps a fixed rect and
+ * <ActivityIndicator>; through idb SwiftUI's ProgressView, UIKit's
+ * UIActivityIndicatorView and React Native's <ActivityIndicator>, each a
+ * `GenericElement` (adapters/ios-tree-source.ts#idbSpinner). A spinner keeps a fixed rect and
  * no text, so `treeFingerprint` reads a loading screen as unchanged. Asked
  * so a list still loading its next page is not called exhausted, and so a
  * screen still loading never holds (ADR 0033). Every progress node with area

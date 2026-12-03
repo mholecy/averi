@@ -278,44 +278,75 @@ describe('parseIdbDescribeAll — batch-4\'s real form-format dump: an empty fie
 });
 
 /**
- * D50 (docs/adr/0033, the D50 sub-bullet): idb spells SwiftUI's `ProgressView()` — a UIActivityIndicatorView beneath —
- * as an unlabelled `GenericElement` with the `UpdatesFrequently` trait (docs/truth/live-records/
- * ios-idb-held-no-spinner-describe-all-d30-1.json, element 2). The idb parser alone reads it as `progress`.
+ * D50 (docs/adr/0033, the D50 sub-bullet and its 2026-12-03 amendment): idb spells a spinner as a `GenericElement`
+ * one of two ways — with the `UpdatesFrequently` trait (SwiftUI's `ProgressView()`, labelled or not:
+ * docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json, element 2; the lab's held-spinners), or,
+ * for a UIKit UIActivityIndicatorView and React Native's <ActivityIndicator>, valued `'1'` with the one trait
+ * `Scrollable` at spinner size (tests/fixtures/truth/ios-iphone17-ios27/held-spinners.idb.json,
+ * tests/fixtures/truth/ios-rn-iphone17-ios27/rn-spinner.idb.json). The idb parser alone reads either as `progress`.
  */
-describe('parseIdbDescribeAll — an unlabelled GenericElement that updates frequently is a spinner (D50)', () => {
+describe('parseIdbDescribeAll — idb\'s two spellings of a spinner (D50)', () => {
   const one = (el: Record<string, unknown>): UiNode => parseIdbDescribeAll(JSON.stringify([el])).children[0];
+  const truth = async (file: string): Promise<Record<string, unknown>[]> =>
+    JSON.parse(await readFile(new URL(`../fixtures/truth/${file}`, import.meta.url), 'utf8')) as Record<string, unknown>[];
+  const heldSpinner = async (id: string): Promise<Record<string, unknown>> =>
+    (await truth('ios-iphone17-ios27/held-spinners.idb.json')).find((e) => e.AXUniqueId === id)!;
+  /** UIKit's medium UIActivityIndicatorView through idb: no trait but `Scrollable`, 20×20, labelled "In progress". */
+  const uikit = (): Promise<Record<string, unknown>> => heldSpinner('lab.held-spinners.uikit');
 
   it.each([false, true])("the recorded spinner (Held.swift's ProgressView, through idb; nested capture: %s) reads `progress`, its value kept", (nested) => {
     expect(one(recordedSpinner(nested))).toMatchObject({ role: 'progress', label: null, value: '1', rect: { x: 191, y: 427, width: 20, height: 20 } });
   });
 
-  it('no value test: a spinner valued 0, or with no value, is still progress; an empty label is no label', () => {
+  it('with the trait, no value test and no label test: valued 0, unvalued, labelled or not, it is progress', () => {
     const spinner = recordedSpinner();
     expect(one({ ...spinner, AXValue: '0' }).role).toBe('progress');
     expect(one({ ...spinner, AXValue: null }).role).toBe('progress');
     expect(one({ ...spinner, AXLabel: '' }).role).toBe('progress');
     expect(one({ ...spinner, traits: ['UpdatesFrequently'] }).role).toBe('progress');
+    expect(one({ ...spinner, AXLabel: 'Loading' })).toMatchObject({ role: 'progress', label: 'Loading' });
   });
 
-  it('a LABELLED GenericElement with the trait stays `other` (residual: a labelled idb spinner is content) — a whitespace label too', () => {
-    expect(one({ ...recordedSpinner(), AXLabel: 'Loading' })).toMatchObject({ role: 'other', label: 'Loading' });
-    expect(one({ ...recordedSpinner(), AXLabel: ' ' }).role).toBe('other');
+  it('the lab\'s held-spinners: the unlabelled and the labelled SwiftUI ProgressView (the trait) and UIKit\'s spinner (no trait) — each `progress`', async () => {
+    expect(one(await heldSpinner('lab.held-spinners.swiftui'))).toMatchObject({ role: 'progress', label: null, value: '1' });
+    expect(one(await heldSpinner('lab.held-spinners.labelled'))).toMatchObject({ role: 'progress', label: 'Loading', value: '1' });
+    expect(await uikit()).toMatchObject({ AXValue: '1', traits: ['Scrollable'], frame: { width: 20, height: 20 } });
+    expect(one(await uikit())).toMatchObject({ role: 'progress', label: 'In progress', value: '1' });
   });
 
-  it("a GenericElement without the trait stays `other` — the keyboard's spacer (form-keyboard.idb.json)", async () => {
-    const all = JSON.parse(
-      await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/form-keyboard.idb.json', import.meta.url), 'utf8'),
-    ) as Record<string, unknown>[];
-    const spacer = all.find((e) => e.type === 'GenericElement');
+  it('the lab\'s rn-spinner: React Native\'s <ActivityIndicator>, listed without its testID — `progress`', async () => {
+    const [, spinner] = await truth('ios-rn-iphone17-ios27/rn-spinner.idb.json');
+    expect(spinner).toMatchObject({ type: 'GenericElement', AXUniqueId: null, AXValue: '1', traits: ['Scrollable'] });
+    expect(one(spinner!)).toMatchObject({ role: 'progress', label: 'In progress' });
+  });
+
+  it('without the trait, each part narrows it: unvalued, valued 0, past 40 pt either way, no area, another trait beside `Scrollable`, no traits — `other`', async () => {
+    const spinner = await uikit();
+    const at = (width: number, height: number) => ({ ...spinner, frame: { x: 191, y: 413, width, height } });
+    expect(one({ ...spinner, AXValue: null }).role).toBe('other');
+    expect(one({ ...spinner, AXValue: '0' }).role).toBe('other');
+    expect(one(at(41, 41)).role).toBe('other');
+    expect(one(at(41, 20)).role).toBe('other');
+    expect(one(at(20, 41)).role).toBe('other');
+    expect(one(at(0, 0)).role).toBe('other');
+    expect(one({ ...spinner, traits: ['NotEnabled', 'Scrollable'] }).role).toBe('other');
+    expect(one({ ...spinner, traits: [] }).role).toBe('other');
+    expect(one({ ...spinner, traits: null }).role).toBe('other');
+    expect(one(at(40, 40)).role).toBe('progress'); // the bound itself
+  });
+
+  it("a GenericElement with neither spelling stays `other` — the keyboard's spacer (form-keyboard.idb.json)", async () => {
+    const spacer = (await truth('ios-iphone17-ios27/form-keyboard.idb.json')).find((e) => e.type === 'GenericElement');
     expect(spacer).toMatchObject({ traits: ['Scrollable', 'Spacer'] });
     expect(one(spacer!).role).toBe('other');
     expect(one({ ...spacer!, traits: null }).role).toBe('other');
   });
 
-  it('another type with the trait keeps its own role — a StaticText clock is text, an Other a container', () => {
+  it('another type with either spelling keeps its own role — a StaticText clock is text, an Other a container', async () => {
     const frame = { x: 20, y: 100, width: 80, height: 20 };
     expect(one({ type: 'StaticText', AXLabel: null, AXValue: '00:12', traits: ['StaticText', 'UpdatesFrequently'], frame }).role).toBe('text');
     expect(one({ type: 'Other', AXLabel: null, AXValue: '1', traits: ['UpdatesFrequently'], frame }).role).toBe('container');
+    expect(one({ ...(await uikit()), type: 'StaticText' }).role).toBe('text');
   });
 });
 
@@ -693,9 +724,9 @@ describe('createIosTreeSource — which backend a kind gets, pinned by what the 
 });
 
 // D66: idb's `enabled` (a JSON boolean on every element of a full capture) — `false` marks the node `disabled`
-// (types.ts#UiNode.disabled, docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md). No committed idb
-// capture holds a `false` (the lab apps have no disabled control): the positive case below is SYNTHETIC, a real capture
-// with one element flipped.
+// (types.ts#UiNode.disabled, docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md). The positive case
+// below is SYNTHETIC, a real capture with one element flipped; the lab's disabled controls as idb lists them are
+// tests/adapters/ios-lab-disabled-spinner.test.ts's.
 describe('idb `enabled` → `disabled: true` (D66)', () => {
   const truth = (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
   const marked = (tree: UiNode) => tree.children.filter((n) => n.disabled !== undefined).map((n) => n.identifier);

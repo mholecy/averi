@@ -47,8 +47,13 @@ export const reactNative: KnownFile = {
     [BANNER_IDB]: 6,
     [`${IOS_RN}/rn-banner.wda.json`]: 6,
     // rn-spinner and rn-disabled (D37/D50, D66): no targets, no row — what each source spells is pinned in
-    // tests/adapters/uiautomator-lab-disabled-spinner.test.ts.
+    // tests/adapters/uiautomator-lab-disabled-spinner.test.ts (uiautomator) and
+    // tests/adapters/ios-lab-disabled-spinner.test.ts (idb, WDA).
     [`${ANDROID_RN}/rn-spinner.xml`]: 0,
     [`${ANDROID_RN}/rn-disabled.xml`]: 0,
+    [`${IOS_RN}/rn-spinner.idb.json`]: 0,
+    [`${IOS_RN}/rn-spinner.wda.json`]: 0,
+    [`${IOS_RN}/rn-disabled.idb.json`]: 0,
+    [`${IOS_RN}/rn-disabled.wda.json`]: 0,
   },
 };

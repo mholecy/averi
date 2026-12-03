@@ -185,12 +185,16 @@ interface IdbElement {
   frame?: Rect;
   /**
    * idb's accessibility traits (`["StaticText", "Header", "Scrollable"]`): read for `Header` (UiNode.heading),
-   * `SecureTextField` (idbSecure) and `UpdatesFrequently` (idbSpinner).
+   * `SecureTextField` (idbSecure) and `UpdatesFrequently` or a lone `Scrollable` (idbSpinner).
    */
   traits?: string[] | null;
   /** idb's AX subrole — `AXSecureTextField` on a secure field (UiNode.secure), null elsewhere in the lab's captures. */
   subrole?: string | null;
-  /** idb's enabled state, a JSON boolean on every element of a full capture (`true` in every committed one) — UiNode.disabled. */
+  /**
+   * idb's enabled state, a JSON boolean on every element of a full capture — UiNode.disabled. `false` on the lab's
+   * disabled controls (tests/fixtures/truth/ios-iphone17-ios27/open-disabled.idb.json, the `NotEnabled` trait beside
+   * it; tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json), `true` on every other committed element.
+   */
   enabled?: boolean | null;
 }
 
@@ -254,24 +258,45 @@ function idbTree(elements: IdbElement[]): UiNode {
   });
 }
 
+/** The largest side, in points, of a spinner idb spells without `UpdatesFrequently` (idbSpinner's second spelling). */
+const TRAITLESS_SPINNER_MAX_PT = 40;
+
 /**
- * Whether the element is idb's spelling of a SPINNER (backlog D50, ADR 0033's D50 sub-bullet): SwiftUI's
- * `ProgressView()` — a UIActivityIndicatorView beneath — lists as a `GenericElement` with no label and the
- * `UpdatesFrequently` trait (docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json: value `'1'`,
- * traits `["UpdatesFrequently","Scrollable"]`, 20×20). So it reads `progress` — read-tree.ts#showsProgress stops a hold
- * on it and bare-tree.ts counts it, unlabelled, as decoration — as WDA's `ActivityIndicator` does (D27). Here, not
- * in the shared IOS_ROLE_MAP: the rule reads a trait, which WDA does not print. All three parts narrow it:
- * `GenericElement` alone is too wide (the keyboard's unlabelled `["Scrollable","Spacer"]` element, 402×284, would
- * read as loading on every keyboard-up screen); the trait alone is too wide (a `StaticText` clock or timer carries
- * it); a label makes it content. No value test: a stopped or older spinner may read `'0'` or a word — so an UNVALUED
- * one is re-roled too and, not an unlabelled, unvalued structural leaf, covers its rect in
- * ui-tree/draw-order.ts (as WDA's does): a tap under it reads covered — the safe direction.
- * Residuals, stated: a LABELLED idb spinner stays `other` and content; UIKit's and React Native's spinners through idb
- * are assumed to share this shape (unmeasured, D37); an app-made unlabelled live element (a custom counter carrying
- * the trait) reads as loading — the safe direction, bounded by `ensureTimeoutMs` / `maxSwipes`.
+ * Whether the element is idb's spelling of a SPINNER (backlog D50, ADR 0033's D50 sub-bullet and its 2026-12-03
+ * amendment). idb names no progress type: every spinner the lab has shown lists as a `GenericElement` valued `'1'`, in
+ * one of two spellings, each read here.
+ * - With the `UpdatesFrequently` trait: SwiftUI's `ProgressView()`, labelled or not
+ *   (docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json, traits `["UpdatesFrequently","Scrollable"]`,
+ *   20×20; tests/fixtures/truth/ios-iphone17-ios27/held-spinners.idb.json's `swiftui` and `labelled`, the latter 61×47).
+ *   No value test and no size test on this spelling: a stopped or older one may read `'0'` or a word.
+ * - Without it: a UIKit UIActivityIndicatorView and React Native's <ActivityIndicator> (held-spinners.idb.json's
+ *   `uikit`; tests/fixtures/truth/ios-rn-iphone17-ios27/rn-spinner.idb.json) list valued `'1'` with the one trait
+ *   `Scrollable`, 20×20 — so that, at most TRAITLESS_SPINNER_MAX_PT a side and with area, reads as one too.
+ * No label test on either: idb gives UIKit's spinner a label of its own ("In progress", localised), and a labelled one
+ * is a spinner still. So it reads `progress` — read-tree.ts#showsProgress stops a hold on it, and bare-tree.ts counts
+ * it as decoration when unlabelled, as content when labelled — as WDA's `ActivityIndicator` does (D27). Here, not in
+ * the shared IOS_ROLE_MAP: the rule reads traits, which WDA does not print. What narrows it: `GenericElement` alone is
+ * too wide (the keyboard's unlabelled `["Scrollable","Spacer"]` element, 402×284, would read as loading on every
+ * keyboard-up screen); the trait alone is too wide (a `StaticText` clock or timer carries it); without the trait, the
+ * value, the lone trait and the size each are needed (a React Native Pressable lists as an unvalued `GenericElement`
+ * with `Scrollable`, tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json). An UNVALUED spinner with the
+ * trait is re-roled too and, not an unlabelled, unvalued structural leaf, covers its rect in ui-tree/draw-order.ts (as
+ * WDA's does): a tap under it reads covered — the safe direction.
+ * Residuals, stated (ADR 0033's 2026-12-03 amendment): a trait-less spinner larger than 40 pt, or a stopped one
+ * whose value is not `'1'`, stays `other`; a small valued element of the same shape (a React Native badge reading
+ * "1") reads as loading, and so does an app-made live element carrying the trait (a custom counter) — the safe
+ * direction, bounded by `ensureTimeoutMs` / `maxSwipes`; both spellings measured on one simulator, one iOS (27.0).
  */
 function idbSpinner(el: IdbElement): boolean {
-  return el.type === 'GenericElement' && el.traits?.includes('UpdatesFrequently') === true && (el.AXLabel ?? '') === '';
+  if (el.type !== 'GenericElement') return false;
+  const traits = el.traits ?? [];
+  if (traits.includes('UpdatesFrequently')) return true;
+  const width = el.frame?.width ?? 0;
+  const height = el.frame?.height ?? 0;
+  return (
+    el.AXValue === '1' && traits.length === 1 && traits[0] === 'Scrollable' &&
+    width > 0 && width <= TRAITLESS_SPINNER_MAX_PT && height > 0 && height <= TRAITLESS_SPINNER_MAX_PT
+  );
 }
 
 /**
