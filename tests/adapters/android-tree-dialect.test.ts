@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { XMLParser } from 'fast-xml-parser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fillField } from '../../src/interact/fill.js';
 import { fillReply } from '../../src/interact/fill-text.js';
@@ -643,6 +644,58 @@ describe('parseUiautomatorXml — a text input\'s hint (2026-10-09)', () => {
     expect(textView).toMatchObject({ role: 'text', label: 'Hello' });
     expect(textView).not.toHaveProperty('placeholder');
     expect(blankHint).not.toHaveProperty('placeholder');
+  });
+});
+
+// A144 (closed: not possible from the dump alone). Every node of every captured Android dump carries the attributes
+// below and no other — `NAF` only where uiautomator sets it — so nothing in a dump names a hint or says one is showing:
+// an EMPTY classic field dumps its hint as its `text` (views-autocomplete's `text="Name"`), indistinguishable from a
+// field holding that text. normalizeNode's `hint` read stays for a dump that carries one. A capture whose node carries
+// any other attribute fails here; a `hint` (or a showing-hint flag) reopens A144.
+const DUMPED_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'index', 'text', 'resource-id', 'class', 'package', 'content-desc', 'checkable', 'checked', 'clickable', 'enabled',
+  'focusable', 'focused', 'scrollable', 'long-clickable', 'password', 'selected', 'bounds', 'NAF',
+]);
+
+/** Each node of a uiautomator dump whose attributes leave DUMPED_ATTRIBUTES, as `<class> [<bounds>]: <names>`. */
+function beyondDumpedAttributes(xml: string): string[] {
+  type Raw = { node?: Raw[] } & Record<string, unknown>;
+  const parsed = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', isArray: (name) => name === 'node' }).parse(xml) as { hierarchy?: Raw };
+  const out: string[] = [];
+  const walk = (n: Raw): void => {
+    const extra = Object.keys(n).filter((k) => k.startsWith('@_') && !DUMPED_ATTRIBUTES.has(k.slice(2))).map((k) => k.slice(2));
+    if (extra.length > 0) out.push(`${String(n['@_class'])} ${String(n['@_bounds'])}: ${extra.join(', ')}`);
+    for (const child of n.node ?? []) walk(child);
+  };
+  for (const root of parsed.hierarchy?.node ?? []) walk(root);
+  return out;
+}
+
+const TRUTH = new URL('../fixtures/truth/', import.meta.url);
+/** Every uiautomator dump of the truth corpus, as `<capture dir>/<file>`. */
+const CAPTURED_DUMPS: readonly string[] = readdirSync(TRUTH)
+  .filter((d) => d.startsWith('android-'))
+  .flatMap((d) => readdirSync(new URL(`${d}/`, TRUTH)).filter((f) => f.endsWith('.xml')).map((f) => `${d}/${f}`));
+
+describe('the census of what a captured uiautomator dump says of a node (A144)', () => {
+  it('the corpus is there', () => {
+    expect(CAPTURED_DUMPS.length).toBeGreaterThanOrEqual(66);
+  });
+
+  it('every node of every captured dump carries only the measured attributes: none names a hint', () => {
+    const found = CAPTURED_DUMPS.flatMap((f) => beyondDumpedAttributes(readFileSync(new URL(f, TRUTH), 'utf8')).map((n) => `${f}  ${n}`));
+    expect(found, `A captured dump carries an attribute the census has not seen. A \`hint\` (or a showing-hint flag) reopens A144: the dump can then tell an empty field's hint from its value:\n${found.join('\n')}\n`).toEqual([]);
+  });
+
+  it('a node carrying `hint=` is named, with what else it carries beyond the set', () => {
+    const xml = `<hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node index="0" text="Name" hint="Name" showing-hint="true" class="android.widget.EditText" password="false" bounds="[0,100][1080,220]" /></node></hierarchy>`;
+    expect(beyondDumpedAttributes(xml)).toEqual(['android.widget.EditText [0,100][1080,220]: hint, showing-hint']);
+  });
+
+  it('the measured set holds the views-autocomplete capture: its empty field shows its hint as `text`', () => {
+    const xml = readFileSync(new URL('android-averi_lab-api33/views-autocomplete.xml', TRUTH), 'utf8');
+    expect(beyondDumpedAttributes(xml)).toEqual([]);
+    expect(xml).toMatch(/<node [^>]*text="Name"[^>]*class="android\.widget\.AutoCompleteTextView"/);
   });
 });
 
