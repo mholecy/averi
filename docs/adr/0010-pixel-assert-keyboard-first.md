@@ -1087,13 +1087,12 @@ tests/mcp/tools.test.ts: a `timeoutMs` of 2³¹ is refused at parse with nothing
 on purpose before a read finds the target: a page told across the stroke may still hold the target further on. Once a
 read HAS found it, the candidates are the target's own scroll views, and one told across the stroke moves nothing of
 them. Measured on the averi_lab AVD (D37's lab cell dialog-carousel-cut,
-docs/truth/live-records/android-dialog-edge-w9-1.json
-to -3): `scroll_until` C with `fully: true`, direction down. C was read at once, clipped at right inside a carousel
-told horizontal, its only scroll view. Each call sent three vertical strokes inside the carousel
-(`540 1246 → 1106` twice, `540 1106 → 1176`); the offset stayed 418, and the app logged C's tap about 306 ms after
-each touch-down. A Compose clickable fires on lift-off when no scroll container consumed the drag, and a
-`horizontalScroll` does not consume a vertical one. A read pressed the card it was asked to reveal, three times, and
-the reply said only "content exhausted"
+docs/truth/live-records/android-dialog-edge-w9-1.json to -3): `scroll_until` C with `fully: true`, direction down. C was
+read at once, clipped at right inside a carousel told horizontal, its only scroll view. Each call sent three vertical
+strokes inside the carousel (`540 1246 → 1106` twice, `540 1106 → 1176`); the offset stayed 418, and the app logged C's
+tap about 306 ms after each touch-down. A Compose clickable fires on lift-off when no scroll container consumed the
+drag, and a `horizontalScroll` does not consume a vertical one. A read pressed the card it was asked to reveal, three
+times, and the reply said only "content exhausted"
 (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
 
 **Decision.** (a) The rule narrows to that path. In `src/interact/stroke-plan.ts#planStroke`, when the target is read
@@ -1102,69 +1101,67 @@ candidate taken scrolls only across the stroke), no stroke is drawn: no box, no 
 plan returns `src/interact/stroke-plan.ts#StrokePlan.across` (`AcrossOnly`: the scroll view's rect, the axis the tree
 tells, the stroke's `toward`, and the candidates along it judged without room), beside D80's `noRoom`.
 
-(b) The round (`src/interact/scroll-rounds.ts#round`) stops before `send`, as D80's `noRoom` stop does, after the
-bound and before the presented hold. It is judged every round and for each `toward`, so the turn of a `fully: true`
-call's course is refused too; `centreStroke`'s one stroke toward a side uiautomator left unknown is not drawn either,
-and the stop is made visible as it stands. A round whose tree did not read holds for one read first, as D80's stop
-does. The outcome is `src/interact/scroll-rounds.ts#ScrollOutcome`'s `across`, with
-the judged match, what it was short of (`shortfall` with no bound), and the scroll view as
-`src/interact/stroke-plan.ts#acrossUnstroked` gives it: its rect and axis, and the largest scroll view of the whole
-tree told along the stroke, if any (the same walk as `strokedAcross`'s `along`).
+(b) The round (`src/interact/scroll-rounds.ts#round`) stops before `send`, as D80's `noRoom` stop does, after the bound
+and before the presented hold. It is judged every round and for each `toward`, so the turn of a `fully: true` call's
+course is refused too; `centreStroke`'s one stroke toward a side uiautomator left unknown is not drawn either, and the
+stop is made visible as it stands. A round whose tree did not read holds for one read first, as D80's stop does. The
+outcome is `src/interact/scroll-rounds.ts#ScrollOutcome`'s `across`, with the judged match, what it was short of
+(`shortfall` with no bound), and the scroll view as `src/interact/stroke-plan.ts#acrossUnstroked` gives it: its rect and
+axis, and the largest scroll view of the whole tree told along the stroke, if any (the same walk as `strokedAcross`'s
+`along`).
 
-(c) The words (`src/interact/scroll-text.ts#acrossStopText`), after the judged shortfall as the exhausted stop words
-it: `scroll_until id:"lab.dialog-carousel-cut.C" stopped before any swipe — element is in the viewport but CLIPPED at
-right, at most 90% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge —
-its scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe
-down over it would move nothing but may press what it touches down on, and none was sent — scroll_until with
-direction left or right`. With a scroll view told along the stroke it is named, `but which had no room for a swipe`
-where the plan judged it so, else `which is not one of the element's scroll views`, and the way out adds `or swipe
-inside that one (swipe, its coordinates), then scroll_until it` (the target is read, so `within` would be ignored).
-After swipes, `stopped after 1 swipe, without swiping further` already says none followed, so the sentence ends at
-`may press what it touches down on`. On a round whose tree did not read (the outcome's `unread`), no walk was made, so
-nothing is said of the tree's other scroll views: `its scroll view 0,640 402x200 scrolls horizontally, so a swipe down
-over it would move nothing but may press what it touches down on — scroll_until with direction left or right`.
+(c) The words (`src/interact/scroll-text.ts#acrossStopText`), after the judged shortfall as the exhausted stop words it:
+`scroll_until id:"lab.dialog-carousel-cut.C" stopped before any swipe — element is in the viewport but CLIPPED at right,
+at most 90% of it is in the viewport — uiautomator does not say how far it runs past the window's right edge — its
+scroll view 199,1059 682x234 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe down
+over it would move nothing but may press what it touches down on, and none was sent — scroll_until with direction left
+or right`. With a scroll view told along the stroke it is named, `but which had no room for a swipe` where the plan
+judged it so, else `which is not one of the element's scroll views`, and the way out adds `or swipe inside that one
+(swipe, its coordinates), then scroll_until it` (the target is read, so `within` would be ignored). After swipes,
+`stopped after 1 swipe, without swiping further` already says none followed, so the sentence ends at `may press what it
+touches down on`. On a round whose tree did not read (the outcome's `unread`), no walk was made, so nothing is said of
+the tree's other scroll views: `its scroll view 0,640 402x200 scrolls horizontally, so a swipe down over it would move
+nothing but may press what it touches down on — scroll_until with direction left or right`.
 
 (d) The sources are the told axes only: uiautomator's class (`src/adapters/android-tree-dialect.ts#AXIS_BY_CLASS`) and
 WDA's `Table` or content extent. An unknown axis is never across. idb lists no scroll view, but once the target's
 content is seen carried, the motion ledger's region stands for its scroll view with the axis it moved on
-(`src/interact/motion-shown.ts`). That view is marked untold (`src/interact/stroke-plan.ts#untoldView`), it stays
-untold until a read's tree tells its rect, and it makes no across fact: on idb the fallback over the region is as
-before (else an auto-advancing banner seen carried sideways would stop a `down` call with "the tree shows none
-that may scroll vertically", which idb's tree cannot say). Unchanged too: the fallback before the target is read (D59b),
-`clearLane`, the `fully: true` probe (already never sent
-across), and `strokedAcross` after strokes that were sent.
+(`src/interact/motion-shown.ts`). That view is marked untold (`src/interact/stroke-plan.ts#untoldView`), it stays untold
+until a read's tree tells its rect, and it makes no across fact: on idb the fallback over the region is as before (else
+an auto-advancing banner seen carried sideways would stop a `down` call with "the tree shows none that may scroll
+vertically", which idb's tree cannot say). Unchanged too: the fallback before the target is read (D59b), `clearLane`,
+the `fully: true` probe (already never sent across), and `strokedAcross` after strokes that were sent.
 
 **Residuals.** (1) The unread path whose every candidate is across (D59b's page) and the strokes over the screen box
 still go as before, and so does idb's stroke over a region its motion showed. Whether they press what they land on is
 not measured (backlog D89). (2) The stop sends nothing, so a target in a carousel told horizontal and asked for `down`
-now fails at once, where it failed after its swipes before. The reply names the
-directions that do scroll it.
+now fails at once, where it failed after its swipes before. The reply names the directions that do scroll it.
 
-**Golden.** Against round/2026-12-03-w9: 1791 checks, mismatches 107 as before, Changed 1 —
-android-averi_lab-api33/dialog-carousel-cut.xml C `fully`: 3 swipes, then "content exhausted", became 0 swipes and
-the across stop. Strike 0, re-pin 0.
+**Golden.** Against f4ce88a1: 1791 checks, mismatches 107 as before, Changed 1 —
+android-averi_lab-api33/dialog-carousel-cut.xml C `fully`: 3 swipes, then "content exhausted", became 0 swipes and the
+across stop. Strike 0, re-pin 0.
 
 **Tests.** tests/interact/stroke-plan.test.ts: mp-native Account Detail as captured, `down` gives no stroke and the
 across fact, `right` unchanged; a D59b control (a vertical list stroked `right` with no target read keeps the list's
 box); `acrossUnstroked` with and without `along`, and with a strip judged without room; idb's carousel-in-list with a
 region the motion showed moving sideways, stroked `down` with the target read: no across fact, the stroke over the
-region. tests/interact/scroll-rounds.test.ts: Account Detail `down` stops before any swipe, with and without a list
-told vertical; a card the screen cuts at its top, `fully: true` down: the turn `up` is refused, at once and after a
-swipe (the sentence said once); a carousel in a 30-px strip told vertical: "but which had no room for a swipe"; a
-round whose tree did not read: the stop after the confirming reads, nothing said of the tree; the stroke across a
-vertical list of full-width rows (direction right) stays green. tests/interact/scroll-dialog-edge-cell.test.ts:
-dialog-carousel-cut `fully: true` down, no stroke, the whole sentence; the plain stop down on C cut at the window's
-bottom: `centreStroke`'s stroke not sent. tests/interact/scroll-flush-reveal.test.ts: on the read that proves the cut
-with only a list across the axis, the caller's stroke `down` is refused, the flush cut kept in the reply. Those reads
-no longer reach a reveal after a stroke across the list, nor the stuck stop on strokes that moved nothing; the two
-tests that pinned them were dropped, and the stuck stop's words for a proven cut are pinned on that stop as built.
-Mutants, each killed: the `untold` check dropped, or `untold` lost when a read refreshes the view; no across fact at
-all; the unread wording read as a read's; the two `along` wordings swapped; only the caller's direction refused; the
-second "no further swipe" restored; the stuck flush-cut words cut.
+region. tests/interact/scroll-rounds.test.ts: Account Detail `down` stops before any swipe, with and without a list told
+vertical; a card the screen cuts at its top, `fully: true` down: the turn `up` is refused, at once and after a swipe
+(the sentence said once); a carousel in a 30-px strip told vertical: "but which had no room for a swipe"; a round whose
+tree did not read: the stop after the confirming reads, nothing said of the tree; the stroke across a vertical list of
+full-width rows (direction right) stays green. tests/interact/scroll-dialog-edge-cell.test.ts: dialog-carousel-cut
+`fully: true` down, no stroke, the whole sentence; the plain stop down on C cut at the window's bottom: `centreStroke`'s
+stroke not sent. tests/interact/scroll-flush-reveal.test.ts: on the read that proves the cut with only a list across the
+axis, the caller's stroke `down` is refused, the flush cut kept in the reply. Those reads no longer reach a reveal after
+a stroke across the list, nor the stuck stop on strokes that moved nothing; the two tests that pinned them were dropped,
+and the stuck stop's words for a proven cut are pinned on that stop as built. Mutants, each killed: the `untold` check
+dropped, or `untold` lost when a read refreshes the view; no across fact at all; the unread wording read as a read's;
+the two `along` wordings swapped; only the caller's direction refused; the second "no further swipe" restored; the stuck
+flush-cut words cut.
 
-**Live.** docs/truth/live-records/android-dialog-edge-w9-4.json to -6 (emulator-5554): each run exit 0, the `fully`
-case LOUD and said so, the app's log holding one touch per case, the judge's own tap at 694,1176, and the carousel's
-offset 418 unchanged.
+**Live.** docs/truth/live-records/android-dialog-edge-w9-4.json to -6 (emulator-5554): each run exit 0, the `fully` case
+LOUD and said so, the app's log holding one touch per case, the judge's own tap at 694,1176, and the carousel's offset
+418 unchanged.
 
 ## Bug note
 

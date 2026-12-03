@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-// The held family (fixtures/apps/cells/held.json, backlog D30): a screen that renders late, for the live golden's
-// `ensure` group (scripts/truth/live-ensure.ts) — ensure_state's second look on a device, ADR 0033's held "no".
+// The held family (fixtures/apps/cells/held.json, backlog D30): screens that render late, for the live golden's
+// `ensure` group (scripts/truth/live-ensure.ts) — ensure_state's second look on a device, ADR 0033's held "no" — and
+// one static screen of spinners.
 //
 // - `held-no`: ready at once while it draws nothing — plain white, no accessibility element: a bare tree
 //   (src/ui-tree/bare-tree.ts; tests/truth/held-bare.test.ts) — for the catalog's `held.bareMs` (6 s: long, so the
@@ -12,12 +13,13 @@ import UIKit
 // - `held-spinners` (iOS only, backlog D37/D50; HeldSpinners): no phases — three spinners from launch, ready at once:
 //   how idb and WDA spell each kind.
 //
-// Each element is identified lab.<cell>.<tag> (welcome, continue, home). Every phase change is logged (`phase`, `bare`
-// / `spinner` / `welcome` / `home`, or `unconfigured`) before it is drawn, Continue's press as the `tap` `continue` —
-// the judges' clock.
+// Each element is identified lab.<cell>.<tag>: welcome, continue, home in the cells of phases; swiftui, uikit,
+// labelled in held-spinners. In the cells of phases every phase change is logged (`phase`, `bare` / `spinner` /
+// `welcome` / `home`, or `unconfigured`) before it is drawn, Continue's press as the `tap` `continue` — the judges'
+// clock; held-spinners logs no phase.
 
-/// What a held cell draws, its raw value the tag its `phase` event logs. `unconfigured`: the catalog gave the cell no
-/// `held` (a stale catalog, an old build) — it stays bare, and says so (live-ensure.ts SKIPs on it).
+/// What a held cell of phases draws, its raw value the tag its `phase` event logs. `unconfigured`: the catalog gave the
+/// cell no `held` (a stale catalog, an old build) — it stays bare, and says so (live-ensure.ts SKIPs on it).
 enum HeldPhase: String {
     case bare, unconfigured, spinner, welcome, home
 }

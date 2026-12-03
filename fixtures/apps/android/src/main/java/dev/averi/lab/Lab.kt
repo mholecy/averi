@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
@@ -299,11 +300,14 @@ internal fun identifiedAs(v: View, id: String) {
 /**
  * A layout's frame on the SCREEN, unclipped: its position in the window plus the window's place on the screen, and its
  * laid-out size — a row cut by its scroll container, or off the screen, keeps its whole frame (boundsInWindow would
- * clip it), so the truth sees where the frame runs on past the clip.
+ * clip it), so the truth sees where the frame runs on past the clip. `inRoot`: its position in the composition's root
+ * view instead, plus that view's place on the screen — for a composition whose root view need not lie at its window's
+ * origin (a dialog's, Presented.kt#DialogCarousel), where the view's offset in its window would else be counted twice.
+ * The activity's own composition lies at its window's origin, so the two agree there.
  */
-fun screenFrame(view: View, c: LayoutCoordinates): Rect {
+fun screenFrame(view: View, c: LayoutCoordinates, inRoot: Boolean = false): Rect {
     val at = IntArray(2).also(view::getLocationOnScreen)
-    val p = c.positionInWindow()
+    val p = if (inRoot) c.positionInRoot() else c.positionInWindow()
     val x = at[0] + p.x.roundToInt()
     val y = at[1] + p.y.roundToInt()
     return Rect(x, y, x + c.size.width, y + c.size.height)

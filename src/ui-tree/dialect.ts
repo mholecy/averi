@@ -35,7 +35,8 @@ export interface TreeDialect {
   /**
    * The source CUTS a node's bounds AT THE SCREEN'S EDGE whatever scroll view it lies past (`boundsCutAtScreen`:
    * uiautomator's), so a side lying on the screen's edge runs on an unknown distance past it. In a dialog the edge is
-   * the dialog window's, the dump's root (measured: scroll-clips.ts#cutAtScreenEdges).
+   * the dialog window's, the dump's root — measured at the right edge, the other edges assumed alike
+   * (scroll-clips.ts#cutAtScreenEdges).
    */
   readonly cutsAtScreen: boolean;
   /**
