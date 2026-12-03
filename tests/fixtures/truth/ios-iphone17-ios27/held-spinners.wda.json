@@ -1,0 +1,283 @@
+{
+ "value": {
+  "customActions": null,
+  "nativeFrame": "{{0, 0}, {402, 874}}",
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "frame": "{{0, 0}, {402, 874}}",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 0}, {402, 874}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 0}, {402, 874}}",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 0}, {402, 874}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 0}, {402, 874}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 0}, {402, 874}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 0}, {402, 874}}",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{191, 313.66666666666663}, {20, 20}}",
+              "label": null,
+              "rawIdentifier": "lab.held-spinners.swiftui",
+              "traits": "UpdatesFrequently",
+              "frame": "{{191, 313}, {20, 21}}",
+              "isVisible": "0",
+              "type": "ActivityIndicator",
+              "value": "1",
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{191, 313.66666666666663}, {20, 20}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{191, 313}, {20, 21}}",
+                "isVisible": "1",
+                "type": "ActivityIndicator",
+                "value": "1",
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 313,
+                 "x": 191,
+                 "width": 20,
+                 "height": 21
+                }
+               }
+              ],
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.held-spinners.swiftui",
+              "rect": {
+               "y": 313,
+               "x": 191,
+               "width": 20,
+               "height": 21
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{191, 413.66666666666663}, {20, 20}}",
+              "label": "In progress",
+              "rawIdentifier": "lab.held-spinners.uikit",
+              "traits": "",
+              "frame": "{{191, 413}, {20, 21}}",
+              "isVisible": "1",
+              "type": "ActivityIndicator",
+              "value": "1",
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.held-spinners.uikit",
+              "rect": {
+               "y": 413,
+               "x": 191,
+               "width": 20,
+               "height": 21
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{170.66667175292969, 513.66668701171875}, {60.666671752929688, 46.7169189453125}}",
+              "label": "Loading",
+              "rawIdentifier": "lab.held-spinners.labelled",
+              "traits": "UpdatesFrequently",
+              "frame": "{{170, 513}, {62, 48}}",
+              "isVisible": "1",
+              "type": "ActivityIndicator",
+              "value": "1",
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{191, 513.66666666666663}, {20, 20}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{191, 513}, {20, 21}}",
+                "isVisible": "1",
+                "type": "ActivityIndicator",
+                "value": "1",
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 513,
+                 "x": 191,
+                 "width": 20,
+                 "height": 21
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{0, 0}, {0, 0}}",
+                "label": "Loading",
+                "rawIdentifier": null,
+                "traits": "StaticText",
+                "frame": "{{0, 0}, {0, 0}}",
+                "isVisible": "0",
+                "type": "StaticText",
+                "value": "Loading",
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "Loading",
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 0,
+                 "height": 0
+                }
+               }
+              ],
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.held-spinners.labelled",
+              "rect": {
+               "y": 513,
+               "x": 170,
+               "width": 62,
+               "height": 48
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "isNativeAccessibilityElement": "0",
+  "isFocused": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": null
+}
