@@ -421,9 +421,10 @@ export interface KeyboardState {
  * changed what it draws (`tag` `bare`, `spinner`, `welcome`, `home`; `unconfigured` when its catalog entry has no
  * `held`; Held.swift, Held.kt) — the live ensure group's
  * clock (live-ensure.ts). `screen` a screen-change cell's drag replaced its page (`tag` `two`; Views.kt#swapScreen) —
- * the live changed cases' premise (live-changed.ts).
+ * the live changed cases' premise (live-changed.ts). `jump` a kept-chrome scroll cell's drag carried its list past every
+ * row it showed (`tag` `list`; ViewsChromeSwap.kt#chromeScrollScreen) — the live scrolled cases' premise.
  */
-export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase' | 'screen';
+export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase' | 'screen' | 'jump';
 
 /** One thing the app logged, as the truth keeps it. */
 export interface ProbeEvent {

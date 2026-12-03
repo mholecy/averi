@@ -18,7 +18,9 @@ package dev.averi.lab
 // Also the screen-change cells (backlog A136, `swapScreen`; a `SwapCell` each): a drag on a list that replaces the
 // screen, the live golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework
 // ActionBar, in a dialog; and (backlog A139) under AppCompat's chrome (ViewsAppCompat.kt) and inside an app's kept
-// chrome (ViewsChromeSwap.kt).
+// chrome (ViewsChromeSwap.kt). Beside them (backlog A141) two scroll cells inside that kept chrome whose drag replaces
+// every row the list showed but not the screen (ViewsChromeSwap.kt#ChromeScrollCell): what a scoped screen-change rule
+// must still read as a scroll.
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // Where their pages lie is each cell's SwapWindow: views-dialog-swap's are not hosted by the activity's setContentView
 // either, but live in a framework Dialog's window (`dialogOver`), over a bare screen the activity hosts;
@@ -86,12 +88,13 @@ private object ViewsLayout {
 
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
- * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a field cell
- * ViewsAutoComplete.kt#fieldScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
+ * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a kept-chrome scroll cell or its
+ * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     SwapCell.of(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
+    ChromeScrollCell.of(cell.id)?.let { return chromeScrollScreen(activity, cell, it, lab) }
     FieldCell.of(cell.id)?.let { return fieldScreen(activity, cell, it, lab) }
     val px = Px(activity)
     val density = px.density
@@ -204,8 +207,11 @@ internal enum class SwapCell(val id: String, val window: SwapWindow) {
     }
 }
 
-private const val TWIN = "-two"
-private const val ROWS = 30
+/** The suffix of a screen-change or kept-chrome scroll cell's twin's id: the cell launched in its after state. */
+internal const val TWIN = "-two"
+
+/** How many rows a screen-change or kept-chrome scroll cell's list holds. */
+internal const val ROWS = 30
 
 /**
  * A screen-change cell (`swap` its entry, the twin's own cell's): page one — a title over a ScrollView of ROWS rows,

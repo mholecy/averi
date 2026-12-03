@@ -500,6 +500,13 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-changed-a139-4.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
     ['android-changed-a139-5.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
     ['android-changed-a139-6.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
+    // A141's measurement (2026-12-03, test/a141-kept-chrome-counters): views-chrome-swap and the two kept-chrome scroll
+    // cells, three times, each premise logged in every run — views-chrome-swap the goal claimed "fully visible after 1
+    // swipe", `changed-claim`, known (residual 22); views-chrome-fling and views-chrome-collapse the goal found after
+    // the jump that carried every row the list showed out of the tree, ok.
+    ['android-changed-a141-1.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    ['android-changed-a141-2.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
+    ['android-changed-a141-3.json', 'visibility', { cases: 3, ok: 2, loud: 0, mismatches: 1 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);

@@ -122,6 +122,12 @@ export type VerdictClass =
   | 'changed-claim'
   | 'changed-unsaid'
   | 'no-swap'
+  // The scrolled cases (live-changed.ts#judgeScrolled, A141): a scroll that carried every row the list showed out of the
+  // tree, read as a changed screen (`scroll-called-changed`) or stopped short of the goal it brought whole
+  // (`scroll-stopped`); no jump logged, so the case proved nothing (`no-jump`, LOUD).
+  | 'scroll-called-changed'
+  | 'scroll-stopped'
+  | 'no-jump'
   // run-case.ts (T10): no first state to judge, the app wrote none after the calls (live-cases.ts#noFirstState) —
   // a broken lab app, not averi's; it fails the run (summarize).
   | 'no-state';

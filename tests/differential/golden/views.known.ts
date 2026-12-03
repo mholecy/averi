@@ -1,4 +1,4 @@
-import { CHANGED_CELLS } from '../../../scripts/truth/live-changed.js';
+import { CHANGED_CELLS, SCROLLED_CELLS } from '../../../scripts/truth/live-changed.js';
 import { ANDROID, type KnownFile } from './known.js';
 
 // The views family's ratchet (fixtures/apps/cells/views.json, backlog D77): classic Android Views, views-banner
@@ -18,10 +18,16 @@ import { ANDROID, type KnownFile } from './known.js';
 // The shared-app-id screen-change cells (backlog A139: views-appcompat-swap, views-chrome-swap and their `-two` twins,
 // captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs' shared ids are read by
 // tests/truth/live-changed.test.ts.
+// The kept-chrome scroll cells (backlog A141: views-chrome-fling, views-chrome-collapse and their `-two` twins,
+// captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs are read by
+// tests/truth/live-changed.test.ts, their live cases are the `scrolled:` ones (scripts/truth/live-changed.ts).
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
-/** Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin's. */
-const SWAP_DUMPS = CHANGED_CELLS.flatMap((cell) => [cell, `${cell}-two`]);
+/**
+ * Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and each kept-chrome scroll cell's
+ * (#SCROLLED_CELLS), and its `-two` twin's.
+ */
+const SWAP_DUMPS = [...CHANGED_CELLS, ...SCROLLED_CELLS].flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {
   family: 'views',
