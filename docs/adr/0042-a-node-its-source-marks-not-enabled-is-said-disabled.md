@@ -4,7 +4,9 @@ Status: accepted 2026-11-03 (performance backlog row D66, docs/plans/2026-10-30-
 changes on purpose: `tap` by selector on a node marked disabled gains a second, ⚠ line, and a flow's `tap:` step on
 one gains the same words as a `⚠ tap` trace line. `ui_snapshot` prints the new mark with the tree's JSON. Every other
 reply is byte-identical, and so is `tap`'s on an unmarked node or by coordinates. `UiNode` gains
-one optional field, `disabled?: true`. No tool description changes.
+one optional field, `disabled?: true`. No tool description changes. Amended 2026-12-03 (D66, T6: idb's `enabled: false`
+seen on a device, on the lab's SwiftUI, UIKit and React Native disabled controls — the Context told as at the
+decision, the first item of "Risks accepted" rewritten; no code change).
 
 ## Context
 
@@ -17,14 +19,15 @@ one optional field, `disabled?: true`. No tool description changes.
   (`tests/fixtures/uiautomator-lab-resolver.xml`, API 33, the fresh layout) holds "Just once" and "Always"
   `clickable="true" enabled="false"` until a row is selected; T4 pinned the dropped mark as KNOWN-WRONG. D55c, which
   quotes the chooser's buttons from the tree, needs the mark.
-- What the committed fixtures prove, per source:
+- What the committed fixtures proved when this was decided, per source:
   - uiautomator: 867 `true` and 2 `false` over the truth XMLs and the uiautomator/android fixtures; the two `false`
     are the chooser's buttons.
   - WDA: about 3,770 `"1"` and 2 `"0"`: `wda-capture-swift-form-pushed.json`'s pinned CONTINUE
     (`swift_payment.form.continue_button`, traits `NotEnabled, Button`) and `wda-capture-contacts-new-contact.json`'s
     Done (346,82 36x36, `NotEnabled`).
-  - idb: every committed full capture says `true` (506 in `truth/ios-iphone17-ios27`); the trimmed fixtures lack the
-    key. No committed idb payload holds `false`: the lab apps have no disabled control.
+  - idb: every committed full capture said `true` (506 in `truth/ios-iphone17-ios27`); the trimmed fixtures lack the
+    key. No committed idb payload held `false` then: the lab apps had no disabled control (they have since — Risks
+    accepted, below).
 
 ## Decision
 
@@ -85,9 +88,14 @@ no `enabled:` selector field.
 
 ## Risks accepted
 
-- idb's `false` is unmeasured: its field and type are measured on every element, its `false` value never was. The
-  positive idb test is synthetic, a real capture with one element flipped. A raw idb list with a disabled control (the
-  SWIFT form's CONTINUE, or a lab cell with a disabled button, which none has yet) is a capture cell to file (T6).
+- idb's `false` was unmeasured when this was decided (the positive idb test synthetic, a real capture with one element
+  flipped). Seen on a device since (2026-12-03, the owner's captures on the lab simulator, iPhone 17, iOS 27.0): the
+  lab's open-disabled lists SwiftUI's `.disabled(true)` Button and a UIKit UIButton with `isEnabled` false each
+  `enabled: false`, traits `["Button","NotEnabled","Scrollable"]`
+  (tests/fixtures/truth/ios-iphone17-ios27/open-disabled.idb.json), and rn-disabled a React Native Pressable
+  `disabled` as a `GenericElement`, `enabled: false`, `["NotEnabled","Scrollable"]`
+  (tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json); each enabled twin `true`, and WDA's `isEnabled`
+  `"0"` on the same three. Pinned in tests/adapters/ios-lab-disabled-spinner.test.ts. One simulator, one iOS.
 - WDA's `NotEnabled` trait is unread: a payload where `isEnabled` and the trait disagree is judged by `isEnabled`.
 - uiautomator's `enabled` is View.isEnabled. An app that ignores taps without disabling the view, or that handles
   taps on a disabled one, is not seen.

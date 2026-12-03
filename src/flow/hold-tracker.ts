@@ -21,8 +21,8 @@ export interface HoldTracker {
    *
    * A loading screen whose indicator a tree source does not report as `progress` holds like any other. On iOS an
    * XCUI ActivityIndicator — React Native's ActivityIndicator — is `progress` through WDA's role map (D27,
-   * adapters/wda-source.ts), and a SwiftUI ProgressView through idb (D50, adapters/ios-tree-source.ts#idbSpinner); the
-   * residuals are in ADR 0033.
+   * adapters/wda-source.ts), and SwiftUI's, UIKit's and React Native's spinners through idb (D50,
+   * adapters/ios-tree-source.ts#idbSpinner); the residuals are in ADR 0033.
    */
   observe(tree: UiNode | undefined, nowMs: number): number | undefined;
 }

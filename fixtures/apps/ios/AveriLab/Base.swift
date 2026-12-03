@@ -94,6 +94,7 @@ struct DisabledScreen: View {
                     .accessibilityIdentifier("lab.\(cell.id).on")
                 DisabledUIButton(id: "lab.\(cell.id).uikit-off", title: "UIKit disabled")
                     .frame(width: 200, height: 44)
+                    .disabled(true)
             }
         }
         .ignoresSafeArea()
@@ -105,6 +106,9 @@ struct DisabledScreen: View {
 }
 
 /// A UIKit system UIButton titled `title`, identified `id`, with isEnabled false — a UIKit screen's disabled control.
+/// SwiftUI writes a hosted UIControl's isEnabled from its environment, so isEnabled set in makeUIView alone did not
+/// hold (captured 2026-12-03: drawn blue, idb `enabled: true`, WDA `isEnabled` 1); the caller's `.disabled(true)` and
+/// updateUIView keep it false.
 struct DisabledUIButton: UIViewRepresentable {
     let id: String
     let title: String
@@ -117,5 +121,5 @@ struct DisabledUIButton: UIViewRepresentable {
         return button
     }
 
-    func updateUIView(_ button: UIButton, context: Context) {}
+    func updateUIView(_ button: UIButton, context: Context) { button.isEnabled = false }
 }

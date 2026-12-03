@@ -5,10 +5,12 @@ D11 analysed"; the orchestrator's decision, variant A). Implemented on `perf/d2-
 (938a8426, 3ab677f3, 52cb2e41, 04ec6000, d0efd6f0, a883e09a), merged 11cb9064. Amended 2026-10-31 (D27: WDA
 `ActivityIndicator` → `progress`, so a React Native spinner stops a hold — the D27 sub-bullet below; commits 4b5e254f,
 8a4efe1b, 021fade0 and 8999f3ff, merged e26fa898). Amended 2026-11-01 (A7): both checks now live in one module — the
-last section. Amended 2026-11-02 (D50: through idb an unlabelled `GenericElement` with the `UpdatesFrequently` trait →
-`progress`, so SwiftUI's ProgressView stops a hold there too — the D50 sub-bullet below; commits 9559a7f9, d0f69f85,
-merge f0bf0d70). Amended 2026-11-11 (A31, A7's slice B): the hold learns of a failed read from `pollTree`'s observer,
-not through a wrapper of the adapter — the section "A poll observer".
+section "One owner for 'is a wipe ahead?'". Amended 2026-11-02 (D50: through idb an unlabelled `GenericElement` with
+the `UpdatesFrequently` trait → `progress`, so SwiftUI's ProgressView stops a hold there too — the D50 sub-bullet
+below; commits 9559a7f9, d0f69f85, merge f0bf0d70). Amended 2026-11-11 (A31, A7's slice B): the hold learns of a
+failed read from `pollTree`'s observer, not through a wrapper of the adapter — the section "A poll observer". Amended
+2026-12-03 (D50/D37: a second, trait-less spelling of idb's spinner and no label test — the section "idb's spinners
+measured").
 
 ## Context
 
@@ -64,8 +66,8 @@ full window, exactly as before.**
   decision before review, 2026-10-31.)
   - The gap this decision shipped with, backlog row D27 — closed 2026-10-31: on iOS through WDA an XCUI
     `ActivityIndicator` — React Native's ActivityIndicator — read as `other`, not `progress`, and did NOT stop a hold
-    there. `adapters/wda-source.ts`'s role map now makes it `progress` (WDA only: no idb capture shows idb's spelling
-    of a UIActivityIndicatorView, so through idb it may still read `other`).
+    there. `adapters/wda-source.ts`'s role map now makes it `progress` (WDA only; idb's spellings are D50's, below, and
+    the section "idb's spinners measured"'s).
     Residual, by decision (D27 review): an invisible or off-screen spinner also counts as loading — a covered layer's
     0/0 indicator, a list footer's spinner below the viewport — safe direction, bounded by `ensureTimeoutMs` /
     `maxSwipes`.
@@ -74,24 +76,27 @@ full window, exactly as before.**
     `AXGenericElement`, no label, value `'1'`, traits `["UpdatesFrequently","Scrollable"]`
     (docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json). A valued `other`, it was content to
     bare-tree.ts and no progress, so the held-no-spinner's hold began on it: h2 under idb tapped Continue 0.92 s after
-    Welcome (ios-idb-ensure-d30-1.json). The idb parser (`adapters/ios-tree-source.ts#idbSpinner`) now reads an element
-    that is a `GenericElement` AND carries `UpdatesFrequently` AND has no label as `progress` — no value test (a stopped
-    or older spinner may read `'0'` or a word), so an unvalued one is re-roled too and, no longer an unlabelled,
-    unvalued structural leaf, now covers its rect in `ui-tree/draw-order.ts` as WDA's does since D27 (a tap under it
-    reads covered: the safe direction). In the idb parser only, not the shared `IOS_ROLE_MAP`: the rule reads a
-    trait, which WDA does not print, and WDA spells its spinner `ActivityIndicator` (above). Each part narrows it:
-    `GenericElement` alone would make the keyboard's unlabelled `["Scrollable","Spacer"]` element (402×284) a spinner
-    on every keyboard-up screen; the trait alone carries a `StaticText` clock or timer; a label makes it content.
-    Of every committed capture, only the two spinner records carry the trait. Like D27's, it also turns
+    Welcome (ios-idb-ensure-d30-1.json). The idb parser (`adapters/ios-tree-source.ts#idbSpinner`) then read an
+    element that is a `GenericElement` AND carries `UpdatesFrequently` AND has no label as `progress` (the label test
+    dropped, and a second, trait-less spelling added, by the section "idb's spinners measured", 2026-12-03, below) —
+    no value test (a stopped or older spinner may read `'0'` or a word), so an unvalued one is re-roled too and, no
+    longer an unlabelled, unvalued structural leaf, covers its rect in `ui-tree/draw-order.ts` as WDA's does since D27
+    (a tap under it reads covered: the safe direction). In the idb parser only, not the shared
+    `IOS_ROLE_MAP`: the rule reads a trait, which WDA does not print, and WDA spells its spinner `ActivityIndicator`
+    (above). Each part narrowed it: `GenericElement` alone would make the keyboard's unlabelled
+    `["Scrollable","Spacer"]` element (402×284) a spinner on every keyboard-up screen; the trait alone carries a
+    `StaticText` clock or timer; a label then made it content.
+    Of every committed capture then, only the two spinner records carried the trait. Like D27's, it also turns
     `scroll_until`'s `loading` and bare-tree's decoration rule (an unlabelled spinner alone is bare). Residuals, by
-    decision (the orchestrator's, 2026-11-02): (1) a LABELLED idb spinner (`ProgressView("Loading")`) stays `other` and
-    content, and can end a hold — this ADR's "a Loading… label" risk; (2) UIKit's `UIActivityIndicatorView` and React
-    Native's `<ActivityIndicator>` through idb are assumed to share this shape (the same class beneath) — unmeasured,
-    on D37's measure list; (3) an app-made unlabelled element carrying the trait (a hand-drawn live counter or clock)
-    reads as loading: the hold never runs on it, `scroll_until` never calls its list exhausted, alone it reads bare —
-    the safe direction, bounded by `ensureTimeoutMs` / `maxSwipes`, never a wrong pass. Device-checked (batch-4,
-    2026-11-02, main 7e6d2d47, idb): docs/truth/live-records/ios-idb-ensure-d50-1.json, h1–h3 ok — h2 tapped Continue
-    2.79 s after Welcome, having held 2.016 s on Welcome itself, not on the spinner.
+    decision (the orchestrator's, 2026-11-02): (1) a LABELLED idb spinner (`ProgressView("Loading")`) stayed `other`
+    and content; (2) UIKit's `UIActivityIndicatorView` and React Native's `<ActivityIndicator>` through idb were
+    assumed to share this shape — both measured and closed by the section "idb's spinners measured" (2026-12-03,
+    below), which also drops the label test; (3) an app-made unlabelled element carrying the trait (a hand-drawn live
+    counter or clock) reads as loading: the hold never runs on it, `scroll_until` never calls its list exhausted, alone
+    it reads bare — the safe direction, bounded by `ensureTimeoutMs` / `maxSwipes`, never a wrong pass (kept as a risk
+    by the section "idb's spinners measured"). Device-checked (batch-4, 2026-11-02, main 7e6d2d47, idb):
+    docs/truth/live-records/ios-idb-ensure-d50-1.json, h1–h3 ok — h2 tapped Continue 2.79 s after Welcome, having held
+    2.016 s on Welcome itself, not on the spinner.
 - A look the hold ended writes one trace line, right before the rung: `state <name>` — `second look: not detected, the
   screen held still <s> — running <rung> before the <ensureTimeoutMs> window's end`, so a rung that runs seconds
   before the deadline is not read as a look cut short for no reason. A `no` at the deadline writes none, as before.
@@ -137,12 +142,12 @@ before the first second look's original deadline, whatever ran in between):
 With NO wipe ahead, a rendered loading screen WITHOUT a progress indicator — a "Loading…" label alone, a skeleton of
 placeholder boxes, a static splash drawn as a rendered screen, an indicator a tree source does not report as `progress`
 (a React Native ActivityIndicator through WDA was one until D27 closed it, 2026-10-31, above; SwiftUI's ProgressView
-through idb until D50, 2026-11-02, above; a labelled idb spinner still is) — that holds still for `reachRecheckMs` ends
-the look as "no" (one with a spinner never holds): the cheap rung runs on it — a wasted relaunch or tap — or fails,
-and the ladder escalates to its next rung, also cheap by construction, or ends in its final wait (`ensureTimeoutMs`).
-The worst case is therefore a wasted cheap rung or a failed call that a retry cures, never a wipe. It is NOT the same
-risk as the entry probe's "no" on one read for an escalation into a wipe — that is why the hold is refused wherever a
-wipe lies ahead (above).
+through idb until D50, 2026-11-02, above; idb's labelled, UIKit and React Native spinners until the section "idb's
+spinners measured", 2026-12-03, below) — that holds still for `reachRecheckMs` ends the look as "no" (one with a
+spinner never holds): the cheap rung runs on it — a wasted relaunch or tap — or fails, and the ladder escalates to its
+next rung, also cheap by construction, or ends in its final wait (`ensureTimeoutMs`). The worst case is therefore a
+wasted cheap rung or a failed call that a retry cures, never a wipe. It is NOT the same risk as the entry probe's "no"
+on one read for an escalation into a wipe — that is why the hold is refused wherever a wipe lies ahead (above).
 
 ## Consequences
 
@@ -193,3 +198,40 @@ on; timing on `PollRound` as well would be a second channel for the same read.
 Pinned in tests/ui-tree/read-tree.test.ts ("pollTree — the read observer"); the hold's restart by
 tests/flow/bare-tree-ladder.test.ts ("failed reads between two reads of the same screen restart the hold") and the round
 timing by tests/verify/assert.test.ts ("the timeout sentence quotes the SLOWEST round, not the last one").
+
+## Amendment: idb's spinners measured — a second spelling, no label test (2026-12-03, backlog D50, D37)
+
+D50's residuals (1) and (2) are measured: the lab's held-spinners and rn-spinner cells, captured by the owner on the
+lab simulator (iPhone 17, iOS 27.0; tests/fixtures/truth/ios-iphone17-ios27/held-spinners.idb.json,
+tests/fixtures/truth/ios-rn-iphone17-ios27/rn-spinner.idb.json). idb lists every spinner as a `GenericElement` valued
+`'1'`, in two spellings:
+
+- SwiftUI's `ProgressView()`: traits `["UpdatesFrequently","Scrollable"]` — unlabelled 20×20 as batch-3 G measured
+  it, and `ProgressView("Loading")` the same with its label, 61×47.
+- A UIKit `UIActivityIndicatorView` (medium, animating) and React Native's `<ActivityIndicator>`: NO
+  `UpdatesFrequently` — the one trait `Scrollable`, 20×20, labelled "In progress" by the system (React Native's
+  listed without its testID). WDA spells all four `ActivityIndicator`, `progress` since D27.
+
+So `adapters/ios-tree-source.ts#idbSpinner` reads a `GenericElement` as `progress` when it carries
+`UpdatesFrequently`, OR when it is valued `'1'` with exactly the traits `["Scrollable"]` and both sides in (0, 40] pt.
+No label test on either: a labelled spinner is a spinner, and the system's label is localised, so it is not matched
+either. The second spelling needs each of its parts: a React Native Pressable lists as an unvalued `GenericElement`
+with `Scrollable` (rn-disabled), the keyboard's spacer as `["Scrollable","Spacer"]`. Over the 53 idb captures under
+tests/fixtures/truth and the two batch-3 records, the rule matches the six spinners and nothing else; a corpus-wide
+diff of the parser's reading changes three nodes, each `other` → `progress`: held-spinners' `uikit` and `labelled`
+and rn-spinner's spinner. Golden asks these cells nothing (no targets): Changed 0. Scope: idb only — WDA's role map,
+`IOS_ROLE_MAP`, `read-tree.ts#showsProgress`, `flow/hold-tracker.ts` and `ui-tree/bare-tree.ts` keep their code
+unchanged; a labelled spinner counts as content in bare-tree.ts, as before and as WDA's labelled `ActivityIndicator`
+does.
+
+Risks, accepted:
+
+- A trait-less spinner larger than 40 pt (UIKit's `.large` style, a scaled one) stays `other`, and so does a stopped
+  one whose value is not `'1'`: its screen can hold under idb, as before this amendment.
+- A small valued element of the same shape — a React Native badge or counter reading "1", 40 pt or less, `Scrollable`
+  alone — reads as loading: the safe direction (the hold never runs, `scroll_until` never calls its list exhausted),
+  bounded by `ensureTimeoutMs` / `maxSwipes`, never a wrong pass.
+- One device, one OS: both spellings were measured on one simulator, iOS 27.0; another iOS may spell them otherwise.
+
+Pinned in tests/adapters/ios-tree-source.test.ts ("idb's two spellings of a spinner") and
+tests/adapters/ios-lab-disabled-spinner.test.ts (the lab's captures through both readers, and the hold).

@@ -27,6 +27,28 @@
       "truth": "open.truth.json"
     },
     {
+      "file": "open-disabled.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "open-disabled.png",
+      "truth": "open-disabled.truth.json"
+    },
+    {
+      "file": "open-disabled.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "open-disabled.png",
+      "truth": "open-disabled.truth.json"
+    },
+    {
       "file": "sheet-medium.wda.json",
       "source": "wda",
       "form": "raw",
@@ -993,6 +1015,28 @@
       },
       "screenshot": "held-no-spinner.png",
       "truth": "held-no-spinner.truth.json"
+    },
+    {
+      "file": "held-spinners.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-spinners.png",
+      "truth": "held-spinners.truth.json"
+    },
+    {
+      "file": "held-spinners.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "held-spinners.png",
+      "truth": "held-spinners.truth.json"
     }
   ]
 }

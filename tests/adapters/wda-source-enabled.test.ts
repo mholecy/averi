@@ -4,8 +4,9 @@ import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-sour
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 
 // D66: a node WDA reports `isEnabled` "0" is marked `disabled` (types.ts#UiNode.disabled,
-// docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md). The two committed captures holding the only
-// "0"s in the repo are real /source bytes (each `_comment` says where from); every other node in them says "1".
+// docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md). The two captures below are real /source bytes
+// (each `_comment` says where from), their only "0"s the controls named; every other node in them says "1". The lab's
+// disabled controls under WDA are tests/adapters/ios-lab-disabled-spinner.test.ts's.
 const capture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-${name}.json`, import.meta.url), 'utf8'));
 const disabledIn = (tree: UiNode) => [...everyNode(tree)].filter((n) => n.disabled !== undefined).map((n) => [n.role, n.identifier, n.label, n.rect]);
 

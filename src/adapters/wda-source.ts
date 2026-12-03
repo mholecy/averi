@@ -61,13 +61,15 @@ const ROLE_MAP: Record<string, string> = {
   // React Native's <ActivityIndicator> — is a spinner, so ui-tree/read-tree.ts#showsProgress must see it: a loading
   // screen then never holds (flow/hold-tracker.ts, ADR 0033) and a scroll does not call it exhausted
   // (interact/scroll-read.ts `loading`). The spelling is XCUI's enum name less the prefix, which WDA strips (above) —
-  // no capture holds one yet. Here and not in the shared IOS_ROLE_MAP: idb names no such type and spells its spinner
-  // its own way (D50, adapters/ios-tree-source.ts#idbSpinner); `ProgressIndicator`, already shared, is XCUI's other
-  // progress type. Not structural, unlike `other`, so beside showsProgress: an unlabelled spinner covers its rect in
-  // ui-tree/draw-order.ts (a structural leaf does not); in ui-tree/bare-tree.ts `progress` is decoration, counted only
-  // when LABELLED — so a spinner with a value and no label counts toward bare, and a labelled screen-sized one counts
-  // as content; one `isVisible`/`isAccessible` 0/0 can root a hidden subtree (hiddenRoots, below). A selector matches
-  // it by `role:progress`, not by `role:other`.
+  // the lab's captures spell SwiftUI's ProgressView, UIKit's spinner and React Native's so
+  // (tests/fixtures/truth/ios-iphone17-ios27/held-spinners.wda.json,
+  // tests/fixtures/truth/ios-rn-iphone17-ios27/rn-spinner.wda.json). Here and not in the shared IOS_ROLE_MAP: idb
+  // names no such type and spells its spinners its own way (D50, adapters/ios-tree-source.ts#idbSpinner);
+  // `ProgressIndicator`, already shared, is XCUI's other progress type. Not structural, unlike `other`, so beside
+  // showsProgress: an unlabelled spinner covers its rect in ui-tree/draw-order.ts (a structural leaf does not); in
+  // ui-tree/bare-tree.ts `progress` is decoration, counted only when LABELLED — so a spinner with a value and no label
+  // counts toward bare, and a labelled screen-sized one counts as content; one `isVisible`/`isAccessible` 0/0 can root
+  // a hidden subtree (hiddenRoots, below). A selector matches it by `role:progress`, not by `role:other`.
   // Residual, by decision: showsProgress counts EVERY progress node with area, so an invisible spinner (a covered
   // layer, 0/0) or an off-screen one (a FlatList footer spinner below the viewport) also reads as loading — not
   // filtered, since a footer spinner below the fold means the list is still loading a page. The safe direction: the

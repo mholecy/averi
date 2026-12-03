@@ -91,6 +91,50 @@
       },
       "screenshot": "rn-format-eager.png",
       "truth": "rn-format-eager.truth.json"
+    },
+    {
+      "file": "rn-spinner.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-spinner.png",
+      "truth": "rn-spinner.truth.json"
+    },
+    {
+      "file": "rn-spinner.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-spinner.png",
+      "truth": "rn-spinner.truth.json"
+    },
+    {
+      "file": "rn-disabled.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-disabled.png",
+      "truth": "rn-disabled.truth.json"
+    },
+    {
+      "file": "rn-disabled.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-disabled.png",
+      "truth": "rn-disabled.truth.json"
     }
   ]
 }
