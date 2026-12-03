@@ -33,7 +33,7 @@ export type NamedNode = QuotedNode | UiNode;
  * Whose labels a list of other nodes says by their length: `own-text`, the input's own text only (the rule);
  * `every-label`, every label, for a fill's re-reads after the focus tap (interact/fill-refetch.ts), when any label may
  * hold the field's text in any form an app makes of it (another case, the first keys, digits regrouped). Both keep the
- * rule; a caller that names other nodes (interact/resolve.ts#ResolveOptions) takes this type and no other.
+ * rule; interact/resolve.ts#ResolveOptions takes this type and no other.
  */
 export type NamingPolicy = 'own-text' | 'every-label';
 
