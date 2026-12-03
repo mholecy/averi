@@ -46,14 +46,14 @@ class MainActivity : ComponentActivity() {
     /** Whether the content view is the Compose root (`compose`), not a views cell's run (Views.kt). */
     private var composing = false
     /**
-     * Whether this activity was created under the framework ActionBar (Views.kt#wantsActionBar: views-actionbar-swap
-     * and its twin). A window's theme is set once, before its decor exists, so `show` creates the activity again for
-     * a cell that wants the other.
+     * Whether this activity was created under the framework ActionBar (Views.kt#SwapCell.actionBar:
+     * views-actionbar-swap and its twin). A window's theme is set once, before its decor exists, so `show` creates the
+     * activity again for a cell that wants the other.
      */
     private var actionBarTheme = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        actionBarTheme = wantsActionBar(cellOf(intent))
+        actionBarTheme = SwapCell.of(cellOf(intent))?.actionBar == true
         if (actionBarTheme) {
             // The framework ActionBar over the content, not edge to edge: the decor's `content` lies below the bar.
             setTheme(android.R.style.Theme_Material_Light_DarkActionBar)
@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
             ?: intent?.data?.takeIf { it.scheme == "averilab" && it.host == "cell" }?.pathSegments?.firstOrNull()
 
     private fun show(id: String) {
-        if (wantsActionBar(id) != actionBarTheme) {
+        if ((SwapCell.of(id)?.actionBar == true) != actionBarTheme) {
             // The other theme: the activity created again for `id` (onCreate reads it from the intent, the extra first).
             setIntent(Intent(intent).putExtra("cell", id))
             recreate()
