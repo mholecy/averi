@@ -1,26 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import { everyNode, type UiNode } from '../../src/adapters/types.js';
+import type { UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { holdTracker } from '../../src/flow/hold-tracker.js';
 import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 
 // What idb and WDA say of a control its app disables (backlog D66, ADR 0042: a node its source marks not enabled is
-// said disabled) and of a spinner (backlog D37/D50, ADR 0033's D50 amendments) — read from the lab's own captures
-// (round w9, the lab simulator: iPhone 17, iOS 27.0): base's open-disabled (fixtures/apps/ios/AveriLab/Base.swift),
-// held's held-spinners (fixtures/apps/ios/AveriLab/Held.swift) and the React Native app's rn-disabled and rn-spinner
-// (fixtures/apps/rn/src/ReactNative.tsx#StaticScreen), through the real parsers. The uiautomator side of the same
-// cells is tests/adapters/uiautomator-lab-disabled-spinner.test.ts.
+// said disabled) and of a spinner (backlog D37/D50, ADR 0033's D50 sub-bullet and its section "idb's spinners
+// measured") — read from the lab's own captures (round w9, the lab simulator: iPhone 17, iOS 27.0): base's
+// open-disabled (fixtures/apps/ios/AveriLab/Base.swift), held's held-spinners (fixtures/apps/ios/AveriLab/Held.swift)
+// and the React Native app's rn-disabled and rn-spinner (fixtures/apps/rn/src/ReactNative.tsx#StaticScreen), through
+// the real parsers. The uiautomator side of the same cells is tests/adapters/uiautomator-lab-disabled-spinner.test.ts.
 
-const TRUTH = new URL('../fixtures/truth/', import.meta.url);
 const raw = (file: string): string => readFileSync(new URL(file, TRUTH), 'utf8');
 const idb = (file: string): UiNode => parseIdbDescribeAll(raw(`${file}.idb.json`));
 const wda = (file: string): UiNode => parseWdaSource(raw(`${file}.wda.json`));
 const NATIVE = 'ios-iphone17-ios27';
 const RN = 'ios-rn-iphone17-ios27';
-const labNodes = (tree: UiNode) => [...everyNode(tree)].filter((n) => n.identifier?.startsWith('lab.') === true);
-const said = (tree: UiNode) => labNodes(tree).map((n) => [n.identifier, n.role, n.label, n.disabled ?? 'enabled']);
 
 describe('idb `enabled: false` and WDA `isEnabled` "0" → `disabled: true`, on the lab\'s captures (D66)', () => {
   it('open-disabled: SwiftUI\'s .disabled(true) Button and the UIKit UIButton are disabled, the enabled twin is not — idb', () => {
@@ -98,7 +96,8 @@ describe('the lab\'s spinners under idb and WDA (D37/D50): each reads `progress`
 });
 
 describe('the hold (flow/hold-tracker.ts#holdTracker) on idb\'s UIKit-shaped spinners: a screen still loading never holds', () => {
-  const neverHolds = (tree: UiNode) => {
+  /** What the hold answers to the same tree read at 0, 1, 2.5 and 5 s — undefined until it has held 2 s. */
+  const holdsAt = (tree: UiNode) => {
     const t = holdTracker(2000);
     return [0, 1000, 2500, 5000].map((ms) => t.observe(structuredClone(tree), ms));
   };
@@ -106,11 +105,11 @@ describe('the hold (flow/hold-tracker.ts#holdTracker) on idb\'s UIKit-shaped spi
   it('held-spinners with the UIKit spinner alone left (no `UpdatesFrequently` trait), and rn-spinner: no read holds', () => {
     const elements = JSON.parse(raw(`${NATIVE}/held-spinners.idb.json`)) as { type: string; AXUniqueId: string | null }[];
     const uikitAlone = elements.filter((el) => el.type === 'Application' || el.AXUniqueId === 'lab.held-spinners.uikit');
-    expect(neverHolds(parseIdbDescribeAll(JSON.stringify(uikitAlone)))).toEqual([undefined, undefined, undefined, undefined]);
-    expect(neverHolds(idb(`${RN}/rn-spinner`))).toEqual([undefined, undefined, undefined, undefined]);
+    expect(holdsAt(parseIdbDescribeAll(JSON.stringify(uikitAlone)))).toEqual([undefined, undefined, undefined, undefined]);
+    expect(holdsAt(idb(`${RN}/rn-spinner`))).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it('the control: open-disabled, no spinner, holds once its reads span the hold', () => {
-    expect(neverHolds(idb(`${NATIVE}/open-disabled`))).toEqual([undefined, undefined, 2500, 5000]);
+    expect(holdsAt(idb(`${NATIVE}/open-disabled`))).toEqual([undefined, undefined, 2500, 5000]);
   });
 });

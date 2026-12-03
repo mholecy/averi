@@ -13,7 +13,7 @@ spinner `docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json
 > as `progress`: `showsProgress` then stops the hold on it, and alone it reads bare. The `ios idb h2` live-known.ts
 > entry is struck off; ios-idb-ensure-d30-1.json rejudges h2 not known (the src before the fix). "Fix direction" below
 > is the analysis before the fix; residuals (a labelled idb spinner; UIKit/RN spinners through idb assumed alike) in
-> the ADR. Both residuals closed 2026-12-03 (ADR 0033's amendment "idb's spinners measured"): the rule has no label
+> the ADR. Both residuals closed 2026-12-03 (ADR 0033's section "idb's spinners measured"): the rule has no label
 > test since, and reads a second, trait-less spelling — UIKit's and React Native's spinners, valued `'1'` with the one
 > trait `Scrollable`, at most 40 pt a side.
 >

@@ -4,7 +4,9 @@ Status: accepted 2026-11-03 (performance backlog row D66, docs/plans/2026-10-30-
 changes on purpose: `tap` by selector on a node marked disabled gains a second, ⚠ line, and a flow's `tap:` step on
 one gains the same words as a `⚠ tap` trace line. `ui_snapshot` prints the new mark with the tree's JSON. Every other
 reply is byte-identical, and so is `tap`'s on an unmarked node or by coordinates. `UiNode` gains
-one optional field, `disabled?: true`. No tool description changes.
+one optional field, `disabled?: true`. No tool description changes. Amended 2026-12-03 (D66, T6: idb's `enabled: false`
+seen on a device, on the lab's SwiftUI, UIKit and React Native disabled controls — the Context told as at the
+decision, the first item of "Risks accepted" rewritten; no code change).
 
 ## Context
 

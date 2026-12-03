@@ -191,9 +191,10 @@ interface IdbElement {
   /** idb's AX subrole — `AXSecureTextField` on a secure field (UiNode.secure), null elsewhere in the lab's captures. */
   subrole?: string | null;
   /**
-   * idb's enabled state, a JSON boolean on every element of a full capture — UiNode.disabled. `false` on the lab's
-   * disabled controls (tests/fixtures/truth/ios-iphone17-ios27/open-disabled.idb.json, the `NotEnabled` trait beside
-   * it; tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json), `true` on every other committed element.
+   * idb's enabled state, a JSON boolean on every element of a full capture — UiNode.disabled. `true` is the usual
+   * reading; `false` is captured on the lab's disabled controls — SwiftUI's `.disabled(true)` Button and a UIKit
+   * UIButton (tests/fixtures/truth/ios-iphone17-ios27/open-disabled.idb.json, the `NotEnabled` trait beside it) and a
+   * React Native Pressable `disabled` (tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json).
    */
   enabled?: boolean | null;
 }
@@ -258,13 +259,20 @@ function idbTree(elements: IdbElement[]): UiNode {
   });
 }
 
-/** The largest side, in points, of a spinner idb spells without `UpdatesFrequently` (idbSpinner's second spelling). */
+/**
+ * The largest side, in points, of a spinner idb spells without `UpdatesFrequently` (idbSpinner's second spelling): the
+ * lab's UIKit and React Native spinners measure 20 a side, so twice that.
+ */
 const TRAITLESS_SPINNER_MAX_PT = 40;
 
+/** A side of a trait-less spinner: some extent, at most TRAITLESS_SPINNER_MAX_PT. */
+const spinnerSide = (side: number | undefined): boolean =>
+  side !== undefined && side > 0 && side <= TRAITLESS_SPINNER_MAX_PT;
+
 /**
- * Whether the element is idb's spelling of a SPINNER (backlog D50, ADR 0033's D50 sub-bullet and its 2026-12-03
- * amendment). idb names no progress type: every spinner the lab has shown lists as a `GenericElement` valued `'1'`, in
- * one of two spellings, each read here.
+ * Whether the element is idb's spelling of a SPINNER (backlog D50, ADR 0033's D50 sub-bullet and its section "idb's
+ * spinners measured"). idb names no progress type: every spinner the lab has shown lists as a `GenericElement` valued
+ * `'1'`, in one of two spellings, each read here.
  * - With the `UpdatesFrequently` trait: SwiftUI's `ProgressView()`, labelled or not
  *   (docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json, traits `["UpdatesFrequently","Scrollable"]`,
  *   20×20; tests/fixtures/truth/ios-iphone17-ios27/held-spinners.idb.json's `swiftui` and `labelled`, the latter 61×47).
@@ -282,20 +290,19 @@ const TRAITLESS_SPINNER_MAX_PT = 40;
  * with `Scrollable`, tests/fixtures/truth/ios-rn-iphone17-ios27/rn-disabled.idb.json). An UNVALUED spinner with the
  * trait is re-roled too and, not an unlabelled, unvalued structural leaf, covers its rect in ui-tree/draw-order.ts (as
  * WDA's does): a tap under it reads covered — the safe direction.
- * Residuals, stated (ADR 0033's 2026-12-03 amendment): a trait-less spinner larger than 40 pt, or a stopped one
- * whose value is not `'1'`, stays `other`; a small valued element of the same shape (a React Native badge reading
- * "1") reads as loading, and so does an app-made live element carrying the trait (a custom counter) — the safe
- * direction, bounded by `ensureTimeoutMs` / `maxSwipes`; both spellings measured on one simulator, one iOS (27.0).
+ * Residuals, stated (ADR 0033's section "idb's spinners measured"): a trait-less spinner larger than
+ * TRAITLESS_SPINNER_MAX_PT, or a stopped one whose value is not `'1'`, stays `other`; a small valued element of the
+ * same shape (a React Native badge reading "1") reads as loading, and so does an app-made live element carrying the
+ * trait (a custom counter) — the safe direction, bounded by `ensureTimeoutMs` / `maxSwipes`; both spellings measured
+ * on one simulator, one iOS (27.0).
  */
 function idbSpinner(el: IdbElement): boolean {
   if (el.type !== 'GenericElement') return false;
   const traits = el.traits ?? [];
   if (traits.includes('UpdatesFrequently')) return true;
-  const width = el.frame?.width ?? 0;
-  const height = el.frame?.height ?? 0;
   return (
     el.AXValue === '1' && traits.length === 1 && traits[0] === 'Scrollable' &&
-    width > 0 && width <= TRAITLESS_SPINNER_MAX_PT && height > 0 && height <= TRAITLESS_SPINNER_MAX_PT
+    spinnerSide(el.frame?.width) && spinnerSide(el.frame?.height)
   );
 }
 

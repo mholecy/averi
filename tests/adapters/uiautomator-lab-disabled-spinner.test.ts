@@ -3,16 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { showsProgress } from '../../src/ui-tree/read-tree.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 
 // What uiautomator says of a control its app disables (backlog D66, ADR 0042: a node its source marks not enabled is
 // said disabled) and of React Native's spinner (backlog D37/D50) — read from the lab's own captures (round w9, the
 // averi_lab AVD, API 33): base's open-disabled (Base.kt#DisabledScreen) and the React Native app's rn-disabled and
 // rn-spinner (fixtures/apps/rn/src/ReactNative.tsx#StaticScreen), through the real parser.
 
-const TRUTH = new URL('../fixtures/truth/', import.meta.url);
 const dump = (file: string): UiNode => parseDump(readFileSync(new URL(file, TRUTH), 'utf8'));
-const labNodes = (tree: UiNode) => [...everyNode(tree)].filter((n) => n.identifier?.startsWith('lab.') === true);
-const said = (tree: UiNode) => labNodes(tree).map((n) => [n.identifier, n.role, n.label, n.disabled ?? 'enabled']);
 
 describe('uiautomator `enabled="false"` → `disabled: true`, on the lab\'s captures (D66)', () => {
   it('open-disabled: Compose\'s Button(enabled = false) and the Views Button with isEnabled false are disabled; the enabled twin is not', () => {

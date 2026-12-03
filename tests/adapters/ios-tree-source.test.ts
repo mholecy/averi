@@ -278,7 +278,7 @@ describe('parseIdbDescribeAll — batch-4\'s real form-format dump: an empty fie
 });
 
 /**
- * D50 (docs/adr/0033, the D50 sub-bullet and its 2026-12-03 amendment): idb spells a spinner as a `GenericElement`
+ * D50 (docs/adr/0033, the D50 sub-bullet and its section "idb's spinners measured"): idb spells a spinner as a `GenericElement`
  * one of two ways — with the `UpdatesFrequently` trait (SwiftUI's `ProgressView()`, labelled or not:
  * docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json, element 2; the lab's held-spinners), or,
  * for a UIKit UIActivityIndicatorView and React Native's <ActivityIndicator>, valued `'1'` with the one trait
@@ -287,10 +287,10 @@ describe('parseIdbDescribeAll — batch-4\'s real form-format dump: an empty fie
  */
 describe('parseIdbDescribeAll — idb\'s two spellings of a spinner (D50)', () => {
   const one = (el: Record<string, unknown>): UiNode => parseIdbDescribeAll(JSON.stringify([el])).children[0];
-  const truth = async (file: string): Promise<Record<string, unknown>[]> =>
+  const truthElements = async (file: string): Promise<Record<string, unknown>[]> =>
     JSON.parse(await readFile(new URL(`../fixtures/truth/${file}`, import.meta.url), 'utf8')) as Record<string, unknown>[];
   const heldSpinner = async (id: string): Promise<Record<string, unknown>> =>
-    (await truth('ios-iphone17-ios27/held-spinners.idb.json')).find((e) => e.AXUniqueId === id)!;
+    (await truthElements('ios-iphone17-ios27/held-spinners.idb.json')).find((e) => e.AXUniqueId === id)!;
   /** UIKit's medium UIActivityIndicatorView through idb: no trait but `Scrollable`, 20×20, labelled "In progress". */
   const uikit = (): Promise<Record<string, unknown>> => heldSpinner('lab.held-spinners.uikit');
 
@@ -315,7 +315,7 @@ describe('parseIdbDescribeAll — idb\'s two spellings of a spinner (D50)', () =
   });
 
   it('the lab\'s rn-spinner: React Native\'s <ActivityIndicator>, listed without its testID — `progress`', async () => {
-    const [, spinner] = await truth('ios-rn-iphone17-ios27/rn-spinner.idb.json');
+    const [, spinner] = await truthElements('ios-rn-iphone17-ios27/rn-spinner.idb.json');
     expect(spinner).toMatchObject({ type: 'GenericElement', AXUniqueId: null, AXValue: '1', traits: ['Scrollable'] });
     expect(one(spinner!)).toMatchObject({ role: 'progress', label: 'In progress' });
   });
@@ -338,7 +338,7 @@ describe('parseIdbDescribeAll — idb\'s two spellings of a spinner (D50)', () =
   });
 
   it("a GenericElement with neither spelling stays `other` — the keyboard's spacer (form-keyboard.idb.json)", async () => {
-    const spacer = (await truth('ios-iphone17-ios27/form-keyboard.idb.json')).find((e) => e.type === 'GenericElement');
+    const spacer = (await truthElements('ios-iphone17-ios27/form-keyboard.idb.json')).find((e) => e.type === 'GenericElement');
     expect(spacer).toMatchObject({ traits: ['Scrollable', 'Spacer'] });
     expect(one(spacer!).role).toBe('other');
     expect(one({ ...spacer!, traits: null }).role).toBe('other');
@@ -730,11 +730,11 @@ describe('createIosTreeSource — which backend a kind gets, pinned by what the 
 // below is SYNTHETIC, a real capture with one element flipped; the lab's disabled controls as idb lists them are
 // tests/adapters/ios-lab-disabled-spinner.test.ts's.
 describe('idb `enabled` → `disabled: true` (D66)', () => {
-  const truth = (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
+  const labCaptureText = (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
   const marked = (tree: UiNode) => tree.children.filter((n) => n.disabled !== undefined).map((n) => n.identifier);
 
   it('a real capture, every element `enabled: true`: no node is marked', async () => {
-    const raw = await truth('form-basic.idb.json');
+    const raw = await labCaptureText('form-basic.idb.json');
     expect(raw.match(/"enabled":true/g)).toHaveLength(13);
     expect(marked(parseIdbDescribeAll(raw))).toEqual([]);
   });
@@ -746,13 +746,13 @@ describe('idb `enabled` → `disabled: true` (D66)', () => {
   });
 
   it('SYNTHETIC — form-basic with its submit flipped to `enabled: false`: that node alone is marked', async () => {
-    const elements = JSON.parse(await truth('form-basic.idb.json')) as Record<string, unknown>[];
+    const elements = JSON.parse(await labCaptureText('form-basic.idb.json')) as Record<string, unknown>[];
     const flipped = elements.map((el) => (el.AXUniqueId === 'lab.form-basic.submit' ? { ...el, enabled: false } : el));
     expect(marked(parseIdbDescribeAll(JSON.stringify(flipped)))).toEqual(['lab.form-basic.submit']);
   });
 
   it.each([['null', null], ['0', 0], ['"false"', 'false']])('SYNTHETIC — `enabled: %s` is no `false`: unmarked', async (_name, value) => {
-    const elements = JSON.parse(await truth('form-basic.idb.json')) as Record<string, unknown>[];
+    const elements = JSON.parse(await labCaptureText('form-basic.idb.json')) as Record<string, unknown>[];
     expect(marked(parseIdbDescribeAll(JSON.stringify(elements.map((el) => ({ ...el, enabled: value })))))).toEqual([]);
   });
 });

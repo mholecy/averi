@@ -503,12 +503,12 @@ export function sameTreeWithinPixel(a: UiNode, b: UiNode): boolean {
  * ProgressIndicator; through WDA an ActivityIndicator — React Native's
  * <ActivityIndicator>; through idb SwiftUI's ProgressView, UIKit's
  * UIActivityIndicatorView and React Native's <ActivityIndicator>, each a
- * `GenericElement` (adapters/ios-tree-source.ts#idbSpinner). A spinner keeps a fixed rect and
- * no text, so `treeFingerprint` reads a loading screen as unchanged. Asked
- * so a list still loading its next page is not called exhausted, and so a
- * screen still loading never holds (ADR 0033). Every progress node with area
- * counts, hidden or off-screen too (D27's stated residual: the safe
- * direction, every wait that asks it bounded).
+ * `GenericElement` (adapters/ios-tree-source.ts#idbSpinner). A spinner
+ * keeps a fixed rect and no text, so `treeFingerprint` reads a loading
+ * screen as unchanged. Asked so a list still loading its next page is not
+ * called exhausted, and so a screen still loading never holds (ADR 0033).
+ * Every progress node with area counts, hidden or off-screen too (D27's
+ * stated residual: the safe direction, every wait that asks it bounded).
  * One walk.
  */
 export function showsProgress(tree: UiNode): boolean {
