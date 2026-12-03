@@ -108,6 +108,10 @@ src/ui-tree/geometry.ts, whose entries above count its mutants.
 
 - 80.88 % on 2026-12-01 (A87, joined: a condition's regex compiled in parseSelector, selectorString; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 204 mutants, 160 killed, 5 timeouts (counted killed), 27 survived, 12 without coverage. Floor 78, two under the score's whole number
 
+## src/ui-tree/screen-identity.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
 ## src/ui-tree/standing.ts
 
 - 95.20 % on 2026-12-02 (round w1b at close, tests/verify/assert.test.ts grown by A86; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold, low load, 90 s): 1105 mutants, 1050 killed, 2 timeouts counted killed, 47 survived, 6 without coverage — the 96.34 % before it was read under load 5 → 55, which reads high (ADR 0038's A25 amendment). The floor stays- 96.34 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55): 1119 mutants, 35 survived, 16 timeouts counted killed, 6 without coverage — the load reads it high (ADR 0038's A25 amendment)- 95.26 % on 2026-11-11 (A26, its clauses moved to ui-tree/remedy-text.ts, `bothPinned` carrying `under`, `noScrollStanding`; `npm run mutate -- --group scene --force`, cold, 151 s): 1119 mutants, 47 survived, 6 without coverage — the A25 run's set less the two `layer?.label` that moved, no new one (`noScrollStanding`'s kind test killed by remedy-agreement.test.ts)
