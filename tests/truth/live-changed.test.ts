@@ -178,8 +178,8 @@ describe('A141: the kept-chrome scroll pairs, as their dumps give them', () => {
   }
 });
 
-// A145 (ADR 0018 residual 22, "Told where it should not be"): the edge-to-edge pairs as the emulator dumped them —
-// no id of the app's package, no own id shared, one scrolling node in each read under the live touch-down
+// A145 (ADR 0018, beside residual 22: "Told where it should not be"): the edge-to-edge pairs as the emulator dumped
+// them — no id of the app's package, no own id shared, one scrolling node in each read under the live touch-down
 // (android-changed-a145-1…3.json). views-edge-collapse's list grows on its top alone; views-list-swap's list after is
 // another, its rect differing on the top and both sides — what a rule excusing a scroll view under the touch-down
 // tells apart by its edges.

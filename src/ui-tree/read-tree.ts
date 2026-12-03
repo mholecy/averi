@@ -659,9 +659,10 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  *   edge to edge and in no KEPT CONTAINER, a list whose header collapses on the drag — the list's top alone moves —
  *   and whose identified rows all recycle reads `changed` where it scrolled: a scroll view persists only at its very
  *   rect (`touchedPersists`), and that one grew. Measured live on the lab's views-edge-collapse, the loud stop in three
- *   runs of three (ADR 0018, residual 22). Kept so (backlog A145): excusing a scroll view grown on its leading edge
- *   alone would also excuse 154 of the 1202 pairs of distinct Android dumps holding a scroll view that read `changed`
- *   (a form's dumps against a carousel list's among them), and a sheet's list dismissed over a host list;
+ *   runs of three (ADR 0018, beside residual 22). Kept so (backlog A145): excusing a scroll view grown on its leading
+ *   edge alone would also excuse a sheet's list dismissed over a host list, and, measured 2026-12-03 over the corpus's
+ *   70 Android dumps then (before A143's four), 154 of the 1202 pairs of distinct dumps holding a scroll view that read
+ *   `changed` (a form's dumps against a carousel list's among them);
  * - a stroke whose touched node PERSISTS while the sheet goes — a row label the host repeats by role and label (a
  *   picker sheet over a list of the same items), a title, a scroll view at the very rect of one the host lists — keeps
  *   it unchanged, the stop claimed;

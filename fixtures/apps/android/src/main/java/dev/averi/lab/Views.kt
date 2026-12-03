@@ -215,6 +215,12 @@ internal enum class SwapCell(val id: String, val window: SwapWindow, val listAft
     APP_COMPAT_TOOLBAR("views-appcompat-toolbar", SwapWindow.APP_COMPAT_ACTIVITY),
     APP_COMPAT_ACTION_MODE("views-appcompat-actionmode", SwapWindow.APP_COMPAT_ACTIVITY, actionMode = true);
 
+    init {
+        require(!actionMode || window == SwapWindow.APP_COMPAT_ACTIVITY) {
+            "$id: an actionMode needs APP_COMPAT_ACTIVITY's window, not $window"
+        }
+    }
+
     companion object {
         /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
         fun of(id: String?): SwapCell? = id?.removeSuffix(TWIN)?.let { base -> entries.firstOrNull { it.id == base } }

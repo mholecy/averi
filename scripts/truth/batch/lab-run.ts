@@ -89,9 +89,8 @@ export const LAB_RUN_STANDING: Standing<LabRunGroup> = {
  * group ran past 1800 s in A22's first Gate B on main (181 cases over 32 cells then, 173 logged), and its 190 cases
  * over 41 cells (A136's, A139's and A145's six changed cases and A141's and A145's three scrolled ones among them)
  * take about 1980 s at that run's pace (about 10.4 s a case; ADR 0041's A34 amendment) — its bound about 1.5 times
- * that. Every
- * other group keeps B_LIVE's default, so a hung forms, ensure or carousel run is still cut at 1800 s. Each is above
- * B_LIVE's default: B_LIVE given can only raise it (standing.ts#liveSecsOf).
+ * that. Every other group keeps B_LIVE's default, so a hung forms, ensure or carousel run is still cut at 1800 s. Each
+ * is above B_LIVE's default: B_LIVE given can only raise it (standing.ts#liveSecsOf).
  */
 export const LIVE_SECS: Readonly<Partial<Record<LabRunGroup, number>>> = { visibility: 3000 };
 

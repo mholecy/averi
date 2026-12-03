@@ -296,7 +296,7 @@ const FRAMEWORK_PACKAGE = 'android';
  * the bar and its container, the action mode's bar and its stub. Only with a package: the same name with none is a
  * test tag the app chose.
  */
-const APPCOMPAT_DECOR_ENTRIES: ReadonlySet<string> = new Set([
+export const APPCOMPAT_DECOR_ENTRIES: ReadonlySet<string> = new Set([
   'action_bar_root',
   'decor_content_parent',
   'action_bar_container',

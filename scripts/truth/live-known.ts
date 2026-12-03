@@ -38,7 +38,7 @@ const BLUR = 'residual:ADR 0018 residual 9 — an in-window overlay idb or a rea
 const NOT_YET_IN_TREE = 'residual:ADR 0018 residual 6 — a target not yet in the tree is stroked for';
 const NO_ID_RESIDUAL = 'residual:ADR 0018 residual 20 — idb lists no identifier on a UIKit table cell label: an id-asked target there is never found, only said so';
 /** A145's residual, beside residual 22 (its bullet "Told where it should not be"): a scroll told as another screen, kept. */
-const EDGE_COLLAPSE = 'residual:ADR 0018 residual 22 — a list edge to edge whose header collapses on the drag and whose rows all recycle is told another screen (RECYCLED ROWS)';
+const EDGE_COLLAPSE = 'residual:ADR 0018 residual 22 — beside it ("Told where it should not be"): a list edge to edge whose header collapses on the drag and whose rows all recycle is told another screen (RECYCLED ROWS)';
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
 const CENTRE_A_POINT_OUT = 'bug:2026-10-22-lab-ios-wda-plain-stop-on-a-row-resting-a-fraction-of-a-point-centre-out.md';
