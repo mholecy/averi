@@ -768,7 +768,7 @@ export class FlowEngine {
       // on `yes`, a cold launch whose decor turned into a settled screen
       // outside the state (a login screen for `logged_in`) would poll the
       // full 20 s before its cheap rung. A tree that shows a spinner
-      // (read-tree.ts#showsProgress) never holds — it is a screen saying it
+      // (screen-identity.ts#showsProgress) never holds — it is a screen saying it
       // still loads — and a held "no" says so in one `state` line before the
       // rung. The accepted risk: a rendered loading screen whose indicator
       // the tree source does not report as `progress` (through WDA a React

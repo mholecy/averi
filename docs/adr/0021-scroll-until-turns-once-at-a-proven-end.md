@@ -143,7 +143,7 @@ read; implemented on `feat/t6d-unfit-cell`. Its capture is the owner's.
    proven by the tests alone.
    **The tree unmoved is within a point where strokes fling** (the same round; the owner accepted it, 2026-10-25, for
    every read after a stroke on iOS — the end proof and the two-stroke stop included — not only the rebound's): with no target in the tree, a stroke
-   left it unmoved when every node is where it was within a unit (`read-tree.ts#sameTreeWithinPixel`; the same
+   left it unmoved when every node is where it was within a unit (`screen-identity.ts#sameTreeWithinPixel`; the same
    fingerprint says so at once) — decision 2's rule for the matches, made the tree's, on iOS only (the owner's scope;
    no Android source was measured rounding so, and its test stays the exact fingerprint). Measured live under idb (lab
    case `absent:scroll-top-edge-end`, the page at its end, no bounce caught): the first stroke left A at -283 where it

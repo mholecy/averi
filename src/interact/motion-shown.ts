@@ -1,7 +1,7 @@
 import { rectIntersection, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
 import { type Edge } from '../ui-tree/geometry.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
-import { listedOnce, nodeIdentity } from '../ui-tree/read-tree.js';
+import { listedOnce, nodeIdentity } from '../ui-tree/screen-identity.js';
 import { SIDES } from '../ui-tree/sides.js';
 import { EDGE_TOWARD, OPPOSITE, swipeVector, type Direction } from './swipe.js';
 
@@ -159,7 +159,7 @@ export function seeRegion(memory: RegionMemory, tree: UiNode, target: UiNode, ge
   return { shown: motionShown(memory.shown, memory.listing, listing), listing: listing.nodes.has(listing.target) ? listing : memory.listing };
 }
 
-/** One read's nodes as `motionShown` compares them with the next read's: the target's identity, every identity listed ONCE with its node as a sentence quotes it (ui-tree/read-tree.ts#nodeIdentity: duplicates are no one node), and the read's gesture box. */
+/** One read's nodes as `motionShown` compares them with the next read's: the target's identity, every identity listed ONCE with its node as a sentence quotes it (ui-tree/screen-identity.ts#nodeIdentity: duplicates are no one node), and the read's gesture box. */
 interface Listing {
   readonly target: string;
   readonly nodes: ReadonlyMap<string, QuotedNode>;

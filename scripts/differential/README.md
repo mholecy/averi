@@ -472,7 +472,7 @@ the manifest names none — and a tree's id in a report is `<run>/<file>`:
   `normalized` — a UiNode tree as `ui_snapshot` printed it, replayed without the parser. `ui_snapshot` prints no
   `"secure": false` and no `frameworkId` (src/mcp/tools.ts#snapshotJson), so a normalized Android tree carries
   neither: on replay a framework's ids (`android:id/`, and AppCompat's sub-decor ids in the app's package) count as
-  the screen's own (src/ui-tree/read-tree.ts#screenIdentity), where the parser's tree leaves them out. The normalized
+  the screen's own (src/ui-tree/screen-identity.ts#screenIdentity), where the parser's tree leaves them out. The normalized
   Android trees in the corpus are Compose, whose decor `content` and `action_bar_root` are screen frames and
   left out as such, so no row reads otherwise; tests/differential/corpus.test.ts fails on one in git (the committed
   corpus's, and the Compose snapshots `convert.ts --repo` adds) that lists, outside a frame, an entry the parser marks

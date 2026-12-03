@@ -783,7 +783,7 @@ Severity after verification (Sonnet's own): confirmed low: 104, confirmed medium
 
 ### F174 · `src/interact/scroll-read.ts:127` · confirmed · low
 
-- Reported (misleading, low, line 127 at the audit): A cheap fingerprint of the WHOLE tree (ui-tree/read-tree.ts#treeFingerprint) — every node's role, text, id and rect
+- Reported (misleading, low, line 127 at the audit): A cheap fingerprint of the WHOLE tree (ui-tree/screen-identity.ts#treeFingerprint) — every node's role, text, id and rect
 - Audit evidence: The treeFingerprint doc at src/ui-tree/read-tree.ts:474-478 says it hashes role, label, identifier, value and rect per node. The scroll-read.ts description omits value and says 'text' where the function uses label.
 - Verification: treeFingerprint feeds saysOf(n) plus rect (read-tree.ts:511); saysOf is documented as role, label, identifier and value (read-tree.ts:516). The comment says 'text' and omits value.
 - Fix: 'every node's role, label, identifier, value and rect'

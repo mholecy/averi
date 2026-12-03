@@ -150,6 +150,12 @@ question:
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the
   last read handed to the next poll only as a first sample or a positive verdict, ADR 0030).
+- **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
+  (`screenIdentity`, `sameScreen`) and whether the strokes between them replaced it (`screenChangedUnder`,
+  `ScreenChange`, ADR 0018's amendments: a screen frame's or a framework's id names no screen, a page swapped inside a
+  kept container); which of their nodes are one node (`nodeIdentity`, `listedOnce`); whether anything moved at all
+  (`treeFingerprint`, `sameTreeWithinPixel`), beside a spinner that keeps the fingerprint (`showsProgress`) and a
+  sheet's detent (`sheetDetent`).
 - **Geometry** — `geometry.ts`: screen inference, viewport predicates, rect and edge arithmetic; `scroll-clips.ts`:
   `clipsOf` (each node's clipping ancestors, slivers, drawn frame, scroll axes, one walk per question);
   `scroll-containers.ts` (a node `clips` and/or `scrolls`, `clips ⇒ scrolls`); `sides.ts` (a rect's sides and the

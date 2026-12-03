@@ -347,7 +347,7 @@ export interface UiNode {
    * AppCompat activity shows.
    * `identifier` keeps the short name a selector asks for (`id:content`). What it is for: a framework's id names no
    * screen of the app by itself, so screen identity leaves it out of the ids a screen owns — a screen whose only ids are
-   * such then says nothing either way (ui-tree/read-tree.ts#screenIdentity; ADR 0018, the amendments "a framework id
+   * such then says nothing either way (ui-tree/screen-identity.ts#screenIdentity; ADR 0018, the amendments "a framework id
    * names no screen" and "AppCompat's decor id names no screen", their cost). Not printed by
    * `ui_snapshot` (mcp/tools.ts#snapshotJson): the agent selects by the identifier, and the mark would add a line to
    * every Android read. Absent on iOS, and on an app's own ids (its package's, a Compose test tag).

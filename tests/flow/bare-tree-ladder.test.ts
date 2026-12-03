@@ -9,7 +9,7 @@ import { FlowEngine, FlowError, type TraceEntry } from '../../src/flow/engine.js
 import { EngineSession } from '../../src/flow/launch.js';
 import { isBareTree, treeShape } from '../../src/ui-tree/bare-tree.js';
 import { ACTIVE_WINDOW_HINT } from '../../src/ui-tree/miss.js';
-import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { FakeAdapter } from '../helpers/fake.js';

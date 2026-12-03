@@ -1,5 +1,5 @@
 import type { UiNode } from '../adapters/types.js';
-import { showsProgress, treeFingerprint } from '../ui-tree/read-tree.js';
+import { showsProgress, treeFingerprint } from '../ui-tree/screen-identity.js';
 import { isBareTreeMemo } from '../ui-tree/verdict.js';
 
 /**

@@ -288,7 +288,7 @@ export const FEELER = { maxTravel: 160, durationMs: 600 } as const;
  * (a SwiftUI List, rows 52 pt; iPhone 17 simulator, iOS 27.0, 2026-10-31; one stroke from (201,699), finger moving up,
  * screenshots 0.4 s and 2.4 s after it, three runs each): the full stroke, 524 pt in 300 ms, carried the list ~20 rows
  * (~1 040 pt, still moving at 0.4 s) — past every row the read before it listed, so idb's flat tree kept no anchor and
- * read-tree.ts#screenChangedUnder called it a changed screen: D0's `scroll_until` for country GB failed so in all 5
+ * screen-identity.ts#screenChangedUnder called it a changed screen: D0's `scroll_until` for country GB failed so in all 5
  * repeats under idb (under WDA it passed in 2 strokes). 524 pt in 1.5 s carried it ~11 rows (~570 pt, the stroke and a
  * little) and kept two rows of the read before; the feeler, 160 pt in 600 ms, ~3 rows. So 524 pt / 1.5 s ≈ 349 pt/s,
  * and a shorter stroke is never sent quicker than the 300 ms the adapter's own default gave it

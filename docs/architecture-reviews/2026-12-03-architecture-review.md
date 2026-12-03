@@ -37,9 +37,9 @@ has since grown a private `textWords` of its own (S4).
 **A146 (S1). Screen identity becomes its own module, out of the read seam** (ui-tree reading and the since-audit
 reviewer, independently; cost S; no device; golden Changed 0, a pure move).
 src/ui-tree/read-tree.ts holds two concepts with different callers. The poll (`pollTree`, the read seam, the timeout
-words) serves the engine, verify and resolve; screen identity across two reads (src/ui-tree/read-tree.ts#screenIdentity,
-#sameScreen, #anotherScreen, #screenChangedUnder, #keptScope, #touchedPersists, #nodeIdentity, #listedOnce,
-#treeFingerprint) serves scroll-rounds, stroke-plan, fill, fill-refetch and the motion modules. Of read-tree's 17
+words) serves the engine, verify and resolve; screen identity across two reads (its screenIdentity,
+sameScreen, anotherScreen, screenChangedUnder, keptScope, touchedPersists, nodeIdentity, listedOnce and
+treeFingerprint; since A146 src/ui-tree/screen-identity.ts#screenIdentity and its neighbours) serves scroll-rounds, stroke-plan, fill, fill-refetch and the motion modules. Of read-tree's 17
 commits since the audit, 13 touched only the identity half (A128, A136, A139, A141, A145, w7, w8). `anotherScreen` is
 exported only for tests, the 1,168-line tests/ui-tree/read-tree.test.ts mixes both halves, the identity rule is not in
 scripts/mutation/scope.json, and ARCHITECTURE.md does not name it, though ADR 0018 carries five amendments for it.

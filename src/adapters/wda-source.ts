@@ -58,7 +58,7 @@ const ROLE_MAP: Record<string, string> = {
   // marks them).
   Toolbar: 'toolbar',
   // `ActivityIndicator` is `progress` (D27): XCUIElementTypeActivityIndicator, a UIActivityIndicatorView —
-  // React Native's <ActivityIndicator> — is a spinner, so ui-tree/read-tree.ts#showsProgress must see it: a loading
+  // React Native's <ActivityIndicator> — is a spinner, so ui-tree/screen-identity.ts#showsProgress must see it: a loading
   // screen then never holds (flow/hold-tracker.ts, ADR 0033) and a scroll does not call it exhausted
   // (interact/scroll-read.ts `loading`). The spelling is XCUI's enum name less the prefix, which WDA strips (above) —
   // the lab's captures spell SwiftUI's ProgressView, UIKit's spinner and React Native's so

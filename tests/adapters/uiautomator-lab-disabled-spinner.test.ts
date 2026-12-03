@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
-import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { labNodes, said, TRUTH } from '../helpers/lab-nodes.js';
 

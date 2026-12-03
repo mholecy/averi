@@ -65,7 +65,7 @@ dismissal picker, `ui_snapshot`, a test) keeps today's untold order:
   covered miss and the poll goes on — exactly the poll before the eyes, where a covered element took no capture (a
   refused capture still ends the poll where the round measures). An answer that keeps the element covered (no pair
   `over`: C's `under`, or an `untold` judged on a settled frame) is kept while the tree reads the same
-  (`ui-tree/read-tree.ts#treeFingerprint` and the question's pairs), so a covered element captures ONCE per distinct
+  (`ui-tree/screen-identity.ts#treeFingerprint` and the question's pairs), so a covered element captures ONCE per distinct
   tree, not every round; an answer that unlocks is never kept — that round measures the very frame it was judged on,
   so keeping it saves nothing, and each round's unlock rests on its own frame.
 - Wired at the composition roots with `verify/eyes.ts#eyesOn` (`mcp/tools.ts#acting`, `guardOpts` until A30;
