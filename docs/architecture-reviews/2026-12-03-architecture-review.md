@@ -131,10 +131,10 @@ ADR 0025 applied, not reopened.
 
 **A151 (S9). Android's keyboard-region trust rules move behind the keyboard oracle** (Android adapter; cost M, about
 eight test files fake `touchable`; golden Changed 0; Gate B).
-src/adapters/types.ts#KeyboardOracle.touchable hands a raw #KeyboardTouchable (`{witness, region}`, "raw facts, no
-policy") up across the seam, so the rules for trusting an API 33 `dumpsys window InputMethod` read (the input method's
+src/adapters/types.ts#KeyboardOracle's `touchable()` (A151: now `panels(band)`) hands a raw `KeyboardTouchable`
+(`{witness, region}`, "raw facts, no policy") up across the seam, so the rules for trusting an API 33 `dumpsys window InputMethod` read (the input method's
 shown, the region holding the band byte for byte, Skia merging the panels) live in
-src/ui-tree/keyboard-cover.ts#panelsBeyond, with a stderr notice kept in a WeakMap. One fact is spread over four files
+ui-tree/keyboard-cover.ts's `panelsBeyond` (A151: now src/adapters/android-wm.ts#panelsBeyond), with a stderr notice kept in a WeakMap. One fact is spread over four files
 (with src/adapters/android.ts#AndroidAdapter.keyboardTouchable and src/adapters/android-wm.ts#parseTouchableRegion), and
 the live judge in scripts/truth/live-forms.ts rebuilds it across both layers. With one producer and one consumer the
 raw seam is hypothetical. Proposal: the oracle answers the panels beyond a band (`{panels, whole}`); `panelsBeyond` and

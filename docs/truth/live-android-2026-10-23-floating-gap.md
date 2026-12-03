@@ -68,7 +68,7 @@ The judge no longer matches the reply against a fixed list of hand placements (`
 regions). Batch-11 floated Gboard to a third place (87,1243 937×792), and the list's miss read as "the IME was not
 floating there". Now live.ts reads averi's touchable query once, right after each kf case's launch
 (`LabState.imeTouchable`, averi's own `TOUCHABLE_COMMAND`). `live-forms.ts#measuredPanel` reads it with averi's own
-`parseTouchableRegion` and admits a panel by averi's own rules (`keyboard-cover.ts#panelsBeyond`), and the replies are
+`parseTouchableRegion` and admits a panel by averi's own rules (`android-wm.ts#panelsBeyond`), and the replies are
 held to that one panel. With no read, a failed read, no `mInputShown=true`, an unreadable region, one that does not hold
 the strip, no rect beyond it or several panels, the case is SKIP "no measured panel (…)". kf1 and kf2 also check their premise first
 (`gapPremise`): the submit wholly between the panel and the strip. Batch-11's panel covered the submit by 107 px, so they

@@ -390,7 +390,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     tap(x, y), longPress, swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
     typeable                          // which characters typeText can type (ADR 0037)
     fallback?: {note}                 // iOS `auto` read through idb: the line every claiming reply carries (ADR 0046)
-    keyboard?: KeyboardOracle         // Android: state(), witness(), touchable() — never throw
+    keyboard?: KeyboardOracle         // Android: state(), witness(), panels(band) — never throw
     keyboardAdvice?: string           // iOS: why this adapter cannot hide a keyboard, quoted verbatim
     dragSpeed?, treeReadSettles?, settleCadenceMs?, typingDelivery?   // measured platform facts
     logs(lastSeconds): string[]       // counted back on the device's clock (Android: one logcat, its sh does the sum)
@@ -416,7 +416,8 @@ error and trace line says the same, host paths stripped; the error's fields keep
   presented-window recognizers), `android-wm.ts` (the window manager's and input method's dumps: IME insets, status and
   navigation bands, touchable region, `mInputShown`, the focused window; the `dumpsys window displays`/`windows` reads
   answer for the default display, id 0, through `defaultDisplayBlock` and `defaultDisplayFocusRead`, ADR 0041's A35
-  amendment; the input method's reads have no display scope), `android-bounds.ts` (`[l,t][r,b]`),
+  amendment; the input method's reads have no display scope; and the API-33 rules that admit a floating keyboard's
+  panel beside its band, `panelsBeyond`, which the oracle's `panels(band)` applies, ADR 0027's A151 amendment), `android-bounds.ts` (`[l,t][r,b]`),
   `android-accessibility-order.ts` (AOSP's accessibility order of a ViewGroup's children, ADR 0015).
 - What the device's shell receives has one owner, `adapters/adb-shell.ts`: every word quoted (`shellQuote`), `exec-out`
   left to the adb client, a raw line only by name. Whether a start started anything:
