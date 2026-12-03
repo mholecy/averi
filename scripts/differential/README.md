@@ -291,13 +291,15 @@ its placeholder (empty to the judge) and idb's React Native multiline `TextArea`
 refuses a normalized capture, whose tree holds no raw input. A reply holding 4 characters in a row (code points) of an
 input's text quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such run through: **own arguments** (the
 call's own selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
-`ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged; a text with no bullet), **a
-partly masked reading in the tree read** (the same, for a text with a bullet that is not all bullets: ADR 0043's
-declared residual, which backlog A157 closes) and **a mask** (a text all bullets says its length only, A103). The three
-on the tree's text are told apart by its bullets, so they are disjoint. A capture with a row asked gets up to two
-checks, verb `leak`, no device calls: `<capture> values leak` over the recorded texts, where the tree holds one; and
-`<capture> sentinels leak`, where it holds any input: every row asked again over the tree with each input's text, empty
-ones too, a sentinel of its own (`ZqaXvaKwa`, `ZqbXvbKwb`, …; a secure field's, empty or not, `••••Zq…`,
+`ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged; an input not secure, `Visa ••••
+4321` included), **a partly masked reading in the tree read** (the same, for a secure input's text with a bullet that is
+not all bullets: ADR 0043's declared residual, which backlog A157 closes), **an unmasked secure reading in the tree
+read** (the same, for a secure input's text with no bullet: idb's placeholder of an empty secure field as its `AXValue`,
+or a revealed password still marked secure) and **a mask** (a text all bullets says its length only, A103). The four on
+an input's text are told apart by its secure mark and its bullets, so they are disjoint. A capture with a row asked gets
+up to two checks, verb `leak`, no device calls: `<capture> values leak` over the recorded texts, where the tree holds
+one; and `<capture> sentinels leak`, where it holds any input: every row asked again over the tree with each input's
+text, empty ones too, a sentinel of its own (`ZqaXvaKwa`, `ZqbXvbKwb`, …; a secure field's, empty or not, `••••Zq…`,
 `leak.ts#sentinelled`), and each argument that is a recorded text, or a selector's `text:`, `label:` or `value:`
 condition whose whole value is one, swapped for its sentinel (`leak.ts#swapped`; a string that only holds one keeps it).
 So a short or common value (`0,00`, `+421`, `Name`) can neither hide a quote nor fake one. Only the leak judge reads the
@@ -307,12 +309,13 @@ reply quotes an input's text: 16 replies, 5 texts (excused: the tree read 20, a 
 excerpt, excused or not, said by its length (`<11 characters of lab.form-basic.name#0>`): never the text. They count in
 COUNTS as any check; `--against` a run without them shows each under `## Changed` as `- NEW <capture> sentinels leak:
 ok`. `golden.ts --corpus tests/fixtures/truth --census` replays with no excuse and prints every leak check with its full
-reply (exit 0, nothing judged): over the committed corpus every quote it lists falls under one of the four excuses, so
-with them every leak check is green, and the partly masked reading appears only in the sentinel replays of the nine
-captures with a secure field, never in a recorded text. A real leak is not excused: it is filed as a KNOWN row like any
-other mismatch (`{ cls: "quotes an input's text", kind, calls: [], note, as: 'bug:<docs/bugs note>' }` under the
-capture's family file, pinned with `--pin`), so golden exits 0 until it is fixed, and a further quote in the same
-capture changes the pinned reply and exits 1. The four hand-written sweeps (tests/adapters/typed-text-leak.test.ts,
+reply (exit 0, nothing judged): over the committed corpus every quote it lists falls under one of the five excuses, so
+with them every leak check is green. The partly masked reading appears only in the sentinel replays of the nine captures
+with a secure field (each holds a masked sentinel; the three form-prefilled ones reach A103's path, an assert on the
+secure field), never in a recorded text. A real leak is not excused: it is filed as a KNOWN row like any other mismatch
+(`{ cls: "quotes an input's text", kind, calls: [], note, as: 'bug:<docs/bugs note>' }` under the capture's family file,
+pinned with `--pin`), so golden exits 0 until it is fixed, and a further quote in the same capture changes the pinned
+reply and exits 1. The four hand-written sweeps (tests/adapters/typed-text-leak.test.ts,
 tests/interact/fill-leak.test.ts, tests/interact/node-words-leak.test.ts, tests/verify/assert-leak.test.ts) stay as the
 rule's pins, over what golden never asks (a fill, typing, node shapes no capture holds).
 

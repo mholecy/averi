@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadCorpus, type Recording } from '../../scripts/differential/corpus.js';
-import { inputsIn, type Input } from '../../scripts/differential/golden-spec/leak.js';
+import { inputsIn, IOS_INPUT_TYPES, type Input } from '../../scripts/differential/golden-spec/leak.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
@@ -28,14 +28,20 @@ const secureDiffer: string[] = [];
 const extra: { capture: string; input: Input; type: unknown }[] = [];
 let paired = 0;
 
-/** Every `placeholderValue` a WDA payload holds. */
-function rawPlaceholders(payload: string): Set<unknown> {
-  const out = new Set<unknown>();
+/** Each WDA input's own `placeholderValue`, by its input key (`<rawIdentifier>#<n>`, as inputsIn keys it). */
+function placeholdersOf(payload: string): Map<string, unknown> {
+  const out = new Map<string, unknown>();
+  const seen = new Map<string, number>();
   const visit = (n: unknown): void => {
     if (n === null || typeof n !== 'object') return;
     if (Array.isArray(n)) return n.forEach(visit);
     const o = n as Record<string, unknown>;
-    if (typeof o.placeholderValue === 'string') out.add(o.placeholderValue);
+    if (typeof o.type === 'string' && IOS_INPUT_TYPES.has(o.type.replace(/^XCUIElementType/, ''))) {
+      const id = typeof o.rawIdentifier === 'string' ? o.rawIdentifier : '';
+      const k = seen.get(id) ?? 0;
+      seen.set(id, k + 1);
+      out.set(`${id}#${k}`, o.placeholderValue);
+    }
     Object.values(o).forEach(visit);
   };
   visit(JSON.parse(payload));
@@ -82,7 +88,7 @@ describe("the leak judge's inputs against averi's parsers, over the committed tr
   it("their texts agree — but a WDA field whose value is its placeholder: empty to the judge, the placeholder to averi", () => {
     const placeholderOnly = differ.filter((d) => {
       const r = corpus.find((c) => c.id === d.capture);
-      return r?.source === 'wda' && d.harness === undefined && rawPlaceholders(r.payload).has(d.averi);
+      return r?.source === 'wda' && d.harness === undefined && d.averi !== null && placeholdersOf(r.payload).get(d.key) === d.averi;
     });
     expect(differ.filter((d) => !placeholderOnly.includes(d))).toEqual([]);
     // The count is the corpus's: a new capture of an empty WDA field moves it.

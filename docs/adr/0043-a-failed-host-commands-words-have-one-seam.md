@@ -253,7 +253,10 @@ leak judge (`scripts/differential/golden-spec/leak.ts`, backlog A149) excuses it
 input's partly masked reading (Android's show-the-last-character `•••••t`, and the same text as the label of an
 EditText with no content-desc) is printed as read, so the JSON can hold the one typed character an assert says by its
 length (A103). No committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its
-own excuse, `a partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse.
+own excuse, `a partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A
+secure input's reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree
+read`: idb gives an empty secure field's placeholder (`4 digits`) as its `AXValue`, and a revealed password may stay
+marked secure, whose plain value this amendment already lets be quoted.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

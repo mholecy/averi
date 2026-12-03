@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK } from '../../scripts/differential/differential.js';
 import { censusReport } from '../../scripts/differential/golden.js';
 import { IOS_ROLE_MAP } from '../../src/adapters/ios-node.js';
-import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASKED_TREE_READ, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
+import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASKED_TREE_READ, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, UNMASKED_SECURE_TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
 
 // The golden leak judge (scripts/differential/golden-spec/leak.ts): ADR 0043's A54 rule — no reply quotes an input's
 // own text — judged over every replayed reply. Its reading of a raw tree's inputs, the sentinel transform, and the
@@ -137,8 +137,9 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
       filter: 'value:"ZqcXvcKwc"',
       at: 'label:"ZqbXvbKwb"',
     });
-    // Only a whole value: an expected copy that holds one, a regex condition, an identifier keep it.
-    const kept = { error: 'PIN must have 4 digits', selector: 'text~"Jan Š" id:"Jan"', text: 'Jan Šťastný' };
+    // Only a whole value: an expected copy that holds one, a regex condition, an identifier keep it — and a word that
+    // only ends in a field's name (`context:`, `sub-text:`) is no condition.
+    const kept = { error: 'PIN must have 4 digits', selector: 'text~"Jan Š" id:"Jan"', text: 'Jan Šťastný', note: 'context:Jan sub-text:"Jan Š"' };
     expect(swapped(kept, swaps)).toEqual(kept);
   });
 });
@@ -187,8 +188,22 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
   const asked = (tool: string, reply: string, args: Record<string, unknown> = {}): Replied => ({ target: 'n', verb: 'snapshot', tool, args, reply });
   const judged = (row: Replied, input: Input = NAME) => leakCheck('r/f', 'values', [row], [input], EXCUSES);
 
-  it('are the four', () => {
-    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'a partly masked reading in the tree read', 'a mask']);
+  it('are the five', () => {
+    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'a partly masked reading in the tree read', 'an unmasked secure reading in the tree read', 'a mask']);
+  });
+
+  it('on an input\'s text in the tree read, exactly one excuse answers: by its secure mark and its bullets', () => {
+    const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
+    const which = (value: string, secure: boolean) => {
+      const input: Input = { key: 'f#0', value, secure };
+      return EXCUSES.filter((e) => e.excuses(json(value), [...value].slice(-4).join(''), input)).map((e) => e.name);
+    };
+    expect(which('Visa •••• 4321', false)).toEqual(['the tree read']);
+    expect(which('Visa •••• 4321', true)).toEqual(['a partly masked reading in the tree read']);
+    expect(which('4 digits', true)).toEqual(['an unmasked secure reading in the tree read']);
+    expect(which('4 digits', false)).toEqual(['the tree read']);
+    expect(which('••••', true)).toEqual(['a mask']);
+    expect(which('••••', false)).toEqual(['a mask']);
   });
 
   it('the tree read: what ui_snapshot\'s JSON holds — not its note beneath, nor another tool\'s reply', () => {
@@ -197,8 +212,19 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(judged(asked('ui_snapshot', `${tree}${BLOCK}⚠ near "Jan Šťastný"`)).mismatch).toBeDefined();
     expect(judged(asked('ui_snapshot', '⚠ "Jan Šťastný" is not JSON')).mismatch).toBeDefined();
     expect(judged(asked('assert', tree)).mismatch).toBeDefined();
-    // Keyed on the reading: a secure field's text with no bullet (idb's placeholder as its value) is the tree read's.
-    expect(judged(asked('ui_snapshot', tree), { ...NAME, secure: true }).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: the tree read 1)");
+    // A secure field's text with no bullet is not the tree read's: it has a name of its own.
+    expect(TREE_READ.excuses(asked('ui_snapshot', tree), 'Jan ', { ...NAME, secure: true })).toBe(false);
+  });
+
+  it('an unmasked secure reading in the tree read: idb\'s placeholder of an empty secure field — its own excuse, not in the note', () => {
+    const PIN: Input = { key: 'pin#0', value: '4 digits', secure: true };
+    const tree = '[\n  {\n    "role": "textfield",\n    "secure": true,\n    "value": "4 digits"\n  }\n]';
+    const inJson = asked('ui_snapshot', tree);
+    expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', PIN)).toBe(true);
+    expect(judged(inJson, PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: an unmasked secure reading in the tree read 1)");
+    const inNote = asked('ui_snapshot', `[]${BLOCK}⚠ pin reads "4 digits"`);
+    expect(EXCUSES.filter((e) => e.excuses(inNote, 'digi', PIN))).toEqual([]);
+    expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', { ...PIN, secure: false })).toBe(false);
   });
 
   it('a partly masked reading in the tree read: its own excuse, not the tree read\'s — and not in the note beneath', () => {
