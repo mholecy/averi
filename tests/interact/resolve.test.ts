@@ -1280,6 +1280,22 @@ describe('a tap or fill that misses under idb with the soft keyboard read up: th
     expect((error as Error).message).toBe(`Timed out after 20ms waiting for element id:"lab.form-keyboard.zero" to appear\n  (${missNote(miss)})`);
   });
 
+  it('a BARE last read with the band read up (`bare`: it decided nothing, the keyboard included): the bare note alone, no keyboard line', async () => {
+    // Synthetic: the capture's root and band background, with two UNLABELLED keys tiling a row before it — the band's
+    // shape (soft-keyboard.ts#flatListKeyboardBand) with no content, so the read is bare (bare-tree.ts#isBareTree).
+    const raw = JSON.parse(await readFile(new URL('form-keyboard.idb.json', IOS), 'utf8')) as { frame: Rect; role: string }[];
+    const key = (x: number) => ({ ...raw[47], frame: { x, y: 597, width: 39, height: 54 }, AXFrame: `{{${x}, 597}, {39, 54}}` });
+    const fake = new FakeAdapter({ s: parseIdbDescribeAll(JSON.stringify([raw[0], key(5), key(44), raw[47]])) }, 's');
+    fake.keyboard = undefined;
+    fake.keyboardAdvice = 'ADVICE';
+    fake.viewportSize = { width: 402, height: 874 };
+    const error = await tapElement(fake, VS, OPTS).catch((e: unknown) => e);
+    const miss = missCarried(error);
+    expect(miss?.of).toBe('bare');
+    expect(error).not.toBeInstanceOf(ElementNotFoundError);
+    expect((error as Error).message).toBe(`Timed out after 20ms waiting for element ${VS} to appear\n  (${missNote(miss!)})`);
+  });
+
   it('a tree source that lists beneath the keyboard (WDA, the same screen): no keyboard line', async () => {
     const fake = new FakeAdapter({ s: parseWdaSource(await readFile(new URL('../fixtures/wda-capture-lab-form-keyboard.json', import.meta.url), 'utf8')) }, 's');
     fake.keyboard = undefined;
