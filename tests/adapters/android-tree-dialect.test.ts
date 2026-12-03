@@ -1093,8 +1093,10 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
 // layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
 // app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the
 // app chose, and an app id of another name is the app's.
+/** AppCompat's sub-decor entries, as android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES lists them. */
+const SUB_DECOR = ['action_bar_root', 'decor_content_parent', 'action_bar_container', 'action_bar', 'action_context_bar', 'action_mode_bar', 'action_mode_bar_stub'];
+
 describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, in any app's package", () => {
-  const SUB_DECOR = ['action_bar_root', 'decor_content_parent', 'action_bar_container', 'action_bar', 'action_context_bar', 'action_mode_bar', 'action_mode_bar_stub'];
   const nodes = (ids: readonly string[]) =>
     ids.map((id, i) => `  <node class="android.widget.FrameLayout" resource-id="${id}" bounds="[0,${i * 10}][1080,${i * 10 + 10}]" />`).join('\n');
   const tree = (ids: readonly string[]) =>
@@ -1113,5 +1115,38 @@ describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, i
 
   it('the same names with no package (test tags), and an app id of another name, are not', () => {
     for (const n of tree([...SUB_DECOR, 'dev.x:id/toolbar', 'dev.x:id/action_bar_title', 'dev.x:id/fragment_container'])) expect(n).not.toHaveProperty('frameworkId');
+  });
+});
+
+// A143 (ADR 0018, the amendment "AppCompat's decor id names no screen"; residual 22): a real AppCompatActivity
+// (fixtures/apps/android ViewsAppCompat.kt#AppCompatCellActivity, Theme.AppCompat.Light.NoActionBar, its own Toolbar the
+// support ActionBar) as the emulator dumped it, appcompat 1.7.0 — views-appcompat-toolbar and its `-two` twin, and
+// views-appcompat-actionmode's, each page in an action mode (startSupportActionMode). Each dev.averi.lab:id/ id a dump
+// lists, in tree order, split by the dialect's flag: the sub-decor's root and the action mode's bar (the stub's
+// inflated id) are AppCompat's; the toolbar the lab gave its id, and the close button and title the action mode's bar
+// inflates, are not — no entry of the sub-decor's is among them.
+describe("parseUiautomatorXml — a real AppCompatActivity's app-package ids (A143)", () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const split = (dump: string) => {
+    const xml = readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8');
+    const nodes = [...everyNode(parseDump(xml))];
+    const flagged = (entry: string) => nodes.find((n) => n.identifier === entry)?.frameworkId === true;
+    const entries = [...xml.matchAll(/resource-id="dev\.averi\.lab:id\/([^"]+)"/g)].map((m) => m[1]!);
+    return { framework: entries.filter(flagged), own: entries.filter((e) => !flagged(e)) };
+  };
+
+  it.each(['views-appcompat-toolbar', 'views-appcompat-toolbar-two'])("%s: the sub-decor's root is AppCompat's, the toolbar the app's own", (dump) => {
+    expect(split(dump)).toEqual({ framework: ['action_bar_root'], own: ['toolbar'] });
+  });
+
+  it.each(['views-appcompat-actionmode', 'views-appcompat-actionmode-two'])(
+    "%s: the action mode's bar is AppCompat's too; its close button and title, and the toolbar, are the app's own",
+    (dump) => {
+      expect(split(dump)).toEqual({ framework: ['action_bar_root', 'action_mode_bar'], own: ['action_mode_close_button', 'action_bar_title', 'toolbar'] });
+    },
+  );
+
+  it.each(['views-appcompat-toolbar', 'views-appcompat-toolbar-two', 'views-appcompat-actionmode', 'views-appcompat-actionmode-two'])("%s: no entry of the sub-decor's among its own", (dump) => {
+    expect(split(dump).own.filter((entry) => SUB_DECOR.includes(entry))).toEqual([]);
   });
 });

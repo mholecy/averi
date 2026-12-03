@@ -997,6 +997,26 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     });
   });
 
+  // A143 (residual 22): a real AppCompatActivity (ViewsAppCompat.kt#AppCompatCellActivity, NoActionBar, its own Toolbar
+  // dev.averi.lab:id/toolbar the support ActionBar) shows views-swap's pages under that Toolbar, which both pages keep:
+  // the two reads share it, so they are one screen, and no kept container holds the list (the page's holder has no
+  // id), so nothing is told — the toolbar-tied swap residual 22 states. No live case; a stroke on the list at
+  // (540,1802). views-appcompat-actionmode's pages each run an action mode, whose close button and title, inflated by
+  // AppCompat's ActionBarContextView in the app's package, are listed by both pages too.
+  it('views-appcompat-toolbar, a stroke on the list at (540,1802): one screen by the toolbar alone, so not told', () => {
+    const [one, two] = pair('views-appcompat-toolbar');
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual(['container:toolbar']);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
+  });
+
+  it("views-appcompat-actionmode, a stroke on the list at (540,1802): one screen by the action mode's close button and title and the toolbar, so not told", () => {
+    const [one, two] = pair('views-appcompat-actionmode');
+    expect([...one.identity.ownIds].filter((id) => two.identity.ownIds.has(id))).toEqual(['image:action_mode_close_button', 'text:action_bar_title', 'container:toolbar']);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])).toBeUndefined();
+  });
+
   // THE COST, stated (the same amendment): a read whose only ids are the platform's and AppCompat's sub-decor's — an
   // AppCompat screen whose views carry no id of the app's — has no id of its own, so it says nothing either way.
   it("a read whose only ids are the decor's and AppCompat's sub-decor's: no id of its own, so never another screen", () => {

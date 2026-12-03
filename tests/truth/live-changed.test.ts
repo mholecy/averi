@@ -53,9 +53,14 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
     expect(one.filter((c) => c.id.startsWith('changed:')).map((c) => c.id)).toEqual(['changed:views-swap']);
   });
 
-  it('CHANGED_CELLS and SCROLLED_CELLS are the views family\'s cells with a `-two` twin, each in the catalog\'s order', async () => {
+  // The AppCompat-activity pair (backlog A143) has twins but no live case: its dump pairs alone are read
+  // (tests/ui-tree/read-tree.test.ts).
+  const DUMP_ONLY = ['views-appcompat-toolbar', 'views-appcompat-actionmode'];
+
+  it('CHANGED_CELLS and SCROLLED_CELLS are the views family\'s cells with a `-two` twin, but the dump-only ones, each in the catalog\'s order', async () => {
     const ids = (await loadCatalog()).cells.filter((c) => c.family === 'views').map((c) => c.id);
-    const twinned = ids.filter((id) => ids.includes(`${id}-two`));
+    const twinned = ids.filter((id) => ids.includes(`${id}-two`) && !DUMP_ONLY.includes(id));
+    expect(DUMP_ONLY.every((id) => ids.includes(id) && ids.includes(`${id}-two`))).toBe(true);
     expect([...CHANGED_CELLS, ...SCROLLED_CELLS].sort()).toEqual([...twinned].sort());
     expect([...CHANGED_CELLS]).toEqual(twinned.filter((id) => (CHANGED_CELLS as readonly string[]).includes(id)));
     expect([...SCROLLED_CELLS]).toEqual(twinned.filter((id) => (SCROLLED_CELLS as readonly string[]).includes(id)));

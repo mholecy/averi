@@ -105,6 +105,10 @@ describe('the cell catalog', () => {
       'views/views-list-swap',
       'views/views-edge-collapse-two',
       'views/views-list-swap-two',
+      'views/views-appcompat-toolbar',
+      'views/views-appcompat-actionmode',
+      'views/views-appcompat-toolbar-two',
+      'views/views-appcompat-actionmode-two',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -179,8 +183,8 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
     expect(drawnOver.targets.map((t) => [t.tag, t.slot, t.declared])).toEqual([['A', 0, 'open'], ['B', 0, 'covered'], ['A2', 1, 'open'], ['B2', 1, 'covered']]);
   });
 
-  it('A136, A139, A141, A145: the screen-change and scroll cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
-    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap', 'views-chrome-fling', 'views-chrome-collapse', 'views-edge-collapse', 'views-list-swap'].flatMap((c) => [c, `${c}-two`])) {
+  it('A136, A139, A141, A143, A145: the screen-change and scroll cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
+    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap', 'views-chrome-fling', 'views-chrome-collapse', 'views-edge-collapse', 'views-list-swap', 'views-appcompat-toolbar', 'views-appcompat-actionmode'].flatMap((c) => [c, `${c}-two`])) {
       expect(await of(id)).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
     }
   });

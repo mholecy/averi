@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 // Presented.kt, Forms.kt, Edges.kt, Bars.kt, FalseCovers.kt, Text.kt, Held.kt, Keypad.kt; CellRouter below sends a cell
 // to its family's screen — but the views family (Views.kt, its field cell ViewsAutoComplete.kt, its swap cells'
 // windows ViewsAppCompat.kt and ViewsChromeSwap.kt), whose classic Views the activity hosts itself (`host`), outside
-// Compose.
+// Compose; and a views cell whose window is another activity's (SwapWindow.APP_COMPAT_ACTIVITY), which `show` starts.
 
 class MainActivity : ComponentActivity() {
     private lateinit var lab: Lab
@@ -121,10 +121,18 @@ class MainActivity : ComponentActivity() {
     /** The bar cell `id`'s activity is created under: its SwapWindow if that is a bar's, null for any other cell. */
     private fun barOf(id: String?): SwapWindow? = when (val window = SwapCell.of(id)?.window) {
         SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR -> window
-        SwapWindow.EDGE_TO_EDGE, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME, null -> null
+        SwapWindow.EDGE_TO_EDGE, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME, SwapWindow.APP_COMPAT_ACTIVITY, null -> null
     }
 
     private fun show(id: String) {
+        if (SwapCell.of(id)?.window == SwapWindow.APP_COMPAT_ACTIVITY) {
+            // Another activity's cell (ViewsAppCompat.kt#AppCompatCellActivity): started, its Lab the state file's
+            // writer. Launched for it (nothing of this activity's shown yet), this one finishes, so that the cell's
+            // activity is the task's one, as an AppCompat app's own is.
+            startActivity(Intent(this, AppCompatCellActivity::class.java).putExtra("cell", id))
+            if (cell == null && !composing) finish()
+            return
+        }
         if (barOf(id) != bar) {
             // The other theme: the activity created again for `id` (onCreate reads it from the intent, the extra first).
             setIntent(Intent(intent).putExtra("cell", id))

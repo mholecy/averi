@@ -18,14 +18,16 @@ package dev.averi.lab
 // Also the screen-change cells (backlog A136, `swapScreen`; a `SwapCell` each): a drag on a list that replaces the
 // screen, the live golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework
 // ActionBar, in a dialog; and (backlog A139) under AppCompat's chrome (ViewsAppCompat.kt) and inside an app's kept
-// chrome (ViewsChromeSwap.kt). Beside them (backlog A141) two scroll cells inside that kept chrome whose drag replaces
+// chrome (ViewsChromeSwap.kt); and (backlog A143) in a real AppCompatActivity under its own Toolbar, with and without an
+// action mode (ViewsAppCompat.kt#AppCompatCellActivity). Beside them (backlog A141) two scroll cells inside that kept chrome whose drag replaces
 // every row the list showed but not the screen (ViewsChromeSwap.kt#ChromeScrollCell): what a scoped screen-change rule
 // must still read as a scroll. And (backlog A145) a pair edge to edge: one more such scroll cell, its header collapsing
 // (views-edge-collapse), and its counter, views-list-swap, whose page two is another list.
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // Where their pages lie is each cell's SwapWindow: views-dialog-swap's are not hosted by the activity's setContentView
 // either, but live in a framework Dialog's window (`dialogOver`), over a bare screen the activity hosts;
-// views-appcompat-swap's are set through AppCompat's delegate (MainActivity#host).
+// views-appcompat-swap's are set through AppCompat's delegate (MainActivity#host); views-appcompat-toolbar's and
+// views-appcompat-actionmode's are another activity's content (ViewsAppCompat.kt#AppCompatCellActivity).
 //
 // And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt).
 
@@ -188,21 +190,30 @@ internal enum class SwapWindow {
 
     /** The activity's window, edge to edge, inside an app's kept chrome (ViewsChromeSwap.kt#keptChrome). */
     KEPT_CHROME,
+
+    /**
+     * Another activity's window: ViewsAppCompat.kt#AppCompatCellActivity, a real AppCompatActivity under AppCompat's
+     * NoActionBar theme, not edge to edge, its own Toolbar the support ActionBar over the page (ViewsAppCompat.kt#toolbarOver).
+     */
+    APP_COMPAT_ACTIVITY,
 }
 
 /**
  * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
- * twin, launched on page two. They differ by the `window` their pages lie in, and by whether page two holds a
- * `listAfter` — another list under the drag's touch-down (backlog A145) — rather than the goal alone. Another
- * screen-change cell is another entry.
+ * twin, launched on page two. They differ by the `window` their pages lie in, by whether page two holds a
+ * `listAfter` — another list under the drag's touch-down (backlog A145) — rather than the goal alone, and by whether
+ * each page starts an `actionMode` (backlog A143; APP_COMPAT_ACTIVITY's alone). Another screen-change cell is another
+ * entry.
  */
-internal enum class SwapCell(val id: String, val window: SwapWindow, val listAfter: Boolean = false) {
+internal enum class SwapCell(val id: String, val window: SwapWindow, val listAfter: Boolean = false, val actionMode: Boolean = false) {
     EDGE_TO_EDGE("views-swap", SwapWindow.EDGE_TO_EDGE),
     ACTION_BAR("views-actionbar-swap", SwapWindow.FRAMEWORK_BAR),
     DIALOG("views-dialog-swap", SwapWindow.DIALOG),
     APP_COMPAT("views-appcompat-swap", SwapWindow.APP_COMPAT_BAR),
     KEPT_CHROME("views-chrome-swap", SwapWindow.KEPT_CHROME),
-    LIST("views-list-swap", SwapWindow.EDGE_TO_EDGE, listAfter = true);
+    LIST("views-list-swap", SwapWindow.EDGE_TO_EDGE, listAfter = true),
+    APP_COMPAT_TOOLBAR("views-appcompat-toolbar", SwapWindow.APP_COMPAT_ACTIVITY),
+    APP_COMPAT_ACTION_MODE("views-appcompat-actionmode", SwapWindow.APP_COMPAT_ACTIVITY, actionMode = true);
 
     companion object {
         /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
@@ -233,8 +244,10 @@ private const val LIST_AFTER_GOAL = 3
  * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
  * By the cell's SwapWindow: in a DIALOG the pages are a plain framework Dialog's content (320x560 dp, centred, not
  * cancelable) over a bare white screen, dismissed when that screen leaves the window; in KEPT_CHROME they lie inside
- * the kept chrome, the page's holder its container (ViewsChromeSwap.kt#keptChrome); in any other the holder is the
- * activity's own content (MainActivity#host).
+ * the kept chrome, the page's holder its container (ViewsChromeSwap.kt#keptChrome); in APP_COMPAT_ACTIVITY under the
+ * activity's own Toolbar (ViewsAppCompat.kt#toolbarOver); in any other the holder is the activity's own content
+ * (MainActivity#host). Where the entry has an `actionMode`, each page, once in the holder, starts an action mode
+ * (ViewsAppCompat.kt#AppCompatCellActivity.select), page two's in place of page one's.
  */
 @SuppressLint("ClickableViewAccessibility")
 private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab): View {
@@ -255,7 +268,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         // Clear of the status bar where the page itself meets it.
         val top = when (swap.window) {
             SwapWindow.EDGE_TO_EDGE -> px(STATUS_BAR_CLEARANCE)
-            SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME -> 0
+            SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME, SwapWindow.APP_COMPAT_ACTIVITY -> 0
         }
         setPadding(0, top, 0, 0)
         views.forEach(::addView)
@@ -296,6 +309,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
                     holder.post {
                         holder.removeAllViews()
                         holder.addView(if (swap.listAfter) pageTwoList() else pageTwo())
+                        selectOn(activity, swap, holder)
                         lab.event("screen", "two")
                     }
                 }
@@ -311,9 +325,11 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
     }
     holder.addView(if (!cell.id.endsWith(TWIN)) pageOne() else if (swap.listAfter) pageTwoList() else pageTwo())
+    selectOn(activity, swap, holder)
     val screen: View = when (swap.window) {
         SwapWindow.DIALOG -> dialogOver(activity, holder, lab, px)
         SwapWindow.KEPT_CHROME -> keptChrome(activity, holder, px)
+        SwapWindow.APP_COMPAT_ACTIVITY -> toolbarOver(activity, holder, px)
         SwapWindow.EDGE_TO_EDGE, SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR -> holder
     }
     settleWhenDrawn(screen, lab)
