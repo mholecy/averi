@@ -120,12 +120,12 @@
               "nativeFrame": "{{101, 529.33333333333326}, {200, 44}}",
               "label": "UIKit disabled",
               "rawIdentifier": "lab.open-disabled.uikit-off",
-              "traits": "Button",
+              "traits": "NotEnabled, Button",
               "frame": "{{101, 529}, {200, 45}}",
               "isVisible": "1",
               "type": "Button",
               "value": null,
-              "isEnabled": "1",
+              "isEnabled": "0",
               "children": [
                {
                 "customActions": null,
