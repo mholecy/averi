@@ -12,7 +12,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/verdict.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 87.18 % on 2026-12-01 (A85, joined: absenceVerdict judges on the usable screen; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 39 mutants, 34 killed, 4 survived, 1 without coverage. Floor 85, two under the score's whole number
 
 ## src/flow/wipes-ahead.ts
 

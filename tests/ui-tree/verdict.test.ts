@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
-import { absenceVerdict, presenceVerdict } from '../../src/ui-tree/verdict.js';
+import { absenceVerdict, isBareTreeMemo, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 
 /**
@@ -69,6 +69,45 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
     const shown = text(0, 100);
     const malformed = { ...node({ role: 'container', rect: box(0, 0) }), children: undefined } as unknown as UiNode;
     expect(absenceVerdict([shown], PORTRAIT, malformed)).toBe('no');
+  });
+
+  it('no usable screen (a device size that is not usable, an unbounded height) and a window the tree does not vouch for: judged on the raw viewport', () => {
+    // usableScreenOf answers undefined (types.ts#usableSize refuses the device, the idb window is unreliable), so the
+    // raw viewport is the one box — a match inside its width is visible, not absent for want of a box.
+    const shown = text(0, 100);
+    expect(absenceVerdict([shown], { width: 402, height: Number.POSITIVE_INFINITY }, idbLandscape(text(0, 300, 'Title'), shown))).toBe('no');
+  });
+
+  it('no match: absent with the tree not sized — nothing of it is read once its bareness is known', () => {
+    const tree = node({ role: 'container', rect: box(402, 874), children: [text(0, 100, 'Title')] });
+    expect(isBareTreeMemo(tree)).toBe(false);
+    const reads = readsOf(tree);
+    expect(absenceVerdict([], PORTRAIT, tree)).toBe('yes');
+    expect(reads()).toBe(0);
+  });
+});
+
+/**
+ * Counts reads of `tree`'s rect and children from now on: what any walk of it (isBareTree, inferScreenSize) touches
+ * first.
+ */
+function readsOf(tree: UiNode): () => number {
+  let reads = 0;
+  for (const key of ['rect', 'children'] as const) {
+    const value = tree[key];
+    Object.defineProperty(tree, key, { get: () => (reads++, value) });
+  }
+  return () => reads;
+}
+
+describe('isBareTreeMemo — asked once per tree object', () => {
+  it('a second ask of the same tree answers from the memo and walks nothing', () => {
+    const tree = node({ role: 'container', rect: box(402, 874), children: [] });
+    expect(isBareTreeMemo(tree)).toBe(true);
+    const reads = readsOf(tree);
+    expect(isBareTreeMemo(tree)).toBe(true);
+    expect(presenceVerdict([], tree)).toBe('unknown');
+    expect(reads()).toBe(0);
   });
 });
 
