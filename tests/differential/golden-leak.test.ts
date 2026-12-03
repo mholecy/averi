@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK } from '../../scripts/differential/differential.js';
+import { censusReport } from '../../scripts/differential/golden.js';
 import { IOS_ROLE_MAP } from '../../src/adapters/ios-node.js';
-import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
+import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASKED_TREE_READ, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
 
 // The golden leak judge (scripts/differential/golden-spec/leak.ts): ADR 0043's A54 rule — no reply quotes an input's
 // own text — judged over every replayed reply. Its reading of a raw tree's inputs, the sentinel transform, and the
@@ -13,7 +14,7 @@ const dump = (...nodes: string[]) => `<?xml version='1.0' encoding='UTF-8' stand
 const node = (attrs: Record<string, string>) => `<node ${Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')} />`;
 
 describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => {
-  it('WDA: each input type, its value — none where it is empty or the placeholder', () => {
+  it('WDA: each input type, its value — none where it is empty or the placeholder — and whether it is secure', () => {
     const payload = wda(
       { type: 'TextField', rawIdentifier: 'name', value: 'Jan Šťastný', placeholderValue: 'e.g. Jan' },
       { type: 'SecureTextField', rawIdentifier: 'pin', value: '••••', placeholderValue: '4 digits' },
@@ -22,19 +23,28 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
       { type: 'StaticText', rawIdentifier: 'title', label: 'Name', value: 'Name' },
     );
     expect(inputsIn(payload, 'wda')).toEqual([
-      { key: 'name#0', value: 'Jan Šťastný' },
-      { key: 'pin#0', value: '••••' },
-      { key: 'email#0' },
-      { key: 'note#0' },
+      { key: 'name#0', value: 'Jan Šťastný', secure: false },
+      { key: 'pin#0', value: '••••', secure: true },
+      { key: 'email#0', secure: false },
+      { key: 'note#0', secure: false },
     ]);
   });
 
-  it('idb: AXValue of each input type (idb tells no placeholder apart)', () => {
-    const payload = idb({ type: 'TextField', AXUniqueId: 'name', AXValue: 'e.g. Jan' }, { type: 'TextArea', AXUniqueId: 'm', AXValue: '' }, { type: 'Button', AXUniqueId: 'b', AXValue: 'x' });
-    expect(inputsIn(payload, 'idb')).toEqual([{ key: 'name#0', value: 'e.g. Jan' }, { key: 'm#0' }]);
+  it('idb: AXValue of each input type (idb tells no placeholder apart); secure by its subrole AXSecureTextField', () => {
+    const payload = idb(
+      { type: 'TextField', AXUniqueId: 'name', AXValue: 'e.g. Jan' },
+      { type: 'TextField', subrole: 'AXSecureTextField', AXUniqueId: 'pin', AXValue: '4 digits' },
+      { type: 'TextArea', AXUniqueId: 'm', AXValue: '' },
+      { type: 'Button', AXUniqueId: 'b', AXValue: 'x' },
+    );
+    expect(inputsIn(payload, 'idb')).toEqual([
+      { key: 'name#0', value: 'e.g. Jan', secure: false },
+      { key: 'pin#0', value: '4 digits', secure: true },
+      { key: 'm#0', secure: false },
+    ]);
   });
 
-  it('uiautomator: an EditText, an AutoCompleteTextView, a Compose scroll text input — their text decoded', () => {
+  it('uiautomator: an EditText, an AutoCompleteTextView, a Compose scroll text input, any node marked password — their text decoded', () => {
     const payload = dump(
       node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: 'Jan &#352;', focusable: 'true', 'long-clickable': 'true' }),
       node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: '' }),
@@ -42,12 +52,14 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
       node({ class: 'android.widget.HorizontalScrollView', 'resource-id': 'a.user', text: 'jan', focusable: 'true', 'long-clickable': 'true' }),
       node({ class: 'android.widget.ScrollView', 'resource-id': 'a.list', text: '', focusable: 'true', 'long-clickable': 'false' }),
       node({ class: 'android.widget.TextView', 'resource-id': 'a.title', text: 'Name' }),
+      node({ class: 'android.view.View', 'resource-id': 'a.pin', text: '•••••t', password: 'true' }),
     );
     expect(inputsIn(payload, 'uiautomator')).toEqual([
-      { key: 'a.name#0', value: 'Jan Š' },
-      { key: 'a.name#1' },
-      { key: '#0', value: 'Bra' },
-      { key: 'a.user#0', value: 'jan' },
+      { key: 'a.name#0', value: 'Jan Š', secure: false },
+      { key: 'a.name#1', secure: false },
+      { key: '#0', value: 'Bra', secure: false },
+      { key: 'a.user#0', value: 'jan', secure: false },
+      { key: 'a.pin#0', value: '•••••t', secure: true },
     ]);
   });
 
@@ -59,7 +71,7 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
 });
 
 describe('sentinelled: every input holds a sentinel of its own', () => {
-  it('WDA: a value, an empty field and a placeholder-only one each take a distinct sentinel; a masked value keeps its bullets in front', () => {
+  it('WDA: a value, an empty field and a placeholder-only one each take a distinct sentinel; a secure field\'s keeps bullets in front', () => {
     const payload = wda(
       { type: 'TextField', rawIdentifier: 'name', value: 'Jan', placeholderValue: 'e.g. Jan' },
       { type: 'SecureTextField', rawIdentifier: 'pin', value: '••••', placeholderValue: '4 digits' },
@@ -68,9 +80,9 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
     );
     const s = sentinelled(payload, 'wda');
     expect(inputsIn(s.payload, 'wda')).toEqual([
-      { key: 'name#0', value: 'ZqaXvaKwa' },
-      { key: 'pin#0', value: '••••ZqbXvbKwb' },
-      { key: 'email#0', value: 'ZqcXvcKwc' },
+      { key: 'name#0', value: 'ZqaXvaKwa', secure: false },
+      { key: 'pin#0', value: '••••ZqbXvbKwb', secure: true },
+      { key: 'email#0', value: 'ZqcXvcKwc', secure: false },
     ]);
     expect([...s.sentinels]).toEqual([
       ['name#0', 'ZqaXvaKwa'],
@@ -88,32 +100,55 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
     expect(s.swaps).toEqual([['Jan', 'ZqaXvaKwa'], ['••••', '••••ZqbXvbKwb']]);
   });
 
+  it('the bullets in front follow the field, not its text: an EMPTY secure field takes them, a plain field holding a bullet does not', () => {
+    const payload = wda(
+      { type: 'SecureTextField', rawIdentifier: 'pin', value: '4 digits', placeholderValue: '4 digits' },
+      { type: 'TextField', rawIdentifier: 'card', value: 'Visa •••• 4321', placeholderValue: 'Card' },
+    );
+    expect([...sentinelled(payload, 'wda').sentinels]).toEqual([
+      ['pin#0', '••••ZqaXvaKwa'],
+      ['card#0', 'ZqbXvbKwb'],
+    ]);
+  });
+
   it('idb and uiautomator: AXValue, and `text` (added where the dump writes none); a second tree of the capture keeps the first\'s sentinels by key', () => {
-    expect(inputsIn(sentinelled(idb({ type: 'TextField', AXUniqueId: 'n', AXValue: '' }), 'idb').payload, 'idb')).toEqual([{ key: 'n#0', value: 'ZqaXvaKwa' }]);
-    const shown = sentinelled(dump(node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: 'Jan &amp; co' }), node({ class: 'android.widget.EditText', 'resource-id': 'a.pin' })), 'uiautomator');
+    expect(inputsIn(sentinelled(idb({ type: 'TextField', AXUniqueId: 'n', AXValue: '' }, { type: 'TextField', subrole: 'AXSecureTextField', AXUniqueId: 'p', AXValue: '' }), 'idb').payload, 'idb')).toEqual([
+      { key: 'n#0', value: 'ZqaXvaKwa', secure: false },
+      { key: 'p#0', value: '••••ZqbXvbKwb', secure: true },
+    ]);
+    const shown = sentinelled(dump(node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: 'Jan &amp; co' }), node({ class: 'android.widget.EditText', 'resource-id': 'a.pin', password: 'true' })), 'uiautomator');
     expect(inputsIn(shown.payload, 'uiautomator')).toEqual([
-      { key: 'a.name#0', value: 'ZqaXvaKwa' },
-      { key: 'a.pin#0', value: 'ZqbXvbKwb' },
+      { key: 'a.name#0', value: 'ZqaXvaKwa', secure: false },
+      { key: 'a.pin#0', value: '••••ZqbXvbKwb', secure: true },
     ]);
     expect(shown.swaps).toEqual([['Jan & co', 'ZqaXvaKwa']]);
     const afterBack = sentinelled(dump(node({ class: 'android.widget.EditText', 'resource-id': 'a.pin', text: '' }), node({ class: 'android.widget.EditText', 'resource-id': 'a.note', text: '' })), 'uiautomator', shown.sentinels);
     expect(inputsIn(afterBack.payload, 'uiautomator')).toEqual([
-      { key: 'a.pin#0', value: 'ZqbXvbKwb' },
-      { key: 'a.note#0', value: 'ZqcXvcKwc' },
+      { key: 'a.pin#0', value: '••••ZqbXvbKwb', secure: false },
+      { key: 'a.note#0', value: 'ZqcXvcKwc', secure: false },
     ]);
   });
 
-  it('swapped: a call\'s arguments with each recorded value, wherever a string holds it, its sentinel', () => {
-    expect(swapped({ element: { id: 'name' }, text: 'Jan', also: ['x Jan y', 3] }, [['Jan', 'ZqaXvaKwa']])).toEqual({ element: { id: 'name' }, text: 'ZqaXvaKwa', also: ['x ZqaXvaKwa y', 3] });
+  it('swapped: a string that IS a recorded value, and a selector condition whose whole value it is, take its sentinel', () => {
+    const swaps: [string, string][] = [['Jan Š', 'ZqaXvaKwa'], ['4 digits', 'ZqbXvbKwb'], ['Jan', 'ZqcXvcKwc']];
+    expect(swapped({ element: { id: 'name' }, text: 'Jan Š', also: ['Jan', 3] }, swaps)).toEqual({ element: { id: 'name' }, text: 'ZqaXvaKwa', also: ['ZqcXvcKwc', 3] });
+    expect(swapped({ selector: 'role:textfield text:"Jan Š"', filter: 'value:Jan', at: 'label:"4 digits"' }, swaps)).toEqual({
+      selector: 'role:textfield text:"ZqaXvaKwa"',
+      filter: 'value:"ZqcXvcKwc"',
+      at: 'label:"ZqbXvbKwb"',
+    });
+    // Only a whole value: an expected copy that holds one, a regex condition, an identifier keep it.
+    const kept = { error: 'PIN must have 4 digits', selector: 'text~"Jan Š" id:"Jan"', text: 'Jan Šťastný' };
+    expect(swapped(kept, swaps)).toEqual(kept);
   });
 });
 
 describe('leakCheck: one capture\'s replies judged against its inputs\' texts', () => {
-  const NAME: Input = { key: 'lab.f.name#0', value: 'Jan Šťastný' };
+  const NAME: Input = { key: 'lab.f.name#0', value: 'Jan Šťastný', secure: false };
   const row = (target: string, reply: string, args: Record<string, unknown> = { selector: `id:"${target}"` }): Replied => ({ target, verb: 'tap', tool: 'tap', args, reply });
 
   it('green where no reply quotes four characters of a text; an input with no text, or one shorter than four, judges nothing', () => {
-    const c = leakCheck('run/f.xml', 'values', [row('a', 'Tapped id:"a" at 1,2'), row('b', 'Ján tapped')], [NAME, { key: 'x#0' }, { key: 'y#0', value: 'Ján' }], []);
+    const c = leakCheck('run/f.xml', 'values', [row('a', 'Tapped id:"a" at 1,2'), row('b', 'Ján tapped')], [NAME, { key: 'x#0', secure: false }, { key: 'y#0', value: 'Ján', secure: false }], []);
     expect(c).toMatchObject({ recording: 'run/f.xml', target: 'values', verb: 'leak', calls: [] });
     expect(c.mismatch).toBeUndefined();
     expect(c.reply).toBe('No reply quotes an input\'s text: 2 replies, 1 text, 1 shorter than 4 not judged');
@@ -129,22 +164,31 @@ describe('leakCheck: one capture\'s replies judged against its inputs\' texts', 
     expect(long.reply.split('\n')[1]).toBe(`- a tap: lab.f.name#0 (11 characters): …${'x'.repeat(59)} <11 characters of lab.f.name#0> ${'y'.repeat(59)}…`);
   });
 
+  it('the excerpt says every input\'s text by its length — an excused run of it, and another input\'s text, too', () => {
+    const MAIL: Input = { key: 'lab.f.mail#0', value: 'jan@example.com', secure: false };
+    const asked = row('a', 'got "Jan Šťastný jan@example.com"', { text: 'Jan Šťastný' });
+    const quoted = leakCheck('run/f.xml', 'values', [asked], [NAME, MAIL], [OWN_ARGUMENTS]);
+    expect(quoted.reply.split('\n')[1]).toBe(
+      '- a tap: lab.f.mail#0 (15 characters): got "<11 characters of lab.f.name#0> <15 characters of lab.f.mail#0>"',
+    );
+  });
+
   it('an excuse lets a run through and is counted by name; a run it does not excuse still quotes', () => {
     const excuses: Excuse[] = [OWN_ARGUMENTS];
     const asked = row('a', 'FAIL text:"Jan Šťastný" — got "Jan Š"', { element: { id: 'n' }, text: 'Jan Šťastný' });
     expect(leakCheck('run/f.xml', 'values', [asked], [NAME], excuses).reply).toBe('No reply quotes an input\'s text: 1 reply, 1 text (excused: own arguments 1)');
-    const partly = row('b', 'got "Jan Šťastný"', { text: 'Jan Š' });
+    const partly = row('b', 'got "Jan Šťastný"', { text: 'Jan Šť' });
     expect(leakCheck('run/f.xml', 'values', [partly], [NAME], excuses).mismatch).toBe('quotes an input\'s text: 1 of 1 replies');
   });
 });
 
 describe('the excuses golden applies (EXCUSES), each found in the raw census', () => {
-  const NAME: Input = { key: 'n#0', value: 'Jan Šťastný' };
+  const NAME: Input = { key: 'n#0', value: 'Jan Šťastný', secure: false };
   const asked = (tool: string, reply: string, args: Record<string, unknown> = {}): Replied => ({ target: 'n', verb: 'snapshot', tool, args, reply });
   const judged = (row: Replied, input: Input = NAME) => leakCheck('r/f', 'values', [row], [input], EXCUSES);
 
-  it('are the three, in this order', () => {
-    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'a mask']);
+  it('are the four', () => {
+    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'a partly masked reading in the tree read', 'a mask']);
   });
 
   it('the tree read: what ui_snapshot\'s JSON holds — not its note beneath, nor another tool\'s reply', () => {
@@ -153,12 +197,26 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(judged(asked('ui_snapshot', `${tree}${BLOCK}⚠ near "Jan Šťastný"`)).mismatch).toBeDefined();
     expect(judged(asked('ui_snapshot', '⚠ "Jan Šťastný" is not JSON')).mismatch).toBeDefined();
     expect(judged(asked('assert', tree)).mismatch).toBeDefined();
+    // Keyed on the reading: a secure field's text with no bullet (idb's placeholder as its value) is the tree read's.
+    expect(judged(asked('ui_snapshot', tree), { ...NAME, secure: true }).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: the tree read 1)");
+  });
+
+  it('a partly masked reading in the tree read: its own excuse, not the tree read\'s — and not in the note beneath', () => {
+    const PIN: Input = { key: 'pin#0', value: '••••ZqbXvbKwb', secure: true };
+    const tree = '[\n  {\n    "role": "textfield",\n    "secure": true,\n    "value": "••••ZqbXvbKwb"\n  }\n]';
+    const inJson = asked('ui_snapshot', tree);
+    expect(MASKED_TREE_READ.excuses(inJson, 'ZqbX', PIN)).toBe(true);
+    expect(TREE_READ.excuses(inJson, 'ZqbX', PIN)).toBe(false);
+    expect(judged(inJson, PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: a partly masked reading in the tree read 1)");
+    const inNote = asked('ui_snapshot', `[]${BLOCK}⚠ pin reads "••••ZqbXvbKwb"`);
+    expect(EXCUSES.filter((e) => e.excuses(inNote, 'ZqbX', PIN))).toEqual([]);
+    expect(judged(inNote, PIN).mismatch).toBeDefined();
   });
 
   it('a mask: a text all bullets says its length only — a mask with a character shown does not', () => {
     const fail = 'FAIL  element id:"pin" with text "2580" exists — element found but content was: "••••"';
-    expect(judged(asked('assert', fail), { key: 'pin#0', value: '••••' }).reply).toBe('No reply quotes an input\'s text: 1 reply, 1 text (excused: a mask 1)');
-    expect(judged(asked('assert', 'content was: "•••••t"'), { key: 'pin#0', value: '•••••t' }).mismatch).toBeDefined();
+    expect(judged(asked('assert', fail), { key: 'pin#0', value: '••••', secure: true }).reply).toBe('No reply quotes an input\'s text: 1 reply, 1 text (excused: a mask 1)');
+    expect(judged(asked('assert', 'content was: "•••••t"'), { key: 'pin#0', value: '•••••t', secure: true }).mismatch).toBeDefined();
   });
 });
 
@@ -174,5 +232,24 @@ describe('quotesIn: the runs of four characters of each value a reply holds', ()
   it('reads code points: an astral character is one character of a run', () => {
     expect(quotesIn('x 😀ab y', ['😀abc', '😀ab'])).toEqual([]);
     expect(quotesIn('x z😀ab y', ['z😀abc'])).toEqual([{ value: 'z😀abc', runs: ['z😀ab'] }]);
+  });
+});
+
+describe('censusReport: the leak checks of a run with no excuse, each with its reply', () => {
+  it('heads each leak check by capture, target and verdict, its reply beneath; other checks are left out', () => {
+    const NAME: Input = { key: 'n#0', value: 'Jan Šťastný', secure: false };
+    const quoting = leakCheck('r/f.xml', 'values', [{ target: 'a', verb: 'tap', tool: 'tap', args: {}, reply: 'near "Jan Šťastný"' }], [NAME], []);
+    const clean = leakCheck('r/f.xml', 'sentinels', [{ target: 'a', verb: 'tap', tool: 'tap', args: {}, reply: 'Tapped' }], [NAME], []);
+    const tap = { ...clean, target: 'a', verb: 'tap' as const };
+    expect(censusReport([{ recording: 'r/f.xml', checks: [tap, quoting, clean], broken: [] }]).split('\n')).toEqual([
+      '# Leak census, no excuse: 2 leak checks, 1 quoting',
+      '',
+      "## r/f.xml values leak — quotes an input's text: 1 of 1 replies",
+      "Quotes an input's text: 1 of 1 replies, 1 text",
+      '- a tap: n#0 (11 characters): near "<11 characters of n#0>"',
+      '',
+      '## r/f.xml sentinels leak — ok',
+      "No reply quotes an input's text: 1 reply, 1 text",
+    ]);
   });
 });

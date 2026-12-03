@@ -15,11 +15,13 @@ export const IOS_INPUT_TYPES: ReadonlySet<string> = new Set(['TextField', 'Secur
 /**
  * One input of a raw tree: `key` names it across the trees of one capture (its identifier, `#` and which input of that
  * identifier it is, in the payload's order: `lab.form-basic.name#0`, `#2` for the third with none); `value` its own
- * text as the source writes it, absent where it holds none.
+ * text as the source writes it, absent where it holds none; `secure` whether the source marks it a secure field (WDA's
+ * `SecureTextField`, idb's subrole `AXSecureTextField` or traits, uiautomator's `password="true"`).
  */
 export interface Input {
   key: string;
   value?: string;
+  secure: boolean;
 }
 
 /** How many characters in a row of a value a reply may not hold (the A149 rule: four). */
@@ -48,12 +50,27 @@ export function quotesIn(reply: string, values: readonly string[]): Quote[] {
 /**
  * Whether a uiautomator node is a text input, as src/adapters/android-tree-dialect.ts#normalizeNode reads one (a
  * deliberate copy, the harness reading the raw tree on its own): a class ending `EditText` or `AutoCompleteTextView`,
- * or a Compose text input dumped as a focusable, long-clickable (Horizontal)ScrollView.
+ * or a Compose text input dumped as a focusable, long-clickable (Horizontal)ScrollView — and any node the dump marks
+ * `password="true"`, whatever its class.
  */
 function androidInput(a: Record<string, string>): boolean {
   const cls = (a.class ?? '').split('.').pop() ?? '';
-  return cls.endsWith('EditText') || cls.endsWith('AutoCompleteTextView') || ((cls === 'ScrollView' || cls === 'HorizontalScrollView') && a.focusable === 'true' && a['long-clickable'] === 'true');
+  return (
+    a.password === 'true' ||
+    cls.endsWith('EditText') ||
+    cls.endsWith('AutoCompleteTextView') ||
+    ((cls === 'ScrollView' || cls === 'HorizontalScrollView') && a.focusable === 'true' && a['long-clickable'] === 'true')
+  );
 }
+
+/**
+ * Whether a WDA or idb node is a secure field: WDA's type `SecureTextField`, idb's subrole `AXSecureTextField` or traits
+ * naming `SecureTextField` (as src/adapters/ios-tree-source.ts#idbSecure reads one).
+ */
+const iosSecure = (o: Record<string, unknown>): boolean =>
+  (typeof o.type === 'string' && o.type.replace(/^XCUIElementType/, '') === 'SecureTextField') ||
+  o.subrole === 'AXSecureTextField' ||
+  (Array.isArray(o.traits) && o.traits.includes('SecureTextField'));
 
 const attrsOf = (tag: string): Record<string, string> => Object.fromEntries([...tag.matchAll(/\s([\w-]+)="([^"]*)"/g)].map((m) => [m[1], decodeXml(m[2])]));
 
@@ -64,7 +81,7 @@ function iosInputNodes(json: unknown): Record<string, unknown>[] {
     if (n === null || typeof n !== 'object') return;
     if (Array.isArray(n)) return n.forEach(visit);
     const o = n as Record<string, unknown>;
-    if (typeof o.type === 'string' && IOS_INPUT_TYPES.has(o.type.replace(/^XCUIElementType/, ''))) nodes.push(o);
+    if ((typeof o.type === 'string' && IOS_INPUT_TYPES.has(o.type.replace(/^XCUIElementType/, ''))) || iosSecure(o)) nodes.push(o);
     Object.values(o).forEach(visit);
   };
   visit(json);
@@ -92,9 +109,6 @@ export function sentinelOf(n: number): string {
   return `Zq${c}Xv${c}Kw${c}`;
 }
 
-/** Whether a value is masked, all of it or part (src/ui-tree/masked-value.ts#hasBullet's marks): its sentinel keeps the mask in front. */
-const MASKED = /[•●]/;
-
 /** A raw tree with every input's own text a sentinel (sentinelled). */
 export interface Sentinelled {
   payload: string;
@@ -107,9 +121,9 @@ export interface Sentinelled {
 /**
  * `payload` with every input's own text a sentinel of its own — a recorded value, a placeholder-only field and an empty
  * one alike, so a reply that quotes an input's text quotes something no other string of the replay holds, however
- * short or common the recorded value (`0,00`, `+421`, `Name`). A masked value's sentinel keeps four bullets in front
- * (`••••ZqbXvbKwb`): a partly masked reading, as Android's show-the-last-character field holds, so a reply that says it
- * by its length (ADR 0043's A103) still does. Nothing else of the tree changes: WDA's `placeholderValue` stays, so the
+ * short or common the recorded value (`0,00`, `+421`, `Name`). A secure field's sentinel (Input.secure), empty or not,
+ * keeps four bullets in front (`••••ZqbXvbKwb`): a partly masked reading, as Android's show-the-last-character field
+ * holds, so a reply that says a masked reading by its length (ADR 0043's A103) still does. Nothing else of the tree changes: WDA's `placeholderValue` stays, so the
  * field reads filled. `given`: the sentinels of the capture's other tree (an Android capture's after-back dump), kept
  * for the same key, so one field is one sentinel across them. JSON payloads are written back by JSON.stringify.
  */
@@ -117,11 +131,10 @@ export function sentinelled(payload: string, source: SourceKind, given: Readonly
   const sentinels = new Map(given);
   const swaps: [string, string][] = [];
   const key = keyer();
-  const swap = (k: string, recorded: string | undefined): string => {
+  const swap = (k: string, recorded: string | undefined, secure: boolean): string => {
     let s = sentinels.get(k);
     if (s === undefined) {
-      s = sentinelOf(sentinels.size);
-      if (recorded !== undefined && MASKED.test(recorded)) s = `••••${s}`;
+      s = `${secure ? '••••' : ''}${sentinelOf(sentinels.size)}`;
       sentinels.set(k, s);
     }
     if (recorded !== undefined && !swaps.some(([v]) => v === recorded)) swaps.push([recorded, s]);
@@ -132,25 +145,37 @@ export function sentinelled(payload: string, source: SourceKind, given: Readonly
     const out = payload.replace(/<node\b[^>]*>/g, (tag) => {
       const a = attrsOf(tag);
       if (!androidInput(a)) return tag;
-      const s = swap(key(a['resource-id']), recordedOf(a.text));
+      const s = swap(key(a['resource-id']), recordedOf(a.text), a.password === 'true');
       return / text="[^"]*"/.test(tag) ? tag.replace(/ text="[^"]*"/, ` text="${s}"`) : tag.replace(/^<node\b/, `<node text="${s}"`);
     });
     return { payload: out, sentinels, swaps };
   }
   const json = JSON.parse(payload) as unknown;
   for (const o of iosInputNodes(json)) {
-    if (source === 'wda') o.value = swap(key(o.rawIdentifier), recordedOf(o.value, o.placeholderValue));
-    else o.AXValue = swap(key(o.AXUniqueId), recordedOf(o.AXValue));
+    if (source === 'wda') o.value = swap(key(o.rawIdentifier), recordedOf(o.value, o.placeholderValue), iosSecure(o));
+    else o.AXValue = swap(key(o.AXUniqueId), recordedOf(o.AXValue), iosSecure(o));
   }
   return { payload: JSON.stringify(json), sentinels, swaps };
 }
 
-/** A call's arguments with each recorded value of `swaps`, wherever a string holds it, its sentinel (longest first). */
+/** A selector's condition, as src/ui-tree/selectors.ts#parseSelector's grammar spells one. */
+const CONDITION = /(id|text|role|label|value)([:~])(?:"([^"]*)"|(\S+))/g;
+
+/**
+ * A call's arguments with each recorded value of `swaps` its sentinel: a string that IS the value (an expected text), and
+ * a selector's `text:`, `label:` or `value:` condition whose whole value it is (`text:"Jan Šťastný"`). A string that
+ * only holds it — an expected error copy that shares idb's placeholder `4 digits` — keeps it, as does a regex condition.
+ */
 export function swapped<T>(args: T, swaps: readonly (readonly [string, string])[]): T {
-  const order = [...swaps].sort((a, b) => b[0].length - a[0].length);
+  const to = new Map(swaps.map(([from, s]) => [from, s]));
+  const inSelector = (v: string): string =>
+    v.replace(CONDITION, (whole, field: string, op: string, quoted?: string, bare?: string) => {
+      const s = to.get(quoted ?? bare ?? '');
+      return op === ':' && ['text', 'label', 'value'].includes(field) && s !== undefined ? `${field}:"${s}"` : whole;
+    });
   const visit = (v: unknown): unknown =>
     typeof v === 'string'
-      ? order.reduce((s, [from, to]) => s.split(from).join(to), v)
+      ? (to.get(v) ?? inSelector(v))
       : Array.isArray(v)
         ? v.map(visit)
         : v !== null && typeof v === 'object'
@@ -162,16 +187,23 @@ export function swapped<T>(args: T, swaps: readonly (readonly [string, string])[
 /**
  * The inputs of a raw tree's payload, each with its own text where it holds one: WDA's `value` (not where it is the
  * `placeholderValue`: WDA's value of an EMPTY field, src/adapters/wda-source.ts#WdaElement), idb's `AXValue` (idb tells
- * no placeholder apart: an empty field's is its placeholder, as averi reads it too), uiautomator's `text`. The
- * harness's own reading, no averi code.
+ * no placeholder apart: an empty field's is its placeholder, as averi reads it too), uiautomator's `text`; each
+ * marked secure where the source says so (Input.secure). The harness's own reading, no averi code:
+ * tests/differential/golden-leak-parity.test.ts holds it to averi's parsers' text fields over the corpus.
  */
 export function inputsIn(payload: string, source: SourceKind): Input[] {
   const key = keyer();
-  const withValue = (k: string, v: unknown, placeholder?: unknown): Input => (typeof v === 'string' && v !== '' && v !== placeholder ? { key: k, value: v } : { key: k });
+  const input = (k: string, secure: boolean, v: unknown, placeholder?: unknown): Input =>
+    typeof v === 'string' && v !== '' && v !== placeholder ? { key: k, value: v, secure } : { key: k, secure };
   if (source === 'uiautomator') {
-    return [...payload.matchAll(/<node\b[^>]*>/g)].map(([tag]) => attrsOf(tag)).filter(androidInput).map((a) => withValue(key(a['resource-id']), a.text));
+    return [...payload.matchAll(/<node\b[^>]*>/g)]
+      .map(([tag]) => attrsOf(tag))
+      .filter(androidInput)
+      .map((a) => input(key(a['resource-id']), a.password === 'true', a.text));
   }
-  return iosInputNodes(JSON.parse(payload)).map((o) => (source === 'wda' ? withValue(key(o.rawIdentifier), o.value, o.placeholderValue) : withValue(key(o.AXUniqueId), o.AXValue)));
+  return iosInputNodes(JSON.parse(payload)).map((o) =>
+    source === 'wda' ? input(key(o.rawIdentifier), iosSecure(o), o.value, o.placeholderValue) : input(key(o.AXUniqueId), iosSecure(o), o.AXValue),
+  );
 }
 
 // --- the judge ---
@@ -206,21 +238,41 @@ export const OWN_ARGUMENTS: Excuse = {
   excuses: (row, run) => stringsOf(row.args).some((s) => s.includes(run)),
 };
 
+/** Whether every occurrence of `run` in a ui_snapshot reply lies in its first block, the tree's JSON. */
+function inTreeRead(row: Replied, run: string): boolean {
+  if (row.tool !== 'ui_snapshot') return false;
+  const [tree] = row.reply.split(BLOCK);
+  if (!isJson(tree)) return false;
+  return tree.split(run).length === row.reply.split(run).length;
+}
+
+/** A bullet of a mask (src/ui-tree/masked-value.ts#BULLETS), and a text that is nothing else. */
+const MASKED = /[•●]/;
+const ALL_MASKED = /^[•●]+$/;
+
 /**
- * ui_snapshot's tree: its first block, the JSON of every node — labels, values, placeholders, errors and rects, an
+ * ui_snapshot's tree: its first block, the JSON of every node — labels, values, placeholders, errors and rects, a plain
  * input's text among them: the screen as the agent reads it, which ADR 0043's A54 rule leaves as it is (the rule is
  * about the sentences that name a node). Only a run whose every occurrence lies in that JSON; the note beneath it
- * (src/mcp/tools.ts's second block) is judged.
+ * (src/mcp/tools.ts's second block) is judged. Only a text that holds no bullet: a masked reading is MASK's or
+ * MASKED_TREE_READ's. Keyed on the reading, not on Input.secure: idb reads an empty secure field's placeholder
+ * (`4 digits`) as its value, which is no typed character.
  */
 export const TREE_READ: Excuse = {
   name: 'the tree read',
   why: "ui_snapshot's JSON lists every node with its label and value: the tree itself, not a sentence naming a node",
-  excuses: (row, run) => {
-    if (row.tool !== 'ui_snapshot') return false;
-    const [tree] = row.reply.split(BLOCK);
-    if (!isJson(tree)) return false;
-    return tree.split(run).length === row.reply.split(run).length;
-  },
+  excuses: (row, run, input) => !MASKED.test(input.value ?? '') && inTreeRead(row, run),
+};
+
+/**
+ * A partly masked reading in ui_snapshot's JSON — a text with a bullet that is not all bullets (Android's
+ * show-the-last-character `•••••t`; in the corpus only the sentinel replay's `••••Zq…`): ADR 0043's declared residual,
+ * named apart so the count says it, and deleted by backlog row A157, which prints such a reading as bullets.
+ */
+export const MASKED_TREE_READ: Excuse = {
+  name: 'a partly masked reading in the tree read',
+  why: "ui_snapshot prints a secure field's reading as the source gives it, a shown last character included: ADR 0043's declared residual (A149), closed by backlog row A157",
+  excuses: (row, run, input) => MASKED.test(input.value ?? '') && !ALL_MASKED.test(input.value ?? '') && inTreeRead(row, run),
 };
 
 const isJson = (text: string): boolean => {
@@ -240,38 +292,46 @@ const isJson = (text: string): boolean => {
 export const MASK: Excuse = {
   name: 'a mask',
   why: 'the text is a mask, all bullets: quoting it says its length only',
-  excuses: (_row, _run, input) => /^[•●]+$/.test(input.value ?? ''),
+  excuses: (_row, _run, input) => ALL_MASKED.test(input.value ?? ''),
 };
 
 /**
  * The excuses golden applies (golden.ts#goldenRecording), each named in the leak check's reply where it let a quote
- * through — the three the raw census of the committed corpus found (A149): the author's arguments, the tree read and a
- * mask.
+ * through — what the raw census of the committed corpus found (A149, `golden.ts --census`): the author's arguments, the
+ * tree read, a partly masked reading in it (a declared residual) and a mask. The three on the tree's text are
+ * disjoint, so their order says nothing.
  */
-export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, MASK];
+export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, MASKED_TREE_READ, MASK];
 
 /** How many characters of a reply an excerpt keeps on each side of the first quote. */
 const AROUND = 60;
 
 /**
- * `reply` with every span its runs of `input`'s text cover said by its length (`<11 characters of lab.f.name#0>`), cut
- * to AROUND characters each side of the first, newlines shown `⏎` — the text itself never.
+ * `reply` with every span a run of any of `texts` covers — excused or not, of the quoted input or another — said by its
+ * length and whose it is (`<11 characters of lab.f.name#0>`), cut to AROUND characters each side of the first span
+ * holding a run of `quoted` (the runs no excuse let through), newlines shown `⏎`: no input's text itself, ever.
  */
-function excerpt(reply: string, runs: readonly string[], input: Input): string {
-  const covered = new Array<boolean>(reply.length).fill(false);
-  for (const run of runs) for (let at = reply.indexOf(run); at >= 0; at = reply.indexOf(run, at + 1)) covered.fill(true, at, at + run.length);
+function excerpt(reply: string, texts: readonly Required<Input>[], quoted: readonly string[]): string {
+  const whose = new Array<string | undefined>(reply.length).fill(undefined);
+  for (const t of texts) {
+    for (const run of runsOf(t.value)) {
+      for (let at = reply.indexOf(run); at >= 0; at = reply.indexOf(run, at + 1)) for (let k = at; k < at + run.length; k++) whose[k] ??= t.key;
+    }
+  }
+  const centre = Math.min(...quoted.map((run) => reply.indexOf(run)).filter((at) => at >= 0));
   let out = '';
   let first = -1;
   let firstEnd = -1;
   for (let i = 0; i < reply.length; ) {
-    if (!covered[i]) {
+    const key = whose[i];
+    if (key === undefined) {
       out += reply[i++];
       continue;
     }
     let j = i;
-    while (j < reply.length && covered[j]) j++;
-    const said = `<${[...reply.slice(i, j)].length} characters of ${input.key}>`;
-    if (first < 0) [first, firstEnd] = [out.length, out.length + said.length];
+    while (j < reply.length && whose[j] === key) j++;
+    const said = `<${[...reply.slice(i, j)].length} characters of ${key}>`;
+    if (first < 0 && centre >= i && centre < j) [first, firstEnd] = [out.length, out.length + said.length];
     out += said;
     i = j;
   }
@@ -309,7 +369,7 @@ export function leakCheck(recording: string, target: string, rows: readonly Repl
       for (const name of by) excused.set(name, (excused.get(name) ?? 0) + 1);
       if (left.length === 0) continue;
       quoting.add(row);
-      lines.push(`- ${row.target} ${row.verb}: ${input.key} (${[...input.value].length} characters): ${excerpt(row.reply, left, input)}`);
+      lines.push(`- ${row.target} ${row.verb}: ${input.key} (${[...input.value].length} characters): ${excerpt(row.reply, texts, left)}`);
     }
   }
   const short = inputs.filter((i) => i.value !== undefined && [...i.value].length < RUN).length;

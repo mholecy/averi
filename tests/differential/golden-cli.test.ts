@@ -210,7 +210,10 @@ describe('golden --against <base.json>: the diff against an earlier --json run, 
     try {
       await writeFile(join(dir, 'report.json'), JSON.stringify({ checks: [] }));
       await expect(golden('--against', join(dir, 'report.json'))).rejects.toThrow('is no golden --json output');
-      await expect(golden('--json', '--against', join(dir, 'report.json'))).rejects.toThrow('[--json | --against <base.json>]');
+      await expect(golden('--json', '--against', join(dir, 'report.json'))).rejects.toThrow('[--json | --against <base.json> | --census]');
+      // The census judges nothing: beside a diff, the data or a pin it is refused.
+      await expect(golden('--census', '--json')).rejects.toThrow('[--json | --against <base.json> | --census]');
+      await expect(golden('--census', '--pin', join(dir, 'pins.json'))).rejects.toThrow('[--json | --against <base.json> | --census]');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
