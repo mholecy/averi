@@ -974,6 +974,34 @@
       "targets": []
     },
     {
+      "id": "views-appcompat-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-chrome-swap",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-appcompat-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-chrome-swap-two",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
       "id": "keypad-static",
       "family": "keypad",
       "layer": "none",

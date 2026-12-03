@@ -564,6 +564,50 @@
       },
       "screenshot": "views-autocomplete.png",
       "truth": "views-autocomplete.truth.json"
+    },
+    {
+      "file": "views-appcompat-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-swap.png",
+      "truth": "views-appcompat-swap.truth.json"
+    },
+    {
+      "file": "views-chrome-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-chrome-swap.png",
+      "truth": "views-chrome-swap.truth.json"
+    },
+    {
+      "file": "views-appcompat-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-swap-two.png",
+      "truth": "views-appcompat-swap-two.truth.json"
+    },
+    {
+      "file": "views-chrome-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-chrome-swap-two.png",
+      "truth": "views-chrome-swap-two.truth.json"
     }
   ]
 }

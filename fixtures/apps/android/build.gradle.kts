@@ -41,4 +41,7 @@ dependencies {
     // Views, for edges/scroll-collapsing alone (Edges.kt#CollapsingList): Settings' CoordinatorLayout + AppBarLayout +
     // CollapsingToolbarLayout, whose rows uiautomator dumps with inverted bounds (calibration.json #10).
     implementation("com.google.android.material:material:1.13.0")
+    // views-appcompat-swap's decor alone (ViewsAppCompat.kt, an AppCompatDelegate; MainActivity stays a
+    // ComponentActivity): the version material 1.13.0 already brings.
+    implementation("androidx.appcompat:appcompat:1.7.0")
 }
