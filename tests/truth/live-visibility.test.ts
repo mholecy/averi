@@ -568,7 +568,7 @@ describe('the live KNOWN pins the rule a case fails by and the kind of reply it 
   // A visibility case's id names its kind (`tap:<cell>.<target>`, `absent:<cell>`, …); a forms case's is
   // live-cases.ts's own (b1d, p5, rf4: D31).
   it('every entry is keyed `<platform> <source> <case id>` and names a rule', () => {
-    const KEY = /^(android|ios) \w+ ((tap|scroll|turn|carry|absent|changed):\S+|[a-z]+\d+[a-z]*) \S+$/;
+    const KEY = /^(android|ios) \w+ ((tap|scroll|scrolled|turn|carry|absent|changed):\S+|[a-z]+\d+[a-z]*) \S+$/;
     for (const [k, e] of Object.entries(LIVE_KNOWN)) expect(`${k} ${e.cls}`).toMatch(KEY);
     expect('ios wda absent:scroll-top-edge-end tap-claim').toMatch(KEY);
   });

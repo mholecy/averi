@@ -37,7 +37,7 @@ const IDB_NO_SCROLL_VIEW = 'residual:ADR 0010 residual 5 — idb lists no scroll
 const BLUR = 'residual:ADR 0018 residual 9 — an in-window overlay idb or a reading-order run does not show is not seen';
 const NOT_YET_IN_TREE = 'residual:ADR 0018 residual 6 — a target not yet in the tree is stroked for';
 const NO_ID_RESIDUAL = 'residual:ADR 0018 residual 20 — idb lists no identifier on a UIKit table cell label: an id-asked target there is never found, only said so';
-/** A145's residual, beside residual 22 (its bullet "Told where it should not be"): a scroll told as another screen. */
+/** A145's residual, beside residual 22 (its bullet "Told where it should not be"): a scroll told as another screen, kept. */
 const EDGE_COLLAPSE = 'residual:ADR 0018 residual 22 — a list edge to edge whose header collapses on the drag and whose rows all recycle is told another screen (RECYCLED ROWS)';
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
@@ -111,7 +111,9 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // whose header collapses on the drag's up as the list jumps 13 rows — its rect changed on the top alone, every row it
   // listed recycled. The whole screen's ids read another screen and nothing under the touch-down persists (the list
   // grew, so no scroll view lies at its very rect after): the changed stop said where the list scrolled, loud, in three
-  // runs of three (android-changed-a145-1…3.json).
+  // runs of three (android-changed-a145-1…3.json). Decided W0 in backlog A145: the rule kept, this stop accepted —
+  // excusing a scroll view grown on its leading edge alone would also excuse a sheet's list dismissed over a host list,
+  // which no Android presented dump lists to test. The entry stays until that row reopens.
   ...each('android uiautomator', ['scrolled:views-edge-collapse'], EDGE_COLLAPSE, 'scroll-called-changed', 'refused'),
   // iOS, idb: no scroll view listed (LE2, docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md),
   // partly fixed by round 14's 11daf08 — ADR 0010's residual 5 the rest. P.fully and S.fully no longer claim a stop:
