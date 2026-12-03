@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { failedCaptureLines, loadCorpus, runLines } from '../../scripts/differential/corpus.js';
-import type { UiNode } from '../../src/adapters/types.js';
+import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { screenIdentity } from '../../src/ui-tree/read-tree.js';
+import { parseDump } from '../helpers/android-dumps.js';
 
 // The corpus a differential run reads (scripts/differential/README.md, "Corpus format"): one directory per capture
 // run, a manifest naming each tree's platform, source kind and form, and the tree files beside it.
@@ -132,24 +133,26 @@ describe('failedCaptureLines', () => {
   });
 });
 
-// A normalized Android tree carries no `frameworkId` (src/mcp/tools.ts#snapshotJson), so on replay its `android:id/`
-// ids count as the screen's own (src/ui-tree/read-tree.ts#screenIdentity) where the parser's tree leaves them out.
-// scripts/differential/README.md ("Corpus format") holds that no normalized Android tree of the corpus lists one outside
-// a screen frame — Compose, its decor `content` a frame. A normalized tree keeps only an id's entry, so the platform's
-// are told by name: every entry the committed raw dumps list under `android:id/`. The normalized Android trees in git:
+// A normalized Android tree carries no `frameworkId` (src/mcp/tools.ts#snapshotJson), so on replay a framework's ids —
+// `android:id/`, and AppCompat's sub-decor ids in the app's package — count as the screen's own
+// (src/ui-tree/read-tree.ts#screenIdentity) where the parser's tree leaves them out. scripts/differential/README.md
+// ("Corpus format") holds that no normalized Android tree of the corpus lists one outside a screen frame — Compose, its
+// decor `content` and its `action_bar_root` frames. A normalized tree keeps only an id's entry, so a framework's
+// are told by name: every entry the parser flags `frameworkId` in the committed raw dumps. The normalized Android trees in git:
 // the committed corpus's (tests/fixtures/truth, none today) and the Compose snapshots convert.ts adds as normalized
 // (tests/fixtures/android-ui-snapshot-compose.json, scripts/differential/convert.ts#fixtureRuns).
 describe('the normalized Android trees in the corpus', () => {
   const TRUTH = fileURLToPath(new URL('../fixtures/truth/', import.meta.url));
   const COMPOSE = fileURLToPath(new URL('../fixtures/android-ui-snapshot-compose.json', import.meta.url));
-  const frameworkEntries = (dumps: readonly string[]) => new Set(dumps.flatMap((xml) => [...xml.matchAll(/resource-id="android:id\/([^"]+)"/g)].map((m) => m[1])));
-  /** The ids a replay counts as the screen's own whose entry is the platform's: `<role>:<entry>`. */
+  const frameworkEntries = (dumps: readonly string[]) =>
+    new Set(dumps.flatMap((xml) => [...everyNode(parseDump(xml))].flatMap((n) => (n.frameworkId === true && n.identifier !== null ? [n.identifier] : []))));
+  /** The ids a replay counts as the screen's own whose entry is a framework's: `<role>:<entry>`. */
   const ownFrameworkIds = (tree: UiNode, framework: ReadonlySet<string>) => [...screenIdentity(tree).ownIds].filter((id) => framework.has(id.slice(id.indexOf(':') + 1)));
 
-  it('list no `android:id/` id outside a screen frame', async () => {
+  it("list no framework's id outside a screen frame", async () => {
     const corpus = await loadCorpus(TRUTH);
     const framework = frameworkEntries(corpus.filter((c) => c.platform === 'android' && c.form === 'raw').map((c) => c.payload));
-    expect([...framework].sort()).toEqual(expect.arrayContaining(['action_bar', 'content', 'navigationBarBackground', 'statusBarBackground']));
+    expect([...framework].sort()).toEqual(expect.arrayContaining(['action_bar', 'action_bar_container', 'action_bar_root', 'content', 'decor_content_parent', 'navigationBarBackground', 'statusBarBackground']));
     const compose = Object.entries((JSON.parse(await readFile(COMPOSE, 'utf8')) as { screens: Record<string, UiNode> }).screens);
     const normalized: [string, UiNode][] = [
       ...corpus.filter((c) => c.platform === 'android' && c.form === 'normalized').map((c): [string, UiNode] => [c.id, JSON.parse(c.payload) as UiNode]),

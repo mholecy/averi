@@ -927,6 +927,55 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1607 }])?.gone).toContain('lab.views-dialog-swap.row7');
   });
 
+  // A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat's sub-decor dumps in the app's
+  // package, `dev.averi.lab:id/…`; the live strokes from the recorded touch-downs (android-changed-a139-1.json).
+  it("views-appcompat-swap, under AppCompat's ActionBar, the live stroke from Row 8 (540,1802): changed — the sub-decor's ids, in the app's package, are none the page's own", () => {
+    const [one, two] = pair('views-appcompat-swap');
+    const subDecor = ['container:decor_content_parent', 'container:action_bar_container', 'container:action_bar'];
+    for (const read of [one, two]) {
+      expect(subDecor.filter((id) => read.identity.ids.has(id))).toEqual(subDecor);
+      expect(subDecor.filter((id) => read.identity.ownIds.has(id))).toEqual([]);
+    }
+    expect([...two.identity.ownIds].sort()).toEqual(['text:lab.views-appcompat-swap.goal', 'text:lab.views-appcompat-swap.page2']);
+    expect(anotherScreen(one.identity, two.identity)).toBe(true);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1802 }])?.gone).toEqual([
+      'lab.views-appcompat-swap.page1',
+      'lab.views-appcompat-swap.list',
+      ...Array.from({ length: 10 }, (_, i) => `lab.views-appcompat-swap.row${i + 1}`),
+    ]);
+  });
+
+  // Residual 22, what stays: the app's own chrome kept across the swap — its toolbar, the container the page is swapped
+  // in (the touch-down's), the bottom navigation and its items' ids — ties the two pages.
+  it('views-chrome-swap, a page swapped inside kept chrome, the live stroke from (540,1635): never another screen — the app\'s own chrome ids are each page\'s own', () => {
+    const [one, two] = pair('views-chrome-swap');
+    expect(['container:toolbar', 'container:fragment_container', 'container:bottom_navigation'].every((id) => one.identity.ownIds.has(id) && two.identity.ownIds.has(id))).toBe(true);
+    expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1635 }])).toBeUndefined();
+  });
+
+  // THE COST, stated (the same amendment): a read whose only ids are the platform's and AppCompat's sub-decor's — an
+  // AppCompat screen whose views carry no id of the app's — has no id of its own, so it says nothing either way.
+  it("a read whose only ids are the decor's and AppCompat's sub-decor's: no id of its own, so never another screen", () => {
+    const decorOnly = screenIdentity(
+      parseDump(`<hierarchy rotation="0">
+<node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
+  <node class="android.widget.LinearLayout" resource-id="com.bank.app:id/action_bar_root" bounds="[0,66][1080,2094]">
+    <node class="android.widget.FrameLayout" resource-id="com.bank.app:id/action_bar_container" bounds="[0,66][1080,220]">
+      <node class="android.view.ViewGroup" resource-id="com.bank.app:id/action_bar" bounds="[0,66][1080,220]" />
+    </node>
+    <node class="android.widget.FrameLayout" resource-id="android:id/content" bounds="[0,220][1080,2094]">
+      <node class="android.widget.TextView" text="Balance" bounds="[40,300][1040,400]" />
+    </node>
+  </node>
+</node>
+</hierarchy>`),
+    );
+    expect(decorOnly.ids.size).toBe(4);
+    expect([...decorOnly.ownIds]).toEqual([]);
+    expect(anotherScreen(decorOnly, read('views-appcompat-swap-two').identity)).toBe(false);
+  });
+
   // Not the ActionBar alone: a window under three-button navigation, or one not edge to edge, lists the system-bar
   // background behind its bar — an android:id/ id, so not its own (residual 22: read from these dumps, not run live).
   it("bands-three-button, edge to edge under three-button navigation: its own ids are its five lab rows, the navigation bar's background left out", () => {

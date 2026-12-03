@@ -89,10 +89,11 @@ describe('judgeChangedScroll — the swap logged is the premise, the changed sto
   });
 });
 
-// A139 (ADR 0018 residual 22): the two pairs whose pages share ids in the app's own package, as the emulator dumped
-// them (tests/fixtures/truth/android-averi_lab-api33, page one and its `-two` twin) — the ids each page lists as its own
-// (read-tree.ts#screenIdentity: a screen frame's and the platform's left out) that the other lists too. While one is
-// shared, read-tree.ts#anotherScreen tells no change.
+// A139 (ADR 0018, the amendment "AppCompat's decor id names no screen", and residual 22): the two pairs whose pages
+// list ids in the app's own package on both, as the emulator dumped them (tests/fixtures/truth/android-averi_lab-api33,
+// page one and its `-two` twin) — the ids each page lists as its own (read-tree.ts#screenIdentity: a screen frame's,
+// the platform's and AppCompat's sub-decor's left out) that the other lists too. While one is shared,
+// read-tree.ts#anotherScreen tells no change.
 describe('A139: the own ids page one and page two share, as their dumps give them', () => {
   const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
   const ownIds = (dump: string) => screenIdentity(parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'))).ownIds;
@@ -103,9 +104,10 @@ describe('A139: the own ids page one and page two share, as their dumps give the
 
   // Under Theme.AppCompat.Light.DarkActionBar the sub-decor's root is `decor_content_parent` (no `action_bar_root`,
   // which only a NoActionBar theme's sub-decor has), and it reaches from the status bar to the navigation bar, a screen
-  // frame; the bar's container and the bar itself, 154 px tall above `android:id/content`, are each page's own.
-  it("views-appcompat-swap: the ActionBar's container and the ActionBar, the app's package's", () => {
-    expect(shared('views-appcompat-swap')).toEqual(['container:action_bar', 'container:action_bar_container']);
+  // frame; the bar's container and the bar itself, 154 px tall above `android:id/content`, are AppCompat's sub-decor ids
+  // (android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES): in the app's package, and neither page's own.
+  it('views-appcompat-swap: none — the sub-decor ids both pages list are no own id of either', () => {
+    expect(shared('views-appcompat-swap')).toEqual([]);
   });
 
   // Material's BottomNavigationView gives each item view its menu id (nav_home, …) and the item's parts its own ids,
