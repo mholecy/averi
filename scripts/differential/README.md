@@ -277,6 +277,32 @@ reading. The text family
 (`text-sample`, `text-under-bar`, `text-nav-cut`) carries P5's sample strings; the under-keyboard form row gains its
 OCR half beside its colour row (golden-spec/forms.ts).
 
+The leak judge (`golden-spec/leak.ts`, A149) holds ADR 0043's A54 rule over every replay: no reply quotes an input's own
+text. After a capture's rows, golden reads the inputs of the raw tree it replayed (and of an Android capture's
+after-back dump) on its own, no averi code: WDA's `value` where it is not the `placeholderValue`, idb's `AXValue` (idb
+tells no placeholder apart, so a placeholder counts as a text), uiautomator's `text` of an EditText,
+AutoCompleteTextView or a Compose text input. A reply holding 4 characters in a row (code points) of one of those texts
+quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such run through: **own arguments** (the call's own
+selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
+`ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged) and **a mask** (a text all
+bullets says its length only, A103). A capture with a row asked gets up to two checks, verb `leak`, no device calls:
+`<capture> values leak` over the recorded texts, where the tree holds one; and `<capture> sentinels leak`, where it
+holds any input: every row asked again over the tree with each input's text — empty ones too — a sentinel of its own
+(`ZqaXvaKwa`, `ZqbXvbKwb`, …; a masked one `••••Zq…`, `leak.ts#sentinelled`) and each recorded text in the call's
+arguments swapped for its sentinel (`leak.ts#swapped`), so a short or common value (`0,00`, `+421`, `Name`) can neither
+hide a quote nor fake one. Only the leak judge reads the sentinel replies. A green check's reply counts the replies and
+texts judged and the quotes each excuse let through (`No reply quotes an input's text: 16 replies, 5 texts (excused: the
+tree read 25, own arguments 6, a mask 1)`); a red one is class `quotes an input's text`, its reply a line per row and
+input quoted, the quoted part said by its length (`<11 characters of lab.form-basic.name#0>`) — never the text. They
+count in COUNTS as any check; `--against` a run without them shows each under `## Changed` as `- NEW <capture> sentinels
+leak: ok`. The census that named the excuses (every hit of the committed corpus with none) found no real leak. A real
+one is not excused: it is filed as a KNOWN row like any other mismatch — `{ cls: "quotes an input's text", kind, calls:
+[], note, as: 'bug:<docs/bugs note>' }` under the capture's family file, pinned with `--pin` — so golden exits 0 until
+it is fixed, and a further quote in the same capture changes the pinned reply and exits 1. The four hand-written sweeps
+(tests/adapters/typed-text-leak.test.ts, tests/interact/fill-leak.test.ts, tests/interact/node-words-leak.test.ts,
+tests/verify/assert-leak.test.ts) stay as the rule's pins, over what golden never asks (a fill, typing, node shapes no
+capture holds).
+
 What a replayed tree cannot judge — a fill, a clear, typing into the focused field, a dismissal — the live golden runs
 on the lab simulator through averi's MCP tools, the app's model as the oracle (not a vitest test; it needs the
 simulator; HID typing hides the soft keyboard, which `lab-device.ts` restores per launch through the simulator's own
