@@ -9,7 +9,8 @@ package dev.averi.lab
 //
 // And the same chrome's counter-cells (backlog A141, `ChromeScrollCell`): a list inside the container whose first drag
 // carries every row it showed out of the tree, the screen not replaced — what a screen-change rule scoped to the
-// container must still read as a scroll.
+// container must still read as a scroll. One more such list lies in no chrome at all (backlog A145): edge to edge, its
+// header collapsing, so neither a kept container nor the whole screen's ids keep its two reads one.
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -62,17 +63,19 @@ internal fun keptChrome(activity: Activity, container: FrameLayout, px: Px): Vie
 }
 
 /**
- * A scroll inside the kept chrome (`keptChrome`) that carries every row its list showed out of the tree and does not
- * replace the screen (backlog A141; ADR 0018 residual 22), keyed by its cell `id`; each has a `-two` twin, launched in
- * the after state. They differ by whether a header above the list `collapses` on the jump, so that the list's rect
- * changes with it.
+ * A scroll that carries every row its list showed out of the tree and does not replace the screen (backlog A141, A145;
+ * ADR 0018 residual 22), keyed by its cell `id`; each has a `-two` twin, launched in the after state. They differ by
+ * whether a header above the list `collapses` on the jump, so that the list's rect changes with it, and by the `window`
+ * the page lies in: KEPT_CHROME inside the kept chrome (`keptChrome`), EDGE_TO_EDGE the activity's own content, clear of
+ * the status bar, with no identified container around the list.
  */
-internal enum class ChromeScrollCell(val id: String, val collapses: Boolean) {
-    FLING("views-chrome-fling", false),
-    COLLAPSE("views-chrome-collapse", true);
+internal enum class ChromeScrollCell(val id: String, val collapses: Boolean, val window: SwapWindow) {
+    FLING("views-chrome-fling", false, SwapWindow.KEPT_CHROME),
+    COLLAPSE("views-chrome-collapse", true, SwapWindow.KEPT_CHROME),
+    EDGE_COLLAPSE("views-edge-collapse", true, SwapWindow.EDGE_TO_EDGE);
 
     companion object {
-        /** The kept-chrome scroll cell `id` is, or is the twin of; null for any other cell, or for none. */
+        /** The scroll cell `id` is, or is the twin of; null for any other cell, or for none. */
         fun of(id: String?): ChromeScrollCell? = id?.removeSuffix(TWIN)?.let { base -> entries.firstOrNull { it.id == base } }
     }
 }
@@ -84,8 +87,9 @@ private const val JUMP_ROWS = 13
 private const val GOAL_ROW = 20
 
 /**
- * A kept-chrome scroll cell's screen (`scroll` its entry, the twin's own cell's), inside `keptChrome`'s container: a
- * title `List` with no id; for COLLAPSE a header `Summary` (120 dp) with no id; and a ScrollView with no id of ROWS rows
+ * A scroll cell's screen (`scroll` its entry, the twin's own cell's), inside `keptChrome`'s container where the entry's
+ * window is KEPT_CHROME, else the activity's own content padded STATUS_BAR_CLEARANCE clear of the status bar: a
+ * title `List` with no id; where it `collapses` a header `Summary` (120 dp) with no id; and a ScrollView with no id of ROWS rows
  * of 64 dp, each identified `lab.<cell>.row<N>` but row GOAL_ROW, a `Goal` identified `lab.<cell>.goal`. The first drag
  * that MOVES the list (its scrollY at the ACTION_UP not where the drag began) starts no fling: once that up has been
  * dispatched, the header (if any) collapses, the list jumps JUMP_ROWS rows down — where no row listed before the drag
@@ -148,6 +152,7 @@ internal fun chromeScrollScreen(activity: Activity, cell: Cell, scroll: ChromeSc
     if (twin) list.post { list.scrollTo(0, jumpTo) }
     val page = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
+        if (scroll.window == SwapWindow.EDGE_TO_EDGE) setPadding(0, px(STATUS_BAR_CLEARANCE), 0, 0)
         addView(text("List", 64, 0xFFFFCC80.toInt()))
         header?.let(::addView)
         addView(list)
@@ -156,7 +161,7 @@ internal fun chromeScrollScreen(activity: Activity, cell: Cell, scroll: ChromeSc
         setBackgroundColor(Color.WHITE)
         addView(page)
     }
-    val screen = keptChrome(activity, holder, px)
+    val screen = if (scroll.window == SwapWindow.KEPT_CHROME) keptChrome(activity, holder, px) else holder
     settleWhenDrawn(screen, lab)
     return screen
 }

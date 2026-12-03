@@ -30,7 +30,7 @@ const TREE_FAILED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 0 
 const ARGS_REFUSED = 'ERROR scroll_until: maxSwipes must be a positive integer';
 
 describe('the changed cases: scroll_until for the goal on each screen-change cell, Android only, in the visibility group', () => {
-  it('five cases on Android, one a cell, each one scroll_until for the goal by id', async () => {
+  it('six cases on Android, one a cell, each one scroll_until for the goal by id', async () => {
     const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['visibility'] })).filter((c) => c.id.startsWith('changed:'));
     expect(cases.map((c) => [c.id, c.cell, c.group])).toEqual([
       ['changed:views-swap', 'views-swap', 'visibility'],
@@ -38,6 +38,7 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
       ['changed:views-dialog-swap', 'views-dialog-swap', 'visibility'],
       ['changed:views-appcompat-swap', 'views-appcompat-swap', 'visibility'],
       ['changed:views-chrome-swap', 'views-chrome-swap', 'visibility'],
+      ['changed:views-list-swap', 'views-list-swap', 'visibility'],
     ]);
     for (const c of cases) {
       expect(c.calls).toEqual([{ tool: 'scroll_until', args: { selector: `id:"lab.${c.cell}.goal"` } }]);
@@ -52,9 +53,12 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
     expect(one.filter((c) => c.id.startsWith('changed:')).map((c) => c.id)).toEqual(['changed:views-swap']);
   });
 
-  it('CHANGED_CELLS then SCROLLED_CELLS are the views family\'s cells with a `-two` twin, each in the catalog\'s order', async () => {
+  it('CHANGED_CELLS and SCROLLED_CELLS are the views family\'s cells with a `-two` twin, each in the catalog\'s order', async () => {
     const ids = (await loadCatalog()).cells.filter((c) => c.family === 'views').map((c) => c.id);
-    expect([...CHANGED_CELLS, ...SCROLLED_CELLS]).toEqual(ids.filter((id) => ids.includes(`${id}-two`)));
+    const twinned = ids.filter((id) => ids.includes(`${id}-two`));
+    expect([...CHANGED_CELLS, ...SCROLLED_CELLS].sort()).toEqual([...twinned].sort());
+    expect([...CHANGED_CELLS]).toEqual(twinned.filter((id) => (CHANGED_CELLS as readonly string[]).includes(id)));
+    expect([...SCROLLED_CELLS]).toEqual(twinned.filter((id) => (SCROLLED_CELLS as readonly string[]).includes(id)));
     expect(changedCases().map((c) => c.cell)).toEqual([...CHANGED_CELLS]);
     expect(scrolledCases().map((c) => c.cell)).toEqual([...SCROLLED_CELLS]);
   });
@@ -123,12 +127,13 @@ describe('judgeScrolled — the jump logged is the premise, the goal claimed vis
   });
 });
 
-describe('the scrolled cases: scroll_until for the goal on each kept-chrome scroll cell, Android only, in the visibility group', () => {
-  it('two cases after the changed ones, one a cell, each one scroll_until for the goal by id', async () => {
+describe('the scrolled cases: scroll_until for the goal on each scroll cell, Android only, in the visibility group', () => {
+  it('three cases after the changed ones, one a cell, each one scroll_until for the goal by id', async () => {
     const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['visibility'] })).filter((c) => c.id.startsWith('scrolled:'));
     expect(cases.map((c) => [c.id, c.cell, c.group])).toEqual([
       ['scrolled:views-chrome-fling', 'views-chrome-fling', 'visibility'],
       ['scrolled:views-chrome-collapse', 'views-chrome-collapse', 'visibility'],
+      ['scrolled:views-edge-collapse', 'views-edge-collapse', 'visibility'],
     ]);
     for (const c of cases) {
       expect(c.calls).toEqual([{ tool: 'scroll_until', args: { selector: `id:"lab.${c.cell}.goal"` } }]);
@@ -164,6 +169,36 @@ describe('A141: the kept-chrome scroll pairs, as their dumps give them', () => {
       expect([r1.length, r2.length]).toEqual([1, 1]);
       if (keepsRect) expect(r2[0]).toEqual(r1[0]);
       else expect(r2[0]).not.toEqual(r1[0]);
+    });
+  }
+});
+
+// A145 (ADR 0018 residual 22, "Told where it should not be"): the edge-to-edge pairs as the emulator dumped them —
+// no id of the app's package, no own id shared, one scrolling node in each read under the live touch-down
+// (android-changed-a145-1…3.json). views-edge-collapse's list grows on its top alone; views-list-swap's list after is
+// another, its rect differing on the top and both sides — what a rule excusing a scroll view under the touch-down
+// tells apart by its edges.
+describe('A145: the edge-to-edge pairs, as their dumps give them', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const tree = (dump: string) => parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+  const lists = (t: UiNode) => [...everyNode(t)].filter((n) => n.role === 'scrollable').map((n) => n.rect);
+  const edges = (r: UiNode['rect']) => ({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height });
+  const moved = (a: UiNode['rect'], b: UiNode['rect']) => (['left', 'top', 'right', 'bottom'] as const).filter((e) => edges(a)[e] !== edges(b)[e]);
+
+  for (const [cell, touch, edgesMoved] of [
+    ['views-edge-collapse', { x: 540, y: 1899 }, ['top']],
+    ['views-list-swap', { x: 540, y: 1833 }, ['left', 'top', 'right']],
+  ] as const) {
+    it(`${cell}: no app-package id, no own id shared, one list under (${touch.x},${touch.y}) in each read, its edges moved: ${edgesMoved.join(', ')}`, () => {
+      const [one, two] = [tree(cell), tree(`${cell}-two`)];
+      for (const t of [one, two]) expect([...everyNode(t)].filter((n) => n.identifier !== null && n.frameworkId !== true && !n.identifier.startsWith(`lab.${cell}.`))).toEqual([]);
+      const [own1, own2] = [screenIdentity(one).ownIds, screenIdentity(two).ownIds];
+      expect(own2.has(`text:lab.${cell}.goal`)).toBe(true);
+      expect([...own1].filter((id) => own2.has(id))).toEqual([]);
+      const [r1, r2] = [lists(one), lists(two)];
+      expect([r1.length, r2.length]).toEqual([1, 1]);
+      for (const r of [r1[0]!, r2[0]!]) expect(touch.x >= r.x && touch.x < r.x + r.width && touch.y >= r.y && touch.y < r.y + r.height).toBe(true);
+      expect(moved(r1[0]!, r2[0]!)).toEqual([...edgesMoved]);
     });
   }
 });

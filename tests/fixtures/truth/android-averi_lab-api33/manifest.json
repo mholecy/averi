@@ -652,6 +652,50 @@
       },
       "screenshot": "views-chrome-collapse-two.png",
       "truth": "views-chrome-collapse-two.truth.json"
+    },
+    {
+      "file": "views-edge-collapse.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-edge-collapse.png",
+      "truth": "views-edge-collapse.truth.json"
+    },
+    {
+      "file": "views-list-swap.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-list-swap.png",
+      "truth": "views-list-swap.truth.json"
+    },
+    {
+      "file": "views-edge-collapse-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-edge-collapse-two.png",
+      "truth": "views-edge-collapse-two.truth.json"
+    },
+    {
+      "file": "views-list-swap-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-list-swap-two.png",
+      "truth": "views-list-swap-two.truth.json"
     }
   ]
 }

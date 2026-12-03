@@ -20,7 +20,8 @@ package dev.averi.lab
 // ActionBar, in a dialog; and (backlog A139) under AppCompat's chrome (ViewsAppCompat.kt) and inside an app's kept
 // chrome (ViewsChromeSwap.kt). Beside them (backlog A141) two scroll cells inside that kept chrome whose drag replaces
 // every row the list showed but not the screen (ViewsChromeSwap.kt#ChromeScrollCell): what a scoped screen-change rule
-// must still read as a scroll.
+// must still read as a scroll. And (backlog A145) a pair edge to edge: one more such scroll cell, its header collapsing
+// (views-edge-collapse), and its counter, views-list-swap, whose page two is another list.
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // Where their pages lie is each cell's SwapWindow: views-dialog-swap's are not hosted by the activity's setContentView
 // either, but live in a framework Dialog's window (`dialogOver`), over a bare screen the activity hosts;
@@ -88,7 +89,7 @@ private object ViewsLayout {
 
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
- * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a kept-chrome scroll cell or its
+ * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a scroll cell (kept-chrome or edge to edge) or its
  * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
@@ -191,15 +192,17 @@ internal enum class SwapWindow {
 
 /**
  * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
- * twin, launched on page two. They differ by the `window` their pages lie in. Another screen-change cell is another
- * entry.
+ * twin, launched on page two. They differ by the `window` their pages lie in, and by whether page two holds a
+ * `listAfter` — another list under the drag's touch-down (backlog A145) — rather than the goal alone. Another
+ * screen-change cell is another entry.
  */
-internal enum class SwapCell(val id: String, val window: SwapWindow) {
+internal enum class SwapCell(val id: String, val window: SwapWindow, val listAfter: Boolean = false) {
     EDGE_TO_EDGE("views-swap", SwapWindow.EDGE_TO_EDGE),
     ACTION_BAR("views-actionbar-swap", SwapWindow.FRAMEWORK_BAR),
     DIALOG("views-dialog-swap", SwapWindow.DIALOG),
     APP_COMPAT("views-appcompat-swap", SwapWindow.APP_COMPAT_BAR),
-    KEPT_CHROME("views-chrome-swap", SwapWindow.KEPT_CHROME);
+    KEPT_CHROME("views-chrome-swap", SwapWindow.KEPT_CHROME),
+    LIST("views-list-swap", SwapWindow.EDGE_TO_EDGE, listAfter = true);
 
     companion object {
         /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
@@ -207,17 +210,26 @@ internal enum class SwapCell(val id: String, val window: SwapWindow) {
     }
 }
 
-/** The suffix of a screen-change or kept-chrome scroll cell's twin's id: the cell launched in its after state. */
+/** The suffix of a screen-change or scroll cell's twin's id: the cell launched in its after state. */
 internal const val TWIN = "-two"
 
-/** How many rows a screen-change or kept-chrome scroll cell's list holds. */
+/** How many rows a screen-change or scroll cell's list holds. */
 internal const val ROWS = 30
+
+/** A `listAfter` page two's list's inset from each side of the screen, in dp. */
+private const val LIST_AFTER_INSET = 24
+
+/** The row of a `listAfter` page two's list that is the goal: whole under its title, the list unscrolled. */
+private const val LIST_AFTER_GOAL = 3
 
 /**
  * A screen-change cell (`swap` its entry, the twin's own cell's): page one — a title over a ScrollView of ROWS rows,
  * each identified — whose first drag that MOVES the list (its scrollY at the drag's ACTION_UP not where the drag began)
  * replaces it, once the up has been dispatched, with page two: a title over the goal, plainly visible, no scroll view,
- * no id or label of page one's. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
+ * no id or label of page one's. Where the entry has a `listAfter`, page two is instead a title `Page two` 120 dp tall
+ * over another ScrollView, with no id, inset LIST_AFTER_INSET on both sides — so that its rect differs from page one's
+ * list on the top and both sides — of ROWS rows `Item <N>` (lab.<cell>.item<N>), row LIST_AFTER_GOAL the goal, plainly
+ * visible. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
  * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
  * By the cell's SwapWindow: in a DIALOG the pages are a plain framework Dialog's content (320x560 dp, centred, not
  * cancelable) over a bare white screen, dismissed when that screen leaves the window; in KEPT_CHROME they lie inside
@@ -255,6 +267,23 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         }
         page(text("Page two", "page2", 64, 0xFFFFF59D.toInt()), goal)
     }
+    val pageTwoList = {
+        val list = ScrollView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                leftMargin = px(LIST_AFTER_INSET)
+                rightMargin = px(LIST_AFTER_INSET)
+            }
+        }
+        list.addView(LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            for (n in 1..ROWS) {
+                val row = if (n == LIST_AFTER_GOAL) text("Goal", "goal", 64, 0xFF43A047.toInt()).apply { setTextColor(Color.WHITE) }
+                else text("Item $n", "item$n", 64, if (n % 2 == 0) 0xFFF3E5F5.toInt() else 0xFFE1BEE7.toInt())
+                addView(row)
+            }
+        })
+        page(text("Page two", "page2", 120, 0xFFFFF59D.toInt()), list)
+    }
     val pageOne = {
         val list = object : ScrollView(activity) {
             private var downAt = 0
@@ -266,7 +295,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
                     swapped = true
                     holder.post {
                         holder.removeAllViews()
-                        holder.addView(pageTwo())
+                        holder.addView(if (swap.listAfter) pageTwoList() else pageTwo())
                         lab.event("screen", "two")
                     }
                 }
@@ -281,7 +310,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         })
         page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
     }
-    holder.addView(if (cell.id.endsWith(TWIN)) pageTwo() else pageOne())
+    holder.addView(if (!cell.id.endsWith(TWIN)) pageOne() else if (swap.listAfter) pageTwoList() else pageTwo())
     val screen: View = when (swap.window) {
         SwapWindow.DIALOG -> dialogOver(activity, holder, lab, px)
         SwapWindow.KEPT_CHROME -> keptChrome(activity, holder, px)
