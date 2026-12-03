@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own view ids, dumped as dev.averi.lab:id/<name>: views-chrome-swap's chrome (ViewsChromeSwap.kt), what an
+     app keeps across a fragment swap — its toolbar, its fragment container and its bottom navigation with its items
+     (backlog A139; ADR 0018 residual 22). Every other cell identifies its views by an accessibility id alone
+     (Lab.kt#identifiedAs), with no package. -->
+<resources>
+    <item name="toolbar" type="id" />
+    <item name="fragment_container" type="id" />
+    <item name="bottom_navigation" type="id" />
+    <item name="nav_home" type="id" />
+    <item name="nav_search" type="id" />
+    <item name="nav_profile" type="id" />
+</resources>

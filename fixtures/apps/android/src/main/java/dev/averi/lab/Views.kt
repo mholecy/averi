@@ -17,10 +17,12 @@ package dev.averi.lab
 //
 // Also the screen-change cells (backlog A136, `swapScreen`; a `SwapCell` each): a drag on a list that replaces the
 // screen, the live golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework
-// ActionBar, in a dialog.
+// ActionBar, in a dialog; and (backlog A139) under AppCompat's chrome (ViewsAppCompat.kt) and inside an app's kept
+// chrome (ViewsChromeSwap.kt).
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // views-dialog-swap's pages are not hosted by the activity's setContentView either: they live in a framework Dialog's
-// window (`dialogOver`), over a bare screen the activity hosts.
+// window (`dialogOver`), over a bare screen the activity hosts; views-appcompat-swap's are set through AppCompat's
+// delegate (MainActivity#host).
 //
 // And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt).
 
@@ -156,17 +158,20 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
 
 /**
  * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
- * twin, launched on page two. They differ by the window their pages lie in: `actionBar`, the activity's under the
- * framework ActionBar (MainActivity#onCreate sets the theme by it); `dialog`, a framework Dialog's (`dialogOver`);
- * neither, the activity's edge to edge. Another screen-change cell is another entry.
+ * twin, launched on page two. They differ by the window their pages lie in: `actionBar`, the activity's under that
+ * ActionBar (ViewsAppCompat.kt#SwapBar; MainActivity#onCreate sets the theme by it); `dialog`, a framework Dialog's
+ * (`dialogOver`); `chrome`, the activity's edge to edge inside an app's kept chrome (ViewsChromeSwap.kt#keptChrome);
+ * none, the activity's edge to edge. Another screen-change cell is another entry.
  */
-internal enum class SwapCell(val id: String, val actionBar: Boolean = false, val dialog: Boolean = false) {
+internal enum class SwapCell(val id: String, val actionBar: SwapBar? = null, val dialog: Boolean = false, val chrome: Boolean = false) {
     EDGE_TO_EDGE("views-swap"),
-    ACTION_BAR("views-actionbar-swap", actionBar = true),
-    DIALOG("views-dialog-swap", dialog = true);
+    ACTION_BAR("views-actionbar-swap", actionBar = SwapBar.FRAMEWORK),
+    DIALOG("views-dialog-swap", dialog = true),
+    APP_COMPAT("views-appcompat-swap", actionBar = SwapBar.APP_COMPAT),
+    KEPT_CHROME("views-chrome-swap", chrome = true);
 
-    /** Whether the page lies under the status bar: the activity's own window, edge to edge, no ActionBar over it. */
-    val edgeToEdge: Boolean get() = !actionBar && !dialog
+    /** Whether the page lies under the status bar: the activity's own window, edge to edge, no bar over it. */
+    val edgeToEdge: Boolean get() = actionBar == null && !dialog && !chrome
 
     companion object {
         /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
@@ -184,8 +189,9 @@ private const val ROWS = 30
  * no id or label of page one's. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
  * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
  * A `dialog` cell's pages (views-dialog-swap's) are a plain framework Dialog's content (320x560 dp, centred, not
- * cancelable) over a bare white screen, dismissed when that screen leaves the window; the others' are the activity's
- * own (MainActivity#host).
+ * cancelable) over a bare white screen, dismissed when that screen leaves the window; a `chrome` cell's lie inside the
+ * kept chrome, the page's holder its container (ViewsChromeSwap.kt#keptChrome); the others' are the activity's own
+ * (MainActivity#host).
  */
 @SuppressLint("ClickableViewAccessibility")
 private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab): View {
@@ -241,7 +247,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
     }
     holder.addView(if (cell.id.endsWith(TWIN)) pageTwo() else pageOne())
-    val screen: View = if (swap.dialog) dialogOver(activity, holder, lab, px) else holder
+    val screen: View = if (swap.dialog) dialogOver(activity, holder, lab, px) else if (swap.chrome) keptChrome(activity, holder, px) else holder
     // Ready once laid out and drawn, as viewsScreen's run; never for a screen another cell has replaced.
     screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
     return screen

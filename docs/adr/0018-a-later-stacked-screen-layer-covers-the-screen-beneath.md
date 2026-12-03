@@ -1845,14 +1845,21 @@ app's — two screens sharing one are still one screen (residual 22).
      `action_bar`, and `action_bar_root` where it falls short of a frame), and so is a toolbar, a bottom navigation or a
      fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
      the one with the other is not told. A presented window that shares an id of its own with the screen beneath keeps
-     it one screen, as on iOS.
+     it one screen, as on iOS. Measured live (A139, android-changed-a139-1…3.json; the pairs' shared ids pinned in
+     tests/truth/live-changed.test.ts): under AppCompat's chrome (views-appcompat-swap, Theme.AppCompat.Light.DarkActionBar)
+     the two pages share `action_bar_container` and `action_bar` — the sub-decor's root `decor_content_parent` reaches
+     from the status bar to the navigation bar, a screen frame, and that theme's sub-decor has no `action_bar_root`;
+     inside an app's kept chrome (views-chrome-swap) they share the toolbar, the fragment container, which holds the
+     stroke's touch-down, the bottom navigation, and its items' ids (each item its menu id, its parts Material's
+     `navigation_bar_item_…` ids). Both claimed the goal "fully visible after 1 swipe" in three runs of three, known
+     (scripts/truth/live-known.ts).
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
      cell's swap never logged) or `not-reached` (no averi verdict: the client threw, the tree read failed, the
      arguments refused) fails none (scripts/truth/live-known.ts's convention).
    - The theme a cell asks: MainActivity#show recreates the activity when the next cell wants another theme (the
-     framework ActionBar's or the lab's own), the in-process switch from one cell to the next. The lab's launches go
+     framework ActionBar's, AppCompat's or the lab's own), the in-process switch from one cell to the next. The lab's launches go
      through a force-stop and `am start`, so a live case starts its activity in its cell's theme and never recreates.
 
 ## Bug notes

@@ -15,9 +15,12 @@ import { ANDROID, type KnownFile } from './known.js';
 // views-autocomplete (backlog A83b, captured 2026-12-03 on the same emulator), one AutoCompleteTextView and no
 // targets: no row, its count 0. Its field is read by tests/adapters/android-tree-dialect.test.ts, its live case is
 // the forms group's ac1 (scripts/truth/live-cases.ts).
+// The shared-app-id screen-change cells (backlog A139: views-appcompat-swap, views-chrome-swap and their `-two` twins,
+// captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs' shared ids are read by
+// tests/truth/live-changed.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
-/** The six dumps: each screen-change cell (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin. */
+/** The ten dumps: each screen-change cell (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin. */
 const SWAP_DUMPS = CHANGED_CELLS.flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {

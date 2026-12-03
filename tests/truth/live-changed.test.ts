@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { screenIdentity } from '../../src/ui-tree/read-tree.js';
+import { parseDump } from '../helpers/android-dumps.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { selectCases } from '../../scripts/truth/live-cases.js';
 import { CHANGED_CELLS, changedCases, judgeChangedScroll } from '../../scripts/truth/live-changed.js';
@@ -26,12 +29,14 @@ const TREE_FAILED = 'ERROR scroll_until id:"lab.views-swap.goal" failed after 0 
 const ARGS_REFUSED = 'ERROR scroll_until: maxSwipes must be a positive integer';
 
 describe('the changed cases: scroll_until for the goal on each screen-change cell, Android only, in the visibility group', () => {
-  it('three cases on Android, one a cell, each one scroll_until for the goal by id', async () => {
+  it('five cases on Android, one a cell, each one scroll_until for the goal by id', async () => {
     const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['visibility'] })).filter((c) => c.id.startsWith('changed:'));
     expect(cases.map((c) => [c.id, c.cell, c.group])).toEqual([
       ['changed:views-swap', 'views-swap', 'visibility'],
       ['changed:views-actionbar-swap', 'views-actionbar-swap', 'visibility'],
       ['changed:views-dialog-swap', 'views-dialog-swap', 'visibility'],
+      ['changed:views-appcompat-swap', 'views-appcompat-swap', 'visibility'],
+      ['changed:views-chrome-swap', 'views-chrome-swap', 'visibility'],
     ]);
     for (const c of cases) {
       expect(c.calls).toEqual([{ tool: 'scroll_until', args: { selector: `id:"lab.${c.cell}.goal"` } }]);
@@ -81,5 +86,46 @@ describe('judgeChangedScroll — the swap logged is the premise, the changed sto
     for (const nothing of [THROWN, TREE_FAILED, ARGS_REFUSED]) {
       expect(judgeChangedScroll([nothing], swapped, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
     }
+  });
+});
+
+// A139 (ADR 0018 residual 22): the two pairs whose pages share ids in the app's own package, as the emulator dumped
+// them (tests/fixtures/truth/android-averi_lab-api33, page one and its `-two` twin) — the ids each page lists as its own
+// (read-tree.ts#screenIdentity: a screen frame's and the platform's left out) that the other lists too. While one is
+// shared, read-tree.ts#anotherScreen tells no change.
+describe('A139: the own ids page one and page two share, as their dumps give them', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const ownIds = (dump: string) => screenIdentity(parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'))).ownIds;
+  const shared = (cell: string) => {
+    const [one, two] = [ownIds(cell), ownIds(`${cell}-two`)];
+    return [...one].filter((id) => two.has(id)).sort();
+  };
+
+  // Under Theme.AppCompat.Light.DarkActionBar the sub-decor's root is `decor_content_parent` (no `action_bar_root`,
+  // which only a NoActionBar theme's sub-decor has), and it reaches from the status bar to the navigation bar, a screen
+  // frame; the bar's container and the bar itself, 154 px tall above `android:id/content`, are each page's own.
+  it("views-appcompat-swap: the ActionBar's container and the ActionBar, the app's package's", () => {
+    expect(shared('views-appcompat-swap')).toEqual(['container:action_bar', 'container:action_bar_container']);
+  });
+
+  // Material's BottomNavigationView gives each item view its menu id (nav_home, …) and the item's parts its own ids,
+  // all in the app's package: the toolbar, the container and the bottom navigation are not alone.
+  it("views-chrome-swap: the app's toolbar, container and bottom navigation, and every navigation item's ids", () => {
+    expect(shared('views-chrome-swap')).toEqual([
+      'container:bottom_navigation',
+      'container:fragment_container',
+      'container:nav_home',
+      'container:nav_profile',
+      'container:nav_search',
+      'container:navigation_bar_item_content_container',
+      'container:navigation_bar_item_icon_container',
+      'container:navigation_bar_item_inner_content_container',
+      'container:navigation_bar_item_labels_group',
+      'container:toolbar',
+      'image:navigation_bar_item_icon_view',
+      'other:navigation_bar_item_active_indicator_view',
+      'text:navigation_bar_item_large_label_view',
+      'text:navigation_bar_item_small_label_view',
+    ]);
   });
 });

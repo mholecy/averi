@@ -493,6 +493,12 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-forms-a83b-1.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
     ['android-forms-a83b-2.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
     ['android-forms-a83b-3.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    // A139's live check (2026-12-03, test/a139-shared-app-ids-lab): the two changed cases whose pages share ids in the
+    // app's own package, three times, the swap logged in every run — views-appcompat-swap and views-chrome-swap each the
+    // goal claimed "fully visible after 1 swipe", `changed-claim`, known (ADR 0018 residual 22).
+    ['android-changed-a139-1.json', 'visibility', { cases: 2, ok: 0, loud: 0, mismatches: 2 }],
+    ['android-changed-a139-2.json', 'visibility', { cases: 2, ok: 0, loud: 0, mismatches: 2 }],
+    ['android-changed-a139-3.json', 'visibility', { cases: 2, ok: 0, loud: 0, mismatches: 2 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
