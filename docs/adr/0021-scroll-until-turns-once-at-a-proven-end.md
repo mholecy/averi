@@ -419,7 +419,7 @@ the lab's form-picker lists its country list ending at 2154, above the navigatio
    lies on the screen's edges with its scroll view, so it has none.
 2. *The share is an upper bound.* The standing carries the sides (ui-tree/standing.ts#StandingFacts.unknownPast), and
    every clip sentence of `scroll_until` (the stop, the stuck and bound failures) says "at most N %", then
-   "— uiautomator does not say how far it runs past the screen's right edge".
+   "— uiautomator does not say how far it runs past the window's right edge" (the screen's until round w9).
 3. *One more stroke.* A plain stop on such a match whose unknown side is the one the course strokes toward takes one
    more stroke first (interact/scroll-rounds.ts#centreStroke). Its known far side may go up to the frame's far edge
    and no further. That distance is the stroke's `needs`, with no slack (interact/course.ts#unknownCentreNeeds), and
@@ -473,7 +473,15 @@ centre 633), then "visible after 1 swipe — CLIPPED at right, at most 93 % …"
   by shape ABOVE a bar the room keeps the touch-down over — tested (tests/interact/scroll-carousel-android.test.ts, the
   by-shape sheet with a bar over the list's lower half): the plain stop is made, and `fully: true` fails as a presented
   stop whose shortfall says "at most".
-- The cut is read at the root's rect. A dialog window's edge is taken to be the screen's, which is unmeasured.
+- The cut is read at the root's rect, which on a dialog's dump is the dialog's window. Measured (backlog D37,
+  2026-12-03, averi_lab API 33, the lab cell `dialog-carousel-cut`): uiautomator cuts a node that runs past a dialog's
+  window at the WINDOW's edge — C, laid at x 463–1145 in a Compose Dialog whose window (the dump's root) is
+  `[155,861][925,1359]`, its carousel's clip 199–881, is dumped `[463,1059][925,1293]`, not cut at the clip, at the
+  screen (1080) or not at all. So the rule holds in a dialog: its right side is marked unknown and its share an upper
+  bound ("at most 90 %", 61 % truly; tests/interact/scroll-dialog-edge-cell.test.ts; live 3 runs of 3,
+  docs/truth/live-records/android-dialog-edge-w9-1.json, -2 and -3; they quote the sentence's earlier "the screen's
+  right edge"). The clip sentence names the window's edge (interact/scroll-text.ts#unknownPastText): the screen for an
+  app's own window, the dialog's for a dialog.
 - `cutAtScreen` is set on every uiautomator tree. A source that cuts at the screen only in Compose (a classic View tree
   may cut at the scroll container, LE1's note) does not change the rule: there no side lies on the screen's edge past
   its frame.

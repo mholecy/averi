@@ -27,9 +27,10 @@ import kotlin.math.roundToInt
  * The layers this app can build. A cell of another layer (one the iOS app gained first) is shown as unsupported.
  * `dialog-fullscreen` and `bottom-sheet-dialog` are Android's own (Presented.kt): the windows ADR 0018's residual 19
  * covers, closed by its amendment on the window manager's word; `dialog-views-fullscreen` a Views dialog at an
- * activity's shape.
+ * activity's shape; `dialog-carousel` a dialog narrower than the screen holding a carousel cut past its edge (ADR
+ * 0021's dialog root edge).
  */
-val SUPPORTED_LAYERS = setOf("none", "sheet-medium", "alert", "dialog-fullscreen", "bottom-sheet-dialog", "dialog-views-fullscreen")
+val SUPPORTED_LAYERS = setOf("none", "sheet-medium", "alert", "dialog-fullscreen", "bottom-sheet-dialog", "dialog-views-fullscreen", "dialog-carousel")
 
 /**
  * `text`: a text target (B5's own-parts) — this text drawn on its coloured control, the control's box `<tag>.box`;

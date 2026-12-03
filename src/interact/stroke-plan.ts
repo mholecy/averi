@@ -6,7 +6,7 @@ import type { PresentedPress } from '../ui-tree/presentation.js';
 import type { TreeFacts } from './scroll-read.js';
 import type { StillNeeds } from './course.js';
 import type { KeyboardUp } from './target-text.js';
-import { axisOf, EDGE_TOWARD, shortenStroke, strokeLength, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from './swipe.js';
+import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from './swipe.js';
 
 /**
  * `scroll_until`'s STROKE PLAN: of one round, which scroll view the stroke goes over, the box it is drawn in, the cover
@@ -55,12 +55,17 @@ import { axisOf, EDGE_TOWARD, shortenStroke, strokeLength, SWIPE_REACH_FRACTION,
  * carousel; and inside the one taken, the stroke's path keeps off every nested scroll view that scrolls only ACROSS it
  * (`clearLane`: the page's content-down touch-down on a carousel is moved to the longest stretch of the page clear of
  * it — at a cost: the stroke is the stretch's 60 %, not the page's, 312 pt of travel for 416 on the note's geometry, so
- * more rounds against the swipe and time budget). The fallbacks, stated: no candidate along the stroke with room — the
- * nearest with room, whatever its axis (a card of a carousel no vertical list holds, scrolled for `down`, is still
- * stroked inside the carousel, mp-native's Account Detail as captured); no stretch clear of a cross-axis scroll view
- * with room, or none the cut for what is drawn over it leaves room in — the stroke over it (`roomAmong`); the probe
- * (`planProbe`) never goes over a scroll view that scrolls only across it (none sent, rather than a probe that moves
- * nothing and is read as checked; a chain of such scroll views alone is unchecked for its own reason,
+ * more rounds against the swipe and time budget). The fallbacks, stated: no candidate along the stroke with room —
+ * before a read has found the target, the nearest with room, whatever its axis (D59b: a page told across the stroke is
+ * stroked as before); once a read has found it, one told to scroll only across the stroke is NO stroke
+ * (`StrokePlan.across`, the round stops before any swipe): a card of a carousel no vertical list holds, scrolled for
+ * `down` — mp-native's Account Detail as captured, the lab's dialog-carousel-cut — is not stroked vertically inside the
+ * carousel, where each stroke moved nothing and, measured on the lab, lifted off on the card and pressed it
+ * (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md; ADR 0010's
+ * amendment "No stroke toward a read target over a scroll view told across it"); no stretch clear of a cross-axis
+ * scroll view with room, or none the cut for what is drawn over it leaves room in — the stroke over it (`roomAmong`);
+ * the probe (`planProbe`) never goes over a scroll view that scrolls only across it (none sent, rather than a probe
+ * that moves nothing and is read as checked; a chain of such scroll views alone is unchecked for its own reason,
  * `probeAcrossOnly`, `flush.why: 'axis'`). Why: a gesture belongs to the view the finger first touches, and a carousel
  * touched down on by a vertical drag hands the outer list part of it at most (~51 pt a stroke on iOS, inferred; the
  * stroke keeps off it, so still unmeasured) —
@@ -115,6 +120,8 @@ interface ScrollView {
   over: readonly Rect[];
   /** Its axis and its nested scroll views' (ui-tree/scroll-clips.ts#Clips.axesOf), at the read that chose it — kept and refreshed as `over` is: a later read that lost the rect keeps these. Undefined when no read held it. */
   axes: ScrollAxes | undefined;
+  /** Its axis is not the tree's (`untoldView`): idb's region, the axis the strokes' motion showed, or a target's row. */
+  untold?: true;
 }
 
 declare const opaque: unique symbol;
@@ -175,7 +182,7 @@ interface TargetRow {
  * A scroll view the tree does not tell, as a stroke box: nothing listed over it, nothing nested in it, its axis
  * `axis`. Shaped as a `ScrollView` because that is what `strokeRoom` judges — idb's region and a target's row alike.
  */
-const untoldView = (rect: Rect, axis: ScrollAxis): ScrollView => ({ rect: { ...rect }, over: [], axes: { axis, nested: [] } });
+const untoldView = (rect: Rect, axis: ScrollAxis): ScrollView => ({ rect: { ...rect }, over: [], axes: { axis, nested: [] }, untold: true });
 
 const open = (m: StrokeMemory): Memory => m as unknown as Memory;
 const close = (m: Memory): StrokeMemory => m as unknown as StrokeMemory;
@@ -340,6 +347,30 @@ export interface StrokePlan {
    * gesture box.
    */
   readonly noRoom: NamedNoRoom | undefined;
+  /**
+   * Once a read has found the target: no candidate along the stroke (or of unknown axis) had room, and the one the
+   * fallback would have taken scrolls only ACROSS it (`acrossOnly`, its axis told) — the stroke is NOT drawn (no box,
+   * no points) and the round stops before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll view
+   * moves nothing of it and lifts off on what it touched down on: on the lab's dialog-carousel-cut each of the three
+   * vertical strokes inside the carousel pressed the card C
+   * (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md). Undefined
+   * otherwise — the fallback before the target is read stays (D59b: the all-across page is stroked), and so does one
+   * over a scroll view whose axis the strokes' motion showed, not the tree (`ScrollView.untold`: idb's region).
+   */
+  readonly across: AcrossOnly | undefined;
+}
+
+/**
+ * The scroll view a stroke toward a read target would have gone across (`StrokePlan.across`): its `rect`, the `axis`
+ * its tree tells (the other one than the stroke's), the stroke's `toward`, and `roomless`, the candidates along the
+ * stroke (or of unknown axis) judged without room first (`StrokeRoom.roomless`) — for the sentence's `along`
+ * (`acrossUnstroked`).
+ */
+export interface AcrossOnly {
+  readonly rect: Rect;
+  readonly axis: ScrollAxis;
+  readonly toward: Direction;
+  readonly roomless: readonly Rect[];
 }
 
 /**
@@ -388,9 +419,17 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   // that region; one moving it the way it was first seen moving keeps the screen box (`screenBox`).
   // A sideways stroke there with no room among them (none before its motion is seen) goes over the target's own row.
   const over = [...(screenBox === true ? [] : candidates), ...rowOf(m.row, gesture, toward, kept)];
-  const room = strokeRoom(gesture, over, toward, kept, 'any axis');
+  const judged = strokeRoom(gesture, over, toward, kept, 'any axis');
+  // Once a read has found the target, the fallback across a scroll view TOLD across the stroke is no stroke
+  // (`StrokePlan.across`): none drawn, neither inside it nor over the gesture box whole. Told by the tree only: an
+  // axis the strokes' motion showed (idb's region, `ScrollView.untold`) keeps the fallback.
+  const across: AcrossOnly | undefined =
+    m.target !== undefined && judged?.roomless !== undefined && judged.untold !== true
+      ? { rect: { ...judged.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: judged.roomless }
+      : undefined;
+  const room = across === undefined ? judged : undefined;
   const coverTop = room === undefined ? kept : room.coverTop;
-  const box = room?.box ?? gesture;
+  const box = across !== undefined ? undefined : (room?.box ?? gesture);
   const reach = box === undefined ? turnsReach : carryReach(carryOver(m.carry, room?.scrollView), still, strokeLength(fullStroke(box, toward, coverTop)), turnsReach);
   const feeler = kind === 'feeler' ? FEELER : undefined;
   const points = box === undefined ? undefined : scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
@@ -416,7 +455,7 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   const chosenAt = points === undefined ? undefined : { ...points.from };
   // D80: no room in the named scroll view nor any nested in it — the gesture box whole is no stroke of the one named.
   const noRoom = room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined ? roomOfNamed(m.named.rect, gesture, toward, m.keyboard) : undefined;
-  return { stroke, presented, memory: close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt, roomless: room?.roomless ?? [] }), noRoom };
+  return { stroke, presented, memory: close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt, roomless: room?.roomless ?? [] }), noRoom, across };
 }
 
 /**
@@ -586,13 +625,14 @@ export interface StrokedAcross {
 /**
  * The scroll view the last stroke SENT went over (`strokedOver`) when THIS read's tree tells its axis and it is the
  * other one than `toward`'s — the stroke went across it, which `strokeRoom` does only when no candidate along the
- * stroke (or of unknown axis) had room — with the largest scroll view of the WHOLE tree told to scroll that way, when
- * there is one (ui-tree/scroll-clips.ts#Clips.toldOn: a chips row beside the page is no candidate, and "the tree shows
- * none" would be false of it) — of those meeting `screen`, the usable screen less its system bands, and none of the
- * keyboard's own. For the exhausted stop's sentence (scroll-text.ts#boundText): what the strokes did is said, not only
- * "content exhausted" — batch-11's carousel the dump marked as nothing that scrolls would read so. Undefined when the
- * stroke went over the gesture box whole, over a scroll view of unknown axis or along it, or when this tree holds no
- * scroll view of that rect (idb's region is none). One walk of the tree, at the stop only.
+ * stroke (or of unknown axis) had room, and `planStroke` draws only before a read has found the target
+ * (`acrossUnstroked` says the one not drawn after) — with the largest scroll view of the WHOLE tree told to scroll that
+ * way, when there is one (ui-tree/scroll-clips.ts#Clips.toldOn: a chips row beside the page is no candidate, and "the
+ * tree shows none" would be false of it) — of those meeting `screen`, the usable screen less its system bands, and none
+ * of the keyboard's own. For the exhausted stop's sentence (scroll-text.ts#boundText): what the strokes did is said,
+ * not only "content exhausted" — batch-11's carousel the dump marked as nothing that scrolls would read so. Undefined
+ * when the stroke went over the gesture box whole, over a scroll view of unknown axis or along it, or when this tree
+ * holds no scroll view of that rect (idb's region is none). One walk of the tree, at the stop only.
  */
 export function strokedAcross(memory: StrokeMemory, facts: Pick<TreeFacts, 'scene' | 'reading'>, toward: Direction, screen: Rect): StrokedAcross | undefined {
   const { strokedOver, roomless, target } = open(memory);
@@ -601,10 +641,27 @@ export function strokedAcross(memory: StrokeMemory, facts: Pick<TreeFacts, 'scen
   const way = axisOf(toward);
   const axis = clips.axesOf(strokedOver)?.axis;
   if (axis === undefined || axis === way) return undefined;
+  const along = alongOf(facts, way, screen, roomless, target !== undefined);
+  return { rect: strokedOver, axis, ...(along !== undefined && { along }) };
+}
+
+/**
+ * The scroll view a stroke toward a READ target would have gone across, which the plan did not draw
+ * (`StrokePlan.across`), as `strokedAcross` says a sent one: its rect and axis, with the largest scroll view of the
+ * whole tree told along the stroke (`along`, the same walk, `noRoom` when it was among the candidates judged without
+ * room, `targetRead` always: the read found the target). For the round's `across` stop (scroll-text.ts#acrossStopText).
+ */
+export function acrossUnstroked({ rect, axis, toward, roomless }: AcrossOnly, facts: Pick<TreeFacts, 'scene' | 'reading'>, screen: Rect): StrokedAcross {
+  const along = alongOf(facts, axisOf(toward), screen, roomless, true);
+  return { rect: { ...rect }, axis, ...(along !== undefined && { along }) };
+}
+
+/** `StrokedAcross.along`: the largest scroll view of the whole tree told to scroll on `way` (`toldLargestFirst`), `noRoom` when it is one of `roomless`, `targetRead` when a read had found the target. */
+function alongOf(facts: Pick<TreeFacts, 'scene' | 'reading'>, way: ScrollAxis, screen: Rect, roomless: readonly Rect[], targetRead: boolean): StrokedAcross['along'] {
   const [view] = toldLargestFirst(facts, way, screen);
-  if (view === undefined) return { rect: strokedOver, axis };
+  if (view === undefined) return undefined;
   const judged = roomless.some((r) => sameRect(r, view.rect));
-  return { rect: strokedOver, axis, along: { view: quoted(view), ...(judged && { noRoom: true as const }), ...(target !== undefined && { targetRead: true as const }) } };
+  return { view: quoted(view), ...(judged && { noRoom: true as const }), ...(targetRead && { targetRead: true as const }) };
 }
 
 /**
@@ -824,7 +881,11 @@ export function targetScrollers(facts: Pick<TreeFacts, 'scene'>, node: UiNode): 
  */
 function candidatesOf(m: Memory, facts: Pick<TreeFacts, 'scene' | 'mainScroller'> | undefined, toward: Direction): readonly ScrollView[] {
   if (facts === undefined) return m.last;
-  const refreshed = ({ rect, over, axes }: ScrollView): ScrollView => ({ rect, over: overIn(facts, rect) ?? over, axes: facts.scene.clips.axesOf(rect) ?? axes });
+  // A view this read's tree tells is told from then on; an untold one (`untoldView`) keeps its axis and stays untold.
+  const refreshed = ({ rect, over, axes, untold }: ScrollView): ScrollView => {
+    const told = facts.scene.clips.axesOf(rect);
+    return { rect, over: overIn(facts, rect) ?? over, axes: told ?? axes, ...(told === undefined && untold === true && { untold }) };
+  };
   if (m.target !== undefined) return m.target.map(refreshed);
   // The named scroll view (`within`, D78) in place of the largest scroller — this read's cut, or the one it was named
   // with when this read lost its rect — and the scroll views nested in it after it, as the largest scroller's.
@@ -908,13 +969,15 @@ export const TOUCH_DOWN_CUT_FLOOR = 1 / 3;
  * What `strokeRoom` decides: the candidate scroll view (`scrollView`, as the tree gives it), the box the stroke is drawn in,
  * and the top edge of what covers that box's lower part, when something does. `roomless`: when the fallback took a
  * candidate that scrolls only across the stroke, the candidates along it (or of unknown axis) it had judged first and
- * found no room in — what the across clause says "had no room for a swipe" of (D59b).
+ * found no room in — what the across clause says "had no room for a swipe" of (D59b). `untold`: the candidate's axis is
+ * not the tree's (`ScrollView.untold`), so `planStroke` makes no `StrokePlan.across` of it.
  */
 interface StrokeRoom {
   scrollView: Rect;
   box: Rect;
   coverTop?: number;
   roomless?: readonly Rect[];
+  untold?: true;
 }
 
 /**
@@ -930,8 +993,11 @@ interface StrokeRoom {
  *
  * THE AXIS (the module doc's): a candidate that scrolls only ACROSS the stroke (`acrossOnly`) is judged only when no
  * other has room, and then only for a stroke toward the target (`otherwise: 'any axis'` — the probe's is `'none'`: no
- * room); in the candidate taken the stroke is drawn in its clear lane (`clearLane`), off the nested scroll views that
- * scroll only across it, before the cut for what is drawn over it.
+ * room); a room so taken carries `roomless` (the ones along it judged first), and `planStroke` draws it only before a
+ * read has found the target — after, it is `StrokePlan.across`, unless only the strokes' motion showed that axis
+ * (`ScrollView.untold`: drawn as before). An unknown axis is never across. In the candidate taken the stroke is drawn
+ * in its clear lane (`clearLane`), off the nested scroll views that scroll only across it, before the cut for what is
+ * drawn over it.
  *
  * Each candidate's `over` are the rects drawn over it (ui-tree/draw-order.ts#drawnOver, or as a remembered scroll
  * view carries them, `ScrollView`) — the floating tab bar of the note below: the list `0,825 1080x1395` ran under the
@@ -957,12 +1023,12 @@ function strokeRoom(box: Rect | undefined, candidates: readonly ScrollView[], to
  * page below: the lane 180–280 cut at the bar's 240 to 60).
  */
 function roomAmong(box: Rect, candidates: readonly ScrollView[], toward: Direction, coverTop: number | undefined): StrokeRoom | undefined {
-  for (const { rect: scrollView, over, axes } of candidates) {
+  for (const { rect: scrollView, over, axes, untold } of candidates) {
     const met = rectIntersection(box, scrollView);
     if (met === undefined) continue;
     const lane = clearLane(met, axes, toward, coverTop);
     const room = roomOver(lane, over, toward, coverTop) ?? (lane === met ? undefined : roomOver(met, over, toward, coverTop));
-    if (room !== undefined) return { scrollView, ...room };
+    if (room !== undefined) return { scrollView, ...room, ...(untold === true && { untold }) };
   }
   return undefined;
 }

@@ -48,6 +48,12 @@
 > above, renamed, now say so (stroke-plan.test.ts "mp-native Account Detail as captured", scroll-rounds.test.ts "a
 > card of a horizontal carousel no list holds"). Still to measure: the ~51 pt a carousel hands the outer scroller, on the
 > lab's `carousel-in-list` (harness task H2).
+>
+> **Account Detail as captured (2026-12-03, `test/w9-dialog-root-edge`):** no stroke. Once a read has found the card,
+> a stroke across a scroll view told on the other axis is not sent (interact/stroke-plan.ts#StrokePlan.across) and the
+> scroll stops before any swipe, naming the carousel and the directions along it — measured on the Android lab, such a
+> vertical drag inside a carousel pressed the card it lifted off on
+> (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md).
 
 **Found 2026-10-16** by the golden mode (scripts/differential/golden.ts) over the iOS lab app's ground truth
 (`tests/fixtures/truth/ios-iphone17-ios27/scroll-bounded.*`, captured by scripts/truth/capture.ts on the dedicated

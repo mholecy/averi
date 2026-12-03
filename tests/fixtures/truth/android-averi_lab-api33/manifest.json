@@ -82,6 +82,17 @@
       "truth": "dialog-views-fullscreen.truth.json"
     },
     {
+      "file": "dialog-carousel-cut.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "dialog-carousel-cut.png",
+      "truth": "dialog-carousel-cut.truth.json"
+    },
+    {
       "file": "form-basic.xml",
       "source": "uiautomator",
       "form": "raw",
