@@ -289,6 +289,27 @@ const providesNodes = (raw: RawNode, children: readonly RawNode[]): boolean =>
 /** The package of the platform's own views' resource-ids, `android:id/…` (types.ts#UiNode.frameworkId). */
 const FRAMEWORK_PACKAGE = 'android';
 
+/**
+ * The entries of AppCompat's sub-decor ids (types.ts#UiNode.frameworkId): the library inflates its own decor layouts
+ * into the app, so they dump in the app's package (`dev.averi.lab:id/action_bar`) on every screen an AppCompat
+ * activity shows — the sub-decor's root (`action_bar_root`, or `decor_content_parent` under a theme with an ActionBar),
+ * the bar and its container, the action mode's bar and its stub. Only with a package: the same name with none is a
+ * test tag the app chose.
+ */
+const APPCOMPAT_DECOR_ENTRIES: ReadonlySet<string> = new Set([
+  'action_bar_root',
+  'decor_content_parent',
+  'action_bar_container',
+  'action_bar',
+  'action_context_bar',
+  'action_mode_bar',
+  'action_mode_bar_stub',
+]);
+
+/** Whether a resource-id is a framework's, not the app's (types.ts#UiNode.frameworkId). */
+const isFrameworkId = (id: ResourceId | undefined): boolean =>
+  id?.pkg !== undefined && (id.pkg === FRAMEWORK_PACKAGE || APPCOMPAT_DECOR_ENTRIES.has(id.entry));
+
 function normalizeNode(raw: RawNode, around: Around): UiNode {
   const className = raw.class?.split('.').pop() ?? '';
   // The text as the app holds it, outer spaces kept (a text input's value), and as it names the node, trimmed (D72).
@@ -334,8 +355,8 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     ...(!isTextInput && AXIS_BY_CLASS[className] !== undefined && { scrollAxis: AXIS_BY_CLASS[className] }),
     // Not enabled, as the dump says it (types.ts#UiNode.disabled): a missing attribute stays unknown.
     ...(raw.enabled === 'false' && { disabled: true as const }),
-    // The platform's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's own namespace.
-    ...(resourceId?.pkg === FRAMEWORK_PACKAGE && { frameworkId: true as const }),
+    // A framework's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's, or AppCompat's sub-decor's.
+    ...(isFrameworkId(resourceId) && { frameworkId: true as const }),
   };
   // An EMPTY classic EditText dumps its HINT as `text` — AccessibilityNodeInfo
   // .getText() returns the hint while isShowingHintText() — and the API 33

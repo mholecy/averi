@@ -1035,3 +1035,30 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
     for (const id of ['title', 'lab.form.reference', 'row']) expect(byId(id)).not.toHaveProperty('frameworkId');
   });
 });
+
+// A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat builds its sub-decor from its own
+// layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
+// app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the
+// app chose, and an app id of another name is the app's.
+describe("parseUiautomatorXml — AppCompat's sub-decor ids are framework ids, in any app's package", () => {
+  const SUB_DECOR = ['action_bar_root', 'decor_content_parent', 'action_bar_container', 'action_bar', 'action_context_bar', 'action_mode_bar', 'action_mode_bar_stub'];
+  const nodes = (ids: readonly string[]) =>
+    ids.map((id, i) => `  <node class="android.widget.FrameLayout" resource-id="${id}" bounds="[0,${i * 10}][1080,${i * 10 + 10}]" />`).join('\n');
+  const tree = (ids: readonly string[]) =>
+    [...everyNode(parseDump(`<hierarchy rotation="0">\n<node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">\n${nodes(ids)}\n</node>\n</hierarchy>`))].filter(
+      (n) => n.identifier !== null,
+    );
+
+  it.each(['dev.averi.lab', 'com.bank.app'])('each of the seven under %s: flagged, its identifier the entry', (pkg) => {
+    const read = tree(SUB_DECOR.map((entry) => `${pkg}:id/${entry}`));
+    expect(read.map((n) => [n.identifier, n.frameworkId])).toEqual(SUB_DECOR.map((entry) => [entry, true]));
+  });
+
+  it('the platform\'s own `android:id/action_bar` stays flagged', () => {
+    expect(tree(['android:id/action_bar'])).toMatchObject([{ identifier: 'action_bar', frameworkId: true }]);
+  });
+
+  it('the same names with no package (test tags), and an app id of another name, are not', () => {
+    for (const n of tree([...SUB_DECOR, 'dev.x:id/toolbar', 'dev.x:id/action_bar_title', 'dev.x:id/fragment_container'])) expect(n).not.toHaveProperty('frameworkId');
+  });
+});

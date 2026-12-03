@@ -11,8 +11,9 @@ import { labSelector, type LabState } from './schema.js';
  * the new screen. Each cell holds one way a screen is told another on Android: edge to edge, the decor's `content` a
  * screen frame; in a dialog, its window dumped alone; under the framework ActionBar, the decor's ids all `android:id/`
  * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). Two hold ids the app's own package
- * keeps on both pages (backlog A139, residual 22): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt); under
- * an app's kept chrome, its toolbar, container and bottom navigation (ViewsChromeSwap.kt). The app's `screen` `two`
+ * keeps on both pages (backlog A139): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt), no screen's own
+ * either (the amendment "AppCompat's decor id names no screen"); under an app's kept chrome, its toolbar, container and
+ * bottom navigation (ViewsChromeSwap.kt), which tie the two pages (residual 22). The app's `screen` `two`
  * event is the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
