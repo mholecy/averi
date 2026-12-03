@@ -271,7 +271,8 @@ Asserts, the layout contract, rect/colour/text parity, OCR and screenshot diffin
   `fail-closed.ts` (the one sentence of a check not done: never a pass), `text-hint.ts` (why an exact text missed while
   on screen).
 - **OCR** — `ocr.ts` (anchored OCR: what the user sees inside an element's rect, macOS Vision), `ocr-fold.ts`
-  (`readingDifference`: the one notion of a recognizer difference, ADR 0025).
+  (`readingDifference`: the one notion of a recognizer difference, and `readingMatch`, what a `match` pattern accepts
+  of a reading; ADR 0025).
 - **Parity** — `layout-contract.ts` (one contract feeds every dimension), `rect-parity.ts`, `color-parity.ts`
   (`ciede2000.ts`), `text-parity.ts`, `contribution.ts` (what one leg contributes), `table.ts` (column mechanics only;
   deliberately not a reporting framework).
