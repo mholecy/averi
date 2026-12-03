@@ -15,8 +15,9 @@ package dev.averi.lab
 // Laid out in PIXELS from Base's slots (Base.kt: 300x64 dp, centred, the centre 142 + 180·slot dp down), each view at a
 // fixed place in one full-screen FrameLayout; the predictions' geometry (1080x2220 at density 2.75) is in that test.
 //
-// Also the screen-change cells (backlog A136, `swapScreen`): a drag on a list that replaces the screen, the live
-// golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework ActionBar, in a dialog.
+// Also the screen-change cells (backlog A136, `swapScreen`; a `SwapCell` each): a drag on a list that replaces the
+// screen, the live golden's `changed:` cases (scripts/truth/live-changed.ts) — edge to edge, under the framework
+// ActionBar, in a dialog.
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
 // views-dialog-swap's pages are not hosted by the activity's setContentView either: they live in a framework Dialog's
 // window (`dialogOver`), over a bare screen the activity hosts.
@@ -36,6 +37,16 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
+
+/**
+ * dp to px at `activity`'s density, rounded as Kotlin's roundToInt (half up): `px(16)` for whole dp, `px(SLOT_WIDTH)`
+ * for a Dp. viewsScreen's and swapScreen's.
+ */
+private class Px(activity: Activity) {
+    val density = activity.resources.displayMetrics.density
+    operator fun invoke(dp: Int): Int = (dp * density).roundToInt()
+    operator fun invoke(dp: Dp): Int = (dp.value * density).roundToInt()
+}
 
 /** The views family's layout, in dp, beside Base.kt's slot (SLOT_WIDTH, SLOT_HEIGHT, slotTop). */
 private object ViewsLayout {
@@ -64,16 +75,15 @@ private object ViewsLayout {
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
-    swapOf(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
-    val density = activity.resources.displayMetrics.density
-    val px = { dp: Int -> (dp * density).roundToInt() }
-    val pxOf = { dp: Dp -> (dp.value * density).roundToInt() }
+    SwapCell.of(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
+    val px = Px(activity)
+    val density = px.density
     val screenWidth = activity.windowManager.maximumWindowMetrics.bounds.width()
     // Centred as Base.kt centres a slot — in dp, then rounded: 127 px on averi_lab (1080 px at density 2.75; in Float
     // 127.49998), where Base's targets lie (tests/fixtures/truth/android-averi_lab-api33/open.state.json); React
     // Native's rn-banner, rounding its own way, lies at 128.
     val left = ((screenWidth / density - SLOT_WIDTH.value) / 2 * density).roundToInt()
-    val slotWidth = pxOf(SLOT_WIDTH)
+    val slotWidth = px(SLOT_WIDTH)
     val run = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
     identifiedAs(run, "lab.${cell.id}.run")
     val reported = linkedMapOf<String, View>()
@@ -93,8 +103,8 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
             // A tag with no cover offset is placed by no view: the cell is then unbuilt (the unplaced check below).
             val coverOffset = ViewsLayout.COVER_TOP[t.tag] ?: continue
             // The target, then its cover as the LATER child: drawn over it.
-            val top = pxOf(slotTop(t.slot))
-            place(target(t), left, top, slotWidth, pxOf(SLOT_HEIGHT))
+            val top = px(slotTop(t.slot))
+            place(target(t), left, top, slotWidth, px(SLOT_HEIGHT))
             val cover = bannerCover(activity, cell, t, px)
             reported["${t.tag}.cover"] = cover
             // In px each side rounded half up, as Kotlin's roundToInt: -27.5 → -27 (276, 771 on averi_lab, where
@@ -107,10 +117,10 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
             for ((over, under, raised) in listOf(Triple("A", "B", false), Triple("A2", "B2", true))) {
                 val a = byTag[over] ?: continue
                 val b = byTag[under] ?: continue
-                val top = pxOf(slotTop(a.slot))
+                val top = px(slotTop(a.slot))
                 val aView = target(a)
                 val bView = target(b)
-                val placeA = { place(aView, left, top, slotWidth, pxOf(SLOT_HEIGHT)) }
+                val placeA = { place(aView, left, top, slotWidth, px(SLOT_HEIGHT)) }
                 val placeB = { place(bView, left + px(ViewsLayout.UNDER_RIGHT), top + px(ViewsLayout.UNDER_TOP), slotWidth, px(ViewsLayout.UNDER_HEIGHT)) }
                 if (raised) {
                     // A2 the EARLIER child, drawn (and touched) over B2 by its Z: ViewGroup orders drawing and touch
@@ -140,32 +150,42 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
 
 // --- the screen-change cells (backlog A136; ADR 0018 residual 22) ---
 
-/** The cells whose first drag on their list replaces the screen (`swapScreen`); each has a `-two` twin, launched on page two. */
-private val SWAP_CELLS = setOf("views-swap", "views-actionbar-swap", "views-dialog-swap")
-private const val SWAP_ACTION_BAR = "views-actionbar-swap"
-private const val SWAP_DIALOG = "views-dialog-swap"
+/**
+ * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
+ * twin, launched on page two. They differ by the window their pages lie in: `actionBar`, the activity's under the
+ * framework ActionBar (MainActivity#onCreate sets the theme by it); `dialog`, a framework Dialog's (`dialogOver`);
+ * neither, the activity's edge to edge. Another screen-change cell is another entry.
+ */
+internal enum class SwapCell(val id: String, val actionBar: Boolean = false, val dialog: Boolean = false) {
+    EDGE_TO_EDGE("views-swap"),
+    ACTION_BAR("views-actionbar-swap", actionBar = true),
+    DIALOG("views-dialog-swap", dialog = true);
+
+    /** Whether the page lies under the status bar: the activity's own window, edge to edge, no ActionBar over it. */
+    val edgeToEdge: Boolean get() = !actionBar && !dialog
+
+    companion object {
+        /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
+        fun of(id: String?): SwapCell? = id?.removeSuffix(TWIN)?.let { base -> entries.firstOrNull { it.id == base } }
+    }
+}
+
 private const val TWIN = "-two"
 private const val ROWS = 30
 
-/** The screen-change cell `id` is, or is the twin of; null for any other cell. */
-private fun swapOf(id: String): String? = id.removeSuffix(TWIN).takeIf { it in SWAP_CELLS }
-
-/** Whether cell `id` is shown under the framework ActionBar (MainActivity#onCreate sets the theme by it). */
-fun wantsActionBar(id: String?): Boolean = id != null && swapOf(id) == SWAP_ACTION_BAR
-
 /**
- * A screen-change cell (`swap` its id, the twin's own cell's): page one — a title over a ScrollView of ROWS rows, each
- * identified — whose first drag that MOVES the list (its scrollY at the drag's ACTION_UP not where the drag began)
+ * A screen-change cell (`swap` its entry, the twin's own cell's): page one — a title over a ScrollView of ROWS rows,
+ * each identified — whose first drag that MOVES the list (its scrollY at the drag's ACTION_UP not where the drag began)
  * replaces it, once the up has been dispatched, with page two: a title over the goal, plainly visible, no scroll view,
  * no id or label of page one's. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
  * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
- * views-dialog-swap's pages are a plain framework Dialog's content (320x560 dp, centred, not cancelable) over a bare
- * white screen, dismissed when that screen leaves the window; the others' are the activity's own (MainActivity#host).
+ * A `dialog` cell's pages (views-dialog-swap's) are a plain framework Dialog's content (320x560 dp, centred, not
+ * cancelable) over a bare white screen, dismissed when that screen leaves the window; the others' are the activity's
+ * own (MainActivity#host).
  */
 @SuppressLint("ClickableViewAccessibility")
-private fun swapScreen(activity: Activity, cell: Cell, swap: String, lab: Lab): View {
-    val density = activity.resources.displayMetrics.density
-    val px = { dp: Int -> (dp * density).roundToInt() }
+private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab): View {
+    val px = Px(activity)
     // What holds the page: its one child replaced by the swap.
     val holder = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
     fun text(label: String, tag: String, heightDp: Int, color: Int) = TextView(activity).apply {
@@ -174,19 +194,19 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: String, lab: Lab): 
         gravity = Gravity.CENTER_VERTICAL
         setPadding(px(16), 0, px(16), 0)
         setBackgroundColor(color)
-        identifiedAs(this, "lab.$swap.$tag")
+        identifiedAs(this, "lab.${swap.id}.$tag")
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(heightDp))
     }
     fun page(vararg views: View) = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        // Edge to edge (views-swap's window), the title clear of the status bar.
-        setPadding(0, if (swap == SWAP_ACTION_BAR || swap == SWAP_DIALOG) 0 else px(40), 0, 0)
+        // Edge to edge, the title clear of the status bar.
+        setPadding(0, if (swap.edgeToEdge) px(40) else 0, 0, 0)
         views.forEach(::addView)
     }
     val pageTwo = {
         val goal = text("Goal", "goal", 64, 0xFF43A047.toInt()).apply {
             setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(px(SLOT_WIDTH.value.roundToInt()), px(64)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = px(120) }
+            layoutParams = LinearLayout.LayoutParams(px(SLOT_WIDTH), px(64)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = px(120) }
         }
         page(text("Page two", "page2", 64, 0xFFFFF59D.toInt()), goal)
     }
@@ -208,7 +228,7 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: String, lab: Lab): 
                 return handled
             }
         }
-        identifiedAs(list, "lab.$swap.list")
+        identifiedAs(list, "lab.${swap.id}.list")
         list.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         list.addView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -217,18 +237,19 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: String, lab: Lab): 
         page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
     }
     holder.addView(if (cell.id.endsWith(TWIN)) pageTwo() else pageOne())
-    val screen: View = if (swap == SWAP_DIALOG) dialogOver(activity, holder, lab, px) else holder
+    val screen: View = if (swap.dialog) dialogOver(activity, holder, lab, px) else holder
     // Ready once laid out and drawn, as viewsScreen's run; never for a screen another cell has replaced.
     screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
     return screen
 }
 
 /**
- * views-dialog-swap's window: a plain framework Dialog holding `content`, over the bare white screen this returns —
- * dismissed when that screen leaves the window (another cell shown). Its touches logged as the presented cells' are
- * (Presented.kt#recordTouches): a dialog is a window of its own, which the activity's dispatchTouchEvent never sees.
+ * A `dialog` swap cell's window (views-dialog-swap's): a plain framework Dialog holding `content`, over the bare white
+ * screen this returns — dismissed when that screen leaves the window (another cell shown). Its touches logged as the
+ * presented cells' are (Presented.kt#recordTouches): a dialog is a window of its own, which the activity's
+ * dispatchTouchEvent never sees.
  */
-private fun dialogOver(activity: Activity, content: View, lab: Lab, px: (Int) -> Int): View {
+private fun dialogOver(activity: Activity, content: View, lab: Lab, px: Px): View {
     val screen = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
     val dialog = Dialog(activity).apply {
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -265,7 +286,7 @@ private fun unbuilt(activity: Activity, cell: Cell, why: String = "no view of fa
  * identifier only.
  */
 @SuppressLint("ClickableViewAccessibility")
-private fun bannerCover(activity: Activity, cell: Cell, t: Target, px: (Int) -> Int): View {
+private fun bannerCover(activity: Activity, cell: Cell, t: Target, px: Px): View {
     val cover = if (t.tag == "T") {
         TextView(activity).apply {
             text = "Saved"
