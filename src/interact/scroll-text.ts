@@ -1061,7 +1061,7 @@ function unaimableText(o: Extract<ScrollOutcome, { kind: 'unaimable' }>, describ
 }
 
 /**
- * The `changed` stop (ui-tree/read-tree.ts#ScreenChange): the swipe CHANGED THE SCREEN — said loud, with its evidence (the
+ * The `changed` stop (ui-tree/screen-identity.ts#ScreenChange): the swipe CHANGED THE SCREEN — said loud, with its evidence (the
  * ids gone, where it touched down), what it likely was, and that nothing found after it is claimed. A plain Error,
  * never absence: the scroll did not look and miss, its own stroke replaced the screen, and an `optional:` step must
  * not skip it as "(not present)". A change told inside a kept container (`ScreenChange.inside`) has its own words
@@ -1082,7 +1082,7 @@ function changedText(o: Extract<ScrollOutcome, { kind: 'changed' }>, describe: s
 }
 
 /**
- * The `changed` stop told inside a kept container (ui-tree/read-tree.ts#ScreenChange, A PAGE SWAPPED INSIDE A KEPT
+ * The `changed` stop told inside a kept container (ui-tree/screen-identity.ts#ScreenChange, A PAGE SWAPPED INSIDE A KEPT
  * CONTAINER): the swipe changed the screen inside `id:"<inside>"` — the page's ids gone, nothing inside the container
  * it touched down on still listed, the container itself kept — most likely the app swapped the page it shows. The
  * headline is the whole screen's with the container named after it, so a reader keyed on "CHANGED THE SCREEN" reads

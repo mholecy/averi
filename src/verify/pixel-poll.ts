@@ -6,7 +6,7 @@ import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes, type PairQuestion } from '../ui-tree/eyes.js';
 import { lookOn, type Look } from '../ui-tree/look.js';
 import type { OrderSeen } from '../ui-tree/seen-order.js';
-import { treeFingerprint } from '../ui-tree/read-tree.js';
+import { treeFingerprint } from '../ui-tree/screen-identity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import type { PixelRegionOf } from '../ui-tree/standing.js';
@@ -297,7 +297,7 @@ class PixelPollMemory {
    * The eyes' order answer this poll keeps (ADR 0024) — on this round's tree, `tree`: a covered element's order question
    * captures the round's frame, and an answer that keeps it covered (no pair seen `over`) would cost that capture again
    * every round for nothing. So such an answer, judged on a frame settled over the whole screen, is kept and handed back
-   * while the tree reads the same (ui-tree/read-tree.ts#treeFingerprint: every node's role, label, identifier, value and
+   * while the tree reads the same (ui-tree/screen-identity.ts#treeFingerprint: every node's role, label, identifier, value and
    * rect) and the question asks the same pairs — the poll asks once per distinct tree. An answer that unlocks
    * (`unlocks`: a pair seen `over`, or a text in the touch margin seen `clear`, ADR 0026) is never kept: that round
    * measures the very frame it was judged on, so keeping it saves nothing, and each round's unlock rests on its own

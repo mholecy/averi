@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { resolveNow } from '../../src/interact/resolve.js';
-import { showsProgress } from '../../src/ui-tree/read-tree.js';
+import { showsProgress } from '../../src/ui-tree/screen-identity.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
 import type { UiNode } from '../../src/adapters/types.js';
 

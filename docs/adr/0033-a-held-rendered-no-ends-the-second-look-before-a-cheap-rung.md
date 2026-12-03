@@ -28,7 +28,7 @@ measured").
   screen, must not be read as "not in state" and lead to a wipe. Before a cheap rung the stakes are a relaunch or a tap,
   and the entry probe already runs a cheap rung at once on ONE rendered "no" read.
 - The ladder already has a "a screen has landed" budget: `reachRecheckMs` (2 s), the grace window a rung's re-check
-  polls before escalating. `ui-tree/read-tree.ts#treeFingerprint` already says "this read is the same screen as that
+  polls before escalating. `ui-tree/screen-identity.ts#treeFingerprint` already says "this read is the same screen as that
   one" for `scroll_until`.
 
 ## Decision
@@ -56,7 +56,7 @@ full window, exactly as before.**
   that each saw it). `pollTree` never shows its predicate a failed read, so with a hold `detects` reads through a thin
   wrapper of the adapter that shows the tracker each read that threw. (Superseded by A31, the section "A poll
   observer": the hold learns of a failed read from `pollTree`'s observer, and the wrapper is gone.)
-- A rendered tree that shows a progress indicator (`ui-tree/read-tree.ts#showsProgress`: a `progress` node with area —
+- A rendered tree that shows a progress indicator (`ui-tree/screen-identity.ts#showsProgress`: a `progress` node with area —
   Android's ProgressBar, Compose's progress indicators, an iOS `ProgressIndicator`, through WDA an iOS
   `ActivityIndicator` since D27, and through idb an unlabelled `GenericElement` that updates frequently since D50)
   never starts or continues a hold:
@@ -114,7 +114,7 @@ full window, exactly as before.**
 
 The second look exists because a wipe on a screen that is still drawing cannot be taken back (the 2026-10-06 incident:
 three of three runs wiped an app that was already logged out). A rendered loading screen keeps one fingerprint while it
-waits; the hold sets aside those that show a spinner (`read-tree.ts#showsProgress`), but a "Loading…" label or a
+waits; the hold sets aside those that show a spinner (`screen-identity.ts#showsProgress`), but a "Loading…" label or a
 skeleton says nothing a tree can read, so a 2 s hold cannot tell "settled outside the state" from "still loading, about
 to become the state". Before a rung that costs a wipe and a login, 20 s of polling is the cheaper mistake.
 
@@ -220,7 +220,7 @@ with `Scrollable` (rn-disabled), the keyboard's spacer as `["Scrollable","Spacer
 tests/fixtures/truth and the two batch-3 records, the rule matches the six spinners and nothing else; a corpus-wide
 diff of the parser's reading changes three nodes, each `other` → `progress`: held-spinners' `uikit` and `labelled`
 and rn-spinner's spinner. Golden asks these cells nothing (no targets): Changed 0. Scope: idb only — WDA's role map,
-`IOS_ROLE_MAP`, `read-tree.ts#showsProgress`, `flow/hold-tracker.ts` and `ui-tree/bare-tree.ts` keep their code
+`IOS_ROLE_MAP`, `screen-identity.ts#showsProgress`, `flow/hold-tracker.ts` and `ui-tree/bare-tree.ts` keep their code
 unchanged; a labelled spinner counts as content in bare-tree.ts, as before and as WDA's labelled `ActivityIndicator`
 does.
 

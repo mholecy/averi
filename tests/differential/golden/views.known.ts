@@ -11,7 +11,7 @@ import { ANDROID, type KnownFile } from './known.js';
 // amendment; tests/verify/eyes-views-drawn-over.test.ts).
 // The screen-change cells (backlog A136: views-swap, views-actionbar-swap, views-dialog-swap and their `-two` twins,
 // captured 2026-12-02 on the same emulator) have no targets, so no row: each is asked nothing, its count 0, as held's.
-// Their pairs are read by tests/ui-tree/read-tree.test.ts, their live cases by scripts/truth/live-changed.ts.
+// Their pairs are read by tests/ui-tree/screen-identity.test.ts, their live cases by scripts/truth/live-changed.ts.
 // views-autocomplete (backlog A83b, captured 2026-12-03 on the same emulator), one AutoCompleteTextView and no
 // targets: no row, its count 0. Its field is read by tests/adapters/android-tree-dialect.test.ts, its live case is
 // the forms group's ac1 (scripts/truth/live-cases.ts).
@@ -23,10 +23,10 @@ import { ANDROID, type KnownFile } from './known.js';
 // tests/truth/live-changed.test.ts, their live cases are the `scrolled:` ones (scripts/truth/live-changed.ts).
 // The edge-to-edge pair (backlog A145: views-edge-collapse, a scroll cell, views-list-swap, a screen-change cell, and
 // their `-two` twins, captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs are read
-// by tests/ui-tree/read-tree.test.ts and tests/truth/live-changed.test.ts.
+// by tests/ui-tree/screen-identity.test.ts and tests/truth/live-changed.test.ts.
 // The AppCompat-activity pair (backlog A143: views-appcompat-toolbar, views-appcompat-actionmode and their `-two`
 // twins, captured 2026-12-03 on the same emulator): no targets, no row, each count 0, and no live case. Their pairs are
-// read by tests/ui-tree/read-tree.test.ts, their app-package ids by tests/adapters/android-tree-dialect.test.ts.
+// read by tests/ui-tree/screen-identity.test.ts, their app-package ids by tests/adapters/android-tree-dialect.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
 /**

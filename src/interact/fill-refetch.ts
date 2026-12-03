@@ -17,7 +17,8 @@
  */
 
 import { everyNode, sameRect, type DeviceAdapter, type UiNode } from '../adapters/types.js';
-import { readTreeOrThrow, sameScreen, screenIdentity, type ScreenIdentity } from '../ui-tree/read-tree.js';
+import { readTreeOrThrow } from '../ui-tree/read-tree.js';
+import { sameScreen, screenIdentity, type ScreenIdentity } from '../ui-tree/screen-identity.js';
 import type { FieldRead } from './fill-facts.js';
 import { resolveNow, type ResolveOptions, type Target } from './resolve.js';
 
@@ -49,7 +50,7 @@ export type TwinGuard =
  * (`TextFieldWithComponentStyle`), so a NEXT screen with a field at the same
  * rect is a twin too (typing that navigated read the next screen's field).
  * After typing it is therefore asked only while the screen's identity
- * (ui-tree/read-tree.ts#ScreenIdentity) is still the last pre-typing read's
+ * (ui-tree/screen-identity.ts#ScreenIdentity) is still the last pre-typing read's
  * (`sameScreen`) — and not at all when nothing was read before typing
  * (`TwinGuard`). The limit: a next screen with the very same set of
  * identified nodes still passes.

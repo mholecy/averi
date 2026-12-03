@@ -3,7 +3,7 @@ import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geome
 import { toldFrame, type ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted } from '../ui-tree/node-words.js';
 import type { MarkedLayer } from '../ui-tree/presentation.js';
-import { screenChangedUnder, screenIdentity, type IdentifiedRead, type ScreenChange, type SheetDetent } from '../ui-tree/read-tree.js';
+import { screenChangedUnder, screenIdentity, type IdentifiedRead, type ScreenChange, type SheetDetent } from '../ui-tree/screen-identity.js';
 import { drawOrderFound, type Cover } from '../ui-tree/cover.js';
 import { askedOf, eyesQuestion, pairQuestion, reachesPoint, sameQuestion, type EyesAnswer, type EyesAsked, type EyesFinding, type EyesQuestion, type PairQuestion } from '../ui-tree/eyes.js';
 import { seenOrderOf, type OrderSeen } from '../ui-tree/seen-order.js';
@@ -269,7 +269,7 @@ export type RoundStep =
  * - `across`: a read has found the target, and the round's stroke would go across the scroll view the plan fell back
  *   to, one told to scroll on the other axis (interact/stroke-plan.ts#StrokePlan.across) — that stroke not sent, the
  *   turn of a `fully: true` call's course among them; what the target was short of (`short`) and that scroll view said.
- * - `changed`: the screen changed under the strokes (ui-tree/read-tree.ts#ScreenChange) — the
+ * - `changed`: the screen changed under the strokes (ui-tree/screen-identity.ts#ScreenChange) — the
  *   first read after them is another screen than the read before them; no
  *   stop is judged on it and no further stroke sent, whether the target is
  *   in it (`found`) or not.
@@ -584,7 +584,7 @@ export const SETTLE_CONFIRM_READS = 3;
  * (SETTLE_CONFIRM_READS), so the round's BOUND holds. And where strokes fling the whole tree unchanged is within a
  * pixel, as every match's is: measured under idb, a page at its end read a point off after the first stroke (its rest
  * rounded the other way), and the exact fingerprint called it motion — a third stroke, and a side never stroked named
- * (ui-tree/read-tree.ts#sameTreeWithinPixel); where strokes drag (Android) it stays exact. Residuals: a settled read
+ * (ui-tree/screen-identity.ts#sameTreeWithinPixel); where strokes drag (Android) it stays exact. Residuals: a settled read
  * still inside the bounce (400 ms and a read are not always past it) reads the list moved — the strokes run on, and a
  * list that never moved may name the side never stroked; a screen whose content moves on its own by less than a stroke
  * between reads takes the extra read too.
@@ -690,7 +690,7 @@ interface State {
   readonly inTreeAfter: number | undefined;
   /** The top sheet's grabber at the first read that read and at the last (`TreeFacts.detent`); undefined until a read reads. */
   readonly detents: { readonly first: SheetDetent | undefined; readonly last: SheetDetent | undefined } | undefined;
-  /** The last read that read, its tree and the screen's identity — what ui-tree/read-tree.ts#screenChangedUnder compares the next one with; undefined until a read reads. */
+  /** The last read that read, its tree and the screen's identity — what ui-tree/screen-identity.ts#screenChangedUnder compares the next one with; undefined until a read reads. */
   readonly screenBefore: IdentifiedRead | undefined;
   /** Where each stroke drawn since that read touched down (`RoundSeen.drawn`'s `from`), in order. */
   readonly touchDowns: readonly Point[];
@@ -899,7 +899,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   if (found.length > 0) s.everFound = true;
   const viewport = s.frame.box;
 
-  // The screen changed under the strokes since the last read that read (ui-tree/read-tree.ts#ScreenChange): nothing of this read is judged
+  // The screen changed under the strokes since the last read that read (ui-tree/screen-identity.ts#ScreenChange): nothing of this read is judged
   // — a target in it lies on another screen than the one stroked — and nothing more is stroked onto it. Asked before
   // the judgement, so no witness is asked of a read that is not judged.
   if (read !== undefined) {

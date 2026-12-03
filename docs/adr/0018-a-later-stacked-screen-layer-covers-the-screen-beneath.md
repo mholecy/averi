@@ -952,8 +952,8 @@ the layer on idb), `scroll_until` for a target not in the tree stops before any 
 reached as before (the whole list is the layer's own; nothing listed is covered by it).
 
 **Decision 2 — the stop (detect).** `scroll_until` stops when THE SCREEN CHANGED UNDER THE STROKE
-(ui-tree/read-tree.ts#ScreenChange): the first read that reads after the strokes since the last one lists none of
-the ids that read listed (ui-tree/read-tree.ts#ScreenIdentity, `anotherScreen` — the concept fill's read-back already
+(ui-tree/screen-identity.ts#ScreenChange): the first read that reads after the strokes since the last one lists none of
+the ids that read listed (ui-tree/screen-identity.ts#ScreenIdentity, `anotherScreen` — the concept fill's read-back already
 asked as `sameScreen`, now one owner), and nothing those strokes touched down on PERSISTS in it: no node of the read
 before holding a touch-down (the root, and a structural frame the size of the screen that does not scroll — idb's
 `Application`, a window, a dim — aside) is listed after, a labelled one by the same role and label, one that scrolls by
@@ -1058,7 +1058,7 @@ sheet stayed up every run; the full stroke, 524 pt in 300 ms, carried the list ~
 at the top, still moving at 0.4 s); 524 pt in 1.5 s ~11 rows (~570 pt) and kept two rows of the read before; the
 feeler, 160 pt in 600 ms, ~3 rows. So on idb a full stroke flings about twice its length, past every identified row
 the read before listed; idb's flat list keeps no scroll view's rect to excuse the fling with, and Decision 2 read a
-dismissal that did not happen — the residual ui-tree/read-tree.ts#ScreenChange states as RECYCLED ROWS, met on the
+dismissal that did not happen — the residual ui-tree/screen-identity.ts#ScreenChange states as RECYCLED ROWS, met on the
 first real list. Now a full stroke planned on a tree whose source lists only the top layer
 (ui-tree/dialect.ts#TreeDialect.topLayerOnly — judged on the last read's tree, not on the call's evidence: the
 strokes after the first are `felt` and still idb's) is `paced` (interact/scroll-rounds.ts#strokeKind,
@@ -1492,21 +1492,21 @@ in that phrase only; no verdict moves.
 ## Amendment: a screen frame's id names no screen (2026-12-02, A128)
 
 Decision 2 of "idb's presented layer" stops only where the read after the strokes is ANOTHER SCREEN by its ids
-(ui-tree/read-tree.ts#anotherScreen): no id of the read before listed after. Every uiautomator read lists
+(ui-tree/screen-identity.ts#anotherScreen): no id of the read before listed after. Every uiautomator read lists
 the decor's `android:id/content`, which the parser strips to `container:content` (all 70 Android XML fixtures), so on
 Android no two reads were ever another screen and the stop never fired: a stroke that dismissed a sheet or left the
 screen there was judged as a scroll. Nothing in a uiautomator dump names a screen — no window title, no activity — so
 the rule is the one `touchedPersists` already keeps for a touch-down: an id on a SCREEN FRAME
-(ui-tree/read-tree.ts#isScreenFrame — a structural node the size of the screen that does not scroll: the decor's
+(ui-tree/screen-identity.ts#isScreenFrame — a structural node the size of the screen that does not scroll: the decor's
 `content`, `action_bar_root`, a dialog's `coordinator` and `touch_outside`) is every screen's, and `anotherScreen`
 leaves it out of both reads (`ScreenIdentity.ownIds`). One predicate for both questions, not a copy. `sameScreen` (fill's
 read-back) still compares every id: a frame's id there changes nothing, both reads list it. The sentence's `gone` lists
 the identifiers the read before listed and the read after does not, so it never quotes `content`, which is still
 there; and where that leaves none — every identifier still listed, under another role (`button:X` read back as
 `text:X`) or on a node grown into a screen frame (a Compose sheet a stroke on it expanded to the whole screen) — no
-change is told: the screen grew or changed a role, it was not replaced (ui-tree/read-tree.ts#screenChangedUnder). The
+change is told: the screen grew or changed a role, it was not replaced (ui-tree/screen-identity.ts#screenChangedUnder). The
 lab's form-keyboard and form-errors dumps now read as another screen; form-keyboard and its read after `back` (the
-keyboard put away) are still one screen by both questions (tests/ui-tree/read-tree.test.ts).
+keyboard put away) are still one screen by both questions (tests/ui-tree/screen-identity.test.ts).
 
 **The cost on iOS, accepted.** UIKit's `PopoverDismissRegion` over the whole screen — idb's `Group`, WDA's `Other`
 (sheet-medium and sheet-medium-edges under both) — and an app's own dim (dim-cover.wda's `lab.dim-cover.overlay`) are
@@ -1515,7 +1515,7 @@ reads another screen; but where the layer stays and a stroke replaces every othe
 sheet's list, recycled by a fling — the read after is now another screen, and with nothing persisting under the
 touch-down `scroll_until` stops `changed`, where before the region's id kept it a scroll. It fails closed and loudly,
 the failure Decision 2 prefers to a claimed stop (pinned on sheet-medium.idb.json given five rows; the RECYCLED ROWS
-residual of ui-tree/read-tree.ts#ScreenChange). The medium sheet against the form beneath was already another screen by
+residual of ui-tree/screen-identity.ts#ScreenChange). The medium sheet against the form beneath was already another screen by
 the sheet's own id and still quotes the region as gone. Golden over tests/fixtures/truth: `## Changed: 0` — it reads
 one tree per case, so the stop shows only live.
 
@@ -1534,7 +1534,7 @@ dialog (dialog-views-fullscreen.xml, 88.5%).
 a list of names: the platform's id names no screen of the app by itself, and a list would miss the next one. The
 dialect marks the node (adapters/android-tree-dialect.ts#normalizeNode, `UiNode.frameworkId`; `identifier` stays the
 short name a selector asks for) and `screenIdentity` leaves a marked node's id out of `ownIds`, as it leaves a screen frame's
-(ui-tree/read-tree.ts#screenIdentity). Nothing else reads the mark: `ids`, `identifiers`, `sameScreen`,
+(ui-tree/screen-identity.ts#screenIdentity). Nothing else reads the mark: `ids`, `identifiers`, `sameScreen`,
 `isScreenFrame` and `touchedPersists` are as they were, and iOS has no such namespace. `ui_snapshot` does not print it
 (mcp/tools.ts#snapshotJson). No fallback keeps framework ids where a read lists no app id: such a read says nothing,
 as a read with no id never did.
@@ -1542,7 +1542,7 @@ as a read with no id never did.
 **What it changes.** Under the framework ActionBar the two pages are another screen, and the drag that replaced the
 page is said changed (the `changed:views-actionbar-swap` case, struck from scripts/truth/live-known.ts). The
 bands-three-button read owns its five lab rows alone, so it and bottom-sheet-dialog are another screen; the full-screen
-dialog is still another screen than the form by its own ids (tests/ui-tree/read-tree.test.ts).
+dialog is still another screen than the form by its own ids (tests/ui-tree/screen-identity.test.ts).
 
 **The cost, stated.** A read whose every id is the platform's — the system's app chooser
 (tests/fixtures/uiautomator-lab-resolver*.xml), a platform AlertDialog — has no id of its own now, so a stroke that
@@ -1587,7 +1587,7 @@ views-chrome-swap is unchanged, its claim still known. Golden over tests/fixture
 `ui_snapshot` prints no mark, so its output is as before.
 
 **The cost, stated.** An AppCompat screen whose only ids are the decor's and AppCompat's sub-decor's now owns none, so
-it says nothing either way (pinned by a synthetic read in tests/ui-tree/read-tree.test.ts). An app that gives one of
+it says nothing either way (pinned by a synthetic read in tests/ui-tree/screen-identity.test.ts). An app that gives one of
 the seven names to a view of its own, in its package, loses that id from its screen's own: the names are AppCompat's
 declared ids, and an app's view reusing one shares the resource with AppCompat's.
 
@@ -1603,7 +1603,7 @@ that drag, so the list's rect changes. A rule that tells the swap must read both
 on today's rule (docs/truth/live-records/android-changed-a141-1…3.json): the swap's claim, both counters ok.
 
 **Decision.** Where `anotherScreen` keeps two reads one screen, and both are uiautomator's, the question is asked again
-of the KEPT CONTAINER the strokes touched down in (ui-tree/read-tree.ts#keptScope): the deepest node of the read
+of the KEPT CONTAINER the strokes touched down in (ui-tree/screen-identity.ts#keptScope): the deepest node of the read
 before that carries an id not a framework's, is structural and does not scroll, holds every touch-down, covers half the
 screen or more (`KEPT_SCOPE_FLOOR`), and whose role and id each read lists exactly once, at the same rect. The page in
 it is another when its descendants' own ids in the two reads are another screen's (`anotherScreen`, the container's own
@@ -1621,9 +1621,9 @@ sentence and every result it gave are unchanged.
 - *The floor.* `fragment_container` is 1080×1670 of a 1080×2220 screen, 75.2 %. Over the 47 scroll views of the
   Android dumps the only other identified, non-scrolling container around one's centre is carousel-in-list-cut's C,
   9.3 % — a panel of a page, not the page. Half is a judgement between them, pinned at its edge on the dumps (a
-  container of exactly half the screen told, one a pixel row shorter not; tests/ui-tree/read-tree.test.ts). No upper
+  container of exactly half the screen told, one a pixel row shorter not; tests/ui-tree/screen-identity.test.ts). No upper
   bound: a container the size of the screen is a screen frame, its descendants the whole page.
-- *uiautomator only* (dialect.ts#TreeDialect.activeWindow, read inside read-tree.ts, so no caller passes it): the dump
+- *uiautomator only* (dialect.ts#TreeDialect.activeWindow, read inside screen-identity.ts, so no caller passes it): the dump
   lists one window, so a container kept in both reads is that window's, never a host listed beneath a presented layer.
   On iOS a sheet lists over its host, and a dismissal stays the whole screen's question; `touchedPersists` is not
   relaxed for it. Pinned: the same two trees under WDA's root mark tell no change.
@@ -1920,10 +1920,10 @@ had, not toward a false `changed`.
    decor id names no screen"; A141, the amendment "a page swapped inside a kept container"). `anotherScreen` compares
    the ids a read owns: no screen frame's, none in the platform's `android:id/` namespace, and none of AppCompat's
    sub-decor ids in the app's package; where those keep two reads one, the page inside the kept container the strokes
-   touched down in is compared alone (read-tree.ts#keptScope). What that leaves:
+   touched down in is compared alone (screen-identity.ts#keptScope). What that leaves:
    - *Told, measured live* (A136): the lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of
      identified rows replaces the page with one that shows the goal; scripts/truth/live-changed.ts; their dumps with
-     the page after the swap, the `-two` twins, in tests/ui-tree/read-tree.test.ts). Edge to edge under gesture
+     the page after the swap, the `-two` twins, in tests/ui-tree/screen-identity.test.ts). Edge to edge under gesture
      navigation (views-swap) and in a centred framework Dialog (views-dialog-swap, whose window uiautomator dumps
      alone, so its `content` fills the dump's screen and is a frame) the stroke was said changed from the first runs
      (docs/truth/live-records/android-changed-a136-1…3.json). Under the framework ActionBar (views-actionbar-swap) the
@@ -1956,7 +1956,7 @@ had, not toward a false `changed`.
      and views-drawn-over's `run`, left out with the frame) — and a read whose every id is the platform's: the system's
      app chooser (tests/fixtures/uiautomator-lab-resolver*.xml, owning no id, pinned), a platform AlertDialog — or the
      platform's and AppCompat's sub-decor's alone (an AppCompat screen whose views carry no id of the app's; a synthetic
-     read pinned in tests/ui-tree/read-tree.test.ts, no lab dump). Such a read is never told another screen, as a read
+     read pinned in tests/ui-tree/screen-identity.test.ts, no lab dump). Such a read is never told another screen, as a read
      with no id at all never was (the amendment "idb's presented layer", its Residuals).
    - *Still one screen*: other ids an app's own package carries across its screens — a toolbar, a bottom navigation or
      a fragment container a fragment swap keeps — where the strokes touched down in no kept container: none holds them
@@ -1966,21 +1966,21 @@ had, not toward a false `changed`.
      for another list, or for a layout the same stroke also scrolled: a scroll view under the touch-down in the read
      after excuses it (the amendment's cost). A presented window that shares an id of its own with the screen beneath
      keeps it one screen, as on iOS, which is never compared inside a container. No lab cell holds these shapes; the
-     edges are pinned on edited views-chrome-swap dumps (tests/ui-tree/read-tree.test.ts).
+     edges are pinned on edited views-chrome-swap dumps (tests/ui-tree/screen-identity.test.ts).
    - *Told where it should not be* (not this residual's, stated beside it; the RECYCLED ROWS residual of
-     read-tree.ts#ScreenChange): on Android, a list edge to edge, in no kept container, whose header collapses on the
+     screen-identity.ts#ScreenChange): on Android, a list edge to edge, in no kept container, whose header collapses on the
      drag (the list's top alone moves) and whose identified rows all recycle is told changed where it scrolled — read as
      another screen by the whole screen's ids, nothing persisting under the touch-down, since `touchedPersists` excuses
      a scroll view only at its very rect: loud, and by the code's reading cleared by calling again (the header
      collapsed, a next stroke the same way leaves the list at its rect, so its scroll view persists; not run live).
      Measured live on the lab's views-edge-collapse: `scroll-called-changed` in three runs of three
      (android-changed-a145-1…3.json), a KNOWN entry in scripts/truth/live-known.ts; its pair pinned in
-     tests/ui-tree/read-tree.test.ts. Not excused (backlog A145, which declined the excuse): a scroll view grown on its
+     tests/ui-tree/screen-identity.test.ts. Not excused (backlog A145, which declined the excuse): a scroll view grown on its
      leading edge alone would also have excused, measured 2026-12-03 over the corpus's 70 Android dumps then (before
      A143's four), 154 of the 1202 pairs of distinct dumps holding a scroll view that read changed (form-* against
      carousel-in-list* among them), and a sheet's list dismissed over a host list has that very shape, which no Android
      presented dump holds to test. Reopen when a presented cell lists a scroll view over a host list and
-     read-tree.ts#screenChangedUnder is given the stroke's direction.
+     screen-identity.ts#screenChangedUnder is given the stroke's direction.
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
