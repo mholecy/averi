@@ -638,6 +638,22 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     );
   });
 
+  it("says a not-known-plain input's partly masked value by its length in the hint too, as its content line does (A147)", async () => {
+    // The hint names the assert's subject as the content line does (ui-tree/node-words.ts#NamingPolicy `subject`): a
+    // partly masked reading of an input not known to be plain holds typed characters, so the hint gives it by its
+    // length and rect, never quoted.
+    resetLayout();
+    const fake = new FakeAdapter({ s: screen(el({ role: 'textfield', identifier: 'card', label: 'Card number', value: '•••• 4321' })) }, 's');
+    const result = await new Verifier(fake, FAST).assert({ element: { id: 'card' }, text: '4321' });
+    expect(result.pass).toBe(false);
+    expect(result.detail).toBe(
+      'element found but content was: "Card number" (value <9 characters>)\n' +
+        '  no node has this exact text, but 1 node(s) CONTAIN it as a whole segment:\n' +
+        '    id=card value=<9 characters> at 0,20 100x10\n' +
+        '    (iOS combines a container\'s children into one accessibility element — use match: "4321" for a cross-platform assert)',
+    );
+  });
+
   it('keeps the subject round\'s hint when the subject is gone from a later read (A66)', async () => {
     // The content line is the last round that found the subject; a later read where the field remounted under another
     // id must not turn the hint into a whole-tree list that gives the same field by length.

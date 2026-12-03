@@ -68,11 +68,12 @@ function occursAsSegment(haystack: string, needle: string): boolean {
 /**
  * The hint, or undefined when there is nothing honest to say.
  *
- * Whose nodes it looks at is the caller's scope, and how it names them follows from it: the assert's `subject`, the
- * nodes its element spec actually matched when it matched any — so an id-addressed assert cannot be explained by an
- * unrelated node elsewhere on screen — quoted, as the assert's own content line quotes them; or the whole `tree`, only
- * when the spec found nothing at all, each node given as a list of other nodes gives it
- * (ui-tree/node-words.ts#listedText: an input's own text by its length and rect).
+ * Whose nodes it looks at is the caller's scope, and how it names them follows from it (ui-tree/node-words.ts#listedText):
+ * the assert's `subject`, the nodes its element spec actually matched when it matched any — so an id-addressed assert
+ * cannot be explained by an unrelated node elsewhere on screen — said as the assert's own content line says them (the
+ * `subject` policy: quoted, an input's reading masked in part by its length and rect); or the whole `tree`, only when
+ * the spec found nothing at all, each node given as a list of other nodes gives it (`own-text`: an input's own text
+ * by its length and rect).
  */
 export function textHint(expected: string, scope: { subject: UiNode[] } | { tree: UiNode }): string | undefined {
   const quoted = 'subject' in scope;
@@ -99,7 +100,7 @@ function containsTextHint(candidates: UiNode[], expected: string, quoted: boolea
   if (hits.length === 0) return undefined;
   const shown = hits
     .slice(0, 3)
-    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${quoted ? JSON.stringify(text) : listedText(node, text)}`)
+    .map(({ node, field, text }) => `    id=${node.identifier ?? '(none)'} ${field}=${listedText(node, text, quoted ? 'subject' : 'own-text')}`)
     .join('\n');
   return (
     `no node has this exact text, but ${hits.length} node(s) CONTAIN it as a whole segment:\n${shown}\n` +
