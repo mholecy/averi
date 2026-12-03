@@ -572,9 +572,12 @@ const pointText = (p: Point): string => `(${p.x},${p.y})`;
  * The failure for every outcome but `visible`, and its class: `stuck`, `presented` and
  * `across` a plain Error (the element was there and seen); `covered` and `bound`
  * through resolve.ts#absenceError — ElementNotFoundError only when no read
- * at any swipe held a match and the last read succeeded, so an `optional:`
- * scroll_until to an element not on this screen is skipped "(not present)"
- * like a tap or a fill would be. `describe` is the target as
+ * at any swipe held a match, the last read succeeded and its miss saw the
+ * screen (ui-tree/miss.ts#missSawScreen: not a bare read, nor a layer listed
+ * alone), so an `optional:` scroll_until to an element not on this screen is
+ * skipped "(not present)" like a tap or a fill would be; on a bare read or
+ * beneath such a layer it is a plain Error, its note already inside its one
+ * line, and the skip says that line. `describe` is the target as
  * the caller spelled it (resolve.ts#describeTarget). `within` a within.ts#WithinRefusedError, its refusal's kind on
  * it (D81). `remedy`: how the caller names a scroll view as `within` (`WITHIN_REMEDY`) — its rect (the MCP tool, the
  * default) or an element spec (a flow, D81, which cannot give a rect) — chosen here, once, for every sentence.
