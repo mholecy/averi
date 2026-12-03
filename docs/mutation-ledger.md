@@ -110,7 +110,7 @@ src/ui-tree/geometry.ts, whose entries above count its mutants.
 
 ## src/ui-tree/screen-identity.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 79.55 % on 2026-12-03 (A146, joined: screen identity moved out of read-tree.ts whole, anotherScreen made private and asked through screenChangedUnder; `npm run mutate -- --group core --force --mutate src/ui-tree/screen-identity.ts`, cold, alone, 35 s at load 8, the core group's tests): 308 mutants, 244 killed, 1 timeout (counted killed), 46 survived, 17 without coverage. The uncovered, and four survivors, are sameTreeWithinPixel's and listedOnce's, held only by tests/interact/motion-ledger.test.ts and motion-region.test.ts, which import ui-tree/standing.ts and so belong to scene's run, not core's (85.39 % with motion-ledger.test.ts in the list). The other survivors: keptScope's guards (9 on its candidate filter), touchedPersists' root and area guards, the kept-container comparison's dialect gate, saysOf's empty-field fallbacks, and anotherScreen's guard on a read after with no own id, which no case asks. Floor 77, two under the score's whole number
 
 ## src/ui-tree/standing.ts
 

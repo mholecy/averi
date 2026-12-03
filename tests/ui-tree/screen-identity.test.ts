@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Point, UiNode } from '../../src/adapters/types.js';
 import {
+  listedOnce,
+  nodeIdentity,
   sameScreen,
+  sameTreeWithinPixel,
   screenChangedUnder,
   screenIdentity,
   sheetDetent,
@@ -35,6 +38,53 @@ describe('treeFingerprint — the whole tree, as 8 hex digits (2026-10-09)', () 
     for (const other of [root(leaf('a', 0), leaf('b', 11)), root(leaf('a', 0), leaf('c', 10)), root(leaf('a', 0)), root(leaf('a', 0), leaf('b', 10), leaf('c', 20))]) {
       expect(treeFingerprint(other)).not.toBe(f);
     }
+  });
+});
+
+// The same node across reads, and the same tree within a pixel, asked directly (their callers are the motion modules,
+// interact/motion-ledger.ts and motion-shown.ts).
+describe('nodeIdentity, listedOnce and sameTreeWithinPixel — one node, one tree, across two reads', () => {
+  const at = (role: string, label: string | null, identifier: string | null, rect: UiNode['rect'], value: string | null = null): UiNode => ({ role, label, identifier, value, rect, children: [] });
+  const R = { x: 0, y: 100, width: 300, height: 40 };
+  const tree = (...children: UiNode[]): UiNode => ({ role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 400, height: 800 }, children });
+
+  it('nodeIdentity: role, id and label make the node — not its rect, not its value', () => {
+    const row = at('button', 'Pay', 'pay', R, 'a');
+    expect(nodeIdentity(at('button', 'Pay', 'pay', { ...R, y: 500 }, 'b'))).toBe(nodeIdentity(row));
+    for (const other of [at('text', 'Pay', 'pay', R), at('button', 'Send', 'pay', R), at('button', 'Pay', 'send', R), at('button', 'Pay', null, R)]) {
+      expect(nodeIdentity(other)).not.toBe(nodeIdentity(row));
+    }
+  });
+
+  it('listedOnce: each identity listed once, to its node; an identity listed twice is dropped', () => {
+    const pay = at('button', 'Pay', null, R);
+    const listed = listedOnce(tree(pay, at('text', 'Row', null, R), at('text', 'Row', null, { ...R, y: 200 })));
+    expect([...listed.keys()]).toEqual([nodeIdentity(tree()), nodeIdentity(pay)]);
+    expect(listed.get(nodeIdentity(pay))).toBe(pay);
+  });
+
+  it('sameTreeWithinPixel: true for a rect a pixel off each way, false two pixels off', () => {
+    const before = tree(at('text', 'A', null, R), at('text', 'B', null, { ...R, y: 140 }));
+    expect(sameTreeWithinPixel(before, tree(at('text', 'A', null, { x: 1, y: 99, width: 301, height: 39 }), at('text', 'B', null, { ...R, y: 141 })))).toBe(true);
+    expect(sameTreeWithinPixel(before, tree(at('text', 'A', null, R), at('text', 'B', null, { ...R, y: 142 })))).toBe(false);
+  });
+
+  it('sameTreeWithinPixel: false for a node that says otherwise at the same rect — its label, id or value — or a node more or fewer', () => {
+    const before = tree(at('text', 'A', null, R), at('text', 'B', 'b', { ...R, y: 140 }, 'v'));
+    expect(sameTreeWithinPixel(before, tree(at('text', 'A', null, R), at('text', 'B', 'b', { ...R, y: 140 }, 'v')))).toBe(true);
+    for (const after of [
+      tree(at('text', 'A', null, R), at('text', 'C', 'b', { ...R, y: 140 }, 'v')),
+      tree(at('text', 'A', null, R), at('text', 'B', 'c', { ...R, y: 140 }, 'v')),
+      tree(at('text', 'A', null, R), at('text', 'B', 'b', { ...R, y: 140 }, 'w')),
+      tree(at('text', 'A', null, R)),
+      tree(at('text', 'A', null, R), at('text', 'B', 'b', { ...R, y: 140 }, 'v'), at('text', 'C', null, { ...R, y: 180 })),
+    ]) {
+      expect(sameTreeWithinPixel(before, after)).toBe(false);
+    }
+  });
+
+  it('sameTreeWithinPixel: an absent label, id or value says what an empty one does', () => {
+    expect(sameTreeWithinPixel(tree(at('text', null, null, R, null)), tree(at('text', '', '', R, '')))).toBe(true);
   });
 });
 
