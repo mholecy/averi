@@ -19,6 +19,7 @@ describe('the cell catalog', () => {
     const c = await loadCatalog();
     expect(c.cells.map((x) => `${x.family}/${x.id}`)).toEqual([
       'base/open',
+      'base/open-disabled',
       'presented/sheet-medium',
       'presented/alert-dim',
       'presented/sheet-medium-edges',
@@ -82,8 +83,11 @@ describe('the cell catalog', () => {
       'react-native/rn-format',
       'react-native/rn-format-eager',
       'react-native/rn-banner-role',
+      'react-native/rn-spinner',
+      'react-native/rn-disabled',
       'held/held-no',
       'held/held-no-spinner',
+      'held/held-spinners',
       'views/views-banner',
       'views/views-drawn-over',
       'views/views-swap',
@@ -116,12 +120,14 @@ describe('the cell catalog', () => {
     ]);
   });
 
-  it('the held cells carry their phases\' lengths (Held.swift, Held.kt read them): 6 s bare; the spinner\'s 4 s on held-no-spinner alone', async () => {
+  it('the held cells carry their phases\' lengths (Held.swift, Held.kt read them): 6 s bare; the spinner\'s 4 s on held-no-spinner alone; held-spinners none (static, iOS only)', async () => {
     const c = await loadCatalog();
     expect(c.cells.filter((x) => x.family === 'held').map((x) => [x.id, x.held])).toEqual([
       ['held-no', { bareMs: 6000 }],
       ['held-no-spinner', { bareMs: 6000, spinnerMs: 4000 }],
+      ['held-spinners', undefined],
     ]);
+    expect(c.cells.find((x) => x.id === 'held-spinners')).toMatchObject({ layer: 'none', targets: [], platforms: ['ios'] });
   });
 
   it('the keypad cells (A105a): Android only, no targets and no form, each its keypad\'s motion after a press (Keypad.kt reads it)', async () => {

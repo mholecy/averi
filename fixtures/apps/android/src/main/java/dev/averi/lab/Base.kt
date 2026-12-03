@@ -5,19 +5,25 @@ package dev.averi.lab
 // The base family (fixtures/apps/cells/base.json): the coloured-target host every coloured-target cell is drawn on —
 // four slots down the screen, each target a solid rectangle of its own colour reporting its frame in screen pixels. The
 // `open` cell is this host alone; a presented cell raises its layer over it (Presented.kt#PresentedLayer, which also
-// marks the state ready).
+// marks the state ready). `open-disabled` (backlog D66) is no host: DisabledScreen's buttons, disabled and enabled.
 
 import android.graphics.Rect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -78,4 +86,43 @@ internal fun CellScreen(cell: Cell, lab: Lab) {
         }
     }
     PresentedLayer(cell, lab)
+}
+
+/** The cell DisabledScreen builds. */
+internal const val OPEN_DISABLED = "open-disabled"
+
+/** The base family's screen: open-disabled's buttons (DisabledScreen), else the coloured-target host. */
+@Composable
+internal fun BaseScreen(cell: Cell, lab: Lab) {
+    if (cell.id == OPEN_DISABLED) DisabledScreen(cell, lab) else CellScreen(cell, lab)
+}
+
+/**
+ * `open-disabled`: a Compose Button(enabled = false) (lab.<cell>.off, "Disabled"), its enabled twin (lab.<cell>.on,
+ * "Enabled") and a classic android.widget.Button with isEnabled false in an AndroidView (lab.<cell>.views-off, "Views
+ * disabled", identified by Lab.kt#identifiedAs), down the screen's middle; ready once drawn. A press of a button that
+ * takes it logs its `tap`.
+ */
+@Composable
+internal fun DisabledScreen(cell: Cell, lab: Lab) {
+    Column(
+        Modifier.fillMaxSize().background(Color.White).semantics { testTagsAsResourceId = true },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(80.dp, Alignment.CenterVertically),
+    ) {
+        Button({ lab.event("tap", "off") }, Modifier.testTag("lab.${cell.id}.off"), enabled = false) { Text("Disabled") }
+        Button({ lab.event("tap", "on") }, Modifier.testTag("lab.${cell.id}.on")) { Text("Enabled") }
+        AndroidView(factory = { context ->
+            android.widget.Button(context).apply {
+                text = "Views disabled"
+                isEnabled = false
+                identifiedAs(this, "lab.${cell.id}.views-off")
+                setOnClickListener { lab.event("tap", "views-off") }
+            }
+        })
+    }
+    LaunchedEffect(Unit) {
+        delay(800)
+        lab.settled()
+    }
 }

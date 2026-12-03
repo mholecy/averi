@@ -7,7 +7,9 @@ native lab apps (`fixtures/apps/ios`, SwiftUI; `fixtures/apps/android`, Compose)
 floating label, the field with an icon, a multiline field. Then `rn-banner` (round 9, LR3), `rn-format` (D18: fields
 that reformat as typed, src/format.ts) and `rn-format-eager` (L7: an IBAN with an eager space as each group of four
 ends, D60's live path, and a phone in threes; the live forms cases rfe1–rfe3). Its eager field has a backspace trap
-by design: a backspace over the eager space has it added straight back.
+by design: a backspace over the eager space has it added straight back. `rn-spinner` (an `<ActivityIndicator>`) and
+`rn-disabled` (a `Pressable` with `disabled` beside its enabled twin) are static screens with no targets: how each
+tree source spells React Native's spinner and a control it disables (backlog D37/D50, D66).
 
 React Native 0.88.0 from the community CLI's bare template (`@react-native-community/cli@20.2.0 init`), the new
 architecture, Hermes; no Expo. Bundle `dev.averi.lab.rn` on iOS, package `dev.averi.lab.rn` on Android — beside the
