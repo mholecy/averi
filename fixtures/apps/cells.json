@@ -14,6 +14,12 @@
       ]
     },
     {
+      "id": "open-disabled",
+      "family": "base",
+      "layer": "none",
+      "targets": []
+    },
+    {
       "id": "sheet-medium",
       "family": "presented",
       "layer": "sheet-medium",
@@ -897,6 +903,18 @@
       ]
     },
     {
+      "id": "rn-spinner",
+      "family": "react-native",
+      "layer": "none",
+      "targets": []
+    },
+    {
+      "id": "rn-disabled",
+      "family": "react-native",
+      "layer": "none",
+      "targets": []
+    },
+    {
       "id": "held-no",
       "family": "held",
       "layer": "none",
@@ -909,6 +927,13 @@
       "layer": "none",
       "targets": [],
       "held": { "bareMs": 6000, "spinnerMs": 4000 }
+    },
+    {
+      "id": "held-spinners",
+      "family": "held",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
     },
     {
       "id": "views-banner",

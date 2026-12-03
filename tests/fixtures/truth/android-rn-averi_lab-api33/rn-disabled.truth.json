@@ -1,0 +1,14 @@
+{
+  "cell": "rn-disabled",
+  "layer": "none",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [],
+  "navigation": "gesture",
+  "windows": "rn-disabled.windows.txt",
+  "displays": "rn-disabled.displays.txt"
+}

@@ -1,6 +1,6 @@
 {
   "family": "base",
-  "note": "The control: four coloured targets, nothing over them (phase 1). Every other family's targets are judged against what `open` shows works. App files: AveriLab/Base.swift (the coloured-target host, Slot, TargetView), Base.kt.",
+  "note": "The control: four coloured targets, nothing over them (phase 1). Every other family's targets are judged against what `open` shows works. open-disabled (backlog D66, ADR 0042): no targets, a static screen of buttons — a SwiftUI Button `.disabled(true)` (lab.open-disabled.off, \"Disabled\"), its enabled twin (lab.open-disabled.on, \"Enabled\") and a UIKit UIButton with isEnabled false (lab.open-disabled.uikit-off, \"UIKit disabled\"); on Android a Compose Button(enabled = false), its enabled twin, and a classic android.widget.Button with isEnabled false in an AndroidView (lab.open-disabled.views-off, \"Views disabled\"). A press of an enabled one logs its `tap`. What each tree source says of a control its app disables; a capture keeps the trees, no golden row (base.known.ts counts it 0). App files: AveriLab/Base.swift (the coloured-target host, Slot, TargetView; DisabledScreen), Base.kt.",
   "cells": [
     {
       "id": "open",
@@ -11,6 +11,11 @@
         { "tag": "C", "color": "#43A047", "slot": 2, "declared": "open" },
         { "tag": "D", "color": "#FB8C00", "slot": 3, "declared": "open" }
       ]
+    },
+    {
+      "id": "open-disabled",
+      "layer": "none",
+      "targets": []
     }
   ]
 }

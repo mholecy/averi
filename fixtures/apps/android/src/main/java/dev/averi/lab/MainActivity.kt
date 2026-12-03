@@ -203,8 +203,9 @@ private fun CellRouter(cell: Cell, lab: Lab) {
         "keypad" -> KeypadScreen(cell, lab)
         // Never routed here: MainActivity#host lays a views cell out as the content view, outside Compose (Views.kt).
         "views" -> UnbuiltCell(cell)
-        // The coloured-target host (Base.kt) with the cell's layer (Presented.kt).
-        "base", "presented" -> CellScreen(cell, lab)
+        // The coloured-target host with the cell's layer (Base.kt, Presented.kt), or open-disabled's buttons (Base.kt).
+        "base" -> BaseScreen(cell, lab)
+        "presented" -> CellScreen(cell, lab)
         else -> UnbuiltCell(cell)
     }
 }
