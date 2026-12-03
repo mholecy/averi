@@ -93,10 +93,10 @@ describe('dialog-carousel-cut (D37): a node past a dialog window is cut at the w
     expect(Math.round(((CLIP.x + CLIP.width - LAID.x) / LAID.width) * 100)).toBe(61);
   });
 
-  it("`fully: true` right over the unmoving tree: the clip sentence says \"at most\" — and names the screen's edge, here the dialog window's", () => {
+  it("`fully: true` right over the unmoving tree: the clip sentence says \"at most\" — and names the window's edge, here the dialog's", () => {
     const p = played({ ...RIGHT, fully: true });
     expect(failureOf(p, `id:"${C_ID}"`).message).toContain(
-      "CLIPPED at right by its scroll view scrollable (199,1059 682x234): at most 90% of it is drawn — uiautomator does not say how far it runs past the screen's right edge",
+      "CLIPPED at right by its scroll view scrollable (199,1059 682x234): at most 90% of it is drawn — uiautomator does not say how far it runs past the window's right edge",
     );
   });
 });

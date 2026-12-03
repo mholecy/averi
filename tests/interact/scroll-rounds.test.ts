@@ -2394,7 +2394,7 @@ describe('round — `fully: true` on a row as tall as its list (D52, WDA)', () =
     const tree: UiNode = { ...node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [list] }), boundsCutAtScreen: true };
     const played = play({ ...ANDROID, fully: true }, [{ tree, found: [row] }]);
     expect(played.outcome).toMatchObject({ kind: 'unfit', unfit: { along: 'vertical', size: 400 } });
-    expect(failureOf(played, 'id:row').message).toMatch(/CLIPPED at top\/right: at most \d+% of it is drawn — uiautomator does not say how far it runs past the screen's right edge, .*or accept what it shows\. Last rect/);
+    expect(failureOf(played, 'id:row').message).toMatch(/CLIPPED at top\/right: at most \d+% of it is drawn — uiautomator does not say how far it runs past the window's right edge, .*or accept what it shows\. Last rect/);
   });
 
   it('B1, nested: a page list (0,100 402x700) scrolled so its carousel (20,700 362x200) runs past its foot, a card filling the carousel — the frame the page leaves is no room of the card\'s: no unfit, the strokes go on', () => {

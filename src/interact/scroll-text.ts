@@ -246,12 +246,17 @@ type ClipFacts = { readonly clipped: readonly Edge[]; readonly visible: number; 
 /** The share is only an upper bound: the element runs past some side an unknown distance (`ScrollUntilResult.unknownPast`). */
 const boundedBy = (unknownPast: readonly Edge[] | undefined): unknownPast is readonly Edge[] => unknownPast !== undefined && unknownPast.length > 0;
 
-/** An element's share in the frame as the clip sentences quote it: `N%`, or `at most N%` where the tree does not say how far it runs past the screen's edge (`boundedBy`). */
+/** An element's share in the frame as the clip sentences quote it: `N%`, or `at most N%` where the tree does not say how far it runs past the window's edge (`boundedBy`). */
 const shareText = (visible: number, unknownPast: readonly Edge[] | undefined): string => `${boundedBy(unknownPast) ? 'at most ' : ''}${percent(visible)}%`;
 
-/** Why a share is only an upper bound (`shareText`), or nothing: the source cut the element at the screen's edge there (D17, ui-tree/dialect.ts#TreeDialect.cutsAtScreen — uiautomator's only). */
+/**
+ * Why a share is only an upper bound (`shareText`), or nothing: the source cut the element at its window's edge there
+ * (D17, ui-tree/dialect.ts#TreeDialect.cutsAtScreen — uiautomator's only): the dump's root, the screen for an app's
+ * own window, a dialog's window for a dialog (measured: ui-tree/scroll-clips.ts#cutAtScreenEdges) — so the sentence
+ * names the window's edge, true of both.
+ */
 const unknownPastText = (unknownPast: readonly Edge[] | undefined): string =>
-  boundedBy(unknownPast) ? ` — uiautomator does not say how far it runs past the screen's ${unknownPast.join('/')} edge` : '';
+  boundedBy(unknownPast) ? ` — uiautomator does not say how far it runs past the window's ${unknownPast.join('/')} edge` : '';
 
 /**
  * The head of a failure on an element its frame cuts, judged by what of it is drawn: `scroll_until <describe> failed
