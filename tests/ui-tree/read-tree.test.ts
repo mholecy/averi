@@ -25,7 +25,7 @@ import {
   type IdentifiedRead,
 } from '../../src/ui-tree/read-tree.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import { parseDump } from '../helpers/android-dumps.js';
+import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 
 const tree: UiNode = {
   role: 'container',
@@ -945,13 +945,44 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
     ]);
   });
 
-  // Residual 22, what stays: the app's own chrome kept across the swap — its toolbar, the container the page is swapped
-  // in (the touch-down's), the bottom navigation and its items' ids — ties the two pages.
-  it('views-chrome-swap, a page swapped inside kept chrome, the live stroke from (540,1635): never another screen — the app\'s own chrome ids are each page\'s own', () => {
+  // A141 (ADR 0018, the amendment "a page swapped inside a kept container"): the app's own chrome kept across the swap —
+  // its toolbar, the container the page is swapped in (the touch-down's), the bottom navigation and its items' ids —
+  // keeps the two reads one screen by the whole screen's ids, and the comparison scoped to the container tells the page
+  // replaced. The live strokes from the recorded touch-downs (android-changed-a141-1.json).
+  it('views-chrome-swap, a page swapped inside kept chrome, the live stroke from (540,1635): one screen by its ids, changed inside fragment_container — the page\'s ids alone gone', () => {
     const [one, two] = pair('views-chrome-swap');
     expect(['container:toolbar', 'container:fragment_container', 'container:bottom_navigation'].every((id) => one.identity.ownIds.has(id) && two.identity.ownIds.has(id))).toBe(true);
     expect(anotherScreen(one.identity, two.identity)).toBe(false);
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1635 }])).toEqual({
+      touchDowns: [{ x: 540, y: 1635 }],
+      gone: ['lab.views-chrome-swap.page1', 'lab.views-chrome-swap.list', ...Array.from({ length: 9 }, (_, i) => `lab.views-chrome-swap.row${i + 1}`)],
+      inside: 'fragment_container',
+    });
+  });
+
+  // Its counters (ViewsChromeSwap.kt#ChromeScrollCell): a jump that carries every row the list showed out of the tree,
+  // inside the same kept container — a scroll, each read the next's own ids under the container disjoint.
+  it('views-chrome-fling, the live stroke from (540,1635): no change — the list it touched down on keeps its rect', () => {
+    const [one, two] = pair('views-chrome-fling');
     expect(screenChangedUnder(one, two, [{ x: 540, y: 1635 }])).toBeUndefined();
+  });
+
+  it('views-chrome-collapse, the live stroke from (540,1701): no change — the list grew as its header collapsed, and the read after still holds a scroll view under the touch-down inside the container', () => {
+    const [one, two] = pair('views-chrome-collapse');
+    expect(screenChangedUnder(one, two, [{ x: 540, y: 1701 }])).toBeUndefined();
+  });
+
+  // The residual beside residual 22 (ADR 0018, the amendment "a page swapped inside a kept container", its cost): the
+  // same list with no kept chrome around it — every id of the app's package taken off — is asked by the whole
+  // screen's ids alone, and its scroll view, grown, does not persist under the touch-down: a loud changed stop.
+  it("residual: views-chrome-collapse with the chrome's ids taken off — changed by the whole screen's ids, the rows gone", () => {
+    const bare = (dump: string): IdentifiedRead => {
+      const tree = parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8').replace(/resource-id="dev\.averi\.lab:id\/[^"]*"/g, 'resource-id=""'));
+      return { tree, identity: screenIdentity(tree) };
+    };
+    const change = screenChangedUnder(bare('views-chrome-collapse'), bare('views-chrome-collapse-two'), [{ x: 540, y: 1701 }]);
+    expect(change?.inside).toBeUndefined();
+    expect(change?.gone).toContain('lab.views-chrome-collapse.row1');
   });
 
   // THE COST, stated (the same amendment): a read whose only ids are the platform's and AppCompat's sub-decor's — an
@@ -998,6 +1029,88 @@ describe('screenChangedUnder on the screen-change cells — what their dumps giv
       expect([...identity.ownIds]).toEqual([]);
     },
   );
+});
+
+// THE SCOPED COMPARISON's edges (ui-tree/read-tree.ts#keptScope; ADR 0018, the amendment "a page swapped inside a kept
+// container"): views-chrome-swap's pair, each read edited at one point, the live touch-down (540,1635) inside
+// fragment_container unless said otherwise. An edit that takes the scope away, or keeps an id of the page, leaves the
+// reads one screen by their ids, and no change is told; a container at half the screen exactly, and a tie shallower
+// than the container, keep the scope.
+describe('screenChangedUnder inside a kept container — only where one container, the same in both reads, holds the strokes', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const xml = (dump: string): string => readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8');
+  const read = (tree: UiNode): IdentifiedRead => ({ tree, identity: screenIdentity(tree) });
+  const CONTAINER = /(resource-id="dev\.averi\.lab:id\/fragment_container"[^>]*bounds=")\[0,264\]\[1080,1934\]/;
+  /** The dump with fragment_container laid at `bounds`. */
+  const container = (dump: string, bounds: string): string => xml(dump).replace(CONTAINER, `$1${bounds}`);
+  const AT = [{ x: 540, y: 1635 }];
+  const changed = (before: string, after: string, touchDowns = AT) => screenChangedUnder(read(parseDump(before)), read(parseDump(after)), touchDowns);
+  const ONE = xml('views-chrome-swap');
+  const TWO = xml('views-chrome-swap-two');
+
+  it('the pair as dumped: changed inside fragment_container (the control for every edit below)', () => {
+    expect(changed(ONE, TWO)?.inside).toBe('fragment_container');
+  });
+
+  it('the container at half the screen exactly (1080x1110 of 1080x2220): changed; a pixel row less: no scope, no change', () => {
+    const half = '[0,824][1080,1934]';
+    expect(changed(container('views-chrome-swap', half), container('views-chrome-swap-two', half))?.inside).toBe('fragment_container');
+    const short = '[0,825][1080,1934]';
+    expect(changed(container('views-chrome-swap', short), container('views-chrome-swap-two', short))).toBeUndefined();
+  });
+
+  it('the container at another rect in the read after: no change', () => {
+    expect(changed(ONE, container('views-chrome-swap-two', '[0,300][1080,1934]'))).toBeUndefined();
+  });
+
+  it("the container's id listed twice in the read after (a second, empty holder of that id, a container as the first is): no change", () => {
+    const holder = zeroAreaView('dev.averi.lab:id/fragment_container', 0, 0).replace(/ \/>$/, `>${zeroAreaView('lab.views-chrome-swap.empty', 0, 0)}</node>`);
+    const twice = TWO.replace('</node></hierarchy>', `${holder}</node></hierarchy>`);
+    expect(twice).not.toBe(TWO);
+    expect(changed(ONE, twice)).toBeUndefined();
+  });
+
+  it("the container's id listed twice in the read before (the same second holder): no change", () => {
+    const holder = zeroAreaView('dev.averi.lab:id/fragment_container', 0, 0).replace(/ \/>$/, `>${zeroAreaView('lab.views-chrome-swap.empty', 0, 0)}</node>`);
+    const twice = ONE.replace('</node></hierarchy>', `${holder}</node></hierarchy>`);
+    expect(twice).not.toBe(ONE);
+    expect(changed(twice, TWO)).toBeUndefined();
+  });
+
+  /** A container with id `id` at the rect fragment_container has, no children. */
+  const twin = (id: string): string => zeroAreaView(`dev.averi.lab:id/${id}`, 0, 0).replace('bounds="[0,0][0,0]"', 'bounds="[0,264][1080,1934]"');
+  /** The dump with `nodes` put just before the node whose resource-id is `id`, as its elder siblings. */
+  const elderOf = (dump: string, id: string, nodes: string): string => {
+    const edited = dump.replace(new RegExp(`<node [^>]*resource-id="${id.replace(/[.:/]/g, '\\$&')}"`), (node) => `${nodes}${node}`);
+    expect(edited).not.toBe(dump);
+    return edited;
+  };
+
+  it("a sibling of the container's, at its rect and kept as it is (the bottom navigation's elder): two at the deepest depth tie, no change", () => {
+    const tied = (dump: string): string => elderOf(dump, 'dev.averi.lab:id/bottom_navigation', twin('twin'));
+    expect(changed(tied(ONE), tied(TWO))).toBeUndefined();
+  });
+
+  it('two such containers tied at a shallower depth (the decor content\'s elder siblings): the deeper container still wins, changed inside fragment_container', () => {
+    const shallow = (dump: string): string => elderOf(dump, 'android:id/content', twin('twin_a') + twin('twin_b'));
+    expect(changed(shallow(ONE), shallow(TWO))?.inside).toBe('fragment_container');
+  });
+
+  it('touch-downs in two containers — the page, and the toolbar (540,187): no one container holds them, no change', () => {
+    expect(changed(ONE, TWO, [...AT, { x: 540, y: 187 }])).toBeUndefined();
+  });
+
+  it("an id of the page kept inside the container (the read after's page frame given page one's id): no change", () => {
+    expect(changed(ONE, TWO.replace('lab.views-chrome-swap.page2', 'lab.views-chrome-swap.page1'))).toBeUndefined();
+  });
+
+  it("the same two trees as another source gives them (WDA's root mark, no uiautomator mark): no change — the scope is uiautomator's alone", () => {
+    const asWda = (tree: UiNode): UiNode => {
+      const { activeWindowOnly: _w, paddedTouchTargets: _p, boundsCutAtScreen: _b, ...rest } = tree;
+      return { ...rest, unclippedFrames: true };
+    };
+    expect(screenChangedUnder(read(asWda(parseDump(ONE))), read(asWda(parseDump(TWO))), AT)).toBeUndefined();
+  });
 });
 
 // THE COST ON iOS, accepted (ADR 0018, "a screen frame's id names no screen"): UIKit's PopoverDismissRegion over the

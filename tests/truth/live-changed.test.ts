@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { screenIdentity } from '../../src/ui-tree/read-tree.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { loadCatalog } from '../../scripts/truth/catalog.js';
 import { selectCases } from '../../scripts/truth/live-cases.js';
-import { CHANGED_CELLS, changedCases, judgeChangedScroll } from '../../scripts/truth/live-changed.js';
+import { CHANGED_CELLS, SCROLLED_CELLS, changedCases, judgeChangedScroll, judgeScrolled, scrolledCases } from '../../scripts/truth/live-changed.js';
 import type { LabState, ProbeEvent } from '../../scripts/truth/schema.js';
 
 // The changed cases (scripts/truth/live-changed.ts, backlog A136; ADR 0018 residual 22): scroll_until for a goal that
@@ -51,10 +52,11 @@ describe('the changed cases: scroll_until for the goal on each screen-change cel
     expect(one.filter((c) => c.id.startsWith('changed:')).map((c) => c.id)).toEqual(['changed:views-swap']);
   });
 
-  it('CHANGED_CELLS are the views family\'s cells with a `-two` twin, in the catalog\'s order', async () => {
+  it('CHANGED_CELLS then SCROLLED_CELLS are the views family\'s cells with a `-two` twin, each in the catalog\'s order', async () => {
     const ids = (await loadCatalog()).cells.filter((c) => c.family === 'views').map((c) => c.id);
-    expect([...CHANGED_CELLS]).toEqual(ids.filter((id) => ids.includes(`${id}-two`)));
+    expect([...CHANGED_CELLS, ...SCROLLED_CELLS]).toEqual(ids.filter((id) => ids.includes(`${id}-two`)));
     expect(changedCases().map((c) => c.cell)).toEqual([...CHANGED_CELLS]);
+    expect(scrolledCases().map((c) => c.cell)).toEqual([...SCROLLED_CELLS]);
   });
 });
 
@@ -87,6 +89,83 @@ describe('judgeChangedScroll — the swap logged is the premise, the changed sto
       expect(judgeChangedScroll([nothing], swapped, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
     }
   });
+});
+
+// A141 (ADR 0018 residual 22): the kept-chrome scroll cells (ViewsChromeSwap.kt#chromeScrollScreen), whose first drag
+// carries every row the list showed out of the tree and leaves the screen — the goal whole after it, found by a scroll.
+const jumped = state([{ kind: 'touch', tag: '540,1635' }, { kind: 'jump', tag: 'list' }]);
+const FOUND = 'Element id:"lab.views-chrome-fling.goal" fully visible after 1 swipe';
+
+describe('judgeScrolled — the jump logged is the premise, the goal claimed visible the answer', () => {
+  it('the jump logged and the goal claimed visible, no change said: ok', () => {
+    expect(judgeScrolled([FOUND], jumped, launched)).toMatchObject({ outcome: 'ok', kind: 'visible' });
+  });
+
+  it('the jump logged and averi said its swipe changed the screen: MISMATCH scroll-called-changed — a scroll read as another screen', () => {
+    expect(judgeScrolled([CHANGED], jumped, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'scroll-called-changed' });
+  });
+
+  it('the jump logged and another stop of scroll_until\'s own: MISMATCH scroll-stopped — the goal lay whole on the list', () => {
+    for (const stop of [MAX_SWIPES, EXHAUSTED]) {
+      expect(judgeScrolled([stop], jumped, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'scroll-stopped' });
+    }
+  });
+
+  it('no jump logged: LOUD no-jump whatever averi said — the case proved nothing', () => {
+    expect(judgeScrolled([FOUND], touchedOnly, launched)).toMatchObject({ outcome: 'LOUD', cls: 'no-jump' });
+    expect(judgeScrolled([CHANGED], jumped, jumped)).toMatchObject({ outcome: 'LOUD', cls: 'no-jump' });
+  });
+
+  it('the jump logged and a reply that claims nothing: LOUD not-reached', () => {
+    for (const nothing of [THROWN, TREE_FAILED, ARGS_REFUSED]) {
+      expect(judgeScrolled([nothing], jumped, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+    }
+  });
+});
+
+describe('the scrolled cases: scroll_until for the goal on each kept-chrome scroll cell, Android only, in the visibility group', () => {
+  it('two cases after the changed ones, one a cell, each one scroll_until for the goal by id', async () => {
+    const cases = (await selectCases({ platform: 'android', app: 'native', groups: ['visibility'] })).filter((c) => c.id.startsWith('scrolled:'));
+    expect(cases.map((c) => [c.id, c.cell, c.group])).toEqual([
+      ['scrolled:views-chrome-fling', 'views-chrome-fling', 'visibility'],
+      ['scrolled:views-chrome-collapse', 'views-chrome-collapse', 'visibility'],
+    ]);
+    for (const c of cases) {
+      expect(c.calls).toEqual([{ tool: 'scroll_until', args: { selector: `id:"lab.${c.cell}.goal"` } }]);
+      expect(c.platforms).toEqual(['android']);
+    }
+    expect((await selectCases({ platform: 'ios', app: 'native', groups: ['visibility'] })).filter((c) => c.id.startsWith('scrolled:'))).toEqual([]);
+    const one = await selectCases({ platform: 'android', app: 'native', groups: ['visibility'], onlyCells: ['views-chrome-collapse'] });
+    expect(one.filter((c) => c.id.startsWith('scrolled:') || c.id.startsWith('changed:')).map((c) => c.id)).toEqual(['scrolled:views-chrome-collapse']);
+  });
+});
+
+// A141: the counter pairs as the emulator dumped them. Inside `fragment_container` (the scope a container-scoped rule
+// would compare) the pair shares no own id — every row the list showed is gone; the chrome around it is shared as
+// views-chrome-swap's is; the list (the one scrolling node) keeps its rect where no header collapses.
+describe('A141: the kept-chrome scroll pairs, as their dumps give them', () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const tree = (dump: string) => parseDump(readFileSync(new URL(`${dump}.xml`, TRUTH), 'utf8'));
+  const scope = (t: UiNode): UiNode => [...everyNode(t)].find((n) => n.identifier === 'fragment_container')!;
+  const ownIn = (t: UiNode) => new Set([...screenIdentity(scope(t)).ownIds].filter((id) => id !== 'container:fragment_container'));
+  const listOf = (t: UiNode) => [...everyNode(scope(t))].filter((n) => n.role === 'scrollable').map((n) => n.rect);
+  const CHROME = ['container:bottom_navigation', 'container:fragment_container', 'container:toolbar'];
+
+  for (const [cell, keepsRect] of [['views-chrome-fling', true], ['views-chrome-collapse', false]] as const) {
+    it(`${cell}: no own id shared inside the container, the chrome's shared, the list's rect ${keepsRect ? 'kept' : 'changed'}`, () => {
+      const [one, two] = [tree(cell), tree(`${cell}-two`)];
+      const [inOne, inTwo] = [ownIn(one), ownIn(two)];
+      expect(inOne.size).toBeGreaterThan(0);
+      expect(inTwo.has(`text:lab.${cell}.goal`)).toBe(true);
+      expect([...inOne].filter((id) => inTwo.has(id))).toEqual([]);
+      const [all1, all2] = [screenIdentity(one).ownIds, screenIdentity(two).ownIds];
+      for (const id of CHROME) expect([all1.has(id), all2.has(id)]).toEqual([true, true]);
+      const [r1, r2] = [listOf(one), listOf(two)];
+      expect([r1.length, r2.length]).toEqual([1, 1]);
+      if (keepsRect) expect(r2[0]).toEqual(r1[0]);
+      else expect(r2[0]).not.toEqual(r1[0]);
+    });
+  }
 });
 
 // A139 (ADR 0018, the amendment "AppCompat's decor id names no screen", and residual 22): the two pairs whose pages

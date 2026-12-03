@@ -13,7 +13,8 @@ import { labSelector, type LabState } from './schema.js';
  * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). Two hold ids the app's own package
  * keeps on both pages (backlog A139): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt), no screen's own
  * either (the amendment "AppCompat's decor id names no screen"); under an app's kept chrome, its toolbar, container and
- * bottom navigation (ViewsChromeSwap.kt), which tie the two pages (residual 22). The app's `screen` `two`
+ * bottom navigation (ViewsChromeSwap.kt), which tie the two pages by the whole screen's ids, so the page inside the
+ * container is compared alone (backlog A141; the amendment "a page swapped inside a kept container"). The app's `screen` `two`
  * event is the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
@@ -50,14 +51,61 @@ export function judgeChangedScroll([scroll]: readonly string[], state: LabState,
   return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the swap logged, and averi gave no verdict: ${short(scroll)}` };
 }
 
-/** One case a cell: `changed:<cell>`, scroll_until for its goal by id (lab.<cell>.goal), no direction given. */
-export const changedCases = (): Omit<Case, 'group'>[] =>
-  CHANGED_CELLS.map((cell) => ({
-    id: `changed:${cell}`,
+/**
+ * One case a cell of `cells`: `<prefix>:<cell>`, Android only, scroll_until for its goal by id (lab.<cell>.goal), no
+ * direction given, its reply judged by `judge`.
+ */
+const goalCases = (
+  prefix: string,
+  cells: readonly string[],
+  says: string,
+  judge: (replies: readonly string[], state: LabState, launched: LabState) => LiveVerdict,
+): Omit<Case, 'group'>[] =>
+  cells.map((cell) => ({
+    id: `${prefix}:${cell}`,
     cell,
     platforms: ['android'] as const,
     reads: VISIBILITY_READS,
-    says: 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found',
+    says,
     calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(cell, 'goal') } }],
-    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judgeChangedScroll(replies, state, launched),
+    judge: (state: LabState, replies: string[], _source: string, launched: LabState) => judge(replies, state, launched),
   }));
+
+/** One case a cell: `changed:<cell>` (`goalCases`). */
+export const changedCases = (): Omit<Case, 'group'>[] =>
+  goalCases('changed', CHANGED_CELLS, 'the goal only on the page the first drag swaps in: scroll_until says its swipe changed the screen, claiming nothing found', judgeChangedScroll);
+
+/**
+ * The live golden's scrolled cases (backlog A141; ADR 0018 residual 22), the changed cases' counters: a `scroll_until`
+ * for a goal on a list inside views-chrome-swap's kept chrome (ViewsChromeSwap.kt#chromeScrollScreen) whose first
+ * drag carries every row the list showed out of the tree — the goal whole after it, the screen not replaced. The
+ * cells, in the catalog's order: the list keeping its rect, and the list growing as a header above it collapses. The
+ * comparison inside the kept container (read-tree.ts#screenChangedUnder; ADR 0018, the amendment "a page swapped
+ * inside a kept container") must read both as a scroll.
+ */
+export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse'] as const;
+
+/** What the jump logs (ViewsChromeSwap.kt#chromeScrollScreen). */
+const JUMP = { kind: 'jump', tag: 'list' } as const;
+
+/**
+ * One scroll_until's reply against the app's log since the launch: no jump logged is LOUD `no-jump` (the drag never
+ * carried the list past its rows, so nothing was asked); the jump logged and the changed stop said is MISMATCH
+ * `scroll-called-changed` (a scroll read as another screen); the jump logged and the goal claimed visible is ok; the
+ * jump logged and another stop of scroll_until's own (replies.ts#scrollVerdictSaid) is MISMATCH `scroll-stopped` (the
+ * goal lay whole on the list); a reply that is no averi verdict is LOUD `not-reached`, as judgeChangedScroll's.
+ */
+export function judgeScrolled([scroll]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
+  const kind = replyKind(scroll);
+  if (!firedSince(state, launched).some((e) => e.kind === JUMP.kind && e.tag === JUMP.tag)) {
+    return { outcome: 'LOUD', cls: 'no-jump', kind, why: `the app logged no jump: the drag never carried the list past its rows, so the case proved nothing — averi: ${short(scroll)}` };
+  }
+  if (screenChangedSaid(scroll)) return { outcome: 'MISMATCH', cls: 'scroll-called-changed', kind, why: `averi says ${short(scroll)} — of a list its swipe scrolled, the screen kept` };
+  if (claimsVisible(scroll)) return { outcome: 'ok', kind, why: `the jump logged, and averi found the goal the scroll brought: ${short(scroll)}` };
+  if (scrollVerdictSaid(scroll)) return { outcome: 'MISMATCH', cls: 'scroll-stopped', kind, why: `averi says ${short(scroll)} — a stop where the scroll brought the goal whole` };
+  return { outcome: 'LOUD', cls: 'not-reached', kind, why: `the jump logged, and averi gave no verdict: ${short(scroll)}` };
+}
+
+/** One case a cell: `scrolled:<cell>` (`goalCases`). */
+export const scrolledCases = (): Omit<Case, 'group'>[] =>
+  goalCases('scrolled', SCROLLED_CELLS, 'the goal on the list the first drag scrolls past every row it showed, the screen kept: scroll_until claims it visible, no change said', judgeScrolled);

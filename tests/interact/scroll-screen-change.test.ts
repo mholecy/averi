@@ -219,6 +219,32 @@ describe('the changed stop\'s words for several ids', () => {
   });
 });
 
+// A PAGE SWAPPED INSIDE A KEPT CONTAINER (ui-tree/read-tree.ts#ScreenChange's `inside`): views-chrome-swap as the
+// emulator dumped it, page one, then the page the drag swapped in. The whole screen's sentence would be false here —
+// the container the stroke touched down in is still listed, the chrome around it kept — so the stop names the
+// container and says what lay inside it.
+describe("the changed stop's words for a page swapped inside a kept container", () => {
+  const TRUTH = new URL('../fixtures/truth/android-averi_lab-api33/', import.meta.url);
+  const dump = (name: string): UiNode => parseDump(readFileSync(new URL(`${name}.xml`, TRUTH), 'utf8'));
+
+  it('views-chrome-swap: CHANGED THE SCREEN inside id:"fragment_container", the page\'s ids quoted, the new page\'s goal not claimed', () => {
+    const after = dump('views-chrome-swap-two');
+    const played = play(DOWN_PHONE, [{ tree: dump('views-chrome-swap'), found: [] }, { tree: after, found: [byId(after, 'lab.views-chrome-swap.goal')] }]);
+    expect(played.outcome).toMatchObject({ kind: 'changed', swipes: 1, found: true, change: { inside: 'fragment_container' } });
+    const outcome = played.outcome;
+    if (outcome?.kind !== 'changed') throw new Error('not the changed stop');
+    const { x, y } = outcome.change.touchDowns[0]!;
+    expect(failureOf(played, 'id:"lab.views-chrome-swap.goal"').message).toBe(
+      'scroll_until id:"lab.views-chrome-swap.goal" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside id:"fragment_container": ' +
+        'none of the 11 elements the read before it listed by id inside it (id:"lab.views-chrome-swap.page1", id:"lab.views-chrome-swap.list", ' +
+        `id:"lab.views-chrome-swap.row1", …) is in the tree after it, and nothing inside it that it touched down on at (${x},${y}) is still listed — ` +
+        'id:"fragment_container" itself stayed, so the app most likely swapped the page it shows (a fragment, a tab), keeping what lies around it. ' +
+        'The element is in the tree only after that change, on the new page: not judged, not claimed visible, and no further swipe was sent. ' +
+        'If the flow needs the page before, go back to it — a target on it is reached there, never by scroll_until',
+    );
+  });
+});
+
 // THE PERSISTENCE CLAUSES, each pinned on its edge (ui-tree/read-tree.ts#screenChangedUnder, through the round that calls it).
 describe('what the stroke touched persists only as the rule says', () => {
   /** An idb read: the Application, `touched` under the touch-down (201,175), and identified rows `row_<from>…`. */

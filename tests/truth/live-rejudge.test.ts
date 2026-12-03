@@ -493,13 +493,13 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-forms-a83b-1.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
     ['android-forms-a83b-2.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
     ['android-forms-a83b-3.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
-    // A139's rule, live (2026-12-03, fix/a139-appcompat-decor-ids): the two changed cases whose pages list ids in the
-    // app's own package, three times, the swap logged in every run — views-appcompat-swap stopped and said changed, its
-    // sub-decor ids no id of the page's own (ADR 0018, the amendment "AppCompat's decor id names no screen");
-    // views-chrome-swap the goal claimed "fully visible after 1 swipe", `changed-claim`, known (residual 22).
-    ['android-changed-a139-4.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
-    ['android-changed-a139-5.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
-    ['android-changed-a139-6.json', 'visibility', { cases: 2, ok: 1, loud: 0, mismatches: 1 }],
+    // A141's rule, live (2026-12-03, fix/a141-scoped-screen-change): views-chrome-swap and the two kept-chrome scroll
+    // cells, three times, each premise logged in every run — views-chrome-swap stopped and said changed inside
+    // fragment_container (ADR 0018, the amendment "a page swapped inside a kept container"); views-chrome-fling and
+    // views-chrome-collapse the goal found after the jump, ok.
+    ['android-changed-a141-4.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    ['android-changed-a141-5.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    ['android-changed-a141-6.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
@@ -673,19 +673,42 @@ describe("live.ts --rejudge over the committed Android records of A136's first s
 describe("live.ts --rejudge over the committed Android records of A139's measurement", () => {
   // The two changed cases three times (2026-12-03, test/a139-shared-app-ids-lab), the swap logged in every run, each
   // the goal claimed "fully visible after 1 swipe" — `changed-claim`, both known as residual 22 until A139's rule told
-  // views-appcompat-swap's change (android-changed-a139-4…6.json) and its entry was struck off: here it reads as
-  // recorded, not known — exit 1; views-chrome-swap's stays known.
+  // views-appcompat-swap's change (android-changed-a139-4…6.json) and A141's told views-chrome-swap's
+  // (android-changed-a141-4…6.json), each entry struck off: here both read as recorded, not known — exit 1.
   it.each(['android-changed-a139-1.json', 'android-changed-a139-2.json', 'android-changed-a139-3.json'])(
-    "%s: views-appcompat-swap's claim not known, views-chrome-swap's known",
+    "%s: views-appcompat-swap's and views-chrome-swap's claims not known",
     { timeout: 60_000 },
     async (record) => {
       const { code, out } = await rejudgeInProcess(record, 'visibility');
-      expect(out).toMatch(/^# Live golden: 2 cases, 0 ok, 0 loud, 2 mismatches \(1 not known\), 0 skipped$/m);
+      expect(out).toMatch(/^# Live golden: 2 cases, 0 ok, 0 loud, 2 mismatches \(2 not known\), 0 skipped$/m);
       const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
-      expect(unknown).toEqual(['changed:views-appcompat-swap']);
+      expect(unknown).toEqual(['changed:views-appcompat-swap', 'changed:views-chrome-swap']);
       expect(code).toBe(1);
     },
   );
+});
+
+// A139's rule and A141's measurement: views-chrome-swap before the page inside a kept container was compared alone.
+describe("live.ts --rejudge over the committed Android records of A139's rule and A141's measurement", () => {
+  // A139's rule (2026-12-03, fix/a139-appcompat-decor-ids): views-appcompat-swap said changed, ok; A141's measurement
+  // (2026-12-03, test/a141-kept-chrome-counters): views-chrome-fling and views-chrome-collapse ok. In both,
+  // views-chrome-swap the goal claimed "fully visible after 1 swipe" — `changed-claim`, known as residual 22 until
+  // A141's rule told the change inside the kept container (android-changed-a141-4…6.json) and the entry was struck
+  // off: here it reads as recorded, not known — exit 1.
+  it.each([
+    ['android-changed-a139-4.json', { cases: 2, ok: 1 }],
+    ['android-changed-a139-5.json', { cases: 2, ok: 1 }],
+    ['android-changed-a139-6.json', { cases: 2, ok: 1 }],
+    ['android-changed-a141-1.json', { cases: 3, ok: 2 }],
+    ['android-changed-a141-2.json', { cases: 3, ok: 2 }],
+    ['android-changed-a141-3.json', { cases: 3, ok: 2 }],
+  ] as const)("%s: views-chrome-swap's claim not known, the others ok", { timeout: 60_000 }, async (record, want) => {
+    const { code, out } = await rejudgeInProcess(record, 'visibility');
+    expect(out).toMatch(new RegExp(`^# Live golden: ${want.cases} cases, ${want.ok} ok, 0 loud, 1 mismatches \\(1 not known\\), 0 skipped$`, 'm'));
+    const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
+    expect(unknown).toEqual(['changed:views-chrome-swap']);
+    expect(code).toBe(1);
+  });
 });
 
 // Round 16's merge: LE2's chooser records, taken on bugs/r16-le2 alone (cefccf3d), before the in-window backdrop.

@@ -288,7 +288,7 @@ checkout and installs it. It runs the live golden's `chooser` group (launch_app 
 live golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, each its own block with its own
 verdict (backlog A22). Every group runs by default; `--groups` names some of them, comma-joined. Each live run is
 bounded: `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s,
-backlog A34; 184 since A136, 186 since A139); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes
+backlog A34; 184 since A136, 186 since A139, 188 since A141); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes
 the larger of the two). It refuses to start
 with no serial, and the lab guard refuses any emulator that is not the lab AVD before anything is built. It also
 refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files

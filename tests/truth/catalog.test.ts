@@ -97,6 +97,10 @@ describe('the cell catalog', () => {
       'views/views-chrome-swap',
       'views/views-appcompat-swap-two',
       'views/views-chrome-swap-two',
+      'views/views-chrome-fling',
+      'views/views-chrome-collapse',
+      'views/views-chrome-fling-two',
+      'views/views-chrome-collapse-two',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -171,8 +175,8 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
     expect(drawnOver.targets.map((t) => [t.tag, t.slot, t.declared])).toEqual([['A', 0, 'open'], ['B', 0, 'covered'], ['A2', 1, 'open'], ['B2', 1, 'covered']]);
   });
 
-  it('A136, A139: the screen-change cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
-    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap'].flatMap((c) => [c, `${c}-two`])) {
+  it('A136, A139, A141: the screen-change and kept-chrome scroll cells and their `-two` twins, Android only, no targets (no golden row)', async () => {
+    for (const id of ['views-swap', 'views-actionbar-swap', 'views-dialog-swap', 'views-appcompat-swap', 'views-chrome-swap', 'views-chrome-fling', 'views-chrome-collapse'].flatMap((c) => [c, `${c}-two`])) {
       expect(await of(id)).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
     }
   });

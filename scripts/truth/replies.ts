@@ -262,10 +262,11 @@ export const idbReasonsSaid = (reply: string) => reply.includes(IDB_UNLISTS) && 
 
 /**
  * scroll_until's changed stop (src/interact/scroll-text.ts#changedText, src/ui-tree/read-tree.ts#ScreenChange): its
- * swipe replaced the screen — "stopped after N swipe(s) — the swipe CHANGED THE SCREEN: …" — and nothing found after it
- * is claimed. In its own words, not in a selector it echoes.
+ * swipe replaced the screen — "stopped after N swipe(s) — the swipe CHANGED THE SCREEN: …", or the page inside a kept
+ * container, which it names as a selector (src/interact/scroll-text.ts#changedInsideText: "… CHANGED THE SCREEN inside
+ * id:"fragment_container": …") — and nothing found after it is claimed. In its own words, not in a selector it echoes.
  */
-export const screenChangedSaid = (reply: string) => /stopped after \d+ swipes? — the swipe CHANGED THE SCREEN: /.test(ownWords(reply));
+export const screenChangedSaid = (reply: string) => /stopped after \d+ swipes? — the swipe CHANGED THE SCREEN(?: inside <selector>)?: /.test(ownWords(reply));
 
 /**
  * The reply names scroll_until as the remedy (the off-screen, outside-its-scroll-view and sliver refusals do: src/
