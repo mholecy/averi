@@ -1687,8 +1687,9 @@ a spinner is `bare` (still loading). The id kinds lose their own bare guard: `ba
 **What it changes.** On a bare read every not-found says the bare note (an assert's on uiautomator said the
 active-window hint, idb's nothing); a tap on a spinner layer says the loading note, not "close it first"; a flow's
 `wait:` on an empty presented layer says the presented note; optional steps on a bare read are skipped with their own
-failure, never `(not present)`. Golden over tests/fixtures/truth is expected `## Changed: 0`: no committed case ends
-on a bare read with a target.
+failure, never `(not present)`. Golden over tests/fixtures/truth is expected `## Changed: 0`: the committed cases
+that end on a bare read with a target — sheet-medium-edges.idb's E, F, G, H and M, an empty presented layer listed
+alone — stay `presented` (a `closeLayer` reading under a target, above), so none of them changes its verdict.
 
 **Residual.** A target matched only at 0×0 on an otherwise bare read (a launch tree) still says the zero-area note:
 `zeroArea` precedes `bare`, because a match of any area makes presence `yes` (verdict.ts#presenceVerdict) and that
