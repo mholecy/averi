@@ -20,9 +20,9 @@ package dev.averi.lab
 // ActionBar, in a dialog; and (backlog A139) under AppCompat's chrome (ViewsAppCompat.kt) and inside an app's kept
 // chrome (ViewsChromeSwap.kt).
 // They are not laid out from the slots: a ScrollView of rows as wide as their window, predicted nothing (their cells list no target).
-// views-dialog-swap's pages are not hosted by the activity's setContentView either: they live in a framework Dialog's
-// window (`dialogOver`), over a bare screen the activity hosts; views-appcompat-swap's are set through AppCompat's
-// delegate (MainActivity#host).
+// Where their pages lie is each cell's SwapWindow: views-dialog-swap's are not hosted by the activity's setContentView
+// either, but live in a framework Dialog's window (`dialogOver`), over a bare screen the activity hosts;
+// views-appcompat-swap's are set through AppCompat's delegate (MainActivity#host).
 //
 // And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt).
 
@@ -44,12 +44,23 @@ import kotlin.math.roundToInt
 
 /**
  * dp to px at `activity`'s density, rounded as Kotlin's roundToInt (half up): `px(16)` for whole dp, `px(SLOT_WIDTH)`
- * for a Dp. viewsScreen's, swapScreen's and ViewsAutoComplete.kt#fieldScreen's.
+ * for a Dp.
  */
 internal class Px(activity: Activity) {
     val density = activity.resources.displayMetrics.density
     operator fun invoke(dp: Int): Int = (dp * density).roundToInt()
     operator fun invoke(dp: Dp): Int = (dp.value * density).roundToInt()
+}
+
+/** How far an edge-to-edge page's first view lies below the screen's top, in dp: clear of the status bar. */
+internal const val STATUS_BAR_CLEARANCE = 40
+
+/**
+ * Marks `lab` ready once `screen` is laid out and drawn, as the Compose cells are (Presented.kt#PresentedLayer: 600 ms
+ * for a cell of no layer); never for a screen another cell has replaced.
+ */
+internal fun settleWhenDrawn(screen: View, lab: Lab) {
+    screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
 }
 
 /** The views family's layout, in dp, beside Base.kt's slot (SLOT_WIDTH, SLOT_HEIGHT, slotTop). */
@@ -148,30 +159,44 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     if (unplaced.isNotEmpty()) return unbuilt(activity, cell, "its ${unplaced.joinToString()} placed by no view")
     // Per view, not the window's ViewTreeObserver (which outlives this cell's views in the process).
     run.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> for ((tag, v) in reported) lab.frame(tag, onScreen(v)) }
-    // Ready once laid out and drawn, as the Compose cells (Presented.kt#PresentedLayer: 600 ms for a cell of no layer);
-    // never for a run another cell has replaced.
-    run.postDelayed({ if (run.isAttachedToWindow) lab.settled() }, 600)
+    settleWhenDrawn(run, lab)
     return run
 }
 
 // --- the screen-change cells (backlog A136; ADR 0018 residual 22) ---
 
 /**
- * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
- * twin, launched on page two. They differ by the window their pages lie in: `actionBar`, the activity's under that
- * ActionBar (ViewsAppCompat.kt#SwapBar; MainActivity#onCreate sets the theme by it); `dialog`, a framework Dialog's
- * (`dialogOver`); `chrome`, the activity's edge to edge inside an app's kept chrome (ViewsChromeSwap.kt#keptChrome);
- * none, the activity's edge to edge. Another screen-change cell is another entry.
+ * The window a screen-change cell's pages lie in. MainActivity#onCreate sets the activity's theme by it (a bar's, or
+ * edge to edge); swapScreen wraps the pages by it and pads them clear of the status bar where nothing else does.
  */
-internal enum class SwapCell(val id: String, val actionBar: SwapBar? = null, val dialog: Boolean = false, val chrome: Boolean = false) {
-    EDGE_TO_EDGE("views-swap"),
-    ACTION_BAR("views-actionbar-swap", actionBar = SwapBar.FRAMEWORK),
-    DIALOG("views-dialog-swap", dialog = true),
-    APP_COMPAT("views-appcompat-swap", actionBar = SwapBar.APP_COMPAT),
-    KEPT_CHROME("views-chrome-swap", chrome = true);
+internal enum class SwapWindow {
+    /** The activity's own window, edge to edge, no bar over it: the page itself clears the status bar. */
+    EDGE_TO_EDGE,
 
-    /** Whether the page lies under the status bar: the activity's own window, edge to edge, no bar over it. */
-    val edgeToEdge: Boolean get() = actionBar == null && !dialog && !chrome
+    /** The activity's window under the framework ActionBar (Theme.Material.Light.DarkActionBar): `content` below it. */
+    FRAMEWORK_BAR,
+
+    /** The activity's window under AppCompat's ActionBar and sub-decor (ViewsAppCompat.kt#AppCompatWindow). */
+    APP_COMPAT_BAR,
+
+    /** A framework Dialog's window (`dialogOver`), over the activity's edge-to-edge window. */
+    DIALOG,
+
+    /** The activity's window, edge to edge, inside an app's kept chrome (ViewsChromeSwap.kt#keptChrome). */
+    KEPT_CHROME,
+}
+
+/**
+ * A cell whose first drag on its list replaces the screen (`swapScreen`), keyed by its cell `id`; each has a `-two`
+ * twin, launched on page two. They differ by the `window` their pages lie in. Another screen-change cell is another
+ * entry.
+ */
+internal enum class SwapCell(val id: String, val window: SwapWindow) {
+    EDGE_TO_EDGE("views-swap", SwapWindow.EDGE_TO_EDGE),
+    ACTION_BAR("views-actionbar-swap", SwapWindow.FRAMEWORK_BAR),
+    DIALOG("views-dialog-swap", SwapWindow.DIALOG),
+    APP_COMPAT("views-appcompat-swap", SwapWindow.APP_COMPAT_BAR),
+    KEPT_CHROME("views-chrome-swap", SwapWindow.KEPT_CHROME);
 
     companion object {
         /** The screen-change cell `id` is, or is the twin of; null for any other cell, or for none. */
@@ -188,10 +213,10 @@ private const val ROWS = 30
  * replaces it, once the up has been dispatched, with page two: a title over the goal, plainly visible, no scroll view,
  * no id or label of page one's. The swap logs `screen` `two`. A `-two` twin starts on page two and logs nothing. Every
  * id is the swap cell's (`lab.views-swap.goal` on views-swap-two too), so a twin's dump is the read after the swap.
- * A `dialog` cell's pages (views-dialog-swap's) are a plain framework Dialog's content (320x560 dp, centred, not
- * cancelable) over a bare white screen, dismissed when that screen leaves the window; a `chrome` cell's lie inside the
- * kept chrome, the page's holder its container (ViewsChromeSwap.kt#keptChrome); the others' are the activity's own
- * (MainActivity#host).
+ * By the cell's SwapWindow: in a DIALOG the pages are a plain framework Dialog's content (320x560 dp, centred, not
+ * cancelable) over a bare white screen, dismissed when that screen leaves the window; in KEPT_CHROME they lie inside
+ * the kept chrome, the page's holder its container (ViewsChromeSwap.kt#keptChrome); in any other the holder is the
+ * activity's own content (MainActivity#host).
  */
 @SuppressLint("ClickableViewAccessibility")
 private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab): View {
@@ -209,8 +234,12 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
     }
     fun page(vararg views: View) = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        // Edge to edge, the title clear of the status bar.
-        setPadding(0, if (swap.edgeToEdge) px(40) else 0, 0, 0)
+        // Clear of the status bar where the page itself meets it.
+        val top = when (swap.window) {
+            SwapWindow.EDGE_TO_EDGE -> px(STATUS_BAR_CLEARANCE)
+            SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME -> 0
+        }
+        setPadding(0, top, 0, 0)
         views.forEach(::addView)
     }
     val pageTwo = {
@@ -247,14 +276,17 @@ private fun swapScreen(activity: Activity, cell: Cell, swap: SwapCell, lab: Lab)
         page(text("Page one", "page1", 64, 0xFFFFCC80.toInt()), list)
     }
     holder.addView(if (cell.id.endsWith(TWIN)) pageTwo() else pageOne())
-    val screen: View = if (swap.dialog) dialogOver(activity, holder, lab, px) else if (swap.chrome) keptChrome(activity, holder, px) else holder
-    // Ready once laid out and drawn, as viewsScreen's run; never for a screen another cell has replaced.
-    screen.postDelayed({ if (screen.isAttachedToWindow) lab.settled() }, 600)
+    val screen: View = when (swap.window) {
+        SwapWindow.DIALOG -> dialogOver(activity, holder, lab, px)
+        SwapWindow.KEPT_CHROME -> keptChrome(activity, holder, px)
+        SwapWindow.EDGE_TO_EDGE, SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR -> holder
+    }
+    settleWhenDrawn(screen, lab)
     return screen
 }
 
 /**
- * A `dialog` swap cell's window (views-dialog-swap's): a plain framework Dialog holding `content`, over the bare white
+ * A DIALOG swap cell's window (views-dialog-swap's): a plain framework Dialog holding `content`, over the bare white
  * screen this returns — dismissed when that screen leaves the window (another cell shown). Its touches logged as the
  * presented cells' are (Presented.kt#recordTouches): a dialog is a window of its own, which the activity's
  * dispatchTouchEvent never sees.

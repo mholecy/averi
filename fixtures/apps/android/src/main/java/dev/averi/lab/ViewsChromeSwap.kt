@@ -1,7 +1,7 @@
 package dev.averi.lab
 
 // The views family's kept-chrome swap cell (fixtures/apps/cells/views.json, backlog A139; ADR 0018 residual 22):
-// views-chrome-swap's pages (Views.kt#swapScreen, a `SwapCell` with `chrome`) inside the chrome an app keeps across a
+// views-chrome-swap's pages (Views.kt#swapScreen, a `SwapCell` whose window is KEPT_CHROME) inside the chrome an app keeps across a
 // fragment swap — a Material Toolbar over the container whose one child the swap replaces, over a Material
 // BottomNavigationView — each with an id of the app's own package (res/values/ids.xml: dev.averi.lab:id/toolbar,
 // fragment_container, bottom_navigation). A fragment swap without Fragments: the container keeps its id and its place,
@@ -45,7 +45,7 @@ internal fun keptChrome(activity: Activity, container: FrameLayout, px: Px): Vie
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(Color.WHITE)
         // Edge to edge: the toolbar clear of the status bar, as swapScreen's edge-to-edge title is.
-        setPadding(0, px(40), 0, 0)
+        setPadding(0, px(STATUS_BAR_CLEARANCE), 0, 0)
         addView(toolbar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(56)))
         addView(container, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         addView(navigation, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))

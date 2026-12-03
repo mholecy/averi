@@ -20,7 +20,7 @@ import { ANDROID, type KnownFile } from './known.js';
 // tests/truth/live-changed.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
-/** The ten dumps: each screen-change cell (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin. */
+/** Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and its `-two` twin's. */
 const SWAP_DUMPS = CHANGED_CELLS.flatMap((cell) => [cell, `${cell}-two`]);
 
 export const views: KnownFile = {

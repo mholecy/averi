@@ -47,25 +47,29 @@ class MainActivity : ComponentActivity() {
     /** Whether the content view is the Compose root (`compose`), not a views cell's run (Views.kt). */
     private var composing = false
     /**
-     * The ActionBar this activity was created under, if any (Views.kt#SwapCell.actionBar: the framework's for
-     * views-actionbar-swap, AppCompat's for views-appcompat-swap, and their twins). A window's theme is set once, before
-     * its decor exists, so `show` creates the activity again for a cell that wants another.
+     * The bar this activity was created under (`barOf`): FRAMEWORK_BAR for views-actionbar-swap, APP_COMPAT_BAR for
+     * views-appcompat-swap, and their twins; null, edge to edge, for every other cell. A window's theme is set once,
+     * before its decor exists, so `show` creates the activity again for a cell that wants another.
      */
-    private var actionBar: SwapBar? = null
-    /** AppCompat's decor, under SwapBar.APP_COMPAT alone (ViewsAppCompat.kt): a views cell's run is set through it. */
-    private var appCompat: AppCompatWindow? = null
+    private var bar: SwapWindow? = null
+    /**
+     * AppCompat's decor (ViewsAppCompat.kt), made when `bar` is APP_COMPAT_BAR and read only then: a views cell's run
+     * is set through it.
+     */
+    private lateinit var appCompat: AppCompatWindow
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val bar = SwapCell.of(cellOf(intent))?.actionBar
-        actionBar = bar
-        if (bar != null) {
+        bar = barOf(cellOf(intent))
+        when (bar) {
             // An ActionBar over the content, not edge to edge: the decor's `content` lies below the bar.
-            setTheme(bar.theme)
-            if (bar == SwapBar.APP_COMPAT) appCompat = AppCompatWindow(this, savedInstanceState)
-        } else {
+            SwapWindow.FRAMEWORK_BAR -> setTheme(android.R.style.Theme_Material_Light_DarkActionBar)
+            SwapWindow.APP_COMPAT_BAR -> {
+                setTheme(androidx.appcompat.R.style.Theme_AppCompat_Light_DarkActionBar)
+                appCompat = AppCompatWindow(this, savedInstanceState)
+            }
             // Edge to edge: the activity's window is the whole screen, so the cell lays its slots out from the
             // screen's top as the iOS app does (`ignoresSafeArea`).
-            enableEdgeToEdge()
+            else -> enableEdgeToEdge()
         }
         super.onCreate(savedInstanceState)
         catalog = Catalog.load(this)
@@ -114,8 +118,14 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra("cell")
             ?: intent?.data?.takeIf { it.scheme == "averilab" && it.host == "cell" }?.pathSegments?.firstOrNull()
 
+    /** The bar cell `id`'s activity is created under: its SwapWindow if that is a bar's, null for any other cell. */
+    private fun barOf(id: String?): SwapWindow? = when (val window = SwapCell.of(id)?.window) {
+        SwapWindow.FRAMEWORK_BAR, SwapWindow.APP_COMPAT_BAR -> window
+        SwapWindow.EDGE_TO_EDGE, SwapWindow.DIALOG, SwapWindow.KEPT_CHROME, null -> null
+    }
+
     private fun show(id: String) {
-        if (SwapCell.of(id)?.actionBar != actionBar) {
+        if (barOf(id) != bar) {
             // The other theme: the activity created again for `id` (onCreate reads it from the intent, the extra first).
             setIntent(Intent(intent).putExtra("cell", id))
             recreate()
@@ -140,7 +150,7 @@ class MainActivity : ComponentActivity() {
         if (c != null && c.supported && c.family == "views") {
             composing = false
             val run = viewsScreen(this, c, lab)
-            appCompat?.setContentView(run) ?: setContentView(run)
+            if (bar == SwapWindow.APP_COMPAT_BAR) appCompat.setContentView(run) else setContentView(run)
         } else if (!composing) {
             compose()
         }

@@ -341,9 +341,10 @@ export interface UiNode {
    * on a node uiautomator dumps with a resource-id in the `android:id/` namespace — the decor's `content`, the framework
    * ActionBar's `action_bar` and `action_bar_container`, the system-bar backgrounds, a system dialog's every view, and
    * the platform layouts an app builds screens from (a simple_list_item row's `text1`, a preference row's `title`, an
-   * AlertDialog's button1) — or with one of AppCompat's sub-decor entries in any package (`action_bar_root`,
-   * `decor_content_parent`, `action_bar_container`, `action_bar`, the action mode's bar and stub): AppCompat inflates
-   * its decor into the app, so those dump in the app's package on every screen an AppCompat activity shows.
+   * AlertDialog's button1) — or with one of AppCompat's sub-decor entries in any package
+   * (adapters/android-tree-dialect.ts#APPCOMPAT_DECOR_ENTRIES: the sub-decor's root, its ActionBar and the action
+   * mode's bar): AppCompat inflates its decor into the app, so those dump in the app's package on every screen an
+   * AppCompat activity shows.
    * `identifier` keeps the short name a selector asks for (`id:content`). What it is for: a framework's id names no
    * screen of the app by itself, so screen identity leaves it out of the ids a screen owns — a screen whose only ids are
    * such then says nothing either way (ui-tree/read-tree.ts#screenIdentity; ADR 0018, the amendments "a framework id
