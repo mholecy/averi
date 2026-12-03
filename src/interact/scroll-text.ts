@@ -1018,11 +1018,14 @@ function unaimableText(o: Extract<ScrollOutcome, { kind: 'unaimable' }>, describ
  * The `changed` stop (ui-tree/read-tree.ts#ScreenChange): the swipe CHANGED THE SCREEN — said loud, with its evidence (the
  * ids gone, where it touched down), what it likely was, and that nothing found after it is claimed. A plain Error,
  * never absence: the scroll did not look and miss, its own stroke replaced the screen, and an `optional:` step must
- * not skip it as "(not present)".
+ * not skip it as "(not present)". A change told inside a kept container (`ScreenChange.inside`) has its own words
+ * (`changedInsideText`): the container the stroke touched down in is still listed there, so "nothing it touched down
+ * on is still listed" and "dismissed a sheet" would both be false.
  */
 function changedText(o: Extract<ScrollOutcome, { kind: 'changed' }>, describe: string): string {
-  const { touchDowns, gone } = o.change;
-  const shown = `${gone.slice(0, CHANGED_IDS_QUOTED).map((id) => `id:${JSON.stringify(id)}`).join(', ')}${gone.length > CHANGED_IDS_QUOTED ? ', …' : ''}`;
+  const { touchDowns, gone, inside } = o.change;
+  if (inside !== undefined) return changedInsideText(o, describe, inside);
+  const shown = quotedIds(gone);
   const ids =
     gone.length === 1
       ? `the one element the read before it listed by id (${shown}) is not in the tree after it`
@@ -1038,6 +1041,37 @@ function changedText(o: Extract<ScrollOutcome, { kind: 'changed' }>, describe: s
     'If a sheet or a modal was open, it is gone: reopen it if the flow needs it — a target beneath one is reached by closing it first, never by scroll_until'
   );
 }
+
+/**
+ * The `changed` stop told inside a kept container (ui-tree/read-tree.ts#ScreenChange, A PAGE SWAPPED INSIDE A KEPT
+ * CONTAINER): the swipe changed the screen inside `id:"<inside>"` — the page's ids gone, nothing inside the container
+ * it touched down on still listed, the container itself kept — most likely the app swapped the page it shows. The
+ * headline is the whole screen's with the container named after it, so a reader keyed on "CHANGED THE SCREEN" reads
+ * both.
+ */
+function changedInsideText(o: Extract<ScrollOutcome, { kind: 'changed' }>, describe: string, inside: string): string {
+  const { touchDowns, gone } = o.change;
+  const scope = `id:${JSON.stringify(inside)}`;
+  const shown = quotedIds(gone);
+  const ids =
+    gone.length === 1
+      ? `the one element the read before it listed by id inside it (${shown}) is not in the tree after it`
+      : `none of the ${gone.length} elements the read before it listed by id inside it (${shown}) is in the tree after it`;
+  const target = o.found
+    ? 'The element is in the tree only after that change, on the new page: not judged, not claimed visible'
+    : 'The element is not in the tree after it either';
+  return (
+    `scroll_until ${describe} stopped after ${swipesText(o.swipes)} — the swipe CHANGED THE SCREEN inside ${scope}: ${ids}, ` +
+    `and nothing inside it that it touched down on at ${touchDowns.map(pointText).join(', ')} is still listed — ` +
+    `${scope} itself stayed, so the app most likely swapped the page it shows (a fragment, a tab), keeping what lies around it. ` +
+    `${target}, and no further swipe was sent. ` +
+    'If the flow needs the page before, go back to it — a target on it is reached there, never by scroll_until'
+  );
+}
+
+/** The first CHANGED_IDS_QUOTED of `gone` as selectors (`id:"…"`), an ellipsis after them when there are more. */
+const quotedIds = (gone: readonly string[]): string =>
+  `${gone.slice(0, CHANGED_IDS_QUOTED).map((id) => `id:${JSON.stringify(id)}`).join(', ')}${gone.length > CHANGED_IDS_QUOTED ? ', …' : ''}`;
 
 const CHANGED_IDS_QUOTED = 3;
 

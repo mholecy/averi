@@ -36,7 +36,6 @@ const IDB_RN_COVER = 'residual:ADR 0015 residual 4 — idb lists no bare React N
 const IDB_NO_SCROLL_VIEW = 'residual:ADR 0010 residual 5 — idb lists no scroll view: the tap, the plain stop and the strokes are judged on the screen alone';
 const BLUR = 'residual:ADR 0018 residual 9 — an in-window overlay idb or a reading-order run does not show is not seen';
 const NOT_YET_IN_TREE = 'residual:ADR 0018 residual 6 — a target not yet in the tree is stroked for';
-const SHARED_APP_IDS = 'residual:ADR 0018 residual 22 — two screens that share an id in the app\'s own package (a toolbar, a bottom navigation, a fragment container) are read as one: a stroke that replaces the one with the other is never told changed';
 const NO_ID_RESIDUAL = 'residual:ADR 0018 residual 20 — idb lists no identifier on a UIKit table cell label: an id-asked target there is never found, only said so';
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
@@ -97,14 +96,15 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // "fully visible after 1 swipe", the two pages sharing the decor's `android:id/` ids, android-changed-a136-1…3.json —
   // struck off by A136's second slice: no `android:id/` id is a screen's own (ADR 0018's amendment "a framework id
   // names no screen"), the change said, ok in three runs of three: android-changed-a136-4…6.json.)
-  // A139 (live-changed.ts; android-changed-a139-1…3.json): the drag swapped the page and averi claimed the goal "fully
-  // visible after 1 swipe" — inside the kept chrome the two pages share ids in the app's own package: the toolbar, the
-  // fragment container, the bottom navigation and its items' ids. The same in three runs of three. (Its twin
-  // changed:views-appcompat-swap — the same claim, the pages sharing AppCompat's `action_bar_container` and
-  // `action_bar` in the app's package, a139-1…3 — struck off by A139's rule: AppCompat's sub-decor ids are no screen's
-  // own (ADR 0018's amendment "AppCompat's decor id names no screen"), the change said, ok in three runs of three:
-  // android-changed-a139-4…6.json.)
-  ...each('android uiautomator', ['changed:views-chrome-swap'], SHARED_APP_IDS, 'changed-claim', 'visible'),
+  // (A139's two changed cases, live-changed.ts, android-changed-a139-1…3.json: the drag swapped the page and averi
+  // claimed the goal "fully visible after 1 swipe". changed:views-appcompat-swap, its pages sharing AppCompat's
+  // `action_bar_container` and `action_bar` in the app's package — struck off by A139's rule: AppCompat's sub-decor ids
+  // are no screen's own (ADR 0018's amendment "AppCompat's decor id names no screen"), the change said, ok in three runs
+  // of three: android-changed-a139-4…6.json. changed:views-chrome-swap, its pages sharing the kept chrome's ids in the
+  // app's own package (the toolbar, the fragment container, the bottom navigation and its items'), the same claim in
+  // a139-1…6 and a141-1…3 — struck off by A141's rule: the page inside the kept container is compared alone (ADR 0018's
+  // amendment "a page swapped inside a kept container"), the change said, ok in three runs of three:
+  // android-changed-a141-4…6.json.)
   // iOS, idb: no scroll view listed (LE2, docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md),
   // partly fixed by round 14's 11daf08 — ADR 0010's residual 5 the rest. P.fully and S.fully no longer claim a stop:
   // the eyes see the clip line, the stop fails after two strokes over the screen — P's touching down below `lower`,

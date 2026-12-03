@@ -79,7 +79,10 @@ system-bar backgrounds (read from dumps), is told changed (see "Amendment: a fra
 rewritten). Amended again 2026-12-03 (backlog A139): AppCompat's sub-decor ids, which dump in the app's package, are
 left out of a read's own ids as the platform's are, so a screen replaced under AppCompat's ActionBar is told changed;
 an app's own kept chrome still ties two screens (see "Amendment: AppCompat's decor id names no screen" below;
-residual 22 rewritten).
+residual 22 rewritten). Amended again 2026-12-03 (backlog A141): where the whole screen's ids keep two uiautomator
+reads one screen, the page inside the kept container the strokes touched down in is compared alone, so a page swapped
+inside an app's kept chrome is told changed; a page swapped for another list is not (see "Amendment: a page swapped
+inside a kept container" below; residual 22 rewritten).
 
 ## Context
 
@@ -1588,6 +1591,64 @@ it says nothing either way (pinned by a synthetic read in tests/ui-tree/read-tre
 the seven names to a view of its own, in its package, loses that id from its screen's own: the names are AppCompat's
 declared ids, and an app's view reusing one shares the resource with AppCompat's.
 
+## Amendment: a page swapped inside a kept container (2026-12-03, A141)
+
+An app's own chrome was the last thing tying the lab's screen-change cells. views-chrome-swap (ViewsChromeSwap.kt: a
+MaterialToolbar, a page holder `fragment_container`, a Material BottomNavigationView) keeps 14 ids of the app's own
+across the swap, so the two pages were one screen and the drag that replaced the page was claimed "fully visible after
+1 swipe". Before any rule, two counter-cells were measured inside the same chrome (ViewsChromeSwap.kt#ChromeScrollCell,
+backlog A141's first slice): views-chrome-fling, a list whose first drag jumps it 13 rows, so no row it listed is listed
+after and its rect is kept, and views-chrome-collapse, the same with an id-less header above the list that collapses on
+that drag, so the list's rect changes. A rule that tells the swap must read both as a scroll. Live, three runs of three
+on today's rule (docs/truth/live-records/android-changed-a141-1…3.json): the swap's claim, both counters ok.
+
+**Decision.** Where `anotherScreen` keeps two reads one screen, and both are uiautomator's, the question is asked again
+of the KEPT CONTAINER the strokes touched down in (ui-tree/read-tree.ts#keptScope): the deepest node of the read
+before that carries an id not a framework's, is structural and does not scroll, holds every touch-down, covers half the
+screen or more (`KEPT_SCOPE_FLOOR`), and whose role and id each read lists exactly once, at the same rect. The page in
+it is another when its descendants' own ids in the two reads are another screen's (`anotherScreen`, the container's own
+id left out) and no touch-down lies on a node that persists (`touchedPersists`) — nor, the scoped comparison's own
+excuse, on a scroll view among the container's descendants in the read after (`changedInside`). The change names the
+container (`ScreenChange.inside`), and `gone` holds the page's identifiers only. The whole screen's question, its
+sentence and every result it gave are unchanged.
+
+- *The excuse.* `touchedPersists` excuses a scroll view only at the very same rect, so alone it calls the collapse
+  changed: its rows all recycled and its list grew. The candidates, computed over every `X`/`X-two` pair of the
+  Android dumps with the live touch-downs (chrome-swap (540,1635), fling (540,1635), collapse (540,1701)): the scoped
+  comparison with `touchedPersists` alone tells chrome-swap and the collapse changed (the second false); with the
+  excuse, chrome-swap alone; every other pair — views-swap, -actionbar-, -dialog-, -appcompat-swap, form-keyboard and
+  form-keyboard-floating after `back` — reads as before under both.
+- *The floor.* `fragment_container` is 1080×1670 of a 1080×2220 screen, 75.2 %. Over the 47 scroll views of the
+  Android dumps the only other identified, non-scrolling container around one's centre is carousel-in-list-cut's C,
+  9.3 % — a panel of a page, not the page. Half is a judgement between them, pinned at its edge on the dumps (a
+  container of exactly half the screen told, one a pixel row shorter not; tests/ui-tree/read-tree.test.ts). No upper
+  bound: a container the size of the screen is a screen frame, its descendants the whole page.
+- *uiautomator only* (dialect.ts#TreeDialect.activeWindow, read inside read-tree.ts, so no caller passes it): the dump
+  lists one window, so a container kept in both reads is that window's, never a host listed beneath a presented layer.
+  On iOS a sheet lists over its host, and a dismissal stays the whole screen's question; `touchedPersists` is not
+  relaxed for it. Pinned: the same two trees under WDA's root mark tell no change.
+- *The sentence* (interact/scroll-text.ts#changedInsideText): "… the swipe CHANGED THE SCREEN inside
+  id:"fragment_container": none of the 11 elements the read before it listed by id inside it (…) is in the tree after
+  it, and nothing inside it that it touched down on at (540,1635) is still listed — id:"fragment_container" itself
+  stayed, so the app most likely swapped the page it shows (a fragment, a tab), keeping what lies around it. …" The
+  whole screen's words would be false there — the container it touched down in is still listed, and no sheet was
+  dismissed. The whole screen's sentence is byte for byte as it was; scripts/truth/replies.ts#screenChangedSaid reads
+  both, and every committed record rejudges as it did.
+- *Not chosen* (backlog A142): reading Material's `navigation_bar_item_…` part ids as library chrome, as AppCompat's
+  are. Alone it tells nothing — the pages still share the toolbar, `fragment_container`, `bottom_navigation` and the
+  items' menu ids — the names vary across Material versions, and the bar lies outside the kept container anyway.
+
+**What it changes.** `changed:views-chrome-swap` is said changed, ok in three runs of three
+(android-changed-a141-4…6.json; its entry struck from scripts/truth/live-known.ts), and `scrolled:views-chrome-fling`
+and `scrolled:views-chrome-collapse` stay ok. Golden over tests/fixtures/truth: `## Changed: 0` — it reads one tree
+per case.
+
+**The cost, stated.** A page swapped for another LIST inside a kept container is never told: the read after holds a
+scroll view under the touch-down, the excuse. So is a page swapped for an unrelated layout that the same stroke also
+scrolled. A swap whose container is listed twice, moves or resizes with it, is under half the screen, or holds only
+some of the touch-downs, says what the whole screen says — one screen. Each fails toward the claimed stop residual 22
+had, not toward a false `changed`.
+
 ## Residuals accepted
 
 (Numbered as before; 8 replaced by the sheet's bare dim after the full-screen leaf condition removed the Android background case.)
@@ -1853,11 +1914,13 @@ declared ids, and an app's view reusing one shares the resource with AppCompat's
    layers. `scroll_until` for the same targets is residual 6 (strokes for a target not yet in the tree). Golden: the tap
    rows of alert-dim, dim-cover and sheet-background (A–D; tests/differential/golden/presented.known.ts) and of
    form-picker (name, country, submit; tests/differential/golden/forms.known.ts) are filed as this residual.
-22. **On Android, a screen that shares an app id of its own with the next is never told changed; a screen with no id
-   of its own says nothing** (2026-12-02, A128, the amendment "a screen frame's id names no screen"; A136, the
-   amendment "a framework id names no screen"; 2026-12-03, A139, the amendment "AppCompat's decor id names no screen").
-   `anotherScreen` compares the ids a read owns: no screen frame's, none in the platform's `android:id/` namespace,
-   and none of AppCompat's sub-decor ids in the app's package. What that leaves:
+22. **On Android, a screen that shares an app id of its own with the next is told changed only inside a kept
+   container; a screen with no id of its own says nothing** (2026-12-02, A128, the amendment "a screen frame's id
+   names no screen"; A136, the amendment "a framework id names no screen"; 2026-12-03, A139, the amendment "AppCompat's
+   decor id names no screen"; A141, the amendment "a page swapped inside a kept container"). `anotherScreen` compares
+   the ids a read owns: no screen frame's, none in the platform's `android:id/` namespace, and none of AppCompat's
+   sub-decor ids in the app's package; where those keep two reads one, the page inside the kept container the strokes
+   touched down in is compared alone (read-tree.ts#keptScope). What that leaves:
    - *Told, measured live* (A136): the lab's screen-change cells (fixtures/apps/cells/views.json: a drag on a list of
      identified rows replaces the page with one that shows the goal; scripts/truth/live-changed.ts; their dumps with
      the page after the swap, the `-two` twins, in tests/ui-tree/read-tree.test.ts). Edge to edge under gesture
@@ -1871,7 +1934,12 @@ declared ids, and an app's view reusing one shares the resource with AppCompat's
      Theme.AppCompat.Light.DarkActionBar) the two pages share only the decor's `android:id/` ids and AppCompat's
      sub-decor ids in the app's package — `decor_content_parent` (a screen frame, from the status bar to the
      navigation bar), `action_bar_container` and `action_bar` — and since A139's rule the stroke is said changed
-     (android-changed-a139-4…6.json); before it, the same claim (a139-1…3).
+     (android-changed-a139-4…6.json); before it, the same claim (a139-1…3). Inside an app's kept chrome
+     (views-chrome-swap) the two pages share 14 ids of the app's own, and since A141's rule the stroke is said changed
+     inside `fragment_container`, the container that holds its touch-down (android-changed-a141-4…6.json); before it,
+     the same claim (a139-1…6, a141-1…3). Its counters in the same chrome, a list whose every listed row a drag
+     carries out of the tree at the same rect (views-chrome-fling) and at a rect its collapsing header changes
+     (views-chrome-collapse), read as a scroll before the rule and after it.
    - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
      `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
      the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
@@ -1887,15 +1955,19 @@ declared ids, and an app's view reusing one shares the resource with AppCompat's
      read pinned in tests/ui-tree/read-tree.test.ts, no lab dump). Such a read is never told another screen, as a read
      with no id at all never was (the amendment "idb's presented layer", its Residuals).
    - *Still one screen*: other ids an app's own package carries across its screens — a toolbar, a bottom navigation or
-     a fragment container a fragment swap keeps: two screens that share one are read as one, and a stroke that replaced
-     the one with the other is not told. A presented window that shares an id of its own with the screen beneath keeps
-     it one screen, as on iOS. Measured live (A139, android-changed-a139-1…6.json; the pair's shared ids pinned in
-     tests/truth/live-changed.test.ts): inside an app's kept chrome (views-chrome-swap) the two pages share the
-     toolbar, the fragment container, which holds the stroke's touch-down, the bottom navigation, and its items' ids
-     (each item its menu id, its parts Material's `navigation_bar_item_…` ids). It claimed the goal "fully visible
-     after 1 swipe" in six runs of six, known (scripts/truth/live-known.ts). What could tell it — the comparison scoped
-     to the smallest persistent container holding the touch-down, Material's item-part ids read as library chrome — waits
-     on a counter-pair measured live (backlog).
+     a fragment container a fragment swap keeps — where the strokes touched down in no kept container: none holds them
+     all, covers half the screen, and is listed once at the same rect in both reads (the container moved, resized or
+     listed twice with the swap; the strokes on the chrome itself). Two screens that share such an id are then read as
+     one, and a stroke that replaced the one with the other is not told. Nor is a page swapped inside a kept container
+     for another list, or for a layout the same stroke also scrolled: a scroll view under the touch-down in the read
+     after excuses it (the amendment's cost). A presented window that shares an id of its own with the screen beneath
+     keeps it one screen, as on iOS, which is never compared inside a container. No lab cell holds these shapes; the
+     edges are pinned on edited views-chrome-swap dumps (tests/ui-tree/read-tree.test.ts).
+   - *Told where it should not be* (not this residual's, stated beside it): a list edge to edge, in no kept container,
+     whose header collapses on the drag (its rect changes) and whose rows carry ids that all recycle reads as another
+     screen by the whole screen's ids, nothing persisting under the touch-down — a loud `changed` (the RECYCLED ROWS
+     residual of read-tree.ts#ScreenChange; pinned on views-chrome-collapse's pair with the chrome's ids taken off,
+     tests/ui-tree/read-tree.test.ts; backlog).
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
