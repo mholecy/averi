@@ -1941,14 +1941,16 @@ had, not toward a false `changed`.
      carries out of the tree at the same rect (views-chrome-fling) and at a rect its collapsing header changes
      (views-chrome-collapse), read as a scroll before the rule and after it. Edge to edge, views-swap's page one swapped
      for another list under the touch-down, its rect differing on the top and both sides (views-list-swap), is said
-     changed (android-changed-a145-1…3.json).
-   - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
-     `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
-     the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
-     app's ids; a full-screen dialog whose `content` stops short of 90% of the screen (dialog-views-fullscreen.xml's,
-     88.5%) owns its own lab ids, not `content`. Each is one dump, not a pair: that a replaced screen there is told is
-     read from the ActionBar pair. Switching the lab emulator's navigation mode for a live pair changes the Gate B
-     device, so it is the owner's to do.
+     changed (android-changed-a145-1…3.json). Under three-button navigation (the owner switched emulator-5554 for one
+     run and back, 2026-12-03) the same nine cases read as under gestures, three times: every changed case said
+     changed, views-chrome-fling and views-chrome-collapse found, views-edge-collapse's known claim
+     (android-changed-3btn-1…3.json); bands-three-button's five cases ok (android-bands-3btn-1.json).
+   - *Told, read from dumps, not run live*: in a window that is not edge to edge (bottom-sheet-dialog.xml, the
+     background below a `content` ending at y 2154) the decor's ids are `android:id/`, as under three-button navigation
+     (bands-three-button.xml, its `navigationBarBackground` at [0,2088][1080,2220]), so the reads own only their app's
+     ids; a full-screen dialog whose `content` stops short of 90% of the screen (dialog-views-fullscreen.xml's, 88.5%)
+     owns its own lab ids, not `content`. Each is one dump, not a pair: that a replaced screen there is told is read
+     from the ActionBar pair.
    - *Says nothing*: a read whose ids all lie on screen frames — the decor's `content` alone (10 of the Android
      fixtures: the lab's carousels, held-no, alert-dim), or an app's id on its own screen-filling root (views-banner's
      and views-drawn-over's `run`, left out with the frame) — and a read whose every id is the platform's: the system's

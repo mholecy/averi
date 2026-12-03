@@ -508,6 +508,13 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-changed-a145-1.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
     ['android-changed-a145-2.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
     ['android-changed-a145-3.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
+    // A139's three-button half (2026-12-03, the owner's run: emulator-5554 switched to three-button navigation and
+    // back, main at 053c4d5d): the same nine cases three times, as under gestures — views-edge-collapse's known claim
+    // each time; bands-three-button's five cases once, ok.
+    ['android-changed-3btn-1.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
+    ['android-changed-3btn-2.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
+    ['android-changed-3btn-3.json', 'visibility', { cases: 9, ok: 8, loud: 0, mismatches: 1 }],
+    ['android-bands-3btn-1.json', 'visibility', { cases: 5, ok: 5, loud: 0, mismatches: 0 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);

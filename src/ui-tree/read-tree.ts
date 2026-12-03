@@ -641,8 +641,8 @@ export const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): bo
  *   never told changed; nor, on Android, is a screen replaced by one that keeps another id of the app's own package —
  *   a toolbar, a bottom navigation, a fragment container a fragment swap keeps (ADR 0018, residual 22) — unless the
  *   page lies inside a KEPT CONTAINER that holds the strokes (below). Told, measured live: edge to edge, in a centred
- *   dialog, under the framework ActionBar and under AppCompat's, and a page swapped inside an app's kept chrome; under
- *   three-button navigation and off edge to edge, read from dumps;
+ *   dialog, under the framework ActionBar and under AppCompat's, and a page swapped inside an app's kept chrome, under
+ *   gesture and three-button navigation; off edge to edge, read from dumps;
  * - a LIST-TO-LIST swap inside a kept container is never told: the read after's page holds a scroll view under the
  *   touch-down, which excuses it as a list scrolled while its rect changed (below);
  * - RECYCLED ROWS give a loud stop: under idb, which lists no scroll view, a fling that replaces every identified row
