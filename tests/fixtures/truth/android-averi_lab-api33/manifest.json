@@ -696,6 +696,50 @@
       },
       "screenshot": "views-list-swap-two.png",
       "truth": "views-list-swap-two.truth.json"
+    },
+    {
+      "file": "views-appcompat-toolbar.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-toolbar.png",
+      "truth": "views-appcompat-toolbar.truth.json"
+    },
+    {
+      "file": "views-appcompat-actionmode.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-actionmode.png",
+      "truth": "views-appcompat-actionmode.truth.json"
+    },
+    {
+      "file": "views-appcompat-toolbar-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-toolbar-two.png",
+      "truth": "views-appcompat-toolbar-two.truth.json"
+    },
+    {
+      "file": "views-appcompat-actionmode-two.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-appcompat-actionmode-two.png",
+      "truth": "views-appcompat-actionmode-two.truth.json"
     }
   ]
 }
