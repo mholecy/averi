@@ -121,8 +121,8 @@ probe, then the settle's first sample); the read-count tests guard the hand-off.
 **A148 (S8). The recognizer's fold answers the match question too** (verify text and OCR; cost S; no device; golden
 Changed 0).
 ADR 0025 gives equality a deep answer (src/verify/ocr-fold.ts#readingDifference), but for a `match:` pattern
-src/verify/text-parity.ts#foldedMatch and #readingFoldMatch assemble the answer from four low-level exports
-(#ocrFoldPattern, #foldFree, #readingFolds, #ocrFold in ocr-fold.ts) and must know the attempt order, the RegExp
+text-parity's `foldedMatch` and `readingFoldMatch` (deleted by A148 for src/verify/ocr-fold.ts#readingMatch) assemble
+the answer from four low-level exports (#ocrFoldPattern, #foldFree, #readingFolds, #ocrFold in ocr-fold.ts) and must know the attempt order, the RegExp
 try/catch and the fallback. Twelve of the thirteen fold commits touched both files. ocr-fold.ts (538 lines) has no test
 file of its own and is tested through 57 `evaluateOcrAssert` calls that build OcrLine boxes. Proposal: a `readingMatch`
 beside `readingDifference` owns the attempt order and the never-throw rule; the three helpers become private;
