@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseTouchableRegion } from '../../src/adapters/android-wm.js';
 import type { Rect } from '../../src/adapters/types.js';
 import { describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
-import { parseDump } from '../helpers/android-dumps.js';
+import { admitted, parseDump } from '../helpers/android-dumps.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
@@ -44,7 +44,7 @@ function floating({ submitAt, moved = [], region = IME.shown.touchable }: { subm
   fake.viewportSize = { width: 1080, height: 2220 };
   // The witness answers shown when asked: a test that pins it unasked counts its queries.
   const keyboard = fake.attachKeyboard({ state: 'shown', frame: BAND }, 'shown');
-  keyboard.touchableAnswers.current = { witness: 'shown', region: parseTouchableRegion(region) };
+  keyboard.panelsAnswers.current = admitted(BAND, { witness: 'shown', region: parseTouchableRegion(region) });
   return { fake, keyboard };
 }
 const failure = async (fake: FakeAdapter, selector: string, options: Parameters<typeof scrollUntilVisible>[2] = FAST): Promise<string> => {

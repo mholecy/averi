@@ -302,7 +302,7 @@ describe('scrollUntilVisible — the soft keyboard', () => {
    * (as `asks`); these are the same scenarios at the DRIVER, counted as the
    * fake oracle saw them — the queries a device would answer, which is what
    * the keyboard reading's cost table promises (ui-tree/keyboard-cover.ts).
-   * `[window, touchable, witness]`.
+   * `[window, panels, witness]`.
    */
   it.each([
     ['a band that changes nothing (a clean stop clear above it): no witness', { startY: 500 }, [], {}, [1, 1, 0]],
@@ -316,7 +316,7 @@ describe('scrollUntilVisible — the soft keyboard', () => {
     if (witnessQueue.length > 0) fake.attachedKeyboard.witnessAnswers.queue = [...witnessQueue];
     await scrollUntilVisible(fake, 'id:priority_select', { ...FAST, ...opts });
     const k = fake.attachedKeyboard;
-    expect([k.windowAnswers.queries, k.touchableAnswers.queries, k.witnessAnswers.queries]).toEqual(counts);
+    expect([k.windowAnswers.queries, k.panelsAnswers.queries, k.witnessAnswers.queries]).toEqual(counts);
   });
 
   it('a round whose tree did not read strokes in the box the last read round\'s band left: its touch-down above the IME, the band\'s stroke point for point', async () => {

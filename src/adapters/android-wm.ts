@@ -1,9 +1,11 @@
 import { BOUNDS_PATTERN, parseBounds } from './android-bounds.js';
-import { rectIntersection, type FocusedWindow, type KeyboardWitness, type Rect, type SoftKeyboard } from './types.js';
+import { rectArea, rectIntersection, rectText, sameRect, type FocusedWindow, type KeyboardWitness, type Rect, type SoftKeyboard } from './types.js';
 
 /**
  * The window manager's and the input method's dumps (`dumpsys window …`, `dumpsys input_method`) as the adapter reads
- * them: each read's shell line and its parser, with no device call here (android.ts sends the lines).
+ * them: each read's shell line and its parser, with no device call here (android.ts sends the lines) — and the API-33
+ * rules that decide what of the keyboard window's touchable region to trust (`panelsBeyond`, with `RegionRefusal` and
+ * the notice that says a refusal, `regionNotice`), which the adapter's keyboard oracle applies before it answers.
  *
  * The reads of `dumpsys window displays` and `dumpsys window windows` (parseImeInsets, parseStatusBand,
  * parseNavigationBand, parseFocusedWindow, defaultDisplayFocus) answer for one display, the default one: another
@@ -261,6 +263,131 @@ export function parseTouchableRegion(out: string): readonly Rect[] | undefined {
     rects.push({ x: left, y: top, width: right - left, height: bottom - top });
   }
   return rects;
+}
+
+/**
+ * What TOUCHABLE_COMMAND read, in one call (android.ts#AndroidAdapter.keyboardTouchable): the input method's own
+ * "shown" (the same fact as the oracle's `witness()`, from the same call as the region, so the two are of one moment)
+ * and the keyboard window's touchable region as rects in screen units — `undefined` when the call failed, printed no
+ * region, or printed one parseTouchableRegion could not read whole. Raw facts, no policy: what of it counts is
+ * `panelsBeyond`'s. Exported for the live golden's kf judges (scripts/truth/live-forms.ts#measuredPanel).
+ */
+export interface TouchableRead {
+  witness: KeyboardWitness;
+  region: readonly Rect[] | undefined;
+}
+
+/**
+ * Why `panelsBeyond` refused a region, or part of one — a closed set, one
+ * case per rule it applies (not a free string, so a test or a caller need
+ * not match its wording):
+ * - `unreadable`: the input method said `shown` in the same call and the
+ *   region line was missing or could not be read whole;
+ * - `witness-not-shown`: the region held rects beside the band, but the
+ *   input method said `hidden` or `unknown` in the same call;
+ * - `no-band-rect`: no rect of the region is the band, byte for byte;
+ * - `rects-dropped`: `dropped` of its rects lie outside the screen the band
+ *   spans or have no area (the rest are admitted).
+ * Rendered in one place, `refusalText`.
+ */
+export type RegionRefusal =
+  | { kind: 'unreadable' }
+  | { kind: 'witness-not-shown'; witness: Exclude<KeyboardWitness, 'shown'> }
+  | { kind: 'no-band-rect' }
+  | { kind: 'rects-dropped'; dropped: number };
+
+/** The clause the refusal notice says for a refusal — the one rendering of `RegionRefusal`. */
+function refusalText(refusal: RegionRefusal): string {
+  switch (refusal.kind) {
+    case 'unreadable':
+      return 'the region could not be read';
+    case 'witness-not-shown':
+      return `the input method said ${refusal.witness} in the same call`;
+    case 'no-band-rect':
+      return 'no rect of it is the band';
+    case 'rects-dropped':
+      return `${refusal.dropped} of its rects lie outside the screen the band spans, or have no area`;
+  }
+}
+
+/**
+ * Which rects of the keyboard window's touchable region count as covered
+ * BESIDE the inset band (the floating-Gboard device check, the bug note
+ * below), and — when the region held something it did NOT admit, or could
+ * not be read although the input method said shown — why (`refused`, for the
+ * one-line notice the adapter writes, `regionNotice`: a device check must be able to tell
+ * "no panel" from "a panel refused, and for which reason"). `refused`
+ * is absent for a region that is just the band (docked) and for a call that
+ * failed whole (nothing was learned). Measured on API 33 (emulator-5554,
+ * 1080x2220): a floating Gboard's band was its 132-px collapse strip
+ * `[0,2088][1080,2220]` and its region
+ * `SkRegion((359,1269,1040,1912)(0,2088,1080,2220))` — the panel is the
+ * second rect; a docked one's region was exactly its band; a HIDDEN one's
+ * region was not empty, and after a landscape keyboard it was stale, in
+ * landscape coordinates, in portrait. So the region is never evidence on
+ * its own, and the rules are:
+ * - only beside a `shown` band — the oracle's `panels(band)` is asked only then;
+ * - only when the input method, in the same call, says SHOWN (its
+ *   `mInputShown`) — `hidden` and `unknown` alike admit nothing: this is a
+ *   precondition for new evidence, not the veto over a band the window
+ *   state already reported (ui-tree/keyboard-cover.ts#witnessDenies), so a witness that cannot be
+ *   asked leaves the band alone;
+ * - only a region that holds the band itself, byte for byte — every shown
+ *   region measured did; one that does not is not of this moment (the
+ *   stale-rotation case) or not of a shape that was measured, and is
+ *   ignored whole;
+ * - of the rest, every rect with positive area that lies inside the screen
+ *   the band spans — from 0,0 to the band's right and bottom edges, the
+ *   current orientation by construction (a docked or collapsed band runs
+ *   the screen's width to its bottom) — and is not the band.
+ * Fail open everywhere, as the keyboard reading does: an unreadable region
+ * (`undefined`) is none. Docked: nothing beyond the band.
+ * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md
+ *
+ * THE BRITTLE PART: the exact-band test. A floating
+ * keyboard whose region strip is not equal to its inset frame — another
+ * navigation mode, a strip that leaves out the nav bar, an IME whose
+ * touchable insets differ from its content insets, a band that is not full
+ * width (a side nav bar, landscape, a split keyboard), where Skia's region
+ * would merge a panel sharing its rows into other rects — has its whole
+ * region dropped, and the panel goes back to being invisible: the `d`-key
+ * tap of the device check, no worse than with no panel read. None of these is
+ * measured; each refusal is SAID once (`refused`), so a device check can
+ * tell them apart.
+ *
+ * Exported for the live golden's kf judges (measuredPanel in scripts/truth/live-forms.ts), which admit a floating panel
+ * by these rules and no others.
+ */
+export function panelsBeyond(band: Rect, read: TouchableRead): { panels: readonly Rect[]; refused?: RegionRefusal } {
+  const { witness, region } = read;
+  if (region === undefined) {
+    // Said only when the input method said shown in the same call: the call ran, and the region line was missing or
+    // unreadable.
+    return witness === 'shown' ? { panels: [], refused: { kind: 'unreadable' } } : { panels: [] };
+  }
+  const beyond = region.filter((r) => !sameRect(r, band));
+  if (beyond.length === 0) return { panels: [] }; // the band alone (docked), or an empty region
+  if (witness !== 'shown') return { panels: [], refused: { kind: 'witness-not-shown', witness } };
+  if (!region.some((r) => sameRect(r, band))) return { panels: [], refused: { kind: 'no-band-rect' } };
+  const right = band.x + band.width;
+  const bottom = band.y + band.height;
+  const panels = beyond.filter((r) => rectArea(r) > 0 && r.x >= 0 && r.y >= 0 && r.x + r.width <= right && r.y + r.height <= bottom);
+  const dropped = beyond.length - panels.length;
+  return dropped === 0 ? { panels } : { panels, refused: { kind: 'rects-dropped', dropped } };
+}
+
+/**
+ * The one-line `averi:` notice for a region `panelsBeyond` refused: the read's region, the band, why
+ * (`refusalText`), and how much of it is still judged — `panels`, what was admitted. The adapter writes it on stderr,
+ * each distinct line once (android.ts#AndroidAdapter.keyboardPanels).
+ */
+export function regionNotice(band: Rect, read: TouchableRead, panels: readonly Rect[], refused: RegionRefusal): string {
+  const region = read.region === undefined ? 'region' : `region ${read.region.map(rectText).join(' + ') || '(empty)'}`;
+  return (
+    `averi: the soft keyboard window's touchable ${region} beside its band ${rectText(band)} — ` +
+    `${refusalText(refused)}, so ${panels.length === 0 ? 'no panel of it is' : 'only part of it is'} judged as covered ` +
+    '(docs/bugs/2026-10-05-android-floating-gboard-keyboard.md)'
+  );
 }
 
 /** One `InsetsSource …` entry of a display's InsetsState, as `dumpsys window displays` lists it. */

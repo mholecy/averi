@@ -1,4 +1,4 @@
-import { KEYBOARD_ROLE, type AppHolder, type DeviceAdapter, type DeviceScreen, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardTouchable, type KeyboardWitness, type DeepLinkOptions, type LaunchOptions, type Point, type Rect, type SoftKeyboard, type Stroke, type TypingDelivery, type UiNode } from '../../src/adapters/types.js';
+import { KEYBOARD_ROLE, type AppHolder, type DeviceAdapter, type DeviceScreen, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type DeepLinkOptions, type LaunchOptions, type Point, type Rect, type SoftKeyboard, type Stroke, type TypingDelivery, type UiNode } from '../../src/adapters/types.js';
 import type { RgbaImage } from '../../src/verify/capture.js';
 import { NOT_PRINTABLE_ASCII, type Typeable } from '../../src/adapters/typeable.js';
 import { NO_EYES } from './eyes.js';
@@ -391,13 +391,14 @@ export class FakeKeyboard implements KeyboardOracle {
   }
 
   /**
-   * The keyboard window's touchable region with the input method's word. Default: the witness could not be asked and no
-   * region read — no panel, the band alone.
+   * The panels the keyboard's window covers beyond the band, as the adapter admitted them. Default: none, whole — what a
+   * failed call answers, the band alone. Script one from a measured region with tests/helpers/android-dumps.ts#admitted,
+   * so the platform's own rule stays in the test's path.
    */
-  readonly touchableAnswers = new ScriptedAnswer<KeyboardTouchable>({ witness: 'unknown', region: undefined });
+  readonly panelsAnswers = new ScriptedAnswer<KeyboardPanels>({ panels: [], whole: true });
 
-  async touchable(): Promise<KeyboardTouchable> {
-    return this.touchableAnswers.next();
+  async panels(_band: Rect): Promise<KeyboardPanels> {
+    return this.panelsAnswers.next();
   }
 }
 
@@ -409,7 +410,7 @@ export const FAST = { ambiguous: 'first' as const, timeoutMs: 200, pollMs: 2, ey
 
 /**
  * One ordered log of everything the keyboard guard and dismissal do to the device — and ask of its keyboard oracle,
- * when it has one: `read`, `keyboard?`, `witness?`, `touchable?`, `key:back`, `tap:x,y`.
+ * when it has one: `read`, `keyboard?`, `witness?`, `panels?`, `key:back`, `tap:x,y`.
  */
 export function recorded(fake: FakeAdapter): string[] {
   const events: string[] = [];
@@ -424,7 +425,7 @@ export function recorded(fake: FakeAdapter): string[] {
   if (fake.keyboard !== undefined) {
     wrap(fake.keyboard, 'state', () => 'keyboard?');
     wrap(fake.keyboard, 'witness', () => 'witness?');
-    wrap(fake.keyboard, 'touchable', () => 'touchable?');
+    wrap(fake.keyboard, 'panels', () => 'panels?');
   }
   wrap(fake, 'pressKey', (key: string) => `key:${key}`);
   wrap(fake, 'tap', (x: number, y: number) => `tap:${x},${y}`);

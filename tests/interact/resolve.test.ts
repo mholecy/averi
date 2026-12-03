@@ -919,7 +919,7 @@ describe('a tap target under the app\'s chrome (2026-10-09)', () => {
     await expect(tapElement(up, 'id:row', OPTS)).rejects.toThrow(
       'id:row is under button "Next" (0,1100 1080x200) at its centre (540,1250), drawn over it; only a 1080x50 part of it shows above the soft keyboard, under the 65x65 a tap may be moved to',
     );
-    expect(upEvents).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?']);
+    expect(upEvents).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?']);
     // A witness that denies the band: not cut — the strip is tapped whole, as with no keyboard.
     const stale = androidSheet(1350);
     stale.attachedKeyboard.witnessAnswers.current = 'hidden';

@@ -697,7 +697,7 @@ export function outOfProcessKeyboard(platform: Platform, keyboard: Rect | undefi
  * (`band`, the keyboard frame the app hears of: under a floating Gboard only the 132-px strip at the screen's bottom,
  * `[0,2088][1080,2220]` on averi_lab). Parsed by averi's own readers (src/adapters/android-wm.ts#parseInputShown,
  * #parseTouchableRegion: one parser of the dump, D69), but admitted by the harness's own rule — every rect but the band
- * — never by averi's (`ui-tree/keyboard-cover.ts#panelsBeyond`): the capture is ground truth, and must not share the
+ * — never by averi's (`adapters/android-wm.ts#panelsBeyond`): the capture is ground truth, and must not share the
  * rule the golden checks (docs/bugs/2026-10-05-android-floating-gboard-keyboard.md). Docked, the region is the band:
  * none. Unreadable, or the input method not saying shown: none.
  */

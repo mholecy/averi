@@ -160,6 +160,17 @@ export function sameRect(a: Rect, b: Rect): boolean {
 }
 
 /**
+ * How a sentence quotes a NODE's rect: `x,y wxh`, in tree units (device
+ * pixels on Android). One spelling for every sentence. Here, below
+ * ui-tree/geometry.ts (which re-exports it beside `frameText`, the pair's
+ * note there), so Android's refused-region notice
+ * (adapters/android-wm.ts#regionNotice) quotes rects in it with no second spelling.
+ */
+export function rectText(r: Rect): string {
+  return `${r.x},${r.y} ${r.width}x${r.height}`;
+}
+
+/**
  * The same rect to within a pixel on every side — at most 1 unit of x, y,
  * width and height apart. `sameRect`'s sibling, kept beside it so rect
  * equality has one owner with two honestly named questions.
@@ -797,8 +808,9 @@ export type SoftKeyboard =
        * (one command, the band only): a reading
        * (`ui-tree/keyboard-cover.ts#readKeyboard`, the one composer of an
        * oracle reading, behind every reader of the keyboard) adds them from
-       * `KeyboardOracle.touchable()` when the band is up, by `panelsBeyond`'s
-       * rules there. Absent: none, or not read (the in-tree model, a docked
+       * `KeyboardOracle.panels(frame)` when the band is up — admitted by the
+       * adapter's rules (Android's: adapters/android-wm.ts#panelsBeyond).
+       * Absent: none, or not read (the in-tree model, a docked
        * keyboard whose region IS the band, a region that could not be
        * trusted). Every question a reading answers about a point or a rect
        * tests `frame` AND these.
@@ -848,9 +860,9 @@ export type SoftKeyboard =
  * under a covering keyboard, and "back was pressed (it may have
  * navigated)" would be false.
  *
- * Both methods NEVER throw and never guess: a command that fails, times out or
- * prints something unrecognised is `unknown`, and callers behave as if no
- * answer were given. Neither is memoized (unlike `viewport`): the answer
+ * Its methods NEVER throw and never guess: a command that fails, times out or
+ * prints something unrecognised is `unknown` (for `panels`, none), and callers behave as if no
+ * answer were given. None is memoized (unlike `viewport`): the answer
  * changes with every focus, and the registry keeps one adapter for a whole
  * session — a cached `hidden` would veto every later dismissal.
  */
@@ -895,33 +907,35 @@ export interface KeyboardOracle {
    */
   witness(): Promise<KeyboardWitness>;
   /**
-   * The keyboard WINDOW's touchable region and the input method's word,
-   * read together in ONE call (the floating-Gboard device check, the bug
-   * note on `SoftKeyboard.panels`). Raw facts, no
-   * policy: what of the region counts as covered — only beside a `shown`
-   * band, only with the input method saying shown, only rects that fit the
-   * band's screen, never the band itself — is
-   * `ui-tree/keyboard-cover.ts#panelsBeyond`'s, and it is asked only after
-   * `state()` read `shown`, and only for a question about area (the region alone was measured
-   * non-empty while hidden and stale after a rotation, so it is never
-   * evidence on its own). A method of its own, not part of `state()`, for
-   * the reason `witness` gives: one call that sometimes runs two commands
-   * would hide the cost. Never throws: a failed call is
-   * `{ witness: 'unknown', region: undefined }`.
+   * The rects the keyboard's WINDOW covers beyond `band` — `state()`'s
+   * shown frame — admitted by the platform's own rules (the floating-Gboard
+   * device check, the bug note on `SoftKeyboard.panels`). Platform
+   * knowledge, hence behind the adapter, as `state()`'s: on Android the
+   * keyboard window's touchable region read with the input method's word in
+   * ONE call, and what of it counts — only with the input method saying
+   * shown in that call, only a region that holds the band exactly, only
+   * rects that fit the band's screen, never the band itself — is
+   * `adapters/android-wm.ts#panelsBeyond`'s; a refusal is said once on
+   * stderr by the adapter. Asked only after `state()` read `shown`, and only
+   * for a question about area (the region alone was measured non-empty
+   * while hidden and stale after a rotation, so it is never evidence on its
+   * own). A method of its own, not part of `state()`, for the reason
+   * `witness` gives: one call that sometimes runs two commands would hide
+   * the cost. Never throws: a failed call is `{ panels: [], whole: true }` —
+   * nothing learned, nothing refused.
    */
-  touchable(): Promise<KeyboardTouchable>;
+  panels(band: Rect): Promise<KeyboardPanels>;
 }
 
-/**
- * What `KeyboardOracle.touchable()` read: the input method's own "shown"
- * (the same fact as `witness()`, from the same call as the region, so the
- * two are of one moment) and the keyboard window's touchable region as
- * rects in screen units — `undefined` when the call failed, printed no
- * region, or printed one the adapter could not read whole.
- */
-export interface KeyboardTouchable {
-  witness: KeyboardWitness;
-  region: readonly Rect[] | undefined;
+/** What `KeyboardOracle.panels` admitted beside a shown band. */
+export interface KeyboardPanels {
+  /** The rects covered beyond the band; [] for none (docked, refused, unreadable, a failed call). Never the band itself. */
+  panels: readonly Rect[];
+  /**
+   * True when nothing of the region was refused. With panels, false means a rect was dropped, which may lie in the
+   * strip below them, so the reading opens no gap (ui-tree/keyboard-cover.ts#panelGap, ADR 0027).
+   */
+  whole: boolean;
 }
 
 /**

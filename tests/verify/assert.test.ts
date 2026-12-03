@@ -7,6 +7,7 @@ import { useVirtualTime } from '../helpers/virtual-time.js';
 import { assertSpecSchema, resultText, Verifier } from '../../src/verify/assert.js';
 import { elementAssertSchema } from '../../src/verify/element-assert.js';
 import type { z } from 'zod';
+import { admitted } from '../helpers/android-dumps.js';
 import { el, FakeAdapter, node, resetLayout, screen } from '../helpers/fake.js';
 import { KEYBOARD_ROLE, PersistentReadError, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { findBySpec } from '../../src/ui-tree/selectors.js';
@@ -2658,17 +2659,17 @@ describe('pixel asserts under the Android soft keyboard (2026-10-06)', () => {
     const fake = cardFake();
     fake.nextScreenshot = png(1000, 320, (p) => fill(p, '#FFFFFF'));
     fake.attachKeyboard({ state: 'shown', frame: BELOW });
-    fake.attachedKeyboard.touchableAnswers.current = { witness: 'shown', region: [PANEL, BELOW] };
+    fake.attachedKeyboard.panelsAnswers.current = admitted(BELOW, { witness: 'shown', region: [PANEL, BELOW] });
     const result = await new Verifier(fake, FAST).assert({ element: { id: 'card' }, color: { expected: '#FFFFFF' } });
     expect(result.pass).toBe(false);
     expect(result.detail).toContain('the soft keyboard covers the element (element 100,200 800x100, keyboard 300,150 400x300)');
     expect(fake.screenshots).toHaveLength(0);
-    expect(fake.attachedKeyboard.touchableAnswers.queries).toBeGreaterThan(0);
+    expect(fake.attachedKeyboard.panelsAnswers.queries).toBeGreaterThan(0);
 
     // The input method not saying shown in the same call: no panel, the band alone — measured.
     const unconfirmed = cardFake();
     unconfirmed.attachKeyboard({ state: 'shown', frame: BELOW });
-    unconfirmed.attachedKeyboard.touchableAnswers.current = { witness: 'unknown', region: [PANEL, BELOW] };
+    unconfirmed.attachedKeyboard.panelsAnswers.current = admitted(BELOW, { witness: 'unknown', region: [PANEL, BELOW] });
     expect((await new Verifier(unconfirmed, FAST).assert({ element: { id: 'card' }, color: { expected: '#3F3F50' } })).pass).toBe(true);
   });
 

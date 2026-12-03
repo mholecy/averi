@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion } from '../../src/adapters/android-wm.js';
+import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, type TouchableRead } from '../../src/adapters/android-wm.js';
+import type { KeyboardWitness, Rect } from '../../src/adapters/types.js';
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
 
@@ -685,5 +686,116 @@ describe('the keyboard reads\' shell lines, as sent', () => {
 
   it('the touchable region: the witness\'s line, every `touchable region=` line of the IME window, then `true`', () => {
     expect(TOUCHABLE_COMMAND).toBe("dumpsys input_method | grep -m1 -w mInputShown; dumpsys window InputMethod | grep -F 'touchable region='; true");
+  });
+});
+
+/**
+ * A151: the trust rules over a touchable read (the floating-Gboard device check, 2026-10-08 —
+ * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md), pure, beside the parsers that read it. The adapter's
+ * `keyboard.panels(band)` applies them and says each refusal once (tests/adapters/android.test.ts).
+ */
+describe('panelsBeyond — which rects of the keyboard window\'s region count as covered beside a shown band', () => {
+  const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
+  /** What the adapter's touchable read gives for a measured fixture: its own parsers, the input method's word overridable. */
+  const readOf = (out: string, witness: KeyboardWitness = parseInputShown(out)): TouchableRead => ({ witness, region: parseTouchableRegion(out) });
+
+  it('floating, the input method saying shown in the same call: the panel, nothing refused', () => {
+    expect(panelsBeyond(GBOARD_STRIP, readOf(GBOARD.floating.touchable))).toStrictEqual({ panels: [GBOARD_PANEL] });
+  });
+
+  it('docked: the region IS the band — nothing beyond it, nothing refused, even with the input method not saying shown', () => {
+    for (const witness of ['shown', 'hidden', 'unknown'] as const) {
+      expect(panelsBeyond(DOCKED_BAND, readOf(GBOARD.docked.touchable, witness))).toStrictEqual({ panels: [] });
+    }
+  });
+
+  it.each(['hidden', 'unknown'] as const)('nothing unless the input method says SHOWN in the same call: %s — refused, and said which', (witness) => {
+    expect(panelsBeyond(GBOARD_STRIP, readOf(GBOARD.floating.touchable, witness))).toStrictEqual({ panels: [], refused: { kind: 'witness-not-shown', witness } });
+  });
+
+  it('nothing from a region that does not hold the band exactly — the stale landscape one, the hidden strip beside a docked band, a strip one pixel off', () => {
+    const cases: [Rect, TouchableRead][] = [
+      [DOCKED_BAND, readOf(GBOARD.staleLandscape.touchable, 'shown')],
+      [DOCKED_BAND, readOf(GBOARD.hidden.touchable, 'shown')],
+      [{ ...GBOARD_STRIP, y: 2089, height: 131 }, readOf(GBOARD.floating.touchable)],
+      [{ ...GBOARD_STRIP, x: 1 }, readOf(GBOARD.floating.touchable)],
+      [{ ...GBOARD_STRIP, width: 1081 }, readOf(GBOARD.floating.touchable)],
+    ];
+    for (const [band, read] of cases) expect(panelsBeyond(band, read)).toStrictEqual({ panels: [], refused: { kind: 'no-band-rect' } });
+  });
+
+  it('a rect beside a band it does hold that does not fit the screen the band spans (2220 > 1080 wide) is dropped, the rest admitted', () => {
+    const stale = { x: 0, y: 948, width: 2220, height: 132 };
+    expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: [GBOARD_PANEL, stale, GBOARD_STRIP] })).toStrictEqual({
+      panels: [GBOARD_PANEL],
+      refused: { kind: 'rects-dropped', dropped: 1 },
+    });
+  });
+
+  it('a zero-area, negative or past-the-band rect is dropped, each counted; the panel kept — and a rect on the screen\'s edges is kept', () => {
+    const flat = { x: 359, y: 1269, width: 681, height: 0 };
+    const thin = { x: 359, y: 1269, width: 0, height: 643 };
+    const left = { x: -10, y: 1269, width: 100, height: 100 };
+    const up = { x: 10, y: -1, width: 100, height: 100 };
+    const below = { x: 0, y: 2200, width: 100, height: 100 };
+    const right = { x: 1000, y: 100, width: 81, height: 100 };
+    expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: [flat, thin, left, up, below, right, GBOARD_PANEL, GBOARD_STRIP] })).toStrictEqual({
+      panels: [GBOARD_PANEL],
+      refused: { kind: 'rects-dropped', dropped: 6 },
+    });
+    const whole = { x: 0, y: 0, width: 1080, height: 2220 }; // from 0,0 to the band's right and bottom edges, exactly
+    expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: [whole, GBOARD_STRIP] })).toStrictEqual({ panels: [whole] });
+  });
+
+  it('an unreadable region is none — refused only when the input method said shown (the call ran); a call that failed whole refuses nothing', () => {
+    expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: undefined })).toStrictEqual({ panels: [], refused: { kind: 'unreadable' } });
+    for (const witness of ['hidden', 'unknown'] as const) expect(panelsBeyond(GBOARD_STRIP, { witness, region: undefined })).toStrictEqual({ panels: [] });
+  });
+
+  it('an empty region: nothing beyond the band to refuse', () => {
+    expect(panelsBeyond(GBOARD_STRIP, { witness: 'shown', region: [] })).toStrictEqual({ panels: [] });
+  });
+});
+
+describe('regionNotice — the one line a refused region is said in, byte for byte', () => {
+  const line = (region: string, band: string, clause: string, judged = 'no panel of it is') =>
+    `averi: the soft keyboard window's touchable ${region} beside its band ${band} — ${clause}, so ${judged} judged as covered ` +
+    '(docs/bugs/2026-10-05-android-floating-gboard-keyboard.md)';
+  const noticeOf = (band: Rect, read: TouchableRead): string => {
+    const { panels, refused } = panelsBeyond(band, read);
+    if (refused === undefined) throw new Error('admitted whole: no notice');
+    return regionNotice(band, read, panels, refused);
+  };
+  const stale = { x: 0, y: 948, width: 2220, height: 132 };
+
+  it.each(['hidden', 'unknown'] as const)('the input method said %s in the same call', (witness) => {
+    expect(noticeOf(GBOARD_STRIP, { witness, region: [GBOARD_PANEL, GBOARD_STRIP] })).toBe(
+      line('region 359,1269 681x643 + 0,2088 1080x132', '0,2088 1080x132', `the input method said ${witness} in the same call`),
+    );
+  });
+
+  it('no rect of it is the band', () => {
+    expect(noticeOf({ x: 0, y: 1398, width: 1080, height: 822 }, { witness: 'shown', region: [stale] })).toBe(line('region 0,948 2220x132', '0,1398 1080x822', 'no rect of it is the band'));
+  });
+
+  it('rects dropped beside an admitted panel: "only part of it is"', () => {
+    expect(noticeOf(GBOARD_STRIP, { witness: 'shown', region: [GBOARD_PANEL, stale, GBOARD_STRIP] })).toBe(
+      line('region 359,1269 681x643 + 0,948 2220x132 + 0,2088 1080x132', '0,2088 1080x132', '1 of its rects lie outside the screen the band spans, or have no area', 'only part of it is'),
+    );
+  });
+
+  it('every rect beside the band dropped: "no panel of it is"', () => {
+    expect(noticeOf(GBOARD_STRIP, { witness: 'shown', region: [stale, GBOARD_STRIP] })).toBe(
+      line('region 0,948 2220x132 + 0,2088 1080x132', '0,2088 1080x132', '1 of its rects lie outside the screen the band spans, or have no area'),
+    );
+  });
+
+  it('an unreadable region: no rect to quote', () => {
+    expect(noticeOf(GBOARD_STRIP, { witness: 'shown', region: undefined })).toBe(line('region', '0,2088 1080x132', 'the region could not be read'));
+  });
+
+  it('an empty region is quoted as (empty)', () => {
+    // panelsBeyond refuses no empty region; the line's own rule still names one.
+    expect(regionNotice(GBOARD_STRIP, { witness: 'shown', region: [] }, [], { kind: 'no-band-rect' })).toBe(line('region (empty)', '0,2088 1080x132', 'no rect of it is the band'));
   });
 });
