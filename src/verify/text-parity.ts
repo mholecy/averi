@@ -15,16 +15,7 @@ import {
   type OcrRegionResult,
 } from './ocr.js';
 import { failClosed } from './fail-closed.js';
-import {
-  foldFree,
-  foldReason,
-  namePairs,
-  ocrFold,
-  ocrFoldPattern,
-  readingDifference,
-  readingFolds,
-  type RecognizerDifference,
-} from './ocr-fold.js';
+import { namePairs, ocrFold, readingDifference, readingMatch, type RecognizerDifference } from './ocr-fold.js';
 import type { PixelMeasureInput, PollVerdict } from './poll-verdict.js';
 import { headerWithRule, row as tableRow, type Column } from './table.js';
 
@@ -1060,45 +1051,6 @@ export async function measureOcrAssert(
 }
 
 /**
- * The folded pattern against the folded reading (ocr-fold.ts): the characters
- * it folded when that matches, else undefined. A pattern the fold leaves
- * uncompilable, or too large for the engine to run (V8 compiles a pattern
- * lazily: a long folded one overflows the stack on its first test), is not
- * folded — the assert fails on the reading as read, it never throws.
- */
-function foldedMatch(pattern: string, seen: string): [string, string][] | undefined {
-  const fold = ocrFoldPattern(pattern);
-  if (fold === undefined) return undefined;
-  try {
-    return new RegExp(fold.source).test(ocrFold(seen)) ? fold.folded : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The pattern as written against the folded READING (ocr-fold.ts), for a
- * pattern with nothing of its own to fold (`foldFree`; one that names a fold
- * character is folded itself, `foldedMatch`): the reading's characters it
- * folded where the pattern matched — all it folded when the match spans none
- * of them (`(?<=')s` on `’s`) — else undefined. Case is not folded, so
- * `^Payee's game$` still fails on `Payee’s name`; a pattern the engine cannot
- * run fails, it never throws.
- */
-function readingFoldMatch(pattern: string, seen: string): [string, string][] | undefined {
-  const folded = ocrFold(seen);
-  if (folded === seen || !foldFree(pattern)) return undefined;
-  try {
-    const m = new RegExp(pattern).exec(folded);
-    if (m === null) return undefined;
-    const here = readingFolds(seen, m.index, m.index + m[0].length);
-    return here.length > 0 ? here : readingFolds(seen, 0, folded.length);
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Single-element rendered-text check over one region's recognizer output.
  * Pure: `measureOcrAssert` does the cropping and recognizing, this decides
  * the verdict, so the whole decision is testable without a Swift toolchain.
@@ -1138,19 +1090,15 @@ export function evaluateOcrAssert(
     );
   }
   if (expectation.match !== undefined) {
-    // The reading as read first; failing that, the folded reading against the
-    // folded pattern — or, for a pattern with nothing of its own to fold,
-    // against the pattern as written (ocr-fold.ts) — a pass that names what it
-    // folded, and of which side.
-    const exact = new RegExp(expectation.match).test(seen);
-    const folded = exact ? undefined : foldedMatch(expectation.match, seen);
-    const ofReading = exact || folded !== undefined ? undefined : readingFoldMatch(expectation.match, seen);
-    const ok = exact || folded !== undefined || ofReading !== undefined;
+    // As read, or only under the recognizer's fold (ocr-fold.ts#readingMatch):
+    // a pass that names what it folded, and of which side.
+    const match = readingMatch(expectation.match, seen);
+    const ok = match !== undefined;
     if (!ok) pass = false;
+    const folded = match?.folded;
     const note =
-      folded !== undefined ? ` (only with ${namePairs(folded)} folded — ${foldReason(folded)})`
-      : ofReading !== undefined ? ` (only with the reading's ${namePairs(ofReading)} folded — ${foldReason(ofReading)})`
-      : '';
+      folded === undefined ? ''
+      : ` (only with ${folded.of === 'reading' ? "the reading's " : ''}${namePairs(folded.pairs)} folded — ${folded.reason})`;
     parts.push(`vs /${expectation.match}/ ${ok ? 'matches' : 'NO MATCH'}${note}`);
   }
   let heightUnchecked: string | undefined;

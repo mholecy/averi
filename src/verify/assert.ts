@@ -167,7 +167,7 @@ const ocrAssert = z
     ocr: z
       .object({
         text: z.string().optional(),
-        /** Unanchored, no flags — text-parity.ts compiles it as `new RegExp(match)`; refused at parse when it does not compile. */
+        /** Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `new RegExp(match)`; refused at parse when it does not compile. */
         match: regexSource().optional(),
         /** Ink height in % of screen width, e.g. 3.8 — see text-parity.ts. */
         heightPct: z.number().positive().optional(),
