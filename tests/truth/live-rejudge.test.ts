@@ -488,6 +488,11 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // A140's APK (2026-12-03, refactor/a140-swap-cell-enum: Views.kt#SwapCell in place of the cell-id strings): the
     // three changed cases once, as A136's second slice left them.
     ['android-changed-a140-1.json', 'visibility', { cases: 3, ok: 3, loud: 0, mismatches: 0 }],
+    // A83b's live check (2026-12-03, test/a83b-autocomplete-cell): ac1, a fill into views-autocomplete's
+    // AutoCompleteTextView, three times — Filled, the app holding `Jan Novak` each time.
+    ['android-forms-a83b-1.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    ['android-forms-a83b-2.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
+    ['android-forms-a83b-3.json', 'forms', { cases: 1, ok: 1, loud: 0, mismatches: 0 }],
   ])('%s (--groups %s): every case not ok known, the counts as recorded', { timeout: 60_000 }, async (record, groups, want) => {
     const { code, out } = await rejudgeInProcess(record, groups);
     const header = /^# Live golden: (\d+) cases, (\d+) ok, (\d+) loud, (\d+) mismatches \((\d+) not known\), (\d+) skipped$/m.exec(out);
