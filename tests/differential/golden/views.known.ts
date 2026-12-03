@@ -21,10 +21,13 @@ import { ANDROID, type KnownFile } from './known.js';
 // The kept-chrome scroll cells (backlog A141: views-chrome-fling, views-chrome-collapse and their `-two` twins,
 // captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs are read by
 // tests/truth/live-changed.test.ts, their live cases are the `scrolled:` ones (scripts/truth/live-changed.ts).
+// The edge-to-edge pair (backlog A145: views-edge-collapse, a scroll cell, views-list-swap, a screen-change cell, and
+// their `-two` twins, captured 2026-12-03 on the same emulator): no targets, no row, each count 0. Their pairs are read
+// by tests/ui-tree/read-tree.test.ts and tests/truth/live-changed.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
 /**
- * Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and each kept-chrome scroll cell's
+ * Each screen-change cell's dump (scripts/truth/live-changed.ts#CHANGED_CELLS) and each scroll cell's
  * (#SCROLLED_CELLS), and its `-two` twin's.
  */
 const SWAP_DUMPS = [...CHANGED_CELLS, ...SCROLLED_CELLS].flatMap((cell) => [cell, `${cell}-two`]);

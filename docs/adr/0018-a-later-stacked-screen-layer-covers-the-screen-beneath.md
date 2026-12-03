@@ -1939,7 +1939,9 @@ had, not toward a false `changed`.
      inside `fragment_container`, the container that holds its touch-down (android-changed-a141-4…6.json); before it,
      the same claim (a139-1…6, a141-1…3). Its counters in the same chrome, a list whose every listed row a drag
      carries out of the tree at the same rect (views-chrome-fling) and at a rect its collapsing header changes
-     (views-chrome-collapse), read as a scroll before the rule and after it.
+     (views-chrome-collapse), read as a scroll before the rule and after it. Edge to edge, views-swap's page one swapped
+     for another list under the touch-down, its rect differing on the top and both sides (views-list-swap), is said
+     changed (android-changed-a145-1…3.json).
    - *Told, read from dumps, not run live*: under three-button navigation (bands-three-button.xml, its
      `navigationBarBackground` at [0,2088][1080,2220]) and in a window that is not edge to edge (bottom-sheet-dialog.xml,
      the background below a `content` ending at y 2154) the decor's ids are `android:id/`, so the reads own only their
@@ -1966,8 +1968,9 @@ had, not toward a false `changed`.
    - *Told where it should not be* (not this residual's, stated beside it): a list edge to edge, in no kept container,
      whose header collapses on the drag (its rect changes) and whose rows carry ids that all recycle reads as another
      screen by the whole screen's ids, nothing persisting under the touch-down — a loud `changed` (the RECYCLED ROWS
-     residual of read-tree.ts#ScreenChange; pinned on views-chrome-collapse's pair with the chrome's ids taken off,
-     tests/ui-tree/read-tree.test.ts; backlog).
+     residual of read-tree.ts#ScreenChange; backlog A145). Measured live on the lab's views-edge-collapse, its list
+     grown on its top alone: `scroll-called-changed` in three runs of three (android-changed-a145-1…3.json, a KNOWN
+     entry in scripts/truth/live-known.ts); its pair pinned in tests/ui-tree/read-tree.test.ts.
    - The live golden: averi's own verdict on the swapped page other than the changed stop fails a run, as an unknown
      MISMATCH — the goal claimed visible (`changed-claim`) or a stop that calls it absent or out of reach
      (`changed-unsaid`: scroll_until's own failure, scripts/truth/replies.ts#scrollVerdictSaid); a LOUD `no-swap` (the
