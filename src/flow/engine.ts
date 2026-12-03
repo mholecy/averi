@@ -23,7 +23,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type Miss } from '../ui-tree/miss.js';
+import { carriable, missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -423,8 +423,10 @@ export interface EngineOptions {
 export type EngineContext = Pick<EngineOptions, 'environment' | 'session'>;
 
 /**
- * A `wait:` on an element that timed out with what its last read saw said beneath its headline (ui-tree/miss.ts):
- * it carries that miss, so an optional step's one-line skip says it too (`skipReason`).
+ * A wait that timed out with what its last read saw said beneath its headline (ui-tree/miss.ts, `waitTimeoutError`):
+ * it carries that miss, so an optional step's one-line skip says it too (`skipReason`). A `wait:` on an element carries
+ * whatever its miss is; a `wait:` on an absence or a state, and a `branch:`, carry only a `bare` one (miss.ts
+ * #missUndecided) — never after a failed read (miss.ts#CarriedMiss).
  */
 class WaitMissedError extends MissedError {}
 
@@ -438,9 +440,10 @@ class WaitMissedError extends MissedError {}
  * thrown in that case, so the skip line is the one place that tells a dead
  * device from an absent interstitial. Only that line: a FlowError's later
  * lines are its trace, and a skip line is one line. A timeout that says what
- * its last read saw (a `wait:` on an element, `WaitMissedError`;
- * ui-tree/miss.ts) says its note after the headline the same way — the note
- * it says beneath.
+ * its last read saw — a flow wait's (`WaitMissedError`: an element's miss, or
+ * the bare note of any wait or `branch:`), and the tap's or fill's on a bare
+ * read (a MissedError carrying `bare`, interact/resolve.ts#notFound) — says
+ * its note after the headline the same way: the note it says beneath.
  */
 const skipReason = (e: unknown): string => {
   const readError = readErrorLine(errorMessage(e));
@@ -1775,7 +1778,7 @@ export class FlowEngine {
    * the step the caller was waiting on, with why its last read did not
    * answer beneath it: the read error, so a genuinely broken device stays
    * diagnosable (pollTimeoutMessage, which then drops every other note), or
-   * the note of `cond`'s miss (waitTimeoutHint, over ui-tree/miss.ts#missOf).
+   * the note of `cond`'s miss (waitTimeoutError, over ui-tree/miss.ts#missOf).
    *
    * The predicate is three-valued like the conditions it polls
    * (flow/condition.ts): a value (done), `undefined` (the tree said
@@ -1801,11 +1804,7 @@ export class FlowEngine {
     const outcome = await pollTree(this.adapter, fn, { timeoutMs, pollMs: this.pollMs });
     if (!outcome.timedOut) return outcome.value;
     const lastTree = await markedForMiss(this.adapter, outcome, cond === undefined ? undefined : missedElement(cond));
-    const { hint, miss } = waitTimeoutHint(cond, { tree: lastTree, readError: outcome.readError, undecided: outcome.undecidedTree !== undefined });
-    const message = pollTimeoutMessage(what, timeoutMs, outcome.readError, hint === undefined ? [] : [hint]);
-    // The miss rides on the error only where its note is what the message says beneath the headline: never a read
-    // error, which the message says whole in the note's place.
-    throw miss !== undefined && miss.of !== 'unread' && hint !== undefined ? new WaitMissedError(message, miss) : new Error(message);
+    throw waitTimeoutError(cond, what, timeoutMs, { tree: lastTree, readError: outcome.readError, undecided: outcome.undecidedTree !== undefined });
   }
 
   /**
@@ -1910,6 +1909,24 @@ export function waitTimeoutHint(
   if (element === undefined && !missUndecided(miss)) return {};
   const note = missNote(miss);
   return { hint: miss.of === 'idUnlisted' ? `${note}, ${WAIT_ON_A_LISTED_ID}` : note, miss };
+}
+
+/**
+ * The error a wait on `cond` throws at its timeout, of its last read (`last`, marked already by the window manager's
+ * word): the headline, and beneath it the read error whole or the miss's note (`waitTimeoutHint`). It carries the
+ * miss (`WaitMissedError`) only where that note is what the message says beneath the headline — never after a failed
+ * read, which the message says whole in the note's place and whose raw error must not ride out on the error
+ * (ui-tree/miss.ts#CarriedMiss, which the compiler holds; ADR 0043). Pure.
+ */
+export function waitTimeoutError(
+  cond: Condition | undefined,
+  what: string,
+  timeoutMs: number,
+  last: { tree?: UiNode; readError?: Error; undecided?: boolean },
+): Error {
+  const { hint, miss } = waitTimeoutHint(cond, last);
+  const message = pollTimeoutMessage(what, timeoutMs, last.readError, hint === undefined ? [] : [hint]);
+  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : new Error(message);
 }
 
 /**

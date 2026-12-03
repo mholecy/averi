@@ -149,6 +149,13 @@ export class AmbiguityRefusal extends Error {}
  *   a claim about a screen nobody could see at the end. That timeout stays
  *   a plain Error with the read error beneath its headline, so a dead
  *   device never reads "(not present)" in an optional skip.
+ * - Nor one whose last read was BARE (ui-tree/miss.ts's `bare`: a launch's
+ *   decor or splash, a layer holding only a spinner) — that read decided
+ *   nothing, so the target is not known absent: a MissedError carrying the
+ *   `bare` miss, whose note an optional skip says after its headline — nor
+ *   one beneath a presented layer listed alone, where nobody saw the screen
+ *   beneath (a plain Error, its headline the layer's). The rule is
+ *   ui-tree/miss.ts#missSawScreen, which `absenceError` asks.
  * - "Found, but never held still" is not this either — the element was
  *   there; resolveSettled words that case on its own.
  * - An AmbiguityRefusal is thrown at once, by resolveNow, and is a selector
@@ -384,8 +391,9 @@ export interface WaitEvidence {
  * one-line reader.
  */
 export function absenceError(message: string, seen: WaitEvidence): Error {
-  const absent = !seen.sighted && seen.treesRead > 0 && seen.readError === undefined && (seen.miss === undefined || missSawScreen(seen.miss));
-  return absent ? new ElementNotFoundError(message, seen.miss ?? { of: 'none' }) : new Error(message);
+  const miss = seen.miss ?? { of: 'none' };
+  const absent = !seen.sighted && seen.treesRead > 0 && seen.readError === undefined && missSawScreen(miss);
+  return absent ? new ElementNotFoundError(message, miss) : new Error(message);
 }
 
 /**
@@ -448,8 +456,11 @@ function keyboardMissNote(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdv
  * Wait only for the target to APPEAR — one round that resolves it under the
  * same policy as resolveSettled (resolveNow: zero-area nodes are never
  * targets, so a ghost node cannot pass), no settling — and return that
- * sighting. Throws ElementNotFoundError (or, when the last read failed, a plain
- * Error) in resolveSettled's never-found wording.
+ * sighting. Throws in resolveSettled's never-found wording (`notFound`):
+ * ElementNotFoundError where the miss saw the screen; a MissedError carrying
+ * the `bare` miss when the last read was bare (ui-tree/miss.ts#missSawScreen:
+ * it decided nothing); a plain Error when the last read failed or beneath a
+ * presented layer listed alone.
  *
  * It lives here so the "found" fact has one owner. Its budget bounds the
  * presence check only, because a settle needs two reads and one Android dump

@@ -264,7 +264,8 @@ const bareNote = ({ shape, cure, contents }: BareReading): string =>
  * ElementNotFoundError): not after a failed read (`unread`), a bare read that decided nothing (`bare`), nor beneath a
  * layer listed alone, where nobody saw the screen beneath (`presented`).
  */
-export const missSawScreen = (miss: Miss): boolean => miss.of !== 'unread' && miss.of !== 'bare' && miss.of !== 'presented';
+export const missSawScreen = (miss: Miss): miss is Exclude<Miss, { of: 'unread' | 'bare' | 'presented' }> =>
+  miss.of !== 'unread' && miss.of !== 'bare' && miss.of !== 'presented';
 
 /**
  * Whether the miss decided nothing — the read failed, or was bare. A reader that words no not-found (an absent assert,
@@ -320,14 +321,24 @@ export const withMissNote = (what: string, miss: Miss | undefined): string => {
   return note === undefined ? what : `${what} (${note})`;
 };
 
+/**
+ * A miss an error may carry: never `unread`, whose `error` is the device's raw failure — an ExecError's stderr, command
+ * and cause ride on it — and must not ride out on a thrown error to a reader that quotes what it carries (ADR 0043).
+ * A failed read is said by the message alone (read-tree.ts#pollTimeoutMessage).
+ */
+export type CarriedMiss = Exclude<Miss, { of: 'unread' }>;
+
+/** Whether `miss` may ride on an error (`CarriedMiss`): every kind but `unread`. */
+export const carriable = (miss: Miss): miss is CarriedMiss => miss.of !== 'unread';
+
 /** An error whose message says a target was not in the tree, carrying what that miss saw for a one-line reader. */
 export class MissedError extends Error {
   constructor(
     message: string,
-    readonly miss: Miss,
+    readonly miss: CarriedMiss,
   ) {
     super(message);
   }
 }
 
-export const missCarried = (e: unknown): Miss | undefined => (e instanceof MissedError ? e.miss : undefined);
+export const missCarried = (e: unknown): CarriedMiss | undefined => (e instanceof MissedError ? e.miss : undefined);

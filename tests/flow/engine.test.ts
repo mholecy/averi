@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
-import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
+import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
 import { el, FakeAdapter, hidesKeyboardOn, idbFloatingLabelFake, iosLoginFake, lateTyping, node, resetLayout, screen } from '../helpers/fake.js';
 import { DEFAULT_FOCUS_DELAY_MS } from '../../src/interact/fill.js';
@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { markIdbDialect, parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseDump } from '../helpers/android-dumps.js';
-import { ACTIVE_WINDOW_HINT, missNote } from '../../src/ui-tree/miss.js';
+import { ACTIVE_WINDOW_HINT, missCarried, missNote } from '../../src/ui-tree/miss.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
@@ -4117,6 +4117,29 @@ flows:
       expect(waitTimeoutHint(id, { tree: activeOnly })).toEqual({ hint: ACTIVE_WINDOW_HINT, miss: { of: 'activeWindow' } });
       expect(waitTimeoutHint({ element: { id: 'x' }, absent: true }, { tree: activeOnly })).toEqual({});
       expect(waitTimeoutHint({ state: 's' }, { tree: activeOnly })).toEqual({});
+    });
+  });
+
+  // ADR 0043: a failed read's raw error (an ExecError's stderr, command and cause) never rides out on the error a wait
+  // throws — the message says it, and no miss is carried (ui-tree/miss.ts#CarriedMiss).
+  describe('waitTimeoutError — the error a wait throws at its timeout, pure', () => {
+    const failed = new Error('adb: device offline\nstderr: the raw failure');
+    const rendered = markIdbDialect(screen(el({ role: 'button', identifier: 'debit_select' })));
+    const bare = markIdbDialect(screen());
+    it('after a failed last read it carries no miss, whatever the wait and whatever tree an earlier read left', () => {
+      for (const cond of [{ element: { id: 'x' } }, { element: { id: 'x' }, absent: true }, { state: 's' }, undefined]) {
+        for (const tree of [rendered, bare, undefined]) {
+          const error = waitTimeoutError(cond, 'element id:"x"', 50, { tree, readError: failed, undecided: tree === bare });
+          expect(missCarried(error)).toBeUndefined();
+          expect(error.message).toBe('Timed out after 50ms waiting for element id:"x"\n  (last UI tree read failed: adb: device offline\n   stderr: the raw failure)');
+        }
+      }
+    });
+
+    it('…and the same last read, read, carries the miss its note says beneath the headline', () => {
+      expect(missCarried(waitTimeoutError({ element: { id: 'x' } }, 'element id:"x"', 50, { tree: rendered }))?.of).toBe('idUnlisted');
+      expect(missCarried(waitTimeoutError({ state: 's' }, 'state s', 50, { tree: bare, undecided: true }))?.of).toBe('bare');
+      expect(missCarried(waitTimeoutError({ state: 's' }, 'state s', 50, { tree: rendered }))).toBeUndefined();
     });
   });
 });
