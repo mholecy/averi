@@ -13,7 +13,8 @@ import { labSelector, type LabState } from './schema.js';
  * and so no screen's own (ADR 0018, the amendment "a framework id names no screen"). Two hold ids the app's own package
  * keeps on both pages (backlog A139): under AppCompat's chrome, its sub-decor's (ViewsAppCompat.kt), no screen's own
  * either (the amendment "AppCompat's decor id names no screen"); under an app's kept chrome, its toolbar, container and
- * bottom navigation (ViewsChromeSwap.kt), which tie the two pages (residual 22). The app's `screen` `two`
+ * bottom navigation (ViewsChromeSwap.kt), which tie the two pages by the whole screen's ids, so the page inside the
+ * container is compared alone (backlog A141; the amendment "a page swapped inside a kept container"). The app's `screen` `two`
  * event is the premise: without it the case proved nothing. In the visibility
  * group (live-cases.ts#selectCases), Android only, as the cells are; pure, pinned without a device
  * (tests/truth/live-changed.test.ts).
@@ -66,8 +67,9 @@ export const changedCases = (): Omit<Case, 'group'>[] =>
  * The live golden's scrolled cases (backlog A141; ADR 0018 residual 22), the changed cases' counters: a `scroll_until`
  * for a goal on a list inside views-chrome-swap's kept chrome (ViewsChromeSwap.kt#chromeScrollScreen) whose first
  * drag carries every row the list showed out of the tree — the goal whole after it, the screen not replaced. The
- * cells, in the catalog's order: the list keeping its rect, and the list growing as a header above it collapses. A
- * rule that compares ids inside the kept container (residual 22's open question) must still read both as a scroll.
+ * cells, in the catalog's order: the list keeping its rect, and the list growing as a header above it collapses. The
+ * comparison inside the kept container (read-tree.ts#screenChangedUnder; ADR 0018, the amendment "a page swapped
+ * inside a kept container") must read both as a scroll.
  */
 export const SCROLLED_CELLS = ['views-chrome-fling', 'views-chrome-collapse'] as const;
 

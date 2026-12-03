@@ -575,6 +575,10 @@ describe('the reads\' bounds (T13)', () => {
     expect(keyboardUnlistedSaid('waiting for id:"a": the soft keyboard is up')).toBe(false);
     expect(keyboardUnlistedSaid(`waiting for id:"a": ${KEYBOARD_UNLISTED.idb}`)).toBe(false);
     expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 12 swipes — the swipe CHANGED THE SCREEN: a new screen')).toBe(true);
+    // Inside a kept container (src/interact/scroll-text.ts#changedInsideText): the container named, as a selector.
+    expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside id:"fragment_container": a new page')).toBe(true);
+    expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside the list: a new page')).toBe(false);
+    expect(screenChangedSaid('ERROR scroll_until id:"a" stopped after 1 swipe — the swipe CHANGED THE SCREEN inside id:"x — the swipe CHANGED THE SCREEN: y"')).toBe(false);
   });
 
   it('movedTap: the tap moved off its centre, every coordinate any number of digits, a minus or a fraction', () => {
