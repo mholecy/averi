@@ -528,7 +528,10 @@ export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | u
     return { side: 'height', room: Math.max(0, keyboard.lineY - met.y), floor: MIN_STROKE_BOX, keyboard };
   }
   if (sidewaysHeight(met.y, bottom, keyboard?.lineY) > 0) return { side: 'width', room: met.width, floor: MIN_STROKE_BOX };
-  return { side: 'height above the line', room: Math.max(0, Math.min(keyboard?.lineY ?? bottom, bottom) - met.y), floor: TOUCH_SLOP, ...(keyboard !== undefined && { keyboard }) };
+  // No room for the stroke's line: a box of no height that no line cuts (0, the line no reason), or one a line cuts
+  // or touches under TOUCH_SLOP from its top (the height above it, with the line).
+  if (keyboard === undefined || keyboard.lineY > bottom) return { side: 'height above the line', room: 0, floor: TOUCH_SLOP };
+  return { side: 'height above the line', room: Math.max(0, keyboard.lineY - met.y), floor: TOUCH_SLOP, keyboard };
 }
 
 /** `StrokePlan.noRoom` of the named scroll view `rect`: its measure (`roomAlong`) on `gesture` for a stroke `toward`, above `keyboard`'s line. */

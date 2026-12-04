@@ -139,6 +139,10 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     const THIN: Rect = { x: 0, y: 1700, width: 1080, height: 20 };
     expect(roomAlong(THIN, 'right', keysAt(1720))).toEqual({ side: 'height above the line', room: 20, floor: 24, keyboard: keysAt(1720) });
     expect(roomAlong(THIN, 'right', keysAt(1721))).toEqual({ side: 'width', room: 1080, floor: 80 });
+    // A box with no height holds no line, whatever lies below it — and a line below it is no reason.
+    const FLAT: Rect = { x: 0, y: 1700, width: 1080, height: 0 };
+    expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'height above the line', room: 0, floor: 24 });
+    expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'height above the line', room: 0, floor: 24 });
   });
 
   it('no box (none of it on the gesture box): 0 of the side along the stroke, whatever the line — it is not the reason', () => {
