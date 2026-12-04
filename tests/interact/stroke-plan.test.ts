@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { everyNode, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { acrossUnstroked, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, roomAlong, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type AcrossOnly, type PlannedStroke, type ProbePlan, type StrokeMemory, type StrokePlan } from '../../src/interact/stroke-plan.js';
-import { shortenStroke, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
+import { acrossUnstroked, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, roomAlong, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type AcrossOnly, type NamedNoRoom, type PlannedStroke, type ProbePlan, type RoomMeasure, type StrokeMemory, type StrokePlan } from '../../src/interact/stroke-plan.js';
+import { shortenStroke, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
@@ -157,6 +157,20 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     const FLAT: Rect = { x: 0, y: 1700, width: 1080, height: 0 };
     expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'height above the line', room: 0, floor: 24 });
     expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'height above the line', room: 0, floor: 24 });
+  });
+
+  // A155: the floor follows from the side, so a measure (and the refusal that carries it whole) cannot pair them
+  // otherwise — the type says it, each floor a literal.
+  it('the floor follows from the side: MIN_STROKE_BOX (80) along the stroke, TOUCH_SLOP (24) for a sideways stroke\'s line — no other pairing is a measure', () => {
+    // 60 % of a side under 80 is under twice TOUCH_SLOP: the literal is the derivation's.
+    expect(MIN_STROKE_BOX).toBe(Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION)));
+    // @ts-expect-error — the width's floor is MIN_STROKE_BOX, never TOUCH_SLOP
+    const width: RoomMeasure = { side: 'width', room: 60, floor: TOUCH_SLOP };
+    // @ts-expect-error — the line's floor is TOUCH_SLOP, never MIN_STROKE_BOX
+    const line: NamedNoRoom = { side: 'height above the line', room: 0, floor: MIN_STROKE_BOX, rect: TALL, toward: 'left' };
+    // @ts-expect-error — a floor is one of the two, never a number
+    const height: RoomMeasure = { side: 'height', room: 0, floor: 79 };
+    expect([width, line, height].map(({ side, floor }) => [side, floor])).toEqual([['width', 24], ['height above the line', 80], ['height', 79]]);
   });
 
   it('no box (none of it on the gesture box): 0 of the side along the stroke, whatever the line — it is not the reason', () => {

@@ -3574,7 +3574,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(named(R, { room: 300, keyboard: { lineY: 2400, remedy: BACK } })).toContain('which has no room for a swipe down: the keyboard covers it from y 2400, and what is drawn over it leaves too little of the 300 of its height left — swipe the screen');
     // The way out follows the adapter's KeyboardRemedy — where no key hides the keyboard (iOS,
     // dismissal `none`) a neutral tap, then the adapter's own advice; a flow's: a tap: step before this one.
-    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, side: 'height' as const, room: 40, floor: 80, keyboard: { lineY: 2200, remedy: NO_BACK } };
+    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, side: 'height' as const, room: 40, floor: 80 as const, keyboard: { lineY: 2200, remedy: NO_BACK } };
     const iosOutcome = { kind: 'within' as const, swipes: 0, within: R, refused: ios };
     expect(scrollFailure(iosOutcome, 'id:x').message).toMatch(
       /the keyboard covers it from y 2200, leaving 40 of its height, under the 80 a swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first \(tap a neutral element such as the screen title\), then scroll_until it again; this adapter cannot hide it on its own \(ADVICE\)$/,

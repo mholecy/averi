@@ -6,7 +6,7 @@ import type { PresentedPress } from '../ui-tree/presentation.js';
 import type { TreeFacts } from './scroll-read.js';
 import type { StillNeeds } from './course.js';
 import type { KeyboardUp } from './target-text.js';
-import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from './swipe.js';
+import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from './swipe.js';
 
 /**
  * `scroll_until`'s STROKE PLAN: of one round, which scroll view the stroke goes over, the box it is drawn in, the cover
@@ -396,21 +396,27 @@ export interface AcrossOnly {
  * hands one: adapters/types.ts#rectIntersection meets boxes only with area, and `clearLane` cuts a sideways stroke's
  * box along it alone).
  */
-export type RoomSide = 'height' | 'width' | 'height above the line';
+export type RoomSide = SideFloor['side'];
 
 /**
- * A box's room for a stroke, measured once (`roomAlong`): the `side` measured, its length there (`room`), and the
- * `floor` that length must reach to hold a stroke — MIN_STROKE_BOX along the stroke, TOUCH_SLOP for a sideways
- * stroke's line. `line`: the line the box was measured above — the keyboard's top, or what is drawn over the box —
- * set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's line (left under
+ * A side measured and the `floor` its length must reach to hold a stroke, which follows from it: MIN_STROKE_BOX along
+ * the stroke (a vertical stroke's `height`, a sideways stroke's `width`), TOUCH_SLOP for a sideways stroke's line
+ * (`height above the line`). No other pairing is one.
+ */
+export type SideFloor =
+  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX }
+  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP };
+
+/**
+ * A box's room for a stroke, measured once (`roomAlong`): the `side` measured with its `floor` (`SideFloor`), and its
+ * length there (`room`). `line`: the line the box was measured above — the keyboard's top, or what is drawn over the
+ * box — set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's line (left under
  * TOUCH_SLOP).
  */
-export interface RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> {
-  readonly side: RoomSide;
+export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> = SideFloor & {
   readonly room: number;
-  readonly floor: number;
   readonly line?: Line;
-}
+};
 
 /**
  * What a named scroll view had of room when it had none — the facts the plan's refusal (`StrokeRefusal`'s `noRoom`) and
@@ -420,11 +426,12 @@ export interface RoomMeasure<Line extends { readonly lineY: number } = { readonl
  * when the keyboard is the measure's reason. `room` is under `floor`, or at least that and cut under it by what is
  * drawn over the scroll view (the cut `overlayTop`, the function, computes).
  */
-export interface NamedNoRoom extends Omit<RoomMeasure, 'line'> {
+export type NamedNoRoom = SideFloor & {
+  readonly room: number;
   readonly rect: Rect;
   readonly toward: Direction;
   readonly keyboard?: KeyboardUp;
-}
+};
 
 /**
  * The stroke a round draws next, decided without drawing it — so the bound can ask where the stroke it holds back
@@ -1007,9 +1014,11 @@ function fullStroke(box: Rect, toward: Direction, coverTop?: number): Stroke {
  * SWIPE_REACH_FRACTION of the side either way of the centre (60 % of it), so under this the full stroke is shorter
  * than twice TOUCH_SLOP — and `shortenStroke` never lengthens, so its floor would not hold: the "stroke" is a tap (a
  * carousel cut by the list's bottom to a 30-px strip gave a probe (540,1972)→(540,1954), 18 px, a tap on the card,
- * and "moved nothing" was then reported as checked). 80.
+ * and "moved nothing" was then reported as checked). A literal, so a measure's floor is one of two
+ * (`SideFloor`): `Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION))`, as tests/interact/stroke-plan.test.ts
+ * holds it.
  */
-export const MIN_STROKE_BOX = Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION));
+export const MIN_STROKE_BOX = 80;
 
 /**
  * `met` — a scroll view already met with the gesture box — when its room for a stroke `toward` above the line
