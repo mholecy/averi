@@ -86,7 +86,7 @@ export function fakeSpawn(opts: { spawnError?: Error } = {}) {
       setTimeout(() => listeners.error.forEach((l) => l(opts.spawnError!)), 0);
     }
     const child: WdaChild = {
-      // pid stays undefined so killChild never signals a real process group.
+      // pid stays undefined so the runner's kill (wda-runner.ts#WdaRunner) never signals a real process group.
       pid: undefined,
       kill: (signal) => {
         kills.push(signal ?? 'SIGTERM');

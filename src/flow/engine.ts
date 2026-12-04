@@ -431,6 +431,20 @@ export type EngineContext = Pick<EngineOptions, 'environment' | 'session'>;
 class WaitMissedError extends MissedError {}
 
 /**
+ * An optional tap's committed tap that met ElementNotFoundError after its presence probe sighted the element
+ * (FlowEngine.probedTap): the element WAS there and left for the whole tap budget, a failure after finding, so
+ * `optional:` skips it with the tap's own timeout (`skipReason`), never "(not present)". It is not an
+ * ElementNotFoundError for that reason; it says the same message and carries the same miss, so the skip line quotes
+ * the tap unchanged. The tap's own error is its `cause`.
+ */
+class LostAfterSighting extends MissedError {
+  constructor(lost: ElementNotFoundError) {
+    super(lost.message, lost.miss, { cause: lost });
+    this.name = 'LostAfterSighting';
+  }
+}
+
+/**
  * An optional step's skip reason when it is not "(not present)": the
  * headline, and — when the error is a poll timeout carrying a read error —
  * that parenthesis too, joined onto it as one line (read-tree.ts#readErrorLine
@@ -1198,10 +1212,14 @@ export class FlowEngine {
     this.log(`flow ${name}`, 'done');
   }
 
-  /** Run one step; if it fails, name it in the trace — unless an enclosing `optional` will swallow it. */
-  private async runStep(step: Step): Promise<void> {
+  /**
+   * Run one step; if it fails, name it in the trace — unless an enclosing `optional` will swallow it. `presenceMs` is
+   * the presence window of an `optional:`'s own step (runOptionalSteps): a tap, bare or a platform override's, is then
+   * probed within it before it is tapped (`probedTap`); any other step runs as it would anywhere.
+   */
+  private async runStep(step: Step, presenceMs?: number): Promise<void> {
     try {
-      await this.dispatchStep(step);
+      await this.dispatchStep(step, presenceMs);
     } catch (e) {
       // Steps log only once they SUCCEED, so a failing flow's trace would end
       // on the step BEFORE the culprit (measured 2026-09-17: the last line read
@@ -1218,11 +1236,10 @@ export class FlowEngine {
       // an `optional:` (runOptionalSteps rethrows it), so it gets its ✗ on
       // the step that raised it, not on the enclosing `optional`. Nor is a
       // tap refused on a PRESENT element inside one: it becomes the terminal
-      // OptionalNotSkipped here, on the innermost step — a fill's focus tap, a
-      // tap in a `branch:` (the `optional:`'s own tap, bare or a platform
-      // override's, is not run through here: runOptionalSteps gives it its
-      // ✗ line, terminal or refused, the same way) — nor a fill
-      // whose value did not land or was refused (FillValueFailure).
+      // OptionalNotSkipped here, on the innermost step — the `optional:`'s own
+      // tap, bare or a platform override's, a fill's focus tap, a tap in a
+      // `branch:` — nor a fill whose value did not land or was refused
+      // (FillValueFailure).
       throw this.failed(step, this.swallowDepth > 0 && notSkippable(e) ? new OptionalNotSkipped(e) : e);
     }
   }
@@ -1245,13 +1262,17 @@ export class FlowEngine {
    * is present, and `'x' in step` is exactly what narrows it. A keyed table
    * would need a cast per entry and would give every handler an untyped
    * payload — the vocabulary is the valuable part, so it stays type-checked.
+   *
+   * `presenceMs` is the presence window of a step inside an `optional:` (runOptional): given, a tap — bare or a
+   * platform override's — is probed for presence first (`probedTap`) with it as its default timeout; absent, it is
+   * tapped (`tapSpec`) with the tap timeout. No other step reads it.
    */
-  private async dispatchStep(step: Step): Promise<void> {
-    if ('android' in step || 'ios' in step) return this.runPlatformOverride(step);
+  private async dispatchStep(step: Step, presenceMs?: number): Promise<void> {
+    if ('android' in step || 'ios' in step) return this.runPlatformOverride(step, presenceMs);
     if ('launch' in step) return this.runLaunch(step.launch);
     if ('tap' in step) {
       const { spec, timeoutMs } = splitTapSpec(step.tap);
-      return this.tapSpec(spec, timeoutMs ?? this.tapTimeoutMs);
+      return presenceMs === undefined ? this.tapSpec(spec, timeoutMs ?? this.tapTimeoutMs) : this.probedTap(spec, timeoutMs ?? presenceMs);
     }
     if ('type' in step) return this.runType(step.type);
     if ('type_pin' in step) return this.runTypePin(step.type_pin);
@@ -1265,16 +1286,17 @@ export class FlowEngine {
     throw new Error(`Unhandled step: ${JSON.stringify(step)}`);
   }
 
-  private async runPlatformOverride(step: Step): Promise<void> {
+  private async runPlatformOverride(step: Step, presenceMs?: number): Promise<void> {
     const variant = this.platformVariant(step);
-    if (variant) await this.dispatchStep(variant); // the ✗ line is the outer step's (it names the variant)
+    if (variant) await this.dispatchStep(variant, presenceMs); // the ✗ line is the outer step's (it names the variant)
     else this.log('skip', `no ${this.adapter.platform} variant for platform-specific step`);
   }
 
   /**
    * The step this platform runs for `step`: a platform override unwrapped to its variant for this platform (through
    * any override nested in it), undefined when it declares none; any other step, itself. Shared by
-   * runPlatformOverride and runOptionalSteps, so an optional override's tap is the same probed tap as a bare one.
+   * runPlatformOverride and optionalSubject, so an optional override's tap is skipped naming its selector, as a bare
+   * one is.
    */
   private platformVariant(step: Step): Step | undefined {
     if (!('android' in step || 'ios' in step)) return step;
@@ -1508,37 +1530,11 @@ export class FlowEngine {
   }
 
   /**
-   * The optional budget bounds the PRESENCE CHECK only, never the tap. The
-   * tap path (resolveSettled) needs the element's rect identical in two
-   * consecutive tree reads, and on Android one uiautomator dump alone runs
-   * 1-3s — feeding tapSpec the tight optional budget meant the deadline was
-   * spent before a second read could happen, so optional taps NEVER landed on
-   * a device with realistic dump latency and were silently logged as "not
-   * present" (measured 2026-08-19/20, two independent apps, 100% repro). The
-   * presence poll below (resolvePresent) is immune to that: pollTree always
-   * completes at least one tree read before checking its deadline, and one
-   * sighting is enough — after that the step is committed and taps with the
-   * normal tap timeout, exactly as a non-optional tap would.
-   *
-   * A tap's own `timeout:` widens the presence window (an interstitial gated
-   * on a network round-trip can take far longer than the default to exist at
-   * all — measured 2026-08-20 on a login-gated biometric offer, present-but-
-   * late on 2 of 3 runs). The committed tap still uses the standard tap
-   * budget: the element is already sighted by then, so appearance latency is
-   * paid; only settling remains.
-   *
-   * The presence check is the interaction module's (resolvePresent), and so
-   * is the verdict on it: a skip reads "(not present)" when the step threw
-   * ElementNotFoundError, whatever kind of step it was (runOptionalSteps) —
-   * and for a tap, only when the presence check itself threw it. An element
-   * resolvePresent sighted that then leaves for the whole committed tap
-   * budget WAS there: the failure came after finding, so the skip quotes the
-   * tap's own timeout ("found" failures stay other errors).
-   *
-   * The presence check shares reads with its neighbours (ADR 0030, amendment
-   * A84): it may sight the tap's target on the read the step before handed on,
-   * and the read it ends on is the first sample of the committed tap's settle.
-   * A miss on a handed read is never an absence: a fresh read follows it.
+   * Run an `optional:`'s steps under `swallowDepth`, so runStep writes no ✗ for a failure the block may skip
+   * (runOptionalSteps then rethrows it or writes its skip line). Each step runs with the presence window
+   * (`optionalTimeoutMs`) as its mode: a tap, bare or a platform override's, is probed for presence before it is
+   * tapped (`probedTap`); any other step runs as it would anywhere. A refused tap's OptionalNotSkipped and a terminal
+   * error get their ✗ line in runStep, on the step.
    */
   private async runOptional(steps: StepPayload<'optional'>): Promise<void> {
     this.swallowDepth++;
@@ -1549,50 +1545,12 @@ export class FlowEngine {
     }
   }
 
+  /** Rethrow a terminal error, or write the skip line of a step that failed (swallowDepth > 0: runStep logged no ✗). */
   private async runOptionalSteps(steps: StepPayload<'optional'>): Promise<void> {
     for (const s of steps) {
-      // Kept outside the try: the catch reads `tap`. Its `timeout:` cannot be
-      // malformed here — durationSchema refused that when averi.yaml loaded
-      // (A19) — so the split cannot throw. A platform override's tap
-      // (`{android: {tap}}`) is unwrapped first (platformVariant) and is this
-      // same probed tap; an override with no variant for this platform runs
-      // through runStep, which logs its `skip`.
-      const variant = this.platformVariant(s);
-      const tap = variant !== undefined && 'tap' in variant ? splitTapSpec(variant.tap) : undefined;
-      // Set from interact's answer, not deduced: resolvePresent returned a
-      // sighting. After it, an ElementNotFoundError from the committed tap
-      // (the element left before it could settle) is a failure after
-      // finding, not absence.
-      let sighted = false;
       try {
-        if (tap) {
-          // Presence = "something actionable is in the tree": the same policy
-          // the committed tap will apply, one-shot per round (resolvePresent),
-          // so a ghost zero-area node cannot commit a tap that then cannot land.
-          // A producer and a taker of the hand-off (ADR 0030, amendment A84),
-          // through the verdict take that leaves the read kept: a sighting on
-          // the handed read reads and sends nothing, so that read is still the
-          // last one when tapSpec's settle takes it as its first sample. A
-          // miss on it is discarded and a fresh read follows (pollTree), so a
-          // "(not present)" below rests on a fresh read; that read is kept for
-          // the settle the same way.
-          await this.handOff.producing(() =>
-            resolvePresent(this.adapter, tap.spec, {
-              ...this.acting,
-              timeoutMs: tap.timeoutMs ?? this.optionalTimeoutMs,
-              first: this.handOff.forVerdict,
-            }),
-          );
-          sighted = true;
-          await this.tapSpec(tap.spec, this.tapTimeoutMs);
-        } else {
-          await this.runStep(s); // swallowDepth > 0: no ✗ line, the failure is logged as skipped below
-        }
+        await this.runStep(s, this.optionalTimeoutMs);
       } catch (e) {
-        // The optional tap is not dispatched through runStep, so its refusal
-        // on a PRESENT element (OptionalNotSkipped) gets its ✗ here, on the
-        // tap — as runStep gives it to a nested step's.
-        if (tap && isRefusedOnPresentElement(e)) throw this.failed(s, new OptionalNotSkipped(e));
         // A config refusal is not an absent interstitial: an empty secret, a
         // `type_pin` value with no digits, an undeclared credential (a
         // malformed `timeout:` never gets here: it is refused at load, A19).
@@ -1608,21 +1566,20 @@ export class FlowEngine {
         // — off screen, under something drawn over it, or under a keyboard
         // with nothing sent) is the interstitial itself, so the step fails the
         // flow instead of being skipped; so is a fill whose value did not land
-        // or was refused (FillValueFailure, wrapped by runStep).
-        // A probed tap's terminal error gets its ✗ here, on the tap, as runStep
-        // gives a nested step's; rethrown bare, the enclosing step would log it
-        // as `✗ optional`.
-        if (isTerminal(e)) throw tap ? this.failed(s, e) : e;
+        // or was refused (FillValueFailure). runStep turned those into it and
+        // gave each its ✗ line on the step (a platform override's names its
+        // variant), so the enclosing step logs no `✗ optional` for it.
+        if (isTerminal(e)) throw e;
         // Why it was skipped: "(not present)" only when the interaction
         // module says the element was never found (ElementNotFoundError,
-        // interact/resolve.ts) — the presence poll's own miss (never the
-        // committed tap's, once the presence poll sighted it), or a nested
-        // step's resolution or scroll_until that never saw its target. Every
-        // other failure is skipped with its own headline (and the read error
-        // beneath it, when the last read failed — skipReason): the element
-        // WAS there (and was not refused a tap, nor a fill's value — those
-        // threw above), or nobody could see the screen at the end, or what
-        // failed was no element at all (a `wait:` or `branch:`
+        // interact/resolve.ts) — a tap's presence probe's own miss (never the
+        // committed tap's once the probe sighted it: that is LostAfterSighting),
+        // or a nested step's resolution or scroll_until that never saw its
+        // target. Every other failure is skipped with its own headline (and
+        // the read error beneath it, when the last read failed — skipReason):
+        // the element WAS there (and was not refused a tap, nor a fill's value
+        // — those are terminal above), or nobody could see the screen at the
+        // end, or what failed was no element at all (a `wait:` or `branch:`
         // timeout says what it waited for). Nobody saw the screen, too, when
         // the last read listed a presented window ALONE (Android: a dialog or
         // a sheet, uiautomator dumping the active window only): the wait's
@@ -1640,10 +1597,59 @@ export class FlowEngine {
         // its `cause`: something was sent.
         // An absence says what its last read saw after "(not present)", the note its message says (ui-tree/miss.ts
         // #missNote): on a tree that lists the active window only the interstitial may be beneath a sheet it does not list.
-        const absent = e instanceof ElementNotFoundError && !sighted;
-        const reason = absent ? withMissNote('(not present)', e.miss) : `(${skipReason(e)})`;
-        this.log('optional', `skipped ${tap ? describeElementSpec(tap.spec) : 'step'} ${reason}`);
+        const reason = e instanceof ElementNotFoundError ? withMissNote('(not present)', e.miss) : `(${skipReason(e)})`;
+        this.log('optional', `skipped ${this.optionalSubject(s)} ${reason}`);
       }
+    }
+  }
+
+  /**
+   * What an optional step's skip line names: a tap's selector — a platform override's variant's for this platform
+   * (platformVariant), as a bare one's — and any other step as `step`. Called inside runOptionalSteps' `catch`, where
+   * a throw would replace the error being skipped; its splitTapSpec cannot throw: durationSchema refused a malformed
+   * `timeout:` when averi.yaml loaded (A19).
+   */
+  private optionalSubject(step: Step): string {
+    const variant = this.platformVariant(step);
+    return variant !== undefined && 'tap' in variant ? describeElementSpec(splitTapSpec(variant.tap).spec) : 'step';
+  }
+
+  /**
+   * An `optional:`'s tap: probed for presence within `presenceMs`, then tapped. The optional budget bounds the
+   * PRESENCE CHECK only, never the tap. The tap path (resolveSettled) needs the element's rect identical in two
+   * consecutive tree reads, and on Android one uiautomator dump alone runs 1-3s — feeding tapSpec the tight optional
+   * budget meant the deadline was spent before a second read could happen, so optional taps NEVER landed on a device
+   * with realistic dump latency and were silently logged as "not present" (measured 2026-08-19/20, two independent
+   * apps, 100% repro). The presence poll (resolvePresent) is immune to that: pollTree always completes at least one
+   * tree read before checking its deadline, and one sighting is enough — after that the step is committed and taps
+   * with the normal tap timeout, exactly as a non-optional tap would.
+   *
+   * A tap's own `timeout:` widens the presence window (dispatchStep: an interstitial gated on a network round-trip can
+   * take far longer than the default to exist at all — measured 2026-08-20 on a login-gated biometric offer,
+   * present-but-late on 2 of 3 runs). The committed tap still uses the standard tap budget: the element is already
+   * sighted by then, so appearance latency is paid; only settling remains.
+   *
+   * Presence = "something actionable is in the tree": the same policy the committed tap will apply, one-shot per
+   * round (resolvePresent), so a ghost zero-area node cannot commit a tap that then cannot land. The presence check is
+   * the interaction module's, and so is the verdict on it: its ElementNotFoundError is the absence an `optional:`
+   * skips "(not present)" (runOptionalSteps). An element it sighted that then leaves for the whole committed tap
+   * budget WAS there: the failure came after finding, so the committed tap's ElementNotFoundError is thrown as
+   * LostAfterSighting, and the skip quotes the tap's own timeout.
+   *
+   * The presence check shares reads with its neighbours (ADR 0030, amendment A84): a producer and a taker of the
+   * hand-off, through the verdict take that leaves the read kept (`forVerdict`). A sighting on the handed read reads
+   * and sends nothing, so that read is still the last one when tapSpec's settle takes it as its first sample. A miss
+   * on it is discarded and a fresh read follows (pollTree), so a "(not present)" rests on a fresh read; that read is
+   * kept for the settle the same way.
+   */
+  private async probedTap(spec: ElementSpec, presenceMs: number): Promise<void> {
+    await this.handOff.producing(() =>
+      resolvePresent(this.adapter, spec, { ...this.acting, timeoutMs: presenceMs, first: this.handOff.forVerdict }),
+    );
+    try {
+      await this.tapSpec(spec, this.tapTimeoutMs);
+    } catch (e) {
+      throw e instanceof ElementNotFoundError ? new LostAfterSighting(e) : e;
     }
   }
 

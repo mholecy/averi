@@ -418,10 +418,30 @@ flows:
     });
   });
 
-  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, which
-  // runOptionalSteps probes without runStep, its ✗ line is the tap's, as a nested step's would be — not the enclosing
-  // `✗ optional`. The override row pins the same line for a platform override's tap, which is probed on that path too
-  // (engine.ts#FlowEngine.platformVariant).
+  // The presence window is the `optional:`'s own step's alone (engine.ts#FlowEngine.runOptionalSteps): a step nested
+  // in it — here in a `branch:`'s `do:` — waits its own budget, the tap budget, never optionalTimeoutMs. Virtual time
+  // (instant reads) measures the wait; the absent target is skipped "(not present)" either way.
+  it.each([
+    ['a tap', 'tap: { id: promo_close }'],
+    ['a fill', 'fill: { id: promo_close, value: "1" }'],
+  ])('%s nested in a branch: inside optional: waits the tap budget, not the presence window', async (_name, inner) => {
+    const fake = new FakeAdapter(buildScreens(), 'dashboard');
+    const started = Date.now();
+    const trace = await FlowEngine.run(
+      dismissFlow(`branch: [ { when: { element: { id: dashboard_root } }, do: [ { ${inner} } ] } ]`),
+      fake,
+      FAST,
+      { flow: 'dismiss' },
+    );
+    expect(Date.now() - started).toBeGreaterThanOrEqual(FAST.tapTimeoutMs);
+    expect(fake.taps).toEqual([]);
+    expect(trace.filter((t) => t.action === 'optional')).toEqual([{ action: 'optional', detail: 'skipped step (not present)' }]);
+  });
+
+  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, whose
+  // presence probe (engine.ts#FlowEngine.probedTap) runs inside runStep like any step, its ✗ line is the tap's, as a
+  // nested step's would be — not the enclosing `✗ optional`. The override row pins the same line for a platform
+  // override's tap, which is probed the same way through its variant (engine.ts#FlowEngine.platformVariant).
   it.each([
     ['an optional tap', 'tap: { id: promo_close }'],
     ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],
@@ -2664,8 +2684,11 @@ flows:
 
     // A failure after the element was found stays another error. The tap's own
     // resolution never saw it, but the presence check did — so the skip quotes
-    // the tap.
-    it('a tap SIGHTED by the presence check that then leaves for the whole tap budget: the tap\'s timeout, not (not present)', async () => {
+    // the tap. A platform override's tap is the same probed tap, so it says the same.
+    it.each([
+      ['a tap', 'tap: { id: submit_button }'],
+      ['a platform override\'s tap', 'android: { tap: { id: submit_button } }'],
+    ])('%s SIGHTED by the presence check that then leaves for the whole tap budget: the tap\'s timeout, not (not present)', async (_, inner) => {
       const fake = formFake();
       const real = fake.uiTree.bind(fake);
       let reads = 0;
@@ -2674,7 +2697,7 @@ flows:
         if (reads++ > 0) tree.children = tree.children?.filter((c) => c.identifier !== 'submit_button');
         return tree;
       };
-      expect(await skipOf(fake, 'tap: { id: submit_button }')).toEqual([
+      expect(await skipOf(fake, inner)).toEqual([
         `skipped id:"submit_button" (Timed out after ${FAST.tapTimeoutMs}ms waiting for element id:"submit_button" to appear)`,
       ]);
       expect(fake.taps).toEqual([]);

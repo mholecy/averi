@@ -374,22 +374,39 @@ export interface AcrossOnly {
 }
 
 /**
- * What a named scroll view had of room when it had none — the facts the plan's `StrokePlan.noRoom` and the refusal it
- * becomes (interact/within.ts#WithinRefusal's `noRoom`) share: its `rect`, the stroke's `toward`, and `room`, its
- * length along the stroke on the gesture box — above the keyboard's top for a vertical stroke; 0 when none of it lies
- * there. Under MIN_STROKE_BOX, or at least that and cut under it by what is drawn over the scroll view (the cut
- * `overlayTop`, the function, computes). For a sideways stroke whose line the keyboard leaves no room
- * (`sidewaysHeight`: under TOUCH_SLOP of the part's height above the keyboard's top), `room` is that height instead,
- * and `NamedNoRoom.keyboard` is set.
+ * Which side of a box `roomAlong` measured: a vertical stroke's `height`, a sideways stroke's `width` — or, for a
+ * sideways stroke where a line cutting or touching the box leaves less than TOUCH_SLOP of it above
+ * (`sidewaysHeight`), the box's `height above the line`; and so too, 0, for a box of no height no line cuts (no caller
+ * hands one: adapters/types.ts#rectIntersection meets boxes only with area, and `clearLane` cuts a sideways stroke's
+ * box along it alone).
  */
-export interface NoRoomFacts {
-  readonly rect: Rect;
-  readonly toward: Direction;
+export type RoomSide = 'height' | 'width' | 'height above the line';
+
+/**
+ * A box's room for a stroke, measured once (`roomAlong`): the `side` measured, its length there (`room`), and the
+ * `floor` that length must reach to hold a stroke — MIN_STROKE_BOX along the stroke, TOUCH_SLOP for a sideways
+ * stroke's line. `line`: the line the box was measured above — the keyboard's top, or what is drawn over the box —
+ * set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's line (left under
+ * TOUCH_SLOP).
+ */
+export interface RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> {
+  readonly side: RoomSide;
   readonly room: number;
+  readonly floor: number;
+  readonly line?: Line;
 }
 
-/** `NoRoomFacts` as the plan knows them: with the keyboard (`Memory.keyboard`, its line and its remedy) only when the keyboard cuts that part — for a sideways stroke, only when it leaves the stroke's line no room. */
-export interface NamedNoRoom extends NoRoomFacts {
+/**
+ * What a named scroll view had of room when it had none — the facts the plan's `StrokePlan.noRoom` and the refusal it
+ * becomes (interact/within.ts#WithinRefusal's `noRoom`, this type itself) share: its `rect`, the stroke's `toward`,
+ * and its measure on the gesture box above the keyboard (`RoomMeasure`, from `roomAlong`; a `room` of 0 when none of
+ * it lies there), whole — its `line` as `keyboard` (`Memory.keyboard`, its line and its remedy), set when the keyboard
+ * is the measure's reason. `room` is under `floor`, or at least that and cut under it by what is drawn over the scroll
+ * view (the cut `overlayTop`, the function, computes).
+ */
+export interface NamedNoRoom extends Omit<RoomMeasure, 'line'> {
+  readonly rect: Rect;
+  readonly toward: Direction;
   readonly keyboard?: KeyboardUp;
 }
 
@@ -486,8 +503,8 @@ function rowOf(row: TargetRow | undefined, gesture: Rect | undefined, toward: Di
  * middle — else cut at the line, and 0 when the cut leaves under TOUCH_SLOP (too thin to hold the stroke's line) or
  * nothing at all (a strip wholly below the line). A stroke on the keys may swipe-type a word into the focused field, and
  * swipe.ts#swipeVectorAbove's keyboard top must lie inside the box it is handed: a sideways stroke over a box the line
- * leaves nothing of touches down on the keys. One rule for every sideways stroke box: the target's row (`rowOf`), a
- * scroll view's room (`roomIn`) and a named one's lack of it (`roomOfNamed`).
+ * leaves nothing of touches down on the keys. One rule for every sideways stroke box: the target's row (`rowOf`) and
+ * the measure of a box's room (`roomAlong`).
  */
 function sidewaysHeight(top: number, bottom: number, keyboardTop: number | undefined): number {
   const cut = keyboardTop !== undefined && keyboardTop <= bottom;
@@ -496,21 +513,37 @@ function sidewaysHeight(top: number, bottom: number, keyboardTop: number | undef
 }
 
 /**
- * `StrokePlan.noRoom` of the named scroll view `rect`: its length along a stroke `toward` on `gesture`, above
- * `keyboard`'s line, as `roomIn` judges it. A sideways stroke's is its width, unless the keyboard leaves its line no
- * room (`sidewaysHeight`): then the height left above the line, with the keyboard.
+ * THE MEASURE of room, worked out here and nowhere else: `met`'s room for a stroke `toward` above the line `line`
+ * (its `lineY`), and the floor it is held to (`RoomMeasure`). A vertical stroke's is the height above the line where
+ * the line cuts the box (at or below its bottom it does not), MIN_STROKE_BOX its floor. A sideways stroke's is the
+ * width, MIN_STROKE_BOX its floor, while its line has room (`sidewaysHeight`: TOUCH_SLOP of the box above a line that
+ * cuts or touches it); else the height above the line, TOUCH_SLOP its floor. No `met` — none of the box on the gesture
+ * box — is 0 of the side along the stroke, the line no reason. `roomIn` judges room by it, `roomOfNamed` hands on its
+ * lack, and interact/scroll-text.ts#noRoomText words it. (`clearLane` does not measure a box's room: it picks, inside
+ * a box that has it, the longest stretch between nested scroll views.)
+ */
+export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | undefined, toward: Direction, line: Line | undefined): RoomMeasure<Line> {
+  const vertical = axisOf(toward) === 'vertical';
+  if (met === undefined) return { side: vertical ? 'height' : 'width', room: 0, floor: MIN_STROKE_BOX };
+  const bottom = met.y + met.height;
+  if (vertical) {
+    if (line === undefined || line.lineY >= bottom) return { side: 'height', room: met.height, floor: MIN_STROKE_BOX };
+    return { side: 'height', room: Math.max(0, line.lineY - met.y), floor: MIN_STROKE_BOX, line };
+  }
+  if (sidewaysHeight(met.y, bottom, line?.lineY) > 0) return { side: 'width', room: met.width, floor: MIN_STROKE_BOX };
+  // No room for the stroke's line: a box of no height that no line cuts (0, the line no reason), or one a line cuts
+  // or touches under TOUCH_SLOP from its top (the height above it, with the line).
+  if (line === undefined || line.lineY > bottom) return { side: 'height above the line', room: 0, floor: TOUCH_SLOP };
+  return { side: 'height above the line', room: Math.max(0, line.lineY - met.y), floor: TOUCH_SLOP, line };
+}
+
+/**
+ * `StrokePlan.noRoom` of the named scroll view `rect`: its measure (`roomAlong`) on `gesture` for a stroke `toward`,
+ * above `keyboard`'s line — the measure's line said as the keyboard.
  */
 function roomOfNamed(rect: Rect, gesture: Rect, toward: Direction, keyboard: KeyboardUp | undefined): NamedNoRoom {
-  const said = { rect: { ...rect }, toward };
-  const met = rectIntersection(gesture, rect);
-  if (met === undefined) return { ...said, room: 0 };
-  if (axisOf(toward) !== 'vertical') {
-    if (keyboard === undefined || sidewaysHeight(met.y, met.y + met.height, keyboard.lineY) > 0) return { ...said, room: met.width };
-    return { ...said, room: Math.max(0, keyboard.lineY - met.y), keyboard };
-  }
-  const bottom = met.y + met.height;
-  if (keyboard === undefined || keyboard.lineY >= bottom) return { ...said, room: met.height };
-  return { ...said, room: Math.max(0, keyboard.lineY - met.y), keyboard };
+  const { line, ...measure } = roomAlong(rectIntersection(gesture, rect), toward, keyboard);
+  return { rect: { ...rect }, toward, ...measure, ...(line !== undefined && { keyboard: line }) };
 }
 
 /**
@@ -942,16 +975,15 @@ function fullStroke(box: Rect, toward: Direction, coverTop?: number): Stroke {
 export const MIN_STROKE_BOX = Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION));
 
 /**
- * `met` — a scroll view already met with the gesture box — when it is at least MIN_STROKE_BOX along the stroke above
- * `coverTop`: the one judgement of room. A sideways stroke's length is the width, and its line needs room above the
- * cover too (`sidewaysHeight`: TOUCH_SLOP of the box above a line that cuts it): a carousel wholly below the keyboard
- * line has none — judged on its width alone, it would hand swipe.ts#swipeVectorAbove a keyboard top above the box, and
- * the stroke would run on the keys.
+ * `met` — a scroll view already met with the gesture box — when its room for a stroke `toward` above the line
+ * `coverTop` reaches its floor (`roomAlong`): the one judgement of room. A sideways stroke's length is the width, and
+ * its line needs room above the cover too (TOUCH_SLOP of the box above a line that cuts it): a carousel wholly below
+ * the keyboard line has none — judged on its width alone, it would hand swipe.ts#swipeVectorAbove a keyboard top above
+ * the box, and the stroke would run on the keys.
  */
 function roomIn(met: Rect, toward: Direction, coverTop?: number): Rect | undefined {
-  const bottom = met.y + met.height;
-  const side = axisOf(toward) === 'vertical' ? Math.min(bottom, coverTop ?? Number.POSITIVE_INFINITY) - met.y : sidewaysHeight(met.y, bottom, coverTop) > 0 ? met.width : 0;
-  return side >= MIN_STROKE_BOX ? met : undefined;
+  const { room, floor } = roomAlong(met, toward, coverTop === undefined ? undefined : { lineY: coverTop });
+  return room >= floor ? met : undefined;
 }
 
 /**
@@ -983,9 +1015,9 @@ interface StrokeRoom {
 /**
  * THE STROKE BOX's one owner: the first of `candidates` — scroll views, nearest first — that leaves room for a stroke
  * toward `toward` over the gesture `box` (swipe.ts#screenBox's, the box the driver draws in), above a keyboard whose
- * top edge is `coverTop` (`roomIn`: the scroll view ∩ the screen ∩ above the keyboard, at least MIN_STROKE_BOX along
- * the stroke): `scrollView`, the candidate as the tree gives it, `box`, what the stroke is drawn in, and `coverTop`, the
- * top edge of what covers that box's lower part — the keyboard's, or a node's drawn over the scroll view
+ * top edge is `coverTop` (`roomIn`: the scroll view ∩ the screen ∩ above the keyboard, its room at least its floor,
+ * `roomAlong`): `scrollView`, the candidate as the tree gives it, `box`, what the stroke is drawn in, and `coverTop`,
+ * the top edge of what covers that box's lower part — the keyboard's, or a node's drawn over the scroll view
  * (`overlayTop`), the higher of the two — for the stroke to keep clear of (`scrollStroke`); absent when nothing does.
  * Undefined is NO ROOM: a probe is then not sent (flush-check.ts reports `flush.why: 'room'`), and a stroke toward
  * the target goes over the screen whole. One judgement of room, the keyboard in it. No gesture `box` at all

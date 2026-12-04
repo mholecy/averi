@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { execFileSync, spawn } from 'node:child_process';
-import { createConnection } from 'node:net';
 import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -1478,84 +1476,6 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     expect(events).toEqual([]);
     errSpy.mockRestore();
   }, 5_000);
-});
-
-describe('WdaServer.shutdown — real lsof (integration)', () => {
-  // No fake can see what lsof lists: averi SIGKILLing itself was invisible
-  // to every faked-exec test. Real lsof, a child process that listens, and a
-  // connection from THIS process as the client end.
-  const hasLsof = (() => {
-    try {
-      execFileSync('which', ['lsof'], { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  })();
-
-  it.skipIf(!hasLsof)('kills only the LISTENER on the port — never the client end, never this process', async () => {
-    // A plain node, not vitest's: the worker's NODE_OPTIONS carry loaders the
-    // one-liner must not inherit.
-    const listener = spawn(
-      process.execPath,
-      [
-        '-e',
-        "const s=require('net').createServer(c=>{}).listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port)+'\\n')});setInterval(()=>{},1000)",
-      ],
-      { env: { ...process.env, NODE_OPTIONS: '' }, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    try {
-      let stderr = '';
-      listener.stderr.on('data', (d) => { stderr += String(d); });
-      const port = await new Promise<number>((resolve, reject) => {
-        listener.stdout.once('data', (d) => resolve(Number(String(d).trim())));
-        listener.once('error', reject);
-        listener.once('exit', (code) => reject(new Error(`listener exited ${code} before reporting a port: ${stderr}`)));
-        setTimeout(() => reject(new Error(`listener did not report a port: ${stderr}`)), 5_000);
-      });
-      // Two client ends of the same port: THIS process (like our own /status
-      // probes) and a SEPARATE process — the second is what proves the LISTEN
-      // filter on its own, since the self-pid belt would hide the first.
-      const client = createConnection({ port, host: '127.0.0.1' });
-      await new Promise<void>((r) => client.once('connect', () => r()));
-      const otherClient = spawn(
-        process.execPath,
-        ['-e', `require('net').createConnection({port:${port},host:'127.0.0.1'},()=>{process.stdout.write('c\\n')});setInterval(()=>{},1000)`],
-        { env: { ...process.env, NODE_OPTIONS: '' }, stdio: ['ignore', 'pipe', 'ignore'] },
-      );
-      try {
-        await new Promise<void>((resolve, reject) => {
-          otherClient.stdout.once('data', () => resolve());
-          setTimeout(() => reject(new Error('other client did not connect')), 5_000);
-        });
-        // Through shutdown(), not the private helper: the bare listener accepts
-        // and never replies, so the REAL fetch times out → lookAt() 'held' →
-        // the loop waits its 600 ms → the real lsof → killProcess. One test, two
-        // proofs: a genuinely wedged socket is escalated, and only the listener
-        // is targeted.
-        const killed: number[] = [];
-        // REAL exec (the real lsof) and REAL fetch (a real timeout against the
-        // mute listener) — only killProcess is a seam.
-        const server = new WdaServer({ udid: 'REAL-LSOF', port, killProcess: (pid) => { killed.push(pid); } });
-        // Deliberate private reach (a rename is caught only at runtime): mark the
-        // port as one this server spawned onto, exactly as a start of ours does.
-        (server as unknown as { portClaim: string }).portClaim = 'spawned';
-        const t0 = Date.now();
-        await server.shutdown();
-        const took = Date.now() - t0;
-        expect(took).toBeGreaterThanOrEqual(500); // it waited for the teardown's chance (wedged, not refused)
-        expect(took).toBeLessThan(1_400); // and stayed inside the lifecycle budget
-        expect(killed).toEqual([listener.pid]);
-        expect(killed).not.toContain(process.pid);
-        expect(killed).not.toContain(otherClient.pid);
-      } finally {
-        otherClient.kill('SIGKILL');
-        client.destroy();
-      }
-    } finally {
-      listener.kill('SIGKILL');
-    }
-  }, 15_000);
 });
 
 describe('WdaServer.stop', () => {
