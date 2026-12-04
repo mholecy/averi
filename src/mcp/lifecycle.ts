@@ -60,7 +60,7 @@ export interface ShutdownInput {
  * the escape hatch if the budget itself is ever wrong. Exit code 0,
  * deliberately: 128+n is what a shell reports for a process KILLED by a
  * signal; this one handled it and shut down cleanly. `process.exit` then runs
- * the 'exit' hooks — WdaServer's killChild among them — as a backstop for
+ * the 'exit' hooks — adapters/wda-runner.ts#WdaRunner's kill of its xcodebuild among them — as a backstop for
  * anything dispose did not reach.
  */
 export function installShutdownHandlers(hooks: ShutdownHooks): void {
