@@ -373,8 +373,7 @@ export class WdaRunner {
     } catch (err) {
       const s = this.current;
       if (heldSpawn(s) === spawn) {
-        if (s.kind === 'disowned') this.release();
-        else await this.drain();
+        await this.drain(); // a disowned spawn is killed and not drained
       } else if (s.kind === 'draining' && s.from === spawn) {
         await s.drain;
       }

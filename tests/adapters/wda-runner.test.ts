@@ -450,6 +450,34 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
     expect(err?.message).not.toContain('another averi session');
   });
 
+  // WdaServer never spawns during a drain (its start waits for it); the runner's own surface can, and the drain's end
+  // must not then overwrite the new spawn's state.
+  it('a drain\'s end moves only the state it began: a spawn made while it ran stays spawned', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let reply: Reply = 'refused';
+    const listed: string[] = [];
+    // The lsof waits on the gate, then finds nothing listening (exit 1): the drain is held mid-way.
+    const exec: ExecFn = async (cmd) => {
+      if (cmd === 'lsof') { listed.push('lsof'); await gate; }
+      throw new ExecError({ command: cmd, exitCode: 1, stderr: '' });
+    };
+    const runner = runnerWith({ fetchFn: fakeFetch(() => reply).fn, exec });
+    const first = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    reply = ANSWERS;
+    await runner.awaitReady(first, go);
+    reply = 'timeout';
+    runner.stop();
+    const drained = runner.drain();
+    while (listed.length === 0) await new Promise((r) => setTimeout(r, 0));
+    reply = 'refused';
+    const next = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    release();
+    await drained;
+    expect(runner.state).toEqual({ kind: 'spawned', spawn: next });
+    runner.stop();
+  });
+
   it('a drain from a spawn still held kills it first', async () => {
     const { runner, spawner, set } = await upRunner({ listeners: () => [] });
     set('refused');
@@ -493,11 +521,11 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
       await runner.awaitReady(spawn, go);
       broken = true;
       spawner.children[0].exit.forEach((l) => l());
-      await expect(runner.whenDrained()).rejects.toThrow(TypeError);
+      // Waited on through the state alone: a handler on the drain's promise here would handle its rejection itself.
+      while (runner.state.kind === 'draining') await new Promise((r) => setTimeout(r, 0));
       await new Promise((r) => setTimeout(r, 0));
-      await new Promise((r) => setTimeout(r, 0));
-      expect(unhandled).toEqual([]);
       expect(runner.state.kind).toBe('drained');
+      expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
