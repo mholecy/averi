@@ -30,10 +30,10 @@ function seams(listeners: () => number[], events: string[]) {
   return { exec, killProcess };
 }
 
-/** A runner on port 8100 over the fakes; every seam may be swapped. */
 /** Every runner a test made, stopped after it: each spawn adds a process 'exit' hook until stop() removes it. */
 const made: WdaRunner[] = [];
 
+/** A runner on port 8100 over the fakes; every seam may be swapped. */
 function runnerWith(o: { fetchFn: FetchFn; spawnFn?: ReturnType<typeof fakeSpawn>['fn']; exec?: ExecFn; killProcess?: (pid: number, signal: NodeJS.Signals) => void; readyTimeoutMs?: number }) {
   return track(new WdaRunner({
     udid: 'AAAA-1111', port: 8100, logPath: LOG,

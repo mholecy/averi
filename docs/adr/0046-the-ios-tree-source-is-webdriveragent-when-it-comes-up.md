@@ -501,8 +501,8 @@ in six places and "a stranger's look disowns the port" was spelled at four.
   an `error` on a live child follows only our own kill, whose caller has moved the state already; a later `exit` of
   that spawn moves nothing.
 - **A spawn moves before it can fail.** A spawn while one of ours is held releases that one first (killed, the state
-  `exited`, or `none` when disowned), then opens the log and spawns: a log or spawn that throws no longer leaves a
-  killed xcodebuild held as up.
+  `exited`, or `none` when disowned), then opens the log and spawns: a log or spawn that throws leaves the old one
+  killed and a drain owed (`exited`), never up. `WdaServer` never spawns while one is held, so no path of it changes.
 
 `startChild`'s kill, which the A90 amendment found unreachable from `WdaServer`'s surface, is reachable from the
 runner's: `spawnOntoFreePort` while one of ours is up (a runner dead in the simulator, xcodebuild alive, the port
