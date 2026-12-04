@@ -408,9 +408,16 @@ export type RoomSide = RoomMeasure['side'];
  * drawn over the box — set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's
  * line (left under TOUCH_SLOP), so always with the height above the line.
  */
-export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> = { readonly room: number } & (
-  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX; readonly line?: Line }
-  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP; readonly line: Line }
+export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> = RoomMeasureAs<'line', Line>;
+
+/**
+ * `RoomMeasure`'s pairings, written once, with its line under the name `Key` — `line` in the measure, `keyboard` in
+ * the refusal that carries it whole (`NamedNoRoom`): optional along the stroke, always there with the height above
+ * the line.
+ */
+type RoomMeasureAs<Key extends string, Line> = { readonly room: number } & (
+  | ({ readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX } & { readonly [K in Key]?: Line })
+  | ({ readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP } & { readonly [K in Key]: Line })
 );
 
 /**
@@ -421,10 +428,7 @@ export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lin
  * when the keyboard is the measure's reason, so always with the height above it. `room` is under `floor`, or at least
  * that and cut under it by what is drawn over the scroll view (the cut `overlayTop`, the function, computes).
  */
-export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction; readonly room: number } & (
-  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX; readonly keyboard?: KeyboardUp }
-  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP; readonly keyboard: KeyboardUp }
-);
+export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction } & RoomMeasureAs<'keyboard', KeyboardUp>;
 
 /**
  * The stroke a round draws next, decided without drawing it — so the bound can ask where the stroke it holds back
