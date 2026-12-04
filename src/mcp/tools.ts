@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AdapterRegistry } from './registry.js';
 import { BARE_TREE_CONTENTS } from '../ui-tree/bare-tree.js';
+import { allBullets, isPartlyMaskedReading } from '../ui-tree/masked-value.js';
 import { findAll, selectorString } from '../ui-tree/selectors.js';
 import { ACTIVE_WINDOW_HINT } from '../ui-tree/miss.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
@@ -181,6 +182,18 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
   return JSON.stringify(value, (key, v: unknown) => ((key === 'secure' && v === false) || key === 'frameworkId' ? undefined : v), 2);
+}
+
+/**
+ * A tree as `ui_snapshot` shows it, its filter and its note included: an input's label or value masked in part
+ * (ui-tree/masked-value.ts#isPartlyMaskedReading: Android's show-the-last-character `•••••t`, and the same text as the
+ * label of an EditText with no content-desc) all bullets, its length kept (ADR 0043, the A157 amendment). The filter
+ * matches this tree, not the read one, so no selector can probe the characters the bullets hide (`value~"t$"`), and
+ * a `value:` copied from the JSON matches it. Every other field, and the key order, as read.
+ */
+function shownTree(n: UiNode): UiNode {
+  const shown = (t: string | null) => (t !== null && isPartlyMaskedReading(n, t) ? allBullets(t) : t);
+  return { ...n, label: shown(n.label), value: shown(n.value), children: n.children.map(shownTree) };
 }
 
 function stripChildren(node: UiNode): Omit<UiNode, 'children'> {
@@ -420,7 +433,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, filter, configPath: cp }) => {
       const { adapter } = await serve(p, TOOL_CONFIG.ui_snapshot(p), cp);
-      const tree = await adapter.uiTree({ settle: true });
+      const tree = shownTree(await adapter.uiTree({ settle: true }));
       // An empty filter string is no filter.
       const selector = filter || undefined;
       const matched = selector === undefined ? undefined : findAll(tree, selector).map(stripChildren);
