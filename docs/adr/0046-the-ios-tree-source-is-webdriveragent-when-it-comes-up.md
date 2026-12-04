@@ -10,7 +10,8 @@ its build cached) — see the amendment below. Amended 2026-11-12 (A44: the prob
 WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its section. Amended
 2026-11-17 (A72: the tree source owns its start, its fallback and its typing) — its section. Amended 2026-12-01 (A90:
 an up WebDriverAgent is asked nothing before a call; it is spawned only onto a free port, which is drained on
-shutdown, at a failed start and before the one restart) — its section.
+shutdown, at a failed start and before the one restart) — its section. Amended 2026-12-04 (A173: a stranger's look
+kills our xcodebuild, so nothing reads as up while a stranger answers on the port) — its section.
 
 ## Context
 
@@ -530,3 +531,48 @@ runner was killed: the kill first, the kill without a move, the checkpoint befor
 hook's release, the look's disown, the synchronous drain on exit, the `error` event giving up the claim, the waited exit
 drain, `stayed`, the look after the kill, the claim's `stayed` refusal, both listeners' guards, the exit drain's
 `.catch`, a disowned spawn's drain, the drain's end guard, and the kill only while alive.
+
+## Amendment: A173 — a stranger's look kills our xcodebuild (2026-12-04)
+
+From A154's analysis (backlog row A173). Under A154, a look that met a server that is not WebDriverAgent while our
+xcodebuild ran left the runner `disowned`: our xcodebuild alive, the port a stranger's, and
+`adapters/wda-runner.ts#WdaRunner.upGeneration` still answering the start's number. Everything that trusts that number
+then talked to the stranger: `ensureRunning` returned at once, so `keys()` posted `/session` and the typed text,
+`source()` read its `/source`, and `activeAppInfo` and `quickSourceIfUp` asked it. The state lasted wherever no
+`stop()` followed the look: after the one restart's runner came up and then met a stranger (`source()` fails as
+"restarted once and still does not answer" and stops nothing), when the second of `source()`'s probes met a
+WebDriverAgent after the first met a stranger, and, before the restart's `stop()`, while that second probe was out.
+
+- **The one transition.** A stranger answering a look while an xcodebuild of ours is `spawned` or `up` kills it
+  (SIGTERM to it and its group, as `stop()` does) and moves the runner to `none`, at the look (`WdaRunner.disown`). The
+  port is not drained: what answers there is the stranger's. The killed xcodebuild's late `exit` finds a state that no
+  longer holds it and drains nothing. `disowned` is gone from `RunnerState`; `up` is the only state with a number, and
+  the claim (`PortClaim`) reads `none` there, as it did for `disowned`.
+- **Afterwards.** Nothing of ours reads as up, so nothing but a look reaches the stranger: `activeAppInfo`'s and
+  `quickSourceIfUp`'s callers see no start and do not ask, and a call that needs WebDriverAgent (`source()`, `keys()`)
+  starts one under the A90 rules, whose claim refuses the port as not WebDriverAgent with nothing spawned. Inside
+  `source()` the policy is unchanged: two probes, then one restart, which now finds nothing of ours to stop and is
+  refused by the same claim.
+- **A killed spawn is never up.** `WdaRunner.awaitReady` fails when its spawn was killed while it waited — at a
+  stranger's look elsewhere, or by a stop between the checkpoint and a look's answer — saying the start was given up;
+  a WebDriverAgent answering after that is not taken as up. Before, a stop landing during the ready look that a
+  WebDriverAgent answered let the wait resolve with nothing up; `WdaServer`'s start now fails there with its own
+  "stopped during startup".
+
+Every other A90 rule holds as written: only a free port is spawned onto, a port is drained only for a spawn of ours,
+a stranger's server is never drained, an up start is asked nothing before a call, and `source()` judges a death by two
+probes and restarts once. Killing our xcodebuild at the look is the deviation: A90 left it alive until a `stop()`.
+
+Not covered: a `keys()` already past `ensureRunning` when the look lands may still send what it was about to send on
+the session it had (its lost-session retry makes a new session on whatever answers); that window is its own row.
+
+Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
+
+Tests: tests/adapters/wda-runner.test.ts (a stranger's look while ours is up kills it — `none`, no number, the late exit
+moving nothing, no drain; one while ours is spawned kills it and its ready poll fails with no look sent; a stop during
+the ready look that WebDriverAgent answers fails the wait); tests/adapters/wda.test.ts (a stranger seen after the one
+restart came up: nothing reads as up, `quickSourceIfUp` asks nothing, and `keys()` sends only the claim's `/status`,
+refused, with nothing spawned or drained; a `keys()` made while `source()`'s second probe is out, after the first met a
+stranger, sends it only `/status`, and no POST is sent at all; a `stop()` while the ready look that WebDriverAgent
+answers is out fails the start, never up). Each was hand-mutated and killed: the kill at the look,
+the move to `none`, the look's disown, the killed spawn's refusal in the poll, `ready`'s answer and its guard.
