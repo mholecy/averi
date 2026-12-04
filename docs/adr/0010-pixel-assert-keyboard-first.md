@@ -192,9 +192,10 @@ Bug note: docs/bugs/2026-10-16-lab-android-uiautomator-bounds-past-the-scroll-co
    docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md
 6. **Strokes over the screen's middle, not the target's scroll view** (iOS) — **closed 2026-10-16**: the scrollers now
    feed the stroke's containers on a WDA tree (the stroke plan's `targetScrollers` then: the clipping chain, else
-   `Clips.drawnIn`'s `scrollers`; since A156, 2026-12-04, the one rule is `ui-tree/scroll-clips.ts#Clips.scrollViewsOf`,
-   its answer the same on every committed tree), and what WDA draws over such a scroll view cuts the stroke as on Android
-   (`draw-order.ts#DrawOrder.drawnOver` finds its container among the nodes that scroll). Lab notes LE4 and LV3
+   `Clips.drawnIn`'s `scrollers`; since A156, 2026-12-04, the one rule is
+   `ui-tree/scroll-clips.ts#Clips.scrollViewsOf`, its answer the same on every committed tree but for a scroll view of
+   no area, which it passes over and the chain listed), and what WDA draws over such a scroll view cuts the stroke as
+   on Android (`draw-order.ts#DrawOrder.drawnOver` finds its container among the nodes that scroll). Lab notes LE4 and LV3
    (docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md). Still so under idb, which
    lists no scroll view — **refined 2026-10-21** (round 14, lab note LV3,
    docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md; fix
@@ -574,8 +575,8 @@ YAML, which would need one, is out of scope, (f)).
 (`interact/within.ts#resolveWithin`, called by `scroll-rounds.ts#round`): a selector must match exactly one node; a
 scroll view of that match's very rect is the one named (the match itself when it scrolls, the list a wrapper is laid
 exactly over), else its nearest scroll view by the rule a found target's are taken by (the stroke plan's
-`targetScrollers` then, exported for it, not copied; since A156, 2026-12-04, `ui-tree/scroll-clips.ts#Clips.scrollViewsOf`,
-which both ask) — one rule wherever the match lies (review round 1's MINOR-2). A string `within` is parsed,
+`targetScrollers` then, exported for it, not copied; since A156, 2026-12-04,
+`ui-tree/scroll-clips.ts#Clips.scrollViewsOf`, which both ask — a scroll view of no area passed over) — one rule wherever the match lies (review round 1's MINOR-2). A string `within` is parsed,
 its regexes compiled, before any device read (`within.ts#checkWithin`): one that does not parse throws `within <it>:
 <why>` (MINOR-1), not an unnamed "Invalid selector" from inside the round. A rect must be the rect of a
 listed scroll view exactly (`Clips.axesOf`, which finds it by `isScrollViewOf`, the test every remembered scroll view is

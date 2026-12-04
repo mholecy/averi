@@ -320,9 +320,10 @@ interface BlankPoint {
 /**
  * THE DRAG'S START, a blank point: a point of the guarded target's nearest scroll view (the first of
  * ui-tree/scroll-clips.ts#Clips.scrollViewsOf: one of no area, which moves nothing, passed over for the next one out;
- * none, or a tree that tells none, is no drag) — the surface the target lies
- * on, so on the target's own layer: never a scrim, a sheet's backdrop or a bar — where nothing but bare wrappers lie in
- * the BLANK_MARGIN square around it. Sought only when the target's own tap standing is `reachable` (nothing but the
+ * on a tree that marks clipping, the nearest clipping one — Android's, which the in-tree keyboard model that walks
+ * this drag never reads; none, or a tree that tells none, is no drag) — the surface the target lies on, so on the
+ * target's own layer: never a scrim, a sheet's backdrop or a bar — where nothing but bare wrappers lie in the
+ * BLANK_MARGIN square around it. Sought only when the target's own tap standing is `reachable` (nothing but the
  * keyboard over it: under WDA the band's line is witnessed, and the standing refuses nothing for it), in the part of the
  * scroll view on the screen, below the status band, above the keyboard's top and SCREEN_EDGE in from its sides, row by
  * row from the bottom (room above it for the drag) and, in a row, from the middle outward.

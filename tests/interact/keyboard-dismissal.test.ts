@@ -11,6 +11,7 @@ import { tapElement } from '../../src/interact/tap.js';
 import { lookOn } from '../../src/ui-tree/look.js';
 import { usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { bandNode, dropBand, FAST, FakeAdapter, hidesKeyboardOn, iosLoginFake, node } from '../helpers/fake.js';
+import { parseDump } from '../helpers/android-dumps.js';
 
 // The in-tree model's dismissal strategies (interact/keyboard-dismissal.ts): the configured ones, then — after a
 // configured move left the keyboard up — averi's own upward drag, tried one move at a time
@@ -152,10 +153,10 @@ function screenWith(content: UiNode[], after: UiNode[] = [], band: Rect = BAND):
   return { tree, target };
 }
 /** Averi's own strategies on `tree`: the drag's from/to, or every skip line. */
-async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }): Promise<{ from: Point; to: Point } | readonly string[]> {
+async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
   const fake = new FakeAdapter({ s: tree }, 's');
   fake.keyboard = undefined;
-  fake.viewportSize = IPHONE_17;
+  fake.viewportSize = viewport;
   const look = lookOn(fake, tree);
   const ground: DismissalGround = { look, screen: await usableScreen(fake, look), ambiguous: 'first', target };
   const { move, skipped } = await nextMove(AVERIS_OWN, ground);
@@ -223,6 +224,19 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
   it('a tree that lists no ancestry (idb\'s flat list, `flatList`) tells no scroll view of the target, whatever its nesting: no drag, as for none', async () => {
     const { tree, target } = screenWith([]);
     expect(await dragOn({ tree: { ...tree, flatList: true }, target })).toEqual(['a drag: no scroll view holds the target']);
+  });
+
+  /**
+   * Recorded, not reached: the drag is averi's own in the in-tree keyboard model only (keyboard-in-tree.ts#inTreeModel),
+   * which an adapter without the keyboard oracle gets (keyboard.ts's `keyboardModel`) — never Android's, whose oracle
+   * gives it the window model. On a tree that marks clipping, the drag's scroll view is the nearest clipping one.
+   */
+  it("Android's chooser shape (the resolver dump): the nearest CLIPPING scroll view, `contentPanel` — not the `resolver_list` nearer the row, whose content fits", async () => {
+    const tree = parseDump(readFileSync(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));
+    const target = [...everyNode(tree)].find((n) => n.label === 'AveriLab twin')!;
+    const drag = await dragOn({ tree, target }, { width: 1080, height: 2220, statusBand: 66 });
+    // Touched down at y 1458, above the list's top (1650): in `contentPanel` alone, lifted to the row's centre.
+    expect(drag).toEqual({ from: { x: 540, y: 1458 }, to: { x: 540, y: 989 } });
   });
 
   it('the target beneath something else (an alert\'s card over it, besides the keyboard): it cannot be tapped where it stands — no drag', async () => {
