@@ -1,5 +1,5 @@
 import { parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
-import { panelsBeyond, parseInputShown, parseTouchableRegion, type TouchableRead } from '../../src/adapters/android-wm.js';
+import { panelsBeyond, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
 import type { KeyboardPanels, Rect, UiNode } from '../../src/adapters/types.js';
 import { drawnOverStrip } from '../../src/ui-tree/draw-order.js';
 
@@ -97,7 +97,7 @@ export const GBOARD_STRIP = { x: 0, y: 2088, width: 1080, height: 132 } as const
  * path, not a hand-written answer.
  */
 export function admitted(band: Rect, read: TouchableRead | string): KeyboardPanels {
-  const touchable = typeof read === 'string' ? { witness: parseInputShown(read), region: parseTouchableRegion(read) } : read;
+  const touchable = typeof read === 'string' ? touchableRead(read) : read;
   const { panels, refused } = panelsBeyond(band, touchable);
   return { panels, whole: refused === undefined };
 }

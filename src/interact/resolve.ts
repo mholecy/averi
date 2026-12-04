@@ -3,7 +3,7 @@ import { describeElementSpec } from '../ui-tree/element-spec.js';
 import { lookOn } from '../ui-tree/look.js';
 import { listedText, type NamingPolicy } from '../ui-tree/node-words.js';
 import { dialectOf } from '../ui-tree/dialect.js';
-import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, presentedAloneHeadline, type Miss } from '../ui-tree/miss.js';
+import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUndecided, presentedAloneHeadline, type Miss } from '../ui-tree/miss.js';
 import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample } from '../ui-tree/read-tree.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
@@ -425,7 +425,7 @@ async function notFound(
   const tree = await markedForMiss(adapter, outcome, target);
   const miss = missOf({ tree, readError: outcome.readError, target });
   if (miss.of === 'presented') return new Error(`Timed out after ${timeoutMs}ms: ${presentedAloneHeadline(`element ${describeTarget(target)}`, miss)}`);
-  const keyboard = tree === undefined || miss.of === 'zeroArea' || miss.of === 'unread' || miss.of === 'bare' ? undefined : keyboardMissNote(adapter, tree);
+  const keyboard = tree === undefined || miss.of === 'zeroArea' || missUndecided(miss) ? undefined : keyboardMissNote(adapter, tree);
   const hints = [keyboard, missNote(miss)].filter((h) => h !== undefined);
   const message = pollTimeoutMessage(`element ${describeTarget(target)} to appear`, timeoutMs, outcome.readError, hints);
   if (miss.of === 'bare') return new MissedError(message, miss);

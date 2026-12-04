@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, type TouchableRead } from '../../src/adapters/android-wm.js';
+import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
 import type { KeyboardWitness, Rect } from '../../src/adapters/types.js';
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
@@ -698,6 +698,10 @@ describe('panelsBeyond — which rects of the keyboard window\'s region count as
   const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
   /** What the adapter's touchable read gives for a measured fixture: its own parsers, the input method's word overridable. */
   const readOf = (out: string, witness: KeyboardWitness = parseInputShown(out)): TouchableRead => ({ witness, region: parseTouchableRegion(out) });
+
+  it('touchableRead: one output read as the input method\'s word and the region, both of that text', () => {
+    expect(touchableRead(GBOARD.floating.touchable)).toStrictEqual({ witness: 'shown', region: [GBOARD_PANEL, GBOARD_STRIP] });
+  });
 
   it('floating, the input method saying shown in the same call: the panel, nothing refused', () => {
     expect(panelsBeyond(GBOARD_STRIP, readOf(GBOARD.floating.touchable))).toStrictEqual({ panels: [GBOARD_PANEL] });

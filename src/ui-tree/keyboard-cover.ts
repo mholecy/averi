@@ -240,7 +240,7 @@ const witnessDenies = (witness: KeyboardWitness): boolean => witness === 'hidden
  * that `corroborated` — `scroll_until`'s veto — and `over` on a covered
  * point save their third call; `witnessDenies` would stay the one decider
  * over it, and no caller would change. Not done because TOUCHABLE_COMMAND is
- * UNMEASURED as one command on a device (adapters/android.ts#keyboardTouchable):
+ * UNMEASURED as one command on a device (adapters/android.ts#AndroidAdapter.keyboardTouchable):
  * the veto is the guard against a stale band driving
  * strokes through the next screen and taps through the next screen's keys,
  * and moving its input onto an unmeasured command is a change to check on a

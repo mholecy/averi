@@ -5,7 +5,7 @@ import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
-import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, type TouchableRead } from './android-wm.js';
+import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
@@ -1168,7 +1168,7 @@ export class AndroidAdapter implements DeviceAdapter {
     } catch {
       return { witness: 'unknown', region: undefined };
     }
-    return { witness: parseInputShown(out), region: parseTouchableRegion(out) };
+    return touchableRead(out);
   }
 
   /**

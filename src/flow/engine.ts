@@ -1897,7 +1897,7 @@ const missedElement = (cond: Condition): ElementSpec | undefined => (cond.absent
  * #markIdbDialect) and no other source does; a read that failed is `unread` — its error is the story, which
  * pollTimeoutMessage says whole in the note's place.
  *
- * The miss rides on the error (`WaitMissedError`, FlowEngine's pollUntil) whatever its kind but `unread`, so an
+ * The miss rides on the error (`WaitMissedError`, `waitTimeoutError`) whatever its kind but `unread`, so an
  * optional step's skip line says its note — without the flow advice, which is for a failed `wait:` step.
  */
 export function waitTimeoutHint(

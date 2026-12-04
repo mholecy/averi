@@ -142,13 +142,12 @@ question:
   the grammar's own matcher), `verdict.ts` (an element question against one tree: `yes` / `no` / `unknown`, `unknown`
   only on a bare tree), `bare-tree.ts` (`isBareTree`: does the tree hold anything a user could read or act on;
   `treeShape` names one that does not, `bareReadingOf` reads one for the sentences that report it), `miss.ts` (`missOf`:
-  why a wait ended unanswered — a failed read, a bare read, or what the read saw of the target: the one decision
-  behind every not-found reply), `masked-value.ts` (mask
-  characters), `node-words.ts` (how a sentence names a node, `QuotedNode`
-  and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR 0043's A54
-  rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except under
-  `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a not-known-plain
-  input's partly masked reading said by its length).
+  why a wait ended unanswered — a failed read, a bare read, or what the read saw of the target: the one decision behind
+  every not-found reply), `masked-value.ts` (mask characters), `node-words.ts` (how a sentence names a node,
+  `QuotedNode` and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR
+  0043's A54 rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except
+  under `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a
+  not-known-plain input's partly masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the

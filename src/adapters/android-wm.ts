@@ -278,6 +278,9 @@ export interface TouchableRead {
   region: readonly Rect[] | undefined;
 }
 
+/** TOUCHABLE_COMMAND's output read as one `TouchableRead`: both facts from the same text, so of one moment. */
+export const touchableRead = (out: string): TouchableRead => ({ witness: parseInputShown(out), region: parseTouchableRegion(out) });
+
 /**
  * Why `panelsBeyond` refused a region, or part of one — a closed set, one
  * case per rule it applies (not a free string, so a test or a caller need

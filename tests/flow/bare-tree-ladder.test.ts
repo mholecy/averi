@@ -1001,6 +1001,10 @@ flows:
     steps:
       - optional:
           - wait: { element: { id: login_screen } }
+  optional_wait_state:
+    steps:
+      - optional:
+          - wait: { state: no_modal }
 `);
   const loadingNote = (tree: UiNode) =>
     `the last UI tree read was bare, ${treeShape(tree)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
@@ -1097,5 +1101,15 @@ flows:
     );
     const decor = optionalLine(await FlowEngine.run(WHY_CFG, timeline(() => ANDROID_DECOR).fake, FAST, { flow: 'optional_wait' }));
     expect(decor).toBe(`skipped step (Timed out after 60ms waiting for element id:"login_screen" (${loadingNote(ANDROID_DECOR)}))`);
+  });
+
+  it('an optional wait with no target (a state detected by absence) skipped on the decor says the bare note once, as a targeted one does', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const asked = wordOf(fake, STACKED);
+    const line = optionalLine(await FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'optional_wait_state' }));
+    expect(line).toMatch(/^skipped step \(Timed out after 60ms waiting for /);
+    expect(line.endsWith(` (${loadingNote(ANDROID_DECOR)}))`)).toBe(true);
+    expect(times(line, 'the last UI tree read was bare')).toBe(1);
+    expect(asked.n).toBe(0);
   });
 });
