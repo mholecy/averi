@@ -235,7 +235,7 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     runner.stop();
   });
 
-  it('a stop during the ready look that a WebDriverAgent answers is not up: the stop\'s drain stays owed', async () => {
+  it('a stop during the ready look that a WebDriverAgent answers is not up: the wait fails, and the stop\'s drain stays owed', async () => {
     const spawner = fakeSpawn();
     let runner: WdaRunner | undefined;
     const fetcher = fakeFetch((): Reply => {
@@ -245,7 +245,7 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     });
     runner = runnerWith({ fetchFn: fetcher.fn, spawnFn: spawner.fn });
     const spawn = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
-    await runner.awaitReady(spawn, go).catch(() => undefined);
+    await expect(runner.awaitReady(spawn, go)).rejects.toThrow(/^WDA's start on port 8100 was given up before it answered \/status/);
     expect(runner.upGeneration()).toBeUndefined();
     expect(runner.state.kind).toBe('exited');
   });
@@ -262,33 +262,45 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
 });
 
 describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', () => {
-  it('while ours is up: disowned — upGeneration still answers its number, and no drain may kill the stranger', async () => {
-    const { runner, spawn, spawner, events, set } = await upRunner();
+  // ADR 0046's A173 amendment: our xcodebuild is killed at that look, so nothing of ours reads as up while a stranger
+  // answers on the port.
+  it('while ours is up: our xcodebuild is killed at the look — none, no start number, and no drain may kill the stranger', async () => {
+    const { runner, spawner, events, fetcher, set } = await upRunner();
     set(STRANGER);
     expect((await runner.look(1_000)).kind).toBe('stranger');
-    expect(runner.state).toEqual({ kind: 'disowned', spawn, gen: 1 });
-    expect(runner.upGeneration()).toBe(1);
-    expect(runner.claim()).toBe('none');
-    runner.stop(); // our xcodebuild is killed; the port is the stranger's
     expect(spawner.kills).toEqual(['SIGTERM']);
-    expect(runner.state.kind).toBe('none');
+    expect(runner.state).toEqual({ kind: 'none' });
+    expect(runner.upGeneration()).toBeUndefined();
+    expect(runner.claim()).toBe('none');
+    spawner.children[0].exit.forEach((l) => l()); // the killed xcodebuild's late exit moves and drains nothing
+    expect(runner.state).toEqual({ kind: 'none' });
+    const asked = fetcher.urls.length;
+    runner.stop();
     await runner.drain();
+    expect(fetcher.urls).toHaveLength(asked);
     expect(events).toEqual([]);
+    expect(spawner.kills).toEqual(['SIGTERM']);
   });
 
-  it('while ours is spawned: disowned with no number; a later WebDriverAgent answer numbers it, still disowned', async () => {
+  it('while ours is spawned: our xcodebuild is killed at the look, and its ready poll fails — it is never up', async () => {
     let reply: Reply = 'refused';
-    const { runner } = scripted(() => reply);
+    const { runner, spawner, events, fetcher } = scripted(() => reply);
     const spawn = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
     reply = STRANGER;
     await runner.look(1_000);
-    expect(runner.state).toEqual({ kind: 'disowned', spawn, gen: undefined });
+    expect(spawner.kills).toEqual(['SIGTERM']);
+    expect(runner.state).toEqual({ kind: 'none' });
+    reply = ANSWERS; // a WebDriverAgent answering later is not the spawn the look killed
+    const asked = fetcher.urls.length;
+    await expect(runner.awaitReady(spawn, go)).rejects.toThrow(
+      `WDA's start on port 8100 was given up before it answered /status: its xcodebuild was killed (a server that is ` +
+        `not WebDriverAgent answered on the port, or the start was stopped or ` +
+        `replaced) — xcodebuild log: ${LOG}`,
+    );
+    expect(fetcher.urls).toHaveLength(asked); // the poll sent the port no look
+    expect(runner.state).toEqual({ kind: 'none' });
     expect(runner.upGeneration()).toBeUndefined();
-    reply = ANSWERS;
-    await runner.awaitReady(spawn, go);
-    expect(runner.state).toEqual({ kind: 'disowned', spawn, gen: 1 });
-    expect(runner.upGeneration()).toBe(1);
-    runner.stop();
+    expect(events).toEqual([]);
   });
 
   it('after stop() (a drain owed): the claim goes, and the drain lists and kills nothing', async () => {
