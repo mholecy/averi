@@ -39,4 +39,10 @@ describe('masked-value — one owner for the mask characters', () => {
     expect(Object.keys(masked.children[0].children[0])).toEqual(Object.keys(pin));
     expect(pin.value).toBe('•••t');
   });
+
+  it('maskedTree: a label masked in part is printed all bullets though it is not the value, a whole mask as read', () => {
+    const rect = { x: 0, y: 0, width: 10, height: 10 };
+    const pin: UiNode = { role: 'textfield', label: '•ab', identifier: 'pin', value: '••••', rect, children: [] };
+    expect(maskedTree(pin)).toEqual({ ...pin, label: '•••', value: '••••' });
+  });
 });

@@ -269,20 +269,20 @@ assert's content line quotes it (A103 says only a reading masked in part by its 
 revealed password's plain value, whether or not its source still says it secure.
 
 The residual is closed (2026-12-04, backlog A157): `ui_snapshot` prints an input's reading masked in part with every
-character that is no bullet a `•`, its length kept in UTF-16 units, so `•••••t` prints `••••••` in its `value` and in a
-`label` that repeats it. One test decides it, the A103 one, `ui-tree/masked-value.ts#isPartlyMaskedReading` (an input
-not said plain, a bullet, not a whole mask), which node-words takes for an assert's subject too, and
-`ui-tree/masked-value.ts#maskedTree` prints the tree with it. A whole mask, a bullet outside an input (`Visa •••• 4321`)
-and an input said plain print as read. The filter matches the printed tree, not the read one: `value:"••••••"` finds the
-field and `value:"•••••t"` or `value~"t$"` nothing, so no selector probes the character the bullets hide, and the note
-beneath reads the printed tree too. The cost: tap, `type_text` and `scroll_until` match the tree as read, so a `value:`
-copied from the snapshot does not select that field there; it is selected by its id, which is what an agent does for a
-field whose text changes with each key. The tool description says it in a clause (`its value bullets, as filter
-matches it`), `skill/references/tools.md#ui_snapshot` in full. The leak judge's excuse for it is deleted; its `a mask`
-excuse is asked of a run, a run all bullets saying no typed character, so the sentinel replay's `••••ZqbXvbKwb`, printed
-as thirteen bullets, quotes only its `••••`, and with the printing undone the nine sentinel checks with a secure field
-quote the rest. A revealed password still marked secure (the paragraph above, backlog A163) has no bullet and is printed
-as read: this amendment does not decide it.
+character that is no bullet a `•`, its length kept in UTF-16 units, so `•••••t` prints `••••••` in its `value` and its
+`label` alike (an EditText with no content-desc repeats it). One test decides it, the A103 one,
+`ui-tree/masked-value.ts#isPartlyMaskedReading` (an input not said plain, a bullet, not a whole mask), which node-words
+takes for an assert's subject too, and `ui-tree/masked-value.ts#maskedTree` prints the tree with it. A whole mask, a
+bullet outside an input (`Visa •••• 4321`) and an input said plain print as read. The filter matches the printed tree,
+not the read one: `value:"••••••"` finds the field and `value:"•••••t"` or `value~"t$"` nothing, so no selector probes
+the character the bullets hide, and the note beneath reads the printed tree too. The cost: tap, `type_text` and
+`scroll_until` match the tree as read, so a `value:` copied from the snapshot does not select that field there; it is
+selected by its id, which is what an agent does for a field whose text changes with each key. The tool description says
+it in a clause (`its value bullets, as printed and filtered`), `skill/references/tools.md#ui_snapshot` in full. The leak
+judge's excuse for it is deleted; its `a mask` excuse is asked of a run, a run all bullets saying no typed character, so
+the sentinel replay's `••••ZqbXvbKwb`, printed as thirteen bullets, quotes only its `••••`, and with the printing undone
+the nine sentinel checks with a secure field quote the rest. A revealed password still marked secure (the paragraph
+above, backlog A163) has no bullet and is printed as read: this amendment does not decide it.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

@@ -410,7 +410,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'An EMPTY textfield\'s "value" is often its placeholder; a node whose "placeholder" equals its value is an empty field. ' +
         'Marks: "presentation" ("alert", "actionSheet", "popover", "screen", "backdrop"; on an Android root "dialog"/"screen") — a layer presented over the screen, covering everything beneath it: targets there are refused until it is closed; ' +
         '"hidden": true (iOS wda) — listed but not shown (a tab bar a pushed screen hides), no cover; role "keyboard" (iOS wda) — the band where a tap is refused, while "ofKeyboard": true nodes are the keyboard\'s own, tappable UI; ' +
-        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as filter matches it; "readingOrder": true — its children are listed by location, not in draw order; "clipsDescendants", "clippedOut", "cutBounds" (Android) — a rect cut by its scroll container or by something drawn after it; "scrollAxis". ' +
+        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and filtered; "readingOrder": true — its children are listed by location, not in draw order; "clipsDescendants", "clippedOut", "cutBounds" (Android) — a rect cut by its scroll container or by something drawn after it; "scrollAxis". ' +
         'Root marks name the tree source\'s dialect: "unclippedFrames" (iOS wda: frames as laid out, past their scroll view\'s), "flatList" (iOS idb: no nesting), "activeWindowOnly" (Android: only the active window is listed), "boundsCutAtScreen" (Android: a rect on the screen\'s edge may run on past it), "presentationsJudged": true (iOS wda: a layer with no "presentation" mark was not seen presented). ' +
         'Each mark in full: references/tools.md#ui_snapshot.',
       inputSchema: {
@@ -421,8 +421,9 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, filter, configPath: cp }) => {
       const { adapter } = await serve(p, TOOL_CONFIG.ui_snapshot(p), cp);
-      // The tree as printed, an input's reading masked in part all bullets (ADR 0043, A157): the filter and the note read
-      // it too, so no selector probes what the bullets hide (`value~"t$"`) and a `value:` copied from the JSON matches.
+      // The tree as printed, an input's reading masked in part all bullets (ADR 0043, A157): the filter and the note
+      // read it too, so no selector probes what the bullets hide (`value~"t$"`) and a `value:` copied from the JSON
+      // matches.
       const tree = maskedTree(await adapter.uiTree({ settle: true }));
       // An empty filter string is no filter.
       const selector = filter || undefined;

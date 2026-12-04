@@ -37,7 +37,7 @@ export const hasBullet = (observed: string): boolean => ANY_BULLET.test(observed
  * amendments): `hasBullet` but not `isMaskedValue` (Android's show-the-last-character `•••••t`; a whole mask `••••`
  * holds none), on an input (`INPUT_ROLE`) whose source does not say it is plain (types.ts#UiNode.secure true or absent;
  * a node that carries no `secure`, as node-words.ts#QuotedNode, is unknown) — whether the text is the value or a label
- * that repeats it, as an unlabelled Android EditText's label does. A bullet in any other node (a card row's `Visa ••••
+ * (an unlabelled Android EditText's label repeats its value). A bullet in any other node (a card row's `Visa ••••
  * 4321`) or in an input said plain is the app's own text. One rule, whether a sentence says the text by its length or
  * the tree prints it as bullets (`allBullets`).
  */

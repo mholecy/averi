@@ -192,7 +192,7 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'an unmasked secure reading in the tree read', 'a mask']);
   });
 
-  it('on an input\'s text in the tree read, at most one excuse answers: by its secure mark and its bullets — none for a secure reading masked in part', () => {
+  it('on an input\'s text in the tree read, at most one excuse answers for the run judged: by its secure mark and its bullets — none for a secure reading masked in part', () => {
     const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
     const which = (value: string, secure: boolean) => {
       const input: Input = { key: 'f#0', value, secure };
