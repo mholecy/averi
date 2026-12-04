@@ -3,7 +3,7 @@ import { dialectOf } from '../ui-tree/dialect.js';
 import { coverName, labelWords, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { Look } from '../ui-tree/look.js';
 import { isUnnamedWrapper } from '../ui-tree/placed.js';
-import { scrollAxis, scrolls } from '../ui-tree/scroll-containers.js';
+import { scrollAxis } from '../ui-tree/scroll-containers.js';
 import { isInteractive, tapPoint } from '../ui-tree/selectors.js';
 import { accessoryDismissButton } from '../ui-tree/soft-keyboard.js';
 import { presentedRemedy } from '../ui-tree/remedy-text.js';
@@ -318,7 +318,9 @@ interface BlankPoint {
 }
 
 /**
- * THE DRAG'S START, a blank point: a point of the guarded target's nearest scroll view — the surface the target lies
+ * THE DRAG'S START, a blank point: a point of the guarded target's nearest scroll view (the first of
+ * ui-tree/scroll-clips.ts#Clips.scrollViewsOf: one of no area, which moves nothing, passed over for the next one out;
+ * none, or a tree that tells none, is no drag) — the surface the target lies
  * on, so on the target's own layer: never a scrim, a sheet's backdrop or a bar — where nothing but bare wrappers lie in
  * the BLANK_MARGIN square around it. Sought only when the target's own tap standing is `reachable` (nothing but the
  * keyboard over it: under WDA the band's line is witnessed, and the standing refuses nothing for it), in the part of the
@@ -341,13 +343,10 @@ interface BlankPoint {
  */
 async function blankPoint({ look, screen, target }: DismissalGround): Promise<BlankPoint | { readonly skipped: string }> {
   if (target === undefined) return { skipped: 'no target to find it by' };
-  const path = pathTo(look.tree, target);
-  let at = -1;
-  path?.forEach((n, i) => {
-    if (n !== target && scrolls(n)) at = i;
-  });
-  if (path === undefined || at < 0) return { skipped: 'no scroll view holds the target' };
-  const scroller = path[at];
+  const views = look.scene.clips.scrollViewsOf(target);
+  const scroller = views.told ? views.views[0] : undefined;
+  const path = scroller === undefined ? undefined : pathTo(look.tree, scroller);
+  if (scroller === undefined || path === undefined) return { skipped: 'no scroll view holds the target' };
   const standing = await tapStandings(look, target, screen).full();
   if (standing.kind !== 'reachable') return { skipped: `the target cannot be tapped where it stands (${whyNotTapped(standing, target) ?? standing.kind})` };
   // The area is bounded by the judged screen's box even where the touch fails open (a root of no area: the largest on-layout node, geometry.ts#screenOf).
@@ -362,7 +361,7 @@ async function blankPoint({ look, screen, target }: DismissalGround): Promise<Bl
     height: Math.min(box.y + box.height, cover?.top.y ?? Infinity) - top,
   });
   if (area === undefined) return { skipped: 'none of the target\'s scroll view lies above the keyboard' };
-  const holds = new Set(path.slice(0, at + 1));
+  const holds = new Set(path);
   const inside = new Set(everyNode(scroller));
   const blockers: Rect[] = [];
   const walk = (n: UiNode): void => {
@@ -390,10 +389,8 @@ async function blankPoint({ look, screen, target }: DismissalGround): Promise<Bl
 }
 
 /**
- * The nodes from `root` down to `node`, both included, by identity; undefined when `node` is not in the tree. The blank
- * point reads the target's nearest scroll view off it, and the scroll view's ancestors (`holds`). Not
- * scroll-clips.ts#Clips.drawnIn's `scrollers`: that is kept only on a tree that lists ancestry, and passes over a scroll
- * view of no area, so it would answer otherwise wherever either fails — and the path is needed for `holds` anyway.
+ * The nodes from `root` down to `node`, both included, by identity; undefined when `node` is not in the tree. For the
+ * blank point's `holds` only: its scroll view and that scroll view's ancestors, which hold the point.
  */
 function pathTo(root: UiNode, node: UiNode): UiNode[] | undefined {
   if (root === node) return [root];

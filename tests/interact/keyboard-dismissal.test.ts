@@ -205,6 +205,26 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
     expect(await dragOn({ tree, target })).toEqual(['a drag: no scroll view holds the target']);
   });
 
+  it('a scroll view of no area between the target and its list moves nothing: passed over, the list around it dragged (ui-tree/scroll-clips.ts#Clips.scrollViewsOf)', async () => {
+    const { tree, target } = screenWith([]);
+    const content = [...everyNode(tree)].find((n) => n.children.includes(target))!;
+    content.children = content.children.map((c) => (c === target ? node({ role: 'scrollable', rect: { x: 0, y: 0, width: 0, height: 0 }, children: [target] }) : c));
+    expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 558 }, to: { x: 201, y: 438 } });
+  });
+
+  it('the NEAREST scroll view: a target in a list nested in a pager that scrolls sideways — the list is dragged, the pager never', async () => {
+    const { tree, target } = screenWith([]);
+    [...everyNode(tree)].find((n) => n.role === 'scrollable')!.scrollAxis = 'horizontal';
+    const content = [...everyNode(tree)].find((n) => n.children.includes(target))!;
+    content.children = content.children.map((c) => (c === target ? node({ role: 'scrollable', rect: { x: 0, y: 116, width: 402, height: 764 }, children: [target] }) : c));
+    expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 564 }, to: { x: 201, y: 444 } });
+  });
+
+  it('a tree that lists no ancestry (idb\'s flat list, `flatList`) tells no scroll view of the target, whatever its nesting: no drag, as for none', async () => {
+    const { tree, target } = screenWith([]);
+    expect(await dragOn({ tree: { ...tree, flatList: true }, target })).toEqual(['a drag: no scroll view holds the target']);
+  });
+
   it('the target beneath something else (an alert\'s card over it, besides the keyboard): it cannot be tapped where it stands — no drag', async () => {
     const card = node({ role: 'button', label: 'OK', rect: { x: 0, y: 590, width: 402, height: 60 } });
     expect(await dragOn(screenWith([], [card]))).toEqual(['a drag: the target cannot be tapped where it stands (covered by button "OK")']);
