@@ -143,7 +143,9 @@ question:
   only on a bare tree), `bare-tree.ts` (`isBareTree`: does the tree hold anything a user could read or act on;
   `treeShape` names one that does not, `bareReadingOf` reads one for the sentences that report it), `miss.ts` (`missOf`:
   why a wait ended unanswered — a failed read, a bare read, or what the read saw of the target: the one decision behind
-  every not-found reply), `masked-value.ts` (mask characters), `node-words.ts` (how a sentence names a node,
+  every not-found reply), `masked-value.ts` (mask characters, and `isPartlyMaskedReading`, the one test of an input's
+  reading masked in part, which a sentence says by its length and `maskedTree` prints all bullets for `ui_snapshot`, ADR
+  0043's A157 amendment), `node-words.ts` (how a sentence names a node,
   `QuotedNode` and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR
   0043's A54 rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except
   under `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a
