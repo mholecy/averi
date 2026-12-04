@@ -273,7 +273,8 @@ export class WdaServer {
    * Which start of OUR WebDriverAgent is up now, without asking it — or
    * undefined when none is: a start of ours reached /status and its
    * xcodebuild has neither exited nor been stopped since (stop() and
-   * shutdown() stop it; a restart is up again only once its own start
+   * shutdown() stop it, and so does a stranger answering a look at the port,
+   * so nothing is sent to that stranger; a restart is up again only once its own start
    * reached /status, under a new number) — wda-runner.ts#WdaRunner.upGeneration. No device call — what the
    * launch's foreground wait asks before activeAppInfo, so a launch never
    * starts WDA; the number lets it remember a failed ask
@@ -467,7 +468,9 @@ export class WdaServer {
       // still being walked there, so both probes wait behind it. A walk that
       // ends within their 2 s reads as alive; one that runs on past them reads
       // as dead and is restarted. A stranger answering (our runner died and
-      // something else took the port) is disowned by the look itself.
+      // something else took the port) is disowned by the look itself, which
+      // kills our xcodebuild there: nothing reads as up from then on, and the
+      // restart's claim refuses the port (ADR 0046's A173 amendment).
       const answersAsWda = async (): Promise<boolean> => (await this.runner.look(STATUS_PROBE_TIMEOUT_MS)).kind === 'wda';
       const alive = (await answersAsWda()) || (await answersAsWda());
       if (alive) {

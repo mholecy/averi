@@ -1446,6 +1446,97 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     expect(spawner.spawns).toHaveLength(1);
   }, 5_000);
 
+  // ADR 0046's A173 amendment: a stranger's look kills our xcodebuild, so nothing of ours reads as up and no route is
+  // sent to the stranger afterwards; a call that needs WDA starts it, and the start's claim refuses the port.
+  it('a stranger seen after the one restart came up: nothing reads as up, and nothing but /status reaches it afterwards', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    let dead = false; // the first runner died: its port refuses
+    let stranger = false; // another server took the port after the restart's runner came up
+    const fetcher = fakeFetch((url): Reply => {
+      if (stranger) return url.endsWith('/status') ? { status: 200, body: IMPOSTER_STATUS } : { status: 200, body: { value: {} } };
+      if (spawner.spawns.length === 0 || (spawner.spawns.length === 1 && dead)) return 'refused';
+      if (url.endsWith('/status')) return { status: 200, body: WDA_STATUS };
+      if (spawner.spawns.length === 1) dead = true;
+      else stranger = true;
+      return 'refused';
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await expect(server.source()).rejects.toThrow(/the server was restarted once and still does not answer/);
+    expect(spawner.spawns).toHaveLength(2);
+    expect(spawner.kills).toEqual(['SIGTERM', 'SIGTERM']); // the first by the restart, the second at the stranger's look
+    expect(server.upGeneration()).toBeUndefined();
+    const sent = fetcher.requests.length;
+    await expect(server.quickSourceIfUp()).resolves.toBeUndefined();
+    await expect(server.keys('hunter2')).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    expect(fetcher.requests.slice(sent).map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(['GET /status']);
+    expect(spawner.spawns).toHaveLength(2);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('a call made while source()\'s second probe is out, after the first met a stranger, sends the stranger nothing but /status', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    let stranger = false;
+    const fetcher = fakeFetch((url): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      if (stranger) return url.endsWith('/status') ? { status: 200, body: IMPOSTER_STATUS } : { status: 200, body: { value: {} } };
+      if (url.endsWith('/status')) return { status: 200, body: WDA_STATUS };
+      stranger = true; // our runner died inside the simulator; a dev server took the port
+      return 'refused';
+    });
+    let strangerLooks = 0;
+    let release!: () => void;
+    let reached!: () => void;
+    const atSecondProbe = new Promise<void>((r) => { reached = r; });
+    const fetchFn: FetchFn = async (url, init) => {
+      if (stranger && url.endsWith('/status') && ++strangerLooks === 2) {
+        reached();
+        await new Promise<void>((r) => { release = r; });
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    const read = server.source().then(() => undefined, (e: Error) => e);
+    await atSecondProbe;
+    expect(server.upGeneration()).toBeUndefined();
+    expect(spawner.kills).toEqual(['SIGTERM']);
+    const sent = fetcher.requests.length;
+    await expect(server.keys('hunter2')).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    expect(fetcher.requests.slice(sent).map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(['GET /status']);
+    release();
+    expect((await read)?.message).toMatch(/answers \/status but is not WebDriverAgent/);
+    expect(fetcher.requests.filter((r) => r.method === 'POST')).toEqual([]);
+    expect(spawner.spawns).toHaveLength(1);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('a stop() landing while the ready look that WebDriverAgent answers is out fails the start: never up', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let server: WdaServer | undefined;
+    const fetcher = fakeFetch((): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      server!.stop();
+      return { status: 200, body: WDA_STATUS };
+    });
+    server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    await expect(server.ensureRunning()).rejects.toThrow('WdaServer for AAAA-1111 was stopped during startup');
+    expect(server.upGeneration()).toBeUndefined();
+    expect(spawner.kills).toEqual(['SIGTERM']);
+  }, 5_000);
+
   // The first build takes minutes; the port is asked again just before the spawn.
   it.each([
     ['a WebDriverAgent that began answering', { status: 200, body: WDA_STATUS } as const, /this session did not start it/],

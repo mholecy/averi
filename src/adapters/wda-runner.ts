@@ -111,19 +111,19 @@ type SpawnRecord = { -readonly [K in keyof Spawn]: Spawn[K] };
  * - `none`: nothing of ours; the port unclaimed.
  * - `spawned`: our xcodebuild runs; its WebDriverAgent has not answered /status yet.
  * - `up`: it answered, under start number `gen` (upGeneration).
- * - `disowned`: our xcodebuild lives, but something that is not WebDriverAgent answered on the port since — a
- *   stranger's port, never drained; `gen` is its number when it had come up first, and upGeneration still answers it.
  * - `exited`: our xcodebuild was killed while the port was ours — by stop, by a new spawn, or by the process 'exit'
  *   hook — or (defensively) an 'error' event came while it was up: a drain is owed.
  * - `draining`: a drain in flight (`from`: the spawn it drains for, when it began at that spawn's end).
  * - `drained`: a drain ended with the port refused, or unkilled because a stranger answered there.
  * - `stayed`: a drain ended with the port still held after its SIGKILL.
+ *
+ * A stranger answering on the port while our xcodebuild runs kills it and moves to `none` (disown): no state holds an
+ * xcodebuild of ours beside a stranger's server.
  */
 export type RunnerState =
   | { readonly kind: 'none' }
   | { readonly kind: 'spawned'; readonly spawn: Spawn }
   | { readonly kind: 'up'; readonly spawn: Spawn; readonly gen: number }
-  | { readonly kind: 'disowned'; readonly spawn: Spawn; readonly gen: number | undefined }
   | { readonly kind: 'exited' }
   | { readonly kind: 'draining'; readonly drain: Promise<void>; readonly from: Spawn | undefined }
   | { readonly kind: 'drained' }
@@ -143,9 +143,9 @@ export interface WdaRunnerOptions {
   pollIntervalMs: number;
 }
 
-/** The spawn a state holds alive: spawned, up or disowned. */
+/** The spawn a state holds alive: spawned or up. */
 function heldSpawn(state: RunnerState): Spawn | undefined {
-  return state.kind === 'spawned' || state.kind === 'up' || state.kind === 'disowned' ? state.spawn : undefined;
+  return state.kind === 'spawned' || state.kind === 'up' ? state.spawn : undefined;
 }
 
 export class WdaRunner {
@@ -176,13 +176,12 @@ export class WdaRunner {
 
   /**
    * Which start of ours is up now, without asking it — or undefined when none is: a start reached /status and its
-   * xcodebuild has neither ended nor been stopped since. A runner that died inside the simulator while xcodebuild lives
-   * on still reads as up, and so does one whose port a stranger answers on since (`disowned`): the next source()
-   * restarts it.
+   * xcodebuild has neither ended nor been stopped since, nor been killed by a stranger's look (disown). A runner that
+   * died inside the simulator while xcodebuild lives on still reads as up: the next source() restarts it.
    */
   upGeneration(): number | undefined {
     const s = this.current;
-    return s.kind === 'up' || s.kind === 'disowned' ? s.gen : undefined;
+    return s.kind === 'up' ? s.gen : undefined;
   }
 
   /**
@@ -191,7 +190,7 @@ export class WdaRunner {
    * (undici's TypeError "terminated", the signal's AbortError or TimeoutError) — our runner's answer, perhaps. A
    * complete body that is not JSON (a SyntaxError: a dev server's page) is a `stranger`, as is any answer that is not
    * a 2xx naming WDA's bundle id. A stranger answering disowns the port here, whoever looked: it is a stranger's now,
-   * and no drain may kill it.
+   * no drain may kill it, and our xcodebuild on it is killed (disown).
    */
   async look(timeoutMs: number): Promise<PortLook> {
     const look = await this.classify(timeoutMs);
@@ -326,8 +325,8 @@ export class WdaRunner {
     // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
     // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
     // process's WebDriverAgent (claimFree never drains). The drain begins in this tick, so a start or read meanwhile
-    // waits for it (whenDrained). A disowned port is a stranger's: drain moves it to none and drains nothing. Nothing
-    // awaits this drain, so a rejection would be unhandled and end the MCP server: swallow it.
+    // waits for it (whenDrained). Nothing awaits this drain, so a rejection would be unhandled and end the MCP server:
+    // swallow it.
     void this.drain().catch(() => undefined);
   }
 
@@ -344,10 +343,11 @@ export class WdaRunner {
 
   /**
    * Polls /status until a WebDriverAgent answers (→ up, under a new start number), or fails: `checkpoint` throws (the
-   * start was stopped), the spawn ended, a stranger answers, or the ready timeout. NO failure may leak the spawn: while
-   * the state still holds it, it is killed and its port drained now, while the port is almost surely ours, not at a
-   * shutdown much later, when another process's WDA may have bound it — a disowned port is not drained. A spawn whose
-   * exit began the drain waits for that drain; one stopped or replaced drains nothing here (stop's callers drain).
+   * start was stopped), the spawn ended, or was killed while it waited (a stop, or a stranger's look elsewhere: disown),
+   * a stranger answers, or the ready timeout. NO failure may leak the spawn: while the state still holds it, it is killed and its
+   * port drained now, while the port is almost surely ours, not at a shutdown much later, when another process's WDA
+   * may have bound it — a stranger's port is not drained. A spawn whose exit began the drain waits for that drain; one
+   * stopped, replaced or killed at a stranger's look drains nothing here (stop's callers drain).
    */
   async awaitReady(spawn: Spawn, checkpoint: () => void): Promise<void> {
     const { port, logPath, readyTimeoutMs, pollIntervalMs } = this.opts;
@@ -356,6 +356,12 @@ export class WdaRunner {
       while (monotonicNow() < deadline) {
         checkpoint();
         const ended = spawn.ended;
+        if (ended === 'killed') {
+          throw new Error(
+            `WDA's start on port ${port} was given up before it answered /status: its xcodebuild was killed (a server ` +
+              `that is not WebDriverAgent answered on the port, or the start was stopped) — xcodebuild log: ${logPath}`,
+          );
+        }
         if (ended === 'exited' || typeof ended === 'object') {
           throw new Error(
             typeof ended === 'object'
@@ -367,10 +373,10 @@ export class WdaRunner {
         }
         const look = await this.look(STATUS_PROBE_TIMEOUT_MS);
         if (look.kind === 'wda') {
-          this.ready(spawn);
-          return;
+          if (this.ready(spawn)) return;
+          continue; // not the state's any more: the checkpoint or the killed spawn says why
         }
-        if (look.kind === 'stranger') throw this.strangerError(look.what); // the look disowned it: never drained
+        if (look.kind === 'stranger') throw this.strangerError(look.what); // the look killed it: never drained
         await sleep(pollIntervalMs);
       }
       throw new Error(
@@ -380,7 +386,7 @@ export class WdaRunner {
     } catch (err) {
       const s = this.current;
       if (heldSpawn(s) === spawn) {
-        await this.drain(); // a disowned spawn is killed and not drained
+        await this.drain();
       } else if (s.kind === 'draining' && s.from === spawn) {
         await s.drain;
       }
@@ -388,11 +394,12 @@ export class WdaRunner {
     }
   }
 
-  private ready(spawn: Spawn): void {
+  /** The spawn up under a new start number, while the state still holds it; whether it did. */
+  private ready(spawn: Spawn): boolean {
     const gen = ++this.starts;
-    const s = this.current;
-    if (heldSpawn(s) !== spawn) return;
-    this.move(s.kind === 'disowned' ? { kind: 'disowned', spawn, gen } : { kind: 'up', spawn, gen });
+    if (heldSpawn(this.current) !== spawn) return false;
+    this.move({ kind: 'up', spawn, gen });
+    return true;
   }
 
   /**
@@ -407,13 +414,12 @@ export class WdaRunner {
     this.release();
   }
 
-  /** Kills the spawn the state holds: its port is owed a drain (`exited`), or is a stranger's (`none`). */
+  /** Kills the spawn the state holds: its port is owed a drain (`exited`). */
   private release(): void {
-    const s = this.current;
-    const held = heldSpawn(s);
+    const held = heldSpawn(this.current);
     if (!held) return;
     this.kill(held);
-    this.move(s.kind === 'disowned' ? { kind: 'none' } : { kind: 'exited' });
+    this.move({ kind: 'exited' });
   }
 
   /**
@@ -442,7 +448,6 @@ export class WdaRunner {
   drain(): Promise<void> {
     const s = this.current;
     if (s.kind === 'draining') return s.drain;
-    if (s.kind === 'disowned') this.release();
     if (s.kind !== 'spawned' && s.kind !== 'up' && s.kind !== 'exited') return Promise.resolve();
     const from = s.kind === 'exited' ? undefined : s.spawn;
     if (from) this.kill(from);
@@ -493,22 +498,26 @@ export class WdaRunner {
     return 'stayed';
   }
 
-  /** A server that is not WebDriverAgent answers on our port: it is a stranger's now, and no drain may kill it. */
+  /**
+   * A server that is not WebDriverAgent answers on our port: it is a stranger's now, and no drain may kill it. An
+   * xcodebuild of ours on it (spawned or up) is killed here (ADR 0046's A173 amendment): nothing reads as up while the
+   * stranger answers, so no route is sent to it, and the next start's claim refuses the port. Not drained: what listens
+   * there is the stranger's; the killed xcodebuild's late exit finds a state that no longer holds it and drains nothing.
+   */
   private disown(): void {
     const s = this.current;
     switch (s.kind) {
       case 'spawned':
-        this.move({ kind: 'disowned', spawn: s.spawn, gen: undefined });
-        return;
       case 'up':
-        this.move({ kind: 'disowned', spawn: s.spawn, gen: s.gen });
+        this.kill(s.spawn);
+        this.move({ kind: 'none' });
         return;
       case 'exited':
       case 'stayed':
         this.move({ kind: 'none' });
         return;
       default:
-      // none and drained claim nothing; disowned is already; a drain in flight ends unkilled (drained).
+      // none and drained claim nothing; a drain in flight ends unkilled (drained).
     }
   }
 
