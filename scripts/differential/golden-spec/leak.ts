@@ -261,7 +261,7 @@ const ALL_MASKED = /^[•●]+$/;
  * (src/mcp/tools.ts's second block) is judged. Only an input that is not secure (Input.secure), whether or not its text
  * holds a bullet (a card row's `Visa •••• 4321`), and whose text is not all bullets, which is MASK's. A secure input's
  * reading with no bullet is UNMASKED_SECURE_TREE_READ's, counted by its own name; one masked in part has no excuse:
- * ui_snapshot prints it all bullets (src/mcp/tools.ts#shownTree, ADR 0043's A157 amendment), so only MASK's runs of it
+ * ui_snapshot prints it all bullets (src/ui-tree/masked-value.ts#maskedTree, ADR 0043's A157 amendment), so only MASK's runs of it
  * may stand in the JSON, and any run that holds a shown character is a quote.
  */
 export const TREE_READ: Excuse = {

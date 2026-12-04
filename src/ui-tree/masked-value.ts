@@ -49,3 +49,14 @@ export const isPartlyMaskedReading = (n: Pick<UiNode, 'role'> & { readonly secur
  * UTF-16 unit, so its `length` — what a fill compares (interact/fill-landing.ts) — is kept.
  */
 export const allBullets = (text: string): string => text.replace(NOT_BULLET, '•');
+
+/**
+ * `tree` as `ui_snapshot` prints it (ADR 0043, the A157 amendment): every node's label and value that is an input's
+ * reading masked in part (`isPartlyMaskedReading`: Android's show-the-last-character `•••••t`, and the same text as the
+ * label of an EditText with no content-desc) `allBullets`; every other field, and the key order, as read. A copy: the
+ * read tree is left as it is.
+ */
+export function maskedTree(tree: UiNode): UiNode {
+  const shown = (text: string | null) => (text !== null && isPartlyMaskedReading(tree, text) ? allBullets(text) : text);
+  return { ...tree, label: shown(tree.label), value: shown(tree.value), children: tree.children.map(maskedTree) };
+}
