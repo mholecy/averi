@@ -82,7 +82,9 @@ an app's own kept chrome still ties two screens (see "Amendment: AppCompat's dec
 residual 22 rewritten). Amended again 2026-12-03 (backlog A141): where the whole screen's ids keep two uiautomator
 reads one screen, the page inside the kept container the strokes touched down in is compared alone, so a page swapped
 inside an app's kept chrome is told changed; a page swapped for another list is not (see "Amendment: a page swapped
-inside a kept container" below; residual 22 rewritten).
+inside a kept container" below; residual 22 rewritten). Amended again 2026-12-04 (backlog A150): decision 5's
+`missOf` is the one decision for why a wait ended unanswered — a read error and a bare read included — and the window
+manager is asked for every target (see "Amendment: why a wait ended unanswered, one decision" below).
 
 ## Context
 
@@ -1648,6 +1650,50 @@ scroll view under the touch-down, the excuse. So is a page swapped for an unrela
 scrolled. A swap whose container is listed twice, moves or resizes with it, is under half the screen, or holds only
 some of the touch-downs, says what the whole screen says — one screen. Each fails toward the claimed stop residual 22
 had, not toward a false `changed`.
+
+## Amendment: why a wait ended unanswered, one decision (2026-12-04, A150)
+
+Decision 5's `missOf` claimed to be the one not-found decision, but its `unread` carried no error and a bare read was
+decided outside it: each ending (a flow's `wait:`, the tap's and fill's wait, the asserts) rebuilt "read error, then
+bare, then the miss" on its own, and "last UI tree read failed" was spelled five times. Two drifts followed: a present
+assert on a bare read said the active-window hint, or nothing, where a `wait:` said the bare note; and a tap on a
+presented layer holding only a spinner was told to close the layer.
+
+**Decision.** ui-tree/miss.ts#missOf answers every ending, in this order:
+`unread` (carrying the read error) > `zeroArea` > `bare` (the bare reading, ui-tree/bare-tree.ts#bareReadingOf; when
+its cure is `awaitRender`, or for a reader with no target whose read was undecided) > `presented` > `activeWindow` >
+`noIdListed` > `idUnlisted` > `none`. A bare reading whose cure is `closeLayer` (a presented layer listed alone with
+nothing of its own) is `presented` for a reader with a target, the remedy tap and assert already said; a layer holding
+a spinner is `bare` (still loading). The id kinds lose their own bare guard: `bare` comes first.
+
+- *The first-line rule.* A one-line reply (an assert's not-found and its `could not verify`, `scroll_until`'s
+  `readFailed` and `neverRead`, an optional step's skip) quotes a read error by its first line only, the cause
+  (miss.ts#unreadWords over util/error-message.ts#errorHeadline). The thrown block
+  (ui-tree/read-tree.ts#pollTimeoutMessage: the tap's, fill's and a flow's `wait:`) keeps the whole message, its later
+  lines indented. One spelling of the words: miss.ts#READ_FAILED.
+- *`missSawScreen`.* A not-found is absence (`ElementNotFoundError`, an optional step's `(not present)`) only where the
+  miss saw the screen: never `unread`, `bare` or `presented`. A tap's or fill's bare ending is a `MissedError`
+  carrying the miss (its note beneath the headline, said once after it in a skip line); `scroll_until`'s, whose note
+  is already inside its one line, a plain Error — as its bound on a presented layer now is.
+- *`missUndecided`.* A reader that words no not-found (an absent assert, an absent or state `wait:`, a `branch:`) says
+  a note only for `unread` and `bare`, never `presented` or `activeWindow`: an absent assert still visible on Android
+  carries no hint.
+- *Asked for every target* (the window-manager amendment's decision 3). flow/engine.ts#pollUntil asks
+  ui-tree/window-mark.ts#markedForMiss for every `wait:` with a target, its last read bare or not; before, a bare last
+  read was never asked. `missOf` alone decides what the word changes: `screenAlone` and `unknown` leave the bare note,
+  `stacked` makes a bare window with nothing of its own `presented`. One more adb call (about 26 ms) per bare Android
+  timeout with a target.
+
+**What it changes.** On a bare read every not-found says the bare note (an assert's on uiautomator said the
+active-window hint, idb's nothing); a tap on a spinner layer says the loading note, not "close it first"; a flow's
+`wait:` on an empty presented layer says the presented note; optional steps on a bare read are skipped with their own
+failure, never `(not present)`. Golden over tests/fixtures/truth is expected `## Changed: 0`: the committed cases
+that end on a bare read with a target — sheet-medium-edges.idb's E, F, G, H and M, an empty presented layer listed
+alone — stay `presented` (a `closeLayer` reading under a target, above), so none of them changes its verdict.
+
+**Residual.** A target matched only at 0×0 on an otherwise bare read (a launch tree) still says the zero-area note:
+`zeroArea` precedes `bare`, because a match of any area makes presence `yes` (verdict.ts#presenceVerdict) and that
+read did decide something.
 
 ## Residuals accepted
 

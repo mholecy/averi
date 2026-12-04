@@ -2,6 +2,7 @@ import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapter
 import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import type { Verdict } from './verdict.js';
+import { READ_FAILED } from './miss.js';
 
 /**
  * Reading the UI tree, and waiting on it.
@@ -238,7 +239,7 @@ export const pollTimeoutMessage = (what: string, timeoutMs: number, readError?: 
   (readError !== undefined ? '' : hints.map((h) => `\n  (${h})`).join(''));
 
 /** The read-error parenthesis's opening, and the indent of a multi-line read error's later lines inside it. */
-const READ_ERROR_OPEN = '  (last UI tree read failed: ';
+const READ_ERROR_OPEN = `  (${READ_FAILED}: `;
 const READ_ERROR_CONTINUATION = '   ';
 
 /**
@@ -253,8 +254,8 @@ const READ_ERROR_CONTINUATION = '   ';
  * multi-line read error (the idb empty tree's paragraph of advice,
  * re-indented by pollTimeoutMessage) gives its FIRST line only, the
  * parenthesis closed after it: the cause, never the advice — the rule
- * every trace line that quotes a read error follows (the engine's
- * `readFailed`; pinned for the whole trace in
+ * every one-line quote of a read error follows (ui-tree/miss.ts#unreadWords;
+ * pinned for the whole flow trace in
  * tests/flow/unread-tree-ladder.test.ts). Here, beside the wording, so the
  * shape has one owner.
  */

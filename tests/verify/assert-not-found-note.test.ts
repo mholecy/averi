@@ -70,8 +70,23 @@ describe("every assert's not-found carries the last read's miss note", () => {
     it(`${kind}: on idb's read that lists other ids (sheet-background.idb.json), the note of an id idb leaves unlisted`, async () => {
       expect(await detailOn(idb('sheet-background'), spec)).toBe(`not found within 1 s (${missNote({ of: 'idUnlisted', id: 'ghost' })})`);
     });
+
+    // A bare read decided nothing (ui-tree/miss.ts's `bare`, A150): the bare note, as the flow's `wait:` says it — not
+    // the active-window hint on uiautomator, not idb's dialect on an id alone.
+    it(`${kind}: on uiautomator's bare launch decor (held-no.xml), the bare note`, async () => {
+      expect(await detailOn(dump('held-no'), spec)).toBe(bareHeldNo('6 nodes (roles: container ×5, other ×1)'));
+    });
+
+    it(`${kind}: on idb's bare launch read (held-no.idb.json), the bare note`, async () => {
+      expect(await detailOn(idb('held-no'), spec)).toBe(bareHeldNo('2 nodes (roles: container ×1, other ×1)'));
+    });
   }
 });
+
+/** A not-found on a bare read of `shape`, the loading cure. */
+const bareHeldNo = (shape: string): string =>
+  `not found within 1 s (the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
+  'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs)';
 
 describe('notFound — asked with the assert\'s element', () => {
   it('the element decides idb\'s dialect fact: an id alone says it, a text selector does not; a failed read is the story', () => {
@@ -79,5 +94,10 @@ describe('notFound — asked with the assert\'s element', () => {
     expect(notFound(1000, { lastTree: tree }, { id: 'lab.sheet-long-list.R' })).toBe(`not found within 1 s (${missNote({ of: 'noIdListed', id: 'lab.sheet-long-list.R' })})`);
     expect(notFound(1000, { lastTree: tree }, { text: 'Nope' })).toBe('not found within 1 s');
     expect(notFound(1000, { readError: new Error('idb gone') }, { id: 'lab.sheet-long-list.R' })).toBe('not found within 1 s (last UI tree read failed: idb gone)');
+  });
+
+  it('a read error quoted in the one line is its first line, the cause — never the advice paragraph beneath it', () => {
+    const idbEmpty = new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered');
+    expect(notFound(1000, { readError: idbEmpty }, ghost)).toBe('not found within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))');
   });
 });

@@ -54,7 +54,7 @@ src/ui-tree/miss.ts#missOf claims to be the one not-found decision, but its `unr
 reading (src/ui-tree/bare-tree.ts#bareReadingOf) is outside it. Each timeout ending rebuilds the order "read error, then
 bare, then miss" on its own: src/flow/engine.ts#pollUntil, src/interact/resolve.ts#notFound and the verify tail in
 src/verify/poll-verdict.ts. "last UI tree read failed" is spelled five times (read-tree.ts's `READ_ERROR_OPEN`,
-poll-verdict.ts, the element assert in assert.ts, src/interact/scroll-text.ts#TREE_READ_FAILED, engine.ts's
+poll-verdict.ts, the element assert in assert.ts, scroll-text.ts's `TREE_READ_FAILED`, engine.ts's
 `readFailed`), and poll-verdict quotes the whole error where `readErrorLine` keeps its first line. The presented-alone
 advice is a ternary in three layers (verdict.ts, src/mcp/tool-text.ts#snapshotNote, engine.ts#presentedCause); A124
 changed seven files in four layers. Two drifts follow from the code but are not pinned: a present assert on a bare tree

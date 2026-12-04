@@ -22,7 +22,7 @@ import { absenceVerdict, presenceVerdict, type Verdict } from '../ui-tree/verdic
  * - `wait:` and `branch:` keep polling on `unknown` as on `no` (a `branch:`
  *   takes an arm only when every arm before it is `no` — an earlier
  *   `unknown` might win once the screen renders), and a timeout whose last
- *   tree was bare says so (ui-tree/verdict.ts `bareTimeoutNote`);
+ *   tree was bare says so (ui-tree/miss.ts#missOf, its `bare` miss);
  * - the absent assert (verify/assert.ts) asks the leaf rule directly — it
  *   cannot import this module (`verify/` is below `flow/`) and has no
  *   combinators to share.

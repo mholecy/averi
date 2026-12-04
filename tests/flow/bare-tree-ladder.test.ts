@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { markIdbDialect, parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import type { UiNode } from '../../src/adapters/types.js';
+import type { FocusedWindow, UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, type TraceEntry } from '../../src/flow/engine.js';
@@ -966,5 +966,136 @@ flows:
     const { fake } = timeline(emptySheet, 'ios');
     const error = await failure(FlowEngine.run(LOOP_CFG, fake, FAST, { state: 'host_no_reach' }));
     expect(error.message.split('\n')[0]).toBe(`State "host_no_reach" could not be checked (${held(emptySheet())}) and it has no reach flows`);
+  });
+});
+
+/**
+ * WHY A WAIT ENDED UNANSWERED, ONE DECISION (ui-tree/miss.ts#missOf, A150): a bare read decided nothing, so a tap on
+ * one is no absence ("(not present)"), the window manager's word is asked for every target a flow's wait missed, and a
+ * targeted wait on an empty presented layer says the layer as the tap and the assert do. Every note is said once.
+ */
+describe('a flow on a bare read: one decision for why the wait ended', () => {
+  const WHY_CFG = parseConfig(`
+app:
+  android: { package: ${PKG} }
+  ios: { bundleId: ${PKG} }
+states:
+  no_modal:
+    detect: { element: { id: some_modal }, absent: true }
+flows:
+  wait_login:
+    steps:
+      - wait: { element: { id: login_screen } }
+  wait_no_modal:
+    steps:
+      - wait: { state: no_modal }
+  optional_tap:
+    steps:
+      - optional:
+          - tap: { id: login_screen }
+  optional_scroll:
+    steps:
+      - optional:
+          - scroll_until: { element: { id: login_screen }, maxSwipes: 1 }
+  optional_wait:
+    steps:
+      - optional:
+          - wait: { element: { id: login_screen } }
+`);
+  const loadingNote = (tree: UiNode) =>
+    `the last UI tree read was bare, ${treeShape(tree)} holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), ` +
+    'so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs';
+  const times = (text: string, part: string) => text.split(part).length - 1;
+  const optionalLine = (trace: TraceEntry[]): string => {
+    const lines = trace.filter((t) => t.action === 'optional');
+    expect(lines).toHaveLength(1);
+    return lines[0].detail ?? '';
+  };
+  /** The fake's window manager typing every window `word`, and how often it was asked. */
+  const wordOf = (fake: FakeAdapter, word: FocusedWindow) => {
+    const asked = { n: 0 };
+    fake.focusedWindow = async () => {
+      asked.n++;
+      return word;
+    };
+    return asked;
+  };
+  const DECOR_FRAME = { x: 0, y: 0, width: 1080, height: 2400 };
+  const STACKED: FocusedWindow = { of: 'stacked', frame: DECOR_FRAME, screen: { width: 1080, height: 2400 } };
+
+  it('(d) an optional tap on the decor: skipped with the wait\'s headline and the bare note once — never "(not present)"; nothing tapped', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const line = optionalLine(await FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'optional_tap' }));
+    const [head, tail] = line.split(' to appear ');
+    expect(head).toMatch(/^skipped id:"login_screen" \(Timed out after \d+ms waiting for element id:"login_screen"$/);
+    expect(tail).toBe(`(${loadingNote(ANDROID_DECOR)}))`);
+    expect(line).not.toContain('(not present)');
+    expect(times(line, 'the last UI tree read was bare')).toBe(1);
+    expect(fake.taps).toEqual([]);
+  });
+
+  it('(d) an optional scroll_until on the decor: no "(not present)", the bare note once', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const line = optionalLine(await FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'optional_scroll' }));
+    expect(line).not.toContain('(not present)');
+    expect(times(line, 'the last UI tree read was bare')).toBe(1);
+  });
+
+  it('(e) a wait on the decor the window manager types `stacked`: the presented layer, asked once', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const asked = wordOf(fake, STACKED);
+    const error = await failure(FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'wait_login' }));
+    expect(error.message.split('\n').slice(0, 2)).toEqual([
+      'Timed out after 60ms waiting for element id:"login_screen"',
+      '  (a sheet or modal is presented over it, and the tree lists only that window — close it first)',
+    ]);
+    expect(asked.n).toBe(1);
+  });
+
+  it('(e) the same typed `screenAlone`: the bare note as before, asked once', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const asked = wordOf(fake, { of: 'screenAlone', frame: DECOR_FRAME });
+    const error = await failure(FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'wait_login' }));
+    expect(error.message.split('\n')[1]).toBe(`  (${loadingNote(ANDROID_DECOR)})`);
+    expect(asked.n).toBe(1);
+  });
+
+  it('(e) a wait with no target (a state detected by absence): the window manager is not asked; the bare note', async () => {
+    const { fake } = timeline(() => ANDROID_DECOR);
+    const asked = wordOf(fake, STACKED);
+    const error = await failure(FlowEngine.run(WHY_CFG, fake, FAST, { flow: 'wait_no_modal' }));
+    expect(error.message.split('\n')[1]).toBe(`  (${loadingNote(ANDROID_DECOR)})`);
+    expect(asked.n).toBe(0);
+  });
+
+  it('(f) a wait for an element on an empty presented layer says the layer, as the tap and the assert do', async () => {
+    const sheet = await failure(FlowEngine.run(WHY_CFG, timeline(emptySheet, 'ios').fake, FAST, { flow: 'wait_login' }));
+    expect(sheet.message.split('\n').slice(0, 2)).toEqual([
+      'Timed out after 60ms waiting for element id:"login_screen"',
+      '  (a sheet or modal is presented over it, and the tree lists only that layer — close it first)',
+    ]);
+    const dialog = await failure(FlowEngine.run(WHY_CFG, timeline(emptyDialog).fake, FAST, { flow: 'wait_login' }));
+    expect(dialog.message.split('\n')[1]).toBe('  (a dialog is presented over it, and the tree lists only that window — close it first)');
+  });
+
+  it('(f) a presented layer holding a spinner is still loading: the bare loading note', async () => {
+    for (const [tree, platform] of [[spinnerSheet, 'ios'], [spinnerDialog, 'android']] as const) {
+      const error = await failure(FlowEngine.run(WHY_CFG, timeline(tree, platform).fake, FAST, { flow: 'wait_login' }));
+      expect(error.message.split('\n')[1]).toMatch(/^ {2}\(the last UI tree read was bare, .* a longer timeout may be all it needs\)$/);
+    }
+  });
+
+  it('(f) a wait with no target on an empty presented layer keeps the bare "close the layer" sentence', async () => {
+    const error = await failure(FlowEngine.run(WHY_CFG, timeline(emptySheet, 'ios').fake, FAST, { flow: 'wait_no_modal' }));
+    expect(error.message.split('\n')[1]).toContain('close the layer, or compare with screenshot');
+  });
+
+  it('an optional wait skipped on the empty sheet or on the decor says its note once, after the headline', async () => {
+    const sheet = optionalLine(await FlowEngine.run(WHY_CFG, timeline(emptySheet, 'ios').fake, FAST, { flow: 'optional_wait' }));
+    expect(sheet).toBe(
+      'skipped step (Timed out after 60ms waiting for element id:"login_screen" (a sheet or modal is presented over it, and the tree lists only that layer — close it first))',
+    );
+    const decor = optionalLine(await FlowEngine.run(WHY_CFG, timeline(() => ANDROID_DECOR).fake, FAST, { flow: 'optional_wait' }));
+    expect(decor).toBe(`skipped step (Timed out after 60ms waiting for element id:"login_screen" (${loadingNote(ANDROID_DECOR)}))`);
   });
 });

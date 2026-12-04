@@ -8,8 +8,8 @@
   "src/ui-tree/verdict.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/verdict.test.ts", "tests/ui-tree/bare-tree.test.ts", "tests/flow/condition.test.ts", "tests/flow/bare-tree-ladder.test.ts"],
-    "floor": 85,
-    "baseline": "87.18 % on 2026-12-01 (A85, joined: absenceVerdict judges on the usable screen; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 39 mutants, 34 killed, 4 survived, 1 without coverage. Floor 85, two under the score's whole number"
+    "floor": 95,
+    "baseline": "97.14 % on 2026-12-04 (A150 review round 1: bareTimeoutNote and its mutants moved to ui-tree/miss.ts, 39 → 35 mutants; direct tests in tests/ui-tree/verdict.test.ts killed isBareTreeMemo's ask-once, absenceVerdict's no-match guard (a tree not sized) and screenBoxes' raw viewport where there is no usable screen; `npm run mutate -- --group core --force --mutate src/ui-tree/verdict.ts`, cold, 22 s, on refactor/a150-why-a-wait-ended): 35 mutants, 34 killed, 1 survived, equivalent: screenBoxes' `?.boxes` as `.boxes` (no usable screen throws into its own catch, which returns the raw viewport the `??` gives). Floor 85 → 95, two under the score's whole number"
   },
   "src/flow/wipes-ahead.ts": {
     "group": "core",

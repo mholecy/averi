@@ -3,13 +3,28 @@ import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { markIdbDialect, parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { ACTIVE_WINDOW_HINT, missNote, missOf, NO_ID_LISTED, TREE_SOURCE_REMEDY, withMissNote, type Miss } from '../../src/ui-tree/miss.js';
+import {
+  ACTIVE_WINDOW_HINT,
+  missNote,
+  missOf,
+  missSawScreen,
+  missUndecided,
+  NO_ID_LISTED,
+  READ_FAILED,
+  TREE_SOURCE_REMEDY,
+  unreadWords,
+  withMissNote,
+  type Miss,
+} from '../../src/ui-tree/miss.js';
+import { bareReadingOf } from '../../src/ui-tree/bare-tree.js';
 import type { Target } from '../../src/ui-tree/selectors.js';
+import { markByWindow } from '../../src/ui-tree/window-mark.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { node, screen } from '../helpers/fake.js';
 
 // THE decision behind every not-found (ui-tree/miss.ts): why a target is not in the last read, asked with the target,
-// in one precedence — a failed read; a match only at 0×0; a layer listed alone; the active window only; idb's dialect
+// in one precedence — a failed read; a match only at 0×0; a bare read; a layer listed alone; the active window only; idb's dialect
 // (a read that lists no identifier at all; an id set on a container is in no idb read) — and its words. Over the lab's captures (tests/fixtures/truth/): the
 // iOS twins read by idb and by WDA on the same screen, and the Android dumps.
 
@@ -37,11 +52,33 @@ const noId = (id: string): Miss => ({ of: 'noIdListed', id });
 /** A launch-transition read idb gave: its Application root alone, nothing of the app's (ui-tree/bare-tree.ts). */
 const bareIdb = (): UiNode => markIdbDialect(node({ role: 'container', identifier: null, label: null, rect: { x: 0, y: 0, width: 402, height: 874 } }));
 
+const GONE = new Error('idb gone');
+const HELD_NO = uiautomator('held-no');
+/** A lone, unlabelled ProgressBar: decoration to isBareTree, a spinner to bareReadingOf's cure. */
+const spinner = (): UiNode => node({ role: 'progress', rect: { x: 490, y: 1060, width: 100, height: 100 } });
+const heldNoStacked = (tree: UiNode): UiNode => markByWindow(tree, { of: 'stacked', frame: tree.rect, screen: { width: 1080, height: 2220 } });
+
 describe('missOf — (tree, target) → Miss, one table', () => {
-  const rows: readonly [what: string, last: { tree?: UiNode; readError?: Error }, target: Target | undefined, miss: Miss][] = [
-    // unread outranks everything: the read's error is the story.
-    ['a failed read', { tree: idb('sheet-long-list'), readError: new Error('idb gone') }, R, { of: 'unread' }],
+  const rows: readonly [what: string, last: { tree?: UiNode; readError?: Error; undecided?: boolean }, target: Target | undefined, miss: Miss][] = [
+    // unread outranks everything: the read's error is the story, carried for its words.
+    ['a failed read', { tree: idb('sheet-long-list'), readError: GONE }, R, { of: 'unread', error: GONE }],
     ['no read at all', {}, R, { of: 'unread' }],
+    ['a failed read after a bare one: the error, not the bare tree', { tree: HELD_NO, readError: GONE }, 'id:ghost', { of: 'unread', error: GONE }],
+
+    // A bare read decides nothing (ui-tree/verdict.ts: presence `unknown`), whatever the source says of its windows.
+    ['uiautomator, a launch\'s bare decor (held-no) on the active window: bare, not the active-window hint', { tree: HELD_NO }, 'id:ghost', { of: 'bare', reading: bareReadingOf(HELD_NO) }],
+    ['idb, a bare launch read (held-no), an id alone: bare, not idb\'s dialect', { tree: idb('held-no') }, 'id:ghost', { of: 'bare', reading: bareReadingOf(idb('held-no')) }],
+    ['a presented layer holding a spinner is still loading (idb\'s sheet): bare, awaitRender', { tree: spinnerSheet() }, 'id:login', { of: 'bare', reading: bareReadingOf(spinnerSheet()) }],
+    ['…and Android\'s floating dialog with a lone ProgressBar', { tree: spinnerDialog() }, 'id:login', { of: 'bare', reading: bareReadingOf(spinnerDialog()) }],
+    ['an empty presented layer, a target: the layer (idb\'s sheet)', { tree: emptySheet() }, 'id:login', { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' }],
+    ['…Android\'s empty dialog window', { tree: emptyDialog() }, 'id:login', { of: 'presented', layer: { kind: 'dialog' }, listed: 'window' }],
+    ['an empty presented layer, no target, the reader undecided: bare, closeLayer', { tree: emptySheet(), undecided: true }, undefined, { of: 'bare', reading: bareReadingOf(emptySheet()) }],
+    ['…no target, a reader that decided: the tree\'s own facts', { tree: emptySheet() }, undefined, { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' }],
+    ['the decor typed `stacked` by the window manager: the layer', { tree: heldNoStacked(HELD_NO) }, 'id:ghost', { of: 'presented', layer: { kind: 'screen' }, listed: 'window' }],
+    ['…the same with a ProgressBar in it: still loading, bare', { tree: heldNoStacked(plus(HELD_NO, spinner())) }, 'id:ghost', { of: 'bare', reading: bareReadingOf(heldNoStacked(plus(HELD_NO, spinner()))) }],
+    ['a 0×0 match on an otherwise bare tree: it IS in the tree', { tree: plus(HELD_NO, ghost('ghost')) }, 'id:ghost', { of: 'zeroArea', clippedOut: [] }],
+    ['the bare decor, no target, the reader decided (an absent check a wrapper answered): the tree\'s own facts', { tree: HELD_NO }, undefined, { of: 'activeWindow' }],
+    ['the bare decor, no target, undecided: bare', { tree: HELD_NO, undecided: true }, undefined, { of: 'bare', reading: bareReadingOf(HELD_NO) }],
 
     // The idb/WDA twins (the lab's sheet-long-list: a UITableViewController in a sheet, its rows' ids set on each cell's
     // label). idb lists no identifier on any element of the read (every AXUniqueId null) — the miss says that fact; WDA
@@ -55,7 +92,7 @@ describe('missOf — (tree, target) → Miss, one table', () => {
     ['idb, one identifier listed elsewhere: the id unlisted, not the read\'s fact', { tree: plus(idb('sheet-long-list'), node({ identifier: 'g' })) }, R, idR('lab.sheet-long-list.R')],
     ['idb, a flow\'s spec naming the id alone', { tree: idb('sheet-long-list') }, { id: 'lab.sheet-long-list.R' }, noId('lab.sheet-long-list.R')],
     ['idb, an alert whose buttons carry no identifier (alert-dim)', { tree: idb('alert-dim') }, 'id:lab.alert-dim.A', noId('lab.alert-dim.A')],
-    ['idb, a bare launch read: it lists nothing of the app\'s, so its ids say nothing of the screen', { tree: bareIdb() }, R, { of: 'none' }],
+    ['idb, a bare launch read: it lists nothing of the app\'s, so its ids say nothing of the screen', { tree: bareIdb() }, R, { of: 'bare', reading: bareReadingOf(bareIdb()) }],
 
     // Only an id ALONE is a statement about the id: the fields AND, and a regex names no one id.
     ['idb, id AND text', { tree: idb('sheet-long-list') }, `${R} text:"Target R"`, { of: 'none' }],
@@ -84,7 +121,8 @@ describe('missOf — (tree, target) → Miss, one table', () => {
     ['…a 0×0 match beside one with area: it is in the tree', { tree: plus(screen(), ghost('g'), node({ identifier: 'g' })) }, 'id:g', { of: 'none' }],
     ['…without the target, never', { tree: plus(screen(), ghost('g')) }, undefined, { of: 'none' }],
 
-    ['a tree that lists every window and marks nothing', { tree: screen() }, 'id:x', { of: 'none' }],
+    ['a tree that lists every window and marks nothing', { tree: screen(node({ role: 'text', label: 'Home' })) }, 'id:x', { of: 'none' }],
+    ['…the same tree with nothing of the app\'s in it: bare', { tree: screen() }, 'id:x', { of: 'bare', reading: bareReadingOf(screen()) }],
   ];
 
   it.each(rows)('%s', (_, last, target, miss) => {
@@ -116,6 +154,71 @@ describe('missNote — the words, once', () => {
     expect(missNote({ of: 'unread' })).toBeUndefined();
     expect(missNote({ of: 'none' })).toBeUndefined();
   });
+
+  it('unread: the read error\'s FIRST line, the cause — never the advice paragraph after it (one-line replies)', () => {
+    const idbEmpty = new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered');
+    expect(missNote({ of: 'unread', error: idbEmpty })).toBe('last UI tree read failed: idb returned an empty accessibility tree (Application)');
+    expect(unreadWords(idbEmpty)).toBe(`${READ_FAILED}: idb returned an empty accessibility tree (Application)`);
+    expect(missNote({ of: 'unread', error: GONE })).toBe('last UI tree read failed: idb gone');
+    expect(withMissNote('not found within 1 s', { of: 'unread', error: idbEmpty })).toBe(
+      'not found within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))',
+    );
+  });
+});
+
+/** The bare note of an unmarked tree, or of a presented layer still loading, around `shape`. */
+const loading = (shape: string): string =>
+  `the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, ` +
+  "or iOS's status bar and launch icon), so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, " +
+  'and a longer timeout may be all it needs';
+const bareNote = (tree: UiNode): string | undefined => missNote({ of: 'bare', reading: bareReadingOf(tree) });
+
+describe('missNote of a bare read — its shape, what it holds, and its cure', () => {
+  // idb's read of a medium sheet over a scrolled host lists the Application and the sheet's two dismiss regions alone
+  // (sheet-medium-edges.idb.json): its root is marked presented, so the screen is rendered and no longer poll brings
+  // in what lies beneath the sheet — the note says the layer, not "had not rendered".
+  it('an empty presented sheet: the presented layer listed alone, and to close it — not "a longer timeout may be all it needs"', () => {
+    expect(bareNote(emptySheet())).toBe(
+      'the last UI tree read was bare, 4 nodes (roles: other ×3, container ×1) holding only a presented layer, listed alone and listing nothing ' +
+        'of its own (the screen beneath it is not in this read), so it could not decide this — the screen is rendered and no longer timeout ' +
+        'changes this read: close the layer, or compare with screenshot',
+    );
+  });
+
+  it('the same on Android: an empty floating dialog window, marked dialog, says the presented layer', () => {
+    expect(bareNote(emptyDialog())).toMatch(/^the last UI tree read was bare, 2 nodes \(roles: container ×1, other ×1\) holding only a presented layer, .* close the layer, or compare with screenshot$/);
+  });
+
+  it('a presented layer holding a spinner is still loading: the idb sheet and the Android dialog keep the "had not rendered" note', () => {
+    expect(bareNote(spinnerSheet())).toBe(loading('5 nodes (roles: other ×3, container ×1, progress ×1)'));
+    expect(bareNote(spinnerDialog())).toBe(loading('3 nodes (roles: container ×2, progress ×1)'));
+  });
+
+  it('the root\'s mark is the switch: the same read unmarked keeps the bare note byte for byte', () => {
+    const { presentation: _mark, ...unmarked } = emptySheet();
+    expect(bareNote(unmarked)).toBe(loading('4 nodes (roles: other ×3, container ×1)'));
+    expect(bareNote(HELD_NO)).toBe(loading('6 nodes (roles: container ×5, other ×1)'));
+  });
+});
+
+describe('the class rules: which misses saw the screen, which decided nothing', () => {
+  const kinds: readonly [Miss, sawScreen: boolean, undecided: boolean][] = [
+    [{ of: 'unread', error: GONE }, false, true],
+    [{ of: 'zeroArea', clippedOut: [] }, true, false],
+    [{ of: 'bare', reading: bareReadingOf(HELD_NO) }, false, true],
+    [{ of: 'presented', layer: { kind: 'dialog' }, listed: 'window' }, false, false],
+    [{ of: 'activeWindow' }, true, false],
+    [{ of: 'noIdListed', id: 'x' }, true, false],
+    [{ of: 'idUnlisted', id: 'x' }, true, false],
+    [{ of: 'none' }, true, false],
+  ];
+  it.each(kinds)('%o: missSawScreen %s, missUndecided %s', (miss, sawScreen, undecided) => {
+    expect(missSawScreen(miss)).toBe(sawScreen);
+    expect(missUndecided(miss)).toBe(undecided);
+  });
+});
+
+describe('missNote — idb\'s dialect', () => {
 
   it('idb\'s two notes: the read\'s fact (NO_ID_LISTED) in one phrase with no parenthesis inside, both ending on the one remedy (TREE_SOURCE_REMEDY)', () => {
     const noIdNote = missNote({ of: 'noIdListed', id: 'x' })!;
