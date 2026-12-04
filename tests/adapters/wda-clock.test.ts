@@ -9,9 +9,10 @@ import { useVirtualTime } from '../helpers/virtual-time.js';
 // the server's deadlines play out in virtual time and its pauses are the record.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 
-// WdaServer's deadlines — the start's ready deadline (wda-runner.ts#WdaRunner.awaitReady) and the drain's two
-// (wda-runner.ts#WdaRunner.drain: the teardown's chance, then the kill's freed-by) — are on the elapsed clock (util/clock.ts#monotonicNow). A wall clock set under
-// the process (vi.setSystemTime: NTP, a user, a VM resumed) neither cuts one nor stretches one.
+// The runner's deadlines, reached here through WdaServer — the start's ready deadline
+// (wda-runner.ts#WdaRunner.awaitReady) and the drain's two (wda-runner.ts#WdaRunner.drain: the teardown's chance, then
+// the kill's freed-by) — are on the elapsed clock (util/clock.ts#monotonicNow). A wall clock set under the process
+// (vi.setSystemTime: NTP, a user, a VM resumed) neither cuts one nor stretches one.
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;

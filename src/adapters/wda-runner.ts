@@ -107,7 +107,8 @@ type SpawnRecord = { -readonly [K in keyof Spawn]: Spawn[K] };
  * - `up`: it answered, under start number `gen` (upGeneration).
  * - `disowned`: our xcodebuild lives, but something that is not WebDriverAgent answered on the port since — a stranger's
  *   port, never drained; `gen` is its number when it had come up first, and upGeneration still answers it.
- * - `exited`: our xcodebuild was stopped (stop) while the port was ours: a drain is owed.
+ * - `exited`: our xcodebuild was killed while the port was ours — by stop, by a new spawn, or by the process 'exit'
+ *   hook — or (defensively) an 'error' event came while it was up: a drain is owed.
  * - `draining`: a drain in flight (`from`: the spawn it drains for, when it began at that spawn's end).
  * - `drained`: a drain ended with the port refused, or unkilled because a stranger answered there.
  * - `stayed`: a drain ended with the port still held after its SIGKILL.
@@ -253,8 +254,8 @@ export class WdaRunner {
 
   /**
    * claimFree, then `checkpoint` (it throws when the start was stopped), then the spawn — nothing async between the
-   * last two. Any spawn of ours still held is killed first: one xcodebuild per runner, never one left running beside a
-   * new one.
+   * last two. Any spawn of ours still held is released first (killed; its port owed a drain unless a stranger's):
+   * one xcodebuild per runner, never one left running beside a new one.
    */
   async spawnOntoFreePort(xctestrun: string, developerEnv: Record<string, string> | undefined, checkpoint: () => void): Promise<Spawn> {
     await this.claimFree();
@@ -263,8 +264,9 @@ export class WdaRunner {
   }
 
   private spawn(xctestrun: string, developerEnv: Record<string, string> | undefined): Spawn {
-    const held = heldSpawn(this.current);
-    if (held) this.kill(held);
+    // Killed and moved before anything here can throw (the log's open, the spawn): a failed spawn never leaves the
+    // state holding a killed xcodebuild as up.
+    this.release();
     const { port, udid, logPath } = this.opts;
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -315,19 +317,18 @@ export class WdaRunner {
     if (spawn.ended === undefined) spawn.ended = 'exited';
     const s = this.current;
     if (heldSpawn(s) !== spawn) return;
-    if (s.kind === 'disowned') {
-      this.move({ kind: 'none' }); // a stranger's port: never drained
-      return;
-    }
     // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
     // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
     // process's WebDriverAgent (claimFree never drains). The drain begins in this tick, so a start or read meanwhile
-    // waits for it (whenDrained). Nothing awaits this drain, so a rejection would be unhandled and end the MCP server:
-    // swallow it.
+    // waits for it (whenDrained). A disowned port is a stranger's: drain moves it to none and drains nothing. Nothing
+    // awaits this drain, so a rejection would be unhandled and end the MCP server: swallow it.
     void this.drain().catch(() => undefined);
   }
 
-  /** The spawn's own 'error': it never started, so nothing of ours bound the port — unless it had come up. */
+  /**
+   * The spawn's own 'error': it never started, so nothing of ours bound the port. The `up` arm is defensive and
+   * unreached: an 'error' on a live child follows only our own kill, whose caller has moved the state already.
+   */
   private failed(spawn: SpawnRecord, error: Error): void {
     if (spawn.ended === undefined) spawn.ended = { error };
     const s = this.current;
