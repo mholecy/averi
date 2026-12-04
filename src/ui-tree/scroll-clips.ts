@@ -16,10 +16,11 @@ interface ListedScrollView {
 }
 
 /**
- * What a tree's scrolling ancestry says of its nodes (`clipsOf`), three answers to three questions: where the source
- * CUT a node (`cutChain`, its clipping ancestors; with `cutSliver`, the sliver it was cut to), the frame it is DRAWN in
- * (`drawnIn`, which a too-large target is judged against) and what a stroke can MOVE it in (`scrollViewsOf`). Asked of
- * nodes of THIS tree (a node of another read has no ancestor here: an empty chain, no cut, no scroll view).
+ * What a tree's scrolling ancestry says of its nodes (`clipsOf`), among them three answers to three questions: where
+ * the source CUT a node (`cutChain`, its clipping ancestors; with `cutSliver`, the sliver it was cut to), the frame it
+ * is DRAWN in (`drawnIn`, which a too-large target is judged against) and what a stroke can MOVE it in
+ * (`scrollViewsOf`). Asked of nodes of THIS tree (a node of another read has no ancestor here: an empty chain, no cut,
+ * no scroll view).
  */
 export interface Clips {
   /**
