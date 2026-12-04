@@ -944,7 +944,9 @@ reply or trace changes (none quotes the written timeout). `src/util/regex.ts#reg
 message (`Invalid duration -5 — …`), NaN by zod's number type. `0` stays a duration: one read, no wait.
 
 (d) The engine's optional-tap split (`runOptionalSteps`) stays outside its `try` — the `catch` reads it — but no longer
-for the malformed `timeout:` it was put there for: that cannot reach it.
+for the malformed `timeout:` it was put there for: that cannot reach it. (A153, 2026-12-04: the split is now
+`src/flow/engine.ts#FlowEngine.dispatchStep`'s and `src/flow/engine.ts#FlowEngine.optionalSubject`'s, the latter inside
+`runOptionalSteps`' `catch`; it still cannot throw, for the same reason.)
 
 ## Amendment: A38b — on idb, a sideways stroke goes over the target's own row (2026-11-12)
 

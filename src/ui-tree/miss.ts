@@ -336,8 +336,9 @@ export class MissedError extends Error {
   constructor(
     message: string,
     readonly miss: CarriedMiss,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 
