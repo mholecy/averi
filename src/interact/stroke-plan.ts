@@ -22,12 +22,14 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, SWIPE_REA
  *   read that read; the round holds the memory and reads none of it.
  * - `planStroke(memory, ask)` — the stroke toward the target this round would draw (`toward` and `reach` are the
  *   round's course, `round`'s to decide; `screenBox` the motion ledger's), over this round's gesture box, with this
- *   round's facts or none: the `PlannedStroke` (its points among it), the presented surface its touch-down lies on
- *   (`PresentedTouchDown`, asked of the scene at the points as sent: ui-tree/standing.ts#Scene.presentedAt), and ONE
- *   memory to keep whatever the round does with the stroke (held for a presented screen's confirming read, held back at
- *   a bound, or sent).
- * - `planProbe(memory, ask)` — the `fully: true` flush check's probe (flush-check.ts): over the first of
- *   the given scroll views with room, never the screen box — undefined when none has room.
+ *   round's facts or none, answered ONCE (`StrokePlan`): send the `PlannedStroke` (its points among it), hold it for
+ *   the presented surface its touch-down lies on (`PresentedTouchDown`, asked of the scene at the points as sent:
+ *   ui-tree/standing.ts#Scene.presentedAt), or refuse it (`StrokeRefusal`) — a held or refused stroke has no points to
+ *   send — with ONE memory to keep whatever the round does with the stroke (held for a presented screen's confirming
+ *   read, held back at a bound, refused, or sent).
+ * - `planProbe(memory, ask)` — the `fully: true` flush check's probe (flush-check.ts), answered once (`ProbePlan`):
+ *   sent over the first of the given scroll views with room, never the screen box — or refused, when every one scrolls
+ *   only across it or none has room.
  * - `strokeSent(memory)` — the plan's stroke (or probe) was sent: the scroll view it chose becomes the one the last
  *   stroke went over (for `touchedOn`). The one thing the round adds to a plan's memory, and only on sending: a plan
  *   held for a confirming read keeps the candidates it judged, never the scroll view it would have gone over.
@@ -58,14 +60,14 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, SWIPE_REA
  * more rounds against the swipe and time budget). The fallbacks, stated: no candidate along the stroke with room —
  * before a read has found the target, the nearest with room, whatever its axis (D59b: a page told across the stroke is
  * stroked as before); once a read has found it, one told to scroll only across the stroke is NO stroke
- * (`StrokePlan.across`, the round stops before any swipe): a card of a carousel no vertical list holds, scrolled for
- * `down` — mp-native's Account Detail as captured, the lab's dialog-carousel-cut — is not stroked vertically inside the
- * carousel, where each stroke moved nothing and, measured on the lab, lifted off on the card and pressed it
+ * (`StrokeRefusal`'s `across`, the round stops before any swipe): a card of a carousel no vertical list holds, scrolled
+ * for `down` — mp-native's Account Detail as captured, the lab's dialog-carousel-cut — is not stroked vertically inside
+ * the carousel, where each stroke moved nothing and, measured on the lab, lifted off on the card and pressed it
  * (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md; ADR 0010's
  * amendment "No stroke toward a read target over a scroll view told across it"); no stretch clear of a cross-axis
  * scroll view with room, or none the cut for what is drawn over it leaves room in — the stroke over it (`roomAmong`);
  * the probe (`planProbe`) never goes over a scroll view that scrolls only across it (none sent, rather than a probe
- * that moves nothing and is read as checked; a chain of such scroll views alone is unchecked for its own reason,
+ * that moves nothing and is read as checked; a chain of such scroll views alone is refused for its own reason,
  * `probeAcrossOnly`, `flush.why: 'axis'`). Why: a gesture belongs to the view the finger first touches, and a carousel
  * touched down on by a vertical drag hands the outer list part of it at most (~51 pt a stroke on iOS, inferred; the
  * stroke keeps off it, so still unmeasured) —
@@ -162,7 +164,10 @@ interface Memory {
   readonly strokedOver: Rect | undefined;
   /** The scroll view the last plan chose (undefined: the gesture box whole), which `strokeSent` makes `strokedOver`. */
   readonly chosen: Rect | undefined;
-  /** Where the last plan's stroke touches down (undefined: no box, no points), which `strokeSent` adds to `touchDowns`. */
+  /**
+   * Where the last plan's stroke touches down (undefined: no box, no points, or a refused stroke), which `strokeSent`
+   * adds to `touchDowns`.
+   */
   readonly chosenAt: Point | undefined;
   /** Where every stroke SENT this call touched down, in order, a probe's included — for `strokedBeside` (D76). */
   readonly touchDowns: readonly Point[];
@@ -333,37 +338,48 @@ export interface PresentedTouchDown extends PresentedPress {
   readonly touchDown: Point;
 }
 
-export interface StrokePlan {
-  readonly stroke: PlannedStroke;
-  /** The presented surface its touch-down lies on (`Scene.presentedAt`), when this round read and the stroke has points. */
-  readonly presented: PresentedTouchDown | undefined;
-  /** The memory to keep whatever becomes of the stroke — held for a confirming read, held back at a bound, or sent (then through `strokeSent`). */
-  readonly memory: StrokeMemory;
-  /**
-   * D80: the scroll view the caller named (`within`) — and every one nested in it — leaves no room for this stroke,
-   * before a read has found the target: the stroke is NOT to be sent (scroll-rounds.ts stops `within`, its refusal
-   * `noRoom`), since its fallback, the gesture box whole, may touch down on another scroll view than the one named.
-   * Undefined otherwise — none named, the target found, a stroke over the screen box (`StrokeAsk.screenBox`), no
-   * gesture box.
-   */
-  readonly noRoom: NamedNoRoom | undefined;
-  /**
-   * Once a read has found the target: no candidate along the stroke (or of unknown axis) had room, and the one the
-   * fallback would have taken scrolls only ACROSS it (`acrossOnly`, its axis told) — the stroke is NOT drawn (no box,
-   * no points) and the round stops before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll view
-   * moves nothing of it and lifts off on what it touched down on: on the lab's dialog-carousel-cut each of the three
-   * vertical strokes inside the carousel pressed the card C
-   * (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md). Undefined
-   * otherwise — the fallback before the target is read stays (D59b: the all-across page is stroked), and so does one
-   * over a scroll view whose axis the strokes' motion showed, not the tree (`ScrollView.untold`: idb's region).
-   */
-  readonly across: AcrossOnly | undefined;
-}
+/**
+ * The plan's ANSWER to the one question every send site asks of a stroke — may it be sent? — given once
+ * (`planStroke`), so no site checks a field of its own:
+ * - `send`: the `stroke`, to be sent as planned (its `box` and `points` absent only when the round had no gesture box:
+ *   the driver throws why).
+ * - `hold`: its touch-down lies on a surface of a presented screen (`presented`, `Scene.presentedAt`, asked only when
+ *   this round read): the round holds for a confirming read and stops `presented`, or quotes it at a bound — the stroke
+ *   is not sent.
+ * - `refuse`: the stroke is NOT to be sent, and the round stops saying why (`refused`, `StrokeRefusal`).
+ * A held or refused stroke carries no points: only one to be sent has any. With every answer, the `memory` to keep
+ * whatever becomes of the stroke — held for a confirming read, held back at a bound, refused, or sent (then through
+ * `strokeSent`).
+ */
+export type StrokePlan = { readonly memory: StrokeMemory } & (
+  | { readonly of: 'send'; readonly stroke: PlannedStroke }
+  | { readonly of: 'hold'; readonly presented: PresentedTouchDown }
+  | { readonly of: 'refuse'; readonly refused: StrokeRefusal }
+);
 
 /**
- * The scroll view a stroke toward a read target would have gone across (`StrokePlan.across`): its `rect`, the `axis`
- * its tree tells (the other one than the stroke's), the stroke's `toward`, and `roomless`, the candidates along the
- * stroke (or of unknown axis) judged without room first (`StrokeRoom.roomless`) — for the sentence's `along`
+ * Why the plan refuses a stroke (`StrokePlan`'s `refuse`), with the facts the round's stop says:
+ * - `noRoom` (D80): the scroll view the caller named (`within`) — and every one nested in it — leaves no room for this
+ *   stroke, before a read has found the target (`NamedNoRoom`): scroll-rounds.ts stops `within`, this its refusal,
+ *   since the fallback, the gesture box whole, may touch down on another scroll view than the one named. Never with
+ *   none named, the target found, a stroke over the screen box (`StrokeAsk.screenBox`), or no gesture box.
+ * - `across`: once a read has found the target, no candidate along the stroke (or of unknown axis) had room, and the
+ *   one the fallback would have taken scrolls only ACROSS it (`acrossOnly`, its axis told; `AcrossOnly`) — the stroke
+ *   is not drawn, and the round stops before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll
+ *   view moves nothing of it and lifts off on what it touched down on: on the lab's dialog-carousel-cut each of the
+ *   three vertical strokes inside the carousel pressed the card C
+ *   (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md). Never before
+ *   the target is read — that fallback stays (D59b: the all-across page is stroked) — nor over a scroll view whose axis
+ *   the strokes' motion showed, not the tree (`ScrollView.untold`: idb's region).
+ * The two exclude each other (the one before a read has found the target, the other after); either wins over a
+ * presented touch-down — no stroke would be sent either way.
+ */
+export type StrokeRefusal = ({ readonly of: 'noRoom' } & NamedNoRoom) | ({ readonly of: 'across' } & AcrossOnly);
+
+/**
+ * The scroll view a stroke toward a read target would have gone across (`StrokeRefusal`'s `across`): its `rect`, the
+ * `axis` its tree tells (the other one than the stroke's), the stroke's `toward`, and `roomless`, the candidates along
+ * the stroke (or of unknown axis) judged without room first (`StrokeRoom.roomless`) — for the sentence's `along`
  * (`acrossUnstroked`).
  */
 export interface AcrossOnly {
@@ -397,12 +413,12 @@ export interface RoomMeasure<Line extends { readonly lineY: number } = { readonl
 }
 
 /**
- * What a named scroll view had of room when it had none — the facts the plan's `StrokePlan.noRoom` and the refusal it
- * becomes (interact/within.ts#WithinRefusal's `noRoom`, this type itself) share: its `rect`, the stroke's `toward`,
- * and its measure on the gesture box above the keyboard (`RoomMeasure`, from `roomAlong`; a `room` of 0 when none of
- * it lies there), whole — its `line` as `keyboard` (`Memory.keyboard`, its line and its remedy), set when the keyboard
- * is the measure's reason. `room` is under `floor`, or at least that and cut under it by what is drawn over the scroll
- * view (the cut `overlayTop`, the function, computes).
+ * What a named scroll view had of room when it had none — the facts the plan's refusal (`StrokeRefusal`'s `noRoom`) and
+ * the stop's (interact/within.ts#WithinRefusal's `noRoom`, the same refusal handed on whole) share: its `rect`, the
+ * stroke's `toward`, and its measure on the gesture box above the keyboard (`RoomMeasure`, from `roomAlong`; a `room`
+ * of 0 when none of it lies there), whole — its `line` as `keyboard` (`Memory.keyboard`, its line and its remedy), set
+ * when the keyboard is the measure's reason. `room` is under `floor`, or at least that and cut under it by what is
+ * drawn over the scroll view (the cut `overlayTop`, the function, computes).
  */
 export interface NamedNoRoom extends Omit<RoomMeasure, 'line'> {
   readonly rect: Rect;
@@ -423,10 +439,13 @@ export interface NamedNoRoom extends Omit<RoomMeasure, 'line'> {
  * screen. Judged EVERY round, with that round's gesture box and cover, not once at the read that found the target: a
  * strip the IME left no room in at that read is stroked once the IME is gone, the target's nearest scroll view.
  *
- * And where it would touch down, asked of the scene at the points as planned (ui-tree/standing.ts#Scene.presentedAt):
- * on behalf of `read.target`, a surface of a screen presented over the target's own; with no target, the cover of a
- * layer the tree marks as presented, off that layer's own scroll views. Only the touch-down is asked: it is where the
- * gesture is recognised. Undefined when this round did not read or the stroke has no box.
+ * The answer (`StrokePlan`), once. A refusal first, before any points are made (`StrokeRefusal`): the stroke across a
+ * scroll view told across it once a read has found the target, or, before that, none of the named scroll view's room.
+ * Then where the stroke would touch down, asked of the scene at the points as planned
+ * (ui-tree/standing.ts#Scene.presentedAt): on behalf of `read.target`, a surface of a screen presented over the
+ * target's own; with no target, the cover of a layer the tree marks as presented, off that layer's own scroll views —
+ * one there holds the stroke. Only the touch-down is asked: it is where the gesture is recognised. Not asked when this
+ * round did not read or the stroke has no box; else the stroke is sent.
  */
 export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind }: StrokeAsk): StrokePlan {
   const m = open(memory);
@@ -436,20 +455,35 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   // that region; one moving it the way it was first seen moving keeps the screen box (`screenBox`).
   // A sideways stroke there with no room among them (none before its motion is seen) goes over the target's own row.
   const over = [...(screenBox === true ? [] : candidates), ...rowOf(m.row, gesture, toward, kept)];
-  const judged = strokeRoom(gesture, over, toward, kept, 'any axis');
-  // Once a read has found the target, the fallback across a scroll view TOLD across the stroke is no stroke
-  // (`StrokePlan.across`): none drawn, neither inside it nor over the gesture box whole. Told by the tree only: an
-  // axis the strokes' motion showed (idb's region, `ScrollView.untold`) keeps the fallback.
-  const across: AcrossOnly | undefined =
-    m.target !== undefined && judged?.roomless !== undefined && judged.untold !== true
-      ? { rect: { ...judged.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: judged.roomless }
-      : undefined;
-  const room = across === undefined ? judged : undefined;
+  const room = strokeRoom(gesture, over, toward, kept, 'any axis');
+  // The latest cut read for the target's scroll views is the one a later read that has lost a rect falls back to — not
+  // the oldest.
+  const planned: Memory = {
+    ...m,
+    last: candidates,
+    ...(m.target !== undefined && read !== undefined && { target: candidates }),
+    ...(m.target === undefined && m.named !== undefined && read !== undefined && { named: candidates[0] }),
+  };
+  // A refused stroke chose no scroll view and touches down nowhere.
+  const refuse = (refused: StrokeRefusal): StrokePlan => ({ of: 'refuse', refused, memory: close({ ...planned, chosen: undefined, chosenAt: undefined, roomless: [] }) });
+  // Once a read has found the target, the fallback across a scroll view TOLD across the stroke is no stroke: none
+  // drawn, neither inside it nor over the gesture box whole. Told by the tree only: an axis the strokes' motion showed
+  // (idb's region, `ScrollView.untold`) keeps the fallback.
+  if (m.target !== undefined && room?.roomless !== undefined && room.untold !== true) {
+    return refuse({ of: 'across', rect: { ...room.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: room.roomless });
+  }
+  // D80: no room in the named scroll view nor any nested in it — the gesture box whole is no stroke of the one named.
+  if (room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined) {
+    return refuse({ of: 'noRoom', ...roomOfNamed(m.named.rect, gesture, toward, m.keyboard) });
+  }
   const coverTop = room === undefined ? kept : room.coverTop;
-  const box = across !== undefined ? undefined : (room?.box ?? gesture);
+  const box = room?.box ?? gesture;
   const reach = box === undefined ? turnsReach : carryReach(carryOver(m.carry, room?.scrollView), still, strokeLength(fullStroke(box, toward, coverTop)), turnsReach);
   const feeler = kind === 'feeler' ? FEELER : undefined;
   const points = box === undefined ? undefined : scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
+  const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: points === undefined ? undefined : { ...points.from }, roomless: room?.roomless ?? [] });
+  const press = read === undefined || points === undefined ? undefined : read.facts.scene.presentedAt(points.from, read.target);
+  if (press !== undefined && points !== undefined) return { of: 'hold', presented: { ...press, touchDown: points.from }, memory: remembered };
   const stroke: PlannedStroke = {
     toward,
     reach,
@@ -460,19 +494,7 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
     ...(feeler !== undefined && { maxTravel: feeler.maxTravel, durationMs: feeler.durationMs }),
     ...(kind === 'paced' && points !== undefined && { durationMs: pacedMs(strokeLength(points)) }),
   };
-  const press = read === undefined || points === undefined ? undefined : read.facts.scene.presentedAt(points.from, read.target);
-  const presented = press === undefined || points === undefined ? undefined : { ...press, touchDown: points.from };
-  // The latest cut read for the target's scroll views is the one a later read that has lost a rect falls back to — not the oldest.
-  const planned: Memory = {
-    ...m,
-    last: candidates,
-    ...(m.target !== undefined && read !== undefined && { target: candidates }),
-    ...(m.target === undefined && m.named !== undefined && read !== undefined && { named: candidates[0] }),
-  };
-  const chosenAt = points === undefined ? undefined : { ...points.from };
-  // D80: no room in the named scroll view nor any nested in it — the gesture box whole is no stroke of the one named.
-  const noRoom = room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined ? roomOfNamed(m.named.rect, gesture, toward, m.keyboard) : undefined;
-  return { stroke, presented, memory: close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt, roomless: room?.roomless ?? [] }), noRoom, across };
+  return { of: 'send', stroke, memory: remembered };
 }
 
 /**
@@ -538,8 +560,8 @@ export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | u
 }
 
 /**
- * `StrokePlan.noRoom` of the named scroll view `rect`: its measure (`roomAlong`) on `gesture` for a stroke `toward`,
- * above `keyboard`'s line — the measure's line said as the keyboard.
+ * The `noRoom` refusal's facts (`StrokeRefusal`) of the named scroll view `rect`: its measure (`roomAlong`) on
+ * `gesture` for a stroke `toward`, above `keyboard`'s line — the measure's line said as the keyboard.
  */
 function roomOfNamed(rect: Rect, gesture: Rect, toward: Direction, keyboard: KeyboardUp | undefined): NamedNoRoom {
   const { line, ...measure } = roomAlong(rectIntersection(gesture, rect), toward, keyboard);
@@ -549,8 +571,8 @@ function roomOfNamed(rect: Rect, gesture: Rect, toward: Direction, keyboard: Key
 /**
  * The memory once the stroke its last plan made (`planStroke` or `planProbe`) is SENT: the scroll view that plan chose
  * is the one the last stroke went over (`touchedOn`), undefined when it went over the gesture box whole, and its
- * touch-down joins the call's (`Memory.touchDowns`). A plan held — for a presented screen's confirming read — is
- * never sent, and the stroke before it stays the last one sent.
+ * touch-down joins the call's (`Memory.touchDowns`). A plan held — for a presented screen's confirming read — or
+ * refused is never sent, and the stroke before it stays the last one sent.
  */
 export function strokeSent(memory: StrokeMemory): StrokeMemory {
   const m = open(memory);
@@ -574,12 +596,25 @@ export interface ProbeAsk {
 }
 
 /**
- * The flush check's probe (flush-check.ts): over the first of `scrollViews` with room for a stroke
- * toward `toward` above the keyboard and what is drawn over it — never the screen box: undefined is NO ROOM (a stop
- * reported unchecked, not probed; over the screen it would touch down off the scroll view and move nothing whatever
- * is cut). `memory`: the memory with the scroll view it chose, for `strokeSent` once the probe is sent.
+ * The plan's answer for the flush check's probe (`planProbe`), once: `send` its `stroke` — always drawn over a
+ * scroll view's box, so always with points — and keep `memory`, the memory with the scroll view it chose, for
+ * `strokeSent` once it is sent; or `refuse` it, `why` in the flush check's own words (interact/flush-check.ts#Flush's
+ * `why`): `axis`, every one of its scroll views scrolls only across it (`probeAcrossOnly`), or `room`, none has room
+ * for it. A probe never holds: no presented touch-down is asked of it.
  */
-export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gesture, facts, scrollViews, keyboardTop }: ProbeAsk): { stroke: PlannedStroke; memory: StrokeMemory } | undefined {
+export type ProbePlan =
+  | { readonly of: 'send'; readonly stroke: PlannedStroke & { readonly box: Rect; readonly points: Stroke }; readonly memory: StrokeMemory }
+  | { readonly of: 'refuse'; readonly why: 'axis' | 'room' };
+
+/**
+ * The flush check's probe (flush-check.ts): over the first of `scrollViews` with room for a stroke
+ * toward `toward` above the keyboard and what is drawn over it — never the screen box, nor one that scrolls only across
+ * it (`ProbePlan`). Refused first when every one of them scrolls only across it (`axis`), whatever the keyboard, then
+ * when none has room (`room`: a stop reported unchecked, not probed; over the screen it would touch down off the scroll
+ * view and move nothing whatever is cut).
+ */
+export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gesture, facts, scrollViews, keyboardTop }: ProbeAsk): ProbePlan {
+  if (probeAcrossOnly({ toward, facts, scrollViews })) return { of: 'refuse', why: 'axis' };
   const room = strokeRoom(
     gesture,
     scrollViews.map((rect) => scrollViewOn(facts, rect)),
@@ -587,10 +622,11 @@ export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gest
     keyboardTop,
     'none',
   );
-  if (room === undefined) return undefined;
+  if (room === undefined) return { of: 'refuse', why: 'room' };
   const { box, coverTop } = room;
   const points = scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, maxTravel });
   return {
+    of: 'send',
     stroke: { toward, reach, ...(coverTop !== undefined && { coverTop }), box: { ...box }, maxTravel, points, kind: 'full' },
     memory: close({ ...open(memory), chosen: { ...room.scrollView }, chosenAt: { ...points.from } }),
   };
@@ -598,13 +634,14 @@ export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gest
 
 /**
  * Every one of the probe's scroll views scrolls only ACROSS a stroke toward `toward`, as `facts`' tree tells
- * (`acrossOnly`): no probe along the flush edge can move any of them, so none is sent — `planProbe` answers no room
- * for them — and the flush check (interact/flush-check.ts) reports the stop unchecked for that reason (`flush.why: 'axis'`), not for want of
- * room. False when there are none. Android only in practice: the probe's scroll views are the CLIPPING chain
- * (ui-tree/scroll-clips.ts#Clips.scrollersOf), empty on every WDA tree, and of Android's scrollers only a class that fixes
- * the axis says it (`HorizontalScrollView`, a Compose `horizontalScroll`; a lazy row's axis is unknown).
+ * (`acrossOnly`): no probe along the flush edge can move any of them, so none is sent — `planProbe` refuses it, `axis`,
+ * before it asks of their room — and the flush check (interact/flush-check.ts) reports the stop unchecked for that
+ * reason (`flush.why: 'axis'`), not for want of room. False when there are none. Android only in practice: the probe's
+ * scroll views are the CLIPPING chain (ui-tree/scroll-clips.ts#Clips.scrollersOf), empty on every WDA tree, and of
+ * Android's scrollers only a class that fixes the axis says it (`HorizontalScrollView`, a Compose `horizontalScroll`; a
+ * lazy row's axis is unknown).
  */
-export function probeAcrossOnly({ toward, facts, scrollViews }: Pick<ProbeAsk, 'toward' | 'facts' | 'scrollViews'>): boolean {
+function probeAcrossOnly({ toward, facts, scrollViews }: Pick<ProbeAsk, 'toward' | 'facts' | 'scrollViews'>): boolean {
   return scrollViews.length > 0 && scrollViews.every((rect) => acrossOnly({ rect, over: [], axes: facts.scene.clips.axesOf(rect) }, toward));
 }
 
@@ -679,10 +716,10 @@ export function strokedAcross(memory: StrokeMemory, facts: Pick<TreeFacts, 'scen
 }
 
 /**
- * The scroll view a stroke toward a READ target would have gone across, which the plan did not draw
- * (`StrokePlan.across`), as `strokedAcross` says a sent one: its rect and axis, with the largest scroll view of the
- * whole tree told along the stroke (`along`, the same walk, `noRoom` when it was among the candidates judged without
- * room, `targetRead` always: the read found the target). For the round's `across` stop (scroll-text.ts#acrossStopText).
+ * The scroll view a stroke toward a READ target would have gone across, which the plan did not draw (`StrokeRefusal`'s
+ * `across`), as `strokedAcross` says a sent one: its rect and axis, with the largest scroll view of the whole tree told
+ * along the stroke (`along`, the same walk, `noRoom` when it was among the candidates judged without room, `targetRead`
+ * always: the read found the target). For the round's `across` stop (scroll-text.ts#acrossStopText).
  */
 export function acrossUnstroked({ rect, axis, toward, roomless }: AcrossOnly, facts: Pick<TreeFacts, 'scene' | 'reading'>, screen: Rect): StrokedAcross {
   const along = alongOf(facts, axisOf(toward), screen, roomless, true);
@@ -998,11 +1035,11 @@ function roomIn(met: Rect, toward: Direction, coverTop?: number): Rect | undefin
 export const TOUCH_DOWN_CUT_FLOOR = 1 / 3;
 
 /**
- * What `strokeRoom` decides: the candidate scroll view (`scrollView`, as the tree gives it), the box the stroke is drawn in,
- * and the top edge of what covers that box's lower part, when something does. `roomless`: when the fallback took a
- * candidate that scrolls only across the stroke, the candidates along it (or of unknown axis) it had judged first and
- * found no room in — what the across clause says "had no room for a swipe" of (D59b). `untold`: the candidate's axis is
- * not the tree's (`ScrollView.untold`), so `planStroke` makes no `StrokePlan.across` of it.
+ * What `strokeRoom` decides: the candidate scroll view (`scrollView`, as the tree gives it), the box the stroke is
+ * drawn in, and the top edge of what covers that box's lower part, when something does. `roomless`: when the fallback
+ * took a candidate that scrolls only across the stroke, the candidates along it (or of unknown axis) it had judged
+ * first and found no room in — what the across clause says "had no room for a swipe" of (D59b). `untold`: the
+ * candidate's axis is not the tree's (`ScrollView.untold`), so `planStroke` refuses no stroke `across` it.
  */
 interface StrokeRoom {
   scrollView: Rect;
@@ -1026,10 +1063,10 @@ interface StrokeRoom {
  * THE AXIS (the module doc's): a candidate that scrolls only ACROSS the stroke (`acrossOnly`) is judged only when no
  * other has room, and then only for a stroke toward the target (`otherwise: 'any axis'` — the probe's is `'none'`: no
  * room); a room so taken carries `roomless` (the ones along it judged first), and `planStroke` draws it only before a
- * read has found the target — after, it is `StrokePlan.across`, unless only the strokes' motion showed that axis
- * (`ScrollView.untold`: drawn as before). An unknown axis is never across. In the candidate taken the stroke is drawn
- * in its clear lane (`clearLane`), off the nested scroll views that scroll only across it, before the cut for what is
- * drawn over it.
+ * read has found the target — after, it refuses the stroke (`StrokeRefusal`'s `across`), unless only the strokes'
+ * motion showed that axis (`ScrollView.untold`: drawn as before). An unknown axis is never across. In the candidate
+ * taken the stroke is drawn in its clear lane (`clearLane`), off the nested scroll views that scroll only across it,
+ * before the cut for what is drawn over it.
  *
  * Each candidate's `over` are the rects drawn over it (ui-tree/draw-order.ts#drawnOver, or as a remembered scroll
  * view carries them, `ScrollView`) — the floating tab bar of the note below: the list `0,825 1080x1395` ran under the

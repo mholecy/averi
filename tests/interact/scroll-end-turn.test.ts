@@ -8,7 +8,7 @@ import { planStroke, seeRead, startStrokes, strokedContent, strokeSent } from '.
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
-import { decided, failureOf, play, resultOf, strokesToward, type Row } from '../helpers/rounds.js';
+import { decided, failureOf, play, resultOf, sends, strokesToward, type Row } from '../helpers/rounds.js';
 
 /**
  * The END TURN (interact/course.ts#EndTurn; lab note LV4,
@@ -88,7 +88,7 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
     const f = [...everyNode(CAPTURE)].find((n) => n.identifier === F);
     const seen = seeRead(startStrokes(), { facts, keyboard: undefined, target: f });
     const plan = planStroke(seen, { kind: 'full', toward: 'up', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: f } });
-    expect(plan.stroke.box).toEqual(LOWER);
+    expect(sends(plan).box).toEqual(LOWER);
     // Planned, not sent: no stroke went over anything yet.
     expect(strokedContent(plan.memory, facts, 'up')).toBeUndefined();
     const sent = strokeSent(plan.memory);

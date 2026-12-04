@@ -6,6 +6,7 @@ import type { KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { round, startRounds, type RoundRules, type RoundSeen, type RoundStep, type ScrollOutcome } from '../../src/interact/scroll-rounds.js';
 import { scrollFailure, scrollResult, type ScrollUntilResult } from '../../src/interact/scroll-text.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
+import type { PlannedStroke, StrokePlan, StrokeRefusal } from '../../src/interact/stroke-plan.js';
 import { node } from './fake.js';
 
 /**
@@ -249,3 +250,15 @@ export const NO_BACK: KeyboardRemedy = { dismissal: 'none', advice: 'ADVICE' };
 export const coverOver = (band: Rect, remedy: KeyboardRemedy = BACK): KeyboardCover => ({ rects: [band], top: band, band, remedy });
 
 export const match = (rect: Rect, id = 't'): UiNode => node({ role: 'button', identifier: id, rect: { ...rect } });
+
+/**
+ * The stroke a plan SENDS (interact/stroke-plan.ts#StrokePlan's `send`), for a test that reads the stroke it decided —
+ * failing it, with what the plan answered instead, when the plan holds or refuses: neither has a stroke to send.
+ */
+export function sends(plan: StrokePlan): PlannedStroke {
+  if (plan.of === 'send') return plan.stroke;
+  throw new Error(`the plan answered ${plan.of}: ${JSON.stringify(plan.of === 'hold' ? plan.presented.touchDown : plan.refused)}`);
+}
+
+/** What a plan refused (interact/stroke-plan.ts#StrokeRefusal), or undefined when it sends or holds its stroke. */
+export const refusal = (plan: StrokePlan): StrokeRefusal | undefined => (plan.of === 'refuse' ? plan.refused : undefined);

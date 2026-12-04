@@ -3,10 +3,11 @@
 > **Status (2026-12-03): fixed** by commit 7609ef8b (ADR 0010's amendment "No stroke toward a read target over a
 > scroll view told across it"): once a read has found the target, stroke-plan.ts#planStroke no longer takes, by its
 > "any axis" fallback, a scroll view whose told axis is across the stroke; the plan carries the fact
-> (`StrokePlan.across`), and scroll-rounds.ts stops before any swipe with the reply scroll-text.ts#acrossStopText.
-> Golden against f4ce88a1: one row changed, dialog-carousel-cut C `fully` (3 swipes, then "content exhausted", became
-> 0 swipes and the across sentence). Live on the averi_lab AVD: docs/truth/live-records/android-dialog-edge-w9-4.json
-> to -6, the app's log holding the judge's tap alone.
+> (then a field beside the stroke, since A155 its refusal: stroke-plan.ts#StrokeRefusal's `across`), and
+> scroll-rounds.ts stops before any swipe with the reply scroll-text.ts#acrossStopText. Golden against f4ce88a1: one row
+> changed, dialog-carousel-cut C `fully` (3 swipes, then "content exhausted", became 0 swipes and the across sentence).
+> Live on the averi_lab AVD: docs/truth/live-records/android-dialog-edge-w9-4.json to -6, the app's log holding the
+> judge's tap alone.
 
 **Found 2026-12-03** by D37's lab cell dialog-carousel-cut (fixtures/apps/cells/presented.json,
 Presented.kt#DialogCarousel) on the `averi_lab` AVD (Pixel 3a, API 33, gesture navigation), in the three live runs

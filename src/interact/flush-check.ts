@@ -5,7 +5,7 @@ import type { PinnedEdge } from '../ui-tree/later-edges.js';
 import { aimFloor, type Overshoot, type StrokeCarry } from './aim-floor.js';
 import { probeOf } from './course.js';
 import { strokeLine, type AppliedKeyboard, type Judged, type TreeFacts } from './scroll-read.js';
-import { planProbe, probeAcrossOnly, type PlannedStroke, type StrokeMemory } from './stroke-plan.js';
+import { planProbe, type PlannedStroke, type ProbePlan, type StrokeMemory } from './stroke-plan.js';
 import { axisOf, strokeLength, TOUCH_SLOP, type Direction } from './swipe.js';
 
 /**
@@ -513,15 +513,17 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   const revealing = proven === undefined ? undefined : { room: roomPast(judged.node.rect, container, edge) };
   const way = probeOf(edge, means.screen, revealing);
   const scrollViews = chain.slice(at);
-  if (probeAcrossOnly({ toward: way.toward, facts, scrollViews })) return unchecked('axis');
+  // The plan's answer (interact/stroke-plan.ts#ProbePlan): refused for every scroll view's axis (`axis`, whatever the
+  // keyboard) before their room; no room even over the whole screen is `room` with no witness asked.
   const probeOver = (keyboardTop: number | undefined) => planProbe(means.strokes, { ...way, gesture: means.gesture, facts, scrollViews, keyboardTop });
-  if (probeOver(undefined) === undefined) return unchecked('room');
+  const anyRoom = probeOver(undefined);
+  if (anyRoom.of === 'refuse') return unchecked(anyRoom.why);
   // THE AIM FLOOR (D68, interact/aim-floor.ts): on a proven cut, the room left on the match's uncut side under what a
   // stroke of this call no longer than the reveal the plan would send (`planned`, clear of the keyboard it is drawn
   // above) carried it over this cut — another swipe would most likely push it past, so none is sent, budget left or not
   // (a D62 retry already spent counts among the swipes).
-  const aimed = (planned: { stroke: PlannedStroke }): FlushVerdict | undefined => {
-    if (proven === undefined || planned.stroke.points === undefined) return undefined;
+  const aimed = (planned: Extract<ProbePlan, { of: 'send' }>): FlushVerdict | undefined => {
+    if (proven === undefined) return undefined;
     const strokes = after.measured.filter((c) => c.edge === edge && sameRectWithinPixel(c.container, container));
     const overshoot = aimFloor({ room: roomPast(judged.node.rect, container, edge), next: strokeLength(planned.stroke.points), strokes });
     return overshoot === undefined ? undefined : { of: 'aim', aim: { of: 'flushAim', judged, ...where, revealed: proven.revealed, overshoot } };
@@ -531,7 +533,7 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   if (!means.budget) {
     const known = means.cover ?? (means.corroborated === true ? means.offered : undefined);
     const atBound = probeOver(strokeLine(known, facts)?.y);
-    return (atBound === undefined ? undefined : aimed(atBound)) ?? unchecked('budget');
+    return (atBound.of === 'send' ? aimed(atBound) : undefined) ?? unchecked('budget');
   }
   // Clear of a keyboard as any stroke is — and one the moot rule never asked about (the stop was clean either way) is
   // asked about now: the probe touches down on the container's lower part for a bottom edge, which may be under the
@@ -545,7 +547,7 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   // it — the probe would touch down off it and move nothing. Twice only to keep the ask order: no room even over the
   // whole screen is `room` with no witness asked.
   const planned = probeOver(strokeLine(probeCover, facts)?.y);
-  if (planned === undefined) return unchecked('room');
+  if (planned.of === 'refuse') return unchecked(planned.why);
   const stop = aimed(planned);
   if (stop !== undefined) return stop;
   return { of: 'probe', toward: way.toward, stroke: planned.stroke, memory: planned.memory, check: close({ ...after, probe: { rect: { ...judged.node.rect }, edge } }) };

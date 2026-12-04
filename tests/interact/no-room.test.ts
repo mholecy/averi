@@ -7,12 +7,12 @@ import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
-import { BACK, NO_BACK } from '../helpers/rounds.js';
+import { BACK, NO_BACK, refusal } from '../helpers/rounds.js';
 
 /**
  * D80's `noRoom` from the plan to the words: a named scroll view's room as interact/stroke-plan.ts#planStroke
- * measures it (`StrokePlan.noRoom`), handed on as interact/scroll-rounds.ts hands it
- * (`refused: { of: 'noRoom', ...plan.noRoom }`), and said by interact/scroll-text.ts#scrollFailure — each sentence
+ * measures it (its refusal, `StrokeRefusal`'s `noRoom`), handed on whole as interact/scroll-rounds.ts hands it
+ * (`refused`), and said by interact/scroll-text.ts#scrollFailure — each sentence
  * whole, one for each way the measure can go: a vertical stroke's height, the keyboard cutting it or not, too short or
  * cut by what is drawn over it; a sideways stroke's width, or, where the keyboard line leaves its line under
  * TOUCH_SLOP, its height above the keyboard.
@@ -32,8 +32,9 @@ function said(named: Rect, toward: Direction, { over = [], keyboardTop, remedy =
   const facts = factsOf(tree);
   const memory = seeRead(nameScrollView(startStrokes(), facts, named), { facts, keyboard: keyboardTop === undefined ? undefined : { lineY: keyboardTop, remedy }, target: undefined });
   const plan = planStroke(memory, { kind: 'full', toward, reach: 1, gesture, read: { facts, target: undefined } });
-  if (plan.noRoom === undefined) throw new Error('the plan found room');
-  return scrollFailure({ kind: 'within', swipes: 0, within: named, refused: { of: 'noRoom', ...plan.noRoom } }, 'id:x').message;
+  const refused = refusal(plan);
+  if (refused?.of !== 'noRoom') throw new Error('the plan found room');
+  return scrollFailure({ kind: 'within', swipes: 0, within: named, refused }, 'id:x').message;
 }
 
 const LOWER: Rect = { x: 0, y: 1046, width: 1080, height: 495 };

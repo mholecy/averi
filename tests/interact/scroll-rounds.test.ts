@@ -2696,8 +2696,8 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
   // frame) under the transactions list (0,180 402x694, listed after it, no ancestor of the carousel): a card right of
   // the carousel, scrolled for `down`, has no scroll view that scrolls along the stroke. The stroke plan's fallback, the
   // nearest — the carousel, a vertical stroke inside it — is no stroke once the card is read (stroke-plan.ts
-  // #StrokePlan.across): on dialog-carousel-cut each such stroke pressed the card it touched down on. A carousel nested
-  // IN the list gives way to the list (tests/interact/stroke-plan.test.ts, "the axis").
+  // #StrokeRefusal's `across`): on dialog-carousel-cut each such stroke pressed the card it touched down on. A
+  // carousel nested IN the list gives way to the list (tests/interact/stroke-plan.test.ts, "the axis").
   const accountDetail = (told?: 'vertical'): { row: Row; carousel: Rect } => {
     const CAROUSEL: Rect = { x: 24, y: 138, width: 354, height: 85 };
     const card = node({ role: 'other', label: 'My Account', rect: { x: 378, y: 138, width: 354, height: 85 } });
