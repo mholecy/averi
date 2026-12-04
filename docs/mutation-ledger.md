@@ -67,7 +67,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/flush-check.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 96.57 % on 2026-11-10 (T13, joined; `npm run mutate -- --force` cold): 350 mutants, 12 survived, 0 without coverage, all equivalent; T11's doubt sites (`!proof.doubted`, the held hedge's `checked: false, why: 'held'`, `doubted || doubtedFirst`) are all killed, none among them — `measured: []` seeded with a string (filtered out by its edge before the aim floor reads it); Came's 'moved' and 'doubted' emptied (verdictOf tells only 'held' and 'tap'); heldBefore's `probed !== undefined` true (reached only when the probe held, so sent); flushWith's empty-chain `[]` seeded (a one-edge nearest is no fill either); the fills' `e.pinned !== undefined` true (a node pins at top or left only, which EDGES sorts first); `under`/`flushed.pinned !== undefined` true three times (a `pinned: undefined` key, and every reader asks `pinned === undefined`); 'fills' emptied twice in revealedBy and stillProven (a fill has no edge, so the edge test rejects it all the same); aimed's `points === undefined` false (planProbe never returns a stroke without points: stroke-plan.ts#planProbe makes them from the room it found, or returns undefined, answered `room` first). Its own tests only: with the round's play tables (scroll-flush-reveal, scroll-rounds) it reached the same score but core's cold run took 458 s against 266 s
 
 ## src/interact/within.ts
 
