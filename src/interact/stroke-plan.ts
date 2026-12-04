@@ -972,9 +972,10 @@ export const MIN_STROKE_BOX = Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRAC
 
 /**
  * `met` — a scroll view already met with the gesture box — when its room for a stroke `toward` above the line
- * `coverTop` reaches its floor (`roomAlong`): the one judgement of room. A sideways stroke's length is the width, and its line needs room above the cover too (TOUCH_SLOP of the box above a
- * line that cuts it): a carousel wholly below the keyboard line has none — judged on its width alone, it would hand
- * swipe.ts#swipeVectorAbove a keyboard top above the box, and the stroke would run on the keys.
+ * `coverTop` reaches its floor (`roomAlong`): the one judgement of room. A sideways stroke's length is the width, and
+ * its line needs room above the cover too (TOUCH_SLOP of the box above a line that cuts it): a carousel wholly below
+ * the keyboard line has none — judged on its width alone, it would hand swipe.ts#swipeVectorAbove a keyboard top above
+ * the box, and the stroke would run on the keys.
  */
 function roomIn(met: Rect, toward: Direction, coverTop?: number): Rect | undefined {
   const { room, floor } = roomAlong(met, toward, coverTop === undefined ? undefined : { lineY: coverTop });
