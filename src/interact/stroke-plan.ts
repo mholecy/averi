@@ -42,8 +42,9 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  *
  * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first
  * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's largest scroller —
- * or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by interact/within.ts; a row of a sibling list the
- * largest scroller does not hold is reached only so, ADR 0010's D78 amendment) — then the scroll views nested in it,
+ * or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by
+ * interact/within.ts; a row of a sibling list the largest scroller does not hold is reached only so, ADR 0010's D78
+ * amendment) — then the scroll views nested in it,
  * largest first, text inputs left out (`candidatesOf`, D59b: the axis rule below takes a nested one only when the
  * largest scrolls across the stroke — a carousel in a vertical page, stroked `right` for a card not laid out yet, is
  * stroked inside, not across the page's centre row, ADR 0010's D59b amendment); none (the screen box) when the target
@@ -227,11 +228,12 @@ export interface ScrollRegion {
  * What a read that read leaves for the strokes after it: its keyboard, and — when it found the target — every
  * scroll view of the target (ui-tree/scroll-clips.ts#Clips.scrollViewsOf, each dialect's own) with what this read
  * draws over each. Their room is judged by each plan, for the stroke as drawn — `toward`, which a fling past the
- * target or a dropped target turns against the caller's direction — and with that round's cover (judged for the caller's direction alone, a strip whose lower half
- * a bar covers has no room going down, and the turned content-up stroke would go over the screen box, touching down
- * off the strip that has room going up). None with room is the screen box: the last read's scroll view is not kept —
- * it is stale, and may be another list — nor is the screen's largest scroller taken: a largest scroller with room
- * that is not one of the target's ancestors is a list that cannot hold the target.
+ * target or a dropped target turns against the caller's direction — and with that round's cover (judged for the
+ * caller's direction alone, a strip whose lower half a bar covers has no room going down, and the turned content-up
+ * stroke would go over the screen box, touching down off the strip that has room going up). None with room is the
+ * screen box: the last read's scroll view is not kept — it is stale, and may be another list — nor is the screen's
+ * largest scroller taken: a largest scroller with room that is not one of the target's ancestors is a list that cannot
+ * hold the target.
  *
  * On a tree that tells no scroll view of the target (idb's), its one scroll view is the region its motion showed
  * (`region`, the round's motion ledger's: interact/motion-ledger.ts#regionOf): none until two reads saw the target

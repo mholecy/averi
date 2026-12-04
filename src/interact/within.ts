@@ -18,10 +18,10 @@ import { axisOf, type Direction } from './swipe.js';
  *   scroll view of that node's very rect (ui-tree/scroll-containers.ts#isScrollViewOf, through `Clips.axesOf` — the
  *   node itself when it scrolls, the list a wrapper is laid exactly over, and so too the list an unrelated overlay of
  *   its rect lies over: the rect is that scroll view's), else the NEAREST scroll view of the node, by the rule that
- *   takes a found target's (ui-tree/scroll-clips.ts#Clips.scrollViewsOf: Android's clipping ones, else every one
- *   that scrolls); a
- *   node under none is refused; its matches are the tap's, zero-area ones never named (interact/resolve.ts#preferred),
- *   with no interactive match preferred: several are refused, listed, and only 0×0 ones are absent, said so;
+ *   takes a found target's (ui-tree/scroll-clips.ts#Clips.scrollViewsOf: Android's clipping ones, else every one that
+ *   scrolls; one of no area passed over); a node under none is refused; its matches are the tap's, zero-area ones
+ *   never named (interact/resolve.ts#preferred), with no interactive match preferred: several are refused, listed, and
+ *   only 0×0 ones are absent, said so;
  * - a RECT, as ui_snapshot and a failure reply quote one: the listed scroll view of exactly that rect
  *   (ui-tree/scroll-clips.ts#Clips.axesOf finds it by scroll-containers.ts#isScrollViewOf, the test every remembered scroll
  *   view is found again by), so a rect a pixel off is none.
