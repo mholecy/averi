@@ -22,7 +22,7 @@ const DOWN = { ...UP, direction: 'down' } as const;
 
 type StrokeStep = Extract<RoundStep, { do: 'stroke' }>;
 const strokes = (played: Played): StrokeStep[] => played.steps.filter((s): s is StrokeStep => s.do === 'stroke');
-const travel = (s: StrokeStep): number => Math.abs(s.points!.to.y - s.points!.from.y) + Math.abs(s.points!.to.x - s.points!.from.x);
+const travel = (s: StrokeStep): number => Math.abs(s.points.to.y - s.points.from.y) + Math.abs(s.points.to.x - s.points.from.x);
 
 /** An idb list of rows `row_<from>`…, the first at `top`: a list that moves when stroked. */
 const rows = (from: number, top: number): UiNode =>
@@ -37,7 +37,7 @@ describe('scroll_until on idb, a content-up stroke for a target never seen: a fe
   it('beneath the large sheet, which springs back: two feelers from (201,175), 160 pt in 600 ms, then the unmoved stop', () => {
     const played = play(UP, [{ tree: sheet(), found: [] }, { tree: sheet(), found: [] }, { tree: sheet(), found: [] }]);
     const sent = strokes(played);
-    expect(sent.map((s) => [s.kind, s.points?.from, travel(s), s.durationMs])).toEqual([
+    expect(sent.map((s) => [s.kind, s.points.from, travel(s), s.durationMs])).toEqual([
       ['feeler', { x: 201, y: 175 }, 160, 600],
       ['feeler', { x: 201, y: 175 }, 160, 600],
     ]);

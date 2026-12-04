@@ -87,7 +87,7 @@ describe('the points — the stroke the driver sends, made once by the plan', ()
   });
 
   it('over a scroll view\'s box: a content-up stroke touches down inside the list (1021), not on the header above it (444) — its length the list\'s', () => {
-    expect(sends(planOn(screenOf([]), 'up')).points?.from.y).toBe(444);
+    expect(sends(planOn(screenOf([]), 'up')).points.from.y).toBe(444);
     const settings = listUnder(SETTINGS);
     expect(sends(planOn(settings, 'up'))).toEqual({ kind: 'full', toward: 'up', reach: 1, box: SETTINGS, points: { from: { x: 540, y: 1021 }, to: { x: 540, y: 1871 } } });
     expect(sends(planOn(settings, 'up', { reach: 0.25 })).points).toEqual({ from: { x: 540, y: 1021 }, to: { x: 540, y: 1234 } });
@@ -212,7 +212,7 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
   it('a told carousel wholly below the keyboard (0,1700 1080x180, the keyboard at 1300) has none: the screen box above the keys, not (864,1620) → (216,1620) on them', () => {
     const plan = planOn(carousel(BELOW), 'right', { keyboardTop: 1300 });
     expect(sends(plan)).toEqual({ kind: 'full', toward: 'right', reach: 1, coverTop: 1300, box: BOX, points: swipeVectorAbove(BOX, 1300, 'right', 'content') });
-    expect(sends(plan).points?.from.y).toBeLessThan(1300);
+    expect(sends(plan).points.from.y).toBeLessThan(1300);
   });
 
   it(`one the keyboard cuts keeps its room while TOUCH_SLOP (${TOUCH_SLOP}) of it lies above the line: stroked inside it, above the keys; under that, the screen box`, () => {
@@ -244,8 +244,8 @@ describe('room above the keyboard for a SIDEWAYS stroke — the stroke\'s line n
           const said = `${axis} ${rectText(rect)}, keyboard ${keyboardTop}, ${toward}`;
           const bounded = (stroke: PlannedStroke, who: string): void => {
             expect(stroke.coverTop, `${who}: ${said}`).toBeDefined();
-            expect(stroke.points!.from.y, `${who}: ${said}`).toBeLessThan(stroke.coverTop!);
-            expect(stroke.points!.from.y, `${who}: ${said}`).toBeGreaterThanOrEqual(stroke.box!.y);
+            expect(stroke.points.from.y, `${who}: ${said}`).toBeLessThan(stroke.coverTop!);
+            expect(stroke.points.from.y, `${who}: ${said}`).toBeGreaterThanOrEqual(stroke.box.y);
           };
           bounded(sends(planOn(tree, toward, { keyboardTop })), 'plan');
           const probe = planProbe(startStrokes(), { toward, reach: 0.25, maxTravel: 177, gesture: BOX, facts: factsOf(tree), scrollViews: [rect], keyboardTop });
@@ -267,7 +267,7 @@ describe('a node drawn over the scroll view (docs/bugs/2026-10-09-android-scroll
     expect(uncut).toEqual({ from: { x: 540, y: 1942 }, to: { x: 540, y: 1104 } });
     expect(uncut !== undefined && containsPoint(BAR, uncut.from)).toBe(true);
     // The second measured shape: the page scrolled, the list 0,401 1080x1753, the bar still shown — the shim's 1857 was on the bar.
-    expect(sends(planOn(listUnder({ x: 0, y: 401, width: 1080, height: 1753 }, [BAR]), 'down')).points?.from).toEqual({ x: 540, y: 1553 });
+    expect(sends(planOn(listUnder({ x: 0, y: 401, width: 1080, height: 1753 }, [BAR]), 'down')).points.from).toEqual({ x: 540, y: 1553 });
   });
 
   it('only a CONTENT-DOWN stroke is cut: a content-up one touches down at 0.2 of the list, above the bar, keeping its reach; a sideways one is not cut either', () => {
@@ -289,15 +289,15 @@ describe('a node drawn over the scroll view (docs/bugs/2026-10-09-android-scroll
     const onKeyboard = listUnder(LIST, [{ x: 0, y: 1150, width: 1080, height: 150 }]);
     const cut = sends(planOn(onKeyboard, 'down', { keyboardTop: 1300 }));
     expect(cut).toMatchObject({ box: LIST, coverTop: 1150 });
-    expect(cut.points?.from.y).toBeLessThan(1150);
-    expect(sends(planOn(listUnder(LIST), 'down', { keyboardTop: 1300 })).points?.from).toEqual({ x: 540, y: 1206 });
+    expect(cut.points.from.y).toBeLessThan(1150);
+    expect(sends(planOn(listUnder(LIST), 'down', { keyboardTop: 1300 })).points.from).toEqual({ x: 540, y: 1206 });
     // Without the keyboard the same bar lies in the list's upper half: not cut.
     expect(sends(planOn(onKeyboard, 'down')).coverTop).toBeUndefined();
   });
 
   it('a node over the TOUCH-DOWN is cut for wherever its top lies (D3): a short list under the measured bar — 1782, not 2086 on the host; all or nothing, never under a third of the box', () => {
     const SHORT: Rect = { x: 0, y: 1550, width: 1080, height: 670 };
-    expect(sends(planOn(listUnder(SHORT), 'down')).points?.from).toEqual({ x: 540, y: 2086 });
+    expect(sends(planOn(listUnder(SHORT), 'down')).points.from).toEqual({ x: 540, y: 2086 });
     expect(sends(planOn(listUnder(SHORT, [BAR]), 'down'))).toMatchObject({ box: SHORT, coverTop: 1840, points: { from: { x: 540, y: 1782 } } });
     // The cut moves the touch-down onto another node drawn over the list: cut above that one too, while a third of the box is left.
     expect(sends(planOn(listUnder(SHORT, [BAR, { x: 0, y: 1780, width: 1080, height: 20 }]), 'down'))).toMatchObject({ coverTop: 1780, points: { from: { x: 540, y: 1734 } } });
@@ -348,7 +348,7 @@ describe('which scroll view — the target\'s own, nearest first; the screen\'s 
     });
     const stroke = sends(planOn(tree, 'down', { target: o, gesture: PHONE }));
     expect(stroke.box).toEqual(LOWER);
-    expect(stroke.points !== undefined && containsPoint(LOWER, stroke.points.from)).toBe(true);
+    expect(containsPoint(LOWER, stroke.points.from)).toBe(true);
   });
 
   it('WDA: a floating bar drawn over the scroll view cuts the stroke above it, as on Android', () => {
@@ -363,7 +363,7 @@ describe('which scroll view — the target\'s own, nearest first; the screen\'s 
     });
     const stroke = sends(planOn(tree, 'down', { target: r, gesture: { x: 0, y: 0, width: 402, height: 874 } }));
     expect(stroke).toMatchObject({ box: LIST_WDA, coverTop: TABS.y });
-    expect(stroke.points !== undefined && containsPoint(LIST_WDA, stroke.points.from) && !containsPoint(TABS, stroke.points.from)).toBe(true);
+    expect(containsPoint(LIST_WDA, stroke.points.from) && !containsPoint(TABS, stroke.points.from)).toBe(true);
   });
 
 });
@@ -380,7 +380,7 @@ const cards = (rect: Rect): UiNode[] => [node({ role: 'button', label: 'Card 1',
 const PAGE: Rect = { x: 0, y: 180, width: 402, height: 694 };
 const ROW = (): UiNode => node({ role: 'button', identifier: 'row', rect: { x: 24, y: 1400, width: 354, height: 52 } });
 /** Is `p` inside `r`, its edges included as the driver's points are whole units. */
-const on = (r: Rect, p: Point | undefined): boolean => p !== undefined && containsPoint(r, p);
+const on = (r: Rect, p: Point): boolean => containsPoint(r, p);
 
 // LE4's residual, the cross-axis stroke (docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md):
 // the geometry is mp-native Account Detail's — its card carousel 24,138 354x85 (cards 354 wide, the next laid out past
@@ -397,7 +397,7 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     const stroke = sends(planOn(tree, 'down', { target: row, gesture: PHONE }));
     expect(stroke.box).toEqual({ ...PAGE, height: 700 - 180 });
     expect(stroke.points).toEqual({ from: { x: 201, y: 596 }, to: { x: 201, y: 284 } });
-    expect(on(CAROUSEL, stroke.points?.from) || on(CAROUSEL, stroke.points?.to)).toBe(false);
+    expect(on(CAROUSEL, stroke.points.from) || on(CAROUSEL, stroke.points.to)).toBe(false);
   });
 
   it('the LONGEST clear stretch, not the first: a carousel high on the page (300–385) leaves 120 above it and 489 below — the stroke is drawn below', () => {
@@ -406,7 +406,7 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     const tree = wdaScreen([wdaScroll(PAGE, [wdaScroll(high, cards(high)), row])]);
     const stroke = sends(planOn(tree, 'down', { target: row, gesture: PHONE }));
     expect(stroke.box).toEqual({ ...PAGE, y: 385, height: 874 - 385 });
-    expect(on(high, stroke.points?.from) || on(high, stroke.points?.to)).toBe(false);
+    expect(on(high, stroke.points.from) || on(high, stroke.points.to)).toBe(false);
   });
 
   it('the stretch ends at the keyboard: a carousel at 400–485 under a keyboard at 700 leaves 220 above it and 215 between it and the keyboard (389 to the page\'s bottom, which the keyboard covers) — the stroke is drawn above it, clear of the keyboard', () => {
@@ -415,8 +415,8 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     const tree = wdaScreen([wdaScroll(PAGE, [wdaScroll(mid, cards(mid)), row])]);
     const stroke = sends(planOn(tree, 'down', { target: row, gesture: PHONE, keyboardTop: 700 }));
     expect(stroke).toMatchObject({ box: { ...PAGE, height: 400 - 180 }, coverTop: 700 });
-    expect(on(mid, stroke.points?.from) || on(mid, stroke.points?.to)).toBe(false);
-    expect(Math.max(stroke.points!.from.y, stroke.points!.to.y)).toBeLessThan(400);
+    expect(on(mid, stroke.points.from) || on(mid, stroke.points.to)).toBe(false);
+    expect(Math.max(stroke.points.from.y, stroke.points.to.y)).toBeLessThan(400);
   });
 
   it('a nested scroll view whose axis the tree cannot tell (its cards fit its frame: no content past it) is not kept off — the stroke is the page\'s', () => {
@@ -456,7 +456,7 @@ describe('the axis — a stroke goes over a scroll view that scrolls along it, a
     const tree = wdaScreen([wdaScroll(PAGE, [wdaScroll(CAROUSEL, [first, card]), ROW()])]);
     const stroke = sends(planOn(tree, 'down', { target: card, gesture: PHONE }));
     expect(stroke.box).toEqual({ ...PAGE, height: 700 - 180 });
-    expect(on(CAROUSEL, stroke.points?.from) || on(CAROUSEL, stroke.points?.to)).toBe(false);
+    expect(on(CAROUSEL, stroke.points.from) || on(CAROUSEL, stroke.points.to)).toBe(false);
   });
 
   it('the same card stroked for `right` (a card off the carousel\'s right edge): over the carousel, its own axis, along its centre row', () => {
@@ -554,7 +554,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     for (const r of b11.records.filter((x) => x.leg === 'control')) expect(inBand(r.stroke!.from) && inBand(r.stroke!.to)).toBe(true);
     const stroke = sends(planOn(lazy, 'right'));
     expect(stroke).toEqual({ kind: 'full', toward: 'right', reach: 1, box: CAROUSEL, points: { from: { x: 824, y: 497 }, to: { x: 256, y: 497 } } });
-    expect(inBand(stroke.points!.from) && inBand(stroke.points!.to)).toBe(true);
+    expect(inBand(stroke.points.from) && inBand(stroke.points.to)).toBe(true);
   });
 
   it('recycler-free, `right` and `left`: inside the carousel too', () => {
@@ -747,7 +747,7 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const three = screenOf([loose(UPPER, 'upper'), loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'mid'), loose({ x: 0, y: 1850, width: 1080, height: 300 }, 'low')]);
     const up = sentOn(three, 'up');
     const turned = planStroke(up.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: factsOf(three), target: undefined } });
-    expect(sends(turned).points?.from).toEqual({ x: 540, y: 1776 });
+    expect(sends(turned).points.from).toEqual({ x: 540, y: 1776 });
     const said = strokedBeside(strokeSent(turned.memory), factsOf(three), 'down', BOX);
     expect(said).toMatchObject({ at: { x: 540, y: 1776 } });
     expect(said?.others.map((o) => o.identifier)).toEqual(['mid', 'low']);
@@ -775,7 +775,7 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     const second = planStroke(strokeSent(first.memory), { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: factsOf(page), target: undefined } });
     expect(sends(second).box).toEqual(PAGE);
     const { points } = sends(second);
-    expect(points !== undefined && containsPoint(NESTED, points.from)).toBe(false);
+    expect(containsPoint(NESTED, points.from)).toBe(false);
     expect(strokedBeside(strokeSent(second.memory), factsOf(page), 'down', BOX)?.others.map((o) => o.identifier)).toEqual(['sibling']);
   });
 
@@ -822,10 +822,10 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
   const ask = (tree: UiNode, target?: UiNode) => ({ kind: 'full' as const, toward: 'down' as const, reach: 1, gesture: BOX, read: { facts: factsOf(tree), target } });
 
   it('in place of the largest scroller: the stroke touches down inside `lower`, not at `upper`\'s centre row (540,788)', () => {
-    expect(sends(planStroke(startStrokes(), ask(bounded))).points?.from).toEqual({ x: 540, y: 788 });
+    expect(sends(planStroke(startStrokes(), ask(bounded))).points.from).toEqual({ x: 540, y: 788 });
     const stroke = sends(planStroke(nameScrollView(startStrokes(), factsOf(bounded), LOWER), ask(bounded)));
     expect(stroke.box).toEqual(LOWER);
-    expect(stroke.points !== undefined && containsPoint(LOWER, stroke.points.from)).toBe(true);
+    expect(containsPoint(LOWER, stroke.points.from)).toBe(true);
   });
 
   it('the scroll views nested in it stay candidates after it (D59b): a horizontal page named, a `down` stroke goes inside its vertical list', () => {
@@ -1012,7 +1012,7 @@ describe('touchedOn — the node drawn over the scroll view a SENT stroke touche
 
   it('a content-up stroke over the list touches down in a floating header (which the cut does not model): its node drawn on top is named, with the point and the list', () => {
     const plan = planOn(tree, 'up');
-    expect(sends(plan).points?.from).toEqual({ x: 540, y: 1104 });
+    expect(sends(plan).points.from).toEqual({ x: 540, y: 1104 });
     expect(touchedOn(strokeSent(plan.memory), factsOf(tree), sends(plan).points)).toEqual({
       at: { x: 540, y: 1104 },
       on: { role: 'text', label: 'Account', identifier: 'account.title', rect: TITLE.rect },
@@ -1101,7 +1101,7 @@ describe('the presented touch-down — asked of the scene at the points as sent'
     const bare = new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => undefined : Reflect.get(target, key, receiver)) });
     const clear = { tree, scene: bare, mainScroller: largestScroller(tree) };
     const sent = planStroke(seeRead(startStrokes(), { facts: clear, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts: clear, target: field } });
-    expect(sends(sent).points?.from).toEqual({ x: 201, y: 329 });
+    expect(sends(sent).points.from).toEqual({ x: 201, y: 329 });
   });
 
   it('a row of the presented sheet itself, below the sheet\'s fold (the New Contact sheet\'s "add url"): its stroke touches down on its own screen\'s form — nothing presented there', async () => {
@@ -1200,7 +1200,7 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
     const memory = seeRead(startStrokes(), { facts: factsOf(tree), keyboard: { lineY: 500, remedy: BACK }, target: c, region: { rect: region, axis: 'horizontal' } });
     const plan = planStroke(memory, { kind: 'full', toward: 'left', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: c } });
     expect(sends(plan)).toMatchObject({ box: ROW, coverTop: 500, points: swipeVectorAbove(ROW, 500, 'left', 'content') });
-    expect(sends(plan).points?.from.y).toBeLessThan(500);
+    expect(sends(plan).points.from.y).toBeLessThan(500);
   });
 
   it('a tree that tells the target\'s scroll view is untouched: WDA\'s carousel-in-list strokes inside the carousel', async () => {

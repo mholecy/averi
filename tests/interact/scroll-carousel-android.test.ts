@@ -45,7 +45,7 @@ const SHORT_60 = 54;
 const PICKER_STROKE = 1160;
 
 /** The finger's travel of each stroke, along x (content right: the finger moves left). */
-const travels = (played: ReturnType<typeof play>): number[] => played.steps.flatMap((s) => (s.do === 'stroke' && s.points !== undefined ? [s.points.from.x - s.points.to.x] : []));
+const travels = (played: ReturnType<typeof play>): number[] => played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points.from.x - s.points.to.x] : []));
 
 describe("a card cut at the screen's edge (D17): its centre unknown — one more stroke, cut to bring its known side to the carousel's, then the stop", () => {
   it('the dump: C at rest `[1014,380][1080,614]`; laid at 586, `[586,380][1080,614]`', () => {
@@ -238,7 +238,7 @@ describe("a vertical list's row cut at the screen's bottom (D17): the lab's form
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
     expect(strokesToward(played)).toEqual(['down']);
     const first = played.steps[0];
-    expect(first.do === 'stroke' && first.points !== undefined && first.points.from.y - first.points.to.y).toBe(PICKER_STROKE);
+    expect(first.do === 'stroke' && first.points.from.y - first.points.to.y).toBe(PICKER_STROKE);
     expect(describeScrollResult(resultOf(played))).toBe('fully visible after 1 swipe');
   });
 
@@ -270,7 +270,7 @@ describe("a sheet presented BY SHAPE (ADR 0018's fallback, on every Android tree
     const played = play({ ...RULES, direction: 'down' }, [shaped(sheet)]);
     const [step] = played.steps;
     expect(step.do).toBe('stroke');
-    if (step.do !== 'stroke' || step.points === undefined) throw new Error('no stroke');
+    if (step.do !== 'stroke') throw new Error('no stroke');
     expect(containsPoint(sheet, step.points.from)).toBe(false);
   });
 

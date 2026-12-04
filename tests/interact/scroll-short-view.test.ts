@@ -63,7 +63,6 @@ function drive(fling: (k: number) => number, rules: RoundRules = RULES): { outco
     if (step.do === 'stop') return { outcome: step.outcome, offset, drags };
     if (step.do === 'stroke') {
       const points = step.points;
-      if (points === undefined) throw new Error('no points');
       const drag = points.from.y - points.to.y; // content down: the finger moves up
       drags.push(drag);
       offset = Math.min(1120, Math.max(0, offset + drag * fling(drags.length)));
@@ -122,7 +121,6 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
   /** The travel of the stroke the plan draws over `lower` (its full stroke: 108) for what F still needs. */
   const travelFor = (memory: StrokeMemory, needs: number, slack = 116): number => {
     const { points } = sends(planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f }, still: { needs, slack } }));
-    if (points === undefined) throw new Error('no points');
     return points.from.y - points.to.y;
   };
 

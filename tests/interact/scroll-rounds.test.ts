@@ -3358,7 +3358,7 @@ describe('round — the scroll views the strokes did not go over, before the tar
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000 }, [{ tree }, { tree }, { tree }]);
     const sent = played.steps.flatMap((st) => (st.do === 'stroke' ? [st] : []));
     expect(sent.map((st) => st.box)).toEqual([UPPER, UPPER]);
-    for (const st of sent) expect(st.points?.from).toEqual({ x: 540, y: 788 });
+    for (const st of sent) expect(st.points.from).toEqual({ x: 540, y: 788 });
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', beside: { strokedOver: UPPER, others: [lower] } } });
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toContain(`did not change the screen: ${BESIDE}; else: content exhausted, still loading, or the swipes were not taken)`);
   });
@@ -3387,7 +3387,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within }, [{ tree }, { tree }, { tree }]);
     const sent = strokesOf(played);
     expect(sent.map((st) => st.box)).toEqual([LOWER, LOWER]);
-    for (const st of sent) expect(st.points !== undefined && containsPoint(LOWER, st.points.from)).toBe(true);
+    for (const st of sent) expect(containsPoint(LOWER, st.points.from)).toBe(true);
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', beside: { strokedOver: LOWER, others: [{ rect: UPPER }] } } });
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toContain(
       'the swipes went over the scroll view 0,1046 1080x495 only; the tree shows another scroll view that scrolls vertically, which the swipes did not go over: scrollable (0,303 1080x605) — if the element lies in it, scroll_until it again with within: {"x":0,"y":303,"width":1080,"height":605}; else:',
