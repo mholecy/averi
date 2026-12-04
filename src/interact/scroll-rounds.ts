@@ -213,12 +213,16 @@ export type RoundStep =
    * halved by each), over `box` — the scroll view the plan chose met with the round's gesture box
    * (`RoundSeen.screen`), so the stroke touches down on the content that scrolls, or the gesture box whole when no
    * scroll view is known or none has room — kept clear of a cover whose top edge is `coverTop` when set (the
-   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar). `box` and `points` are
-   * absent only when the round had no gesture box (the driver throws why). `probe`: the stroke is the flush check's
+   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar). `probe`: the stroke is the flush check's
    * (interact/flush-check.ts; its reach course.ts#PROBE_REACH, or a reveal's, course.ts#Revealing), not a step toward the target — its `box` always a scroll view's, never the screen's fallback;
    * `maxTravel` caps its finger travel (course.ts#PROBE_MAX_TRAVEL_FRACTION; a reveal's, half its room).
    */
   | ({ do: 'stroke'; probe?: true } & PlannedStroke)
+  /**
+   * The round would stroke but had no gesture box to draw it in (`RoundSeen.screen` absent; interact/stroke-plan.ts#StrokePlan's
+   * `noBox`): the driver throws why — the error swipe.ts#screenBox threw — and nothing is sent.
+   */
+  | { do: 'noBox' }
   /** The scroll is over. */
   | { do: 'stop'; outcome: ScrollOutcome };
 
@@ -1263,7 +1267,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     });
   }
   // THE PLAN'S ANSWER (interact/stroke-plan.ts#StrokePlan), once: send the stroke, hold it, or refuse it — no stroke is
-  // sent but one the plan answers `send`.
+  // sent but one the plan answers `send`; with no gesture box (`noBox`) the driver throws why.
   switch (plan.of) {
     case 'refuse': {
       // REFUSED (interact/stroke-plan.ts#StrokeRefusal): THE NAMED SCROLL VIEW WITHOUT ROOM (D80) — the plan found no
@@ -1306,6 +1310,8 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       // ask on behalf of. One question of the scene, at the touch-down of the points as planned
       // (ui-tree/standing.ts#Scene.presentedAt).
       return holdPresented(s, { kind: 'presented', swipes: s.swipes, judged: best, viewport, next: plan.presented }, current === 'settle' && presentedBefore, seen.elapsedMs);
+    case 'noBox':
+      return { state: s as unknown as Rounds, step: { do: 'noBox' } };
     case 'send':
       return send(s, next, plan);
   }
@@ -1342,8 +1348,8 @@ type VisibleStop = Extract<ScrollOutcome, { kind: 'visible' }>;
  * next stroke as it stands — sent only when it is no turn (a stroke against the course is none of this rule's), its
  * plan answers `send` (interact/stroke-plan.ts#StrokePlan: not held for a presented screen at its touch-down, not
  * refused — a stroke across a scroll view told on the other axis; never a named scroll view without room, which the
- * plan refuses only before a read has found the target), and it has a box to be drawn in — a round with no gesture box
- * draws none; else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a card whole
+ * plan refuses only before a read has found the target — and not `noBox`, a round with no gesture box to draw it in);
+ * else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a card whole
  * at one offset only, and a rule that stroked until the centre were known could swing it to and fro. Not at the bound
  * (no swipe or time left).
  */
@@ -1362,7 +1368,7 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
     ...(!overRegion(s.motion, next.toward) && { screenBox: true }),
     kind: strokeKind(callEvidence(s), next.toward),
   });
-  if (plan.of !== 'send' || plan.stroke.points === undefined) return stop(s, visible);
+  if (plan.of !== 'send') return stop(s, visible);
   s.centreStroked = true;
   return send(s, next, plan);
 }

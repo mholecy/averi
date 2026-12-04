@@ -42,6 +42,8 @@ const WDA_BAND: Rect = { x: 0, y: 572, width: 402, height: 302 };
 const UP_IME = coverOver(IME);
 /** The gesture boxes `play` hands the rounds by default (`Row.screen`): the screens as built. */
 const SCREEN_1080: Rect = { x: 0, y: 0, ...ANDROID.screen };
+/** The Android screen as built, the gesture box handed to a `round` run by hand (`RoundSeen.screen`). */
+const AS_BUILT_1080: UsableScreen = { box: SCREEN_1080, boxes: [SCREEN_1080], oriented: SCREEN_1080, from: 'device' };
 const IPHONE_BOX: Rect = { x: 0, y: 0, ...IPHONE.screen };
 /** Any stroke, for the protocol's hand-back. */
 const STROKE: Stroke = { from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } };
@@ -63,23 +65,29 @@ const readOf = (found: UiNode[], extra: { cover?: KeyboardCover } = {}): RoundRe
 describe('round — the protocol', () => {
   it('an ask leaves the state as it came in, and the same seen with the answer goes on', () => {
     const state = startRounds({ ...ANDROID, fully: true }, ANDROID.screen);
-    const seen = { read: readOf([formRow(1906)], { cover: UP_IME }), elapsedMs: 0, readMs: 0 };
+    const seen = { read: readOf([formRow(1906)], { cover: UP_IME }), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 };
     const asked = round(state, seen);
     expect(asked).toEqual({ state, step: { do: 'ask', what: 'witness' } });
-    expect(decided(round(state, { ...seen, corroborated: true }).step)).toEqual({ do: 'stroke', kind: 'full', toward: 'down', reach: 1, coverTop: 1398 });
+    expect(decided(round(state, { ...seen, corroborated: true }).step)).toEqual({ do: 'stroke', kind: 'full', toward: 'down', reach: 1, coverTop: 1398, box: SCREEN_1080 });
   });
 
   it('a stroke owes its drawn stroke to the next round; a round given one unasked, or none when owed, or any round after the stop, throws', () => {
     const state = startRounds(ANDROID, ANDROID.screen);
-    const off = { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0 };
+    const off = { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 };
     expect(() => round(state, { ...off, drawn: STROKE })).toThrow('none asked for');
     const stroked = round(state, off).state;
     expect(() => round(stroked, off)).toThrow('without the stroke drawn');
-    const stopped = round(stroked, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, drawn: STROKE });
+    const stopped = round(stroked, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080, drawn: STROKE });
     expect(stopped.step.do).toBe('confirm');
-    const done = round(stopped.state, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0 });
+    const done = round(stopped.state, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 });
     expect(done.step.do).toBe('stop');
     expect(() => round(done.state, off)).toThrow('after the scroll stopped');
+  });
+
+  it('a round with no gesture box (no `screen`: swipe.ts#screenBox threw) that would stroke asks the driver to throw why — no stroke step, nothing to send', () => {
+    const state = startRounds(ANDROID, ANDROID.screen);
+    const next = round(state, { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0 });
+    expect(next.step).toEqual({ do: 'noBox' });
   });
 });
 

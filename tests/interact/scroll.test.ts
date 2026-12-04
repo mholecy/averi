@@ -920,7 +920,9 @@ describe('scrollUntilVisible — nested clipping containers and a loading list',
     const zero = { x: 0, y: 0, width: 0, height: 0 };
     const fake = new FakeAdapter({ s: node({ role: 'container', rect: zero, children: [node({ role: 'button', identifier: 'row', rect: zero })] }) }, 's');
     fake.viewportSize = { width: 0, height: 0 };
-    await expect(scrollUntilVisible(fake, 'id:row', FAST)).rejects.toThrow(/^No screen box to swipe in: the device reported 0x0, and the UI tree has no geometry/);
+    await expect(scrollUntilVisible(fake, 'id:row', FAST)).rejects.toThrow(
+      new Error('No screen box to swipe in: the device reported 0x0, and the UI tree has no geometry — nothing was swiped. Check the device answers (`adb shell wm size` / `idb describe`) and retry.'),
+    );
     expect(fake.swipes).toEqual([]);
   });
 

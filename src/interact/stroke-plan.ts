@@ -24,8 +24,8 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  *   round's course, `round`'s to decide; `screenBox` the motion ledger's), over this round's gesture box, with this
  *   round's facts or none, answered ONCE (`StrokePlan`): send the `PlannedStroke` (its points among it), hold it for
  *   the presented surface its touch-down lies on (`PresentedTouchDown`, asked of the scene at the points as sent:
- *   ui-tree/standing.ts#Scene.presentedAt), or refuse it (`StrokeRefusal`) — a held or refused stroke has no points to
- *   send — with ONE memory to keep whatever the round does with the stroke (held for a presented screen's confirming
+ *   ui-tree/standing.ts#Scene.presentedAt), or refuse it (`StrokeRefusal`) — or, with no gesture box, none to draw
+ *   (`noBox`); only a stroke to be sent has points — with ONE memory to keep whatever the round does with the stroke (held for a presented screen's confirming
  *   read, held back at a bound, refused, or sent).
  * - `planProbe(memory, ask)` — the `fully: true` flush check's probe (flush-check.ts), answered once (`ProbePlan`):
  *   sent over the first of the given scroll views with room, never the screen box — or refused, when every one scrolls
@@ -165,7 +165,7 @@ interface Memory {
   /** The scroll view the last plan chose (undefined: the gesture box whole), which `strokeSent` makes `strokedOver`. */
   readonly chosen: Rect | undefined;
   /**
-   * Where the last plan's stroke touches down (undefined: no box, no points, or a refused stroke), which `strokeSent`
+   * Where the last plan's stroke touches down (undefined: no gesture box, or a refused stroke), which `strokeSent`
    * adds to `touchDowns`.
    */
   readonly chosenAt: Point | undefined;
@@ -252,7 +252,7 @@ export interface StrokeAsk {
   readonly toward: Direction;
   /** Its reach, 1 until the first turn, halved by each (swipe.ts#shortenStroke). */
   readonly reach: number;
-  /** This round's gesture box (scroll-rounds.ts#RoundSeen.screen's `oriented`); undefined when it has none — no box, no points. */
+  /** This round's gesture box (scroll-rounds.ts#RoundSeen.screen's `oriented`); undefined when it has none — no stroke (`StrokePlan`'s `noBox`). */
   readonly gesture: Rect | undefined;
   /** This round's read, when its tree read: the facts, and the judged target's node — the presented question is asked on its behalf, or, undefined, on behalf of none. */
   readonly read: { readonly facts: Pick<TreeFacts, 'scene' | 'mainScroller'>; readonly target: UiNode | undefined } | undefined;
@@ -313,16 +313,16 @@ const pacedMs = (travel: number): number => Math.max(PACED.minDurationMs, Math.c
  * (tests/helpers/rounds.ts#decided) and what a reader of a step sees when debugging it. Toward `toward` (where the
  * content lies), its reach scaled by `reach`, over `box` — the scroll view met with the gesture box, above the keyboard
  * and what is drawn over the scroll view, or the gesture box whole — kept clear of a cover whose top edge is
- * `coverTop`, its finger travel capped at `maxTravel` (a probe's, a feeler's). `box` and `points` are absent only when
- * the round had no gesture box.
+ * `coverTop`, its finger travel capped at `maxTravel` (a probe's, a feeler's). Always with its `box` and `points`: a
+ * round with no gesture box plans none (`StrokePlan`'s `noBox`).
  */
 export interface PlannedStroke {
   toward: Direction;
   reach: number;
   coverTop?: number;
-  box?: Rect;
+  box: Rect;
   maxTravel?: number;
-  points?: Stroke;
+  points: Stroke;
   /** The kind asked for (`StrokeKind`). */
   kind: StrokeKind;
   /** The time the driver sends `points` over, a feeler's (`FEELER`) or a paced stroke's (`PACED`) — the one field besides `points` production reads; absent, the adapter's own. */
@@ -341,18 +341,22 @@ export interface PresentedTouchDown extends PresentedPress {
 /**
  * The plan's ANSWER to the one question every send site asks of a stroke — may it be sent? — given once
  * (`planStroke`), so no site checks a field of its own:
- * - `send`: the `stroke`, to be sent as planned (its `box` and `points` absent only when the round had no gesture box:
- *   the driver throws why).
+ * - `send`: the `stroke`, to be sent as planned — its `box` and `points` always with it.
+ * - `noBox`: the round had no gesture box (`StrokeAsk.gesture`, absent when swipe.ts#screenBox threw), so there is no
+ *   box to draw a stroke in and no points to send: the round hands the driver the step that throws why
+ *   (scroll-rounds.ts#RoundStep's `noBox`), a send site that can stop instead stops. Not a refusal: the plan judged
+ *   nothing of the stroke — the device gave it nowhere to draw one — and no stop of the round's says it.
  * - `hold`: its touch-down lies on a surface of a presented screen (`presented`, `Scene.presentedAt`, asked only when
  *   this round read): the round holds for a confirming read and stops `presented`, or quotes it at a bound — the stroke
  *   is not sent.
  * - `refuse`: the stroke is NOT to be sent, and the round stops saying why (`refused`, `StrokeRefusal`).
- * A held or refused stroke carries no points: only one to be sent has any. With every answer, the `memory` to keep
+ * Only a stroke to be sent carries points: a held or refused one, or none to draw, has none. With every answer, the `memory` to keep
  * whatever becomes of the stroke — held for a confirming read, held back at a bound, refused, or sent (then through
  * `strokeSent`).
  */
 export type StrokePlan = { readonly memory: StrokeMemory } & (
   | { readonly of: 'send'; readonly stroke: PlannedStroke }
+  | { readonly of: 'noBox' }
   | { readonly of: 'hold'; readonly presented: PresentedTouchDown }
   | { readonly of: 'refuse'; readonly refused: StrokeRefusal }
 );
@@ -460,8 +464,9 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
     ...(m.target !== undefined && read !== undefined && { target: candidates }),
     ...(m.target === undefined && m.named !== undefined && read !== undefined && { named: candidates[0] }),
   };
-  // A refused stroke chose no scroll view and touches down nowhere.
-  const refuse = (refused: StrokeRefusal): StrokePlan => ({ of: 'refuse', refused, memory: close({ ...planned, chosen: undefined, chosenAt: undefined, roomless: [] }) });
+  // A refused stroke, or one with no box to be drawn in, chose no scroll view and touches down nowhere.
+  const unchosen = (): StrokeMemory => close({ ...planned, chosen: undefined, chosenAt: undefined, roomless: [] });
+  const refuse = (refused: StrokeRefusal): StrokePlan => ({ of: 'refuse', refused, memory: unchosen() });
   // Once a read has found the target, the fallback across a scroll view TOLD across the stroke is no stroke: none
   // drawn, neither inside it nor over the gesture box whole. Told by the tree only: an axis the strokes' motion showed
   // (idb's region, `ScrollView.untold`) keeps the fallback.
@@ -472,23 +477,25 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   if (room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined) {
     return refuse({ of: 'noRoom', ...roomOfNamed(m.named.rect, gesture, toward, m.keyboard) });
   }
-  const coverTop = room === undefined ? kept : room.coverTop;
   const box = room?.box ?? gesture;
-  const reach = box === undefined ? turnsReach : carryReach(carryOver(m.carry, room?.scrollView), still, strokeLength(fullStroke(box, toward, coverTop)), turnsReach);
+  // No gesture box (and so no room, which is judged on it): nothing to draw a stroke in.
+  if (box === undefined) return { of: 'noBox', memory: unchosen() };
+  const coverTop = room === undefined ? kept : room.coverTop;
+  const reach = carryReach(carryOver(m.carry, room?.scrollView), still, strokeLength(fullStroke(box, toward, coverTop)), turnsReach);
   const feeler = kind === 'feeler' ? FEELER : undefined;
-  const points = box === undefined ? undefined : scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
-  const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: points === undefined ? undefined : { ...points.from }, roomless: room?.roomless ?? [] });
-  const press = read === undefined || points === undefined ? undefined : read.facts.scene.presentedAt(points.from, read.target);
-  if (press !== undefined && points !== undefined) return { of: 'hold', presented: { ...press, touchDown: points.from }, memory: remembered };
+  const points = scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
+  const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: { ...points.from }, roomless: room?.roomless ?? [] });
+  const press = read?.facts.scene.presentedAt(points.from, read.target);
+  if (press !== undefined) return { of: 'hold', presented: { ...press, touchDown: points.from }, memory: remembered };
   const stroke: PlannedStroke = {
     toward,
     reach,
     ...(coverTop !== undefined && { coverTop }),
-    ...(box !== undefined && { box: { ...box } }),
-    ...(points !== undefined && { points }),
+    box: { ...box },
+    points,
     kind,
     ...(feeler !== undefined && { maxTravel: feeler.maxTravel, durationMs: feeler.durationMs }),
-    ...(kind === 'paced' && points !== undefined && { durationMs: pacedMs(strokeLength(points)) }),
+    ...(kind === 'paced' && { durationMs: pacedMs(strokeLength(points)) }),
   };
   return { of: 'send', stroke, memory: remembered };
 }
@@ -605,7 +612,7 @@ export interface ProbeAsk {
  * for it. A probe never holds: no presented touch-down is asked of it.
  */
 export type ProbePlan =
-  | { readonly of: 'send'; readonly stroke: PlannedStroke & { readonly box: Rect; readonly points: Stroke }; readonly memory: StrokeMemory }
+  | { readonly of: 'send'; readonly stroke: PlannedStroke; readonly memory: StrokeMemory }
   | { readonly of: 'refuse'; readonly why: 'axis' | 'room' };
 
 /**

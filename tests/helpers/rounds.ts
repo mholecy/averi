@@ -108,11 +108,7 @@ export interface Row {
  * off its container under the IME would pass through it). A row that means
  * another stroke — one shorter than twice TOUCH_SLOP — hands it in `drawn`.
  */
-export const drawnFor = (step: Extract<RoundStep, { do: 'stroke' }>): Stroke => {
-  const { points } = step;
-  if (points === undefined) throw new Error('drawnFor: a stroke step with no points (the round had no gesture box)');
-  return points;
-};
+export const drawnFor = (step: Extract<RoundStep, { do: 'stroke' }>): Stroke => step.points;
 
 /**
  * The tree a row read: the screen, the matches inside their clipping
@@ -177,7 +173,7 @@ export interface Played {
 }
 
 /** A step as the round decided it, a stroke's `points` aside (`drawnFor` reads those): what a test compares whole. */
-export const decided = (step: RoundStep): RoundStep => {
+export const decided = (step: RoundStep): Exclude<RoundStep, { do: 'stroke' }> | Omit<Extract<RoundStep, { do: 'stroke' }>, 'points'> => {
   if (step.do !== 'stroke') return step;
   const { points: _points, ...rest } = step;
   return rest;
@@ -253,12 +249,13 @@ export const match = (rect: Rect, id = 't'): UiNode => node({ role: 'button', id
 
 /**
  * The stroke a plan SENDS (interact/stroke-plan.ts#StrokePlan's `send`), for a test that reads the stroke it decided —
- * failing it, with what the plan answered instead, when the plan holds or refuses: neither has a stroke to send.
+ * failing it, with what the plan answered instead, when the plan holds, refuses, or had no gesture box: none of them
+ * has a stroke to send.
  */
 export function sends(plan: StrokePlan): PlannedStroke {
   if (plan.of === 'send') return plan.stroke;
-  throw new Error(`the plan answered ${plan.of}: ${JSON.stringify(plan.of === 'hold' ? plan.presented.touchDown : plan.refused)}`);
+  throw new Error(`the plan answered ${plan.of}: ${JSON.stringify(plan.of === 'hold' ? plan.presented.touchDown : plan.of === 'refuse' ? plan.refused : 'no gesture box')}`);
 }
 
-/** What a plan refused (interact/stroke-plan.ts#StrokeRefusal), or undefined when it sends or holds its stroke. */
+/** What a plan refused (interact/stroke-plan.ts#StrokeRefusal), or undefined when it answers anything else. */
 export const refusal = (plan: StrokePlan): StrokeRefusal | undefined => (plan.of === 'refuse' ? plan.refused : undefined);

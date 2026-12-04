@@ -435,7 +435,7 @@ the lab's form-picker lists its country list ending at 2154, above the navigatio
    of the round: a stuck turn, a presented hold or a bound later in the round could otherwise turn it, hold it or fail
    the call. It is sent only as the course's next stroke unchanged and no turn (`NextStroke.turn`), touching down on no
    presented screen (the plan answers `send`, not `hold`: `src/interact/stroke-plan.ts#StrokePlan`), with points to draw
-   (a round with no gesture box draws none); else the stop is made. Only ONCE per scroll (`centreStroked`): the carousel
+   (a round with no gesture box draws none: the plan answers `noBox`, A155); else the stop is made. Only ONCE per scroll (`centreStroked`): the carousel
    is exactly one card wide and shows C whole at one offset only, so a rule that stroked until the centre was known
    could swing it to and fro. Never past the bound (a swipe and time must be left), and never when the known side lies
    under UNKNOWN_CENTRE_MIN_GAP (54 px: the shortest drag at the most carry) inside the frame's far edge, or past it. A

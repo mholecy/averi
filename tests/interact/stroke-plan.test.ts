@@ -84,9 +84,9 @@ describe('the points — the stroke the driver sends, made once by the plan', ()
     expect(sends(planOn(settings, 'down', { keyboardTop: 1398 })).points).toEqual(swipeVectorAbove(SETTINGS, 1398, 'down', 'content'));
   });
 
-  it('no gesture box (swipe.ts#screenBox threw): no box and no points — the driver throws why — and no touch-down to ask about', () => {
+  it('no gesture box (swipe.ts#screenBox threw): no stroke to send — its own answer, `noBox`, no box, no points, no touch-down to ask about', () => {
     const plan = planStroke(startStrokes(), { kind: 'full', toward: 'down', reach: 1, gesture: undefined, read: { facts: factsOf(listUnder(LIST)), target: undefined } });
-    expect(plan).toEqual({ of: 'send', stroke: { kind: 'full', toward: 'down', reach: 1 }, memory: plan.memory });
+    expect(plan).toEqual({ of: 'noBox', memory: plan.memory });
   });
 });
 
