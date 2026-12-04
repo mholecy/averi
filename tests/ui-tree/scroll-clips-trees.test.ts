@@ -1,10 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { clipsOf, toldFrame, largestScroller } from '../../src/ui-tree/scroll-clips.js';
+import { clipsOf, isUntold, toldFrame, largestScroller, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
+import { sceneOf } from '../../src/ui-tree/standing.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
+import { androidTrees } from '../helpers/android-trees.js';
+import { iosTrees } from '../helpers/ios-trees.js';
 import { node as fakeNode } from '../helpers/fake.js';
 
 /**
@@ -477,5 +480,119 @@ describe('clipsOf(tree).drawnIn — the frame a node is drawn in, cut by every a
     expect(clipsOf(tree, UNCLIPPED).drawnIn(row)).toEqual({ told: true, frame: r(0, 0, 402, 780), scrollers: [scroll], listedWhereItLies: true });
     const alone = fakeNode({ role: 'container', rect: SCREEN_RECT, children: [fakeNode({ role: 'scrollable', rect: r(0, 0, 0, 0), children: [row] })] });
     expect(clipsOf(alone, UNCLIPPED).drawnIn(row)).toBeUndefined();
+  });
+});
+
+describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the node in, nearest first, as each dialect tells them', () => {
+  const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
+  const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
+  const rects = (views: readonly UiNode[]) => views.map((v) => v.rect);
+  const told = (answer: ScrollViewsOf): readonly UiNode[] => {
+    if (!answer.told) throw new Error('untold');
+    return answer.views;
+  };
+  const truth = async (dir: string, name: string): Promise<string> => readFile(new URL(`../fixtures/truth/${dir}/${name}`, import.meta.url), 'utf8');
+
+  it("the lab's scroll-bounded on WDA, which marks nothing clipping: O and F are rows of `lower`, W of `upper` — each its own list; idb's flat twin lists no scroll view: untold", async () => {
+    const wda = parseWdaSourceValue(JSON.parse(await truth('ios-iphone17-ios27', 'scroll-bounded.wda.json')));
+    const clips = sceneOf(wda).clips;
+    expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.O'))))).toEqual([r(0, 380, 402, 180)]);
+    expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.F'))))).toEqual([r(0, 380, 402, 180)]);
+    expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.W'))))).toEqual([r(0, 110, 402, 220)]);
+    const idb = parseIdbDescribeAll(await truth('ios-iphone17-ios27', 'scroll-bounded.idb.json'));
+    expect(sceneOf(idb).clips.scrollViewsOf(byId(idb, 'lab.scroll-bounded.O'))).toEqual({ told: false });
+  });
+
+  it("Android's form-basic at rest: the form's ScrollView (`scrollable=\"false\"`, its content fits) clips nothing — its fields' scroll view is that one all the same", async () => {
+    const tree = parseDump(await truth('android-averi_lab-api33', 'form-basic.xml'));
+    const clips = sceneOf(tree).clips;
+    const field = byId(tree, 'lab.form-basic.iban');
+    expect(clips.scrollersOf(field)).toEqual([]);
+    expect(rects(told(clips.scrollViewsOf(field)))).toEqual([r(0, 220, 1080, 2000)]);
+  });
+
+  it("Android's scroll-collapsing: a row of the inner list that scrolls now (`scrollable=\"true\"`) lies in that one only — not in the page's ScrollView around it, which does not scroll now; the drawn frame's makers name both", async () => {
+    const tree = parseDump(await truth('android-averi_lab-api33', 'scroll-collapsing.xml'));
+    const clips = sceneOf(tree).clips;
+    const row = byId(tree, 'lab.scroll-collapsing.D');
+    expect(rects(told(clips.scrollViewsOf(row)))).toEqual([r(0, 220, 1080, 2000)]);
+    expect(rects(toldFrame(clips.drawnIn(row))!.scrollers)).toEqual([r(0, 220, 1080, 2000), r(0, 0, 1080, 2220)]);
+  });
+
+  it("Android's chooser (the resolver dump): an app's row lies in the clipping `contentPanel` only — not in the `resolver_list` and `profile_pager` nearer it, whose content fits; the drawn frame's makers name all three, nearest first", async () => {
+    const tree = parseDump(await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));
+    const clips = sceneOf(tree).clips;
+    const twin = [...everyNode(tree)].find((n) => n.label === 'AveriLab twin')!;
+    expect(told(clips.scrollViewsOf(twin)).map((v) => v.identifier)).toEqual(['contentPanel']);
+    expect(toldFrame(clips.drawnIn(twin))!.scrollers.map((v) => v.identifier)).toEqual(['resolver_list', 'profile_pager', 'contentPanel']);
+  });
+
+  it('a node under nothing that scrolls, and a node of another tree: told, none', () => {
+    const row = fakeNode({ role: 'button', rect: r(0, 100, 402, 50) });
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 402, 874), children: [row] });
+    const clips = clipsOf(tree, NESTED);
+    expect(clips.scrollViewsOf(row)).toEqual({ told: true, views: [] });
+    expect(clips.scrollViewsOf(fakeNode({}))).toEqual({ told: true, views: [] });
+  });
+
+  it('a scroll view of no area moves nothing: passed over for the next one out, clipping or not — though the clip chain still lists one that clips', () => {
+    const row = fakeNode({ role: 'button', rect: r(0, 100, 402, 50) });
+    const zero = fakeNode({ role: 'scrollable', rect: r(0, 0, 0, 0), children: [row] });
+    const list = fakeNode({ role: 'scrollable', rect: r(0, 0, 402, 780), children: [zero] });
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 402, 874), children: [list] });
+    expect(told(clipsOf(tree, { ancestry: true, unclipped: true }).scrollViewsOf(row))).toEqual([list]);
+    zero.clipsDescendants = true;
+    const clips = clipsOf(tree, NESTED);
+    expect(clips.scrollersOf(row)).toEqual([r(0, 0, 0, 0)]);
+    expect(told(clips.scrollViewsOf(row))).toEqual([list]);
+  });
+
+  it('nearest first: every clipping one when any clips (an inner list, the page around it — not the one between whose content fits); every scrolling one when none does', () => {
+    const row = fakeNode({ role: 'button', rect: r(0, 600, 1080, 100) });
+    const inner = fakeNode({ role: 'scrollable', rect: r(0, 500, 1080, 400), children: [row], clipsDescendants: true });
+    const fits = fakeNode({ role: 'scrollable', rect: r(0, 400, 1080, 600), children: [inner] });
+    const page = fakeNode({ role: 'scrollable', rect: r(0, 242, 1080, 1736), children: [fits], clipsDescendants: true });
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [page] });
+    expect(told(clipsOf(tree, NESTED).scrollViewsOf(row))).toEqual([inner, page]);
+    delete inner.clipsDescendants;
+    delete page.clipsDescendants;
+    expect(told(clipsOf(tree, NESTED).scrollViewsOf(row))).toEqual([inner, fits, page]);
+  });
+
+  /**
+   * The sweep: on every node of every committed tree the answer is the rule a found target's strokes were taken by
+   * before Clips gave it (A156) — the clipping ancestors when the node has any, else every ancestor that scrolls (the
+   * drawn frame's makers); untold on idb. And it differs from the drawn frame's makers, which a too-large target is
+   * judged against (interact/scroll-read.ts#scrollViewsOf), on exactly the shapes above: a scroll view whose content
+   * fits beside one that scrolls now — scroll-collapsing's page and the chooser's lists.
+   */
+  it("the corpus: every node of every truth capture and chooser dump answers as the chain, else the drawn frame's makers; untold on every idb list; it differs from the makers on scroll-collapsing and the chooser dumps only", async () => {
+    const dumps = ['uiautomator-lab-resolver.xml', 'uiautomator-lab-resolver-selected.xml', 'uiautomator-lab-resolver-with-default-pair.xml', 'uiautomator-lab-resolver-with-default-shared.xml'];
+    const chooser = await Promise.all(dumps.map(async (f): Promise<[string, UiNode]> => [f, parseDump(await readFile(new URL(`../fixtures/${f}`, import.meta.url), 'utf8'))]));
+    const trees = [...(await androidTrees()), ...chooser, ...(await iosTrees())];
+    const differ = new Set<string>();
+    let asked = 0;
+    let untold = 0;
+    for (const [name, tree] of trees) {
+      const clips = sceneOf(tree).clips;
+      for (const n of everyNode(tree)) {
+        asked++;
+        const answer = clips.scrollViewsOf(n);
+        const drawn = clips.drawnIn(n);
+        if (isUntold(drawn)) {
+          expect(answer, name).toEqual({ told: false });
+          untold++;
+          continue;
+        }
+        const makers = toldFrame(drawn)?.scrollers ?? [];
+        const chain = clips.scrollersOf(n);
+        const views = told(answer);
+        expect(rects(views), `${name} ${JSON.stringify(n.rect)}`).toEqual(chain.length > 0 ? chain : rects(makers));
+        if (views.length !== makers.length || views.some((v, i) => v !== makers[i])) differ.add(name);
+      }
+    }
+    expect(asked).toBeGreaterThan(7000);
+    expect(untold).toBeGreaterThan(500);
+    expect([...differ].sort()).toEqual(['android-averi_lab-api33/scroll-collapsing.xml', ...[...dumps].sort()]);
   });
 });

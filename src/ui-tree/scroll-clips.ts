@@ -119,6 +119,32 @@ export interface Clips {
    */
   drawnIn(node: UiNode): Drawn | undefined;
   /**
+   * The scroll views a stroke can move the node in (`ScrollViewsOf`), nearest first, each tree read in its own dialect —
+   * the one answer to "which scroll views does it lie in" for `scroll_until`'s strokes over a found target
+   * (interact/stroke-plan.ts#seeRead), the one a `within` element names (interact/within.ts#resolveWithin), the end turn's
+   * (interact/scroll-rounds.ts#round) and the keyboard drag's (interact/keyboard-dismissal.ts#blankPoint):
+   * - its CLIPPING ancestors (`scrollersOf`'s, as nodes) when it has any: Android's `scrollable="true"`, which means
+   *   "scrolls now" — not a list beside them whose content fits (the chooser's `resolver_list` inside its clipping
+   *   `contentPanel`; scroll-collapsing's page ScrollView around its inner list), which no stroke moves;
+   * - else every ancestor that scrolls (scroll-containers.ts#scrolls; `drawnIn`'s `scrollers`): WDA marks no node
+   *   clipping, so there these are every ScrollView, Table, CollectionView or WebView above it; on Android a list whose
+   *   content fits (form-basic's ScrollView at rest);
+   * - none for a node under nothing that scrolls, and for a node of another tree;
+   * - UNTOLD (`{ told: false }`) on a tree that lists no ancestry: idb's flat list lists no scroll view, so nothing in
+   *   it says which one a node lies in — not "none".
+   * One of no area moves nothing and is passed over, as `drawnIn` passes it (the clip chain lists one that clips).
+   * Measured (the lab app's `scroll-bounded`, WDA): with the clip chain alone the stroke for a row of the bounded
+   * `lower` (0,380 402x180) was drawn over the screen, touching down at (201,699) below it on the bare background —
+   * nothing moved, and the reply called the content exhausted while naming `lower`; the turned stroke for
+   * `tabbar-floating`'s R touched down at y 175, in the header above its list (WDA's; idb's is the motion ledger's
+   * region, interact/stroke-plan.ts#ScrollRegion).
+   * docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md
+   * docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md
+   * Not where uiautomator CUT the node (`scrollersOf`: the flush probe, the sliver, a later node's cut), nor the frame it
+   * is drawn in (`drawnIn`: what a too-large target is judged against). Cost: `drawnIn`'s walk, shared; a filter per ask.
+   */
+  scrollViewsOf(node: UiNode): ScrollViewsOf;
+  /**
    * The axis facts of the scroll view of rect `container` — the first node in tree order that scrolls with exactly
    * that rect, as `DrawOrder.drawnOver` finds its container — for `scroll_until`'s stroke plan
    * (interact/stroke-plan.ts#strokeRoom): the axis it scrolls on, and every scroll view nested in it (its descendants
@@ -203,6 +229,13 @@ export interface Clips {
    */
   contentToward(scroller: Rect, edge: Edge): ListedContent | undefined;
 }
+
+/**
+ * The scroll views a node lies in as a stroke can move it (`Clips.scrollViewsOf`): told, nearest first (none: under
+ * nothing that scrolls), or UNTOLD on a tree that lists no ancestry (idb's flat list) — a named answer, as `Drawn`'s,
+ * so that every reader decides what an untold node means for it.
+ */
+export type ScrollViewsOf = { readonly told: true; readonly views: readonly UiNode[] } | { readonly told: false };
 
 /**
  * What a read lists of a scroll view's content toward one of its edges (`Clips.contentToward`): its content ENDING
@@ -411,8 +444,8 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
   /** A node's scrolling ancestors as one walk marks them: their frames intersected, the ancestors nearest first. */
   type Within = Pick<DrawnFrame, 'frame' | 'scrollers'>;
   let drawn: Map<UiNode, Within> | undefined;
-  const drawnIn = (node: UiNode): Drawn | undefined => {
-    if (!ancestry) return UNTOLD;
+  /** `node`'s scrolling ancestors of some area, from the one walk (`drawnIn`'s and `scrollViewsOf`'s); undefined under none. */
+  const withinOf = (node: UiNode): Within | undefined => {
     if (drawn === undefined) {
       const found = new Map<UiNode, Within>();
       const mark = (n: UiNode, within: Within | undefined): void => {
@@ -428,7 +461,17 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
       mark(tree, undefined);
       drawn = found;
     }
-    const within = drawn.get(node);
+    return drawn.get(node);
+  };
+  const scrollViewsOf = (node: UiNode): ScrollViewsOf => {
+    if (!ancestry) return { told: false };
+    const scrollers = withinOf(node)?.scrollers ?? [];
+    const clipping = scrollers.filter(clips);
+    return { told: true, views: clipping.length > 0 ? clipping : scrollers };
+  };
+  const drawnIn = (node: UiNode): Drawn | undefined => {
+    if (!ancestry) return UNTOLD;
+    const within = withinOf(node);
     if (within === undefined) return undefined;
     const frame = within.frame === undefined ? undefined : overhangAsFlush(node.rect, within.frame);
     const unknownPast = !cutAtScreen || frame === undefined ? [] : cutAtScreenEdges(node.rect, frame, screenOf(tree));
@@ -487,7 +530,7 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     scrollViewsOn(screen, ofKeyboard)
       .filter((v) => v.axis === axis)
       .map((v) => v.node);
-  return { scrollersOf, cutSliver, inScroller, drawnIn, axesOf, toldOn, scrollViewsOn, contentToward };
+  return { scrollersOf, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward };
 }
 
 /**
