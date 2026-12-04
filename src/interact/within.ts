@@ -4,7 +4,7 @@ import { type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { findTarget, parseSelector, withArea, type Target } from '../ui-tree/selectors.js';
 import type { TreeFacts } from './scroll-read.js';
-import { targetScrollers, type NamedNoRoom } from './stroke-plan.js';
+import type { NamedNoRoom } from './stroke-plan.js';
 import { axisOf, type Direction } from './swipe.js';
 
 /**
@@ -18,7 +18,8 @@ import { axisOf, type Direction } from './swipe.js';
  *   scroll view of that node's very rect (ui-tree/scroll-containers.ts#isScrollViewOf, through `Clips.axesOf` — the
  *   node itself when it scrolls, the list a wrapper is laid exactly over, and so too the list an unrelated overlay of
  *   its rect lies over: the rect is that scroll view's), else the NEAREST scroll view of the node, by the rule that
- *   takes a found target's (stroke-plan.ts#targetScrollers: Android's clipping chain, else the scrolling ancestors); a
+ *   takes a found target's (ui-tree/scroll-clips.ts#Clips.scrollViewsOf: Android's clipping ones, else every one
+ *   that scrolls); a
  *   node under none is refused; its matches are the tap's, zero-area ones never named (interact/resolve.ts#preferred),
  *   with no interactive match preferred: several are refused, listed, and only 0×0 ones are absent, said so;
  * - a RECT, as ui_snapshot and a failure reply quote one: the listed scroll view of exactly that rect
@@ -146,7 +147,8 @@ export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading
     // One rule: a scroll view of the match's very rect — the match itself, a wrapper laid exactly over its list, an
     // overlay of the list's rect — else its nearest scroll view; a match under none falls to its own rect, which no
     // scroll view has, and is refused.
-    rect = { ...(clips.axesOf(node.rect) !== undefined ? node.rect : (targetScrollers(facts, node)[0] ?? node.rect)) };
+    const views = clips.scrollViewsOf(node);
+    rect = { ...(clips.axesOf(node.rect) !== undefined ? node.rect : ((views.told ? views.views[0]?.rect : undefined) ?? node.rect)) };
     axes = clips.axesOf(rect);
     if (axes === undefined) return { refused: { of: 'unscrolled', node: quoted(node) } };
   }

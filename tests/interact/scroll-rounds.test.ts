@@ -2509,8 +2509,8 @@ describe('round — a target the strokes never bring into what its scroll view d
 });
 
 /**
- * The stroke's container on a WDA tree (stroke-plan.ts#targetScrollers): WDA marks no node as clipping, so the
- * target's clipping chain is empty there and its scroll views are the ancestors that scroll (`Clips.drawnIn`). The
+ * The stroke's container on a WDA tree (ui-tree/scroll-clips.ts#Clips.scrollViewsOf): WDA marks no node as clipping,
+ * so the target's clipping chain is empty there and its scroll views are the ancestors that scroll. The
  * lab app's cells, as WDA lists them on the iPhone 17 (402x874).
  * docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md
  * docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md
