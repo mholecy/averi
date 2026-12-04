@@ -1,4 +1,4 @@
-import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -6,12 +6,19 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { exec as defaultExec, ExecError, type ExecFn } from './exec.js';
 import { detectXcodeEnv } from './xcode-env.js';
-import { rebootSimulatorAdvice } from './simulator-reboot.js';
-import { monotonicNow } from '../util/clock.js';
-import { sleep } from '../util/sleep.js';
 import { formatSeconds } from '../util/duration.js';
-import { errorHeadline, errorMessage } from '../util/error-message.js';
+import { errorMessage } from '../util/error-message.js';
 import { WDA_READY_TIMEOUT_MS } from './types.js';
+import {
+  FIRST_BUILD_NOTE,
+  refusedConnection,
+  STATUS_PROBE_TIMEOUT_MS,
+  WdaRunner,
+  type FetchFn,
+  type SpawnFn,
+} from './wda-runner.js';
+
+export type { FetchFn, SpawnFn, WdaChild } from './wda-runner.js';
 
 /**
  * WebDriverAgent lifecycle for one simulator (docs/plans/ios-wda-tree-source.md). WDA ships as the
@@ -26,11 +33,10 @@ import { WDA_READY_TIMEOUT_MS } from './types.js';
  *
  * The tree read lives here, and the typing of what idb cannot type (keys(): one WebDriver session per WDA start, the
  * one session averi holds — docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md, the
- * D43 amendment); taps, every other typing and install stay on idb/simctl (plan, decision 4).
+ * D43 amendment); taps, every other typing and install stay on idb/simctl (plan, decision 4). The runner's life and the
+ * port's claim are wda-runner.ts#WdaRunner's (ADR 0046's A154 amendment).
  */
 
-const WDA_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner';
-const STATUS_PROBE_TIMEOUT_MS = 1_000;
 const BUILD_TIMEOUT_MS = 600_000;
 /**
  * `/wda/activeAppInfo` (activeAppInfo) asks AX which app is active — no tree walk —
@@ -70,34 +76,6 @@ export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftw
 /** types.ts#WDA_READY_TIMEOUT_MS: post-build, the first app-install on the simulator dominates this. */
 const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
 const POLL_INTERVAL_MS = 500;
-/**
- * A drain's phases (drainPort) must ADD UP to less than mcp/lifecycle.ts's
- * SHUTDOWN_BUDGET_MS (1 500), since shutdown() awaits one, or the budget cuts
- * off the one step that frees the port: wait ≤ 600, plus one straggling probe
- * that may START just before the deadline (≤ 150), + lsof ≤ 300 + the kills +
- * the wait for the killed listener's socket to close ≤ 300 (DRAIN_FREED_MS:
- * each look's budget is cut to what is left of it) ≈ 1 350 < 1 500. The first
- * three measured 694–833 ms against real sockets; a 1 000 + 2 000 sizing
- * measured 1 030–1 134 ms, over budget. Every other drain (the restart's, a
- * failed start's, an exited xcodebuild's) is bounded the same way.
- */
-const DRAIN_GONE_MS = 600;
-const DRAIN_POLL_MS = 100;
-const DRAIN_PROBE_MS = 150;
-const DRAIN_LSOF_MS = 300;
-/** A SIGKILL is asynchronous: the socket closes with the process's teardown. How long a drain waits for it after the kill. */
-const DRAIN_FREED_MS = 300;
-/** The looks after the kill come this often, so a socket that closes late in DRAIN_FREED_MS is still seen closed. */
-const DRAIN_FREED_POLL_MS = 25;
-
-const FIRST_BUILD_NOTE =
-  'Note: the first WDA build per Xcode version takes minutes (cached in DerivedData afterwards).';
-
-/** Structural subset of global fetch — injectable for tests. A GET passes `signal` alone; keys()' POSTs add the rest. */
-export type FetchFn = (
-  url: string,
-  init?: { signal?: AbortSignal; method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 
@@ -124,46 +102,6 @@ function describeWdaError(status: number, { error, message }: WdaError): string 
   return `HTTP ${status}${error === undefined ? '' : ` ${error}`}${message === undefined || message === '' ? '' : `: ${message.slice(0, 200)}`}`;
 }
 
-/**
- * Whether a request that threw was REFUSED: nothing listens, so no connection was made and nothing was sent. undici
- * wraps the socket error (`TypeError: fetch failed` with cause.code); the message fallback covers fetch
- * implementations and fakes that do not.
- */
-function refusedConnection(err: unknown): boolean {
-  const code = (err as { cause?: { code?: string } } | null | undefined)?.cause?.code ?? (err instanceof Error ? err.message : '');
-  return /ECONNREFUSED/.test(code);
-}
-
-/**
- * One look at the port's /status (WdaServer.lookAt): `refused` — nothing listens; `wda` — a WebDriverAgent answered;
- * `stranger` — something else answered (`what`: its bundle id or HTTP status); `held` — a listener that did not answer
- * in time, or whose answer was cut short (the connection went, or the budget ran out mid-body).
- */
-type PortLook = { kind: 'refused' } | { kind: 'wda' } | { kind: 'held' } | { kind: 'stranger'; what: string };
-
-/**
- * What this server holds on its port, and so whether drainPort may kill what listens there: `spawned` — a start of
- * ours spawned xcodebuild onto it while it refused connections (claimFreePort), so a listener there is ours or its
- * remains; `stayed` — our last drain ended with the port still held (the runner did not go after its SIGKILL, or lsof
- * could not list it), which a refusal then names as ours; `none` — nothing of ours, or a stranger answers there now.
- */
-type PortClaim = 'none' | 'spawned' | 'stayed';
-
-/** Structural subset of node's ChildProcess — injectable for tests. */
-export interface WdaChild {
-  pid?: number | undefined;
-  kill(signal?: NodeJS.Signals): boolean;
-  once(event: 'exit', listener: () => void): unknown;
-  once(event: 'error', listener: (err: Error) => void): unknown;
-  unref(): void;
-}
-
-export type SpawnFn = (
-  cmd: string,
-  args: string[],
-  opts: { env: NodeJS.ProcessEnv; detached: boolean; stdio: ['ignore', number, number] },
-) => WdaChild;
-
 const defaultSpawn: SpawnFn = (cmd, args, opts) => nodeSpawn(cmd, args, opts);
 
 /**
@@ -173,7 +111,7 @@ const defaultSpawn: SpawnFn = (cmd, args, opts) => nodeSpawn(cmd, args, opts);
  * collide (8100 + hash % 100: ~1 % per pair), and a collision silently
  * delivers the WRONG device's tree. Servers
  * left behind by OTHER processes cannot be solved by allocation; they are
- * caught at probe time instead — see claimFreePort.
+ * caught at probe time instead — see wda-runner.ts#WdaRunner.claimFree.
  */
 const WDA_BASE_PORT = 8100;
 const portByUdid = new Map<string, number>();
@@ -246,32 +184,14 @@ export class WdaServer {
   readonly logPath: string;
   private readonly exec: ExecFn;
   private readonly fetchFn: FetchFn;
-  private readonly spawnFn: SpawnFn;
   private readonly derivedDataPath: string;
-  private readonly readyTimeoutMs: number;
-  private readonly pollIntervalMs: number;
-  private readonly killProcess: (pid: number, signal: NodeJS.Signals) => void;
   private readonly resolvePackage: ((id: string) => string) | undefined;
+  /** The runner on our port and our claim on it: spawned, waited for, looked at, drained and stopped there. */
+  private readonly runner: WdaRunner;
 
   private inflight: Promise<void> | undefined;
   /** Set by shutdown(): terminal — unlike stop(), no restart may follow. */
   private shutDown = false;
-  private child: WdaChild | undefined;
-  /** The child whose WDA answered /status in awaitReady — up (upGeneration) while it is still `child` and alive. */
-  private readyChild: WdaChild | undefined;
-  /** Counts the starts that reached /status; `readyChild`'s is upGeneration()'s answer. */
-  private readyStarts = 0;
-  private childExited = false;
-  private childError: Error | undefined;
-  private exitHook: (() => void) | undefined;
-  /**
-   * PortClaim: `spawned` by startChild; `none` when a drain begins, when a stranger answers on the port (disownPort) or
-   * when the spawn never started (awaitReady); `stayed` when a drain ends with the port held, until a spawn claims the
-   * port again. Not `child`, which a failed start clears while its runner may still hold the port.
-   */
-  private portClaim: PortClaim = 'none';
-  /** drainPort's drain in flight, shared: a start waits for it (doEnsureRunning), a second drain joins it. */
-  private draining: Promise<void> | undefined;
   /**
    * Bumped by stop(). An in-flight doEnsureRunning captures the value at
    * start and aborts at the next checkpoint when it changed — otherwise a
@@ -291,15 +211,22 @@ export class WdaServer {
     this.port = opts.port ?? wdaPortFor(opts.udid);
     this.exec = opts.exec ?? defaultExec;
     this.fetchFn = opts.fetchFn ?? defaultFetch;
-    this.spawnFn = opts.spawnFn ?? defaultSpawn;
     this.derivedDataPath =
       opts.derivedDataPath ??
       join(homedir(), 'Library', 'Developer', 'Xcode', 'DerivedData', 'averi-wda');
-    this.readyTimeoutMs = opts.readyTimeoutMs ?? READY_TIMEOUT_MS;
-    this.pollIntervalMs = opts.pollIntervalMs ?? POLL_INTERVAL_MS;
-    this.killProcess = opts.killProcess ?? ((pid, signal) => process.kill(pid, signal));
     this.resolvePackage = opts.resolvePackage;
     this.logPath = join(tmpdir(), `averi-wda-${opts.udid}.log`);
+    this.runner = new WdaRunner({
+      udid: this.udid,
+      port: this.port,
+      logPath: this.logPath,
+      exec: this.exec,
+      fetchFn: this.fetchFn,
+      spawnFn: opts.spawnFn ?? defaultSpawn,
+      killProcess: opts.killProcess ?? ((pid, signal) => process.kill(pid, signal)),
+      readyTimeoutMs: opts.readyTimeoutMs ?? READY_TIMEOUT_MS,
+      pollIntervalMs: opts.pollIntervalMs ?? POLL_INTERVAL_MS,
+    });
   }
 
   /**
@@ -346,8 +273,8 @@ export class WdaServer {
    * Which start of OUR WebDriverAgent is up now, without asking it — or
    * undefined when none is: a start of ours reached /status and its
    * xcodebuild has neither exited nor been stopped since (stop() and
-   * shutdown() clear `child`; a restart is up again only once its own start
-   * reached /status, under a new number). No device call — what the
+   * shutdown() stop it; a restart is up again only once its own start
+   * reached /status, under a new number) — wda-runner.ts#WdaRunner.upGeneration. No device call — what the
    * launch's foreground wait asks before activeAppInfo, so a launch never
    * starts WDA; the number lets it remember a failed ask
    * for one child's life. A runner that died inside the simulator while
@@ -356,7 +283,7 @@ export class WdaServer {
    * source() restarts it once.
    */
   upGeneration(): number | undefined {
-    return this.child !== undefined && this.child === this.readyChild && !this.childExited ? this.readyStarts : undefined;
+    return this.runner.upGeneration();
   }
 
   /**
@@ -531,20 +458,17 @@ export class WdaServer {
       // server that answers nothing is dead or gone — measured 2026-09-18
       // (finportal, overnight idle): `pkill -f WebDriverAgentRunner` + retry
       // was the manual cure. Apply that cure
-      // once, here: the child is OURS (adoption is refused in claimFreePort),
-      // so killing it costs nobody else a server.
+      // once, here: the child is OURS (adoption is refused in
+      // wda-runner.ts#WdaRunner.claimFree), so killing it costs nobody else a server.
       // Two probes: STATUS_PROBE_TIMEOUT_MS is 1 s, and the loaded host this
       // path exists for can make a healthy WDA miss one — a single miss must
       // not turn a slow server into a killed one. Their limit: WDA serves every
       // route on its main queue (FBWebServer.m), and the /source given up on is
       // still being walked there, so both probes wait behind it. A walk that
       // ends within their 2 s reads as alive; one that runs on past them reads
-      // as dead and is restarted.
-      const answersAsWda = async (): Promise<boolean> => {
-        const look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
-        if (look.kind === 'stranger') this.disownPort(); // our runner died and something else took the port
-        return look.kind === 'wda';
-      };
+      // as dead and is restarted. A stranger answering (our runner died and
+      // something else took the port) is disowned by the look itself.
+      const answersAsWda = async (): Promise<boolean> => (await this.runner.look(STATUS_PROBE_TIMEOUT_MS)).kind === 'wda';
       const alive = (await answersAsWda()) || (await answersAsWda());
       if (alive) {
         throw new Error(
@@ -563,7 +487,7 @@ export class WdaServer {
         // stop() only signals xcodebuild; the runner in the simulator goes with its teardown, or not
         // (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md). Respawning onto a port it still holds would
         // meet it at /status.
-        await this.drainPort();
+        await this.runner.drain();
         return this.sourceAttempt(true);
       }
       throw new Error(
@@ -576,116 +500,14 @@ export class WdaServer {
   }
 
   /**
-   * The process-shutdown form of stop(): stop, then drain the port (drainPort) when a start of ours spawned onto it —
-   * a start that failed included, whose `child` is already gone. Terminal: no ensureRunning may follow.
+   * The process-shutdown form of stop(): stop, then drain the port (wda-runner.ts#WdaRunner.drain) when a start of
+   * ours spawned onto it — a start that failed included, whose xcodebuild is already gone. Terminal: no ensureRunning
+   * may follow.
    */
   async shutdown(): Promise<void> {
     this.shutDown = true;
     this.stop();
-    await this.drainPort();
-  }
-
-  /**
-   * After stop(): WAIT until the port is genuinely free, and if xcodebuild's own teardown did not take the runner with
-   * it within the budget, SIGKILL whatever still LISTENS on our port. Needed because the group kill in killChild
-   * reaches only xcodebuild: the WebDriverAgentRunner is a child of launchd_sim inside the simulator, in its own
-   * process group (measured 2026-09-18), so "signal sent" and "port free" are two different facts, and the next start
-   * cares only about the second. shutdown(), source()'s one restart, a failed start (awaitReady) and our xcodebuild's
-   * own exit (startChild) drain; one drain at a time (`draining`). After the kill it looks every DRAIN_FREED_POLL_MS,
-   * up to DRAIN_FREED_MS, for the port to refuse; a port still held then leaves the claim `stayed`.
-   *
-   * "Free" means the connection is REFUSED. Whatever is not PROVABLY refused is a listener still there: a probe that
-   * times out or resets is a listener that is wedged, not gone — the state a shutdown mid-/source most often meets —
-   * so it keeps waiting and then escalates; read as quiet, the wait would return in 1 ms and leave the runner up.
-   *
-   * Killing by port rests on the claim: this drains solely a port claimed `spawned`, which a start spawns onto only
-   * while it refuses connections (claimFreePort); a stranger answering since disowns it (disownPort), and a start that
-   * failed drains at once (awaitReady), as does an xcodebuild that exits on its own (startChild), and something that
-   * is not WebDriverAgent answering ends the drain unkilled. /status names no process, though, so a WebDriverAgent
-   * answering is killed as ours: the listener is ours or its remains, except in two windows, accepted: another
-   * process's WDA binds the port between our refused check and our runner's bind (our start then times out and its
-   * drain kills it), or our runner dies while up and another process's WDA binds the port before this drain. The
-   * per-UDID port is NOT the reason: wdaPortFor allocates per PROCESS, so the same port can mean another simulator in
-   * another process.
-   */
-  private drainPort(): Promise<void> {
-    this.draining ??= this.doDrainPort().finally(() => {
-      this.draining = undefined;
-    });
-    return this.draining;
-  }
-
-  private async doDrainPort(): Promise<void> {
-    if (this.portClaim !== 'spawned') return;
-    this.portClaim = 'none'; // a start after this drain claims the port for its own spawn
-    // Done when the port refuses — or when something that is not WebDriverAgent answers there: not our runner, so
-    // never killed (disownPort). A WebDriverAgent answering, or a listener that does not, is waited out and killed.
-    const done = async (budgetMs: number): Promise<boolean> => {
-      const look = await this.lookAt(budgetMs);
-      if (look.kind === 'stranger') this.disownPort();
-      return look.kind === 'refused' || look.kind === 'stranger';
-    };
-    const deadline = monotonicNow() + DRAIN_GONE_MS;
-    while (monotonicNow() < deadline) {
-      if (await done(DRAIN_PROBE_MS)) return;
-      if (monotonicNow() + DRAIN_POLL_MS >= deadline) break; // no sleep we would not use
-      await sleep(DRAIN_POLL_MS);
-    }
-    await this.killListener();
-    const freedBy = monotonicNow() + DRAIN_FREED_MS;
-    for (;;) {
-      // The elapsed clock leaves the time left in fractions of a millisecond; a probe's budget is whole ones
-      // (AbortSignal.timeout refuses any other, and lookAt would read that refusal as a listener held).
-      if (await done(Math.max(1, Math.min(DRAIN_PROBE_MS, Math.ceil(freedBy - monotonicNow()))))) return;
-      const left = freedBy - monotonicNow();
-      if (left <= 0) break;
-      await sleep(Math.min(DRAIN_FREED_POLL_MS, left));
-    }
-    this.portClaim = 'stayed';
-  }
-
-  /** A server that is not WebDriverAgent answers on our port: it is a stranger's now, and drainPort must not kill it. */
-  private disownPort(): void {
-    this.portClaim = 'none';
-  }
-
-  /**
-   * Last resort: SIGKILL every process that LISTENS on our port. `-sTCP:LISTEN`
-   * is load-bearing — a bare `lsof -t -i tcp:<port>` also lists the CLIENT end,
-   * which after the drain's probes is this very process: the first cut SIGKILLed
-   * averi itself, before the runner (measured with the real lsof). `-n -P`
-   * skip host/port name lookups, the usual reason lsof takes seconds. Our own
-   * pid is filtered as a second belt.
-   */
-  private async killListener(): Promise<void> {
-    let pids: number[];
-    try {
-      // `-i` must be immediately followed by its address: with other flags in
-      // between, `tcp:<port>` becomes a FILE name and lsof exits 1 (measured).
-      const { stdout } = await this.exec('lsof', ['-t', '-n', '-P', '-sTCP:LISTEN', '-i', `tcp:${this.port}`], {
-        timeoutMs: DRAIN_LSOF_MS,
-      });
-      pids = stdout
-        .toString('utf8')
-        .split('\n')
-        .map((l) => Number(l.trim()))
-        .filter((n) => Number.isInteger(n) && n > 0 && n !== process.pid);
-    } catch (e) {
-      // lsof exits 1 when nothing listens — nothing to kill. Anything else
-      // (no lsof, a timeout) means we could NOT clear the port: say so, since
-      // the next session will meet the refusal and needs to know why.
-      if (!(e instanceof ExecError && e.exitCode === 1 && !e.timedOut)) {
-        console.error(`averi: could not list the listener on port ${this.port} (${errorHeadline(e)}) — a WebDriverAgent may be left behind; \`pkill -f WebDriverAgentRunner\` before the next iOS call`);
-      }
-      return;
-    }
-    for (const pid of pids) {
-      try {
-        this.killProcess(pid, 'SIGKILL');
-      } catch {
-        /* already gone */
-      }
-    }
+    await this.runner.drain();
   }
 
   /**
@@ -696,12 +518,8 @@ export class WdaServer {
   stop(): void {
     this.stopEpoch++;
     this.session = undefined; // it dies with the runner
-    if (this.exitHook) {
-      process.removeListener('exit', this.exitHook);
-      this.exitHook = undefined;
-    }
     this.inflight = undefined;
-    this.killChild();
+    this.runner.stop();
   }
 
   /** The tail of a failure that names where: `on port … (udid …) — xcodebuild log: …`. */
@@ -722,11 +540,11 @@ export class WdaServer {
     };
     // A drain in flight (the one restart's, or a failed start's): its runner may still hold the port. The epoch is
     // taken first, so a stop() or shutdown() during the wait stops this start too.
-    await this.draining;
+    await this.runner.whenDrained();
     assertNotStopped();
-    // A port that is not free is refused (or, when our own leftover holds it, drained) before any build; it is asked
-    // again just before the spawn.
-    await this.claimFreePort();
+    // A port that is not free is refused before any build (wda-runner.ts#WdaRunner.claimFree never drains); it is
+    // asked again just before the spawn.
+    await this.runner.claimFree();
     assertNotStopped();
     let xctestrun = await this.findXctestrun();
     assertNotStopped();
@@ -753,103 +571,10 @@ export class WdaServer {
     }
     const env = await detectXcodeEnv(this.exec);
     assertNotStopped();
-    await this.claimFreePort(); // a first build takes minutes: the port is asked again just before the spawn
-    assertNotStopped(); // last checkpoint before the spawn — nothing async in between
-    const child = this.startChild(xctestrun, env);
-    await this.awaitReady(epoch, child);
-  }
-
-  /**
-   * Resolves only when `port` REFUSES the connection: the one port a start spawns onto, so a `spawned` claim means a
-   * port that was free. One look (lookAt):
-   * - It never drains: /status names no process, so our leftover and another averi process's WDA on the same
-   *   per-process port look alike here. Our own xcodebuild's exit drained its port when it exited (startChild).
-   * - A WebDriverAgent answers: not ours (notOursError). Something else answers: a stranger (strangerError), and the
-   *   port is disowned.
-   * - A listener holds it without answering in time: refused — as ours when our last drain left it held (the claim
-   *   `stayed`), else as a stranger: another averi process's WDA busy on its main queue, one left behind, or another
-   *   server. A spawn onto it could not bind, and the failure's drain would then kill that listener.
-   */
-  private async claimFreePort(): Promise<void> {
-    const look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
-    switch (look.kind) {
-      case 'refused':
-        return;
-      case 'stranger':
-        this.disownPort();
-        throw this.strangerError(look.what);
-      case 'wda':
-      case 'held':
-        if (this.portClaim === 'stayed') {
-          throw new Error(
-            `Port ${this.port} is still held by this session's WebDriverAgent (udid ${this.udid}): averi stopped it and ` +
-              `sent SIGKILL to what listens on the port, but the port did not free (the runner did not go, or lsof could ` +
-              `not list it), so nothing was started onto it. Recover: \`pkill -f WebDriverAgentRunner\` or ` +
-              `${rebootSimulatorAdvice(this.udid)}; xcodebuild log: ${this.logPath}`,
-          );
-        }
-        if (look.kind === 'wda') throw this.notOursError();
-        throw new Error(
-          `Port ${this.port} is held by a listener that does not answer /status (udid ${this.udid}): a WebDriverAgent ` +
-            `still busy (another averi session's, or one left behind) or another server. averi starts WebDriverAgent ` +
-            `only on a free port. Recover: close the other averi session, or \`pkill -f WebDriverAgentRunner\`, or ` +
-            `free the port.`,
-        );
-    }
-  }
-
-  /**
-   * A genuine WDA answering, and not OURS: a start of ours that is up never gets to ask (ensureRunning returns at once).
-   * /status carries no UDID, so the bundle-id check in lookAt can never be an IDENTITY check: every real WDA passes
-   * it, including one serving a different simulator. Adopting it could deliver another device's tree.
-   */
-  private notOursError(): Error {
-    return new Error(
-      `A WebDriverAgent answers /status on port ${this.port}, but this session did not start it ` +
-        `(udid ${this.udid}). /status carries no UDID, so it cannot be verified as serving THIS ` +
-        `simulator — adopting it could silently deliver another device's UI tree. Likely a stale ` +
-        `WDA from a previous session: a server that was still busy when the host closed it took a SIGTERM; averi ` +
-        `then stops its WebDriverAgent and waits for the port to go quiet, but a SIGKILL, or the same signal sent ` +
-        `twice during that wait (a force-quit), or a server older than 0.8.1, still leaves it. ` +
-        `Recover: \`pkill -f WebDriverAgentRunner\` or ${rebootSimulatorAdvice(this.udid)}.`,
-    );
-  }
-
-  /** Something that is not WebDriverAgent answers /status on our port (`what`: lookAt's): fail loudly rather than talk to it. */
-  private strangerError(what: string): Error {
-    return new Error(
-      `Port ${this.port} answers /status but is not WebDriverAgent (${what}). ` +
-        `WDA ports are allocated per UDID starting at 8100 (${this.port} for ${this.udid}); ` +
-        'free the port.',
-    );
-  }
-
-  /**
-   * GET /status once under `timeoutMs`, classified (PortLook). Only a REFUSED connection is `refused`: a timeout, a
-   * reset or an unclassifiable error is a listener still there (`held`), and so is a 200 whose body was cut short
-   * (undici's TypeError "terminated", the signal's AbortError or TimeoutError) — our runner's answer, perhaps. A
-   * complete body that is not JSON (a SyntaxError: a dev server's page) is a `stranger`, as is any answer that is not
-   * a 2xx naming WDA's bundle id. The readiness loop and source()'s probes read only `wda`; claimFreePort and
-   * drainPort read the rest.
-   */
-  private async lookAt(timeoutMs: number): Promise<PortLook> {
-    let res: Awaited<ReturnType<FetchFn>>;
-    try {
-      res = await this.fetchFn(`${this.baseUrl()}/status`, { signal: AbortSignal.timeout(timeoutMs) });
-    } catch (err) {
-      return { kind: refusedConnection(err) ? 'refused' : 'held' };
-    }
-    let body: unknown;
-    try {
-      body = await res.json();
-    } catch (err) {
-      if (res.ok && !(err instanceof SyntaxError)) return { kind: 'held' };
-      body = undefined;
-    }
-    const bundle = (body as { value?: { build?: { productBundleIdentifier?: unknown } } } | undefined)
-      ?.value?.build?.productBundleIdentifier;
-    if (res.ok && bundle === WDA_BUNDLE_ID) return { kind: 'wda' };
-    return { kind: 'stranger', what: res.ok ? `productBundleIdentifier=${JSON.stringify(bundle ?? null)}` : `HTTP ${res.status}` };
+    // A first build takes minutes: the port is asked again just before the spawn, and assertNotStopped is the last
+    // checkpoint before it — nothing async in between.
+    const spawn = await this.runner.spawnOntoFreePort(xctestrun, env, assertNotStopped);
+    await this.runner.awaitReady(spawn, assertNotStopped);
   }
 
   /** Newest by mtime when several SDK versions coexist in DerivedData. */
@@ -921,145 +646,4 @@ export class WdaServer {
       /* the failure message still carries the path it would have been */
     }
   }
-
-  /** Kills any child of ours first: one xcodebuild per server, never one left running beside a new one. */
-  private startChild(xctestrun: string, developerEnv: Record<string, string> | undefined): WdaChild {
-    this.killChild();
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      ...developerEnv,
-      // xcodebuild forwards TEST_RUNNER_* to the test runner (measured 2026-08-12).
-      TEST_RUNNER_USE_PORT: String(this.port),
-    };
-    // exec.ts is execFile-with-kill-timeout — wrong for a long-running server,
-    // hence raw spawn. detached: xcodebuild leads its own process group, which
-    // killChild signals as a whole — that reaches xcodebuild and any helper it
-    // keeps in its group, NOT the WebDriverAgentRunner in the simulator (a
-    // launchd_sim child, its own group; measured 2026-09-18): the runner ends
-    // through xcodebuild's test-session teardown, and shutdown() verifies that.
-    const fd = openSync(this.logPath, 'w');
-    let child: WdaChild;
-    try {
-      child = this.spawnFn(
-        'xcodebuild',
-        ['test-without-building', '-xctestrun', xctestrun, '-destination', `id=${this.udid}`],
-        { env, detached: true, stdio: ['ignore', fd, fd] },
-      );
-    } finally {
-      closeSync(fd); // the child holds its own dup
-    }
-    this.child = child;
-    this.portClaim = 'spawned';
-    this.childExited = false;
-    this.childError = undefined;
-    // Identity guards: a killed child's LATE 'exit'/'error' must not poison
-    // the flags of a fresh child spawned by a retry.
-    child.once('exit', () => {
-      if (this.child !== child) return; // killed by us: killChild cleared `child` first, and its caller drains
-      this.childExited = true;
-      // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
-      // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
-      // process's WebDriverAgent (claimFreePort never drains). A start or read meanwhile waits for it (`draining`).
-      // Nothing awaits this drain, so a rejection would be unhandled and end the MCP server: swallow it.
-      void this.drainPort().catch(() => undefined);
-    });
-    // ENOENT and friends arrive as an 'error' EVENT, not a spawn throw — with
-    // no listener that is an uncaught exception that takes the MCP server
-    // down, and 'exit' never fires for a failed spawn.
-    child.once('error', (err) => {
-      if (this.child === child) {
-        this.childError = err;
-        this.childExited = true;
-      }
-    });
-    // unref keeps the MCP server free to exit. Two hooks cover the child:
-    // mcp/lifecycle.ts disposes the registry on stdin EOF or SIGTERM/SIGINT/SIGHUP
-    // (one shutdown; Node runs no 'exit' hook for a signal) and its process.exit then fires THIS
-    // 'exit' hook as the backstop for anything dispose did not reach. Only a
-    // SIGKILL runs neither; doEnsureRunning's refusal is what the next session
-    // meets then (docs/bugs/2026-09-18-wda-orphan-after-server-restart.md).
-    child.unref();
-    if (!this.exitHook) {
-      this.exitHook = () => this.killChild();
-      process.once('exit', this.exitHook);
-    }
-    return child;
-  }
-
-  private async awaitReady(epoch: number, myChild: WdaChild): Promise<void> {
-    try {
-      const deadline = monotonicNow() + this.readyTimeoutMs;
-      while (monotonicNow() < deadline) {
-        if (this.stopEpoch !== epoch) {
-          throw new Error(`WdaServer for ${this.udid} was stopped during startup`);
-        }
-        if (this.childExited) {
-          throw new Error(
-            this.childError
-              ? `xcodebuild test-without-building failed to start: ${this.childError.message} — ` +
-                `xcodebuild log: ${this.logPath}`
-              : `xcodebuild test-without-building exited before WDA answered /status — ` +
-                `xcodebuild log: ${this.logPath}. ${FIRST_BUILD_NOTE}`,
-          );
-        }
-        const look = await this.lookAt(STATUS_PROBE_TIMEOUT_MS);
-        if (look.kind === 'wda') {
-          this.readyChild = myChild;
-          this.readyStarts++;
-          return;
-        }
-        if (look.kind === 'stranger') {
-          this.disownPort(); // it holds the port our runner wanted: never drain it
-          throw this.strangerError(look.what);
-        }
-        await sleep(this.pollIntervalMs);
-      }
-      throw new Error(
-        `WDA did not answer /status on port ${this.port} within ${formatSeconds(this.readyTimeoutMs)} ` +
-          `— xcodebuild log: ${this.logPath}. First install on a fresh simulator is slow. ${FIRST_BUILD_NOTE}`,
-      );
-    } catch (err) {
-      // NO exit path may leak the child we just spawned — timeout, child
-      // death, cancellation, AND a stranger answering mid-poll all land here.
-      // Guarded by identity: stop() may already have killed ours and a newer
-      // attempt may own this.child by now (stop() drains nothing; its callers,
-      // the restart and shutdown(), drain).
-      if (this.child === myChild) {
-        const neverStarted = this.childError !== undefined; // an 'error' event: no xcodebuild ran, nothing bound the port
-        this.killChild();
-        // A timeout or an exited xcodebuild may leave its runner on the port: drain it now, while the port is almost
-        // surely ours, not at a shutdown much later, when another process's WDA may have bound it. A stranger's
-        // answer already disowned the port, so its drain does nothing.
-        if (neverStarted) this.portClaim = 'none';
-        else await this.drainPort();
-      }
-      throw err;
-    }
-  }
-
-  private killChild(): void {
-    const child = this.child;
-    this.child = undefined;
-    if (!child) return;
-    // Both kills only while the child is known alive: once it is reaped its
-    // PID is free for reuse, and -pid would then signal a stranger's group.
-    if (!this.childExited) {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        /* already gone */
-      }
-      // detached made xcodebuild a group leader — this reaches its group
-      // (xcodebuild itself; helpers it keeps there), not the runner in the
-      // simulator — see startChild and shutdown().
-      if (child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, 'SIGTERM');
-        } catch {
-          /* group already gone */
-        }
-      }
-    }
-  }
 }
-

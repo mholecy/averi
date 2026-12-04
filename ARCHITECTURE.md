@@ -462,7 +462,9 @@ error and trace line says the same, host paths stripped; the error's fields keep
   - **WebDriverAgent** (`WdaTreeSource`, `treeSource: wda`, and `auto`'s choice when it comes up): the NESTED
     XCUIElement tree, for the React Native and SwiftUI container ids idb drops. Settle cadence 300 ms
     (`WDA_SETTLE_CADENCE_MS`, ADR 0040's A41b amendment). `wda.ts` owns the server's lifecycle
-    (build once per Xcode, from the pinned `appium-webdriveragent` optional dependency), `wda-source.ts` parses
+    (build once per Xcode, from the pinned `appium-webdriveragent` optional dependency; its routes, its session and
+    the one restart), `wda-runner.ts` the runner on its port (`WdaRunner`: the port's claim, the spawn, the wait until
+    ready, the look, the drain and the stop over one state value; ADR 0046's A154 amendment), `wda-source.ts` parses
     `/source` and marks the keyboard band, hidden subtrees (ADR 0019) and presented layers (ADR 0018). Plan:
     docs/plans/ios-wda-tree-source.md.
 - The iOS exception to "adapters know no averi.yaml": the tree source is shaped by a config key, but the kind arrives
@@ -470,9 +472,9 @@ error and trace line says the same, host paths stripped; the error's fields keep
   What does cross is words: a refusal may name the config key that is the reader's next move (`keyboardAdvice` names
   `app.ios.keyboardDismiss`, `IdbEmptyTreeError` names `treeSource: wda`), as Android's launch refusals name theirs —
   a typed error translated above the seam would need a translation site per caller (ADR 0032, A32 note).
-- **Shutdown** runs down the ownership chain, never across it: WDA child ← `WdaServer` ← `WdaTreeSource` ←
-  `IosAdapter` ← `AdapterRegistry` ← `mcp/lifecycle.ts`, which handles stdin EOF and SIGTERM/SIGINT/SIGHUP as one
-  shutdown within a 1.5 s budget.
+- **Shutdown** runs down the ownership chain, never across it: WDA child ← `WdaRunner` ← `WdaServer` ←
+  `WdaTreeSource` ← `IosAdapter` ← `AdapterRegistry` ← `mcp/lifecycle.ts`, which handles stdin EOF and
+  SIGTERM/SIGINT/SIGHUP as one shutdown within a 1.5 s budget.
 
 **Normalized UI tree** — the key abstraction, identical on both platforms: `{role, label, identifier, value, rect,
 children}` plus the optional source marks `adapters/types.ts#UiNode` documents (`error`, `ofKeyboard`, `hidden`,
