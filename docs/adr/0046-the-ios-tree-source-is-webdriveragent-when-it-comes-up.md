@@ -467,3 +467,58 @@ shares its one start; `shutdown()` while a start waits on the drain stops it, wi
 refused `/wda/keys` says nothing was typed, starts, kills and probes nothing, and the next read restarts once);
 tests/adapters/idb-helper.test.ts (a directory named idb earlier on PATH is passed over: `adapters/idb-helper.ts#onPath` takes files only). Each was
 hand-mutated and killed, except `startChild`'s kill, which the fast path makes unreachable from the public surface.
+
+## Amendment: A154 — the runner and the port's claim are one state value (2026-12-04)
+
+From the 2026-12-03 architecture review (docs/architecture-reviews/2026-12-03-architecture-review.md, S3; backlog row
+A154). The A90 rules above hold unchanged; what changes is where they live. `WdaServer` held the build, the runner
+process, the port claim and the routes over about a dozen mutable fields with identity guards; the claim was written
+in six places and "a stranger's look disowns the port" was spelled at four.
+
+- **One module.** `adapters/wda-runner.ts#WdaRunner` owns the claim (`claimFree`), the spawn (`spawnOntoFreePort`:
+  the claim, the caller's checkpoint, then the spawn, nothing async between the last two), the wait until ready
+  (`awaitReady`), the look (`look`), the drain (`drain`, joined by a second call; `whenDrained` for a start to wait
+  on, never starting one) and the stop (`stop`). `WdaServer` keeps the build, the routes, the session,
+  `ensureRunning`'s single flight and terminal shutdown, the stop epoch (handed to the runner as the checkpoint) and the
+  two-probe one-restart policy of `source()`. Every refusal text is the one A90 wrote.
+- **One state.** `RunnerState` is `none`, `spawned`, `up` (under a start number), `disowned`, `exited` (stopped, a
+  drain owed), `draining`, `drained` or `stayed`, moved by one private `move`. The claim (`PortClaim`) is read from it
+  (`WdaRunner.claim`), never stored. `disowned` is the state A90 reached without naming it: our xcodebuild lives while
+  a stranger answers on the port; `upGeneration` still answers its number there, as before (collapsing it — killing our
+  xcodebuild at once — would be a behaviour change, left to its own row). `drained` stays apart from `none`: it is
+  what a drain's outcome is read by.
+- **One spelling.** A stranger answering disowns the port inside `look`, whoever looked — the claim, the ready poll,
+  `source()`'s probes or the drain.
+- **One record per spawn.** Each spawn's `exit` and `error` listeners write that spawn's own record (`Spawn.ended`:
+  killed, exited, or its error) and move the state only while the state still holds that spawn: a killed child's late
+  event moves nothing. The `exit` listener of a spawn still held enters `draining` in the same tick, so a start that
+  waits on `whenDrained` cannot miss it, and its unawaited drain keeps the `.catch` that keeps a failed drain from
+  ending the MCP server. A failed `awaitReady` drains its spawn while the state holds it (a disowned one is killed, not
+  drained), waits for the drain its exit began, and otherwise drains nothing: a stopped start's caller drains.
+- **Two timings narrow.** A spawn that never started (ENOENT) gives up the claim at its `error` event, not at the
+  ready poll's next pass, so a `shutdown()` landing between the two no longer sends its one look at a refused port.
+  An `error` event of a spawn that had come up (unreached: such an event follows only our own kill) leaves a drain
+  owed (`exited`) rather than a stale child.
+
+`startChild`'s kill, which the A90 amendment found unreachable from `WdaServer`'s surface, is reachable from the
+runner's: `spawnOntoFreePort` while one of ours is up (a runner dead in the simulator, xcodebuild alive, the port
+refused) kills that xcodebuild first.
+
+A108 (deferred) has its home here: "the generation I judged dead is still the current one" is the state still being
+`up` or `disowned` under that number, which `source()` can ask before its stop; the held-or-refused split of a probe
+is `look`'s `held` and `refused`.
+
+Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
+
+Tests: tests/adapters/wda-runner.test.ts (each look kind and the stranger's disowning from spawned, up, exited and
+stayed; the claim's refusals; spawn, ready and start numbers; a spawn while one of ours is up kills it first, and the
+killed one's late events move nothing; an exit enters the drain in the same tick and one while disowned drains
+nothing; the ENOENT claim given up at the event; `awaitReady`'s failures — a timeout drains before it rejects, an
+exit's drain is waited for, a stopped start and a stranger drain nothing; stop, drain, `whenDrained`, two drains as
+one, `stayed` refused as ours, a drain's end leaving a spawn made beside it alone, one process exit hook; the exit
+drain's failure never unhandled; the real-lsof test, moved here from tests/adapters/wda.test.ts, which runs otherwise
+unchanged, with tests/adapters/wda-clock.test.ts and tests/adapters/wda-tree-source.test.ts, as the net). Each of 14
+hand mutants of the runner was killed: the kill first, the look's disown, the synchronous drain on exit, the `error`
+event giving up the claim, the waited exit drain, `stayed`, the look after the kill, the claim's `stayed` refusal,
+both listeners' guards, the exit drain's `.catch`, a disowned spawn's drain, the drain's end guard, and the kill only
+while alive.
