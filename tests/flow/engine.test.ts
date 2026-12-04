@@ -418,10 +418,10 @@ flows:
     });
   });
 
-  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, which
-  // runOptionalSteps probes without runStep, its ✗ line is the tap's, as a nested step's would be — not the enclosing
-  // `✗ optional`. The override row pins the same line for a platform override's tap, which is probed on that path too
-  // (engine.ts#FlowEngine.platformVariant).
+  // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, whose
+  // presence probe (engine.ts#FlowEngine.probedTap) runs inside runStep like any step, its ✗ line is the tap's, as a
+  // nested step's would be — not the enclosing `✗ optional`. The override row pins the same line for a platform
+  // override's tap, which is probed the same way through its variant (engine.ts#FlowEngine.platformVariant).
   it.each([
     ['an optional tap', 'tap: { id: promo_close }'],
     ['an optional platform override tap', 'android: { tap: { id: promo_close } }'],

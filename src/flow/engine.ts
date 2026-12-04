@@ -1291,7 +1291,7 @@ export class FlowEngine {
   /**
    * The step this platform runs for `step`: a platform override unwrapped to its variant for this platform (through
    * any override nested in it), undefined when it declares none; any other step, itself. Shared by
-   * runPlatformOverride and runOptionalSteps, so an optional override's tap is skipped naming its selector, as a bare
+   * runPlatformOverride and optionalSubject, so an optional override's tap is skipped naming its selector, as a bare
    * one is.
    */
   private platformVariant(step: Step): Step | undefined {
@@ -1570,12 +1570,11 @@ export class FlowEngine {
         // interact/resolve.ts) — a tap's presence probe's own miss (never the
         // committed tap's once the probe sighted it: that is LostAfterSighting),
         // or a nested step's resolution or scroll_until that never saw its
-        // target. Every
-        // other failure is skipped with its own headline (and the read error
-        // beneath it, when the last read failed — skipReason): the element
-        // WAS there (and was not refused a tap, nor a fill's value — those
-        // are terminal above), or nobody could see the screen at the end, or what
-        // failed was no element at all (a `wait:` or `branch:`
+        // target. Every other failure is skipped with its own headline (and
+        // the read error beneath it, when the last read failed — skipReason):
+        // the element WAS there (and was not refused a tap, nor a fill's value
+        // — those are terminal above), or nobody could see the screen at the
+        // end, or what failed was no element at all (a `wait:` or `branch:`
         // timeout says what it waited for). Nobody saw the screen, too, when
         // the last read listed a presented window ALONE (Android: a dialog or
         // a sheet, uiautomator dumping the active window only): the wait's
@@ -1610,24 +1609,18 @@ export class FlowEngine {
 
   /**
    * An `optional:`'s tap: probed for presence within `presenceMs`, then tapped. The optional budget bounds the
-   * PRESENCE CHECK only, never the tap. The
-   * tap path (resolveSettled) needs the element's rect identical in two
-   * consecutive tree reads, and on Android one uiautomator dump alone runs
-   * 1-3s — feeding tapSpec the tight optional budget meant the deadline was
-   * spent before a second read could happen, so optional taps NEVER landed on
-   * a device with realistic dump latency and were silently logged as "not
-   * present" (measured 2026-08-19/20, two independent apps, 100% repro). The
-   * presence poll (resolvePresent) is immune to that: pollTree always
-   * completes at least one tree read before checking its deadline, and one
-   * sighting is enough — after that the step is committed and taps with the
-   * normal tap timeout, exactly as a non-optional tap would.
+   * PRESENCE CHECK only, never the tap. The tap path (resolveSettled) needs the element's rect identical in two
+   * consecutive tree reads, and on Android one uiautomator dump alone runs 1-3s — feeding tapSpec the tight optional
+   * budget meant the deadline was spent before a second read could happen, so optional taps NEVER landed on a device
+   * with realistic dump latency and were silently logged as "not present" (measured 2026-08-19/20, two independent
+   * apps, 100% repro). The presence poll (resolvePresent) is immune to that: pollTree always completes at least one
+   * tree read before checking its deadline, and one sighting is enough — after that the step is committed and taps
+   * with the normal tap timeout, exactly as a non-optional tap would.
    *
-   * A tap's own `timeout:` widens the presence window (dispatchStep: an interstitial gated
-   * on a network round-trip can take far longer than the default to exist at
-   * all — measured 2026-08-20 on a login-gated biometric offer, present-but-
-   * late on 2 of 3 runs). The committed tap still uses the standard tap
-   * budget: the element is already sighted by then, so appearance latency is
-   * paid; only settling remains.
+   * A tap's own `timeout:` widens the presence window (dispatchStep: an interstitial gated on a network round-trip can
+   * take far longer than the default to exist at all — measured 2026-08-20 on a login-gated biometric offer,
+   * present-but-late on 2 of 3 runs). The committed tap still uses the standard tap budget: the element is already
+   * sighted by then, so appearance latency is paid; only settling remains.
    *
    * Presence = "something actionable is in the tree": the same policy the committed tap will apply, one-shot per
    * round (resolvePresent), so a ghost zero-area node cannot commit a tap that then cannot land. The presence check is

@@ -104,7 +104,7 @@ export class ReadHandOff implements FirstSample {
 
   /**
    * The one exception to "handed on once" (ADR 0030, amendment A84): the kept read under `take`'s checks, the slot
-   * left as it was. For the optional tap's presence probe alone (flow/engine.ts#FlowEngine.runOptionalSteps), whose
+   * left as it was. For the optional tap's presence probe alone (flow/engine.ts#FlowEngine.probedTap), whose
    * pass on a handed read reads and sends nothing — so the read is still the last read when that step's own tap
    * settles, and the settle's `take` empties the slot. Any read or action in between empties or replaces it as ever.
    */
