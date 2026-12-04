@@ -1,17 +1,17 @@
 # 46. The iOS tree source is WebDriverAgent when it comes up
 
 Status: accepted 2026-11-12 (performance backlog rows A41, decided by the owner, and A41a,
-docs/plans/2026-10-30-performance-backlog.md). Golden unchanged: every recording pins its source. The next Gate C
-checks the default block (see Acceptance).
-Amended 2026-11-12 (A41b: a launch pre-warms WebDriverAgent just after `simctl launch`, never awaited, and only with
-its build cached) — see the amendment below. Amended 2026-11-12 (A44: the probe's cadence before auto-tap, its
-`clearState` launch last; an unproven required part makes the report INCONCLUSIVE) — its section. Amended 2026-11-13
-(A40: residual 4 is kept; idb gets no non-ASCII path) — its section. Amended 2026-11-13 (A41d: a launch awaits
-WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its section. Amended
-2026-11-17 (A72: the tree source owns its start, its fallback and its typing) — its section. Amended 2026-12-01 (A90:
-an up WebDriverAgent is asked nothing before a call; it is spawned only onto a free port, which is drained on
-shutdown, at a failed start and before the one restart) — its section. Amended 2026-12-04 (A173: a stranger's look
-kills our xcodebuild, so nothing reads as up while a stranger answers on the port) — its section.
+docs/plans/2026-10-30-performance-backlog.md). Golden unchanged: every recording pins its source. The next Gate C checks
+the default block (see Acceptance). Amended 2026-11-12 (A41b: a launch pre-warms WebDriverAgent just after `simctl
+launch`, never awaited, and only with its build cached) — see the amendment below. Amended 2026-11-12 (A44: the probe's
+cadence before auto-tap, its `clearState` launch last; an unproven required part makes the report INCONCLUSIVE) — its
+section. Amended 2026-11-13 (A40: residual 4 is kept; idb gets no non-ASCII path) — its section. Amended 2026-11-13
+(A41d: a launch awaits WebDriverAgent's bring-up before `simctl launch`, replacing A41b's background pre-warm) — its
+section. Amended 2026-11-17 (A72: the tree source owns its start, its fallback and its typing) — its section. Amended
+2026-12-01 (A90: an up WebDriverAgent is asked nothing before a call; it is spawned only onto a free port, which is
+drained on shutdown, at a failed start and before the one restart) — its section. Amended 2026-12-04 (A154: the runner
+and the port's claim are one state value) — its section. Amended 2026-12-04 (A173: a stranger's look kills our
+xcodebuild, so nothing reads as up while a stranger answers on the port) — its section.
 
 ## Context
 
@@ -550,7 +550,9 @@ WebDriverAgent after the first met a stranger, and, before the restart's `stop()
   the claim (`PortClaim`) reads `none` there, as it did for `disowned`.
 - **Afterwards.** Nothing of ours reads as up, so nothing but a look reaches the stranger: `activeAppInfo`'s and
   `quickSourceIfUp`'s callers see no start and do not ask, and a call that needs WebDriverAgent (`source()`, `keys()`)
-  starts one under the A90 rules, whose claim refuses the port as not WebDriverAgent with nothing spawned. Inside
+  starts one under the A90 rules, whose claim refuses the port as not WebDriverAgent with nothing spawned. A runner of
+  ours that outlives its killed xcodebuild inside the simulator is met by that claim as a WebDriverAgent this session
+  did not start, as after A154's release of a `disowned` runner: the port was never drained. Inside
   `source()` the policy is unchanged: two probes, then one restart, which now finds nothing of ours to stop and is
   refused by the same claim.
 - **A killed spawn is never up.** `WdaRunner.awaitReady` fails when its spawn was killed while it waited — at a

@@ -8,8 +8,8 @@ import { errorHeadline } from '../util/error-message.js';
 
 /**
  * WebDriverAgent's runner on one port: the claim on the port, the spawn of `xcodebuild test-without-building`, the wait
- * until it answers, a look at the port, the drain and the stop (ADR 0046, its A90 and A154 amendments). Internal to
- * wda.ts#WdaServer, which keeps the build, the routes, the session and the one-restart policy.
+ * until it answers, a look at the port, the drain and the stop (ADR 0046, its A90, A154 and A173 amendments). Internal
+ * to wda.ts#WdaServer, which keeps the build, the routes, the session and the one-restart policy.
  *
  * Its state is one value (RunnerState), moved by one private `move`; the claim on the port is read from it, never
  * stored. Every listener of a spawn writes that spawn's own record (Spawn) and moves the state only while the state
@@ -259,7 +259,7 @@ export class WdaRunner {
 
   /**
    * claimFree, then `checkpoint` (it throws when the start was stopped), then the spawn — nothing async between the
-   * last two. Any spawn of ours still held is released first (killed; its port owed a drain unless a stranger's):
+   * last two. Any spawn of ours still held is released first (killed; its port owed a drain):
    * one xcodebuild per runner, never one left running beside a new one.
    */
   async spawnOntoFreePort(xctestrun: string, developerEnv: Record<string, string> | undefined, checkpoint: () => void): Promise<Spawn> {
@@ -343,11 +343,12 @@ export class WdaRunner {
 
   /**
    * Polls /status until a WebDriverAgent answers (→ up, under a new start number), or fails: `checkpoint` throws (the
-   * start was stopped), the spawn ended, or was killed while it waited (a stop, or a stranger's look elsewhere: disown),
-   * a stranger answers, or the ready timeout. NO failure may leak the spawn: while the state still holds it, it is killed and its
-   * port drained now, while the port is almost surely ours, not at a shutdown much later, when another process's WDA
-   * may have bound it — a stranger's port is not drained. A spawn whose exit began the drain waits for that drain; one
-   * stopped, replaced or killed at a stranger's look drains nothing here (stop's callers drain).
+   * start was stopped), the spawn ended, or was killed while it waited (a stop, or a stranger's look elsewhere:
+   * disown), a stranger answers, or the ready timeout. NO failure may leak the spawn: while the state still holds it,
+   * it is killed and its port drained now, while the port is almost surely ours, not at a shutdown much later, when
+   * another process's WDA may have bound it — a stranger's port is not drained. A spawn whose exit began the drain
+   * waits for that drain; one stopped, replaced or killed at a stranger's look drains nothing here (stop's callers
+   * drain).
    */
   async awaitReady(spawn: Spawn, checkpoint: () => void): Promise<void> {
     const { port, logPath, readyTimeoutMs, pollIntervalMs } = this.opts;
@@ -372,10 +373,9 @@ export class WdaRunner {
           );
         }
         const look = await this.look(STATUS_PROBE_TIMEOUT_MS);
-        if (look.kind === 'wda') {
-          if (this.ready(spawn)) return;
-          continue; // not the state's any more: the checkpoint or the killed spawn says why
-        }
+        if (look.kind === 'wda' && this.ready(spawn)) return;
+        // A WebDriverAgent that answers for a spawn no longer the state's is not up: after the sleep, the checkpoint or
+        // the killed spawn says why.
         if (look.kind === 'stranger') throw this.strangerError(look.what); // the look killed it: never drained
         await sleep(pollIntervalMs);
       }
@@ -502,7 +502,8 @@ export class WdaRunner {
    * A server that is not WebDriverAgent answers on our port: it is a stranger's now, and no drain may kill it. An
    * xcodebuild of ours on it (spawned or up) is killed here (ADR 0046's A173 amendment): nothing reads as up while the
    * stranger answers, so no route is sent to it, and the next start's claim refuses the port. Not drained: what listens
-   * there is the stranger's; the killed xcodebuild's late exit finds a state that no longer holds it and drains nothing.
+   * there is the stranger's; the killed xcodebuild's late exit finds a state that no longer holds it and drains
+   * nothing.
    */
   private disown(): void {
     const s = this.current;
