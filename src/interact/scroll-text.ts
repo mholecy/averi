@@ -990,7 +990,7 @@ const SIDE_WORDS: Readonly<Record<RoomSide, { readonly of: string; readonly swip
 
 /**
  * D80: why the named scroll view had no room for the round's stroke (within.ts#WithinRefusal's `noRoom`), after
- * `within <it> `: the plan's measure put into words, nothing worked out again (stroke-plan.ts#NoRoomFacts) — the
+ * `within <it> `: the plan's measure put into words, nothing worked out again (stroke-plan.ts#NamedNoRoom) — the
  * keyboard over it, from its top, when it is the measure's reason, and the length left of the side measured: under its
  * floor, or at least that and cut under it by what is drawn over it — then the way out, in `remedy`'s form
  * (the MCP tool's calls, a flow's steps): more of the scroll view brought on screen, or, when the keyboard covers it,

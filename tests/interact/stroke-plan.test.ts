@@ -121,10 +121,10 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     expect(roomAlong(TALL, 'down', undefined)).toEqual({ side: 'height', room: 400, floor: 80 });
     expect(roomAlong(TALL, 'up', keysAt(1500))).toEqual({ side: 'height', room: 400, floor: 80 });
     expect(roomAlong(TALL, 'down', keysAt(1400))).toEqual({ side: 'height', room: 400, floor: 80 });
-    expect(roomAlong(TALL, 'down', keysAt(1100))).toEqual({ side: 'height', room: 100, floor: 80, keyboard: keysAt(1100) });
-    expect(roomAlong(TALL, 'up', keysAt(1060))).toEqual({ side: 'height', room: 60, floor: 80, keyboard: keysAt(1060) });
+    expect(roomAlong(TALL, 'down', keysAt(1100))).toEqual({ side: 'height', room: 100, floor: 80, line: keysAt(1100) });
+    expect(roomAlong(TALL, 'up', keysAt(1060))).toEqual({ side: 'height', room: 60, floor: 80, line: keysAt(1060) });
     // A line above its top leaves none — 0, not a negative length.
-    expect(roomAlong(TALL, 'down', keysAt(900))).toEqual({ side: 'height', room: 0, floor: 80, keyboard: keysAt(900) });
+    expect(roomAlong(TALL, 'down', keysAt(900))).toEqual({ side: 'height', room: 0, floor: 80, line: keysAt(900) });
   });
 
   it('a sideways stroke: the width while 24 of the box lies above a line that cuts or touches it; under that, the height above the line, its floor 24', () => {
@@ -132,14 +132,16 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     expect(roomAlong(TALL, 'left', undefined)).toEqual({ side: 'width', room: 1080, floor: 80 });
     expect(roomAlong(NARROW, 'right', keysAt(1100))).toEqual({ side: 'width', room: 60, floor: 80 });
     expect(roomAlong(NARROW, 'right', keysAt(424))).toEqual({ side: 'width', room: 60, floor: 80 });
-    expect(roomAlong(NARROW, 'left', keysAt(423))).toEqual({ side: 'height above the line', room: 23, floor: 24, keyboard: keysAt(423) });
+    expect(roomAlong(NARROW, 'left', keysAt(423))).toEqual({ side: 'height above the line', room: 23, floor: 24, line: keysAt(423) });
     // Wholly below the line: none of it above.
-    expect(roomAlong(TALL, 'left', keysAt(700))).toEqual({ side: 'height above the line', room: 0, floor: 24, keyboard: keysAt(700) });
+    expect(roomAlong(TALL, 'left', keysAt(700))).toEqual({ side: 'height above the line', room: 0, floor: 24, line: keysAt(700) });
     // A line touching a thin box's bottom cuts it — 20 above it, under 24; with no line the thin box keeps its width.
     const THIN: Rect = { x: 0, y: 1700, width: 1080, height: 20 };
-    expect(roomAlong(THIN, 'right', keysAt(1720))).toEqual({ side: 'height above the line', room: 20, floor: 24, keyboard: keysAt(1720) });
+    expect(roomAlong(THIN, 'right', keysAt(1720))).toEqual({ side: 'height above the line', room: 20, floor: 24, line: keysAt(1720) });
     expect(roomAlong(THIN, 'right', keysAt(1721))).toEqual({ side: 'width', room: 1080, floor: 80 });
-    // A box with no height holds no line, whatever lies below it — and a line below it is no reason.
+    // A box with no height holds no line, whatever lies below it — and a line below it is no reason. No caller hands
+    // roomAlong one (adapters/types.ts#rectIntersection meets boxes only with area, and a sideways stroke's lane keeps
+    // the box's height): this pins the measure's own choice, so the flat box can never be judged roomy.
     const FLAT: Rect = { x: 0, y: 1700, width: 1080, height: 0 };
     expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'height above the line', room: 0, floor: 24 });
     expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'height above the line', room: 0, floor: 24 });
