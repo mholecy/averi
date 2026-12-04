@@ -1,4 +1,4 @@
-import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
+import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, rectText, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
 
 /**
  * Geometry questions asked of a normalized UI tree, independent of what the
@@ -723,7 +723,10 @@ export function flushEdges(rect: Rect, container: Rect, axis?: 'vertical' | 'hor
  * - `rectText`, `x,y wxh` — a NODE's rect as the tree gives it, and any
  *   rect a ui-tree/, verify/ or interact/ sentence quotes, the keyboard's
  *   included (the pixel poll's soft-keyboard miss quotes it beside the
- *   element this way).
+ *   element this way), and Android's refused-region notice on stderr
+ *   (adapters/android-wm.ts#regionNotice). It lives beside `Rect` in
+ *   adapters/types.ts, which that notice may import and this layer may not
+ *   be imported from, and is re-exported here.
  * - `frameText`, `[x,y][x2,y2]` — the soft KEYBOARD's frame as dumpsys
  *   prints it (the oracle's, or the in-tree band): the tap guard's and the
  *   dismissal's messages on either model, and `scroll_until`'s keyboard
@@ -731,14 +734,7 @@ export function flushEdges(rect: Rect, container: Rect, axis?: 'vertical' | 'hor
  *   against.
  * A node's name around its rect (its role and its label) is ui-tree/node-words.ts's.
  */
-
-/**
- * How a sentence quotes a NODE's rect: `x,y wxh`, in tree units (device
- * pixels on Android). One spelling for every sentence.
- */
-export function rectText(r: Rect): string {
-  return `${r.x},${r.y} ${r.width}x${r.height}`;
-}
+export { rectText };
 
 /**
  * How a sentence quotes the KEYBOARD's frame: `[x,y][x2,y2]`, as dumpsys

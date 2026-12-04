@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { KeyboardTouchable, Point, Rect, SoftKeyboard } from '../../src/adapters/types.js';
-import { parseTouchableRegion } from '../../src/adapters/android-wm.js';
+import type { Point, Rect, SoftKeyboard } from '../../src/adapters/types.js';
+import { parseTouchableRegion, type TouchableRead } from '../../src/adapters/android-wm.js';
 import { describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
-import { GBOARD, GBOARD_PANEL, GBOARD_STRIP } from '../helpers/android-dumps.js';
+import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, resetLayout } from '../helpers/fake.js';
 import { NO_EYES } from '../helpers/eyes.js';
 
@@ -20,10 +20,10 @@ import { NO_EYES } from '../helpers/eyes.js';
 
 const FAST = { eyes: NO_EYES, maxSwipes: 4, timeoutMs: 2_000, settleMs: 1 };
 const DOCKED: Rect = { x: 0, y: 1398, width: 1080, height: 822 };
-const touchableOf = (out: string): KeyboardTouchable => ({ witness: 'shown', region: parseTouchableRegion(out) });
+const touchableOf = (out: string): TouchableRead => ({ witness: 'shown', region: parseTouchableRegion(out) });
 
 /** A 1080x2220 form with one row, moved up `perSwipe` by a stroke that starts on the content — a stroke that starts on any covered rect presses a key and moves nothing. */
-function form({ startY, window, touchable, covered, perSwipe = 600 }: { startY: number; window: SoftKeyboard; touchable: KeyboardTouchable; covered: readonly Rect[]; perSwipe?: number }) {
+function form({ startY, window, touchable, covered, perSwipe = 600 }: { startY: number; window: SoftKeyboard; touchable: TouchableRead; covered: readonly Rect[]; perSwipe?: number }) {
   resetLayout();
   const row = node({ role: 'textfield', identifier: 'message_for_payee_input', rect: { x: 0, y: startY, width: 1080, height: 143 } });
   const root = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [row] });
@@ -38,7 +38,8 @@ function form({ startY, window, touchable, covered, perSwipe = 600 }: { startY: 
   const fake = new FormFake({ root }, 'root');
   fake.viewportSize = { width: 1080, height: 2220 };
   fake.attachKeyboard(window, 'shown');
-  fake.attachedKeyboard.touchableAnswers.current = touchable;
+  // What the adapter's panels(band) answers for this read, by Android's own rule (never asked while the window reads hidden).
+  if (window.state === 'shown') fake.attachedKeyboard.panelsAnswers.current = admitted(window.frame, touchable);
   return { fake, row };
 }
 
@@ -74,10 +75,10 @@ describe('scrollUntilVisible — a floating keyboard\'s panel covers as the band
   it('the region asked once a round while the band is up — and not at all without it', async () => {
     const { fake } = floating(1515);
     await scrollUntilVisible(fake, 'id:message_for_payee_input', { ...FAST, fully: true });
-    expect(fake.attachedKeyboard.touchableAnswers.queries).toBe(3); // three rounds read, the band up in all: the stroke's round, the stop, and the stop's confirming read (a stop after a stroke is reported only on a settled read)
+    expect(fake.attachedKeyboard.panelsAnswers.queries).toBe(3); // three rounds read, the band up in all: the stroke's round, the stop, and the stop's confirming read (a stop after a stroke is reported only on a settled read)
     const hidden = form({ startY: 500, window: { state: 'hidden' }, touchable: touchableOf(GBOARD.hidden.touchable), covered: [] });
     await scrollUntilVisible(hidden.fake, 'id:message_for_payee_input', FAST);
-    expect(hidden.fake.attachedKeyboard.touchableAnswers.queries).toBe(0);
+    expect(hidden.fake.attachedKeyboard.panelsAnswers.queries).toBe(0);
   });
 
   it('a panel dragged to the top (y 0): no stroke, and the message says it leaves nothing above its top edge — not that it covers the whole screen', async () => {
