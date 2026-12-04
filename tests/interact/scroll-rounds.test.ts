@@ -88,6 +88,10 @@ describe('round — the protocol', () => {
     const state = startRounds(ANDROID, ANDROID.screen);
     const next = round(state, { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0 });
     expect(next.step).toEqual({ do: 'noBox' });
+    // The driver throws there, so no row follows it: a table with one is a wrong table, as after a stop.
+    const row: Row = { found: [formRow(2900)], screen: null };
+    expect(play(ANDROID, [row]).steps).toEqual([{ do: 'noBox' }]);
+    expect(() => play(ANDROID, [row, row])).toThrow('play: row 1 after the noBox step');
   });
 });
 

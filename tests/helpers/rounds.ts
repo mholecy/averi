@@ -179,7 +179,7 @@ export const decided = (step: RoundStep): Exclude<RoundStep, { do: 'stroke' }> |
   return rest;
 };
 
-/** Play `rows` through `round` from `startRounds(rules, screen)`. Throws when a stop comes before the last row — a table with rows nobody reads is a wrong table. */
+/** Play `rows` through `round` from `startRounds(rules, screen)`. Throws when a stop, or a `noBox` step (the driver throws there), comes before the last row — a table with rows nobody reads is a wrong table. */
 export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonly Row[]): Played {
   let state = startRounds(rules, rules.screen);
   const box: Rect = { x: 0, y: 0, ...rules.screen };
@@ -187,8 +187,10 @@ export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonl
   const rounds: Played['rounds'] = [];
   let outcome: ScrollOutcome | undefined;
   let stroked: Extract<RoundStep, { do: 'stroke' }> | undefined;
+  let unboxed = false;
   rows.forEach((row, i) => {
     if (outcome !== undefined) throw new Error(`play: row ${i} after the stop`);
+    if (unboxed) throw new Error(`play: row ${i} after the noBox step`);
     const seen: RoundSeen = {
       read:
         row.error !== undefined
@@ -214,6 +216,7 @@ export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonl
     rounds.push({ asks, step });
     stroked = step.do === 'stroke' ? step : undefined;
     if (step.do === 'stop') outcome = step.outcome;
+    unboxed = step.do === 'noBox';
   });
   return { rounds, steps: rounds.map((r) => r.step), asks: rounds.flatMap((r) => r.asks), outcome };
 }
