@@ -54,3 +54,15 @@ docs/bugs/2026-10-05-android-floating-gboard-keyboard.md (`cb77485`), which no A
 
 A target BESIDE a panel, in its rows (left or right of its columns: x < 71 or x ≥ 1008 on the lab's capture), or partly in the gap and partly beside or under a panel's rows,
 is still refused naming the keyboard, though the tap guard would tap it. It fails closed.
+
+## Amendment: the rules that admit a panel live behind the oracle (2026-12-04, backlog A151)
+
+The gap stays where this ADR put it: `ui-tree/keyboard-cover.ts#panelGap`, asked by the reading. What moved is the
+admission before it. The oracle no longer hands ui-tree a raw region and the input method's word
+(`KeyboardOracle.touchable()`, gone): it answers `KeyboardOracle.panels(band)` with `{ panels, whole }`, the rects
+admitted beside the band and whether nothing of the region was refused. On Android the rules are
+`src/adapters/android-wm.ts#panelsBeyond`, with its `RegionRefusal` and the one stderr line a refusal is said in
+(`#regionNotice`, written once per distinct line by the adapter, `android.ts#AndroidAdapter.keyboardPanels`). The
+rules, their measurements and every reply are the same: "a region admitted whole" above is now `whole`, and a region
+`panelsBeyond` dropped a rect of is `whole: false`, so it still opens no gap. The adb call, its moment and its order are
+unchanged, so the recorded captures replay as before.

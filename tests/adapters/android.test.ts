@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { PNG as Pngjs } from 'pngjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { launchText } from '../../src/mcp/tool-text.js';
@@ -1525,22 +1525,33 @@ describe('AndroidAdapter.keyboard.witness — the input method\'s own word, aske
 });
 
 /**
- * The keyboard window's touchable region with the input method's word, one
- * adb call (2026-10-08, the floating-Gboard device check —
- * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md). The adapter
- * reads; what counts is ui-tree/keyboard-cover.ts#panelsBeyond's (its tests:
- * tests/ui-tree/keyboard-cover.test.ts).
+ * The panels beyond a shown band: the keyboard window's touchable region with
+ * the input method's word, one adb call (2026-10-08, the floating-Gboard
+ * device check — docs/bugs/2026-10-05-android-floating-gboard-keyboard.md),
+ * judged behind the oracle by src/adapters/android-wm.ts#panelsBeyond (its
+ * rules' cases: tests/adapters/android-wm.test.ts), each refusal said once on
+ * stderr per adapter (A151).
  */
-describe('AndroidAdapter.keyboard.touchable — the IME window\'s touchable region, read beside mInputShown', () => {
-  it('is exactly one adb call — the witness\'s filtered read, then the region\'s, on the device — with a 2 s budget, both answers from it', async () => {
+describe('AndroidAdapter.keyboard.panels — the IME window\'s touchable region beside a shown band, read with mInputShown and judged', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const notices = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+  const answering = (out: string) => new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: async () => ({ stdout: Buffer.from(out), stderr: '' }) });
+  const line = (region: string, band: string, clause: string, judged = 'no panel of it is') =>
+    `averi: the soft keyboard window's touchable ${region} beside its band ${band} — ${clause}, so ${judged} judged as covered ` +
+    '(docs/bugs/2026-10-05-android-floating-gboard-keyboard.md)';
+  const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
+  const FLOATING_REGION = '  touchable region=SkRegion((359,1269,1040,1912)(0,2088,1080,2220))\n';
+
+  it('is exactly one adb call — the witness\'s filtered read, then the region\'s, on the device — with a 2 s budget: the floating panel, admitted whole, nothing said', async () => {
+    const said = notices();
     const calls: { cmd: string; args: string[]; timeoutMs?: number }[] = [];
     const fn: ExecFn = async (cmd, args, opts) => {
       calls.push({ cmd, args, timeoutMs: opts?.timeoutMs });
       return { stdout: Buffer.from(GBOARD.floating.touchable), stderr: '' };
     };
-    await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.touchable()).resolves.toEqual({
-      witness: 'shown',
-      region: [GBOARD_PANEL, GBOARD_STRIP],
+    await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.panels(GBOARD_STRIP)).resolves.toStrictEqual({
+      panels: [GBOARD_PANEL],
+      whole: true,
     });
     expect(calls).toEqual([
       {
@@ -1549,24 +1560,71 @@ describe('AndroidAdapter.keyboard.touchable — the IME window\'s touchable regi
         timeoutMs: 2_000,
       },
     ]);
+    expect(said).not.toHaveBeenCalled();
   });
 
-  it('either half alone is read: the witness without a region, the region without a witness', async () => {
-    const answer = async (out: string) =>
-      new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: async () => ({ stdout: Buffer.from(out), stderr: '' }) }).keyboard.touchable();
-    await expect(answer(INPUT_SHOWN_LINE(false))).resolves.toEqual({ witness: 'hidden', region: undefined });
-    await expect(answer('  touchable region=SkRegion((0,2088,1080,2220))\n')).resolves.toEqual({ witness: 'unknown', region: [GBOARD_STRIP] });
+  it('docked: the region IS the band — no panel, whole, nothing said', async () => {
+    const said = notices();
+    await expect(answering(GBOARD.docked.touchable).keyboard.panels(DOCKED_BAND)).resolves.toStrictEqual({ panels: [], whole: true });
+    expect(said).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the input method says hidden', INPUT_SHOWN_LINE(false) + FLOATING_REGION, GBOARD_STRIP, { panels: [], whole: false }, line('region 359,1269 681x643 + 0,2088 1080x132', '0,2088 1080x132', 'the input method said hidden in the same call')],
+    ['the region alone, no witness in it', FLOATING_REGION, GBOARD_STRIP, { panels: [], whole: false }, line('region 359,1269 681x643 + 0,2088 1080x132', '0,2088 1080x132', 'the input method said unknown in the same call')],
+    ['the stale landscape region beside a docked band', INPUT_SHOWN_LINE(true) + '  touchable region=SkRegion((0,948,2220,1080))\n', DOCKED_BAND, { panels: [], whole: false }, line('region 0,948 2220x132', '0,1398 1080x822', 'no rect of it is the band')],
+    ['a strip one pixel off', GBOARD.floating.touchable, { ...GBOARD_STRIP, y: 2089, height: 131 }, { panels: [], whole: false }, line('region 359,1269 681x643 + 0,2088 1080x132', '0,2089 1080x131', 'no rect of it is the band')],
+    [
+      'a rect off the band\'s screen dropped, the panel kept',
+      INPUT_SHOWN_LINE(true) + '  touchable region=SkRegion((359,1269,1040,1912)(0,948,2220,1080)(0,2088,1080,2220))\n',
+      GBOARD_STRIP,
+      { panels: [GBOARD_PANEL], whole: false },
+      line('region 359,1269 681x643 + 0,948 2220x132 + 0,2088 1080x132', '0,2088 1080x132', '1 of its rects lie outside the screen the band spans, or have no area', 'only part of it is'),
+    ],
+    ['the witness without a region (shown: the call ran)', INPUT_SHOWN_LINE(true), GBOARD_STRIP, { panels: [], whole: false }, line('region', '0,2088 1080x132', 'the region could not be read')],
+  ])('refused — %s: the answer says what was admitted, and the one stderr line says why', async (_name, out, band, answer, notice) => {
+    const said = notices();
+    await expect(answering(out).keyboard.panels(band)).resolves.toStrictEqual(answer);
+    expect(said.mock.calls).toEqual([[notice]]);
+  });
+
+  it('the witness hidden without a region: nothing to judge, nothing said', async () => {
+    const said = notices();
+    await expect(answering(INPUT_SHOWN_LINE(false)).keyboard.panels(GBOARD_STRIP)).resolves.toStrictEqual({ panels: [], whole: true });
+    expect(said).not.toHaveBeenCalled();
+  });
+
+  it('each distinct notice once per ADAPTER: the same adapter asked again says nothing new, a second adapter says it again — and an admitted panel says nothing', async () => {
+    const said = notices();
+    let out = INPUT_SHOWN_LINE(false) + FLOATING_REGION;
+    const exec: ExecFn = async () => ({ stdout: Buffer.from(out), stderr: '' });
+    const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec });
+    await adapter.keyboard.panels(GBOARD_STRIP);
+    await adapter.keyboard.panels(GBOARD_STRIP);
+    expect(said).toHaveBeenCalledTimes(1);
+    out = GBOARD.floating.touchable;
+    await expect(adapter.keyboard.panels(GBOARD_STRIP)).resolves.toStrictEqual({ panels: [GBOARD_PANEL], whole: true });
+    expect(said).toHaveBeenCalledTimes(1);
+    out = INPUT_SHOWN_LINE(true);
+    await adapter.keyboard.panels(GBOARD_STRIP); // another line: said
+    expect(said).toHaveBeenCalledTimes(2);
+    out = INPUT_SHOWN_LINE(false) + FLOATING_REGION;
+    await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec }).keyboard.panels(GBOARD_STRIP);
+    expect(said).toHaveBeenCalledTimes(3);
+    expect(said.mock.calls[2]).toEqual(said.mock.calls[0]);
   });
 
   it.each([
     ['adb exits non-zero', execErrorLikeExec('adb shell …', 1, "error: device 'emulator-5554' not found")],
     ['the call times out', execErrorLikeExec('adb shell …', null, '', { timedOut: true })],
     ['adb cannot be spawned', new Error('spawn adb ENOENT')],
-  ])('a failing call does not throw — %s → witness unknown, no region', async (_name, failure) => {
+  ])('a failing call does not throw — %s → no panel, whole (nothing learned, nothing refused), nothing said', async (_name, failure) => {
+    const said = notices();
     const fn: ExecFn = async () => {
       throw failure;
     };
-    await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.touchable()).resolves.toEqual({ witness: 'unknown', region: undefined });
+    await expect(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).keyboard.panels(GBOARD_STRIP)).resolves.toStrictEqual({ panels: [], whole: true });
+    expect(said).not.toHaveBeenCalled();
   });
 });
 

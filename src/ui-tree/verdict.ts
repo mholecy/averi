@@ -1,5 +1,5 @@
 import type { DeviceScreen, UiNode } from '../adapters/types.js';
-import { bareReadingOf, isBareTree } from './bare-tree.js';
+import { isBareTree } from './bare-tree.js';
 import { absentFromViewport, inferScreenSize } from './geometry.js';
 import { usableScreenOf } from './usable-screen.js';
 
@@ -94,31 +94,3 @@ function screenBoxes(viewport: DeviceScreen, tree: UiNode): readonly { width: nu
     return [viewport];
   }
 }
-
-/**
- * `the last UI tree read was bare, 7 nodes (roles: container ×6, image ×1)
- * holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), so it could not decide this —
- * the screen had not rendered by the deadline; compare with screenshot, and
- * a longer timeout may be all it needs` — the whole note a poll that timed
- * out on an `unknown` puts beneath its headline, its advice included, in
- * the flow (a `wait:` or `branch:` step) and in verify (an absent assert).
- * The shape and what it holds are the tree's bare-tree.ts#bareReadingOf; a
- * presented layer listed alone (its `presentedAlone`) holds
- * bare-tree.ts#PRESENTED_ALONE_CONTENTS instead, on a rendered screen no
- * longer timeout changes: its advice is to close the layer.
- * One spelling for both layers, here beside the verdict it explains;
- * `timeout` is the field's name in an averi.yaml step and in an assert spec
- * alike. The ladder's "every UI
- * tree read was bare, the last one …" (flow/engine.ts#describeUnreadCause)
- * is a different fact — a whole probe, not the last round — and keeps its
- * own sentence around the same reading.
- */
-export const bareTimeoutNote = (tree: UiNode): string => {
-  const { shape, presentedAlone, contents } = bareReadingOf(tree);
-  return (
-    `the last UI tree read was bare, ${shape} holding ${contents}, so it could not decide this — ` +
-    (presentedAlone ?
-      'the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'
-    : 'the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs')
-  );
-};

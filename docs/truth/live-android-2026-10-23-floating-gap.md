@@ -68,7 +68,7 @@ The judge no longer matches the reply against a fixed list of hand placements (`
 regions). Batch-11 floated Gboard to a third place (87,1243 937×792), and the list's miss read as "the IME was not
 floating there". Now live.ts reads averi's touchable query once, right after each kf case's launch
 (`LabState.imeTouchable`, averi's own `TOUCHABLE_COMMAND`). `live-forms.ts#measuredPanel` reads it with averi's own
-`parseTouchableRegion` and admits a panel by averi's own rules (`keyboard-cover.ts#panelsBeyond`), and the replies are
+`parseTouchableRegion` and admits a panel by averi's own rules (`android-wm.ts#panelsBeyond`), and the replies are
 held to that one panel. With no read, a failed read, no `mInputShown=true`, an unreadable region, one that does not hold
 the strip, no rect beyond it or several panels, the case is SKIP "no measured panel (…)". kf1 and kf2 also check their premise first
 (`gapPremise`): the submit wholly between the panel and the strip. Batch-11's panel covered the submit by 107 px, so they
@@ -100,7 +100,7 @@ calls are done, onto the final state (`state.imeTouchable`, the same `withMeasur
   MISMATCH "averi quoted keyboard X over ks (or: no panel) — the panel measured at launch and again after the calls is
   P" (kf3: "averi named over [..][..] …"), every distinct panel averi quoted named; an averi call that errored (an
   assert that ran no poll; for kf3, an error that is not averi's own `scroll_until <target> …` verdict, or one whose
-  tree read failed, scroll-text.ts#TREE_READ_FAILED) is "a harness fault, not a verdict on the panel over
+  tree read failed, ui-tree/miss.ts#READ_FAILED since A150) is "a harness fault, not a verdict on the panel over
   ks", as the picker-sheet cases name one; so is a record short of the case's replies (a SKIP with no second read);
   a visible kf3 stop is ok only when it names the panel it was judged above (`, judged above the soft keyboard over
   [l,t][r,b]`);

@@ -1,5 +1,6 @@
 import { parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
-import type { UiNode } from '../../src/adapters/types.js';
+import { panelsBeyond, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
+import type { KeyboardPanels, Rect, UiNode } from '../../src/adapters/types.js';
 import { drawnOverStrip } from '../../src/ui-tree/draw-order.js';
 
 /**
@@ -88,6 +89,18 @@ export const GBOARD = {
 /** The floating panel and its band, as rects (the fixtures' `(l,t,r,b)` read). */
 export const GBOARD_PANEL = { x: 359, y: 1269, width: 681, height: 643 } as const;
 export const GBOARD_STRIP = { x: 0, y: 2088, width: 1080, height: 132 } as const;
+
+/**
+ * What AndroidAdapter's `keyboard.panels(band)` answers for a touchable read — a raw `{witness, region}` or the
+ * command's text (read by averi's own parsers) — by Android's own rule (src/adapters/android-wm.ts#panelsBeyond), for
+ * a FakeKeyboard's `panelsAnswers`: a test that starts from a measured dump or a raw region keeps the real rule in its
+ * path, not a hand-written answer.
+ */
+export function admitted(band: Rect, read: TouchableRead | string): KeyboardPanels {
+  const touchable = typeof read === 'string' ? touchableRead(read) : read;
+  const { panels, refused } = panelsBeyond(band, touchable);
+  return { panels, whole: refused === undefined };
+}
 
 /**
  * Compose screens as uiautomator dumps them (2026-10-09 15:35–16:01 UTC,

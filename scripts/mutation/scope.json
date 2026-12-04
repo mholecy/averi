@@ -8,8 +8,8 @@
   "src/ui-tree/verdict.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/verdict.test.ts", "tests/ui-tree/bare-tree.test.ts", "tests/flow/condition.test.ts", "tests/flow/bare-tree-ladder.test.ts"],
-    "floor": 85,
-    "baseline": "87.18 % on 2026-12-01 (A85, joined: absenceVerdict judges on the usable screen; `npm run mutate -- --group core --force`, cold, alone, 501 s at load 3, on round/2026-12-01-w1a 991537b4): 39 mutants, 34 killed, 4 survived, 1 without coverage. Floor 85, two under the score's whole number"
+    "floor": 95,
+    "baseline": "97.14 % on 2026-12-04 (A150 review round 1: bareTimeoutNote and its mutants moved to ui-tree/miss.ts, 39 → 35 mutants; direct tests in tests/ui-tree/verdict.test.ts killed isBareTreeMemo's ask-once, absenceVerdict's no-match guard (a tree not sized) and screenBoxes' raw viewport where there is no usable screen; `npm run mutate -- --group core --force --mutate src/ui-tree/verdict.ts`, cold, 22 s, on refactor/a150-why-a-wait-ended): 35 mutants, 34 killed, 1 survived, equivalent: screenBoxes' `?.boxes` as `.boxes` (no usable screen throws into its own catch, which returns the raw viewport the `??` gives). Floor 85 → 95, two under the score's whole number"
   },
   "src/flow/wipes-ahead.ts": {
     "group": "core",
@@ -87,7 +87,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/geometry*.test.ts"],
     "floor": 95,
-    "baseline": "97.43 % on 2026-12-02 (round w1c at close, A82's screenOf on-layout rect, unchanged since w1a; `npm run mutate -- --group core --force`, cold, 354 s): 661 mutants, 640 killed, 4 timeouts counted killed, 17 survived. The floor stays"
+    "baseline": "97.42 % on 2026-12-04 (round R2's code review: A151 moved rectText to adapters/types.ts, re-exported here, 661 → 659 mutants; `npm run mutate -- --group core --force --mutate src/ui-tree/geometry.ts`, cold, 69 s, on round/2026-12-04-r2): 659 mutants, 636 killed, 6 timeouts counted killed, 17 survived — the same 17 as before. The floor stays"
   },
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
@@ -189,7 +189,7 @@
     "group": "android",
     "tests": ["tests/adapters/android-wm.test.ts", "tests/adapters/android-focused-window.test.ts", "tests/adapters/android-chooser.test.ts"],
     "floor": 95,
-    "baseline": "96.59 % on 2026-11-13 (A35 review round 1, the default display's two readers, defaultDisplayBlock and defaultDisplayFocusRead; `npm run mutate -- --group android --force --tempDirName reports/mutation/stryker-tmp-a35e`, cold, the group 24 s at load 7–15): 616 mutants, 595 killed, 21 survived; floor 94 → 95. Three survivors are new and equivalent: parseFocusedWindow's `w === undefined` as false (a NaN size clips every frame to none: unknown), defaultDisplayFocus's `?? ''` as any other string (no line in it reads), WINDOW_DISPLAY_RE's `^` (a block's own `mDisplayId=` line is its first); `\\d+` as `\\d` is killed by a display 12. 3 of A27's 21 are now killed (the `focus === undefined || w === undefined` group, gone with the reader); the other 18 as A27 left them"
+    "baseline": "97.12 % on 2026-12-04 (round R2's code review: touchableRead, TOUCHABLE_COMMAND's output read as one TouchableRead, shared by the adapter, the live harness and the tests' helper; `npm run mutate -- --group android --force --mutate src/adapters/android-wm.ts --tempDirName reports/mutation/stryker-tmp-r2`, cold, 13 s): 728 mutants, 707 killed, 21 survived — the same 21 as A151's run. The floor stays"
   },
   "src/adapters/android-tree-dialect.ts": {
     "group": "android",

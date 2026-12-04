@@ -1,14 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseInputShown, parseTouchableRegion } from '../../src/adapters/android-wm.js';
-import { KEYBOARD_ROLE, type KeyboardTouchable, type KeyboardWitness, type Rect, type SoftKeyboard, type UiNode } from '../../src/adapters/types.js';
+import { describe, expect, it, vi } from 'vitest';
+import { KEYBOARD_ROLE, type KeyboardPanels, type KeyboardWitness, type Rect, type SoftKeyboard, type UiNode } from '../../src/adapters/types.js';
 import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
-import { GBOARD, GBOARD_PANEL, GBOARD_STRIP } from '../helpers/android-dumps.js';
+import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, recorded, screen, type FakeKeyboard } from '../helpers/fake.js';
 
 // The keyboard reading (ui-tree/keyboard-cover.ts), through its interface:
 // `readKeyboard` over a FakeAdapter, with the oracle's calls counted on the
-// fake (`ScriptedAnswer.queries`) and the floating-Gboard rules over the
-// measured dumps (tests/helpers/android-dumps.ts).
+// fake (`ScriptedAnswer.queries`) and the floating panels admitted by Android's rule over the
+// measured dumps (tests/helpers/android-dumps.ts#admitted).
 
 /** An adapter with the oracle (the window model), its window state and witness scripted; the tree is never read. */
 function withOracle(window: SoftKeyboard, witness: KeyboardWitness = 'unknown', tree: UiNode = screen()): { fake: FakeAdapter; oracle: FakeKeyboard; tree: UiNode } {
@@ -17,11 +16,8 @@ function withOracle(window: SoftKeyboard, witness: KeyboardWitness = 'unknown', 
   return { fake, oracle, tree };
 }
 
-/** The three oracle calls a reading made: state(), touchable(), witness(). */
-const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.touchableAnswers.queries, oracle.witnessAnswers.queries];
-
-/** What the adapter's touchable() returns for a measured fixture — its own parsers over the real text, the input method's word overridable. */
-const touchableOf = (out: string, witness: KeyboardWitness = parseInputShown(out)): KeyboardTouchable => ({ witness, region: parseTouchableRegion(out) });
+/** The three oracle calls a reading made: state(), panels(), witness(). */
+const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.panelsAnswers.queries, oracle.witnessAnswers.queries];
 
 describe('readKeyboard — the one switch between the oracle and the tree', () => {
   const BAND = { x: 0, y: 539, width: 402, height: 335 };
@@ -146,7 +142,7 @@ describe('over / frameOver / overlapping — geometry, with the frame when it co
   it('the band and every panel are tested, and the rect that holds the point is named — the panel, when the panel is what covers', async () => {
     const floating = () => {
       const { fake } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
-      fake.attachedKeyboard.touchableAnswers.current = touchableOf(GBOARD.floating.touchable);
+      fake.attachedKeyboard.panelsAnswers.current = admitted(GBOARD_STRIP, GBOARD.floating.touchable);
       return readKeyboard(fake, screen());
     };
     expect(await floating().frameOver({ x: 540, y: 1586 })).toEqual({ kind: 'covered', frame: GBOARD_PANEL });
@@ -227,125 +223,53 @@ describe('anywhere / corroborated / unlocated — the questions with no point: t
   });
 });
 
-describe('the keyboard window\'s region, read only once the band is up — the floating-Gboard device check (2026-10-08)', () => {
+describe('the keyboard window\'s panels, asked only once the band is up — the floating-Gboard device check (2026-10-08)', () => {
+  // Which rects count, and the notice a refusal is said in, are the adapter's (A151): src/adapters/android-wm.ts#panelsBeyond,
+  // its cases in tests/adapters/android-wm.test.ts and android.test.ts. Here: what the reading does with the oracle's answer.
   const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
-  afterEach(() => vi.restoreAllMocks());
 
-  /** A reading of a shown band beside a scripted region, the stderr notice captured. */
-  const shownBeside = (band: Rect, touchable: KeyboardTouchable) => {
+  /** A reading of a shown band beside the panels the adapter admitted. */
+  const shownBeside = (band: Rect, answer: KeyboardPanels) => {
     const { fake, oracle } = withOracle({ state: 'shown', frame: band });
-    oracle.touchableAnswers.current = touchable;
+    oracle.panelsAnswers.current = answer;
     return { reading: readKeyboard(fake, screen()), oracle };
   };
-  const notices = () => vi.spyOn(console, 'error').mockImplementation(() => {});
-  const line = (region: string, band: string, clause: string, judged = 'no panel of it is') =>
-    `averi: the soft keyboard window's touchable ${region} beside its band ${band} — ${clause}, so ${judged} judged as covered ` +
-    '(docs/bugs/2026-10-05-android-floating-gboard-keyboard.md)';
 
-  it('floating, the input method saying shown in the same call: the band, then the panel — state() then touchable(), nothing said; the highest cover is the panel', async () => {
-    const said = notices();
-    const { reading, oracle } = shownBeside(GBOARD_STRIP, touchableOf(GBOARD.floating.touchable));
+  it('floating, the input method saying shown in the same call: the band, then the panel — state() then panels(); the highest cover is the panel', async () => {
+    const { reading, oracle } = shownBeside(GBOARD_STRIP, admitted(GBOARD_STRIP, GBOARD.floating.touchable));
     const cover = await reading.cover();
     expect(cover).toEqual({ rects: [GBOARD_STRIP, GBOARD_PANEL], top: GBOARD_PANEL, band: GBOARD_STRIP, gap: { x: 0, y: 1912, width: 1080, height: 176 }, remedy: { dismissal: 'back', advice: undefined } });
     expect(calls(oracle)).toEqual([1, 1, 0]);
-    expect(said).not.toHaveBeenCalled();
   });
 
-  it('docked: the region IS the band — the band alone, nothing to say, even with the input method not saying shown', async () => {
-    const said = notices();
-    for (const witness of ['shown', 'unknown'] as const) {
-      const { reading } = shownBeside(DOCKED_BAND, touchableOf(GBOARD.docked.touchable, witness));
-      expect((await reading.cover())?.rects).toStrictEqual([DOCKED_BAND]);
-    }
-    expect(said).not.toHaveBeenCalled();
+  it('panels() is asked of the band state() read', async () => {
+    const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
+    const asked = vi.spyOn(oracle, 'panels');
+    await readKeyboard(fake).cover();
+    expect(asked.mock.calls).toEqual([[GBOARD_STRIP]]);
+  });
+
+  it('docked: the region IS the band — the band alone', async () => {
+    const { reading } = shownBeside(DOCKED_BAND, admitted(DOCKED_BAND, GBOARD.docked.touchable));
+    expect((await reading.cover())?.rects).toStrictEqual([DOCKED_BAND]);
   });
 
   it('the highest cover: ties keep the band', async () => {
-    const { reading } = shownBeside(DOCKED_BAND, { witness: 'shown', region: [{ ...DOCKED_BAND, x: 1, width: 1079 }, DOCKED_BAND] });
+    const { reading } = shownBeside(DOCKED_BAND, admitted(DOCKED_BAND, { witness: 'shown', region: [{ ...DOCKED_BAND, x: 1, width: 1079 }, DOCKED_BAND] }));
     expect((await reading.cover())?.top).toBe((await reading.cover())?.band);
   });
 
-  it.each([
-    ['the input method says hidden', 'hidden' as const],
-    ['the input method could not be asked (unknown — no veto, but no evidence either)', 'unknown' as const],
-  ])('nothing unless the input method says SHOWN in the same call: %s — the band alone, and the notice says so', async (_name, witness) => {
-    const said = notices();
-    const { reading } = shownBeside(GBOARD_STRIP, touchableOf(GBOARD.floating.touchable, witness));
+  it('a region refused whole (the input method not saying shown): the band alone — a point under the panel reads clear', async () => {
+    const { reading } = shownBeside(GBOARD_STRIP, admitted(GBOARD_STRIP, { witness: 'hidden', region: [GBOARD_PANEL, GBOARD_STRIP] }));
     expect((await reading.cover())?.rects).toStrictEqual([GBOARD_STRIP]);
     expect(await reading.frameOver({ x: 540, y: 1586 })).toEqual({ kind: 'clear' });
-    expect(said.mock.calls).toEqual([
-      [line('region 359,1269 681x643 + 0,2088 1080x132', '0,2088 1080x132', `the input method said ${witness} in the same call`)],
-    ]);
   });
 
-  it('nothing from a region that does not hold the band exactly — the stale landscape one, the hidden strip beside a docked band, a strip one pixel off', async () => {
-    const said = notices();
-    const cases: [Rect, KeyboardTouchable, string, string][] = [
-      [DOCKED_BAND, touchableOf(GBOARD.staleLandscape.touchable, 'shown'), 'region 0,948 2220x132', '0,1398 1080x822'],
-      [DOCKED_BAND, touchableOf(GBOARD.hidden.touchable, 'shown'), 'region 0,2088 1080x132', '0,1398 1080x822'],
-      [{ ...GBOARD_STRIP, y: 2089, height: 131 }, touchableOf(GBOARD.floating.touchable), 'region 359,1269 681x643 + 0,2088 1080x132', '0,2089 1080x131'],
-    ];
-    for (const [band, touchable] of cases) {
-      const { reading } = shownBeside(band, touchable);
-      expect((await reading.cover())?.rects).toStrictEqual([band]);
-    }
-    expect(said.mock.calls).toEqual(cases.map(([, , region, band]) => [line(region, band, 'no rect of it is the band')]));
-  });
-
-  it('a rect beside a band it does hold that does not fit the screen the band spans (2220 > 1080 wide) is dropped, the rest admitted — "only part of it"', async () => {
-    const said = notices();
+  it('a region admitted in part: the panels kept are tested, and a point under one is covered', async () => {
     const stale = { x: 0, y: 948, width: 2220, height: 132 };
-    const { reading } = shownBeside(GBOARD_STRIP, { witness: 'shown', region: [GBOARD_PANEL, stale, GBOARD_STRIP] });
+    const { reading } = shownBeside(GBOARD_STRIP, admitted(GBOARD_STRIP, { witness: 'shown', region: [GBOARD_PANEL, stale, GBOARD_STRIP] }));
     expect((await reading.cover())?.rects).toEqual([GBOARD_STRIP, GBOARD_PANEL]);
-    expect(said.mock.calls).toEqual([
-      [
-        line(
-          'region 359,1269 681x643 + 0,948 2220x132 + 0,2088 1080x132',
-          '0,2088 1080x132',
-          '1 of its rects lie outside the screen the band spans, or have no area',
-          'only part of it is',
-        ),
-      ],
-    ]);
-  });
-
-  it('a zero-area, negative or below-the-band rect is dropped; the panel kept', async () => {
-    notices();
-    const flat = { x: 359, y: 1269, width: 681, height: 0 };
-    const negative = { x: -10, y: 1269, width: 100, height: 100 };
-    const below = { x: 0, y: 2200, width: 100, height: 100 };
-    const { reading } = shownBeside(GBOARD_STRIP, { witness: 'shown', region: [flat, negative, below, GBOARD_PANEL, GBOARD_STRIP] });
-    expect((await reading.cover())?.rects).toEqual([GBOARD_STRIP, GBOARD_PANEL]);
-  });
-
-  it('an unreadable region is none — said only when the input method answered (the call ran); a call that failed whole says nothing', async () => {
-    const said = notices();
-    expect((await shownBeside(GBOARD_STRIP, { witness: 'shown', region: undefined }).reading.cover())?.rects).toStrictEqual([GBOARD_STRIP]);
-    expect((await shownBeside(GBOARD_STRIP, { witness: 'unknown', region: undefined }).reading.cover())?.rects).toStrictEqual([GBOARD_STRIP]);
-    expect(said.mock.calls).toEqual([[line('region', '0,2088 1080x132', 'the region could not be read')]]);
-  });
-
-  it('an empty region: nothing beyond the band to refuse, nothing said', async () => {
-    const said = notices();
-    await shownBeside(GBOARD_STRIP, { witness: 'shown', region: [] }).reading.cover();
-    expect(said).not.toHaveBeenCalled();
-  });
-
-  it('each distinct notice once per ORACLE: the same oracle read again says nothing new, a second oracle says it again — and an admitted panel says nothing', async () => {
-    const said = notices();
-    const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
-    oracle.touchableAnswers.current = { witness: 'hidden', region: [GBOARD_PANEL, GBOARD_STRIP] };
-    await readKeyboard(fake).cover();
-    await readKeyboard(fake).cover();
-    expect(said).toHaveBeenCalledTimes(1);
-    oracle.touchableAnswers.current = { witness: 'shown', region: [GBOARD_PANEL, GBOARD_STRIP] };
-    expect((await readKeyboard(fake).cover())?.rects).toEqual([GBOARD_STRIP, GBOARD_PANEL]);
-    expect(said).toHaveBeenCalledTimes(1);
-    const other = withOracle({ state: 'shown', frame: GBOARD_STRIP });
-    other.oracle.touchableAnswers.current = { witness: 'hidden', region: [GBOARD_PANEL, GBOARD_STRIP] };
-    await readKeyboard(other.fake).cover();
-    expect(said).toHaveBeenCalledTimes(2);
-    expect(said.mock.calls[1]).toEqual(said.mock.calls[0]);
+    expect(await reading.frameOver({ x: 540, y: 1586 })).toEqual({ kind: 'covered', frame: GBOARD_PANEL });
   });
 
   it('cover never asks the witness, even over a shown band it would deny', async () => {
@@ -354,7 +278,7 @@ describe('the keyboard window\'s region, read only once the band is up — the f
     expect(calls(oracle)).toEqual([1, 1, 0]);
   });
 
-  it('hidden or unknown: one query, the region never asked', async () => {
+  it('hidden or unknown: one query, the panels never asked', async () => {
     for (const state of ['hidden', 'unknown'] as const) {
       const { fake, oracle } = withOracle({ state });
       expect(await readKeyboard(fake).cover()).toBeUndefined();
@@ -364,10 +288,11 @@ describe('the keyboard window\'s region, read only once the band is up — the f
 });
 
 describe('the cover\'s gap — the strip between a floating keyboard\'s panels and its band, which none of it covers', () => {
-  const region = (text: string) => touchableOf(`    touchable region=SkRegion(${text})\n`, 'shown');
-  const coverWith = async (touchable: ReturnType<typeof touchableOf>) => {
+  /** The panels Android admits beside the lab's strip for a region of `text`, the input method saying shown. */
+  const region = (text: string): KeyboardPanels => admitted(GBOARD_STRIP, `${INPUT_SHOWN_LINE(true)}    touchable region=SkRegion(${text})\n`);
+  const coverWith = async (answer: KeyboardPanels) => {
     const fake = new FakeAdapter({ s: screen() }, 's');
-    fake.attachKeyboard({ state: 'shown', frame: GBOARD_STRIP }).touchableAnswers.current = touchable;
+    fake.attachKeyboard({ state: 'shown', frame: GBOARD_STRIP }).panelsAnswers.current = answer;
     return readKeyboard(fake, screen()).cover();
   };
 

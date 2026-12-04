@@ -4,7 +4,7 @@ import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type Qu
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
 import { UNLOCATED_KEYBOARD } from '../ui-tree/keyboard-cover.js';
 import { tapPoint } from '../ui-tree/selectors.js';
-import { ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, withMissNote } from '../ui-tree/miss.js';
+import { ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { coverClause, marginBand, type Cover } from '../ui-tree/cover.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
@@ -572,9 +572,12 @@ const pointText = (p: Point): string => `(${p.x},${p.y})`;
  * The failure for every outcome but `visible`, and its class: `stuck`, `presented` and
  * `across` a plain Error (the element was there and seen); `covered` and `bound`
  * through resolve.ts#absenceError — ElementNotFoundError only when no read
- * at any swipe held a match and the last read succeeded, so an `optional:`
- * scroll_until to an element not on this screen is skipped "(not present)"
- * like a tap or a fill would be. `describe` is the target as
+ * at any swipe held a match, the last read succeeded and its miss saw the
+ * screen (ui-tree/miss.ts#missSawScreen: not a bare read, nor a layer listed
+ * alone), so an `optional:` scroll_until to an element not on this screen is
+ * skipped "(not present)" like a tap or a fill would be; on a bare read or
+ * beneath such a layer it is a plain Error, its note already inside its one
+ * line, and the skip says that line. `describe` is the target as
  * the caller spelled it (resolve.ts#describeTarget). `within` a within.ts#WithinRefusedError, its refusal's kind on
  * it (D81). `remedy`: how the caller names a scroll view as `within` (`WITHIN_REMEDY`) — its rect (the MCP tool, the
  * default) or an element spec (a flow, D81, which cannot give a rect) — chosen here, once, for every sentence.
@@ -1320,18 +1323,16 @@ function unseenText({ strokes, within, toward }: UnseenStrokes): string {
 }
 
 /**
- * A failure's words when the device's tree read failed (`readFailed`, `neverRead`): the device's fault, not a reading.
- * Exported so the truth reader can tell it from averi's own refusals.
+ * What the target was short of at the bound — one switch over the shortfall. A failed tree read (`readFailed`,
+ * `neverRead`) is the device's fault, not a reading, quoted by its first line as every one-line reply quotes it
+ * (ui-tree/miss.ts#unreadWords).
  */
-export const TREE_READ_FAILED = 'last UI tree read failed';
-
-/** What the target was short of at the bound — one switch over the shortfall. */
 function shortText(short: Shortfall): string {
   switch (short.of) {
     case 'readFailed':
-      return `${TREE_READ_FAILED}: ${short.error.message}`;
+      return unreadWords(short.error);
     case 'neverRead':
-      return `no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — ${TREE_READ_FAILED}: ${short.error.message}`;
+      return `no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — ${unreadWords(short.error)}`;
     case 'clipped': {
       const { judged } = short;
       const { facts } = judged.standing;

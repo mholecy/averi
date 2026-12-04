@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
-import { absenceVerdict, bareTimeoutNote, presenceVerdict } from '../../src/ui-tree/verdict.js';
-import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
+import { absenceVerdict, isBareTreeMemo, presenceVerdict } from '../../src/ui-tree/verdict.js';
 import { node } from '../helpers/fake.js';
 
 /**
@@ -71,6 +70,45 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
     const malformed = { ...node({ role: 'container', rect: box(0, 0) }), children: undefined } as unknown as UiNode;
     expect(absenceVerdict([shown], PORTRAIT, malformed)).toBe('no');
   });
+
+  it('no usable screen (a device size that is not usable, an unbounded height) and a window the tree does not vouch for: judged on the raw viewport', () => {
+    // usableScreenOf answers undefined (types.ts#usableSize refuses the device, the idb window is unreliable), so the
+    // raw viewport is the one box — a match inside its width is visible, not absent for want of a box.
+    const shown = text(0, 100);
+    expect(absenceVerdict([shown], { width: 402, height: Number.POSITIVE_INFINITY }, idbLandscape(text(0, 300, 'Title'), shown))).toBe('no');
+  });
+
+  it('no match: absent with the tree not sized — nothing of it is read once its bareness is known', () => {
+    const tree = node({ role: 'container', rect: box(402, 874), children: [text(0, 100, 'Title')] });
+    expect(isBareTreeMemo(tree)).toBe(false);
+    const reads = readsOf(tree);
+    expect(absenceVerdict([], PORTRAIT, tree)).toBe('yes');
+    expect(reads()).toBe(0);
+  });
+});
+
+/**
+ * Counts reads of `tree`'s rect and children from now on: what any walk of it (isBareTree, inferScreenSize) touches
+ * first.
+ */
+function readsOf(tree: UiNode): () => number {
+  let reads = 0;
+  for (const key of ['rect', 'children'] as const) {
+    const value = tree[key];
+    Object.defineProperty(tree, key, { get: () => (reads++, value) });
+  }
+  return () => reads;
+}
+
+describe('isBareTreeMemo — asked once per tree object', () => {
+  it('a second ask of the same tree answers from the memo and walks nothing', () => {
+    const tree = node({ role: 'container', rect: box(402, 874), children: [] });
+    expect(isBareTreeMemo(tree)).toBe(true);
+    const reads = readsOf(tree);
+    expect(isBareTreeMemo(tree)).toBe(true);
+    expect(presenceVerdict([], tree)).toBe('unknown');
+    expect(reads()).toBe(0);
+  });
 });
 
 /**
@@ -81,41 +119,11 @@ describe('absenceVerdict — judged on the usable screen, turned as the tree\'s 
  * bare tree (ui-tree/bare-tree.ts#isBareTree), so neither question is
  * answered.
  */
-/** The bare note of an unmarked tree, or of a presented layer still loading, around `shape`. */
-const loading = (shape: string): string =>
-  `the last UI tree read was bare, ${shape} holding nothing of the app's (only wrappers, unlabeled decoration, ` +
-  "or iOS's status bar and launch icon), so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, " +
-  'and a longer timeout may be all it needs';
-
 describe('presenceVerdict and absenceVerdict on an empty medium sheet', () => {
   const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json', import.meta.url), 'utf8'));
 
   it('the fail-closed answer for a host target under an empty medium sheet: unknown, present or absent', () => {
     expect(presenceVerdict([], tree)).toBe('unknown');
     expect(absenceVerdict([], PORTRAIT, tree)).toBe('unknown');
-  });
-
-  // Its root is marked presented (adapters/ios-tree-source.ts#listsPresentedLayer): the screen is rendered, and no
-  // longer poll brings in what lies beneath the sheet — so the timeout's note says the layer, not "had not rendered".
-  it('a poll that timed out on it: the note says the presented layer listed alone and to close it — not "a longer timeout may be all it needs"', () => {
-    expect(bareTimeoutNote(tree)).toBe(
-      'the last UI tree read was bare, 4 nodes (roles: other ×3, container ×1) holding only a presented layer, listed alone and listing nothing ' +
-        'of its own (the screen beneath it is not in this read), so it could not decide this — the screen is rendered and no longer timeout ' +
-        'changes this read: close the layer, or compare with screenshot',
-    );
-  });
-
-  it('the same on Android: an empty floating dialog window, marked dialog, says the presented layer', () => {
-    expect(bareTimeoutNote(emptyDialog())).toMatch(/^the last UI tree read was bare, 2 nodes \(roles: container ×1, other ×1\) holding only a presented layer, .* close the layer, or compare with screenshot$/);
-  });
-
-  it('a presented layer holding a spinner is still loading: the idb sheet and the Android dialog keep the "had not rendered" note', () => {
-    expect(bareTimeoutNote(spinnerSheet())).toBe(loading('5 nodes (roles: other ×3, container ×1, progress ×1)'));
-    expect(bareTimeoutNote(spinnerDialog())).toBe(loading('3 nodes (roles: container ×2, progress ×1)'));
-  });
-
-  it('the root\'s mark is the switch: the same read unmarked keeps the bare note byte for byte', () => {
-    const { presentation: _mark, ...unmarked } = tree;
-    expect(bareTimeoutNote(unmarked)).toBe(loading('4 nodes (roles: other ×3, container ×1)'));
   });
 });

@@ -181,7 +181,7 @@ export function recheck(now: Covering, waitedMs: number): 'back' | 'hold' | 'ref
  *     floating Gboard keeps a 132-px inset band (`covering` here, `back` by
  *     the row below — which hid it and left the form, measured), its panel
  *     being a second rect of the IME window's region, read beside the band
- *     (`panels`, ui-tree/keyboard-cover.ts#panelsBeyond). The row stays, for
+ *     (`panels`, adapters/android-wm.ts#panelsBeyond). The row stays, for
  *     the disagreement it names — the one window-hidden read seen with an IME
  *     on screen was the panel still coming up, right after the focus tap, and
  *     another IME or Android version is unmeasured. Not `back`:

@@ -7,6 +7,7 @@ import { KEYBOARD_HIDE_DELAY_MS } from '../../src/interact/keyboard-model.js';
 import { KEYBOARD_DISAGREEMENT_BUDGET_MS, KEYBOARD_DISAGREEMENT_POLL_MS, dismissal, recheck } from '../../src/interact/keyboard-window.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { readKeyboard, type Covering } from '../../src/ui-tree/keyboard-cover.js';
+import { admitted } from '../helpers/android-dumps.js';
 import { FAST, FakeAdapter, node, recorded, screen } from '../helpers/fake.js';
 import { boundReads } from '../helpers/terminal-read.js';
 
@@ -76,7 +77,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     const fake = loginFake();
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_password', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'tap:540,1166']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'tap:540,1166']);
     expect(fake.attachedKeyboard.witnessAnswers.queries).toBe(0); // the independent witness is never asked on an ordinary tap
     expect(fake.keys).toEqual([]);
     expect(result).toEqual({ note: undefined, keyboardHidden: undefined });
@@ -93,7 +94,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
       move(key, self);
     };
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
     expect(sleptBeforeBack).toEqual([FAST.pollMs]); // the hide delay comes AFTER the key press, not before it
     expect(fake.tapPoints).toEqual([{ x: 249, y: SUBMIT_AFTER_RESIZE_Y + 66 }]); // not the stale (249,1466)
     expect(result).toEqual({ note: NOTE, keyboardHidden: NOTE });
@@ -332,7 +333,7 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
     const without = await run();
     const withThem = await run([TITLE_TAP, ACCESSORY]);
     expect(withThem).toEqual(without);
-    expect(withThem.events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
+    expect(withThem.events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
     expect(withThem.taps).toEqual(['login_submit']);
   });
 });
@@ -365,7 +366,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     const fake = loginFake();
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
     expect(result).toEqual({ note: NOTE, keyboardHidden: NOTE });
   });
 
@@ -374,7 +375,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     fake.attachedKeyboard.windowAnswers.queue = [SHOWN, { state: 'hidden' }];
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'keyboard?', 'read', 'read', 'tap:249,1466']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'read', 'read', 'tap:249,1466']);
     expect(fake.keys).toEqual([]);
     expect(sleeps).toEqual([FAST.pollMs, POLL, FAST.pollMs]);
     const sentence = `${DISAGREEMENT}; waited 500ms for it to clear`;
@@ -388,7 +389,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     fake.live().children.push(node({ role: 'button', identifier: 'bar', label: 'Bar', rect: { x: 0, y: 1450, width: 1080, height: 120 } }));
     const events = recorded(fake);
     await expect(resolveClearOfKeyboard(fake, 'id:login_submit', FAST)).rejects.toThrow('id:login_submit is under button "Bar" (0,1450 1080x120) at its centre (249,1466)');
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'keyboard?', 'read', 'read', 'keyboard?']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'read', 'read', 'keyboard?']);
     expect(fake.keys).toEqual([]);
   });
 
@@ -403,7 +404,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
       return ask.call(fake.attachedKeyboard);
     };
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'keyboard?', 'touchable?', 'witness?', 'keyboard?', 'touchable?', 'witness?', 'keyboard?', 'read', 'read', 'tap:249,1566']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'panels?', 'witness?', 'keyboard?', 'read', 'read', 'tap:249,1566']);
     expect(sleeps).toEqual([FAST.pollMs, POLL, POLL, POLL, FAST.pollMs]);
     expect(fake.keys).toEqual([]);
     expect(result.keyboardHidden).toBe(`${DISAGREEMENT}; waited 1500ms for it to clear`);
@@ -433,9 +434,9 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
     expect(events).toEqual([
-      'read', 'read', 'keyboard?', 'touchable?', 'witness?', // vetoed
-      'keyboard?', 'touchable?', 'witness?', // still disagreeing (the band up: its region read too)
-      'keyboard?', 'touchable?', 'witness?', 'key:back', // the witness now confirms
+      'read', 'read', 'keyboard?', 'panels?', 'witness?', // vetoed
+      'keyboard?', 'panels?', 'witness?', // still disagreeing (the band up: its region read too)
+      'keyboard?', 'panels?', 'witness?', 'key:back', // the witness now confirms
       'read', 'read', 'keyboard?', 'tap:249,1766',
     ]);
     expect(sleeps).toEqual([FAST.pollMs, POLL, POLL, KEYBOARD_HIDE_DELAY_MS, FAST.pollMs]);
@@ -517,7 +518,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     expect(fake.keys).toEqual([]);
     expect(fake.taps).toEqual([]);
     expect(sleeps).toEqual([FAST.pollMs, POLL, POLL, POLL, POLL, POLL, POLL]);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', ...Array(6).fill(['keyboard?', 'touchable?', 'witness?']).flat()]);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', ...Array(6).fill(['keyboard?', 'panels?', 'witness?']).flat()]);
   });
 
   it('witness CANNOT TELL at the first ask: back (the fallback), asked once and before the key', async () => {
@@ -525,7 +526,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     fake.attachedKeyboard.witnessAnswers.current = 'unknown';
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:login_submit', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:249,1766']);
     expect(result.keyboardHidden).toBe(NOTE);
   });
 
@@ -674,7 +675,7 @@ describe('the two decisions that carry a rule — recheck (the budget, over the 
     const oracle = fake.attachKeyboard(window[args[0]], args.length === 1 ? 'shown' : args[1]);
     expect(await dismissal(readKeyboard(fake))).toBe(expected);
     expect(oracle.witnessAnswers.queries).toBe(args.length === 1 ? 0 : 1);
-    expect(oracle.touchableAnswers.queries).toBe(0); // no point: the region is never read
+    expect(oracle.panelsAnswers.queries).toBe(0); // no point: the region is never read
   });
 });
 
@@ -767,7 +768,8 @@ describe('dismissKeyboard — the `dismissal` decision, witness-vetoed', () => {
 describe('tapElement — a target under a FLOATING keyboard\'s panel, above its band (2026-10-08)', () => {
   const STRIP: Rect = { x: 0, y: 2088, width: 1080, height: 132 };
   const PANEL: Rect = { x: 359, y: 1269, width: 681, height: 643 };
-  const FLOATING_REGION = { witness: 'shown' as const, region: [PANEL, STRIP] };
+  /** The touchable read of the device check, the input method saying shown in the same call. */
+  const FLOATING_READ = { witness: 'shown' as const, region: [PANEL, STRIP] };
 
   function sepaFake() {
     const fake = new FakeAdapter(
@@ -784,7 +786,7 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
       'form',
     );
     fake.attachKeyboard({ state: 'shown', frame: STRIP }, 'shown');
-    fake.attachedKeyboard.touchableAnswers.current = FLOATING_REGION;
+    fake.attachedKeyboard.panelsAnswers.current = admitted(STRIP, FLOATING_READ);
     return fake;
   }
 
@@ -792,7 +794,7 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
     const fake = sepaFake();
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:message_for_payee_input', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:540,1586']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:540,1586']);
     expect(fake.keys).toEqual(['back']);
     expect(result.keyboardHidden).toBe('the soft keyboard covered id:message_for_payee_input; hidden before tapping');
   });
@@ -803,8 +805,8 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:message_for_payee_input', FAST);
     expect(events).toEqual([
-      'read', 'read', 'keyboard?', 'touchable?', 'witness?', // vetoed
-      'keyboard?', 'touchable?', 'witness?', 'key:back', // still under the panel; the input method now confirms
+      'read', 'read', 'keyboard?', 'panels?', 'witness?', // vetoed
+      'keyboard?', 'panels?', 'witness?', 'key:back', // still under the panel; the input method now confirms
       'read', 'read', 'keyboard?', 'tap:540,1586',
     ]);
     expect(fake.keys).toEqual(['back']);
@@ -817,13 +819,13 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
     const fake = sepaFake();
     const events = recorded(fake);
     await tapElement(fake, 'id:iban_input', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'touchable?', 'tap:540,1000']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'tap:540,1000']);
     expect(fake.keys).toEqual([]);
   });
 
   it('the input method not saying shown in the region\'s own call: no panel — the band alone (fail open)', async () => {
     const fake = sepaFake();
-    fake.attachedKeyboard.touchableAnswers.current = { ...FLOATING_REGION, witness: 'unknown' };
+    fake.attachedKeyboard.panelsAnswers.current = admitted(STRIP, { ...FLOATING_READ, witness: 'unknown' });
     await tapElement(fake, 'id:message_for_payee_input', FAST);
     expect(fake.keys).toEqual([]);
     expect(fake.tapPoints).toEqual([{ x: 540, y: 1586 }]);

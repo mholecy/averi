@@ -5,13 +5,13 @@ import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
-import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion } from './android-wm.js';
+import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
 import { sleep } from '../util/sleep.js';
 import { formatSeconds } from '../util/duration.js';
-import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardTouchable, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type ChooserSheet, type LinkChooser, type ScreenCapture, type SoftKeyboard, type UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SoftKeyboard, type UiNode } from './types.js';
 
 const KEYCODES: Record<Key, string> = { back: '4', home: '3', enter: '66' };
 
@@ -205,15 +205,24 @@ export class AndroidAdapter implements DeviceAdapter {
    * adb call with its own budget: keyboardState (`dumpsys window displays`,
    * the frame) and keyboardWitness (`dumpsys input_method`, the input
    * method's own word). Their measured costs are on those two methods.
-   * A third, keyboardTouchable (the IME window's touchable
-   * region with `mInputShown`, one adb call), asked only once `state()` has
-   * read the band up — the floating-Gboard panel.
+   * A third, keyboardPanels (keyboardTouchable's read of the IME window's
+   * touchable region with `mInputShown`, one adb call, judged by
+   * android-wm.ts#panelsBeyond), asked only once `state()` has read the band
+   * up — the floating-Gboard panel.
    */
   readonly keyboard: KeyboardOracle = {
     state: () => this.keyboardState(),
     witness: () => this.keyboardWitness(),
-    touchable: () => this.keyboardTouchable(),
+    panels: (band) => this.keyboardPanels(band),
   };
+  /**
+   * The refused-region notices keyboardPanels has written — each distinct one
+   * once per adapter. Per adapter, not per process: the registry keeps one
+   * adapter per (platform, device, tree-source kind), so a session says each
+   * notice once; a test that builds its own adapter starts with nothing said,
+   * and does not depend on which test ran first.
+   */
+  private readonly panelNotices = new Set<string>();
   private readonly exec: ExecFn;
   /**
    * The device every call targets, as `adb -s <serial>` — required:
@@ -1136,7 +1145,7 @@ export class AndroidAdapter implements DeviceAdapter {
    * portrait (`SkRegion((0,948,2220,1080))`) — which is why this is read only
    * once `state()` said shown, why `mInputShown` comes from the same call
    * (the two are of one moment), and why what counts is decided by
-   * ui-tree/keyboard-cover.ts#panelsBeyond, not here.
+   * android-wm.ts#panelsBeyond (keyboardPanels, below), not here.
    *
    * Cost: one adb call running two filtered dumpsys commands on the device
    * (TOUCHABLE_COMMAND) — UNMEASURED as one command (written with no adb
@@ -1152,14 +1161,39 @@ export class AndroidAdapter implements DeviceAdapter {
    * region: undefined }` — no panel, the band alone.
    * docs/bugs/2026-10-05-android-floating-gboard-keyboard.md
    */
-  private async keyboardTouchable(): Promise<KeyboardTouchable> {
+  private async keyboardTouchable(): Promise<TouchableRead> {
     let out: string;
     try {
       out = (await this.rawShell(TOUCHABLE_COMMAND, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
     } catch {
       return { witness: 'unknown', region: undefined };
     }
-    return { witness: parseInputShown(out), region: parseTouchableRegion(out) };
+    return touchableRead(out);
+  }
+
+  /**
+   * The oracle's `panels(band)`: keyboardTouchable's one read, judged by
+   * android-wm.ts#panelsBeyond beside `band`. A region it refused is said
+   * ONCE per distinct case and adapter (`panelNotices`), as the one-line
+   * `averi:` notice android-wm.ts#regionNotice builds, on stderr — the
+   * channel the adapters use for a non-fatal note (the screencap fallback
+   * above, adapters/wda.ts, adapters/ios.ts); stdout is the MCP protocol's.
+   * It reaches ONLY the server's stderr — not an MCP tool result, not a flow
+   * trace — so a device check that wants to know why a panel was not judged
+   * reads the server's log. Nothing else changes: the band alone, or the
+   * panels kept, and `whole` false so the reading opens no gap below them.
+   */
+  private async keyboardPanels(band: Rect): Promise<KeyboardPanels> {
+    const read = await this.keyboardTouchable();
+    const { panels, refused } = panelsBeyond(band, read);
+    if (refused !== undefined) {
+      const line = regionNotice(band, read, panels, refused);
+      if (!this.panelNotices.has(line)) {
+        this.panelNotices.add(line);
+        console.error(line);
+      }
+    }
+    return { panels, whole: refused === undefined };
   }
 
   /**

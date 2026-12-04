@@ -142,12 +142,12 @@ question:
   the grammar's own matcher), `verdict.ts` (an element question against one tree: `yes` / `no` / `unknown`, `unknown`
   only on a bare tree), `bare-tree.ts` (`isBareTree`: does the tree hold anything a user could read or act on;
   `treeShape` names one that does not, `bareReadingOf` reads one for the sentences that report it), `miss.ts` (`missOf`:
-  why a target is not in the tree — the one decision behind every not-found reply), `masked-value.ts` (mask
-  characters), `node-words.ts` (how a sentence names a node, `QuotedNode`
-  and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR 0043's A54
-  rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except under
-  `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a not-known-plain
-  input's partly masked reading said by its length).
+  why a wait ended unanswered — a failed read, a bare read, or what the read saw of the target: the one decision behind
+  every not-found reply), `masked-value.ts` (mask characters), `node-words.ts` (how a sentence names a node,
+  `QuotedNode` and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR
+  0043's A54 rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except
+  under `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a
+  not-known-plain input's partly masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the
@@ -390,7 +390,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     tap(x, y), longPress, swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
     typeable                          // which characters typeText can type (ADR 0037)
     fallback?: {note}                 // iOS `auto` read through idb: the line every claiming reply carries (ADR 0046)
-    keyboard?: KeyboardOracle         // Android: state(), witness(), touchable() — never throw
+    keyboard?: KeyboardOracle         // Android: state(), witness(), panels(band) — never throw
     keyboardAdvice?: string           // iOS: why this adapter cannot hide a keyboard, quoted verbatim
     dragSpeed?, treeReadSettles?, settleCadenceMs?, typingDelivery?   // measured platform facts
     logs(lastSeconds): string[]       // counted back on the device's clock (Android: one logcat, its sh does the sum)
@@ -416,8 +416,10 @@ error and trace line says the same, host paths stripped; the error's fields keep
   presented-window recognizers), `android-wm.ts` (the window manager's and input method's dumps: IME insets, status and
   navigation bands, touchable region, `mInputShown`, the focused window; the `dumpsys window displays`/`windows` reads
   answer for the default display, id 0, through `defaultDisplayBlock` and `defaultDisplayFocusRead`, ADR 0041's A35
-  amendment; the input method's reads have no display scope), `android-bounds.ts` (`[l,t][r,b]`),
-  `android-accessibility-order.ts` (AOSP's accessibility order of a ViewGroup's children, ADR 0015).
+  amendment; the input method's reads have no display scope; and the API-33 rules that admit a floating keyboard's
+  panel beside its band, `panelsBeyond`, which the oracle's `panels(band)` applies, ADR 0027's A151 amendment),
+  `android-bounds.ts` (`[l,t][r,b]`), `android-accessibility-order.ts` (AOSP's accessibility order of a ViewGroup's
+  children, ADR 0015).
 - What the device's shell receives has one owner, `adapters/adb-shell.ts`: every word quoted (`shellQuote`), `exec-out`
   left to the adb client, a raw line only by name. Whether a start started anything:
   `adapters/android-start.ts#runStart`.

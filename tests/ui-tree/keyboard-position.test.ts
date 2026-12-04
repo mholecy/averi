@@ -4,13 +4,12 @@ import { everyNode, KEYBOARD_ROLE, type KeyboardWitness, type SoftKeyboard, type
 import { drawOrder, type DrawOrder } from '../../src/ui-tree/draw-order.js';
 import { readKeyboard, type KeyboardCover, type KeyboardReading } from '../../src/ui-tree/keyboard-cover.js';
 import { coverLine, keyboardPosition, type KeyboardLine } from '../../src/ui-tree/keyboard-position.js';
-import { parseInputShown, parseTouchableRegion } from '../../src/adapters/android-wm.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { strokeLine } from '../../src/interact/scroll-read.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { lookAt, lookOn } from '../../src/ui-tree/look.js';
-import { GBOARD, GBOARD_STRIP } from '../helpers/android-dumps.js';
+import { GBOARD, GBOARD_STRIP, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, screen, type FakeKeyboard } from '../helpers/fake.js';
 
 // Where the soft keyboard lies on one look (ui-tree/keyboard-position.ts), through its interface: a position over a draw
@@ -30,8 +29,8 @@ function withOracle(window: SoftKeyboard, witness: KeyboardWitness = 'unknown'):
   const fake = new FakeAdapter({ s: screen() }, 's');
   return { fake, oracle: fake.attachKeyboard(window, witness) };
 }
-/** The three oracle calls a reading made: state(), touchable(), witness(). */
-const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.touchableAnswers.queries, oracle.witnessAnswers.queries];
+/** The three oracle calls a reading made: state(), panels(), witness(). */
+const calls = (oracle: FakeKeyboard): [number, number, number] => [oracle.windowAnswers.queries, oracle.panelsAnswers.queries, oracle.witnessAnswers.queries];
 
 /**
  * THE merge (`line`): the top edge nothing may be aimed or stroked under — a corroborated reading's cover top
@@ -245,7 +244,7 @@ describe('readingLine — asked of the reading at most once, and only when asked
   });
   it('a floating Gboard: the panel\'s top, read from the touchable region beside the strip', async () => {
     const { fake } = withOracle({ state: 'shown', frame: GBOARD_STRIP }, 'shown');
-    fake.attachedKeyboard.touchableAnswers.current = { witness: parseInputShown(GBOARD.floating.touchable), region: parseTouchableRegion(GBOARD.floating.touchable) };
+    fake.attachedKeyboard.panelsAnswers.current = admitted(GBOARD_STRIP, GBOARD.floating.touchable);
     expect(await readingLineOf(readKeyboard(fake))).toEqual({ y: 1269, witnessed: true });
   });
   it('asked twice: the reading\'s cover and corroborated are each asked once', async () => {
