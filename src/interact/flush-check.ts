@@ -134,8 +134,8 @@ import { axisOf, strokeLength, TOUCH_SLOP, type Direction } from './swipe.js';
  * probes toward that edge, with no proof, moved nothing (T12, `CHECKED_AFTER_HOLDS`) — nothing of it is cut there — and false, so it may be, `why`: no swipe or time
  * was left (`budget`); no clipping ancestor from the flush one outward has room for a stroke (`room`: a probe drawn
  * over the screen instead would touch down off the container and move nothing whatever lies beyond, so none is sent);
- * every one of them scrolls only across the edge (`axis`: a probe along it moves none of them —
- * interact/stroke-plan.ts#probeAcrossOnly); or the probe was drawn under twice TOUCH_SLOP and may have been a tap
+ * every one of them scrolls only across the edge (`axis`: a probe along it moves none of them — the plan's
+ * answer, interact/stroke-plan.ts#ProbePlan); or the probe was drawn under twice TOUCH_SLOP and may have been a tap
  * (`tap`).
  *
  * `fills`: flush with BOTH of its nearest container's `edges` along the scroll, and with ONE edge of no clipping
