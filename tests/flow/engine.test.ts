@@ -2664,8 +2664,11 @@ flows:
 
     // A failure after the element was found stays another error. The tap's own
     // resolution never saw it, but the presence check did — so the skip quotes
-    // the tap.
-    it('a tap SIGHTED by the presence check that then leaves for the whole tap budget: the tap\'s timeout, not (not present)', async () => {
+    // the tap. A platform override's tap is the same probed tap, so it says the same.
+    it.each([
+      ['a tap', 'tap: { id: submit_button }'],
+      ['a platform override\'s tap', 'android: { tap: { id: submit_button } }'],
+    ])('%s SIGHTED by the presence check that then leaves for the whole tap budget: the tap\'s timeout, not (not present)', async (_, inner) => {
       const fake = formFake();
       const real = fake.uiTree.bind(fake);
       let reads = 0;
@@ -2674,7 +2677,7 @@ flows:
         if (reads++ > 0) tree.children = tree.children?.filter((c) => c.identifier !== 'submit_button');
         return tree;
       };
-      expect(await skipOf(fake, 'tap: { id: submit_button }')).toEqual([
+      expect(await skipOf(fake, inner)).toEqual([
         `skipped id:"submit_button" (Timed out after ${FAST.tapTimeoutMs}ms waiting for element id:"submit_button" to appear)`,
       ]);
       expect(fake.taps).toEqual([]);
