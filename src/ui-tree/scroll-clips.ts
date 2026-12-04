@@ -4,7 +4,8 @@ import { everyNode, INPUT_ROLE, rectArea, rectIntersection, sameRect, type Rect,
 
 /**
  * Where a node is drawn under its scrolling ancestors: a tree's `Clips` (`clipsOf`), the frame each node's scroll views
- * draw it in (`Drawn`), the evidenced cuts at a clipping ancestor's edge (`Cut`) and the screen's largest scroller.
+ * draw it in (`Drawn`), the scroll views a stroke can move it in (`ScrollViewsOf`), each dialect's own, the evidenced
+ * cuts at a clipping ancestor's edge (`Cut`) and the screen's largest scroller.
  * Which nodes clip and scroll is scroll-containers.ts's; the rect and edge arithmetic read here is geometry.ts's.
  */
 
@@ -297,7 +298,10 @@ export interface DrawnFrame {
   readonly told: true;
   /** The ancestors' frames intersected; undefined when they share no area — nothing of the node can be drawn. */
   readonly frame: Rect | undefined;
-  /** The ancestors that scroll, nearest first: the scroll view a sentence names is one of them. */
+  /**
+   * The ancestors that scroll, nearest first — the scroll views that cut where it is drawn (`frame`): the scroll view a
+   * sentence names is one of them. Not `Clips.scrollViewsOf`, the ones a stroke can move it in.
+   */
   readonly scrollers: readonly UiNode[];
   /**
    * Whether the tree's source lists the node WHERE IT LIES (`clipsOf`'s `unclipped`, dialect.ts#TreeDialect.framesUnclipped:

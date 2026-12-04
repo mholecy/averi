@@ -159,7 +159,8 @@ question:
   (`treeFingerprint`, `sameTreeWithinPixel`), beside a spinner that keeps the fingerprint (`showsProgress`) and a
   sheet's detent (`sheetDetent`).
 - **Geometry** — `geometry.ts`: screen inference, viewport predicates, rect and edge arithmetic; `scroll-clips.ts`:
-  `clipsOf` (each node's clipping ancestors, slivers, drawn frame, scroll axes, one walk per question);
+  `clipsOf` (each node's clip chain, `cutChain`, slivers, drawn frame, the scroll views a stroke can move it in,
+  `scrollViewsOf`, each dialect's own and untold on idb, scroll axes, one walk per question);
   `scroll-containers.ts` (a node `clips` and/or `scrolls`, `clips ⇒ scrolls`); `sides.ts` (a rect's sides and the
   direction that brings one back); `later-edges.ts` (the one classification of Compose's cut at a later node,
   `LaterEdge`).

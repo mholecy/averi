@@ -8,9 +8,9 @@
 >
 > **Status (2026-10-16):** fixed on branch `arch/r21-strokes` (from `debc9b2`); unmeasured on a device. The cause was
 > not the one inferred below: the target IS found (WDA lists O and F, `best` is judged), but the stroke's candidates
-> were its CLIPPING chain alone (ui-tree/geometry.ts#Clips.scrollersOf), and WDA marks no node as clipping — the chain
+> were its CLIPPING chain alone (geometry.ts's `Clips.scrollersOf`, since A156 ui-tree/scroll-clips.ts#Clips.cutChain), and WDA marks no node as clipping — the chain
 > is empty for every node of a WDA tree, so every WDA stroke for a found target went over the screen box. The fix
-> (interact/scroll-rounds.ts#targetScrollers, since A1 interact/stroke-plan.ts#targetScrollers): the chain, else the ancestors that scroll on a tree of unclipped
+> (interact/scroll-rounds.ts's `targetScrollers`, since A1 stroke-plan.ts's, since A156 ui-tree/scroll-clips.ts#Clips.scrollViewsOf): the chain, else the ancestors that scroll on a tree of unclipped
 > frames (`Clips.drawnIn`'s `scrollers`, the very scroll view the reply names); and draw-order.ts#drawnOver now finds
 > its container among the nodes that SCROLL, not only those that clip, so what WDA draws over the scroll view (a
 > floating tab bar's items, a pinned button above the keyboard) cuts the stroke as it does on Android. Golden (vs
