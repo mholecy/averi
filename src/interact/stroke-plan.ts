@@ -441,11 +441,11 @@ export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction; rea
  *
  * The answer (`StrokePlan`), once. A refusal first, before any points are made (`StrokeRefusal`): the stroke across a
  * scroll view told across it once a read has found the target, or, before that, none of the named scroll view's room.
- * Then where the stroke would touch down, asked of the scene at the points as planned
+ * Then, with no gesture box, none to draw (`noBox`). Then where the stroke would touch down, asked of the scene at the points as planned
  * (ui-tree/standing.ts#Scene.presentedAt): on behalf of `read.target`, a surface of a screen presented over the
  * target's own; with no target, the cover of a layer the tree marks as presented, off that layer's own scroll views —
  * one there holds the stroke. Only the touch-down is asked: it is where the gesture is recognised. Not asked when this
- * round did not read or the stroke has no box; else the stroke is sent.
+ * round did not read; else the stroke is sent.
  */
 export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind }: StrokeAsk): StrokePlan {
   const m = open(memory);

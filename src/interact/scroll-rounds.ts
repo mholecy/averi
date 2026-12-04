@@ -166,8 +166,8 @@ export interface RoundSeen {
    * the round judges in (the tap's screen too). On a round
    * whose tree did not read it is the device as built and only its
    * `oriented` box is used: the frame stays the last one. Absent when there is none
-   * (screenBox threw): the frame stays, no container has room, and a stroke
-   * step carries no box — the driver throws why.
+   * (screenBox threw): the frame stays, no container has room, and where
+   * the round would stroke it takes the `noBox` step — the driver throws why.
    */
   screen?: UsableScreen;
   /** The stroke the previous `stroke` step drew, as sent. Required after `stroke`, refused otherwise. */
