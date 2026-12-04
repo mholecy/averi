@@ -563,7 +563,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
    * The sweep: on every node of every committed tree the answer is the rule a found target's strokes were taken by
    * before Clips gave it (A156) — the clipping ancestors when the node has any, else every ancestor that scrolls (the
    * drawn frame's makers); untold on idb. And it differs from the drawn frame's makers, which a too-large target is
-   * judged against (interact/scroll-read.ts#scrollViewsOf), on exactly the shapes above: a scroll view whose content
+   * judged against (interact/scroll-read.ts#drawnScrollViews), on exactly the shapes above: a scroll view whose content
    * fits beside one that scrolls now — scroll-collapsing's page and the chooser's lists.
    */
   it("the corpus: every node of every truth capture and chooser dump answers as the chain, else the drawn frame's makers; untold on every idb list; it differs from the makers on scroll-collapsing and the chooser dumps only", async () => {

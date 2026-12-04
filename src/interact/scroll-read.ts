@@ -468,8 +468,15 @@ export interface ScrollViewOf {
   readonly axis: ScrollAxis | undefined;
 }
 
-/** A node's scroll views, nearest first (scroll-clips.ts#Clips.drawnIn's `scrollers`), each with its axis (`Clips.axesOf`); none on a tree that tells none. */
-export function scrollViewsOf(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): ScrollViewOf[] {
+/**
+ * The scroll views `unfitAlong` judges a node against: the makers of the frame it is drawn in (scroll-clips.ts#Clips.drawnIn's
+ * `scrollers` — every ancestor that scrolls, nearest first), each with its axis (`Clips.axesOf`, by its rect); none on a
+ * tree that tells none. The drawn frame's on purpose, not the scroll views a stroke can move it in
+ * (`Clips.scrollViewsOf`): the room a too-large target is judged in is the frame it was judged clipped by, whose makers
+ * include a list whose content fits — the chooser's `resolver_list` inside its clipping `contentPanel` gives its rows
+ * their room. The two answers differ there and on scroll-collapsing only (tests/ui-tree/scroll-clips-trees.test.ts).
+ */
+export function drawnScrollViews(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): ScrollViewOf[] {
   return (toldFrame(clips.drawnIn(node))?.scrollers ?? []).map((scroller) => ({ node: scroller, axis: clips.axesOf(scroller.rect)?.axis }));
 }
 
@@ -501,7 +508,7 @@ export const unfitRoom = ({ along, scrollView }: Unfit): number => scrollView.re
 
 /**
  * Whether a target standing so (its standing's facts, its listed `rect`, its scroll views nearest first,
- * `scrollViewsOf`) is too large for its scroll view to show whole (`Unfit`), or undefined — judged along each axis it is
+ * `drawnScrollViews`) is too large for its scroll view to show whole (`Unfit`), or undefined — judged along each axis it is
  * clipped on, vertical first, and only where every fact is known:
  * - both its sides known on that axis — no side uiautomator cut at the screen (`unknownPast`), whose true size is larger
  *   than its rect by an unknown distance;

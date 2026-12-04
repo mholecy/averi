@@ -511,7 +511,8 @@ was "stuck … a layout defect" instead. Neither reply said why.
    - its scroll views' drawn frame (`StandingFacts.drawn`) IS the frame it was judged in on that axis
      (`StandingFacts.screen`), so neither the soft keyboard's line nor a system band cuts it;
    - the room-giving scroll view — the smallest of its scroll views along that axis (`Clips.drawnIn`'s `scrollers`, the
-     nearest of equals, `scroll-read.ts#scrollViewsOf`) — scrolls ON that axis as the tree tells it (`Clips.axesOf`):
+     nearest of equals, `scroll-read.ts#drawnScrollViews` since A156, 2026-12-04: the drawn frame's makers on purpose,
+     not `Clips.scrollViewsOf`) — scrolls ON that axis as the tree tells it (`Clips.axesOf`):
      the one exact offset is that scroll view's, and across it no swipe of it moves the match at all;
    - the drawn frame is that scroll view's along the axis within FIT_ROOM_PX: an outer scroll view's position that cuts
      it shorter (a page list scrolled so its carousel runs past its foot) gives the match more room once the page moves;

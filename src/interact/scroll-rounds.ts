@@ -1,6 +1,6 @@
 import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
 import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
-import { toldFrame, type ListedContent } from '../ui-tree/scroll-clips.js';
+import type { ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted } from '../ui-tree/node-words.js';
 import type { MarkedLayer } from '../ui-tree/presentation.js';
 import { screenChangedUnder, screenIdentity, type IdentifiedRead, type ScreenChange, type SheetDetent } from '../ui-tree/screen-identity.js';
@@ -14,7 +14,7 @@ import { noScrollStanding, outsideItsScrollView, type NoScrollStanding } from '.
 import { SIDES } from '../ui-tree/sides.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
 import type { Target, WaitEvidence } from './resolve.js';
-import { fullyClaimed, judgeRead, scrollViewsOf, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
+import { fullyClaimed, judgeRead, drawnScrollViews, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
 import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
@@ -1095,7 +1095,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     // first read that knows its size, before the stuck turn, saying why. Its scroll views are asked only of a clipped match.
     const clippedUnderFully = fully && best.standing.facts.clipped.length > 0;
     // Its scroll view's axis untold (Android's LazyRow): the call's own evidence, its direction and the strokes that moved it (D59).
-    const unfit = clippedUnderFully ? unfitAlong(best.standing.facts, best.node.rect, scrollViewsOf(now.facts.scene.clips, best.node), { direction: s.rules.direction, moves: cardMoves(s.motion) }) : undefined;
+    const unfit = clippedUnderFully ? unfitAlong(best.standing.facts, best.node.rect, drawnScrollViews(now.facts.scene.clips, best.node), { direction: s.rules.direction, moves: cardMoves(s.motion) }) : undefined;
     if (unfit !== undefined) return stop(s, { kind: 'unfit', swipes: s.swipes, judged: best, viewport, unfit });
     // Still clipped (`fully: true`) or under something of the app — only a
     // swipe that MOVES it can help.
@@ -1174,11 +1174,14 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // the way to hide it. See `observe` for what counts.
   let exhausted = observed?.exhausted;
   // The end turn (`EndTurn`): the content proven exhausted the caller's way, and the target past the far edge of the
-  // very scroll view that proved it — turn once toward it, rather than fail with that direction as advice. Only while a
-  // swipe and time are left for it: at the bound the failure names the side.
+  // very scroll view that proved it — turn once toward it, rather than fail with that direction as advice — when the
+  // judged match lies INSIDE that view: one of the scroll views a stroke moves it in
+  // (ui-tree/scroll-clips.ts#Clips.scrollViewsOf; interact/course.ts#turnAtEnd has the rest). Only while a swipe and
+  // time are left for it: at the bound the failure names the side.
   const ends = observed?.ends;
+  const lies = ends !== undefined && best !== undefined && now !== undefined ? now.facts.scene.clips.scrollViewsOf(best.node) : undefined;
   const turned =
-    exhausted === 'matches' && ends !== undefined && best !== undefined && now !== undefined && observed !== undefined && s.swipes < s.rules.maxSwipes && seen.elapsedMs < s.rules.timeoutMs && insideScrollView(best, ends, now.facts)
+    exhausted === 'matches' && ends !== undefined && best !== undefined && observed !== undefined && lies?.told === true && lies.views.includes(ends) && s.swipes < s.rules.maxSwipes && seen.elapsedMs < s.rules.timeoutMs
       ? turnAtEnd(s.course, { target: best.node.rect, view: ends.rect, proof: endProof(s, ends, 'matches', observed.streaks), after: s.swipes })
       : undefined;
   if (turned !== undefined) {
@@ -1433,14 +1436,6 @@ function stop(s: Mutable<State>, outcome: ScrollOutcome): { state: Rounds; step:
  */
 function endProof(s: State, view: UiNode, unchanged: 'matches' | 'tree', streaks: Streaks): Omit<EndProof, 'way'> {
   return { scrollView: quoted(view), unmoved: Math.min(unchanged === 'tree' ? streaks.tree : streaks.all, s.swipes) };
-}
-
-/**
- * The end turn's condition the tree answers (`EndTurn`, interact/course.ts#turnAtEnd has the rest): the judged match
- * lies INSIDE `view` — one of the scroll views it is drawn in (ui-tree/scroll-clips.ts#Clips.drawnIn).
- */
-function insideScrollView(best: Judged, view: UiNode, facts: TreeFacts): boolean {
-  return toldFrame(facts.scene.clips.drawnIn(best.node))?.scrollers.includes(view) === true;
 }
 
 /** The top sheet's detent at the first read that read against the last (`DetentMove`): both read, as many grabbers, values differing. */
