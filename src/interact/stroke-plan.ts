@@ -392,46 +392,35 @@ export interface AcrossOnly {
 /**
  * Which side of a box `roomAlong` measured: a vertical stroke's `height`, a sideways stroke's `width` — or, for a
  * sideways stroke where a line cutting or touching the box leaves less than TOUCH_SLOP of it above
- * (`sidewaysHeight`), the box's `height above the line`; and so too, 0, for a box of no height no line cuts (no caller
- * hands one: adapters/types.ts#rectIntersection meets boxes only with area, and `clearLane` cuts a sideways stroke's
- * box along it alone).
+ * (`sidewaysHeight`), the box's `height above the line`, never without that line.
  */
-export type RoomSide = SideFloor['side'];
+export type RoomSide = RoomMeasure['side'];
 
 /**
- * A side measured and the `floor` its length must reach to hold a stroke, which follows from it: MIN_STROKE_BOX along
- * the stroke (a vertical stroke's `height`, a sideways stroke's `width`), TOUCH_SLOP for a sideways stroke's line
- * (`height above the line`). No other pairing is one.
+ * A box's room for a stroke, measured once (`roomAlong`): the `side` measured, its length there (`room`), and the
+ * `floor` that length must reach to hold a stroke, which follows from the side — MIN_STROKE_BOX along the stroke (a
+ * vertical stroke's `height`, a sideways stroke's `width`), TOUCH_SLOP for a sideways stroke's line (`height above
+ * the line`); no other pairing is one. `line`: the line the box was measured above — the keyboard's top, or what is
+ * drawn over the box — set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's
+ * line (left under TOUCH_SLOP), so always with the height above the line.
  */
-export type SideFloor =
-  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX }
-  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP };
-
-/**
- * A box's room for a stroke, measured once (`roomAlong`): the `side` measured with its `floor` (`SideFloor`), and its
- * length there (`room`). `line`: the line the box was measured above — the keyboard's top, or what is drawn over the
- * box — set only when it cuts the side measured: a vertical stroke's height, or a sideways stroke's line (left under
- * TOUCH_SLOP).
- */
-export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> = SideFloor & {
-  readonly room: number;
-  readonly line?: Line;
-};
+export type RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> = { readonly room: number } & (
+  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX; readonly line?: Line }
+  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP; readonly line: Line }
+);
 
 /**
  * What a named scroll view had of room when it had none — the facts the plan's refusal (`StrokeRefusal`'s `noRoom`) and
  * the stop's (interact/within.ts#WithinRefusal's `noRoom`, the same refusal handed on whole) share: its `rect`, the
  * stroke's `toward`, and its measure on the gesture box above the keyboard (`RoomMeasure`, from `roomAlong`; a `room`
  * of 0 when none of it lies there), whole — its `line` as `keyboard` (`Memory.keyboard`, its line and its remedy), set
- * when the keyboard is the measure's reason. `room` is under `floor`, or at least that and cut under it by what is
- * drawn over the scroll view (the cut `overlayTop`, the function, computes).
+ * when the keyboard is the measure's reason, so always with the height above it. `room` is under `floor`, or at least
+ * that and cut under it by what is drawn over the scroll view (the cut `overlayTop`, the function, computes).
  */
-export type NamedNoRoom = SideFloor & {
-  readonly room: number;
-  readonly rect: Rect;
-  readonly toward: Direction;
-  readonly keyboard?: KeyboardUp;
-};
+export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction; readonly room: number } & (
+  | { readonly side: 'height' | 'width'; readonly floor: typeof MIN_STROKE_BOX; readonly keyboard?: KeyboardUp }
+  | { readonly side: 'height above the line'; readonly floor: typeof TOUCH_SLOP; readonly keyboard: KeyboardUp }
+);
 
 /**
  * The stroke a round draws next, decided without drawing it — so the bound can ask where the stroke it holds back
@@ -547,9 +536,10 @@ function sidewaysHeight(top: number, bottom: number, keyboardTop: number | undef
  * the line cuts the box (at or below its bottom it does not), MIN_STROKE_BOX its floor. A sideways stroke's is the
  * width, MIN_STROKE_BOX its floor, while its line has room (`sidewaysHeight`: TOUCH_SLOP of the box above a line that
  * cuts or touches it); else the height above the line, TOUCH_SLOP its floor. No `met` — none of the box on the gesture
- * box — is 0 of the side along the stroke, the line no reason. `roomIn` judges room by it, `roomOfNamed` hands on its
- * lack, and interact/scroll-text.ts#noRoomText words it. (`clearLane` does not measure a box's room: it picks, inside
- * a box that has it, the longest stretch between nested scroll views.)
+ * box — is 0 of the side along the stroke, the line no reason, and so is a box of no height that no line cuts (a
+ * sideways stroke's width, 0 of it: there is no line to measure above). `roomIn` judges room by it, `roomOfNamed`
+ * hands on its lack, and interact/scroll-text.ts#noRoomText words it. (`clearLane` does not measure a box's room: it
+ * picks, inside a box that has it, the longest stretch between nested scroll views.)
  */
 export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | undefined, toward: Direction, line: Line | undefined): RoomMeasure<Line> {
   const vertical = axisOf(toward) === 'vertical';
@@ -560,9 +550,11 @@ export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | u
     return { side: 'height', room: Math.max(0, line.lineY - met.y), floor: MIN_STROKE_BOX, line };
   }
   if (sidewaysHeight(met.y, bottom, line?.lineY) > 0) return { side: 'width', room: met.width, floor: MIN_STROKE_BOX };
-  // No room for the stroke's line: a box of no height that no line cuts (0, the line no reason), or one a line cuts
-  // or touches under TOUCH_SLOP from its top (the height above it, with the line).
-  if (line === undefined || line.lineY > bottom) return { side: 'height above the line', room: 0, floor: TOUCH_SLOP };
+  // No room for the stroke's line: a box of no height that no line cuts — none of the box, as no `met` is (no caller
+  // hands one: adapters/types.ts#rectIntersection meets boxes only with area, and `clearLane` cuts a sideways stroke's
+  // box along it alone) — or one a line cuts or touches under TOUCH_SLOP from its top (the height above it, with the
+  // line).
+  if (line === undefined || line.lineY > bottom) return { side: 'width', room: 0, floor: MIN_STROKE_BOX };
   return { side: 'height above the line', room: Math.max(0, line.lineY - met.y), floor: TOUCH_SLOP, line };
 }
 
@@ -571,8 +563,11 @@ export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | u
  * `gesture` for a stroke `toward`, above `keyboard`'s line — the measure's line said as the keyboard.
  */
 function roomOfNamed(rect: Rect, gesture: Rect, toward: Direction, keyboard: KeyboardUp | undefined): NamedNoRoom {
-  const { line, ...measure } = roomAlong(rectIntersection(gesture, rect), toward, keyboard);
-  return { rect: { ...rect }, toward, ...measure, ...(line !== undefined && { keyboard: line }) };
+  const measure = roomAlong(rectIntersection(gesture, rect), toward, keyboard);
+  if (measure.side === 'height above the line') {
+    return { rect: { ...rect }, toward, side: measure.side, room: measure.room, floor: measure.floor, keyboard: measure.line };
+  }
+  return { rect: { ...rect }, toward, side: measure.side, room: measure.room, floor: measure.floor, ...(measure.line !== undefined && { keyboard: measure.line }) };
 }
 
 /**
@@ -1015,7 +1010,7 @@ function fullStroke(box: Rect, toward: Direction, coverTop?: number): Stroke {
  * than twice TOUCH_SLOP — and `shortenStroke` never lengthens, so its floor would not hold: the "stroke" is a tap (a
  * carousel cut by the list's bottom to a 30-px strip gave a probe (540,1972)→(540,1954), 18 px, a tap on the card,
  * and "moved nothing" was then reported as checked). A literal, so a measure's floor is one of two
- * (`SideFloor`): `Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION))`, as tests/interact/stroke-plan.test.ts
+ * (`RoomMeasure`): `Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION))`, as tests/interact/stroke-plan.test.ts
  * holds it.
  */
 export const MIN_STROKE_BOX = 80;

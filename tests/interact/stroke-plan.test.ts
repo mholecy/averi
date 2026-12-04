@@ -151,12 +151,15 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     const THIN: Rect = { x: 0, y: 1700, width: 1080, height: 20 };
     expect(roomAlong(THIN, 'right', keysAt(1720))).toEqual({ side: 'height above the line', room: 20, floor: 24, line: keysAt(1720) });
     expect(roomAlong(THIN, 'right', keysAt(1721))).toEqual({ side: 'width', room: 1080, floor: 80 });
-    // A box with no height holds no line, whatever lies below it — and a line below it is no reason. No caller hands
-    // roomAlong one (adapters/types.ts#rectIntersection meets boxes only with area, and a sideways stroke's lane keeps
-    // the box's height): this pins the measure's own choice, so the flat box can never be judged roomy.
+    // A box with no height holds no line, whatever lies below it — and a line below it is no reason: said as the
+    // width, 0 of it, as no box is (below), never a height above a line there is none of. No caller hands roomAlong one
+    // (adapters/types.ts#rectIntersection meets boxes only with area, and a sideways stroke's lane keeps the box's
+    // height): this pins the measure's own choice, so the flat box can never be judged roomy.
     const FLAT: Rect = { x: 0, y: 1700, width: 1080, height: 0 };
-    expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'height above the line', room: 0, floor: 24 });
-    expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'height above the line', room: 0, floor: 24 });
+    expect(roomAlong(FLAT, 'right', keysAt(1800))).toEqual({ side: 'width', room: 0, floor: 80 });
+    expect(roomAlong(FLAT, 'right', undefined)).toEqual({ side: 'width', room: 0, floor: 80 });
+    // A line cutting it at its top still is the reason.
+    expect(roomAlong(FLAT, 'right', keysAt(1700))).toEqual({ side: 'height above the line', room: 0, floor: 24, line: keysAt(1700) });
   });
 
   // A155: the floor follows from the side, so a measure (and the refusal that carries it whole) cannot pair them
@@ -167,10 +170,20 @@ describe('the measure — a box\'s room along a stroke above a line: the side me
     // @ts-expect-error — the width's floor is MIN_STROKE_BOX, never TOUCH_SLOP
     const width: RoomMeasure = { side: 'width', room: 60, floor: TOUCH_SLOP };
     // @ts-expect-error — the line's floor is TOUCH_SLOP, never MIN_STROKE_BOX
-    const line: NamedNoRoom = { side: 'height above the line', room: 0, floor: MIN_STROKE_BOX, rect: TALL, toward: 'left' };
+    const line: NamedNoRoom = { side: 'height above the line', room: 0, floor: MIN_STROKE_BOX, rect: TALL, toward: 'left', keyboard: KEYS };
     // @ts-expect-error — a floor is one of the two, never a number
     const height: RoomMeasure = { side: 'height', room: 0, floor: 79 };
-    expect([width, line, height].map(({ side, floor }) => [side, floor])).toEqual([['width', 24], ['height above the line', 80], ['height', 79]]);
+    // @ts-expect-error — the height above the line is measured above one: its line is the reason, always there
+    const lineless: RoomMeasure = { side: 'height above the line', room: 0, floor: TOUCH_SLOP };
+    // @ts-expect-error — and a refusal's, the keyboard
+    const keyless: NamedNoRoom = { side: 'height above the line', room: 0, floor: TOUCH_SLOP, rect: TALL, toward: 'left' };
+    expect([width, line, height, lineless, keyless].map(({ side, floor }) => [side, floor])).toEqual([
+      ['width', 24],
+      ['height above the line', 80],
+      ['height', 79],
+      ['height above the line', 24],
+      ['height above the line', 24],
+    ]);
   });
 
   it('no box (none of it on the gesture box): 0 of the side along the stroke, whatever the line — it is not the reason', () => {
