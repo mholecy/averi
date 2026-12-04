@@ -383,8 +383,8 @@ export type RoomSide = 'height' | 'width' | 'height above the line';
 /**
  * A box's room for a stroke, measured once (`roomAlong`): the `side` measured, its length there (`room`), and the
  * `floor` that length must reach to hold a stroke — MIN_STROKE_BOX along the stroke, TOUCH_SLOP for a sideways
- * stroke's line. `keyboard`: the line the box was measured above, set only when it cut the side measured — a
- * vertical stroke's height, or a sideways stroke's line, left under TOUCH_SLOP.
+ * stroke's line. `keyboard`: the line the box was measured above, set only when it cuts the side measured: a
+ * vertical stroke's height, or a sideways stroke's line (left under TOUCH_SLOP).
  */
 export interface RoomMeasure<Line extends { readonly lineY: number } = { readonly lineY: number }> {
   readonly side: RoomSide;
@@ -968,11 +968,11 @@ function fullStroke(box: Rect, toward: Direction, coverTop?: number): Stroke {
 export const MIN_STROKE_BOX = Math.ceil((2 * TOUCH_SLOP) / (2 * SWIPE_REACH_FRACTION));
 
 /**
- * `met` — a scroll view already met with the gesture box — when its room for a stroke `toward` above `coverTop`
- * reaches its floor (`roomAlong`): the one judgement of room. A sideways stroke's length is the width, and its line
- * needs room above the cover too (TOUCH_SLOP of the box above a line that cuts it): a carousel wholly below the
- * keyboard line has none — judged on its width alone, it would hand swipe.ts#swipeVectorAbove a keyboard top above the
- * box, and the stroke would run on the keys.
+ * `met` — a scroll view already met with the gesture box — when its room for a stroke `toward` above `coverTop` (the
+ * keyboard's top, or what is drawn over it, as the line) reaches its floor (`roomAlong`): the one judgement of room. A
+ * sideways stroke's length is the width, and its line needs room above the cover too (TOUCH_SLOP of the box above a
+ * line that cuts it): a carousel wholly below the keyboard line has none — judged on its width alone, it would hand
+ * swipe.ts#swipeVectorAbove a keyboard top above the box, and the stroke would run on the keys.
  */
 function roomIn(met: Rect, toward: Direction, coverTop?: number): Rect | undefined {
   const { room, floor } = roomAlong(met, toward, coverTop === undefined ? undefined : { lineY: coverTop });
@@ -1009,8 +1009,8 @@ interface StrokeRoom {
  * THE STROKE BOX's one owner: the first of `candidates` — scroll views, nearest first — that leaves room for a stroke
  * toward `toward` over the gesture `box` (swipe.ts#screenBox's, the box the driver draws in), above a keyboard whose
  * top edge is `coverTop` (`roomIn`: the scroll view ∩ the screen ∩ above the keyboard, its room at least its floor,
- * `roomAlong`): `scrollView`, the candidate as the tree gives it, `box`, what the stroke is drawn in, and `coverTop`, the
- * top edge of what covers that box's lower part — the keyboard's, or a node's drawn over the scroll view
+ * `roomAlong`): `scrollView`, the candidate as the tree gives it, `box`, what the stroke is drawn in, and `coverTop`,
+ * the top edge of what covers that box's lower part — the keyboard's, or a node's drawn over the scroll view
  * (`overlayTop`), the higher of the two — for the stroke to keep clear of (`scrollStroke`); absent when nothing does.
  * Undefined is NO ROOM: a probe is then not sent (flush-check.ts reports `flush.why: 'room'`), and a stroke toward
  * the target goes over the screen whole. One judgement of room, the keyboard in it. No gesture `box` at all

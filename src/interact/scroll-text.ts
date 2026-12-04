@@ -979,8 +979,8 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
 }
 
 /**
- * The words for a side `noRoomText` quotes (stroke-plan.ts#RoomSide): `of`, the side; `swipe`, what its floor is for —
- * the room of a sideways stroke's line is measured above the keyboard, and its floor is that line's.
+ * The words for a side `noRoomText` quotes (stroke-plan.ts#RoomSide): `of`, the side; `swipe`, what its floor is
+ * for — the room of a sideways stroke's line is measured above the keyboard, and its floor is that line's.
  */
 const SIDE_WORDS: Readonly<Record<RoomSide, { readonly of: string; readonly swipe: string }>> = {
   height: { of: 'height', swipe: 'a swipe' },
