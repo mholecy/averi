@@ -1,6 +1,6 @@
 import type { Rect, ScrollAxis } from '../adapters/types.js';
 import { dialectOf } from '../ui-tree/dialect.js';
-import { type ScrollAxes } from '../ui-tree/scroll-clips.js';
+import { nearestOf, type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { findTarget, parseSelector, withArea, type Target } from '../ui-tree/selectors.js';
 import type { TreeFacts } from './scroll-read.js';
@@ -147,8 +147,7 @@ export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading
     // One rule: a scroll view of the match's very rect — the match itself, a wrapper laid exactly over its list, an
     // overlay of the list's rect — else its nearest scroll view; a match under none falls to its own rect, which no
     // scroll view has, and is refused.
-    const views = clips.scrollViewsOf(node);
-    rect = { ...(clips.axesOf(node.rect) !== undefined ? node.rect : ((views.told ? views.views[0]?.rect : undefined) ?? node.rect)) };
+    rect = { ...(clips.axesOf(node.rect) !== undefined ? node.rect : (nearestOf(clips.scrollViewsOf(node))?.rect ?? node.rect)) };
     axes = clips.axesOf(rect);
     if (axes === undefined) return { refused: { of: 'unscrolled', node: quoted(node) } };
   }

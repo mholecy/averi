@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { clipsOf, isUntold, toldFrame, largestScroller, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
+import { clipsOf, isUntold, nearestOf, toldFrame, largestScroller, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
 import { dialectOf } from '../../src/ui-tree/dialect.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
@@ -538,6 +538,13 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     const clips = clipsOf(tree, NESTED);
     expect(clips.scrollViewsOf(row)).toEqual({ told: true, views: [] });
     expect(clips.scrollViewsOf(fakeNode({}))).toEqual({ told: true, views: [] });
+  });
+
+  it('nearestOf: the first told, none when none is told or the tree tells none', () => {
+    const [inner, outer] = [fakeNode({ role: 'scrollable' }), fakeNode({ role: 'scrollable' })];
+    expect(nearestOf({ told: true, views: [inner, outer] })).toBe(inner);
+    expect(nearestOf({ told: true, views: [] })).toBeUndefined();
+    expect(nearestOf({ told: false })).toBeUndefined();
   });
 
   it('a scroll view of no area moves nothing: passed over for the next one out, clipping or not — though the clip chain still lists one that clips', () => {

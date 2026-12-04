@@ -462,8 +462,11 @@ export const fullyClaimed = ({ clipped, covered }: { readonly clipped: readonly 
  */
 export const FIT_ROOM_PX = 1;
 
-/** One of a target's scroll views as `unfitAlong` asks of it: the node, and the axis the tree tells it scrolls on (scroll-clips.ts#Clips.axesOf), undefined where it cannot tell. */
-export interface ScrollViewOf {
+/**
+ * One of the scroll views a target is drawn in, as `unfitAlong` asks of it (`drawnScrollViews`): the node, and the
+ * axis the tree tells it scrolls on (scroll-clips.ts#Clips.axesOf), undefined where it cannot tell.
+ */
+export interface DrawnScrollView {
   readonly node: UiNode;
   readonly axis: ScrollAxis | undefined;
 }
@@ -476,7 +479,7 @@ export interface ScrollViewOf {
  * include a list whose content fits — the chooser's `resolver_list` inside its clipping `contentPanel` gives its rows
  * their room. The two answers differ there and on scroll-collapsing only (tests/ui-tree/scroll-clips-trees.test.ts).
  */
-export function drawnScrollViews(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): ScrollViewOf[] {
+export function drawnScrollViews(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): DrawnScrollView[] {
   return (toldFrame(clips.drawnIn(node))?.scrollers ?? []).map((scroller) => ({ node: scroller, axis: clips.axesOf(scroller.rect)?.axis }));
 }
 
@@ -527,7 +530,7 @@ export const unfitRoom = ({ along, scrollView }: Unfit): number => scrollView.re
  * A pure function of one read: it may hold before any swipe (WDA lists a row where it lies), or only once a stroke
  * brings both sides inside the screen (uiautomator). D52; ADR 0021's amendment "a target too large for its scroll view".
  */
-export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' | 'drawn' | 'screen'>, rect: Rect, views: readonly ScrollViewOf[], call: CallMotion): Unfit | undefined {
+export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' | 'drawn' | 'screen'>, rect: Rect, views: readonly DrawnScrollView[], call: CallMotion): Unfit | undefined {
   const { drawn, screen, clipped, unknownPast = [] } = facts;
   if (drawn === undefined) return undefined;
   for (const along of ['vertical', 'horizontal'] as const) {
@@ -535,7 +538,7 @@ export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' 
     const { at, extent } = SPAN[along];
     const judgedInDrawn = screen[at] === drawn[at] && screen[extent] === drawn[extent];
     if (!clipped.some(on) || unknownPast.some(on) || !judgedInDrawn) continue;
-    const roomGiver = views.reduce<ScrollViewOf | undefined>((least, v) => (least === undefined || v.node.rect[extent] < least.node.rect[extent] ? v : least), undefined);
+    const roomGiver = views.reduce<DrawnScrollView | undefined>((least, v) => (least === undefined || v.node.rect[extent] < least.node.rect[extent] ? v : least), undefined);
     if (roomGiver === undefined) continue;
     const inferred =
       roomGiver.axis === undefined && inferredAlong({ ...call, along, roomGiver: roomGiver.node, nearest: views[0]?.node, clipped, unknownPast, drawn });

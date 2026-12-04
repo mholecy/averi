@@ -3,6 +3,7 @@ import { dialectOf } from '../ui-tree/dialect.js';
 import { coverName, labelWords, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { Look } from '../ui-tree/look.js';
 import { isUnnamedWrapper } from '../ui-tree/placed.js';
+import { nearestOf } from '../ui-tree/scroll-clips.js';
 import { scrollAxis } from '../ui-tree/scroll-containers.js';
 import { isInteractive, tapPoint } from '../ui-tree/selectors.js';
 import { accessoryDismissButton } from '../ui-tree/soft-keyboard.js';
@@ -344,8 +345,7 @@ interface BlankPoint {
  */
 async function blankPoint({ look, screen, target }: DismissalGround): Promise<BlankPoint | { readonly skipped: string }> {
   if (target === undefined) return { skipped: 'no target to find it by' };
-  const views = look.scene.clips.scrollViewsOf(target);
-  const scroller = views.told ? views.views[0] : undefined;
+  const scroller = nearestOf(look.scene.clips.scrollViewsOf(target));
   const path = scroller === undefined ? undefined : pathTo(look.tree, scroller);
   if (scroller === undefined || path === undefined) return { skipped: 'no scroll view holds the target' };
   const standing = await tapStandings(look, target, screen).full();

@@ -1174,15 +1174,14 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // the way to hide it. See `observe` for what counts.
   let exhausted = observed?.exhausted;
   // The end turn (`EndTurn`): the content proven exhausted the caller's way, and the target past the far edge of the
-  // very scroll view that proved it — turn once toward it, rather than fail with that direction as advice — when the
-  // judged match lies INSIDE that view: one of the scroll views a stroke moves it in
-  // (ui-tree/scroll-clips.ts#Clips.scrollViewsOf; interact/course.ts#turnAtEnd has the rest). Only while a swipe and
-  // time are left for it: at the bound the failure names the side.
+  // very scroll view that proved it (`provenAround`; interact/course.ts#turnAtEnd has the rest) — turn once toward it,
+  // rather than fail with that direction as advice. Only while a swipe and time are left for it: at the bound the
+  // failure names the side.
   const ends = observed?.ends;
-  const lies = ends !== undefined && best !== undefined && now !== undefined ? now.facts.scene.clips.scrollViewsOf(best.node) : undefined;
+  const around = exhausted === 'matches' ? provenAround(ends, best, now?.facts) : undefined;
   const turned =
-    exhausted === 'matches' && ends !== undefined && best !== undefined && observed !== undefined && lies?.told === true && lies.views.includes(ends) && s.swipes < s.rules.maxSwipes && seen.elapsedMs < s.rules.timeoutMs
-      ? turnAtEnd(s.course, { target: best.node.rect, view: ends.rect, proof: endProof(s, ends, 'matches', observed.streaks), after: s.swipes })
+    around !== undefined && best !== undefined && observed !== undefined && s.swipes < s.rules.maxSwipes && seen.elapsedMs < s.rules.timeoutMs
+      ? turnAtEnd(s.course, { target: best.node.rect, view: around.rect, proof: endProof(s, around, 'matches', observed.streaks), after: s.swipes })
       : undefined;
   if (turned !== undefined) {
     s.course = turned;
@@ -1427,6 +1426,17 @@ function stop(s: Mutable<State>, outcome: ScrollOutcome): { state: Rounds; step:
   const detent = detentMove(s);
   const { endTurn } = courseFacts(s.course);
   return { state: s as unknown as Rounds, step: { do: 'stop', outcome: { ...outcome, ...(detent !== undefined && { detent }), ...(endTurn !== undefined && { endTurn }) } } };
+}
+
+/**
+ * The scroll view `view` that proved the content's end (`Observed.ends`) when the judged match `best` lies INSIDE it —
+ * one of the scroll views a stroke can move it in on this read (ui-tree/scroll-clips.ts#Clips.scrollViewsOf) — the end
+ * turn's to turn in (`EndTurn`); undefined otherwise, or with no proof, match or read.
+ */
+function provenAround(view: UiNode | undefined, best: Judged | undefined, facts: TreeFacts | undefined): UiNode | undefined {
+  if (view === undefined || best === undefined || facts === undefined) return undefined;
+  const views = facts.scene.clips.scrollViewsOf(best.node);
+  return views.told && views.views.includes(view) ? view : undefined;
 }
 
 /**

@@ -242,6 +242,9 @@ export interface Clips {
  */
 export type ScrollViewsOf = { readonly told: true; readonly views: readonly UiNode[] } | { readonly told: false };
 
+/** The nearest of `views` (`Clips.scrollViewsOf`'s answer); undefined when it tells none, or none is told. */
+export const nearestOf = (views: ScrollViewsOf): UiNode | undefined => (views.told ? views.views[0] : undefined);
+
 /**
  * What a read lists of a scroll view's content toward one of its edges (`Clips.contentToward`): its content ENDING
  * there (`ends`, the scroll view quoted); none of it where its motion would show (`blank`, the scroll view quoted:
