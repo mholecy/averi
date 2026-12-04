@@ -4,8 +4,7 @@ import { type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { findTarget, parseSelector, withArea, type Target } from '../ui-tree/selectors.js';
 import type { TreeFacts } from './scroll-read.js';
-import { targetScrollers, type NoRoomFacts } from './stroke-plan.js';
-import type { KeyboardUp } from './target-text.js';
+import { targetScrollers, type NamedNoRoom } from './stroke-plan.js';
 import { axisOf, type Direction } from './swipe.js';
 
 /**
@@ -74,12 +73,12 @@ export type WithinRefusal =
   /**
    * D80: the named scroll view, and every one nested in it, leaves no room for the round's stroke — the keyboard over
    * it, too little of it on the screen, or what is drawn over it — before a read has found the target: judged by the
-   * stroke plan, every round (stroke-plan.ts#NoRoomFacts, its facts), not here; never a stroke over the gesture box
-   * whole. `keyboard`, when the keyboard is the reason — it cuts the part (vertical), or leaves the stroke's line under
-   * TOUCH_SLOP (sideways; stroke-plan.ts#NoRoomFacts): its top and what the adapter hides it with (the round's applied
-   * cover's remedy), for the way out's words.
+   * stroke plan, every round, its measure taken there once and carried here whole (stroke-plan.ts#NamedNoRoom: the
+   * side measured, its room, the floor), not here; never a stroke over the gesture box whole. `keyboard`, when the
+   * keyboard is the measure's reason: its top and what the adapter hides it with (the round's applied cover's remedy),
+   * for the way out's words.
    */
-  | ({ readonly of: 'noRoom'; readonly keyboard?: KeyboardUp } & NoRoomFacts);
+  | ({ readonly of: 'noRoom' } & NamedNoRoom);
 
 /**
  * A `within` that names no scroll view to stroke (D78's stop before any swipe; interact/scroll-text.ts#scrollFailure),

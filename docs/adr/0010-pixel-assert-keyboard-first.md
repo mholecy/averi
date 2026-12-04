@@ -803,14 +803,17 @@ last read's keyboard line: it holds for a read (`src/interact/scroll-rounds.ts#c
 with no confirming read left it stops on the last read that read — still never the stroke over the gesture box whole.
 
 (c) A new refusal kind, `noRoom` (`src/interact/within.ts#WithinRefusal`): the facts the plan's and the refusal's share,
-one type (`src/interact/stroke-plan.ts#NoRoomFacts`: the named rect, the stroke's direction, the room — its length along
-the stroke on the gesture box, above the keyboard's top for a vertical stroke, 0 when none of it lies there), and
+one type (then `NoRoomFacts`, now `src/interact/stroke-plan.ts#NamedNoRoom`: the named rect, the stroke's direction,
+the room — its length along the stroke on the gesture box, above the keyboard's top for a vertical stroke, 0 when none
+of it lies there), and
 `keyboard` (a `src/interact/target-text.ts#KeyboardUp`: its top and the adapter's remedy) when the keyboard cuts that
 part; the plan gives the top (`NamedNoRoom.keyboardTop`), the round adds the remedy. **Superseded 2026-11-17 (A70)**
 (below, "the plan's no-room carries the whole keyboard"): the plan gives the whole `KeyboardUp`, the round adds nothing.
 **Narrowed 2026-12-01 (A89)** (below, "a sideways stroke needs room above the keyboard line"): the keyboard counts for
 a sideways stroke too: one whose line it leaves under TOUCH_SLOP of the part's height has no room, `room` that height
-and `keyboard` set.
+and `keyboard` set. **Folded 2026-12-04 (A152)**: the facts carry the measure whole — side and floor too — as
+`src/interact/stroke-plan.ts#NamedNoRoom`, which the refusal's arm now is (`{ of: 'noRoom' } & NamedNoRoom`), the
+measure `src/interact/stroke-plan.ts#roomAlong`'s alone; `src/interact/scroll-text.ts#noRoomText` only words it.
 Raised through the same `src/interact/within.ts#WithinRefusedError`, so a flow sees the kind.
 
 (d) Its words (`src/interact/scroll-text.ts#noRoomText`), one sentence, the whole way out in the caller's form
@@ -1038,7 +1041,7 @@ next one, then to the gesture box above the keyboard, as any candidate without r
 
 (b) A named scroll view (`within`) the rule refuses stops the scroll `noRoom` (D80), with the keyboard. Its `room` is
 the height left above the keyboard's top (0 when none), not the width
-(`src/interact/stroke-plan.ts#NoRoomFacts`). The keyboard is said only when it is the reason. A carousel the keyboard
+(`src/interact/stroke-plan.ts#NamedNoRoom`). The keyboard is said only when it is the reason. A carousel the keyboard
 cuts but leaves TOUCH_SLOP of is judged on its width as before. The words (`src/interact/scroll-text.ts#noRoomText`):
 `within <it> names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y
 1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of

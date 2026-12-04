@@ -3501,7 +3501,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     const tree = parseDump(BOUNDED);
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within }, [{ tree, cover: HIGH_IME }]);
     expect(strokesOf(played)).toEqual([]);
-    expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within, refused: { of: 'noRoom', rect: LOWER, toward: 'down', room: 54, keyboard: { lineY: 1100, remedy: BACK } } });
+    expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within, refused: { of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80, keyboard: { lineY: 1100, remedy: BACK } } });
     const error = failureOf(played, 'id:lab.scroll-bounded.O');
     expect(error).toBeInstanceOf(WithinRefusedError);
     expect((error as WithinRefusedError).refused).toBe('noRoom');
@@ -3549,7 +3549,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     const failed: Row = { error: 'dump failed', screen: cutScreen };
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within: LOWER }, [{ tree }, ...Array.from({ length: SETTLE_CONFIRM_READS + 1 }, () => failed)]);
     expect(played.steps.map((st) => st.do)).toEqual(['stroke', ...Array.from({ length: SETTLE_CONFIRM_READS }, () => 'confirm'), 'stop']);
-    expect(played.outcome).toEqual({ kind: 'within', swipes: 1, within: LOWER, refused: { of: 'noRoom', rect: LOWER, toward: 'down', room: 54 } });
+    expect(played.outcome).toEqual({ kind: 'within', swipes: 1, within: LOWER, refused: { of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80 } });
   });
 
   it('…a flow\'s (the spec form, D81): its way out names a step that hides the keyboard, and no rect', () => {
@@ -3564,7 +3564,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
 
   it('…no keyboard, too little of it on screen: said as the length on screen; cut by what is drawn over it: said as such; sideways: its width', () => {
     const named = (rect: Rect, refused: Partial<Extract<WithinRefusal, { of: 'noRoom' }>>): string =>
-      failureOf({ steps: [], outcome: { kind: 'within', swipes: 0, within: rect, refused: { of: 'noRoom', rect, toward: 'down', room: 0, ...refused } } } as unknown as Played, 'id:x').message;
+      failureOf({ steps: [], outcome: { kind: 'within', swipes: 0, within: rect, refused: { of: 'noRoom', rect, toward: 'down', side: 'height', room: 0, floor: 80, ...refused } } } as unknown as Played, 'id:x').message;
     const R: Rect = { x: 0, y: 2160, width: 1080, height: 400 };
     expect(named(R, { room: 60 })).toBe(
       'scroll_until id:x stopped before any swipe — within {"x":0,"y":2160,"width":1080,"height":400} names the scroll view 0,2160 1080x400, which has no room for a swipe down: 60 of its height lies on the screen, under the 80 a swipe needs — swipe the screen so more of the scroll view shows, then scroll_until it again',
@@ -3574,7 +3574,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(named(R, { room: 300, keyboard: { lineY: 2400, remedy: BACK } })).toContain('which has no room for a swipe down: the keyboard covers it from y 2400, and what is drawn over it leaves too little of the 300 of its height left — swipe the screen');
     // The way out follows the adapter's KeyboardRemedy — where no key hides the keyboard (iOS,
     // dismissal `none`) a neutral tap, then the adapter's own advice; a flow's: a tap: step before this one.
-    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, room: 40, keyboard: { lineY: 2200, remedy: NO_BACK } };
+    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, side: 'height' as const, room: 40, floor: 80, keyboard: { lineY: 2200, remedy: NO_BACK } };
     const iosOutcome = { kind: 'within' as const, swipes: 0, within: R, refused: ios };
     expect(scrollFailure(iosOutcome, 'id:x').message).toMatch(
       /the keyboard covers it from y 2200, leaving 40 of its height, under the 80 a swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first \(tap a neutral element such as the screen title\), then scroll_until it again; this adapter cannot hide it on its own \(ADVICE\)$/,
@@ -3583,10 +3583,10 @@ describe('round — `within`, the scroll view named for the strokes until the ta
       /— add a swipe: step before this one so more of the scroll view shows, or hide the keyboard first \(tap a neutral element such as the screen title — a tap: step before this one\), then run the flow again; this adapter cannot hide it on its own \(ADVICE\)$/,
     );
     // The flow's whole way out is in steps, the no-keyboard case too — no `scroll_until it again`.
-    expect(scrollFailure({ kind: 'within', swipes: 0, within: { id: 'list' }, refused: { of: 'noRoom', rect: R, toward: 'down', room: 60 } }, 'id:x', 'spec').message).toBe(
+    expect(scrollFailure({ kind: 'within', swipes: 0, within: { id: 'list' }, refused: { of: 'noRoom', rect: R, toward: 'down', side: 'height', room: 60, floor: 80 } }, 'id:x', 'spec').message).toBe(
       'scroll_until id:x stopped before any swipe — within id:"list" names the scroll view 0,2160 1080x400, which has no room for a swipe down: 60 of its height lies on the screen, under the 80 a swipe needs — add a swipe: step before this one so more of the scroll view shows, then run the flow again',
     );
-    expect(named(R, { toward: 'right', room: 60 })).toContain('which has no room for a swipe right: 60 of its width lies on the screen, under the 80 a swipe needs — swipe the screen');
+    expect(named(R, { toward: 'right', side: 'width', room: 60 })).toContain('which has no room for a swipe right: 60 of its width lies on the screen, under the 80 a swipe needs — swipe the screen');
   });
 
   /**
@@ -3600,7 +3600,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     const ime = coverOver({ x: 0, y: 1300, width: 1080, height: 920 });
     const played = play({ ...ANDROID, direction: 'right', maxSwipes: 6, timeoutMs: 15_000, within: CAROUSEL }, [{ tree, cover: ime }]);
     expect(strokesOf(played)).toEqual([]);
-    expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within: CAROUSEL, refused: { of: 'noRoom', rect: CAROUSEL, toward: 'right', room: 0, keyboard: { lineY: 1300, remedy: BACK } } });
+    expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within: CAROUSEL, refused: { of: 'noRoom', rect: CAROUSEL, toward: 'right', side: 'height above the line', room: 0, floor: 24, keyboard: { lineY: 1300, remedy: BACK } } });
     expect(failureOf(played, 'id:x').message).toBe(
       'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
     );
