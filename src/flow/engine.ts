@@ -1262,6 +1262,10 @@ export class FlowEngine {
    * is present, and `'x' in step` is exactly what narrows it. A keyed table
    * would need a cast per entry and would give every handler an untyped
    * payload — the vocabulary is the valuable part, so it stays type-checked.
+   *
+   * `presenceMs` is the presence window of a step inside an `optional:` (runOptional): given, a tap — bare or a
+   * platform override's — is probed for presence first (`probedTap`) with it as its default timeout; absent, it is
+   * tapped (`tapSpec`) with the tap timeout. No other step reads it.
    */
   private async dispatchStep(step: Step, presenceMs?: number): Promise<void> {
     if ('android' in step || 'ios' in step) return this.runPlatformOverride(step, presenceMs);
@@ -1526,10 +1530,11 @@ export class FlowEngine {
   }
 
   /**
-   * Run each step inside an `optional:` with the presence window (`optionalTimeoutMs`) as its mode: a tap, bare or a
-   * platform override's, is probed for presence before it is tapped (`probedTap`); any other step runs as it would
-   * anywhere. The step runs through runStep like every other, so a refused tap's OptionalNotSkipped and a terminal
-   * error get their ✗ line there, on the step; what is left here is runOptionalSteps' two jobs.
+   * Run an `optional:`'s steps under `swallowDepth`, so runStep writes no ✗ for a failure the block may skip
+   * (runOptionalSteps then rethrows it or writes its skip line). Each step runs with the presence window
+   * (`optionalTimeoutMs`) as its mode: a tap, bare or a platform override's, is probed for presence before it is
+   * tapped (`probedTap`); any other step runs as it would anywhere. A refused tap's OptionalNotSkipped and a terminal
+   * error get their ✗ line in runStep, on the step.
    */
   private async runOptional(steps: StepPayload<'optional'>): Promise<void> {
     this.swallowDepth++;

@@ -473,7 +473,9 @@ hand-mutated and killed, except `startChild`'s kill, which the fast path makes u
 From the 2026-12-03 architecture review (docs/architecture-reviews/2026-12-03-architecture-review.md, S3; backlog row
 A154). The A90 rules above hold unchanged; what changes is where they live. `WdaServer` held the build, the runner
 process, the port claim and the routes over about a dozen mutable fields with identity guards; the claim was written
-in six places and "a stranger's look disowns the port" was spelled at four.
+in six places and "a stranger's look disowns the port" was spelled at four. The A90 text names them as they were then:
+`WdaServer.claimFreePort`, now `WdaRunner.claimFree`; `drainPort`, now `WdaRunner.drain`; `startChild`, now
+`WdaRunner.spawnOntoFreePort` (its kill in the private `spawn`); `lookAt`, now `WdaRunner.look`.
 
 - **One module.** `adapters/wda-runner.ts#WdaRunner` owns the claim (`claimFree`), the spawn (`spawnOntoFreePort`:
   the claim, the caller's checkpoint, then the spawn, nothing async between the last two), the wait until ready

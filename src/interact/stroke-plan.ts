@@ -519,7 +519,8 @@ function sidewaysHeight(top: number, bottom: number, keyboardTop: number | undef
  * width, MIN_STROKE_BOX its floor, while its line has room (`sidewaysHeight`: TOUCH_SLOP of the box above a line that
  * cuts or touches it); else the height above the line, TOUCH_SLOP its floor. No `met` — none of the box on the gesture
  * box — is 0 of the side along the stroke, the line no reason. `roomIn` judges room by it, `roomOfNamed` hands on its
- * lack, and interact/scroll-text.ts#noRoomText words it.
+ * lack, and interact/scroll-text.ts#noRoomText words it. (`clearLane` does not measure a box's room: it picks, inside
+ * a box that has it, the longest stretch between nested scroll views.)
  */
 export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | undefined, toward: Direction, line: Line | undefined): RoomMeasure<Line> {
   const vertical = axisOf(toward) === 'vertical';
@@ -536,7 +537,10 @@ export function roomAlong<Line extends { readonly lineY: number }>(met: Rect | u
   return { side: 'height above the line', room: Math.max(0, line.lineY - met.y), floor: TOUCH_SLOP, line };
 }
 
-/** `StrokePlan.noRoom` of the named scroll view `rect`: its measure (`roomAlong`) on `gesture` for a stroke `toward`, above `keyboard`'s line — the measure's line said as the keyboard. */
+/**
+ * `StrokePlan.noRoom` of the named scroll view `rect`: its measure (`roomAlong`) on `gesture` for a stroke `toward`,
+ * above `keyboard`'s line — the measure's line said as the keyboard.
+ */
 function roomOfNamed(rect: Rect, gesture: Rect, toward: Direction, keyboard: KeyboardUp | undefined): NamedNoRoom {
   const { line, ...measure } = roomAlong(rectIntersection(gesture, rect), toward, keyboard);
   return { rect: { ...rect }, toward, ...measure, ...(line !== undefined && { keyboard: line }) };

@@ -34,7 +34,10 @@ const DRAIN_GONE_MS = 600;
 const DRAIN_POLL_MS = 100;
 const DRAIN_PROBE_MS = 150;
 const DRAIN_LSOF_MS = 300;
-/** A SIGKILL is asynchronous: the socket closes with the process's teardown. How long a drain waits for it after the kill. */
+/**
+ * A SIGKILL is asynchronous: the socket closes with the process's teardown. How long a drain waits for it after the
+ * kill.
+ */
 const DRAIN_FREED_MS = 300;
 /** The looks after the kill come this often, so a socket that closes late in DRAIN_FREED_MS is still seen closed. */
 const DRAIN_FREED_POLL_MS = 25;
@@ -42,7 +45,10 @@ const DRAIN_FREED_POLL_MS = 25;
 export const FIRST_BUILD_NOTE =
   'Note: the first WDA build per Xcode version takes minutes (cached in DerivedData afterwards).';
 
-/** Structural subset of global fetch — injectable for tests. A GET passes `signal` alone; keys()' POSTs add the rest. */
+/**
+ * Structural subset of global fetch — injectable for tests. The runner's looks are GETs passing `signal` alone; the
+ * rest is for wda.ts#WdaServer, which shares the type for its routes' POSTs.
+ */
 export type FetchFn = (
   url: string,
   init?: { signal?: AbortSignal; method?: 'GET' | 'POST'; headers?: Record<string, string>; body?: string },
@@ -105,8 +111,8 @@ type SpawnRecord = { -readonly [K in keyof Spawn]: Spawn[K] };
  * - `none`: nothing of ours; the port unclaimed.
  * - `spawned`: our xcodebuild runs; its WebDriverAgent has not answered /status yet.
  * - `up`: it answered, under start number `gen` (upGeneration).
- * - `disowned`: our xcodebuild lives, but something that is not WebDriverAgent answered on the port since — a stranger's
- *   port, never drained; `gen` is its number when it had come up first, and upGeneration still answers it.
+ * - `disowned`: our xcodebuild lives, but something that is not WebDriverAgent answered on the port since — a
+ *   stranger's port, never drained; `gen` is its number when it had come up first, and upGeneration still answers it.
  * - `exited`: our xcodebuild was killed while the port was ours — by stop, by a new spawn, or by the process 'exit'
  *   hook — or (defensively) an 'error' event came while it was up: a drain is owed.
  * - `draining`: a drain in flight (`from`: the spawn it drains for, when it began at that spawn's end).
@@ -415,8 +421,8 @@ export class WdaRunner {
    * budget, SIGKILL whatever still LISTENS on our port. Needed because the group kill reaches only xcodebuild: the
    * WebDriverAgentRunner is a child of launchd_sim inside the simulator, in its own process group (measured
    * 2026-09-18), so "signal sent" and "port free" are two different facts, and the next start cares only about the
-   * second. wda.ts#WdaServer.shutdown, source()'s one restart, a failed start (awaitReady) and our xcodebuild's own exit
-   * drain; one drain at a time: a second call joins the one in flight. After the kill it looks every
+   * second. wda.ts#WdaServer.shutdown, source()'s one restart, a failed start (awaitReady) and our xcodebuild's own
+   * exit drain; one drain at a time: a second call joins the one in flight. After the kill it looks every
    * DRAIN_FREED_POLL_MS, up to DRAIN_FREED_MS, for the port to refuse; a port still held then ends it `stayed`.
    *
    * "Free" means the connection is REFUSED. Whatever is not PROVABLY refused is a listener still there: a probe that
@@ -462,7 +468,8 @@ export class WdaRunner {
 
   private async drainLoop(): Promise<'drained' | 'stayed'> {
     // Done when the port refuses — or when something that is not WebDriverAgent answers there: not our runner, so
-    // never killed (the look disowned it). A WebDriverAgent answering, or a listener that does not, is waited out and killed.
+    // never killed (the look disowned it). A WebDriverAgent answering, or a listener that does not, is waited out and
+    // killed.
     const done = async (budgetMs: number): Promise<boolean> => {
       const look = await this.look(budgetMs);
       return look.kind === 'refused' || look.kind === 'stranger';
@@ -592,7 +599,10 @@ export class WdaRunner {
     );
   }
 
-  /** Something that is not WebDriverAgent answers /status on our port (`what`: the look's): fail loudly rather than talk to it. */
+  /**
+   * Something that is not WebDriverAgent answers /status on our port (`what`: the look's): fail loudly rather than
+   * talk to it.
+   */
   private strangerError(what: string): Error {
     const { port, udid } = this.opts;
     return new Error(

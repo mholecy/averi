@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { nameScrollView, planStroke, seeRead, startStrokes } from '../../src/interact/stroke-plan.js';
 import { scrollFailure } from '../../src/interact/scroll-text.js';
-import type { Direction } from '../../src/interact/swipe.js';
+import { axisOf, type Direction } from '../../src/interact/swipe.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
@@ -20,9 +20,12 @@ import { BACK, NO_BACK } from '../helpers/rounds.js';
 
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: largestScroller(tree), reading: { ofKeyboard: (n: UiNode) => keyboardSideNodes(tree).has(n) } });
-const sideways = (toward: Direction): boolean => toward === 'left' || toward === 'right';
+const sideways = (toward: Direction): boolean => axisOf(toward) === 'horizontal';
 
-/** The sentence `scroll_until` stops with when `named` — on a screen with `over` drawn after it — has no room for a stroke `toward`. */
+/**
+ * The sentence `scroll_until` stops with when `named` — on a screen with `over` drawn after it — has no room for a
+ * stroke `toward`.
+ */
 function said(named: Rect, toward: Direction, { over = [], keyboardTop, remedy = BACK, gesture = BOX }: { over?: Rect[]; keyboardTop?: number; remedy?: KeyboardRemedy; gesture?: Rect } = {}): string {
   const view = node({ role: 'scrollable', clipsDescendants: true, ...(sideways(toward) && { scrollAxis: 'horizontal' as const }), rect: { ...named } });
   const tree = node({ role: 'container', rect: { ...BOX }, children: [view, ...over.map((rect) => node({ role: 'other', label: 'bar', rect: { ...rect } }))] });

@@ -220,8 +220,8 @@ interface Pending {
  * - The caller's timeout kills it (SIGKILL) and rejects with IdbHelperTimeout; the caller throws the CLI's timeout.
  * - No orphans: the child and its pipes are unref'd (the server stays free to exit), it exits on stdin's EOF (dispose,
  *   or node's death closing the pipe), dispose() kills it, and one `process.once('exit')` hook for all helpers
- *   (killIdbHelpersOnExit) kills it as the backstop for anything dispose did not reach — the pattern of WdaRunner's
- *   `exitHook` (wda-runner.ts).
+ *   (killIdbHelpersOnExit) kills it as the backstop for anything dispose did not reach — the pattern of
+ *   wda-runner.ts#WdaRunner's process 'exit' hook.
  */
 export class IdbHelper {
   private readonly spawn: IdbHelperSpawn;
