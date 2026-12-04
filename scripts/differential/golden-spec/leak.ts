@@ -305,10 +305,10 @@ export const MASK: Excuse = {
 
 /**
  * The excuses golden applies (golden.ts#goldenRecording), each named in the leak check's reply where it let a quote
- * through — what the raw census of the committed corpus found (A149, `golden.ts --census`): the author's arguments, the
- * tree read of a plain input, a secure input's unmasked reading in it, and a mask. The two tree reads are disjoint — a
- * secure mark or none — and the first excuse that answers a run counts it, so a run of bullets in a plain input's tree
- * read is the tree read's.
+ * through — what the raw census of the committed corpus finds (`golden.ts --census`; A149's found a fifth, which A157
+ * removed): the author's arguments, the tree read of a plain input, a secure input's unmasked reading in it, and a
+ * mask. The two tree reads are disjoint — a secure mark or none — and the first excuse that answers a run counts it, so
+ * a run of bullets in a plain input's tree read is the tree read's.
  */
 export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, UNMASKED_SECURE_TREE_READ, MASK];
 

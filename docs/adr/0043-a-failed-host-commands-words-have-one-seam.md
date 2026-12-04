@@ -275,14 +275,15 @@ character that is no bullet a `•`, its length kept in UTF-16 units, so `••
 takes for an assert's subject too, and `ui-tree/masked-value.ts#maskedTree` prints the tree with it. A whole mask, a
 bullet outside an input (`Visa •••• 4321`) and an input said plain print as read. The filter matches the printed tree,
 not the read one: `value:"••••••"` finds the field and `value:"•••••t"` or `value~"t$"` nothing, so no selector probes
-the character the bullets hide, and the note beneath reads the printed tree too. The cost: tap, `type_text` and
-`scroll_until` match the tree as read, so a `value:` copied from the snapshot does not select that field there; it is
-selected by its id, which is what an agent does for a field whose text changes with each key. The tool description says
-it in a clause (`its value bullets, as printed and filtered`), `skill/references/tools.md#ui_snapshot` in full. The leak
-judge's excuse for it is deleted; its `a mask` excuse is asked of a run, a run all bullets saying no typed character, so
-the sentinel replay's `••••ZqbXvbKwb`, printed as thirteen bullets, quotes only its `••••`, and with the printing undone
-the nine sentinel checks with a secure field quote the rest. A revealed password still marked secure (the paragraph
-above, backlog A163) has no bullet and is printed as read: this amendment does not decide it.
+the character the bullets hide, and the note beneath reads the printed tree too. The cost: every other tool (tap,
+`type_text`, `scroll_until`, `assert`, `verify`, `run_flow`, `ensure_state`) matches the tree as read, so a `value:`
+copied from the snapshot does not select that field there; it is selected by its id, which is what an agent does for a
+field whose text changes with each key. The tool description says it in a clause (`its value bullets, as printed and
+filtered`), `skill/references/tools.md#ui_snapshot` in full. The leak judge's excuse for it is deleted; its `a mask`
+excuse is asked of a run, a run all bullets saying no typed character, so the sentinel replay's `••••ZqbXvbKwb`, printed
+as thirteen bullets, quotes only its `••••`, and with the printing undone the nine sentinel checks with a secure field
+quote the rest. A revealed password still marked secure (the paragraph above, backlog A163) has no bullet and is printed
+as read: this amendment does not decide it.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 
