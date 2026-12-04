@@ -418,6 +418,26 @@ flows:
     });
   });
 
+  // The presence window is the `optional:`'s own step's alone (engine.ts#FlowEngine.runOptionalSteps): a step nested
+  // in it — here in a `branch:`'s `do:` — waits its own budget, the tap budget, never optionalTimeoutMs. Virtual time
+  // (instant reads) measures the wait; the absent target is skipped "(not present)" either way.
+  it.each([
+    ['a tap', 'tap: { id: promo_close }'],
+    ['a fill', 'fill: { id: promo_close, value: "1" }'],
+  ])('%s nested in a branch: inside optional: waits the tap budget, not the presence window', async (_name, inner) => {
+    const fake = new FakeAdapter(buildScreens(), 'dashboard');
+    const started = Date.now();
+    const trace = await FlowEngine.run(
+      dismissFlow(`branch: [ { when: { element: { id: dashboard_root } }, do: [ { ${inner} } ] } ]`),
+      fake,
+      FAST,
+      { flow: 'dismiss' },
+    );
+    expect(Date.now() - started).toBeGreaterThanOrEqual(FAST.tapTimeoutMs);
+    expect(fake.taps).toEqual([]);
+    expect(trace.filter((t) => t.action === 'optional')).toEqual([{ action: 'optional', detail: 'skipped step (not present)' }]);
+  });
+
   // A read no wait cures (PersistentReadError, D21) is terminal inside `optional:` too. On an optional tap, whose
   // presence probe (engine.ts#FlowEngine.probedTap) runs inside runStep like any step, its ✗ line is the tap's, as a
   // nested step's would be — not the enclosing `✗ optional`. The override row pins the same line for a platform
