@@ -69,7 +69,7 @@ describe('a carousel card a fling carries: the stop judged on the read the fling
   it(`the first stroke is cut to what C needs at UNMEASURED_CARRY (${UNMEASURED_CARRY}) a point — ≈ 126 pt of the full 212 — touching down where the full one does, inside the carousel along its axis`, () => {
     const played = play(RULES, [cAt(378), cAt(100), cAt(100)]);
     const first = played.steps.find((s) => s.do === 'stroke');
-    if (first?.do !== 'stroke' || first.points === undefined) throw new Error('no stroke');
+    if (first?.do !== 'stroke') throw new Error('no stroke');
     expect(first.box).toEqual(CAROUSEL);
     expect(first.points.from).toEqual({ x: 307, y: 181 });
     const travel = first.points.from.x - first.points.to.x;

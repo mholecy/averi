@@ -106,8 +106,9 @@ describe('a probe that revealed more of a match still flush on the same edge pro
   });
 
   // The read that proved the cut tells only a list across the axis: no reveal can be drawn, and the course's stroke
-  // `down` would go across that list (interact/stroke-plan.ts#StrokePlan.across) — none is sent, so these reads reach
-  // neither a reveal after such a stroke nor the stuck stop on strokes that moved nothing (pinned below as worded).
+  // `down` would go across that list (interact/stroke-plan.ts#StrokeRefusal's `across`) — none is sent, so these reads
+  // reach neither a reveal after such a stroke nor the stuck stop on strokes that moved nothing (pinned below as
+  // worded).
   it('no reveal can be drawn on the read that proved the cut (a tree changed: only a list across the axis), nor a stroke across that list: the across stop, short of the cut — no "fully visible", no stroke after the probe', () => {
     const played = play(RULES, [sAt(0), sAt(60, {}, true)]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);

@@ -7,7 +7,7 @@ import { CARRY_CEILING, carried, planStroke, seeRead, startStrokes, strokeSent, 
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
-import { play, type Row } from '../helpers/rounds.js';
+import { play, sends, type Row } from '../helpers/rounds.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 
 /**
@@ -63,7 +63,6 @@ function drive(fling: (k: number) => number, rules: RoundRules = RULES): { outco
     if (step.do === 'stop') return { outcome: step.outcome, offset, drags };
     if (step.do === 'stroke') {
       const points = step.points;
-      if (points === undefined) throw new Error('no points');
       const drag = points.from.y - points.to.y; // content down: the finger moves up
       drags.push(drag);
       offset = Math.min(1120, Math.max(0, offset + drag * fling(drags.length)));
@@ -121,8 +120,7 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
   const drag = (travel: number) => ({ from: { x: 201, y: 524 }, to: { x: 201, y: 524 - travel } });
   /** The travel of the stroke the plan draws over `lower` (its full stroke: 108) for what F still needs. */
   const travelFor = (memory: StrokeMemory, needs: number, slack = 116): number => {
-    const { points } = planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f }, still: { needs, slack } }).stroke;
-    if (points === undefined) throw new Error('no points');
+    const { points } = sends(planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f }, still: { needs, slack } }));
     return points.from.y - points.to.y;
   };
 

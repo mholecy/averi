@@ -434,7 +434,7 @@ the lab's form-picker lists its country list ending at 2154, above the navigatio
 4. *Bounded, and decided in place.* The stroke is decided and SENT where the stop would be made, never left to the rest
    of the round: a stuck turn, a presented hold or a bound later in the round could otherwise turn it, hold it or fail
    the call. It is sent only as the course's next stroke unchanged and no turn (`NextStroke.turn`), touching down on no
-   presented screen (`StrokePlan.presented`), with points to draw (a round with no gesture box draws none); else the
+   presented screen, with points to draw (a round with no gesture box draws none); else the
    stop is made. Only ONCE per scroll (`centreStroked`): the carousel is exactly one card wide and shows C whole at one
    offset only, so a rule that stroked until the centre was known could swing it to and fro. Never past the bound (a
    swipe and time must be left), and never when the known side lies under UNKNOWN_CENTRE_MIN_GAP (54 px: the shortest
@@ -442,6 +442,10 @@ the lab's form-picker lists its country list ending at 2154, above the navigatio
    side lies on the screen's edge, outside its frame's — so it takes no stroke, and its centre stays unknown (a
    residual, below). The next read's stop is made as it stands. `fully: true` needs nothing new: a match past its frame
    is `clipped`, never a stop.
+   **Narrowed 2026-12-04 (A155)**: the presented screen and the points are one answer of the plan's
+   (`src/interact/stroke-plan.ts#StrokePlan`): the stroke is sent only when the plan answers `send` — not `hold`, its
+   touch-down on a presented screen, nor `noBox`, a round with no gesture box — and
+   `src/interact/scroll-rounds.ts#centreStroke` checks no field of the plan's.
 
 **Device check (2026-11-01, emulator-5554, API 33).** The live visibility group: 153 cases, 147 ok, 6 loud, 0
 mismatches, before and after (and after review round 1). The same six LOUD cases appear every time.

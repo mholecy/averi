@@ -785,13 +785,17 @@ keyboard whose top lies at 1100 — `lower` (1046–1541) left 54 of its height 
 (540,880), inside `upper`: the list the caller did not name, and the reply would read as `lower`'s.
 
 **Decision.** (a) Where the fallback happens: `src/interact/stroke-plan.ts#planStroke`, its `strokeRoom` answering no
-room. The plan now says so (`src/interact/stroke-plan.ts#StrokePlan.noRoom`, a
-`src/interact/stroke-plan.ts#NamedNoRoom`) when no room was found, a scroll view is named
-(`src/interact/stroke-plan.ts#nameScrollView`), no read has found the target yet, the round has a gesture box and the
-stroke is not one the motion ledger keeps over the screen box (`src/interact/stroke-plan.ts#StrokeAsk.screenBox`).
-Without `within`, and once the target is read (its own scroll views the candidates, `within` counting no more), the
-fallback is as before. A nested scroll view with room still takes the stroke (D59b): only "none of them" stops. The
-stroke is still planned — the plan decides, the round acts — so its memory is kept as before.
+room. The plan now says so (then a `noRoom` field beside the stroke, now the refusal
+`src/interact/stroke-plan.ts#StrokeRefusal`'s `noRoom`, a `src/interact/stroke-plan.ts#NamedNoRoom`) when no room was
+found, a scroll view is named (`src/interact/stroke-plan.ts#nameScrollView`), no read has found the target yet, the
+round has a gesture box and the stroke is not one the motion ledger keeps over the screen box
+(`src/interact/stroke-plan.ts#StrokeAsk.screenBox`). Without `within`, and once the target is read (its own scroll views
+the candidates, `within` counting no more), the fallback is as before. A nested scroll view with room still takes the
+stroke (D59b): only "none of them" stops. The stroke is still planned — the plan decides, the round acts — so its memory
+is kept as before. **Narrowed 2026-12-04 (A155)**: the plan answers once (`src/interact/stroke-plan.ts#StrokePlan`:
+`send`, `hold` or `refuse`, or `noBox` with no gesture box), so a refused stroke has no points; its memory is kept as
+before but for the touch-down it would have had (`src/interact/stroke-plan.ts#Memory.chosenAt`), which nothing reads
+before the next plan sets it.
 
 (b) Judged EVERY round, where the plan judges room, not once at the read that resolved `within`: a keyboard up after a
 swipe inside the list stops the next round, after that swipe. The round (`src/interact/scroll-rounds.ts#round`) stops
@@ -1103,8 +1107,15 @@ times, and the reply said only "content exhausted"
 **Decision.** (a) The rule narrows to that path. In `src/interact/stroke-plan.ts#planStroke`, when the target is read
 (`Memory.target` set) and the room `strokeRoom` returns came from the `'any axis'` pass (`roomless` defined: the
 candidate taken scrolls only across the stroke), no stroke is drawn: no box, no points, not the gesture box whole. The
-plan returns `src/interact/stroke-plan.ts#StrokePlan.across` (`AcrossOnly`: the scroll view's rect, the axis the tree
-tells, the stroke's `toward`, and the candidates along it judged without room), beside D80's `noRoom`.
+plan returns the across fact (then a field beside the stroke, now the refusal
+`src/interact/stroke-plan.ts#StrokeRefusal`'s `across`, an `AcrossOnly`: the scroll view's rect, the axis the tree
+tells, the stroke's `toward`, and the candidates along it judged without room), beside D80's `noRoom`. **Folded
+2026-12-04 (A155)**: the plan answers once (`src/interact/stroke-plan.ts#StrokePlan`: `send` a stroke, `hold` it for a
+presented screen, or `refuse` it, `noRoom` or `across`; with no gesture box, `noBox`, which the round hands the
+driver to throw `src/interact/swipe.ts#screenBox`'s error, so every `send` carries its points), and the round branches
+once on that answer; the order below — the bound, then a refusal, then the presented hold — is the plan's now (a
+refusal wins over a hold), the bound the round's. The probe's `axis` and `room` refusals are
+`src/interact/stroke-plan.ts#planProbe`'s answer too (`src/interact/stroke-plan.ts#ProbePlan`).
 
 (b) The round (`src/interact/scroll-rounds.ts#round`) stops before `send`, as D80's `noRoom` stop does, after the bound
 and before the presented hold. It is judged every round and for each `toward`, so the turn of a `fully: true` call's

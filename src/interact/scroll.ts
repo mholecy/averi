@@ -313,8 +313,8 @@ export async function scrollUntilVisible(
     // Oriented by this round's tree; after a failed read, the device box
     // as built (its note is not reported here, the stop already quotes the
     // read error); the device size is memoized. When there is none it does
-    // not throw here: the round judges on, and only a stroke — which needs
-    // a box — throws its error.
+    // not throw here: the round judges on, and where it would stroke it takes
+    // its `noBox` step (scroll-rounds.ts#RoundStep), which throws this error.
     let screen: ScreenBox | undefined;
     let noBox: unknown;
     try {
@@ -371,13 +371,15 @@ export async function scrollUntilVisible(
       if (outcome.kind === 'visible') return scrollResult(outcome);
       throw scrollFailure(outcome, describe, opts.remedy);
     }
+    // The round would stroke, but this round had no screen box to stroke in: the error screenBox threw, nothing sent.
+    if (step.do === 'noBox') throw noBox;
     if (step.do === 'stroke') {
       // The stroke is the round's, made by its plan (`step.points`, interact/stroke-plan.ts#planStroke, or #planProbe
       // for the flush check): over the target's scroll view met with this round's screen box and kept above the
       // keyboard and what is drawn over that scroll view, or the screen box whole — decided once, there, with the
       // points the plan asked the scene about at their touch-down; here they are only sent, as they are, and handed
-      // back as the next round's `drawn`. No points: this round had no screen box to stroke in. `toward` names where
-      // the CONTENT lies — the finger moves the other way (content below → finger up; swipe.ts#swipeVector). Under a
+      // back as the next round's `drawn`. `toward` names where the CONTENT lies — the finger moves the other way
+      // (content below → finger up; swipe.ts#swipeVector). Under a
       // cover the stroke is swipe.ts#swipeVectorAbove's (the iOS device check): the uncovered box's stroke, its
       // touch-down never inside the keyboard clearance nor higher than without a keyboard — the stroke over the box
       // above it alone touched down in the app's top bar for a content-up scroll. A 0×0 viewport does not throw above:
@@ -388,7 +390,9 @@ export async function scrollUntilVisible(
       // (`step.durationMs`, interact/stroke-plan.ts#FEELER, #PACED), whatever the adapter's: slow, so a sheet the tree
       // does not list springs back, and on idb's flat list a full stroke does not fling past every row it listed (D20).
       const { points, durationMs } = step;
-      if (points === undefined || screen === undefined) throw noBox;
+      // A stroke is planned only over a gesture box, this round's screen box (with none the round takes `noBox`): none
+      // here is a broken invariant, thrown as such.
+      if (screen === undefined) throw new Error('scroll round planned a stroke with no screen box');
       drawn = points;
       if (durationMs !== undefined) await adapter.swipe(drawn.from, drawn.to, durationMs);
       else if (adapter.dragSpeed === undefined) await adapter.swipe(drawn.from, drawn.to);

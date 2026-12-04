@@ -42,6 +42,8 @@ const WDA_BAND: Rect = { x: 0, y: 572, width: 402, height: 302 };
 const UP_IME = coverOver(IME);
 /** The gesture boxes `play` hands the rounds by default (`Row.screen`): the screens as built. */
 const SCREEN_1080: Rect = { x: 0, y: 0, ...ANDROID.screen };
+/** The Android screen as built, the gesture box handed to a `round` run by hand (`RoundSeen.screen`). */
+const AS_BUILT_1080: UsableScreen = { box: SCREEN_1080, boxes: [SCREEN_1080], oriented: SCREEN_1080, from: 'device' };
 const IPHONE_BOX: Rect = { x: 0, y: 0, ...IPHONE.screen };
 /** Any stroke, for the protocol's hand-back. */
 const STROKE: Stroke = { from: { x: 540, y: 1118 }, to: { x: 540, y: 280 } };
@@ -63,23 +65,33 @@ const readOf = (found: UiNode[], extra: { cover?: KeyboardCover } = {}): RoundRe
 describe('round — the protocol', () => {
   it('an ask leaves the state as it came in, and the same seen with the answer goes on', () => {
     const state = startRounds({ ...ANDROID, fully: true }, ANDROID.screen);
-    const seen = { read: readOf([formRow(1906)], { cover: UP_IME }), elapsedMs: 0, readMs: 0 };
+    const seen = { read: readOf([formRow(1906)], { cover: UP_IME }), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 };
     const asked = round(state, seen);
     expect(asked).toEqual({ state, step: { do: 'ask', what: 'witness' } });
-    expect(decided(round(state, { ...seen, corroborated: true }).step)).toEqual({ do: 'stroke', kind: 'full', toward: 'down', reach: 1, coverTop: 1398 });
+    expect(decided(round(state, { ...seen, corroborated: true }).step)).toEqual({ do: 'stroke', kind: 'full', toward: 'down', reach: 1, coverTop: 1398, box: SCREEN_1080 });
   });
 
   it('a stroke owes its drawn stroke to the next round; a round given one unasked, or none when owed, or any round after the stop, throws', () => {
     const state = startRounds(ANDROID, ANDROID.screen);
-    const off = { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0 };
+    const off = { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 };
     expect(() => round(state, { ...off, drawn: STROKE })).toThrow('none asked for');
     const stroked = round(state, off).state;
     expect(() => round(stroked, off)).toThrow('without the stroke drawn');
-    const stopped = round(stroked, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, drawn: STROKE });
+    const stopped = round(stroked, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080, drawn: STROKE });
     expect(stopped.step.do).toBe('confirm');
-    const done = round(stopped.state, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0 });
+    const done = round(stopped.state, { read: readOf([formRow(500)]), elapsedMs: 0, readMs: 0, screen: AS_BUILT_1080 });
     expect(done.step.do).toBe('stop');
     expect(() => round(done.state, off)).toThrow('after the scroll stopped');
+  });
+
+  it('a round with no gesture box (no `screen`: swipe.ts#screenBox threw) that would stroke asks the driver to throw why — no stroke step, nothing to send', () => {
+    const state = startRounds(ANDROID, ANDROID.screen);
+    const next = round(state, { read: readOf([formRow(2900)]), elapsedMs: 0, readMs: 0 });
+    expect(next.step).toEqual({ do: 'noBox' });
+    // The driver throws there, so no row follows it: a table with one is a wrong table, as after a stop.
+    const row: Row = { found: [formRow(2900)], screen: null };
+    expect(play(ANDROID, [row]).steps).toEqual([{ do: 'noBox' }]);
+    expect(() => play(ANDROID, [row, row])).toThrow('play: row 1 after the noBox step');
   });
 });
 
@@ -2696,8 +2708,8 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
   // frame) under the transactions list (0,180 402x694, listed after it, no ancestor of the carousel): a card right of
   // the carousel, scrolled for `down`, has no scroll view that scrolls along the stroke. The stroke plan's fallback, the
   // nearest — the carousel, a vertical stroke inside it — is no stroke once the card is read (stroke-plan.ts
-  // #StrokePlan.across): on dialog-carousel-cut each such stroke pressed the card it touched down on. A carousel nested
-  // IN the list gives way to the list (tests/interact/stroke-plan.test.ts, "the axis").
+  // #StrokeRefusal's `across`): on dialog-carousel-cut each such stroke pressed the card it touched down on. A
+  // carousel nested IN the list gives way to the list (tests/interact/stroke-plan.test.ts, "the axis").
   const accountDetail = (told?: 'vertical'): { row: Row; carousel: Rect } => {
     const CAROUSEL: Rect = { x: 24, y: 138, width: 354, height: 85 };
     const card = node({ role: 'other', label: 'My Account', rect: { x: 378, y: 138, width: 354, height: 85 } });
@@ -2756,6 +2768,15 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
     expect(message).toMatch(/^scroll_until label:"My Account" stopped after 1 swipe, without swiping further — /);
     expect(message).toContain(' — its scroll view 24,-40 354x200 scrolls horizontally and the tree shows none that may scroll vertically, so a swipe up over it would move nothing but may press what it touches down on — scroll_until with direction left or right');
     expect(message).not.toContain('no further swipe');
+  });
+
+  it('…a bound wins over the refusal: the last swipe spent, or the time, the turn up across the carousel ends the call at its bound — no stroke would be sent either way', () => {
+    const spent = play({ ...IPHONE, fully: true, maxSwipes: 1 }, [cutAtTop(false), cutAtTop()]);
+    expect(strokesToward(spent)).toEqual(['down']);
+    expect(spent.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'maxSwipes' } });
+    const late = play({ ...IPHONE, fully: true }, [{ ...cutAtTop(), elapsedMs: IPHONE.timeoutMs }]);
+    expect(strokesToward(late)).toEqual([]);
+    expect(late.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' } });
   });
 
   it('a card in a carousel nested in a 30-px strip told vertical: the strip had no room, so the stop names it so — "but which had no room for a swipe"', () => {
@@ -3337,7 +3358,7 @@ describe('round — the scroll views the strokes did not go over, before the tar
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000 }, [{ tree }, { tree }, { tree }]);
     const sent = played.steps.flatMap((st) => (st.do === 'stroke' ? [st] : []));
     expect(sent.map((st) => st.box)).toEqual([UPPER, UPPER]);
-    for (const st of sent) expect(st.points?.from).toEqual({ x: 540, y: 788 });
+    for (const st of sent) expect(st.points.from).toEqual({ x: 540, y: 788 });
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', beside: { strokedOver: UPPER, others: [lower] } } });
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toContain(`did not change the screen: ${BESIDE}; else: content exhausted, still loading, or the swipes were not taken)`);
   });
@@ -3366,7 +3387,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within }, [{ tree }, { tree }, { tree }]);
     const sent = strokesOf(played);
     expect(sent.map((st) => st.box)).toEqual([LOWER, LOWER]);
-    for (const st of sent) expect(st.points !== undefined && containsPoint(LOWER, st.points.from)).toBe(true);
+    for (const st of sent) expect(containsPoint(LOWER, st.points.from)).toBe(true);
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', beside: { strokedOver: LOWER, others: [{ rect: UPPER }] } } });
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toContain(
       'the swipes went over the scroll view 0,1046 1080x495 only; the tree shows another scroll view that scrolls vertically, which the swipes did not go over: scrollable (0,303 1080x605) — if the element lies in it, scroll_until it again with within: {"x":0,"y":303,"width":1080,"height":605}; else:',
@@ -3525,6 +3546,16 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toMatch(/^scroll_until id:lab\.scroll-bounded\.O stopped after 1 swipe, without swiping further — within \{"x":0,"y":1046,"width":1080,"height":495\} names the scroll view 0,1046 1080x495, which has no room/);
   });
 
+  it('…a bound wins over the refusal: the last swipe spent, or the time, the same keyboard ends the call at its bound — no stroke would be sent either way', () => {
+    const tree = parseDump(BOUNDED);
+    const spent = play({ ...ANDROID, maxSwipes: 1, timeoutMs: 15_000, within: LOWER }, [{ tree }, { tree, cover: HIGH_IME }]);
+    expect(strokesOf(spent).map((st) => st.box)).toEqual([LOWER]);
+    expect(spent.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'maxSwipes' } });
+    const late = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within: LOWER }, [{ tree, cover: HIGH_IME, elapsedMs: 15_000 }]);
+    expect(strokesOf(late)).toEqual([]);
+    expect(late.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' } });
+  });
+
   it('…the adapter\'s KeyboardRemedy words the way out: a cover no key hides (`none`, iOS-shaped) — a neutral tap, then its advice', () => {
     const tree = parseDump(BOUNDED);
     const played = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within: LOWER }, [{ tree, cover: coverOver({ x: 0, y: 1100, width: 1080, height: 1120 }, NO_BACK) }]);
@@ -3574,7 +3605,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(named(R, { room: 300, keyboard: { lineY: 2400, remedy: BACK } })).toContain('which has no room for a swipe down: the keyboard covers it from y 2400, and what is drawn over it leaves too little of the 300 of its height left — swipe the screen');
     // The way out follows the adapter's KeyboardRemedy — where no key hides the keyboard (iOS,
     // dismissal `none`) a neutral tap, then the adapter's own advice; a flow's: a tap: step before this one.
-    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, side: 'height' as const, room: 40, floor: 80, keyboard: { lineY: 2200, remedy: NO_BACK } };
+    const ios = { of: 'noRoom' as const, rect: R, toward: 'down' as const, side: 'height' as const, room: 40, floor: 80 as const, keyboard: { lineY: 2200, remedy: NO_BACK } };
     const iosOutcome = { kind: 'within' as const, swipes: 0, within: R, refused: ios };
     expect(scrollFailure(iosOutcome, 'id:x').message).toMatch(
       /the keyboard covers it from y 2200, leaving 40 of its height, under the 80 a swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first \(tap a neutral element such as the screen title\), then scroll_until it again; this adapter cannot hide it on its own \(ADVICE\)$/,

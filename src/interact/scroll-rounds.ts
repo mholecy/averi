@@ -17,7 +17,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, scrollViewsOf, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokePlan, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -166,8 +166,8 @@ export interface RoundSeen {
    * the round judges in (the tap's screen too). On a round
    * whose tree did not read it is the device as built and only its
    * `oriented` box is used: the frame stays the last one. Absent when there is none
-   * (screenBox threw): the frame stays, no container has room, and a stroke
-   * step carries no box — the driver throws why.
+   * (screenBox threw): the frame stays, no container has room, and where
+   * the round would stroke it takes the `noBox` step — the driver throws why.
    */
   screen?: UsableScreen;
   /** The stroke the previous `stroke` step drew, as sent. Required after `stroke`, refused otherwise. */
@@ -213,12 +213,16 @@ export type RoundStep =
    * halved by each), over `box` — the scroll view the plan chose met with the round's gesture box
    * (`RoundSeen.screen`), so the stroke touches down on the content that scrolls, or the gesture box whole when no
    * scroll view is known or none has room — kept clear of a cover whose top edge is `coverTop` when set (the
-   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar). `box` and `points` are
-   * absent only when the round had no gesture box (the driver throws why). `probe`: the stroke is the flush check's
+   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar). `probe`: the stroke is the flush check's
    * (interact/flush-check.ts; its reach course.ts#PROBE_REACH, or a reveal's, course.ts#Revealing), not a step toward the target — its `box` always a scroll view's, never the screen's fallback;
    * `maxTravel` caps its finger travel (course.ts#PROBE_MAX_TRAVEL_FRACTION; a reveal's, half its room).
    */
   | ({ do: 'stroke'; probe?: true } & PlannedStroke)
+  /**
+   * The round would stroke but had no gesture box to draw it in (`RoundSeen.screen` absent; interact/stroke-plan.ts#StrokePlan's
+   * `noBox`): the driver throws why — the error swipe.ts#screenBox threw — and nothing is sent.
+   */
+  | { do: 'noBox' }
   /** The scroll is over. */
   | { do: 'stop'; outcome: ScrollOutcome };
 
@@ -264,11 +268,12 @@ export type RoundStep =
  *   another swipe would most likely push that side out past the container, so none is sent.
  * - `within`: the caller's `within` (D78) names no scroll view to stroke on the scroll's first read that read
  *   (interact/within.ts#WithinRefusal) — no swipe sent, whatever that read held of the target; or (D80) the scroll
- *   view it names has no room for the round's stroke while no read has found the target (`noRoom`, the stroke plan's)
- *   — that stroke not sent.
+ *   view it names has no room for the round's stroke while no read has found the target (`noRoom`, the stroke plan's
+ *   refusal, interact/stroke-plan.ts#StrokeRefusal) — that stroke not sent.
  * - `across`: a read has found the target, and the round's stroke would go across the scroll view the plan fell back
- *   to, one told to scroll on the other axis (interact/stroke-plan.ts#StrokePlan.across) — that stroke not sent, the
- *   turn of a `fully: true` call's course among them; what the target was short of (`short`) and that scroll view said.
+ *   to, one told to scroll on the other axis (the plan's refusal, interact/stroke-plan.ts#StrokeRefusal) — that stroke
+ *   not sent, the turn of a `fully: true` call's course among them; what the target was short of (`short`) and that
+ *   scroll view said.
  * - `changed`: the screen changed under the strokes (ui-tree/screen-identity.ts#ScreenChange) — the
  *   first read after them is another screen than the read before them; no
  *   stop is judged on it and no further stroke sent, whether the target is
@@ -339,11 +344,11 @@ export type ScrollOutcome = (
   | { kind: 'within'; swipes: number; within: Within; refused: WithinRefusal }
   /**
    * Once a read has found the target, the round's stroke `toward` would have gone ACROSS a scroll view told to scroll
-   * on the other axis — no candidate along it had room (interact/stroke-plan.ts#StrokePlan.across) — so it is not
-   * sent: it would move nothing and may press what it touches down on. `across` the scroll view, with the one the tree
-   * tells along the stroke (stroke-plan.ts#acrossUnstroked); `judged` this round's match, or none (then `short`, what
-   * the target was short of, says it). `unread`: this round's tree did not read, so `across` is the plan's rect and
-   * axis alone and nothing is said of the tree's other scroll views.
+   * on the other axis — no candidate along it had room (interact/stroke-plan.ts#StrokeRefusal's `across`) — so it is
+   * not sent: it would move nothing and may press what it touches down on. `across` the scroll view, with the one the
+   * tree tells along the stroke (stroke-plan.ts#acrossUnstroked); `judged` this round's match, or none (then `short`,
+   * what the target was short of, says it). `unread`: this round's tree did not read, so `across` is the plan's rect
+   * and axis alone and nothing is said of the tree's other scroll views.
    */
   | { kind: 'across'; swipes: number; toward: Direction; across: StrokedAcross; judged: Judged | undefined; viewport: Rect; short: Shortfall; unread?: true }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
@@ -1186,9 +1191,10 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // needs every match unmoved.
   const movesWith = fully && exhausted === undefined && best !== undefined && now !== undefined ? carriedCover(s.marginKept, best, now.facts) : undefined;
   // The stroke this round would draw, asked of the plan once (interact/stroke-plan.ts#planStroke): toward the course's
-  // direction, at its reach (course.ts#nextStroke), over this round's gesture box, with this read's facts — its scroll view,
-  // box and cover, the points the driver sends, and the presented surface those points touch down on. A bound quotes
-  // that surface; the course holds for it or sends the stroke.
+  // direction, at its reach (course.ts#nextStroke), over this round's gesture box, with this read's facts — its scroll
+  // view, box and cover, and its answer: the points the driver sends, the presented surface those points would touch
+  // down on, or why none is sent. A bound quotes a held stroke's surface; else the round does as the plan answered
+  // (below).
   const next = nextStroke(s.course);
   const { toward, reach, still } = next;
   const learnt = callEvidence(s);
@@ -1226,10 +1232,10 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     const beside = now === undefined || s.swipes === 0 ? undefined : strokedBeside(s.strokes, now.facts, course.lastStroke, usable);
     const besideSaid = beside === undefined ? {} : { beside };
     // Where the swipe the bound held back would have touched down, when that is a presented screen's surface: said,
-    // since the reader's next step would otherwise be another scroll that lands there (the plan's `presented`).
-    // Quoted only on behalf of a target: with none in the tree the bound says nothing of where its held-back swipe
-    // would land.
-    const onPresented = best === undefined ? undefined : plan.presented;
+    // since the reader's next step would otherwise be another scroll that lands there (the plan's `hold`, its
+    // `presented`). Quoted only on behalf of a target: with none in the tree the bound says nothing of where its
+    // held-back swipe would land.
+    const onPresented = best === undefined || plan.of !== 'hold' ? undefined : plan.presented;
     const miss = missed();
     const by: BoundBy =
       exhausted !== undefined
@@ -1260,55 +1266,67 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       ...(onPresented !== undefined && { presented: onPresented }),
     });
   }
-  // Where this stroke would touch down, asked on behalf of a target this read holds but did not judge in the frame (off
-  // it, under the soft keyboard, cut or clipped, or short of the stop under something of its own screen): a surface of
-  // a screen PRESENTED over the target's there (the plan's `presented`) means the stroke lands on that screen, not on
-  // the target's — it moves nothing toward the target and may dismiss the screen: the device check stroked from
-  // (201,699) for a cell below the fold of Contacts' New Contact sheet, closed the "Discard Changes" popover over it,
-  // and read the cell "fully visible after 1 swipe"; under the SWIFT form's Fees half sheet two strokes moved the sheet
-  // to another detent and read "content exhausted". So, as for a target judged under such a screen (above): one more
-  // read with no stroke between, then stop `presented` — or, should the screen be gone from the touch-down by then, the
-  // stroke is sent. And on behalf of NO target (none in the tree): a stroke that would touch down on a layer the tree
-  // marks as presented — an alert, an action sheet, a popover, a `screen` layer (its reach is the whole screen) — lands
-  // on it, not on any screen beneath it — the same hold and stop, it named; one on a scroll view of that layer's own (a
-  // search inside a sheet's list) is sent. A screen presented by shape alone is still stroked over for a target not in
-  // the tree: it has nothing to ask on behalf of. One question of the scene, at the touch-down of the points as sent
-  // (the plan's `presented`, ui-tree/standing.ts#Scene.presentedAt).
-  // THE NAMED SCROLL VIEW WITHOUT ROOM (D80): the plan found no room for this stroke in the scroll view `within` names
-  // nor in any nested in it (the keyboard over it, too little of it on screen) — its fallback, the gesture box whole,
-  // may touch down on another scroll view, and the reply would read as the named one's. Stopped, the stroke not sent;
-  // judged every round where the plan judges room, so a keyboard up after a swipe stops the next. A bound above wins:
-  // no stroke would be sent then either.
-  // A round whose tree did not read holds for one read rather than stop on the last read's keyboard line: a terminal
-  // stop rests on a read that read, as the presented stop's does; with no confirming read left it stops on the last
-  // read that read — never the stroke over the gesture box whole.
-  // Said before the presented hold: no stroke is sent either way. The keyboard is the plan's, its line with its remedy
-  // (interact/stroke-plan.ts#NamedNoRoom).
-  if (plan.noRoom !== undefined && s.rules.within !== undefined) {
-    if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
-    return stop(s, { kind: 'within', swipes: s.swipes, within: s.rules.within, refused: { of: 'noRoom', ...plan.noRoom } });
+  // THE PLAN'S ANSWER (interact/stroke-plan.ts#StrokePlan), once: send the stroke, hold it, or refuse it — no stroke is
+  // sent but one the plan answers `send`; with no gesture box (`noBox`) the driver throws why.
+  switch (plan.of) {
+    case 'refuse': {
+      // REFUSED (interact/stroke-plan.ts#StrokeRefusal): THE NAMED SCROLL VIEW WITHOUT ROOM (D80) — the plan found no
+      // room for this stroke in the scroll view `within` names nor in any nested in it (the keyboard over it, too
+      // little of it on screen), and its fallback, the gesture box whole, may touch down on another scroll view, so the
+      // reply would read as the named one's — or THE STROKE ACROSS: the target read, and the stroke would go across the
+      // scroll view the plan fell back to, which moves nothing of it and lifts off on what it touched down on
+      // (measured: each of dialog-carousel-cut's three vertical strokes inside its carousel pressed the card). Stopped,
+      // the stroke not sent; judged every round, for the stroke as drawn — so a keyboard up after a swipe stops the
+      // next, and a `fully` turn across the scroll view is refused too. A bound above wins: no stroke would be sent
+      // then either. Said before a presented hold: no stroke is sent either way. A round whose tree did not read holds
+      // for one read rather than stop on the last read's facts (the keyboard line, the scroll view's rect): a terminal
+      // stop rests on a read that read, as the presented stop's does; with no confirming read left it stops on the last
+      // read that read — never the stroke over the gesture box whole.
+      if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
+      const { refused } = plan;
+      // The keyboard is the plan's, its line with its remedy (interact/stroke-plan.ts#NamedNoRoom). The plan names a
+      // scroll view only for `within` (stroke-plan.ts#nameScrollView), so a refusal for its room has one: none is a
+      // broken invariant, thrown as such.
+      if (refused.of === 'noRoom') {
+        const { within } = s.rules;
+        if (within === undefined) throw new Error('scroll round refused a named scroll view with no `within` named');
+        return stop(s, { kind: 'within', swipes: s.swipes, within, refused });
+      }
+      const short = shortfall(s, { readError, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
+      const { toward } = refused;
+      if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true });
+      const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));
+      return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short });
+    }
+    case 'hold':
+      // HELD: where this stroke would touch down, asked on behalf of a target this read holds but did not judge in the
+      // frame (off it, under the soft keyboard, cut or clipped, or short of the stop under something of its own
+      // screen): a surface of a screen PRESENTED over the target's there (the plan's `presented`) means the stroke
+      // lands on that screen, not on the target's — it moves nothing toward the target and may dismiss the screen: the
+      // device check stroked from (201,699) for a cell below the fold of Contacts' New Contact sheet, closed the
+      // "Discard Changes" popover over it, and read the cell "fully visible after 1 swipe"; under the SWIFT form's Fees
+      // half sheet two strokes moved the sheet to another detent and read "content exhausted". So, as for a target
+      // judged under such a screen (above): one more read with no stroke between, then stop `presented` — or, should
+      // the screen be gone from the touch-down by then, the stroke is sent. And on behalf of NO target (none in the
+      // tree): a stroke that would touch down on a layer the tree marks as presented — an alert, an action sheet, a
+      // popover, a `screen` layer (its reach is the whole screen) — lands on it, not on any screen beneath it — the
+      // same hold and stop, it named; one on a scroll view of that layer's own (a search inside a sheet's list) is
+      // sent. A screen presented by shape alone is still stroked over for a target not in the tree: it has nothing to
+      // ask on behalf of. One question of the scene, at the touch-down of the points as planned
+      // (ui-tree/standing.ts#Scene.presentedAt).
+      return holdPresented(s, { kind: 'presented', swipes: s.swipes, judged: best, viewport, next: plan.presented }, current === 'settle' && presentedBefore, seen.elapsedMs);
+    case 'noBox':
+      return { state: s as unknown as Rounds, step: { do: 'noBox' } };
+    case 'send':
+      return send(s, next, plan);
   }
-  // THE STROKE ACROSS (interact/stroke-plan.ts#StrokePlan.across): the target read, and the stroke would go across the
-  // scroll view the plan fell back to — it moves nothing of it and lifts off on what it touched down on (measured: each
-  // of dialog-carousel-cut's three vertical strokes inside its carousel pressed the card). Stopped as the named scroll
-  // view without room is, the stroke not sent; judged every round, for the stroke as drawn, so a `fully` turn across
-  // it is refused too. A round whose tree did not read holds for one read first, as that stop does.
-  if (plan.across !== undefined) {
-    if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
-    const short = shortfall(s, { readError, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
-    const { toward } = plan.across;
-    if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: plan.across.rect, axis: plan.across.axis }, judged: best, viewport, short, unread: true });
-    const across = acrossUnstroked(plan.across, now.facts, clearOfSystemBands(s.frame.box, s.frame));
-    return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short });
-  }
-  if (plan.presented !== undefined) {
-    return holdPresented(s, { kind: 'presented', swipes: s.swipes, judged: best, viewport, next: plan.presented }, current === 'settle' && presentedBefore, seen.elapsedMs);
-  }
-  return send(s, next, plan);
 }
 
-/** The stroke `plan` planned for the course's `next` stroke, SENT: the plan's memory and the course told, the swipe counted, a read owed. */
-function send(s: Mutable<State>, next: NextStroke, plan: StrokePlan): Next {
+/**
+ * The stroke `plan` planned for the course's `next` stroke, SENT — the plan answered `send`: the plan's memory and the
+ * course told, the swipe counted, a read owed.
+ */
+function send(s: Mutable<State>, next: NextStroke, plan: StrokeToSend): Next {
   s.strokes = strokeSent(plan.memory);
   s.course = sent(s.course, next);
   s.confirmReads = 0;
@@ -1333,11 +1351,12 @@ type VisibleStop = Extract<ScrollOutcome, { kind: 'visible' }>;
  * next read's stop is made as it stands, its share "at most" (interact/scroll-text.ts).
  * Decided and sent HERE, never left to the rest of the round (which could turn it, hold it, or bound it): the course's
  * next stroke as it stands — sent only when it is no turn (a stroke against the course is none of this rule's), its
- * plan touches down on no presented screen (`StrokePlan.presented`), and it has a box to be drawn in — a round with no
- * gesture box draws none, nor does a plan whose stroke would go across a scroll view told on the other axis
- * (`StrokePlan.across`); else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a
- * card whole at one offset only, and a rule that stroked until the centre were known could swing it to and fro. Not at
- * the bound (no swipe or time left).
+ * plan answers `send` (interact/stroke-plan.ts#StrokePlan: not held for a presented screen at its touch-down, not
+ * refused — a stroke across a scroll view told on the other axis; never a named scroll view without room, which the
+ * plan refuses only before a read has found the target — and not `noBox`, a round with no gesture box to draw it in);
+ * else the stop. Once a scroll (`centreStroked`): a carousel exactly one card wide shows such a card whole
+ * at one offset only, and a rule that stroked until the centre were known could swing it to and fro. Not at the bound
+ * (no swipe or time left).
  */
 function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts, elapsedMs }: { gesture: Rect | undefined; facts: TreeFacts; elapsedMs: number }): Next {
   if (s.centreStroked || s.swipes >= s.rules.maxSwipes || elapsedMs >= s.rules.timeoutMs) return stop(s, visible);
@@ -1354,7 +1373,7 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
     ...(!overRegion(s.motion, next.toward) && { screenBox: true }),
     kind: strokeKind(callEvidence(s), next.toward),
   });
-  if (plan.presented !== undefined || plan.stroke.points === undefined) return stop(s, visible);
+  if (plan.of !== 'send') return stop(s, visible);
   s.centreStroked = true;
   return send(s, next, plan);
 }

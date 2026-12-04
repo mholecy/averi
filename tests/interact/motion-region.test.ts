@@ -10,6 +10,7 @@ import { containsPoint, rectIntersection } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
+import { sends } from '../helpers/rounds.js';
 
 /**
  * THE REGION THE MOTION SHOWED, end to end over measured idb captures: the motion ledger sees each read and keeps the
@@ -26,7 +27,7 @@ const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: l
 /** A WDA tree of `children` on the phone's screen. */
 const wdaScreen = (children: UiNode[]): UiNode => node({ role: 'container', unclippedFrames: true, rect: { ...PHONE }, children });
 /** Is `p` inside `r`, its edges included as the driver's points are whole units. */
-const on = (r: Rect, p: Point | undefined): boolean => p !== undefined && containsPoint(r, p);
+const on = (r: Rect, p: Point): boolean => containsPoint(r, p);
 
 // Lab note LV3 under idb (docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md):
 // idb's flat list lists no scroll view, so the target's is untold — the capture of `tabbar-floating` (402x874; its
@@ -72,7 +73,7 @@ describe('the region the motion showed — a target whose tree tells no scroll v
   const planAfter = (trees: UiNode[], toward: Direction, reach: number, shows: Rect = PHONE, target = r) => {
     const last = trees.at(-1)!;
     const { ledger, memory } = seen(trees, shows, target);
-    return planStroke(memory, { kind: 'full', toward, reach, gesture: PHONE, read: { facts: factsOf(last), target: target(last) }, ...(!overRegion(ledger, toward) && { screenBox: true }) }).stroke;
+    return sends(planStroke(memory, { kind: 'full', toward, reach, gesture: PHONE, read: { facts: factsOf(last), target: target(last) }, ...(!overRegion(ledger, toward) && { screenBox: true }) }));
   };
   /** The rows carried with R at the first read, on the screen: T 24,300 and R 24,721 (F lies at 2200, below it) — cut above the tab bar's buttons (y 755), which held still. */
   const SHOWN: Rect = { x: 24, y: 300, width: 354, height: 455 };
@@ -82,7 +83,7 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     const stroke = planAfter([at, shifted(at, 1108)], 'up', 0.5);
     expect(stroke.box).toEqual(SHOWN);
     expect(stroke.points).toEqual({ from: { x: 201, y: 391 }, to: { x: 201, y: 528 } });
-    expect(on(IDB_LIST, stroke.points?.from)).toBe(true);
+    expect(on(IDB_LIST, stroke.points.from)).toBe(true);
   });
 
   it('one read — nothing seen moving yet: the screen box, the first stroke over it (201,699 → 201,175); two reads of R unmoved: the screen box too', async () => {
@@ -133,10 +134,10 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     // Live: R at -225 after the first stroke, then carried back by the turned one to y 31 (offset 690).
     const stroke = planAfter([at, shifted(at, 946, rows), shifted(at, 690, rows)], 'up', 0.25);
     expect(stroke.box).toEqual({ x: 24, y: 110, width: 354, height: 645 });
-    expect(stroke.points!.from.y).toBeGreaterThan(IDB_LIST.y);
+    expect(stroke.points.from.y).toBeGreaterThan(IDB_LIST.y);
     // A title that moved with the rows (no chrome) cuts nothing: the region reaches up to R's 31.
     const header = (n: UiNode): boolean => rows(n) || n.label === 'Header';
-    expect(planAfter([at, shifted(at, 946, header), shifted(at, 690, header)], 'up', 0.25).box?.y).toBe(31);
+    expect(planAfter([at, shifted(at, 946, header), shifted(at, 690, header)], 'up', 0.25).box.y).toBe(31);
   });
 
   it('one node\'s own travel is no scroll view: carousel-in-list\'s B flung by the first stroke from 1060 to -48 (the page\'s end, measured live) leaves on the screen below the status band only a 24-pt sliver of the carousel\'s card — the screen box, not a box reaching up into the band', async () => {
@@ -146,11 +147,11 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     const belowBand: Rect = { x: 0, y: 62, width: 402, height: 812 };
     const stroke = planAfter([page, shifted(page, 1108, moves)], 'up', 0.5, belowBand, b);
     expect(stroke.box).toEqual(PHONE);
-    expect(stroke.points?.from).toEqual({ x: 201, y: 175 });
+    expect(stroke.points.from).toEqual({ x: 201, y: 175 });
     // Measured live, the band not cut: B's top 16 pt under it and the card's sliver made a box from y 0, its touch-down at y 45 — in the band.
     const uncut = planAfter([page, shifted(page, 1108, moves)], 'up', 0.5, PHONE, b);
     expect(uncut.box).toEqual({ x: 51, y: 0, width: 351, height: 223 });
-    expect(uncut.points?.from.y).toBe(45);
+    expect(uncut.points.from.y).toBe(45);
   });
 
   it('the band (`HeldBand`): R carried back toward the top, the way the first sample saw the content move, is held until its centre lies past the line a stroke over the region touches down on (391 of SHOWN 300–755), whatever held still — R at 114 (the measured group run), 280 and 317 held, 400 claimed; `fully: true` until all of it lies past', async () => {
@@ -194,10 +195,10 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     expect(regionAfter(seen(reads, PHONE))).toMatchObject({ rect: grown, way: 'top' });
     const back = planAfter(reads, 'up', 1);
     expect(back.box).toEqual(grown);
-    expect(back.points?.from).toEqual({ x: 201, y: 239 });
+    expect(back.points.from).toEqual({ x: 201, y: 239 });
     const forward = planAfter(reads, 'down', 1);
     expect(forward.box).toEqual(PHONE);
-    expect(forward.points?.from).toEqual({ x: 201, y: 699 });
+    expect(forward.points.from).toEqual({ x: 201, y: 699 });
     // Seen first moving down: the other way round.
     const down = [shifted(at, 400), shifted(at, 400), at];
     expect(regionAfter(seen(down, PHONE))).toMatchObject({ rect: SHOWN, way: 'bottom' });
@@ -289,15 +290,15 @@ describe('the region the motion showed — a target whose tree tells no scroll v
     const ending = (t: UiNode): UiNode => ({ ...t, children: [...t.children.map((c) => (c.label === 'Header' ? { ...c, rect: { ...c.rect, x: 101, width: 100 } } : c)), node({ role: 'button', identifier: 'lab.tabbar-floating.Q', rect: { x: 24, y: 781, width: 354, height: 52 } })] });
     const rows = (n: UiNode): boolean => ROWS.has(n.identifier ?? '') || n.identifier === 'lab.tabbar-floating.Q';
     const at = ending(capture);
-    expect(planAfter([at, shifted(at, 946, rows), shifted(at, 690, rows)], 'up', 0.25).box?.y).toBe(110);
+    expect(planAfter([at, shifted(at, 946, rows), shifted(at, 690, rows)], 'up', 0.25).box.y).toBe(110);
   });
 
   it('the region never shrinks: a "scroll to top" button that appears across the rows and holds still for two reads cuts nothing the earlier reads showed', async () => {
     const at = parseIdbDescribeAll(await load('tabbar-floating.idb.json'));
     const withTop = (t: UiNode): UiNode => ({ ...t, children: [...t.children, node({ role: 'button', label: 'Scroll to top', rect: { x: 150, y: 600, width: 100, height: 40 } })] });
     const reads = [at, shifted(at, 300), withTop(shifted(at, 200)), withTop(shifted(at, 100))];
-    const before = planAfter(reads.slice(0, 3), 'up', 0.5).box!;
-    const after = planAfter(reads, 'up', 0.5).box!;
+    const before = planAfter(reads.slice(0, 3), 'up', 0.5).box;
+    const after = planAfter(reads, 'up', 0.5).box;
     expect(after.y).toBeLessThanOrEqual(before.y);
     expect(after.y + after.height).toBeGreaterThanOrEqual(before.y + before.height);
   });

@@ -6,6 +6,7 @@ import type { KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { round, startRounds, type RoundRules, type RoundSeen, type RoundStep, type ScrollOutcome } from '../../src/interact/scroll-rounds.js';
 import { scrollFailure, scrollResult, type ScrollUntilResult } from '../../src/interact/scroll-text.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
+import type { PlannedStroke, StrokePlan, StrokeRefusal } from '../../src/interact/stroke-plan.js';
 import { node } from './fake.js';
 
 /**
@@ -107,11 +108,7 @@ export interface Row {
  * off its container under the IME would pass through it). A row that means
  * another stroke — one shorter than twice TOUCH_SLOP — hands it in `drawn`.
  */
-export const drawnFor = (step: Extract<RoundStep, { do: 'stroke' }>): Stroke => {
-  const { points } = step;
-  if (points === undefined) throw new Error('drawnFor: a stroke step with no points (the round had no gesture box)');
-  return points;
-};
+export const drawnFor = (step: Extract<RoundStep, { do: 'stroke' }>): Stroke => step.points;
 
 /**
  * The tree a row read: the screen, the matches inside their clipping
@@ -176,13 +173,13 @@ export interface Played {
 }
 
 /** A step as the round decided it, a stroke's `points` aside (`drawnFor` reads those): what a test compares whole. */
-export const decided = (step: RoundStep): RoundStep => {
+export const decided = (step: RoundStep): Exclude<RoundStep, { do: 'stroke' }> | Omit<Extract<RoundStep, { do: 'stroke' }>, 'points'> => {
   if (step.do !== 'stroke') return step;
   const { points: _points, ...rest } = step;
   return rest;
 };
 
-/** Play `rows` through `round` from `startRounds(rules, screen)`. Throws when a stop comes before the last row — a table with rows nobody reads is a wrong table. */
+/** Play `rows` through `round` from `startRounds(rules, screen)`. Throws when a stop, or a `noBox` step (the driver throws there), comes before the last row — a table with rows nobody reads is a wrong table. */
 export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonly Row[]): Played {
   let state = startRounds(rules, rules.screen);
   const box: Rect = { x: 0, y: 0, ...rules.screen };
@@ -190,8 +187,10 @@ export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonl
   const rounds: Played['rounds'] = [];
   let outcome: ScrollOutcome | undefined;
   let stroked: Extract<RoundStep, { do: 'stroke' }> | undefined;
+  let unboxed = false;
   rows.forEach((row, i) => {
     if (outcome !== undefined) throw new Error(`play: row ${i} after the stop`);
+    if (unboxed) throw new Error(`play: row ${i} after the noBox step`);
     const seen: RoundSeen = {
       read:
         row.error !== undefined
@@ -217,6 +216,7 @@ export function play(rules: RoundRules & { screen: DeviceScreen }, rows: readonl
     rounds.push({ asks, step });
     stroked = step.do === 'stroke' ? step : undefined;
     if (step.do === 'stop') outcome = step.outcome;
+    unboxed = step.do === 'noBox';
   });
   return { rounds, steps: rounds.map((r) => r.step), asks: rounds.flatMap((r) => r.asks), outcome };
 }
@@ -249,3 +249,16 @@ export const NO_BACK: KeyboardRemedy = { dismissal: 'none', advice: 'ADVICE' };
 export const coverOver = (band: Rect, remedy: KeyboardRemedy = BACK): KeyboardCover => ({ rects: [band], top: band, band, remedy });
 
 export const match = (rect: Rect, id = 't'): UiNode => node({ role: 'button', identifier: id, rect: { ...rect } });
+
+/**
+ * The stroke a plan SENDS (interact/stroke-plan.ts#StrokePlan's `send`), for a test that reads the stroke it decided —
+ * failing it, with what the plan answered instead, when the plan holds, refuses, or had no gesture box: none of them
+ * has a stroke to send.
+ */
+export function sends(plan: StrokePlan): PlannedStroke {
+  if (plan.of === 'send') return plan.stroke;
+  throw new Error(`the plan answered ${plan.of}: ${JSON.stringify(plan.of === 'hold' ? plan.presented.touchDown : plan.of === 'refuse' ? plan.refused : 'no gesture box')}`);
+}
+
+/** What a plan refused (interact/stroke-plan.ts#StrokeRefusal), or undefined when it answers anything else. */
+export const refusal = (plan: StrokePlan): StrokeRefusal | undefined => (plan.of === 'refuse' ? plan.refused : undefined);
