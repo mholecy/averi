@@ -17,7 +17,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, scrollViewsOf, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokePlan, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -1326,7 +1326,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
  * The stroke `plan` planned for the course's `next` stroke, SENT — the plan answered `send`: the plan's memory and the
  * course told, the swipe counted, a read owed.
  */
-function send(s: Mutable<State>, next: NextStroke, plan: Extract<StrokePlan, { of: 'send' }>): Next {
+function send(s: Mutable<State>, next: NextStroke, plan: StrokeToSend): Next {
   s.strokes = strokeSent(plan.memory);
   s.course = sent(s.course, next);
   s.confirmReads = 0;

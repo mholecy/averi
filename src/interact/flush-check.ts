@@ -5,7 +5,7 @@ import type { PinnedEdge } from '../ui-tree/later-edges.js';
 import { aimFloor, type Overshoot, type StrokeCarry } from './aim-floor.js';
 import { probeOf } from './course.js';
 import { strokeLine, type AppliedKeyboard, type Judged, type TreeFacts } from './scroll-read.js';
-import { planProbe, type PlannedStroke, type ProbePlan, type StrokeMemory } from './stroke-plan.js';
+import { planProbe, type PlannedStroke, type StrokeMemory, type StrokeToSend } from './stroke-plan.js';
 import { axisOf, strokeLength, TOUCH_SLOP, type Direction } from './swipe.js';
 
 /**
@@ -522,7 +522,7 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   // stroke of this call no longer than the reveal the plan would send (`planned`, clear of the keyboard it is drawn
   // above) carried it over this cut — another swipe would most likely push it past, so none is sent, budget left or not
   // (a D62 retry already spent counts among the swipes).
-  const aimed = (planned: Extract<ProbePlan, { of: 'send' }>): FlushVerdict | undefined => {
+  const aimed = (planned: StrokeToSend): FlushVerdict | undefined => {
     if (proven === undefined) return undefined;
     const strokes = after.measured.filter((c) => c.edge === edge && sameRectWithinPixel(c.container, container));
     const overshoot = aimFloor({ room: roomPast(judged.node.rect, container, edge), next: strokeLength(planned.stroke.points), strokes });

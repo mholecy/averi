@@ -350,16 +350,27 @@ export interface PresentedTouchDown extends PresentedPress {
  *   this round read): the round holds for a confirming read and stops `presented`, or quotes it at a bound — the stroke
  *   is not sent.
  * - `refuse`: the stroke is NOT to be sent, and the round stops saying why (`refused`, `StrokeRefusal`).
- * Only a stroke to be sent carries points: a held or refused one, or none to draw, has none. With every answer, the `memory` to keep
- * whatever becomes of the stroke — held for a confirming read, held back at a bound, refused, or sent (then through
- * `strokeSent`).
+ * Only a stroke to be sent carries points (`StrokeToSend`): a held or refused one, or none to draw, has none. With
+ * every answer, the `memory` to keep whatever becomes of the stroke — held for a confirming read, held back at a bound,
+ * refused, or sent (then through `strokeSent`).
  */
-export type StrokePlan = { readonly memory: StrokeMemory } & (
-  | { readonly of: 'send'; readonly stroke: PlannedStroke }
-  | { readonly of: 'noBox' }
-  | { readonly of: 'hold'; readonly presented: PresentedTouchDown }
-  | { readonly of: 'refuse'; readonly refused: StrokeRefusal }
-);
+export type StrokePlan =
+  | StrokeToSend
+  | ({ readonly memory: StrokeMemory } & (
+      | { readonly of: 'noBox' }
+      | { readonly of: 'hold'; readonly presented: PresentedTouchDown }
+      | { readonly of: 'refuse'; readonly refused: StrokeRefusal }
+    ));
+
+/**
+ * The answer `send`, the same from `planStroke` (`StrokePlan`) and `planProbe` (`ProbePlan`): the `stroke` to send as
+ * planned, and the `memory` that `strokeSent` turns into the last stroke's once it is sent.
+ */
+export interface StrokeToSend {
+  readonly of: 'send';
+  readonly stroke: PlannedStroke;
+  readonly memory: StrokeMemory;
+}
 
 /**
  * Why the plan refuses a stroke (`StrokePlan`'s `refuse`), with the facts the round's stop says:
@@ -615,9 +626,7 @@ export interface ProbeAsk {
  * `why`): `axis`, every one of its scroll views scrolls only across it (`probeAcrossOnly`), or `room`, none has room
  * for it. A probe never holds: no presented touch-down is asked of it.
  */
-export type ProbePlan =
-  | { readonly of: 'send'; readonly stroke: PlannedStroke; readonly memory: StrokeMemory }
-  | { readonly of: 'refuse'; readonly why: 'axis' | 'room' };
+export type ProbePlan = StrokeToSend | { readonly of: 'refuse'; readonly why: 'axis' | 'room' };
 
 /**
  * The flush check's probe (flush-check.ts): over the first of `scrollViews` with room for a stroke
