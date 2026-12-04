@@ -495,10 +495,14 @@ in six places and "a stranger's look disowns the port" was spelled at four.
   waits on `whenDrained` cannot miss it, and its unawaited drain keeps the `.catch` that keeps a failed drain from
   ending the MCP server. A failed `awaitReady` drains its spawn while the state holds it (a disowned one is killed, not
   drained), waits for the drain its exit began, and otherwise drains nothing: a stopped start's caller drains.
-- **Two timings narrow.** A spawn that never started (ENOENT) gives up the claim at its `error` event, not at the
+- **One timing narrows.** A spawn that never started (ENOENT) gives up the claim at its `error` event, not at the
   ready poll's next pass, so a `shutdown()` landing between the two no longer sends its one look at a refused port.
-  An `error` event of a spawn that had come up (unreached: such an event follows only our own kill) leaves a drain
-  owed (`exited`) rather than a stale child.
+  The `up` arm of the `error` listener (`exited`: the claim kept, a drain owed, as before) is defensive and unreached:
+  an `error` on a live child follows only our own kill, whose caller has moved the state already; a later `exit` of
+  that spawn moves nothing.
+- **A spawn moves before it can fail.** A spawn while one of ours is held releases that one first (killed, the state
+  `exited`, or `none` when disowned), then opens the log and spawns: a log or spawn that throws no longer leaves a
+  killed xcodebuild held as up.
 
 `startChild`'s kill, which the A90 amendment found unreachable from `WdaServer`'s surface, is reachable from the
 runner's: `spawnOntoFreePort` while one of ours is up (a runner dead in the simulator, xcodebuild alive, the port
@@ -511,14 +515,16 @@ is `look`'s `held` and `refused`.
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
 
 Tests: tests/adapters/wda-runner.test.ts (each look kind and the stranger's disowning from spawned, up, exited and
-stayed; the claim's refusals; spawn, ready and start numbers; a spawn while one of ours is up kills it first, and the
-killed one's late events move nothing; an exit enters the drain in the same tick and one while disowned drains
-nothing; the ENOENT claim given up at the event; `awaitReady`'s failures — a timeout drains before it rejects, an
-exit's drain is waited for, a stopped start and a stranger drain nothing; stop, drain, `whenDrained`, two drains as
-one, `stayed` refused as ours, a drain's end leaving a spawn made beside it alone, one process exit hook; the exit
-drain's failure never unhandled; the real-lsof test, moved here from tests/adapters/wda.test.ts, which runs otherwise
-unchanged, with tests/adapters/wda-clock.test.ts and tests/adapters/wda-tree-source.test.ts, as the net). Each of 14
-hand mutants of the runner was killed: the kill first, the look's disown, the synchronous drain on exit, the `error`
-event giving up the claim, the waited exit drain, `stayed`, the look after the kill, the claim's `stayed` refusal,
-both listeners' guards, the exit drain's `.catch`, a disowned spawn's drain, the drain's end guard, and the kill only
-while alive.
+stayed; the claim's refusals; the checkpoint after the claim's look, so a stop during that look spawns nothing; spawn,
+ready and start numbers; a stop during a ready look that WebDriverAgent answers is not up; a spawn while one of ours is
+up kills it first, and the killed one's late events move nothing, and a spawn that throws then leaves it `exited`; an
+exit enters the drain in the same tick and one while disowned drains nothing; the ENOENT claim given up at the event;
+`awaitReady`'s failures — a timeout drains before it rejects, an exit's drain is waited for, a stopped start and a
+stranger drain nothing; stop, drain, `whenDrained`, two drains as one, `stayed` refused as ours, a drain's end leaving a
+spawn made beside it alone, one process exit hook, and that hook's SIGTERM; the exit drain's failure never unhandled;
+the real-lsof test, moved here from tests/adapters/wda.test.ts, which runs otherwise unchanged, with
+tests/adapters/wda-clock.test.ts and tests/adapters/wda-tree-source.test.ts, as the net). Each of 18 hand mutants of the
+runner was killed: the kill first, the kill without a move, the checkpoint before the claim, `ready`'s guard, the exit
+hook's release, the look's disown, the synchronous drain on exit, the `error` event giving up the claim, the waited exit
+drain, `stayed`, the look after the kill, the claim's `stayed` refusal, both listeners' guards, the exit drain's
+`.catch`, a disowned spawn's drain, the drain's end guard, and the kill only while alive.
