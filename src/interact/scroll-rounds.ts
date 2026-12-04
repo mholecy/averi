@@ -1285,8 +1285,13 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
       const { refused } = plan;
       // The keyboard is the plan's, its line with its remedy (interact/stroke-plan.ts#NamedNoRoom). The plan names a
-      // scroll view only for `within` (stroke-plan.ts#nameScrollView), so a refusal for its room has one.
-      if (refused.of === 'noRoom') return stop(s, { kind: 'within', swipes: s.swipes, within: s.rules.within!, refused });
+      // scroll view only for `within` (stroke-plan.ts#nameScrollView), so a refusal for its room has one: none is a
+      // broken invariant, thrown as such.
+      if (refused.of === 'noRoom') {
+        const { within } = s.rules;
+        if (within === undefined) throw new Error('scroll round refused a named scroll view with no `within` named');
+        return stop(s, { kind: 'within', swipes: s.swipes, within, refused });
+      }
       const short = shortfall(s, { readError, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true });
