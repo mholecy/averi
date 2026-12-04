@@ -16,7 +16,7 @@ interface ListedScrollView {
 
 /**
  * What a tree's CLIPPING says of its nodes (`clipsOf`), from one walk: each
- * node's clipping chain (`scrollersOf`) and its sliver cut (`cutSliver`).
+ * node's clipping chain (`cutChain`) and its sliver cut (`cutSliver`).
  * Asked of nodes of THIS tree (a node of another read has no clipping
  * ancestor here: an empty chain, no cut).
  */
@@ -27,18 +27,21 @@ export interface Clips {
    * Android's `scrollable="true"`, to which uiautomator cuts its
    * descendants' bounds — most of them: `drawnIn` cuts the rest),
    * NEAREST FIRST, as their rects; empty for a node with none, which is
-   * every node of an iOS tree. `scroll_until`'s
-   * round asks it of each match (interact/scroll-read.ts#TreeFacts), to
+   * every node of an iOS tree: the edges the source CUT the node at.
+   * `scroll_until`'s round asks it of each match (interact/scroll-read.ts#TreeFacts), to
    * tell a `fully: true` stop whose edge sits exactly on a clipping
-   * ancestor's — possibly cut there — from one inside them all
-   * (interact/flush-check.ts), and to pick the box its strokes
-   * are drawn in. The whole chain, not the nearest alone: a card that fills a horizontal carousel's
+   * ancestor's — possibly cut there — from one inside them all, and which of
+   * them its probe may go over (interact/flush-check.ts#flushOf); the sliver
+   * cut (`cutSliver`), a cut by a node drawn after it (later-edges.ts), the
+   * navigation band's cut (standing.ts#cutAtNavigationBar) and the margin
+   * memo's carry (interact/margin-memo.ts#carriedCover) read it too. Not the
+   * scroll views a stroke moves the node in (`scrollViewsOf`). The whole chain, not the nearest alone: a card that fills a horizontal carousel's
    * height is flush with BOTH of the carousel's edges — one probe cannot
    * tell — while the carousel itself is cut by the vertical list around it,
    * and the card's rect with it; the cut is on the outer edge, and the outer
-   * list is the one to stroke. The array is shared along a branch.
+   * list is the one to probe over. The array is shared along a branch.
    */
-  scrollersOf(node: UiNode): readonly Rect[];
+  cutChain(node: UiNode): readonly Rect[];
   /**
    * `evidentCut` when what shows of the node across that edge is under
    * `minPiece` (draw-order.ts#MIN_TAP_PIECE_FRACTION, `Exposure.minPiece`)
@@ -123,7 +126,7 @@ export interface Clips {
    * the one answer to "which scroll views does it lie in" for `scroll_until`'s strokes over a found target
    * (interact/stroke-plan.ts#seeRead), the one a `within` element names (interact/within.ts#resolveWithin), the end turn's
    * (interact/scroll-rounds.ts#round) and the keyboard drag's (interact/keyboard-dismissal.ts#blankPoint):
-   * - its CLIPPING ancestors (`scrollersOf`'s, as nodes) when it has any: Android's `scrollable="true"`, which means
+   * - its CLIPPING ancestors (`cutChain`'s, as nodes) when it has any: Android's `scrollable="true"`, which means
    *   "scrolls now" — not a list beside them whose content fits (the chooser's `resolver_list` inside its clipping
    *   `contentPanel`; scroll-collapsing's page ScrollView around its inner list), which no stroke moves;
    * - else every ancestor that scrolls (scroll-containers.ts#scrolls; `drawnIn`'s `scrollers`): WDA marks no node
@@ -140,7 +143,7 @@ export interface Clips {
    * region, interact/stroke-plan.ts#ScrollRegion).
    * docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md
    * docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md
-   * Not where uiautomator CUT the node (`scrollersOf`: the flush probe, the sliver, a later node's cut), nor the frame it
+   * Not where uiautomator CUT the node (`cutChain`: the flush probe, the sliver, a later node's cut), nor the frame it
    * is drawn in (`drawnIn`: what a too-large target is judged against). Cost: `drawnIn`'s walk, shared; a filter per ask.
    */
   scrollViewsOf(node: UiNode): ScrollViewsOf;
@@ -399,7 +402,7 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     }
   };
   walk(tree, []);
-  const scrollersOf = (node: UiNode): readonly Rect[] => chains.get(node) ?? [];
+  const cutChain = (node: UiNode): readonly Rect[] => chains.get(node) ?? [];
   const kept = new Map<number, Map<UiNode, Cut | undefined>>();
   const cutSliver = (node: UiNode, minPiece: number): Cut | undefined => {
     const byNode = kept.get(minPiece) ?? new Map<UiNode, Cut | undefined>();
@@ -410,13 +413,13 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     return cut;
   };
   const judged = (node: UiNode, minPiece: number): Cut | undefined => {
-    const chain = scrollersOf(node);
+    const chain = cutChain(node);
     const own = evidentCut(node, chain);
     if (own !== undefined && own.depth < minPiece) return own;
     // The edges the node lies flush with, of each container above it, where it is itself under the minimum across.
     const flush = chain.flatMap((container) => flushEdges(node.rect, container).map((edge) => ({ container, edge }))).filter(({ edge }) => across(node.rect, edge) < minPiece);
     if (flush.length === 0) return undefined;
-    for (let a = parents.get(node); a !== undefined && scrollersOf(a).length > 0; a = parents.get(a)) {
+    for (let a = parents.get(node); a !== undefined && cutChain(a).length > 0; a = parents.get(a)) {
       const ancestor = a;
       // Only an ancestor shallower than the minimum across one of those edges can be a sliver there.
       if (!flush.some(({ edge }) => across(ancestor.rect, edge) < minPiece)) continue;
@@ -530,7 +533,7 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     scrollViewsOn(screen, ofKeyboard)
       .filter((v) => v.axis === axis)
       .map((v) => v.node);
-  return { scrollersOf, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward };
+  return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward };
 }
 
 /**
@@ -585,7 +588,7 @@ export interface Cut {
 
 /**
  * Where `node` is EVIDENTLY cut by its clipping ancestors (`chain`,
- * `Clips.scrollersOf`'s): of every edge, over the WHOLE chain, that the node lies
+ * `Clips.cutChain`'s): of every edge, over the WHOLE chain, that the node lies
  * flush with (`flushEdges`) while a descendant of it says the node runs on
  * past it, the shallowest (`Cut.depth`; the first of equals, nearest
  * ancestor first); undefined when none (the bug note is `Clips.cutSliver`'s).

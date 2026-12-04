@@ -430,7 +430,7 @@ function flushWith(rect: Rect, chain: readonly Rect[], pinned: readonly PinnedEd
 
 /** Where the judged match lies flush (`flushWith`) of its clipping ancestors (`chain`, nearest first) in this read. */
 function flushOf(best: Judged, facts: TreeFacts, direction: Direction): FlushAt {
-  const chain = facts.scene.clips.scrollersOf(best.node);
+  const chain = facts.scene.clips.cutChain(best.node);
   return { chain, flushed: flushWith(best.node.rect, chain, facts.scene.pinnedEdges(best.node), direction) };
 }
 

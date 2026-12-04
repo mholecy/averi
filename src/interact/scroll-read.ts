@@ -105,14 +105,16 @@ export interface RoundRead {
  * (ui-tree/look.ts#Look, with the round's synchronous reading facts, `RoundRead.ofKeyboard`) and the scroll's own facts
  * of the tree. Of the look:
  * - its `scene`, once a round: the judgement (`judge`, `Scene.standing`); a match's clipping ancestors, nearest first
- *   (`clips.scrollersOf`) — Android's scroll containers, to whose edges uiautomator cuts the match's bounds (most
+ *   (`clips.cutChain`) — Android's scroll containers, to whose edges uiautomator cuts the match's bounds (most
  *   of the time: ui-tree/scroll-clips.ts#Clips.drawnIn judges a rect past them); empty when it has none (every node of
- *   an iOS tree) — for the `fully: true` stop's flush check (flush-check.ts) and the box the strokes are drawn in (interact/stroke-plan.ts#planStroke); what is drawn OVER a
- *   clipping container (the floating tab bar) — `order.drawnOver`, what a stroke over it keeps clear of
+ *   an iOS tree) — for the `fully: true` stop's flush check (flush-check.ts); the scroll views a stroke can move a found
+ *   target in (`clips.scrollViewsOf`, each dialect's own: the clipping ones, else every one that scrolls; untold on
+ *   idb), the candidates of the box the strokes are drawn in (interact/stroke-plan.ts#seeRead); what is drawn OVER a
+ *   scroll view (the floating tab bar) — `order.drawnOver`, what a stroke over it keeps clear of
  *   (stroke-plan.ts#strokeRoom cuts the box above them), and `order.drawnOverAt`, the one a stroke that still touched
- *   down on it names (stroke-plan.ts#touchedOn), asked of the rects `clips.scrollersOf` and `mainScroller` give,
+ *   down on it names (stroke-plan.ts#touchedOn), asked of the rects `clips.scrollViewsOf` and `mainScroller` give,
  *   undefined when this tree has no container with that rect (one remembered from an earlier read: the list has moved
- *   since), never any on iOS, which has no clipping container;
+ *   since);
  * - its `keyboard` position: idb's keyboard band (`line`), the line the strokes stay above (`strokeLine`) and the round
  *   judges under (`bandKeyboardOf`), and which nodes are the keyboard's own (`owns`: the reading's `ofKeyboard`, idb's
  *   band's nodes), judged against the whole screen. The reading's line is the round's protocol's (`offeredKeyboard`), never

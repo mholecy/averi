@@ -12,7 +12,7 @@ import { node as fakeNode } from '../helpers/fake.js';
 
 /**
  * scroll-clips.ts#clipsOf asked of whole trees, hand-built and parsed: each node's clipping ancestors
- * (`Clips.scrollersOf`), the cuts its content evidences (`Clips.cutSliver`), the screen's largest scroller, and the
+ * (`Clips.cutChain`), the cuts its content evidences (`Clips.cutSliver`), the screen's largest scroller, and the
  * frame a node is drawn in (`Clips.inScroller`, `Clips.drawnIn`). The corners asked directly are scroll-clips.test.ts's.
  */
 
@@ -28,7 +28,7 @@ const node = (rect: UiNode['rect'], identifier: string | null = null, children: 
   children,
 });
 
-describe('clipsOf(tree).scrollersOf — each node\'s clipping ancestors, nearest first (2026-10-09)', () => {
+describe('clipsOf(tree).cutChain — each node\'s clipping ancestors, nearest first (2026-10-09)', () => {
   const rect = (y: number, height: number) => ({ x: 0, y, width: 1080, height });
   const leaf = (y: number) => ({ role: 'text', label: 'r', identifier: null, value: null, rect: rect(y, 100), children: [] });
   it('the marked ancestors\' rects, the nearest first — an inner list before the page around it; none for the outermost scroller or a node outside', () => {
@@ -38,7 +38,7 @@ describe('clipsOf(tree).scrollersOf — each node\'s clipping ancestors, nearest
     const outer = { role: 'container', label: null, identifier: 'page', value: null, rect: rect(242, 1736), children: [inOuter, inner], clipsDescendants: true as const };
     const bare = leaf(2000);
     const root = { role: 'container', label: null, identifier: null, value: null, rect: rect(0, 2220), children: [outer, bare] };
-    const of = clipsOf(root, NESTED).scrollersOf;
+    const of = clipsOf(root, NESTED).cutChain;
     expect(of(inInner)).toEqual([rect(500, 400), rect(242, 1736)]);
     expect(of(inOuter)).toEqual([rect(242, 1736)]);
     expect(of(inner)).toEqual([rect(242, 1736)]);
@@ -203,7 +203,7 @@ describe('clipsOf — the chain through plain containers to the outermost clip',
     const form = { ...node(rect(242, 1736), 'form', [toggle]), clipsDescendants: true as const };
     const page = node(rect(0, 2220), 'page', [form]);
     const root = node(rect(0, 2220), null, [page, node(rect(0, 100), 'bar')]);
-    const of = clipsOf(root, NESTED).scrollersOf;
+    const of = clipsOf(root, NESTED).cutChain;
     expect([of(label), of(toggle)]).toEqual([[form.rect], [form.rect]]);
     expect(of(label)).toBe(of(toggle)); // shared along the branch
     expect([of(form), of(page), of(root.children[1]), of(node(rect(1936, 42)))]).toEqual([[], [], [], []]);
@@ -507,7 +507,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     const tree = parseDump(await truth('android-averi_lab-api33', 'form-basic.xml'));
     const clips = sceneOf(tree).clips;
     const field = byId(tree, 'lab.form-basic.iban');
-    expect(clips.scrollersOf(field)).toEqual([]);
+    expect(clips.cutChain(field)).toEqual([]);
     expect(rects(told(clips.scrollViewsOf(field)))).toEqual([r(0, 220, 1080, 2000)]);
   });
 
@@ -543,7 +543,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     expect(told(clipsOf(tree, { ancestry: true, unclipped: true }).scrollViewsOf(row))).toEqual([list]);
     zero.clipsDescendants = true;
     const clips = clipsOf(tree, NESTED);
-    expect(clips.scrollersOf(row)).toEqual([r(0, 0, 0, 0)]);
+    expect(clips.cutChain(row)).toEqual([r(0, 0, 0, 0)]);
     expect(told(clips.scrollViewsOf(row))).toEqual([list]);
   });
 
@@ -585,7 +585,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
           continue;
         }
         const makers = toldFrame(drawn)?.scrollers ?? [];
-        const chain = clips.scrollersOf(n);
+        const chain = clips.cutChain(n);
         const views = told(answer);
         expect(rects(views), `${name} ${JSON.stringify(n.rect)}`).toEqual(chain.length > 0 ? chain : rects(makers));
         if (views.length !== makers.length || views.some((v, i) => v !== makers[i])) differ.add(name);

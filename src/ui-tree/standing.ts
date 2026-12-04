@@ -1490,7 +1490,7 @@ const singleBox = (usable: UsableScreen): JudgedBoxes => ({
  * rect, or the part its scroll views draw where uiautomator dumped it past
  * one, ADR 0010's drawn frame) flush, within a unit, with the band's top
  * (geometry.ts#flushEdges' unit), inside a clipping scroller
- * (`Clips.scrollersOf`) whose bottom is flush with it too — uiautomator cut
+ * (`Clips.cutChain`) whose bottom is flush with it too — uiautomator cut
  * it at the window's visible frame and left no evidence (no `cutBounds`,
  * no content past the edge). A node in no such scroller (a non-edge-to-edge
  * app's pinned bottom bar, ending at the band's top) is whole. Only on a
@@ -1504,6 +1504,6 @@ function cutAtNavigationBar(node: UiNode, box: Rect, bands: Bands, scene: Pick<S
   const on = (y: number) => Math.abs(y - bottom.band.y) <= 1;
   const shown = drawnPart(node.rect, scene.clips.drawnIn(node)) ?? node.rect;
   if (!on(shown.y + shown.height)) return undefined;
-  const container = scene.clips.scrollersOf(node).find((c) => on(c.y + c.height));
+  const container = scene.clips.cutChain(node).find((c) => on(c.y + c.height));
   return container === undefined ? undefined : { bar: bottom.bar, container: { ...container } };
 }

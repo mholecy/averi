@@ -800,7 +800,7 @@ function observe(s: Mutable<State>, current: Since, now: ThisRead, best: Judged 
   const offFrame = best !== undefined && best.standing.facts.visible === 0 && found.some(hasArea);
   // The tree's proof (`Observed.ends`): asked only of a read a stroke toward the target left unmoved, and never while a
   // progress node shows (content may yet load there). The flush probe (interact/flush-check.ts) never meets it, by the trees'
-  // dialects: a probe is planned only over CLIPPING ancestors (`scrollersOf`), which only Android's tree marks, and the
+  // dialects: a probe is planned only over CLIPPING ancestors (`cutChain`), which only Android's tree marks, and the
   // proof needs `Clips.contentToward`'s `ends`, which only a tree of unclipped frames (WDA's) answers — no real source gives both. The
   // probe's own answer is the stop it checks (pinned, on a synthetic tree carrying both marks, in
   // tests/interact/scroll-end-turn.test.ts).

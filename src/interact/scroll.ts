@@ -245,7 +245,7 @@ export type ScrollAdapter = Pick<
  * half behind a pinned bar read whole and `fully: true` said "fully visible
  * after 0 swipes". Each round hands the reducer its tree, from which it
  * reads every match's nearest clipping ancestors (ui-tree/scroll-clips.ts
- * #clipsOf, `Clips.scrollersOf`, over the `clipsDescendants` the parser sets), and a `fully: true` stop flush with
+ * #clipsOf, `Clips.cutChain`, over the `clipsDescendants` the parser sets), and a `fully: true` stop flush with
  * one of them is answered with a short probe toward that edge (twice when it holds, T12), drawn over
  * a container with room for it above the keyboard (interact/flush-check.ts
  * has the rule and its cost; interact/stroke-plan.ts the box).

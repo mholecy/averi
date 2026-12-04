@@ -662,7 +662,8 @@ export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gest
  * (`acrossOnly`): no probe along the flush edge can move any of them, so none is sent — `planProbe` refuses it, `axis`,
  * before it asks of their room — and the flush check (interact/flush-check.ts) reports the stop unchecked for that
  * reason (`flush.why: 'axis'`), not for want of room. False when there are none. Android only in practice: the probe's
- * scroll views are the CLIPPING chain (ui-tree/scroll-clips.ts#Clips.scrollersOf), empty on every WDA tree, and of
+ * scroll views are the CLIPPING chain (ui-tree/scroll-clips.ts#Clips.cutChain: where uiautomator cut the match, which
+ * the probe asks — not `Clips.scrollViewsOf`, the scroll views a stroke moves it in), empty on every WDA tree, and of
  * Android's scrollers only a class that fixes the axis says it (`HorizontalScrollView`, a Compose `horizontalScroll`; a
  * lazy row's axis is unknown).
  */
@@ -934,9 +935,9 @@ const overIn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): Rect[] | undefined
 
 /**
  * The target's scroll views, nearest first, as rects — what its strokes may go over (`seeRead`). Each tree names
- * them in its own dialect: its clipping ancestors (ui-tree/scroll-clips.ts#Clips.scrollersOf — Android's, to which
+ * them in its own dialect: its clipping ancestors (ui-tree/scroll-clips.ts#Clips.cutChain — Android's, to which
  * uiautomator cuts most rects), else the ancestors that scroll (`Clips.drawnIn`'s `scrollers` — WDA's, which marks no
- * node as clipping, so its `scrollersOf` is empty for every node; on Android the two name the same scroll views where
+ * node as clipping, so its `cutChain` is empty for every node; on Android the two name the same scroll views where
  * every one clips, and the chain, asked first, also names one of no area). Both empty — a target under none — is the
  * screen box; idb's flat list, which lists no scroll view, is not asked (`seeRead`: the region its motion showed,
  * `ScrollRegion`). Measured (the lab app's `scroll-bounded`, WDA): with the chain alone the stroke for
@@ -950,7 +951,7 @@ const overIn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): Rect[] | undefined
  */
 export function targetScrollers(facts: Pick<TreeFacts, 'scene'>, node: UiNode): readonly Rect[] {
   const { clips } = facts.scene;
-  const chain = clips.scrollersOf(node);
+  const chain = clips.cutChain(node);
   return chain.length > 0 ? chain : (toldFrame(clips.drawnIn(node))?.scrollers.map((n) => n.rect) ?? []);
 }
 
