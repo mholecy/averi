@@ -1,7 +1,7 @@
 import { INPUT_ROLE, type Rect, type UiNode } from '../adapters/types.js';
 import { charactersText } from '../util/count.js';
 import { rectText, sameRect } from './geometry.js';
-import { hasBullet, isMaskedValue } from './masked-value.js';
+import { isPartlyMaskedReading } from './masked-value.js';
 
 /**
  * HOW A SENTENCE NAMES A NODE, in every verb's reply: `nodeText`, `coverText`, `outsideScrollViewText`, `coverName`,
@@ -42,7 +42,7 @@ export type NamingPolicy = 'own-text' | 'every-label';
  * How an assert names its own subject (verify/assert.ts, verify/text-hint.ts), apart from `NamingPolicy` so that
  * interact/resolve.ts#ResolveOptions, which takes `NamingPolicy` only, cannot carry it into a list of other nodes:
  * quoted, its own text included, since that content is what the assert was asked about (ADR 0043, the A54, A103 and
- * A147 amendments) — except an input's reading masked in part (`typedLength`), by its length.
+ * A147 amendments) — except an input's reading masked in part (masked-value.ts#isPartlyMaskedReading), by its length.
  */
 export type SubjectPolicy = 'subject';
 
@@ -59,17 +59,6 @@ function ownTextOf(n: NamedNode, text: string | null): string | undefined {
   return n.ownText === true && text === n.label ? text.trim() || undefined : undefined;
 }
 
-/**
- * Whether `text` on `n` is said by its length under `subject`: a reading masked in part (masked-value.ts#hasBullet,
- * Android's show-the-last-character `•••••t`) holds typed characters, on an input (`INPUT_ROLE`) whose source does not
- * say it is plain (`secure` true or absent; a quoted copy keeps no `secure`, so it is unknown) — whether the text is
- * the value beside a label or the sole text, as an unlabelled Android EditText's label and value alike are. A whole
- * mask (`••••`) holds none and stays quoted; a bullet in any other node (a card row's `Visa •••• 4321`) or in an input
- * said plain is the app's own text and is quoted too.
- */
-const typedLength = (n: NamedNode, text: string): boolean =>
-  n.role === INPUT_ROLE && !('secure' in n && n.secure === false) && hasBullet(text) && !isMaskedValue(text);
-
 /** `n` as a sentence names it, kept past its read: a copy of its rect, its own-text flag in place of its value. */
 export const quoted = (n: NamedNode): QuotedNode => {
   const { role, label, identifier, rect } = n;
@@ -85,7 +74,7 @@ export const quoted = (n: NamedNode): QuotedNode => {
 function textWords(n: NamedNode, text: string | null, policy: TextPolicy): { readonly words: string; readonly byLength: boolean } {
   if (policy === 'every-label') return { words: text === null ? 'null' : `<${charactersText(text.trim().length)}>`, byLength: true };
   if (policy === 'subject') {
-    const byLength = text !== null && typedLength(n, text);
+    const byLength = text !== null && isPartlyMaskedReading(n, text);
     return { words: byLength ? `<${charactersText(text.length)}>` : JSON.stringify(text), byLength };
   }
   const own = ownTextOf(n, text);

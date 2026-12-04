@@ -1023,6 +1023,48 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     ]);
   });
 
+  describe("ui_snapshot prints an input's reading masked in part as bullets, its length kept (ADR 0043, A157)", () => {
+    // Android's show-the-last-character password field: the value `•••••t`, and the same text as the label of an
+    // EditText with no content-desc (android-tree-dialect.ts#normalizeNode).
+    const field = (over: Partial<UiNode>) => node({ role: 'textfield', label: '•••••t', value: '•••••t', rect: { x: 0, y: 100, width: 1080, height: 120 }, ...over });
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts;
+    };
+    const form = (...children: UiNode[]) => node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children });
+
+    it('a secure input, or one whose source says nothing, prints its value and the label that repeats it all bullets', async () => {
+      for (const over of [{ identifier: 'pin', secure: true }, { identifier: 'pin' }]) {
+        const [json] = await read(form(field(over)));
+        expect(json).not.toContain('•t');
+        expect(JSON.parse(json).children[0]).toEqual(expect.objectContaining({ label: '••••••', value: '••••••' }));
+      }
+    });
+
+    it('a ● kept as it is, every other character a •, one for one (UTF-16 units, as Android masks)', async () => {
+      const [json] = await read(form(field({ label: null, value: '●●a😀', secure: true })));
+      expect(JSON.parse(json).children[0].value).toBe('●●•••');
+    });
+
+    it("quotes what is no reading masked in part: an input said plain, a whole mask (∙ a mask's too, masked-value.ts#isMaskedValue), a bullet outside an input, a plain input's text", async () => {
+      const tree = form(
+        field({ identifier: 'plain', secure: false }),
+        field({ identifier: 'mask', label: null, value: '••∙∙', secure: true }),
+        node({ role: 'text', identifier: 'card', label: 'Visa •••• 4321', rect: { x: 0, y: 300, width: 1080, height: 60 } }),
+        field({ identifier: 'name', label: 'Jan', value: 'Jan', secure: false }),
+      );
+      const printed = JSON.parse((await read(tree))[0]).children as UiNode[];
+      expect(printed.map((n) => [n.label, n.value])).toEqual([['•••••t', '•••••t'], [null, '••∙∙'], ['Visa •••• 4321', null], ['Jan', 'Jan']]);
+    });
+
+    it('filter matches the printed form, so it cannot probe the hidden characters: value:"•••••t" and value~"t$" match nothing', async () => {
+      const tree = form(field({ identifier: 'pin', secure: true }));
+      for (const filter of ['value:"•••••t"', 'value~"t$"', 'text~"t"', 'label:"•••••t"']) expect((await read(tree, filter))[0]).toBe('[]');
+      const [json] = await read(tree, 'value:"••••••"');
+      expect(JSON.parse(json)).toEqual([expect.objectContaining({ identifier: 'pin', label: '••••••', value: '••••••' })]);
+    });
+  });
+
   it("ui_snapshot prints no `frameworkId` — screen identity's mark (types.ts#UiNode.frameworkId), not the agent's: the snapshot reads as before it", async () => {
     const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
     const marked = { ...plain, frameworkId: true as const };

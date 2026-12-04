@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK } from '../../scripts/differential/differential.js';
 import { censusReport } from '../../scripts/differential/golden.js';
 import { IOS_ROLE_MAP } from '../../src/adapters/ios-node.js';
-import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASKED_TREE_READ, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, UNMASKED_SECURE_TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
+import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASK, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, UNMASKED_SECURE_TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
 
 // The golden leak judge (scripts/differential/golden-spec/leak.ts): ADR 0043's A54 rule — no reply quotes an input's
 // own text — judged over every replayed reply. Its reading of a raw tree's inputs, the sentinel transform, and the
@@ -188,18 +188,18 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
   const asked = (tool: string, reply: string, args: Record<string, unknown> = {}): Replied => ({ target: 'n', verb: 'snapshot', tool, args, reply });
   const judged = (row: Replied, input: Input = NAME) => leakCheck('r/f', 'values', [row], [input], EXCUSES);
 
-  it('are the five', () => {
-    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'a partly masked reading in the tree read', 'an unmasked secure reading in the tree read', 'a mask']);
+  it('are the four', () => {
+    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'an unmasked secure reading in the tree read', 'a mask']);
   });
 
-  it('on an input\'s text in the tree read, exactly one excuse answers: by its secure mark and its bullets', () => {
+  it('on an input\'s text in the tree read, at most one excuse answers for the run judged: by its secure mark and its bullets — none for a secure reading masked in part', () => {
     const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
     const which = (value: string, secure: boolean) => {
       const input: Input = { key: 'f#0', value, secure };
       return EXCUSES.filter((e) => e.excuses(json(value), [...value].slice(-4).join(''), input)).map((e) => e.name);
     };
     expect(which('Visa •••• 4321', false)).toEqual(['the tree read']);
-    expect(which('Visa •••• 4321', true)).toEqual(['a partly masked reading in the tree read']);
+    expect(which('Visa •••• 4321', true)).toEqual([]);
     expect(which('4 digits', true)).toEqual(['an unmasked secure reading in the tree read']);
     expect(which('4 digits', false)).toEqual(['the tree read']);
     expect(which('••••', true)).toEqual(['a mask']);
@@ -227,22 +227,21 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', { ...PIN, secure: false })).toBe(false);
   });
 
-  it('a partly masked reading in the tree read: its own excuse, not the tree read\'s — and not in the note beneath', () => {
+  it("a secure reading masked in part has no excuse (A157): ui_snapshot prints it all bullets, and a run of it is a quote", () => {
     const PIN: Input = { key: 'pin#0', value: '••••ZqbXvbKwb', secure: true };
-    const tree = '[\n  {\n    "role": "textfield",\n    "secure": true,\n    "value": "••••ZqbXvbKwb"\n  }\n]';
-    const inJson = asked('ui_snapshot', tree);
-    expect(MASKED_TREE_READ.excuses(inJson, 'ZqbX', PIN)).toBe(true);
-    expect(TREE_READ.excuses(inJson, 'ZqbX', PIN)).toBe(false);
-    expect(judged(inJson, PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: a partly masked reading in the tree read 1)");
-    const inNote = asked('ui_snapshot', `[]${BLOCK}⚠ pin reads "••••ZqbXvbKwb"`);
-    expect(EXCUSES.filter((e) => e.excuses(inNote, 'ZqbX', PIN))).toEqual([]);
-    expect(judged(inNote, PIN).mismatch).toBeDefined();
+    const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "label": "${value}",\n    "secure": true,\n    "value": "${value}"\n  }\n]`);
+    expect(judged(json('•••••••••••••'), PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: a mask 1)");
+    expect(EXCUSES.filter((e) => e.excuses(json('••••ZqbXvbKwb'), 'ZqbX', PIN))).toEqual([]);
+    expect(judged(json('••••ZqbXvbKwb'), PIN).mismatch).toBe("quotes an input's text: 1 of 1 replies");
   });
 
-  it('a mask: a text all bullets says its length only — a mask with a character shown does not', () => {
+  it('a mask: a run all bullets says no typed character — the runs of a mask with a character shown that hold it are judged', () => {
     const fail = 'FAIL  element id:"pin" with text "2580" exists — element found but content was: "••••"';
     expect(judged(asked('assert', fail), { key: 'pin#0', value: '••••', secure: true }).reply).toBe('No reply quotes an input\'s text: 1 reply, 1 text (excused: a mask 1)');
     expect(judged(asked('assert', 'content was: "•••••t"'), { key: 'pin#0', value: '•••••t', secure: true }).mismatch).toBeDefined();
+    const pin: Input = { key: 'pin#0', value: '•••••t', secure: true };
+    expect(MASK.excuses(asked('assert', '"••••"'), '••••', pin)).toBe(true);
+    expect(MASK.excuses(asked('assert', '"•••t"'), '•••t', pin)).toBe(false);
   });
 });
 

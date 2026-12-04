@@ -1,3 +1,5 @@
+import { INPUT_ROLE, type UiNode } from '../adapters/types.js';
+
 /**
  * The mask characters, in two sets. BULLETS — • and ● — are written by a
  * mask and by almost nothing else; the rest — ∙ · and * — are masks too
@@ -10,6 +12,7 @@ const ALSO_MASKS = '∙·*';
 
 const ALL_MASK = new RegExp(`^[${BULLETS}${ALSO_MASKS}]+$`);
 const ANY_BULLET = new RegExp(`[${BULLETS}]`);
+const NOT_BULLET = new RegExp(`[^${BULLETS}]`, 'g');
 
 /**
  * A secure field's read-back: bullets only (• ● ∙ · or *), one per character.
@@ -28,3 +31,32 @@ export const isMaskedValue = (observed: string): boolean => observed.length > 0 
  * text mismatch into a lengths-only one.
  */
 export const hasBullet = (observed: string): boolean => ANY_BULLET.test(observed);
+
+/**
+ * Whether `text` on `n` is an input's reading masked in part, which holds typed characters (ADR 0043, the A103 and A157
+ * amendments): `hasBullet` but not `isMaskedValue` (Android's show-the-last-character `•••••t`; a whole mask `••••`
+ * holds none), on an input (`INPUT_ROLE`) whose source does not say it is plain (types.ts#UiNode.secure true or absent;
+ * a node that carries no `secure`, as node-words.ts#QuotedNode, is unknown) — whether the text is the value or a label
+ * (an unlabelled Android EditText's label repeats its value). A bullet in any other node (a card row's `Visa ••••
+ * 4321`) or in an input said plain is the app's own text. One rule, whether a sentence says the text by its length or
+ * the tree prints it as bullets (`allBullets`).
+ */
+export const isPartlyMaskedReading = (n: Pick<UiNode, 'role'> & { readonly secure?: boolean }, text: string): boolean =>
+  n.role === INPUT_ROLE && n.secure !== false && hasBullet(text) && !isMaskedValue(text);
+
+/**
+ * `text` with every character that is no bullet a •, a • or ● kept: a reading masked in part as a whole mask, one • per
+ * UTF-16 unit, so its `length` — what a fill compares (interact/fill-landing.ts) — is kept.
+ */
+export const allBullets = (text: string): string => text.replace(NOT_BULLET, '•');
+
+/**
+ * `tree` as `ui_snapshot` prints it (ADR 0043, the A157 amendment): every node's label and value that is an input's
+ * reading masked in part (`isPartlyMaskedReading`: Android's show-the-last-character `•••••t`, and the same text as the
+ * label of an EditText with no content-desc) `allBullets`; every other field, and the key order, as read. A copy: the
+ * read tree is left as it is.
+ */
+export function maskedTree(tree: UiNode): UiNode {
+  const shown = (text: string | null) => (text !== null && isPartlyMaskedReading(tree, text) ? allBullets(text) : text);
+  return { ...tree, label: shown(tree.label), value: shown(tree.value), children: tree.children.map(maskedTree) };
+}
