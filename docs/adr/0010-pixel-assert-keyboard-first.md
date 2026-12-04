@@ -794,9 +794,8 @@ the candidates, `within` counting no more), the fallback is as before. A nested 
 stroke (D59b): only "none of them" stops. The stroke is still planned — the plan decides, the round acts — so its memory
 is kept as before. **Narrowed 2026-12-04 (A155)**: the plan answers once (`src/interact/stroke-plan.ts#StrokePlan`:
 `send`, `hold` or `refuse`, or `noBox` with no gesture box), so a refused stroke has no points; its memory is kept as
-before but for the scroll view it would have chosen and the touch-down it would have had
-(`src/interact/stroke-plan.ts#Memory.chosen`, `src/interact/stroke-plan.ts#Memory.chosenAt`), which nothing reads before
-the next plan sets them.
+before but for the touch-down it would have had (`src/interact/stroke-plan.ts#Memory.chosenAt`), which nothing reads
+before the next plan sets it.
 
 (b) Judged EVERY round, where the plan judges room, not once at the read that resolved `within`: a keyboard up after a
 swipe inside the list stops the next round, after that swipe. The round (`src/interact/scroll-rounds.ts#round`) stops
