@@ -435,11 +435,11 @@ class WaitMissedError extends MissedError {}
  * (FlowEngine.probedTap): the element WAS there and left for the whole tap budget, a failure after finding, so
  * `optional:` skips it with the tap's own timeout (`skipReason`), never "(not present)". It is not an
  * ElementNotFoundError for that reason; it says the same message and carries the same miss, so the skip line quotes
- * the tap unchanged.
+ * the tap unchanged. The tap's own error is its `cause`.
  */
 class LostAfterSighting extends MissedError {
   constructor(lost: ElementNotFoundError) {
-    super(lost.message, lost.miss);
+    super(lost.message, lost.miss, { cause: lost });
     this.name = 'LostAfterSighting';
   }
 }
@@ -1600,7 +1600,9 @@ export class FlowEngine {
 
   /**
    * What an optional step's skip line names: a tap's selector — a platform override's variant's for this platform
-   * (platformVariant), as a bare one's — and any other step as `step`.
+   * (platformVariant), as a bare one's — and any other step as `step`. Called inside runOptionalSteps' `catch`, where
+   * a throw would replace the error being skipped; its splitTapSpec cannot throw: durationSchema refused a malformed
+   * `timeout:` when averi.yaml loaded (A19).
    */
   private optionalSubject(step: Step): string {
     const variant = this.platformVariant(step);
