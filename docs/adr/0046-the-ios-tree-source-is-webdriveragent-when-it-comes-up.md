@@ -472,11 +472,12 @@ hand-mutated and killed, except `startChild`'s kill, which the fast path makes u
 ## Amendment: A154 — the runner and the port's claim are one state value (2026-12-04)
 
 From the 2026-12-03 architecture review (docs/architecture-reviews/2026-12-03-architecture-review.md, S3; backlog row
-A154). The A90 rules above hold unchanged; what changes is where they live. `WdaServer` held the build, the runner
-process, the port claim and the routes over about a dozen mutable fields with identity guards; the claim was written
-in six places and "a stranger's look disowns the port" was spelled at four. The A90 text names them as they were then:
-`WdaServer.claimFreePort`, now `WdaRunner.claimFree`; `drainPort`, now `WdaRunner.drain`; `startChild`, now
-`WdaRunner.spawnOntoFreePort` (its kill in the private `spawn`); `lookAt`, now `WdaRunner.look`.
+A154; its `disowned` state is gone since A173, below). The A90 rules above hold unchanged; what changes is where they
+live. `WdaServer` held the build, the runner process, the port claim and the routes over about a dozen mutable fields
+with identity guards; the claim was written in six places and "a stranger's look disowns the port" was spelled at four.
+The A90 text names them as they were then: `WdaServer.claimFreePort`, now `WdaRunner.claimFree`; `drainPort`, now
+`WdaRunner.drain`; `startChild`, now `WdaRunner.spawnOntoFreePort` (its kill in the private `spawn`); `lookAt`, now
+`WdaRunner.look`.
 
 - **One module.** `adapters/wda-runner.ts#WdaRunner` owns the claim (`claimFree`), the spawn (`spawnOntoFreePort`:
   the claim, the caller's checkpoint, then the spawn, nothing async between the last two), the wait until ready
@@ -561,12 +562,14 @@ WebDriverAgent after the first met a stranger, and, before the restart's `stop()
   WebDriverAgent answered let the wait resolve with nothing up; `WdaServer`'s start now fails there with its own
   "stopped during startup".
 
-Every other A90 rule holds as written: only a free port is spawned onto, a port is drained only for a spawn of ours,
-a stranger's server is never drained, an up start is asked nothing before a call, and `source()` judges a death by two
-probes and restarts once. Killing our xcodebuild at the look is the deviation: A90 left it alive until a `stop()`.
+Every other A90 rule holds as written: only a free port is spawned onto, a port is drained only for a spawn of ours, a
+stranger's server is never drained, an up start is asked nothing before a call, and `source()` judges a death by two
+probes and restarts once. Killing our xcodebuild at the look is the deviation: A90 left it alive until a `stop()`. A
+second change rides on it: a stop during the ready look that a WebDriverAgent answers fails the start (above).
 
-Not covered: a `keys()` already past `ensureRunning` when the look lands may still send what it was about to send on
-the session it had (its lost-session retry makes a new session on whatever answers); that window is its own row.
+Not covered: a `keys()` already past `ensureRunning` when the look lands may still send what it was about to send on the
+session it had (its lost-session retry makes a new session on whatever answers); that window is its own row, backlog
+A179.
 
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
 

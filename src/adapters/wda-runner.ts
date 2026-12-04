@@ -317,7 +317,7 @@ export class WdaRunner {
     return spawn;
   }
 
-  /** The spawn's own 'exit'. Killed by us, or no longer the state's: it moves nothing (its killer drains). */
+  /** The spawn's own 'exit'. Killed by us, or no longer the state's: it moves nothing (stop's callers drain; a stranger's look drains nothing). */
   private exited(spawn: SpawnRecord): void {
     if (spawn.ended === undefined) spawn.ended = 'exited';
     const s = this.current;
@@ -360,7 +360,8 @@ export class WdaRunner {
         if (ended === 'killed') {
           throw new Error(
             `WDA's start on port ${port} was given up before it answered /status: its xcodebuild was killed (a server ` +
-              `that is not WebDriverAgent answered on the port, or the start was stopped) — xcodebuild log: ${logPath}`,
+              `that is not WebDriverAgent answered on the port, or the start was stopped or ` +
+              `replaced) — xcodebuild log: ${logPath}`,
           );
         }
         if (ended === 'exited' || typeof ended === 'object') {

@@ -294,7 +294,8 @@ describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', ()
     const asked = fetcher.urls.length;
     await expect(runner.awaitReady(spawn, go)).rejects.toThrow(
       `WDA's start on port 8100 was given up before it answered /status: its xcodebuild was killed (a server that is ` +
-        `not WebDriverAgent answered on the port, or the start was stopped) — xcodebuild log: ${LOG}`,
+        `not WebDriverAgent answered on the port, or the start was stopped or ` +
+        `replaced) — xcodebuild log: ${LOG}`,
     );
     expect(fetcher.urls).toHaveLength(asked); // the poll sent the port no look
     expect(runner.state).toEqual({ kind: 'none' });
