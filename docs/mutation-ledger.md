@@ -102,8 +102,9 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/scroll-clips.ts
 
-No earlier baseline: the latest, in scope.json, is its first. Before A75 (2026-11-17) its code was scored inside
-src/ui-tree/geometry.ts, whose entries above count its mutants.
+- 92.90 % on 2026-11-17 (A75, split from geometry.ts with its tests; the same run as geometry.ts's): 507 mutants, 36 survived, 0 timeouts, 0 without coverage — under geometry.ts's old floor of 93, which the two shared until the split
+
+Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whose entries above count its mutants.
 
 ## src/ui-tree/selectors.ts
 

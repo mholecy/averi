@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { clipsOf, isUntold, toldFrame, largestScroller, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
-import { sceneOf } from '../../src/ui-tree/standing.js';
+import { dialectOf } from '../../src/ui-tree/dialect.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
@@ -492,20 +492,25 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     return answer.views;
   };
   const truth = async (dir: string, name: string): Promise<string> => readFile(new URL(`../fixtures/truth/${dir}/${name}`, import.meta.url), 'utf8');
+  /** The tree's `Clips` as its scene builds them (ui-tree/standing.ts#sceneOf): its dialect's three fields handed in. */
+  const clipsFor = (tree: UiNode) => {
+    const { ancestry, framesUnclipped, cutsAtScreen } = dialectOf(tree);
+    return clipsOf(tree, { ancestry, unclipped: framesUnclipped, cutAtScreen: cutsAtScreen });
+  };
 
   it("the lab's scroll-bounded on WDA, which marks nothing clipping: O and F are rows of `lower`, W of `upper` — each its own list; idb's flat twin lists no scroll view: untold", async () => {
     const wda = parseWdaSourceValue(JSON.parse(await truth('ios-iphone17-ios27', 'scroll-bounded.wda.json')));
-    const clips = sceneOf(wda).clips;
+    const clips = clipsFor(wda);
     expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.O'))))).toEqual([r(0, 380, 402, 180)]);
     expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.F'))))).toEqual([r(0, 380, 402, 180)]);
     expect(rects(told(clips.scrollViewsOf(byId(wda, 'lab.scroll-bounded.W'))))).toEqual([r(0, 110, 402, 220)]);
     const idb = parseIdbDescribeAll(await truth('ios-iphone17-ios27', 'scroll-bounded.idb.json'));
-    expect(sceneOf(idb).clips.scrollViewsOf(byId(idb, 'lab.scroll-bounded.O'))).toEqual({ told: false });
+    expect(clipsFor(idb).scrollViewsOf(byId(idb, 'lab.scroll-bounded.O'))).toEqual({ told: false });
   });
 
   it("Android's form-basic at rest: the form's ScrollView (`scrollable=\"false\"`, its content fits) clips nothing — its fields' scroll view is that one all the same", async () => {
     const tree = parseDump(await truth('android-averi_lab-api33', 'form-basic.xml'));
-    const clips = sceneOf(tree).clips;
+    const clips = clipsFor(tree);
     const field = byId(tree, 'lab.form-basic.iban');
     expect(clips.cutChain(field)).toEqual([]);
     expect(rects(told(clips.scrollViewsOf(field)))).toEqual([r(0, 220, 1080, 2000)]);
@@ -513,7 +518,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
 
   it("Android's scroll-collapsing: a row of the inner list that scrolls now (`scrollable=\"true\"`) lies in that one only — not in the page's ScrollView around it, which does not scroll now; the drawn frame's makers name both", async () => {
     const tree = parseDump(await truth('android-averi_lab-api33', 'scroll-collapsing.xml'));
-    const clips = sceneOf(tree).clips;
+    const clips = clipsFor(tree);
     const row = byId(tree, 'lab.scroll-collapsing.D');
     expect(rects(told(clips.scrollViewsOf(row)))).toEqual([r(0, 220, 1080, 2000)]);
     expect(rects(toldFrame(clips.drawnIn(row))!.scrollers)).toEqual([r(0, 220, 1080, 2000), r(0, 0, 1080, 2220)]);
@@ -521,7 +526,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
 
   it("Android's chooser (the resolver dump): an app's row lies in the clipping `contentPanel` only — not in the `resolver_list` and `profile_pager` nearer it, whose content fits; the drawn frame's makers name all three, nearest first", async () => {
     const tree = parseDump(await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));
-    const clips = sceneOf(tree).clips;
+    const clips = clipsFor(tree);
     const twin = [...everyNode(tree)].find((n) => n.label === 'AveriLab twin')!;
     expect(told(clips.scrollViewsOf(twin)).map((v) => v.identifier)).toEqual(['contentPanel']);
     expect(toldFrame(clips.drawnIn(twin))!.scrollers.map((v) => v.identifier)).toEqual(['resolver_list', 'profile_pager', 'contentPanel']);
@@ -574,7 +579,7 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     let asked = 0;
     let untold = 0;
     for (const [name, tree] of trees) {
-      const clips = sceneOf(tree).clips;
+      const clips = clipsFor(tree);
       for (const n of everyNode(tree)) {
         asked++;
         const answer = clips.scrollViewsOf(n);
