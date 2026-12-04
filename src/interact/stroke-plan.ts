@@ -162,7 +162,10 @@ interface Memory {
   readonly keyboard: KeyboardUp | undefined;
   /** The scroll view the last stroke SENT went over, a probe's included — undefined when it went over the gesture box whole — for `touchedOn`. */
   readonly strokedOver: Rect | undefined;
-  /** The scroll view the last plan chose (undefined: the gesture box whole), which `strokeSent` makes `strokedOver`. */
+  /**
+   * The scroll view the last plan chose (undefined: the gesture box whole, no gesture box, or a refused stroke), which
+   * `strokeSent` makes `strokedOver`.
+   */
   readonly chosen: Rect | undefined;
   /**
    * Where the last plan's stroke touches down (undefined: no gesture box, or a refused stroke), which `strokeSent`
