@@ -74,10 +74,10 @@ export type WithinRefusal =
   /**
    * D80: the named scroll view, and every one nested in it, leaves no room for the round's stroke — the keyboard over
    * it, too little of it on the screen, or what is drawn over it — before a read has found the target: judged by the
-   * stroke plan, every round (stroke-plan.ts#NoRoomFacts, its facts), not here; never a stroke over the gesture box
-   * whole. `keyboard`, when the keyboard is the reason — it cuts the part (vertical), or leaves the stroke's line under
-   * TOUCH_SLOP (sideways; stroke-plan.ts#NoRoomFacts): its top and what the adapter hides it with (the round's applied
-   * cover's remedy), for the way out's words.
+   * stroke plan, every round, its measure taken there once (stroke-plan.ts#NoRoomFacts: the side measured, its room,
+   * the floor), not here; never a stroke over the gesture box whole. `keyboard`, when the keyboard is the measure's
+   * reason (stroke-plan.ts#RoomMeasure): its top and what the adapter hides it with (the round's applied cover's
+   * remedy), for the way out's words.
    */
   | ({ readonly of: 'noRoom'; readonly keyboard?: KeyboardUp } & NoRoomFacts);
 

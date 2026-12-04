@@ -10,11 +10,12 @@ import { node } from '../helpers/fake.js';
 import { BACK, NO_BACK } from '../helpers/rounds.js';
 
 /**
- * D80's `noRoom` from the plan to the words: a named scroll view's room as interact/stroke-plan.ts#planStroke measures
- * it (`StrokePlan.noRoom`), handed on as interact/scroll-rounds.ts hands it (`refused: { of: 'noRoom', ...plan.noRoom }`),
- * and said by interact/scroll-text.ts#scrollFailure — each sentence whole, one for each way the measure can go: a
- * vertical stroke's height, the keyboard cutting it or not, too short or cut by what is drawn over it; a sideways
- * stroke's width, or, where the keyboard line leaves its line under TOUCH_SLOP, its height above the keyboard.
+ * D80's `noRoom` from the plan to the words: a named scroll view's room as interact/stroke-plan.ts#planStroke
+ * measures it (`StrokePlan.noRoom`), handed on as interact/scroll-rounds.ts hands it
+ * (`refused: { of: 'noRoom', ...plan.noRoom }`), and said by interact/scroll-text.ts#scrollFailure — each sentence
+ * whole, one for each way the measure can go: a vertical stroke's height, the keyboard cutting it or not, too short or
+ * cut by what is drawn over it; a sideways stroke's width, or, where the keyboard line leaves its line under
+ * TOUCH_SLOP, its height above the keyboard.
  */
 
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
