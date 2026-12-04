@@ -36,7 +36,8 @@ export interface Clips {
    * cut (`cutSliver`), a cut by a node drawn after it (later-edges.ts), the
    * navigation band's cut (standing.ts#cutAtNavigationBar) and the margin
    * memo's carry (interact/margin-memo.ts#carriedCover) read it too. Not the
-   * scroll views a stroke moves the node in (`scrollViewsOf`). The whole chain, not the nearest alone: a card that fills a horizontal carousel's
+   * scroll views a stroke moves the node in (`scrollViewsOf`). The whole
+   * chain, not the nearest alone: a card that fills a horizontal carousel's
    * height is flush with BOTH of the carousel's edges — one probe cannot
    * tell — while the carousel itself is cut by the vertical list around it,
    * and the card's rect with it; the cut is on the outer edge, and the outer
