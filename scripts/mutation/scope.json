@@ -69,7 +69,7 @@
     "group": "core",
     "tests": ["tests/interact/within.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-11-11 (D80 code review 2, `noRoom` = `NoRoomFacts` (stroke-plan.ts) & `keyboard`, a type and comments only; same command, cold): 106 mutants, 0 survived"
+    "baseline": "100 % on 2026-12-04 (A156 review round 1: the named scroll view the nearest of scroll-clips.ts#Clips.scrollViewsOf (`nearestOf`), a scroll view of no area passed over; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 111 mutants, 111 killed, 0 survived"
   },
   "src/ui-tree/draw-order.ts": {
     "group": "core",
@@ -93,7 +93,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/scroll-clips*.test.ts"],
     "floor": 90,
-    "baseline": "93.13 % on 2026-12-04 (A156, Clips.scrollViewsOf from drawnIn's walk, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 47 s): 488 mutants, 452 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. The floor stays"
+    "baseline": "93.14 % on 2026-12-04 (A156 review round 1, Clips.scrollViewsOf from drawnIn's walk, `nearestOf` beside it, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 525 mutants, 489 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf or nearestOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. The floor stays"
   },
   "src/ui-tree/selectors.ts": {
     "group": "core",

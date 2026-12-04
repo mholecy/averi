@@ -71,6 +71,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/within.ts
 
+- 100 % on 2026-11-11 (D80 code review 2, `noRoom` = `NoRoomFacts` (stroke-plan.ts) & `keyboard`, a type and comments only; same command, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D80 review round 1, `noRoom` carrying `keyboard: KeyboardUp`, a type and comments only; same command, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D80, `WithinRefusal` `noRoom` (a type, the stroke plan's facts) and comments only; `npm run mutate -- --group core --force --mutate src/interact/within.ts --tempDirName reports/mutation/stryker-tmp-d80`, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D81 code review: `WithinRefusedError` moved here, named; `npm run mutate -- --group core --force --tempDirName reports/mutation/stryker-tmp-d81 --mutate src/interact/within.ts`, cold): 106 mutants, 0 survived
