@@ -259,24 +259,15 @@ const ALL_MASKED = /^[•●]+$/;
  * input's text among them: the screen as the agent reads it, which ADR 0043's A54 rule leaves as it is (the rule is
  * about the sentences that name a node). Only a run whose every occurrence lies in that JSON; the note beneath it
  * (src/mcp/tools.ts's second block) is judged. Only an input that is not secure (Input.secure), whether or not its text
- * holds a bullet (a card row's `Visa •••• 4321`), and whose text is not all bullets, which is MASK's: a secure input's
- * reading is MASKED_TREE_READ's or UNMASKED_SECURE_TREE_READ's, each counted by its own name.
+ * holds a bullet (a card row's `Visa •••• 4321`), and whose text is not all bullets, which is MASK's. A secure input's
+ * reading with no bullet is UNMASKED_SECURE_TREE_READ's, counted by its own name; one masked in part has no excuse:
+ * ui_snapshot prints it all bullets (src/mcp/tools.ts#shownTree, ADR 0043's A157 amendment), so only MASK's runs of it
+ * may stand in the JSON, and any run that holds a shown character is a quote.
  */
 export const TREE_READ: Excuse = {
   name: 'the tree read',
   why: "ui_snapshot's JSON lists every node with its label and value: the tree itself, not a sentence naming a node",
   excuses: (row, run, input) => !input.secure && !ALL_MASKED.test(input.value ?? '') && inTreeRead(row, run),
-};
-
-/**
- * A secure input's partly masked reading in ui_snapshot's JSON — a text with a bullet that is not all bullets (Android's
- * show-the-last-character `•••••t`; in the corpus only the sentinel replay's `••••Zq…`): ADR 0043's declared residual,
- * named apart so the count says it, and deleted by backlog row A157, which prints such a reading as bullets.
- */
-export const MASKED_TREE_READ: Excuse = {
-  name: 'a partly masked reading in the tree read',
-  why: "ui_snapshot prints a secure field's reading as the source gives it, a shown last character included: ADR 0043's declared residual (A149), closed by backlog row A157",
-  excuses: (row, run, input) => input.secure && MASKED.test(input.value ?? '') && !ALL_MASKED.test(input.value ?? '') && inTreeRead(row, run),
 };
 
 /**
@@ -301,24 +292,25 @@ const isJson = (text: string): boolean => {
 };
 
 /**
- * A text all bullets (• ●, src/ui-tree/masked-value.ts#BULLETS): a secure field's mask, which holds no character of
- * what was typed — quoting it says its length, as the A103 amendment says a masked reading. A mask with a character
- * shown (Android's `•••••t`) is no such text: its runs are judged.
+ * A run all bullets (• ●, src/ui-tree/masked-value.ts#BULLETS), of a secure field's mask or of the mask in front of a
+ * character it shows: it holds no character of what was typed — quoting it says a length, as the A103 amendment says a
+ * masked reading. Every run of a text all bullets is one; of Android's `•••••t`, the runs that hold the `t` are judged,
+ * and the sentinel replay's `••••ZqbXvbKwb`, printed all bullets by ui_snapshot, quotes only its `••••`.
  */
 export const MASK: Excuse = {
   name: 'a mask',
-  why: 'the text is a mask, all bullets: quoting it says its length only',
-  excuses: (_row, _run, input) => ALL_MASKED.test(input.value ?? ''),
+  why: 'the run is a mask, all bullets: quoting it says a length only',
+  excuses: (_row, run) => ALL_MASKED.test(run),
 };
 
 /**
  * The excuses golden applies (golden.ts#goldenRecording), each named in the leak check's reply where it let a quote
  * through — what the raw census of the committed corpus found (A149, `golden.ts --census`): the author's arguments, the
- * tree read of a plain input, a secure input's partly masked reading in it (a declared residual), its unmasked reading
- * in it, and a mask. The four on an input's text are disjoint — all bullets is MASK's; else secure or not, a bullet or
- * none — so their order says nothing.
+ * tree read of a plain input, a secure input's unmasked reading in it, and a mask. The two tree reads are disjoint — a
+ * secure mark or none — and the first excuse that answers a run counts it, so a run of bullets in a plain input's tree
+ * read is the tree read's.
  */
-export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, MASKED_TREE_READ, UNMASKED_SECURE_TREE_READ, MASK];
+export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, UNMASKED_SECURE_TREE_READ, MASK];
 
 /** How many characters of a reply an excerpt keeps on each side of the first quote. */
 const AROUND = 60;
