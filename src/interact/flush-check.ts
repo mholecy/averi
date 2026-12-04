@@ -481,9 +481,10 @@ function uncutToward(rect: Rect, edge: Edge): number {
  * The verdict on a stop (`FlushVerdict`), the check `after` this read: where the match lies flush with its clipping
  * ancestors (`at`, `flushWith`), and either the stop's `Flush`, the cut a probe proved with no reveal sent
  * (`FlushCut`), or the step that answers it first: the witness asked about a band the moot rule left unasked, or the
- * probe sent, as the stroke plan makes it (interact/stroke-plan.ts#planProbe: over the first of the ancestors from the
- * flush one outward with room above the keyboard — none, and no probe is sent). `came`: what the probe in flight came
- * back with (`Came`).
+ * probe sent, as the stroke plan answers it (interact/stroke-plan.ts#planProbe: refused `axis` when every ancestor
+ * from the flush one outward scrolls only across the edge, whatever the keyboard; else over the first of them with room
+ * above the keyboard — none, refused `room`, and no probe is sent). `came`: what the probe in flight came back with
+ * (`Came`).
  */
 function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, flushed }: FlushAt, came: Came): FlushVerdict {
   if (flushed === undefined) return { of: 'none' };
@@ -513,11 +514,12 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   const revealing = proven === undefined ? undefined : { room: roomPast(judged.node.rect, container, edge) };
   const way = probeOf(edge, means.screen, revealing);
   const scrollViews = chain.slice(at);
-  // The plan's answer (interact/stroke-plan.ts#ProbePlan): refused for every scroll view's axis (`axis`, whatever the
-  // keyboard) before their room; no room even over the whole screen is `room` with no witness asked.
+  // The plan's answer (interact/stroke-plan.ts#ProbePlan), first as if no keyboard were up (`keyboardless`): refused
+  // for every scroll view's axis (`axis`, whatever the keyboard) before their room; no room even over the whole screen
+  // is `room` with no witness asked.
   const probeOver = (keyboardTop: number | undefined) => planProbe(means.strokes, { ...way, gesture: means.gesture, facts, scrollViews, keyboardTop });
-  const anyRoom = probeOver(undefined);
-  if (anyRoom.of === 'refuse') return unchecked(anyRoom.why);
+  const keyboardless = probeOver(undefined);
+  if (keyboardless.of === 'refuse') return unchecked(keyboardless.why);
   // THE AIM FLOOR (D68, interact/aim-floor.ts): on a proven cut, the room left on the match's uncut side under what a
   // stroke of this call no longer than the reveal the plan would send (`planned`, clear of the keyboard it is drawn
   // above) carried it over this cut — another swipe would most likely push it past, so none is sent, budget left or not
