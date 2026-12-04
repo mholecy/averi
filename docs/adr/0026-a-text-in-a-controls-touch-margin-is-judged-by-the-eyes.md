@@ -118,6 +118,12 @@ their relation, and rule 8, the cover carried with it ends the call — residual
    fact; the tap is unaffected, rule 3). Not a new outcome kind and not `stuck` (it moved): a bound, as `exhausted`,
    the motion-proven early end beside it. At k7's live pace (about 1.9 s a read, 3.4 s a stroke round) about 5–6 s in
    place of the 17.3 s timeout.
+   *2026-12-04 (A156):* the carry's scroll view is the nearest of the clip chain
+   (`ui-tree/scroll-clips.ts#Clips.cutChain`, asked in `interact/margin-memo.ts#seeMargin` and `#carriedCover`), pinned
+   so on purpose, not the scroll views a stroke can move the field in (`Clips.scrollViewsOf`): no margin question is
+   posed on a tree whose source does not pad touch targets (`ui-tree/cover.ts#marginText`, rule 1(1)), so on iOS the
+   memo stays empty and no carry is judged at all — there is nothing on Gate C to measure. Whether a pair in a scroll
+   view uiautomator does not mark scrollable (form-basic's at rest) should carry is an open question, A177's.
 
 This is the first time the eyes may excuse a cover the tree's order TELLS — and only on pixel identity of the overlap
 with the target's own rows beside it.

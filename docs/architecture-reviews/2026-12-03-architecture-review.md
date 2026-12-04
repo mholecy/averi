@@ -144,10 +144,10 @@ has it.
 
 **A156 (S10). Clips answers "the scroll views a node lies in", in every dialect** (ui-tree geometry; cost S–M; golden
 Changed 0; Gate B and Gate C).
-src/ui-tree/scroll-clips.ts#Clips offers two answers: the clip chain (#Clips.scrollersOf, empty on every iOS tree) and
-#Clips.drawnIn's scrollers (not told on idb). interact chooses between them six ways
-(src/interact/stroke-plan.ts#targetScrollers, src/interact/scroll-read.ts#scrollViewsOf,
-src/interact/scroll-rounds.ts#insideScrollView, src/interact/margin-memo.ts#nearestScrollView,
+src/ui-tree/scroll-clips.ts#Clips offers two answers: the clip chain (`Clips.scrollersOf`, #Clips.cutChain since A156,
+empty on every iOS tree) and #Clips.drawnIn's scrollers (not told on idb). interact chooses between them six ways
+(stroke-plan.ts's `targetScrollers`, scroll-read.ts's `scrollViewsOf` (src/interact/scroll-read.ts#drawnScrollViews
+since A156), scroll-rounds.ts's `insideScrollView`, margin-memo.ts's `nearestScrollView`,
 src/interact/flush-check.ts#flushOf, src/interact/keyboard-dismissal.ts#blankPoint, with within.ts beside them) and
 explains the dialects from inside interact, against the A45 seam. The mix caused 958bd279 (WDA strokes over the screen
 box), and its fallback went into interact. margin-memo asks the chain alone, so on WDA it never carries an eyes answer

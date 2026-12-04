@@ -71,6 +71,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/within.ts
 
+- 100 % on 2026-11-11 (D80 code review 2, `noRoom` = `NoRoomFacts` (stroke-plan.ts) & `keyboard`, a type and comments only; same command, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D80 review round 1, `noRoom` carrying `keyboard: KeyboardUp`, a type and comments only; same command, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D80, `WithinRefusal` `noRoom` (a type, the stroke plan's facts) and comments only; `npm run mutate -- --group core --force --mutate src/interact/within.ts --tempDirName reports/mutation/stryker-tmp-d80`, cold): 106 mutants, 0 survived
 - 100 % on 2026-11-11 (D81 code review: `WithinRefusedError` moved here, named; `npm run mutate -- --group core --force --tempDirName reports/mutation/stryker-tmp-d81 --mutate src/interact/within.ts`, cold): 106 mutants, 0 survived
@@ -102,8 +103,10 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/scroll-clips.ts
 
-No earlier baseline: the latest, in scope.json, is its first. Before A75 (2026-11-17) its code was scored inside
-src/ui-tree/geometry.ts, whose entries above count its mutants.
+- 93.13 % on 2026-12-04 (A156, Clips.scrollViewsOf from drawnIn's walk, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 47 s): 524 mutants, 488 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. Its counts corrected here from the record's "488 mutants, 452 killed" (A156 review round 1: 93.13 % is 488 of 524)
+- 92.90 % on 2026-11-17 (A75, split from geometry.ts with its tests; the same run as geometry.ts's): 507 mutants, 36 survived, 0 timeouts, 0 without coverage — under geometry.ts's old floor of 93, which the two shared until the split
+
+Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whose entries above count its mutants.
 
 ## src/ui-tree/selectors.ts
 

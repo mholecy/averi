@@ -28,7 +28,7 @@ import { rectArea, sameRect, type Rect, type ScrollAxis, type UiNode } from '../
  *   (scroll-clips.ts#Clips.drawnIn — a scroll view draws none of its content
  *   outside its frame, while WDA lists that content at its laid-out rect,
  *   and uiautomator sometimes past it) — and so the scroll views a WDA target's strokes go over
- *   (interact/stroke-plan.ts#targetScrollers). And the container a
+ *   (scroll-clips.ts#Clips.scrollViewsOf). And the container a
  *   drawn-over question names (draw-order.ts#DrawOrder.drawnOver): a
  *   clipping scroller on Android, a scroll view on WDA.
  *

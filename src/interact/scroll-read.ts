@@ -105,14 +105,15 @@ export interface RoundRead {
  * (ui-tree/look.ts#Look, with the round's synchronous reading facts, `RoundRead.ofKeyboard`) and the scroll's own facts
  * of the tree. Of the look:
  * - its `scene`, once a round: the judgement (`judge`, `Scene.standing`); a match's clipping ancestors, nearest first
- *   (`clips.scrollersOf`) — Android's scroll containers, to whose edges uiautomator cuts the match's bounds (most
- *   of the time: ui-tree/scroll-clips.ts#Clips.drawnIn judges a rect past them); empty when it has none (every node of
- *   an iOS tree) — for the `fully: true` stop's flush check (flush-check.ts) and the box the strokes are drawn in (interact/stroke-plan.ts#planStroke); what is drawn OVER a
- *   clipping container (the floating tab bar) — `order.drawnOver`, what a stroke over it keeps clear of
+ *   (`clips.cutChain`) — Android's scroll containers, to whose edges uiautomator cuts the match's bounds (most of the
+ *   time: ui-tree/scroll-clips.ts#Clips.drawnIn judges a rect past them); empty when it has none (every node of an iOS
+ *   tree) — for the `fully: true` stop's flush check (flush-check.ts); the scroll views a stroke can move a found
+ *   target in (`clips.scrollViewsOf`, each dialect's own: the clipping ones, else every one that scrolls; untold on
+ *   idb), whose rects interact/stroke-plan.ts#seeRead takes as the candidates of the box the strokes are drawn in; what
+ *   is drawn OVER a scroll view (the floating tab bar) — `order.drawnOver`, what a stroke over it keeps clear of
  *   (stroke-plan.ts#strokeRoom cuts the box above them), and `order.drawnOverAt`, the one a stroke that still touched
- *   down on it names (stroke-plan.ts#touchedOn), asked of the rects `clips.scrollersOf` and `mainScroller` give,
- *   undefined when this tree has no container with that rect (one remembered from an earlier read: the list has moved
- *   since), never any on iOS, which has no clipping container;
+ *   down on it names (stroke-plan.ts#touchedOn), asked of those rects and the one `mainScroller` gives, undefined when
+ *   this tree has no container with that rect (one remembered from an earlier read: the list has moved since);
  * - its `keyboard` position: idb's keyboard band (`line`), the line the strokes stay above (`strokeLine`) and the round
  *   judges under (`bandKeyboardOf`), and which nodes are the keyboard's own (`owns`: the reading's `ofKeyboard`, idb's
  *   band's nodes), judged against the whole screen. The reading's line is the round's protocol's (`offeredKeyboard`), never
@@ -460,14 +461,25 @@ export const fullyClaimed = ({ clipped, covered }: { readonly clipped: readonly 
  */
 export const FIT_ROOM_PX = 1;
 
-/** One of a target's scroll views as `unfitAlong` asks of it: the node, and the axis the tree tells it scrolls on (scroll-clips.ts#Clips.axesOf), undefined where it cannot tell. */
-export interface ScrollViewOf {
+/**
+ * One of the scroll views a target is drawn in, as `unfitAlong` asks of it (`drawnScrollViews`): the node, and the
+ * axis the tree tells it scrolls on (scroll-clips.ts#Clips.axesOf), undefined where it cannot tell.
+ */
+export interface DrawnScrollView {
   readonly node: UiNode;
   readonly axis: ScrollAxis | undefined;
 }
 
-/** A node's scroll views, nearest first (scroll-clips.ts#Clips.drawnIn's `scrollers`), each with its axis (`Clips.axesOf`); none on a tree that tells none. */
-export function scrollViewsOf(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): ScrollViewOf[] {
+/**
+ * The scroll views `unfitAlong` judges a node against: the makers of the frame it is drawn in
+ * (scroll-clips.ts#Clips.drawnIn's `scrollers` — every ancestor that scrolls, nearest first), each with its axis
+ * (`Clips.axesOf`, by its rect); none on a tree that tells none. The drawn frame's on purpose, not the scroll views a
+ * stroke can move it in (`Clips.scrollViewsOf`): the room a too-large target is judged in is the frame it was judged
+ * clipped by, whose makers include a list whose content fits — the chooser's `resolver_list` inside its clipping
+ * `contentPanel` gives its rows their room. On the committed trees the two answers differ there and on
+ * scroll-collapsing only (tests/ui-tree/scroll-clips-trees.test.ts).
+ */
+export function drawnScrollViews(clips: Pick<Clips, 'drawnIn' | 'axesOf'>, node: UiNode): DrawnScrollView[] {
   return (toldFrame(clips.drawnIn(node))?.scrollers ?? []).map((scroller) => ({ node: scroller, axis: clips.axesOf(scroller.rect)?.axis }));
 }
 
@@ -499,8 +511,8 @@ export const unfitRoom = ({ along, scrollView }: Unfit): number => scrollView.re
 
 /**
  * Whether a target standing so (its standing's facts, its listed `rect`, its scroll views nearest first,
- * `scrollViewsOf`) is too large for its scroll view to show whole (`Unfit`), or undefined — judged along each axis it is
- * clipped on, vertical first, and only where every fact is known:
+ * `drawnScrollViews`) is too large for its scroll view to show whole (`Unfit`), or undefined — judged along each axis
+ * it is clipped on, vertical first, and only where every fact is known:
  * - both its sides known on that axis — no side uiautomator cut at the screen (`unknownPast`), whose true size is larger
  *   than its rect by an unknown distance;
  * - a drawn frame (`drawn`: its scroll views told, never on idb's flat list) that IS the frame it was judged in on that
@@ -518,7 +530,7 @@ export const unfitRoom = ({ along, scrollView }: Unfit): number => scrollView.re
  * A pure function of one read: it may hold before any swipe (WDA lists a row where it lies), or only once a stroke
  * brings both sides inside the screen (uiautomator). D52; ADR 0021's amendment "a target too large for its scroll view".
  */
-export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' | 'drawn' | 'screen'>, rect: Rect, views: readonly ScrollViewOf[], call: CallMotion): Unfit | undefined {
+export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' | 'drawn' | 'screen'>, rect: Rect, views: readonly DrawnScrollView[], call: CallMotion): Unfit | undefined {
   const { drawn, screen, clipped, unknownPast = [] } = facts;
   if (drawn === undefined) return undefined;
   for (const along of ['vertical', 'horizontal'] as const) {
@@ -526,7 +538,7 @@ export function unfitAlong(facts: Pick<StandingFacts, 'clipped' | 'unknownPast' 
     const { at, extent } = SPAN[along];
     const judgedInDrawn = screen[at] === drawn[at] && screen[extent] === drawn[extent];
     if (!clipped.some(on) || unknownPast.some(on) || !judgedInDrawn) continue;
-    const roomGiver = views.reduce<ScrollViewOf | undefined>((least, v) => (least === undefined || v.node.rect[extent] < least.node.rect[extent] ? v : least), undefined);
+    const roomGiver = views.reduce<DrawnScrollView | undefined>((least, v) => (least === undefined || v.node.rect[extent] < least.node.rect[extent] ? v : least), undefined);
     if (roomGiver === undefined) continue;
     const inferred =
       roomGiver.axis === undefined && inferredAlong({ ...call, along, roomGiver: roomGiver.node, nearest: views[0]?.node, clipped, unknownPast, drawn });

@@ -38,7 +38,12 @@ look that found it still up, never the one before the move. The lists:
      moves at `DRAG_SPEED` (240 pt/s: the speed measured to hide the Contacts keyboard, 120 pt in 500 ms; the
      duration follows from the length, so a long lift is no faster and no fling — a 300-ms stroke at 1147 pt/s was
      measured to fling a SwiftUI form 729–970 pt). It touches down on the blank point nearest the keyboard: a point
-     of the target's nearest scroll view, below the status band, above the keyboard's top and `SCREEN_EDGE` (24 pt)
+     of the target's nearest scroll view (*2026-12-04, A156:* the first of
+     `ui-tree/scroll-clips.ts#Clips.scrollViewsOf`, where it was the deepest node that scrolls on the path to the
+     target; two answers changed, neither on a committed WDA tree: a scroll view of no area is passed over for the
+     next one out, and on a tree that marks clipping the nearest CLIPPING one is taken — never reached, the drag being
+     the in-tree keyboard model's, which Android's adapter, with its keyboard oracle, does not get), below the
+     status band, above the keyboard's top and `SCREEN_EDGE` (24 pt)
      in from the screen's sides (clear of iOS's edge gestures), whose 8-pt square (`BLANK_MARGIN`) holds only bare
      wrappers that have children or lie inside that scroll view, an ancestor of it, a hidden subtree's, or the
      keyboard's own; sought only when the target's own tap standing is `reachable` (nothing but the keyboard over

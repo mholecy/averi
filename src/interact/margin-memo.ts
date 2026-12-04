@@ -25,8 +25,12 @@ import type { Judged, TreeFacts } from './scroll-read.js';
  * - A kept `under` or `untold` keeps the cover whatever the others are: nothing is asked while one holds.
  * - A text asked again replaces its entry.
  *
- * The target's scroll view is its nearest clipping ancestor in the read (ui-tree/scroll-clips.ts#Clips.scrollersOf),
- * undefined when the tree marks none — then nothing is carried.
+ * The target's scroll view is its nearest CLIPPING ancestor in the read (the first of
+ * ui-tree/scroll-clips.ts#Clips.cutChain), undefined when the tree marks none — then nothing is carried. The clip chain
+ * on purpose, not the scroll views a stroke moves it in (`Clips.scrollViewsOf`): a margin question is posed only on a
+ * tree whose source pads touch targets (ui-tree/cover.ts#marginText, ADR 0026 rule 1(1): Compose's), where a scroll
+ * view that clips nothing is one whose content fits, so no stroke carries the pair in it; on iOS none is posed, and the
+ * memo stays empty.
  *
  * The interface, which is also the test surface (tests/interact/margin-memo.test.ts): `startMargin` (the call's memo
  * before its first read), `seeMargin` (once a read that poses a clear question), `carriedCover` (once a `fully: true`
@@ -81,7 +85,7 @@ export type MarginKnown = { readonly ask: ClearQuestion } | { readonly told: rea
  */
 export function seeMargin(memo: MarginMemo, question: ClearQuestion, answered: readonly OrderSeen[] | undefined, facts: TreeFacts): MarginKnown {
   const { node } = question;
-  const scrollView = nearestScrollView(facts, node);
+  const scrollView = facts.scene.clips.cutChain(node)[0];
   const kept = question.pairs.flatMap(({ peer }): OrderSeen[] => {
     const seen = recall(memo, peer, { target: node.rect, peer: peer.rect, scrollView });
     return seen === undefined ? [] : [{ peer, ...seen }];
@@ -102,12 +106,7 @@ export function carriedCover(memo: MarginMemo, best: Judged, facts: TreeFacts): 
   if (best.standing.kind !== 'covered') return undefined;
   const cover = best.standing.cover.node;
   const found = open(memo).find((kept) => about(kept, cover));
-  return found === undefined ? undefined : carriedSince(found, { target: best.node.rect, peer: cover.rect, scrollView: nearestScrollView(facts, best.node) });
-}
-
-/** `node`'s nearest scroll view in this read — its nearest clipping ancestor (ui-tree/scroll-clips.ts#Clips.scrollersOf) — undefined when the tree marks none. */
-function nearestScrollView(facts: TreeFacts, node: UiNode): Rect | undefined {
-  return facts.scene.clips.scrollersOf(node)[0];
+  return found === undefined ? undefined : carriedSince(found, { target: best.node.rect, peer: cover.rect, scrollView: facts.scene.clips.cutChain(best.node)[0] });
 }
 
 /** `kept` is an answer about `peer` — the same text: its identifier and label, its size within a pixel (the memo's key). */

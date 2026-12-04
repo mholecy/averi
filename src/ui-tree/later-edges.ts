@@ -137,10 +137,10 @@ export interface LaterEdges {
   pinned(): readonly PinnedEdge[];
 }
 
-/** What the classification asks of the scene: the draw order's covers and the clip facts' scroll views. */
+/** What the classification asks of the scene: the draw order's covers and the clip facts' clip chain. */
 export interface LaterScene {
   readonly order: Pick<DrawOrder, 'coversOf'>;
-  readonly clips: Pick<Clips, 'scrollersOf'>;
+  readonly clips: Pick<Clips, 'cutChain'>;
 }
 
 /**
@@ -160,7 +160,7 @@ function uncut(node: UiNode): LaterEdges {
 function classified(scene: LaterScene, node: UiNode): LaterEdges {
   const r = node.rect;
   let scrollers: readonly Rect[] | undefined;
-  const ownScrollers = (): readonly Rect[] => (scrollers ??= scene.clips.scrollersOf(node));
+  const ownScrollers = (): readonly Rect[] => (scrollers ??= scene.clips.cutChain(node));
   const kept = new Map<Edge, LaterEdge>();
   const classify = (edge: Edge): LaterEdge => {
     const depth = across(r, edge);
@@ -168,7 +168,7 @@ function classified(scene: LaterScene, node: UiNode): LaterEdges {
     if (by === undefined) return { kind: 'none', edge, depth };
     const own = ownScrollers()[0];
     if (own !== undefined) {
-      if (!scene.clips.scrollersOf(by).some((s) => sameRect(s, own))) return { kind: 'outsideScrollView', edge, by, depth };
+      if (!scene.clips.cutChain(by).some((s) => sameRect(s, own))) return { kind: 'outsideScrollView', edge, by, depth };
       // Pinned only at the content's start (the module doc): at the far edges the next row cut at the fold looks alike.
       if ((edge === 'top' || edge === 'left') && pinnedAt(own, r, by.rect, edge)) return { kind: 'pinnedInScrollView', edge, by, depth };
       return { kind: 'sameScrollView', edge, by, depth };

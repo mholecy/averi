@@ -1,7 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import type { Rect, UiNode } from '../../src/adapters/types.js';
+import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import type { CallMotion } from '../../src/interact/unfit-axis.js';
-import { FIT_ROOM_PX, judgeRead, shortOf, strokeLine, unfitAlong, unfitRoom, type ReadJudgement, type RoundRead } from '../../src/interact/scroll-read.js';
+import { drawnScrollViews, FIT_ROOM_PX, judgeRead, shortOf, strokeLine, unfitAlong, unfitRoom, type ReadJudgement, type RoundRead } from '../../src/interact/scroll-read.js';
+import { sceneOf } from '../../src/ui-tree/standing.js';
+import { parseDump } from '../helpers/android-dumps.js';
 import type { KeyboardCover } from '../../src/ui-tree/keyboard-cover.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import { node } from '../helpers/fake.js';
@@ -371,5 +374,34 @@ describe('unfitAlong — a target too large for its scroll view to show whole', 
     expect(unfitAlong(facts, card(948), [{ ...carousel, axis: undefined }, page], moved)).toEqual({ along: 'horizontal', size: 948, scrollView: carousel.node, inferred: true });
     expect(unfitAlong(facts, card(948), [{ ...carousel, axis: 'vertical' }, page], moved)).toBeUndefined();
     expect(unfitAlong(facts, card(948), VIEWS, moved)).toEqual({ along: 'horizontal', size: 948, scrollView: carousel.node });
+  });
+});
+
+/**
+ * The scroll views `unfitAlong` judges against (`drawnScrollViews`): the drawn frame's makers — every ancestor that
+ * scrolls, as the frame was cut by them — not the scroll views a stroke can move it in (Clips.scrollViewsOf), which on
+ * the chooser are the clipping `contentPanel` alone. The two differ there and on scroll-collapsing only
+ * (tests/ui-tree/scroll-clips-trees.test.ts's sweep); here the chooser's.
+ */
+describe('drawnScrollViews — the drawn frame\'s makers, with their axes, for unfitAlong', () => {
+  it('on the chooser dump: nearest the `resolver_list`, then `profile_pager`, then the clipping `contentPanel`, each axis by its rect (the list shares the pager\'s, whose class says horizontal) — a row as wide as the list is unfit in `resolver_list`, the nearest of equal room, not in the clipping root', async () => {
+    const tree = parseDump(await readFile(new URL('../fixtures/uiautomator-lab-resolver.xml', import.meta.url), 'utf8'));
+    const { clips } = sceneOf(tree);
+    const text = [...everyNode(tree)].find((n) => n.label === 'AveriLab twin')!;
+    const views = drawnScrollViews(clips, text);
+    expect(views.map((v) => [v.node.identifier, v.axis])).toEqual([
+      ['resolver_list', 'horizontal'],
+      ['profile_pager', 'horizontal'],
+      ['contentPanel', 'vertical'],
+    ]);
+    const list: Rect = { x: 0, y: 1650, width: 1080, height: 308 };
+    const wide: Rect = { x: -10, y: 1650, width: 1090, height: 154 };
+    expect(unfitAlong({ screen: list, drawn: list, clipped: ['left'] }, wide, views, { direction: 'left', moves: [] })).toEqual({ along: 'horizontal', size: 1090, scrollView: views[0].node });
+  });
+
+  it('on a tree that lists no ancestry (idb\'s): none', () => {
+    const flat = { ...node({ role: 'container', rect: { x: 0, y: 0, width: 402, height: 874 } }), flatList: true as const };
+    flat.children = [node({ role: 'button', rect: { x: 0, y: 100, width: 402, height: 44 } })];
+    expect(drawnScrollViews(sceneOf(flat).clips, flat.children[0])).toEqual([]);
   });
 });

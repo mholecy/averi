@@ -1,6 +1,6 @@
 import { rectArea, sameRect, SWIPE_DEFAULT_MS, type Point, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
 import { containsPoint, rectIntersection } from '../ui-tree/geometry.js';
-import { isUntold, toldFrame, type ListedContent, type ScrollAxes } from '../ui-tree/scroll-clips.js';
+import { type ListedContent, type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import type { PresentedPress } from '../ui-tree/presentation.js';
 import type { TreeFacts } from './scroll-read.js';
@@ -40,10 +40,11 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * whose facts ui-tree/presentation.ts owns (one adapter per tree source); the plan reads no mark, no shape and no
  * window of its own.
  *
- * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first (`targetScrollers`),
- * once a read has found it; before that the screen's largest scroller — or the scroll view the caller NAMED in its
- * place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by interact/within.ts; a row of a sibling list the
- * largest scroller does not hold is reached only so, ADR 0010's D78 amendment) — then the scroll views nested in it,
+ * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first
+ * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's largest scroller —
+ * or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by
+ * interact/within.ts; a row of a sibling list the largest scroller does not hold is reached only so, ADR 0010's D78
+ * amendment) — then the scroll views nested in it,
  * largest first, text inputs left out (`candidatesOf`, D59b: the axis rule below takes a nested one only when the
  * largest scrolls across the stroke — a carousel in a vertical page, stroked `right` for a card not laid out yet, is
  * stroked inside, not across the page's centre row, ADR 0010's D59b amendment); none (the screen box) when the target
@@ -84,8 +85,8 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * `307 181 → 181 181` (UNMEASURED_CARRY). ADR 0010 (docs/adr/0010-pixel-assert-keyboard-first.md) records both stroke
  * rules: the candidates — the target's own scroll views, nearest first — and their axis.
  *
- * A THIRD DIALECT, MOTION: idb's flat list tells no scroll view at all (ui-tree/scroll-clips.ts#DrawnUntold), so its
- * strokes went over the screen box, and a content-up stroke touched down at the screen's 0.2 — on
+ * A THIRD DIALECT, MOTION: idb's flat list tells no scroll view at all (ui-tree/scroll-clips.ts#ScrollViewsOf, untold),
+ * so its strokes went over the screen box, and a content-up stroke touched down at the screen's 0.2 — on
  * `tabbar-floating`, y 175, in the 200-pt header above the list: it moved nothing (lab note LV3). There the scroll
  * view is what the reads SHOW: once two reads see the target carried, the nodes carried with it by the same delta were
  * seen moving through a part of the screen below the status band (interact/motion-ledger.ts, which owns it and tells
@@ -135,7 +136,7 @@ export interface StrokeMemory {
 
 interface Memory {
   /**
-   * The target's scroll views (`targetScrollers`, or on a tree that tells none the region its motion showed,
+   * The target's scroll views (`Clips.scrollViewsOf`, or on a tree that tells none the region its motion showed,
    * `SeenRead.region`), nearest first, each with what is drawn over it, at the last read that found the target —
    * refreshed by every plan with that round's read (`planStroke`: the latest cut, not the oldest, is the one a read
    * that has lost a rect falls back to); undefined until a read finds the target. Kept across reads that do not find
@@ -225,13 +226,14 @@ export interface ScrollRegion {
 
 /**
  * What a read that read leaves for the strokes after it: its keyboard, and — when it found the target — every
- * scroll view of the target (`targetScrollers`) with what this read draws over each. Their room is judged by each
- * plan, for the stroke as drawn — `toward`, which a fling past the target or a dropped target turns against the
- * caller's direction — and with that round's cover (judged for the caller's direction alone, a strip whose lower half
- * a bar covers has no room going down, and the turned content-up stroke would go over the screen box, touching down
- * off the strip that has room going up). None with room is the screen box: the last read's scroll view is not kept —
- * it is stale, and may be another list — nor is the screen's largest scroller taken: a largest scroller with room
- * that is not one of the target's ancestors is a list that cannot hold the target.
+ * scroll view of the target (ui-tree/scroll-clips.ts#Clips.scrollViewsOf, each dialect's own) with what this read
+ * draws over each. Their room is judged by each plan, for the stroke as drawn — `toward`, which a fling past the
+ * target or a dropped target turns against the caller's direction — and with that round's cover (judged for the
+ * caller's direction alone, a strip whose lower half a bar covers has no room going down, and the turned content-up
+ * stroke would go over the screen box, touching down off the strip that has room going up). None with room is the
+ * screen box: the last read's scroll view is not kept — it is stale, and may be another list — nor is the screen's
+ * largest scroller taken: a largest scroller with room that is not one of the target's ancestors is a list that cannot
+ * hold the target.
  *
  * On a tree that tells no scroll view of the target (idb's), its one scroll view is the region its motion showed
  * (`region`, the round's motion ledger's: interact/motion-ledger.ts#regionOf): none until two reads saw the target
@@ -241,9 +243,8 @@ export function seeRead(memory: StrokeMemory, { facts, keyboard, target, region 
   const m = open(memory);
   // A read that found no target keeps the target's scroll views of the last read that did.
   if (target === undefined) return close({ ...m, keyboard });
-  if (!isUntold(facts.scene.clips.drawnIn(target))) {
-    return close({ ...m, keyboard, target: targetScrollers(facts, target).map((rect) => scrollViewOn(facts, { ...rect })) });
-  }
+  const views = facts.scene.clips.scrollViewsOf(target);
+  if (views.told) return close({ ...m, keyboard, target: views.views.map((v) => scrollViewOn(facts, { ...v.rect })) });
   // Nothing is listed over it (idb lists no draw order over a scroll view), and nothing nested in it.
   const row = { y: target.rect.y, height: target.rect.height };
   return close({ ...m, keyboard, row, target: region === undefined ? [] : [untoldView(region.rect, region.axis)] });
@@ -662,7 +663,8 @@ export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gest
  * (`acrossOnly`): no probe along the flush edge can move any of them, so none is sent — `planProbe` refuses it, `axis`,
  * before it asks of their room — and the flush check (interact/flush-check.ts) reports the stop unchecked for that
  * reason (`flush.why: 'axis'`), not for want of room. False when there are none. Android only in practice: the probe's
- * scroll views are the CLIPPING chain (ui-tree/scroll-clips.ts#Clips.scrollersOf), empty on every WDA tree, and of
+ * scroll views are the CLIPPING chain (ui-tree/scroll-clips.ts#Clips.cutChain: where uiautomator cut the match, which
+ * the probe asks — not `Clips.scrollViewsOf`, the scroll views a stroke moves it in), empty on every WDA tree, and of
  * Android's scrollers only a class that fixes the axis says it (`HorizontalScrollView`, a Compose `horizontalScroll`; a
  * lazy row's axis is unknown).
  */
@@ -931,28 +933,6 @@ const scrollViewOn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): ScrollView =
 
 /** The rects drawn over `rect` in this read, when it holds that scroll view (`TreeFacts.scene`'s draw order). */
 const overIn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): Rect[] | undefined => facts.scene.order.drawnOver(rect)?.map((n) => ({ ...n.rect }));
-
-/**
- * The target's scroll views, nearest first, as rects — what its strokes may go over (`seeRead`). Each tree names
- * them in its own dialect: its clipping ancestors (ui-tree/scroll-clips.ts#Clips.scrollersOf — Android's, to which
- * uiautomator cuts most rects), else the ancestors that scroll (`Clips.drawnIn`'s `scrollers` — WDA's, which marks no
- * node as clipping, so its `scrollersOf` is empty for every node; on Android the two name the same scroll views where
- * every one clips, and the chain, asked first, also names one of no area). Both empty — a target under none — is the
- * screen box; idb's flat list, which lists no scroll view, is not asked (`seeRead`: the region its motion showed,
- * `ScrollRegion`). Measured (the lab app's `scroll-bounded`, WDA): with the chain alone the stroke for
- * a row of the bounded `lower` (0,380 402x180) was drawn over the screen, touching down at (201,699) below it on the
- * bare background — nothing moved, and the reply called the content exhausted while naming `lower`; the turned stroke
- * for `tabbar-floating`'s R touched down at y 175, in the header above its list (WDA's; idb's is the motion ledger's region).
- * docs/bugs/2026-10-16-lab-ios-wda-scroll-until-strokes-beside-the-targets-scroll-view.md
- * docs/bugs/2026-10-16-lab-ios-scroll-until-turn-back-stroke-touches-down-above-the-list-and-moves-nothing.md
- * Exported for `scroll_until`'s `within` (interact/within.ts#resolveWithin, D78): the scroll view an element names is
- * its nearest one by this same rule.
- */
-export function targetScrollers(facts: Pick<TreeFacts, 'scene'>, node: UiNode): readonly Rect[] {
-  const { clips } = facts.scene;
-  const chain = clips.scrollersOf(node);
-  return chain.length > 0 ? chain : (toldFrame(clips.drawnIn(node))?.scrollers.map((n) => n.rect) ?? []);
-}
 
 /**
  * The scroll views a round's stroke toward the target may go over, nearest first (`planStroke` judges their room): with

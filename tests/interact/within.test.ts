@@ -116,6 +116,12 @@ describe('resolveWithin — one rule for a match that does not scroll: a scroll 
     expect(resolveWithin(factsOf(root([page([wrapper()])])), 'id:wrap', 'down', PAGE)).toEqual({ rect: L });
   });
 
+  it('a scroll view of no area between the match and its list moves nothing: passed over, the list named (A156)', () => {
+    const row: UiNode = { role: 'text', label: 'Row', identifier: 'row', value: null, rect: { x: 0, y: 500, width: 1080, height: 100 }, children: [] };
+    const none: UiNode = { role: 'scrollable', label: null, identifier: 'none', value: null, clipsDescendants: true, scrollAxis: 'vertical', rect: { x: 0, y: 500, width: 0, height: 0 }, children: [row] };
+    expect(resolveWithin(factsOf(root([{ ...list(), children: [none] }])), 'id:row', 'down', PAGE)).toEqual({ rect: L });
+  });
+
   it('a node in no scroll view, of no scroll view\'s rect: refused', () => {
     const banner: UiNode = { role: 'text', label: 'Banner', identifier: 'banner', value: null, rect: { x: 0, y: 100, width: 1080, height: 200 }, children: [] };
     expect(resolveWithin(factsOf(root([banner, list()])), 'id:banner', 'down', PAGE)).toEqual({ refused: { of: 'unscrolled', node: { role: 'text', label: 'Banner', identifier: 'banner', rect: banner.rect } } });
