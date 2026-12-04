@@ -2766,6 +2766,15 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
     expect(message).not.toContain('no further swipe');
   });
 
+  it('…a bound wins over the refusal: the last swipe spent, or the time, the turn up across the carousel ends the call at its bound — no stroke would be sent either way', () => {
+    const spent = play({ ...IPHONE, fully: true, maxSwipes: 1 }, [cutAtTop(false), cutAtTop()]);
+    expect(strokesToward(spent)).toEqual(['down']);
+    expect(spent.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'maxSwipes' } });
+    const late = play({ ...IPHONE, fully: true }, [{ ...cutAtTop(), elapsedMs: IPHONE.timeoutMs }]);
+    expect(strokesToward(late)).toEqual([]);
+    expect(late.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' } });
+  });
+
   it('a card in a carousel nested in a 30-px strip told vertical: the strip had no room, so the stop names it so — "but which had no room for a swipe"', () => {
     const strip: Rect = { x: 0, y: 600, width: 402, height: 30 };
     // The card's top 10 cut by the strip: `fully: true` turns up for it.
@@ -3531,6 +3540,16 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(strokesOf(played).map((st) => st.box)).toEqual([LOWER]);
     expect(played.outcome).toMatchObject({ kind: 'within', swipes: 1, refused: { of: 'noRoom', room: 54, keyboard: { lineY: 1100 } } });
     expect(failureOf(played, 'id:lab.scroll-bounded.O').message).toMatch(/^scroll_until id:lab\.scroll-bounded\.O stopped after 1 swipe, without swiping further — within \{"x":0,"y":1046,"width":1080,"height":495\} names the scroll view 0,1046 1080x495, which has no room/);
+  });
+
+  it('…a bound wins over the refusal: the last swipe spent, or the time, the same keyboard ends the call at its bound — no stroke would be sent either way', () => {
+    const tree = parseDump(BOUNDED);
+    const spent = play({ ...ANDROID, maxSwipes: 1, timeoutMs: 15_000, within: LOWER }, [{ tree }, { tree, cover: HIGH_IME }]);
+    expect(strokesOf(spent).map((st) => st.box)).toEqual([LOWER]);
+    expect(spent.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'maxSwipes' } });
+    const late = play({ ...ANDROID, maxSwipes: 6, timeoutMs: 15_000, within: LOWER }, [{ tree, cover: HIGH_IME, elapsedMs: 15_000 }]);
+    expect(strokesOf(late)).toEqual([]);
+    expect(late.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' } });
   });
 
   it('…the adapter\'s KeyboardRemedy words the way out: a cover no key hides (`none`, iOS-shaped) — a neutral tap, then its advice', () => {

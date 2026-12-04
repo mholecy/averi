@@ -45,6 +45,16 @@ const BACK: KeyboardRemedy = { dismissal: 'back' };
 /** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its scene and its largest scroller. */
 const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: largestScroller(tree), reading: { ofKeyboard: (n: UiNode) => keyboardSideNodes(tree).has(n) } });
 
+/**
+ * `tree`'s facts on a scene whose every point lies on a presented layer's surface — a sheet over the whole screen, as
+ * ui-tree/standing.ts#Scene.presentedAt would answer for it: wherever a stroke would touch down, it would hold.
+ */
+const sheetedFactsOf = (tree: UiNode) => {
+  const scene = sceneOf(tree);
+  const press = { surface: node({ role: 'other', rect: { ...BOX } }), reach: { ...BOX } };
+  return { ...factsOf(tree), scene: new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => press : Reflect.get(target, key, receiver)) }) };
+};
+
 /** The memory after one read of `tree`: its keyboard up from `keyboardTop`, and the target when it found one. */
 const after = (tree: UiNode, { target, keyboardTop }: { target?: UiNode; keyboardTop?: number } = {}): StrokeMemory =>
   seeRead(startStrokes(), { facts: factsOf(tree), keyboard: keyboardTop === undefined ? undefined : { lineY: keyboardTop, remedy: BACK }, target });
@@ -679,6 +689,18 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     expect(acrossUnstroked(across, factsOf(tree), BOX)).toEqual({ rect: PAGE, axis: 'vertical', along: { view: { role: 'scrollable', label: null, identifier: null, rect: strip.rect }, noRoom: true, targetRead: true } });
   });
 
+  it('a refusal wins over a hold: the stroke across the page for a read card, its touch-down on a presented layer, is still refused `across` — no stroke either way', () => {
+    const card = node({ role: 'button', identifier: 'card', rect: { x: 0, y: 900, width: 60, height: 200 } });
+    const strip = node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 900, width: 60, height: 200 }, children: [card] });
+    const tree = page(strip);
+    const facts = sheetedFactsOf(tree);
+    const onSheet = (toward: Direction) => planStroke(seeRead(startStrokes(), { facts, keyboard: undefined, target: card }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts, target: card } });
+    // Along the page, the stroke's touch-down is asked, and holds.
+    expect(onSheet('down').of).toBe('hold');
+    // Across it: refused, the hold never asked.
+    expect(onSheet('right')).toMatchObject({ of: 'refuse', refused: { of: 'across', rect: PAGE, axis: 'vertical', toward: 'right', roomless: [strip.rect] } });
+  });
+
   it('…and one that WAS a candidate along the stroke but had no room (a 60-px-wide strip nested in the page) is named with that', () => {
     const strip = node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 900, width: 60, height: 200 } });
     const tree = page(strip);
@@ -878,6 +900,18 @@ describe('a named scroll view (`within`, D78) — the one the strokes go over un
   it('…a round whose tree did not read judges it as the last plan did: still no room (the round holds for a read before it stops on it, scroll-rounds.ts)', () => {
     const first = planStroke(keyboardAt(1100, nameScrollView(startStrokes(), factsOf(bounded), LOWER)), ask(bounded));
     expect(refusal(planStroke(first.memory, { ...ask(bounded), read: undefined }))).toEqual({ of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80, keyboard: { lineY: 1100, remedy: BACK } });
+  });
+
+  it('…a refusal wins over a hold: the gesture box\'s touch-down on a presented layer still answers `noRoom` — no stroke either way, and the stop names the scroll view', () => {
+    // Where the fallback over the gesture box would touch down lies on a presented layer.
+    const onSheet = { kind: 'full' as const, toward: 'down' as const, reach: 1, gesture: BOX, read: { facts: sheetedFactsOf(bounded), target: undefined } };
+    // None named: the fallback's touch-down is asked, and holds.
+    expect(planStroke(keyboardAt(1100, startStrokes()), onSheet).of).toBe('hold');
+    // `lower` named, no room in it under the keyboard: refused, the hold never asked.
+    expect(planStroke(keyboardAt(1100, nameScrollView(startStrokes(), factsOf(bounded), LOWER)), onSheet)).toMatchObject({
+      of: 'refuse',
+      refused: { of: 'noRoom', rect: LOWER, toward: 'down', side: 'height', room: 54, floor: 80, keyboard: { lineY: 1100, remedy: BACK } },
+    });
   });
 
   it('…once a read has found the target, `within` counts no more, nor its room: the target\'s own scroll views, their fallback', () => {
