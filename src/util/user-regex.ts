@@ -17,9 +17,9 @@ import { monotonicNow } from './clock.js';
  *   with `l` is itself the probe — V8 refuses a pattern its linear engine cannot run.
  * - Any other runs in a worker thread, the caller blocked on Atomics.wait for at most MATCH_BUDGET_MS; past it the
  *   worker is terminated and the match throws RegexTimeoutError. A timed-out match has no verdict: never a no-match,
- *   never evidence of absence. A batch (`matchMap`, `some`) is one worker call, and the calls that share a MatchBudget
- *   (one selector resolution, one assert's read) draw on one MATCH_BUDGET_MS between them. A worker that fails or
- *   exits answers nothing: the call throws RegexWorkerError at once, and the next starts another worker.
+ *   never evidence of absence. A batch (`matchMap`, `some`, `someEach`) is one worker call, and the calls that share
+ *   a MatchBudget (one selector resolution, one assert's read) draw on one MATCH_BUDGET_MS between them. A worker
+ *   that fails or exits answers nothing: the call throws RegexWorkerError at once, and the next starts another worker.
  *
  * Every user pattern compiles here (tests/util/user-regex.test.ts's source scan refuses a `new RegExp` elsewhere that
  * is not on its list of fixed patterns, and a `.match(`, `.search(` or `.matchAll(` given anything but a regex
@@ -132,6 +132,13 @@ export interface UserRegex {
    * UserRegexError when none matched before the budget ran out.
    */
   some(inputs: Iterable<string>, budget?: MatchBudget): boolean;
+  /**
+   * `some` of each group, in one worker call on `budget` (a whole one when none is handed): a group's inputs are tested
+   * in their order and the first that matches decides it, so an input after it that would run long is not tried. An
+   * input in several groups is tested once. Throws a UserRegexError when a group none of whose inputs matched could
+   * not be decided before the budget ran out.
+   */
+  someEach(groups: Iterable<readonly string[]>, budget?: MatchBudget): boolean[];
   /** `test` of each input, in order: `matchMap` of them. */
   filter(inputs: readonly string[]): boolean[];
 }
@@ -192,6 +199,7 @@ function compile(source: string, flags: string): UserRegex {
         for (const input of inputs) if (linear.test(input)) return true;
         return false;
       },
+      someEach: (groups) => [...groups].map((group) => group.some((input) => linear.test(input))),
       filter: (inputs) => inputs.map((input) => linear.test(input)),
     };
   }
@@ -199,16 +207,20 @@ function compile(source: string, flags: string): UserRegex {
   // re-reading the same text spends one budget on it, not one per round. Not a batch's (which of its inputs ran long
   // is not known), nor one stopped on what was left of a shared budget.
   const timedOut = new Map<string, number>();
-  const stoppedBefore = (inputs: readonly string[]): string | undefined => {
+  const expire = (): void => {
     const now = monotonicNow();
     for (const [input, until] of timedOut) if (until <= now) timedOut.delete(input);
+  };
+  const stoppedBefore = (inputs: readonly string[]): string | undefined => {
+    expire();
     return inputs.find((input) => timedOut.has(input));
   };
-  const run = <T>(op: Op, inputs: readonly string[], budget: MatchBudget): T[] => {
+  // `inputs` are the distinct strings the call may test; `sent` what the worker is handed, `inputs` unless grouped.
+  const run = <T>(op: Op, inputs: readonly string[], budget: MatchBudget, sent: unknown = inputs): T[] => {
     const stopped = stoppedBefore(inputs);
     if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
     const whole = budget.remainingMs >= MATCH_BUDGET_MS;
-    const answer = budget.remainingMs > 0 ? inWorker(op, source, flags, inputs, budget) : TIMED_OUT;
+    const answer = budget.remainingMs > 0 ? inWorker(op, source, flags, sent, budget) : TIMED_OUT;
     if (answer !== TIMED_OUT) return answer as T[];
     if (inputs.length === 1 && whole) {
       if (timedOut.size >= TIMED_OUT_KEPT) timedOut.clear();
@@ -240,6 +252,19 @@ function compile(source: string, flags: string): UserRegex {
       if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
       return false;
     },
+    // As `some`, per group: a group's input kept as timed out is not tried, and throws only when no other decides it.
+    someEach: (groups, budget = matchBudget()) => {
+      const all = [...groups];
+      expire();
+      const rest = all.map((group) => group.filter((input) => !timedOut.has(input)));
+      const distinct = [...new Set(rest.flat())];
+      const answers = distinct.length > 0 ? run<boolean>('someEach', distinct, budget, rest) : rest.map(() => false);
+      all.forEach((group, i) => {
+        const stopped = answers[i] ? undefined : group.find((input) => timedOut.has(input));
+        if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
+      });
+      return answers;
+    },
     filter: (inputs) => {
       const tested = matchMap(inputs);
       return inputs.map((input) => tested.get(input) === true);
@@ -255,7 +280,7 @@ const longest = (inputs: readonly string[]): string => inputs.reduce((a, b) => (
 
 const matchOf = (m: RegExpExecArray | null): UserMatch | null => (m === null ? null : { index: m.index, text: m[0] });
 
-type Op = 'test' | 'exec' | 'some';
+type Op = 'test' | 'exec' | 'some' | 'someEach';
 
 const TIMED_OUT = Symbol('timed out');
 
@@ -290,7 +315,13 @@ parentPort.on('message', ({ port, seq, op, source, flags, inputs }) => {
       re = new RegExp(source, flags);
       kept.set(key, re);
     }
-    const answers = op === 'test' ? inputs.map((s) => re.test(s)) : op === 'some' ? [inputs.some((s) => re.test(s))] : inputs.map((s) => {
+    const seen = new Map();
+    const once = (s) => {
+      if (!seen.has(s)) seen.set(s, re.test(s));
+      return seen.get(s);
+    };
+    const answers = op === 'test' ? inputs.map((s) => re.test(s)) : op === 'some' ? [inputs.some((s) => re.test(s))]
+      : op === 'someEach' ? inputs.map((group) => group.some(once)) : inputs.map((s) => {
       const m = re.exec(s);
       return m === null ? null : { index: m.index, text: m[0] };
     });
@@ -355,15 +386,15 @@ function started(): Running {
 export const runningWorker = (): Worker | undefined => running?.worker;
 
 /**
- * `op` of `source` on each input, in the worker, waiting at most what is left of `budget` and taking from it what the
- * matches took; TIMED_OUT past it (the worker terminated). A worker that exits before it answers throws
- * RegexWorkerError: no timeout, the pattern was not what stopped it.
+ * `op` of `source` on `inputs` (strings, or groups of them for `someEach`), in the worker, waiting at most what is
+ * left of `budget` and taking from it what the matches took; TIMED_OUT past it (the worker terminated). A worker that
+ * exits before it answers throws RegexWorkerError: no timeout, the pattern was not what stopped it.
  */
 function inWorker(
   op: Op,
   source: string,
   flags: string,
-  inputs: readonly string[],
+  inputs: unknown,
   budget: MatchBudget,
 ): unknown[] | typeof TIMED_OUT {
   const now = started();

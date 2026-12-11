@@ -3,7 +3,7 @@
 Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance-backlog.md; the owner's test: one
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
 match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
-the test it allows) — its section.
+the test it allows; A199: a selector's node decided by its first value that matches) — their sections.
 
 ## Context
 
@@ -57,17 +57,19 @@ sends every pattern to the worker.
 
 - Every pattern a user writes compiles in src/util/user-regex.ts#userRegex, the one module, and matches through the
   object it returns: `test`, `exec`, `matchMap` (each distinct input of a batch, one call), `some` (whether any input
-  of a batch matches, the first that does deciding, one call) and `filter`. regexSource's
+  of a batch matches, the first that does deciding, one call), `someEach` (`some` of each group of a batch, one call)
+  and `filter`. regexSource's
   parse-time check compiles through it as well (util/regex.ts).
   - A pattern the linear engine runs is compiled with `l` and matched in-process: exact and linear.
   - Any other pattern runs in the worker under MATCH_BUDGET_MS (100 ms). A batch is one worker call. A selector
     resolution (ui-tree/selectors.ts#findMatching) first keeps, in one walk, the nodes its other conditions hold of,
-    then tests a `~` condition off the linear engine on the distinct strings of the nodes still kept, one call per
-    such condition. An `id:` that leaves one node so never runs the pattern on the rest of the tree, as a node-by-node
-    match did not. An element assert's `match` tests the texts of every node found with `some`, in tree order, so a
-    text that matches decides before a later one that would run long, as the node-by-node match did. The calls of one
-    resolution share one budget (MatchBudget), each taking what its matches took in the worker. So one resolution
-    never blocks the server much past the budget, however many nodes or conditions it has.
+    then tests a `~` condition off the linear engine on the strings of the nodes still kept with `someEach`, one call
+    per such condition: each distinct string at most once, and a node's strings in order, the first that matches
+    deciding the node. An `id:` that leaves one node so never runs the pattern on the rest of the tree, as a
+    node-by-node match did not. An element assert's `match` tests the texts of every node found with `some`, in tree
+    order, so a text that matches decides before a later one that would run long, as the node-by-node match did. The
+    calls of one resolution share one budget (MatchBudget), each taking what its matches took in the worker. So one
+    resolution never blocks the server much past the budget, however many nodes or conditions it has.
   - The worker sets a shared word to each request's number once it has answered, and the caller waits for its own
     number: a late number for an earlier request does not end the wait. A worker that exits sets the word to say so,
     and the caller throws RegexWorkerError at once rather than wait out the budget. The worker keeps up to 16 patterns
@@ -133,3 +135,35 @@ Tests: tests/util/user-regex.test.ts (with no worker running and a bound of 0 ms
 pattern worker did not start within 0 ms" at once; the worker that did not start is not kept, the input is not kept as
 timed out, and the next call starts a fresh worker and answers). Hand mutants killed: the worker kept before the start
 check, the start check removed, the wait held to WORKER_START_MS instead of the bound in force.
+
+## Amendment: A199 — a selector's node decided by its first value that matches (2026-12-12)
+
+From A195's review (backlog row A199). A `text` condition reads a node's label and value. Tested with `matchMap`, every
+distinct string of the nodes kept ran in the worker, so a value that would run long spent the resolution's budget
+though the node's label had already matched: `text~"^(?=e)(\w+\s?)+$"` on a node labelled `eee` with a value of
+thirty `e` and a `!` threw RegexTimeoutError. util/user-regex.ts#UserRegex.someEach takes one group of strings per
+node and answers, per group, whether any matches. The worker tests a group's strings in order, stops at the first that
+matches, and tests a string in several groups once. ui-tree/selectors.ts#findMatching tests each `~` condition off the
+linear engine with it, still in one worker call per condition, on the budget of the resolution. As `some` does, an
+input kept as timed out is not tried, and throws only for a group no other input of which matched.
+
+- Options. Putting first the value the linear engine can decide does not apply: a condition has one pattern, so
+  either every value of a node runs on the linear engine or none does. Answering per node in the worker is the one
+  that decides by the first match.
+- What it does not do: a node whose value that would run long comes before the one that matches (a label that would
+  run long, a value that matches) is still stopped, as `some` is for an earlier input. Nor does a node with no value
+  that matches get a verdict when one of its values would run long.
+- Cost, measured on Node 22.24 with 1,500 nodes (label `row i % 500`, value `v`), 300 runs: 0.36 ms median (0.47 ms
+  p95) a call with `someEach`, against 0.08 ms (0.10 ms) with `matchMap` on the 501 distinct strings; 0.08 ms of the
+  budget against 0.007 ms. Most of the difference is cloning 1,500 small arrays (0.145 ms against 0.009 ms for the
+  distinct strings). Sending the distinct strings with an index array would clone in 0.039 ms. Not taken: it saves
+  about 0.1 ms a resolution.
+
+No reply changes for a selector that resolved before; golden Changed 0. Tests: tests/ui-tree/selectors.test.ts (a node
+whose label matches and whose value would run long is found, under the budget; a node with only a value that would run
+long still throws; the spies of the one-call tests are on `someEach`), tests/util/user-regex.test.ts (`someEach` on
+either engine answers as RegExp's `some` of each group; in the worker a group's match decides before its input that
+would run long; one worker call on the handed budget; an input in thirty groups spends its time once; an input kept
+as timed out). Hand mutants killed: the worker testing every string of a group before `some`, its per-call cache
+removed, kept inputs not left out, a kept input in an undecided group not thrown, the linear `some` made `every`.
+

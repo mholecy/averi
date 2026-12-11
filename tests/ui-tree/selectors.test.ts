@@ -413,14 +413,14 @@ describe('a selector regex runs under the bound', () => {
     const big = node({ role: 'container', children: labels });
     const re = userRegex('^(?!x)row 4\\d\\d$');
     expect(re.linear).toBe(false);
-    const matchMap = vi.spyOn(re, 'matchMap');
+    const someEach = vi.spyOn(re, 'someEach');
     const test = vi.spyOn(re, 'test');
     const found = findAll(big, String.raw`role:text label~"^(?!x)row 4\d\d$"`);
     expect(found).toHaveLength(300);
     expect(found.every((n) => /^row 4\d\d$/.test(n.label ?? ''))).toBe(true);
     expect(test).not.toHaveBeenCalled();
-    expect(matchMap).toHaveBeenCalledTimes(1);
-    expect(new Set(matchMap.mock.calls[0][0])).toEqual(new Set(labels.map((n) => n.label)));
+    expect(someEach).toHaveBeenCalledTimes(1);
+    expect([...someEach.mock.calls[0][0]]).toEqual(labels.map((n) => [n.label]));
   });
 
   // Twenty nodes each a fifth of the budget or more held the server 1.4 s, a node at a time, with no throw.
@@ -440,11 +440,11 @@ describe('a selector regex runs under the bound', () => {
       children: [1, 2, 3].map((i) => node({ role: 'text', label: `a${i}`, value: `b${i}`, identifier: `c${i}` })),
     });
     const re = userRegex(String.raw`^(?=\w)\w\d$`);
-    const matchMap = vi.spyOn(re, 'matchMap');
+    const someEach = vi.spyOn(re, 'someEach');
     const pattern = String.raw`~"^(?=\w)\w\d$"`;
     expect(findAll(tree, `label${pattern} value${pattern} id${pattern}`)).toHaveLength(3);
-    expect(matchMap).toHaveBeenCalledTimes(3);
-    const budgets = matchMap.mock.calls.map(([, budget]) => budget);
+    expect(someEach).toHaveBeenCalledTimes(3);
+    const budgets = someEach.mock.calls.map(([, budget]) => budget);
     expect(budgets[0]).toBeDefined();
     expect(budgets.every((b) => b === budgets[0])).toBe(true);
     expect(budgets[0]!.remainingMs).toBeLessThan(MATCH_BUDGET_MS);
@@ -468,8 +468,34 @@ describe('a selector regex runs under the bound', () => {
       ],
     });
     const re = userRegex(String.raw`^(?=e)(\w+\s?)+$`);
-    const matchMap = vi.spyOn(re, 'matchMap');
+    const someEach = vi.spyOn(re, 'someEach');
     findAll(tree, String.raw`label~"^(?=e)(\w+\s?)+$" value~"^(?=e)(\w+\s?)+$"`);
-    expect(matchMap.mock.calls.map(([inputs]) => inputs)).toEqual([['eee', 'zzz'], ['fff']]);
+    expect(someEach.mock.calls.map(([groups]) => [...groups])).toEqual([[[], ['eee'], ['zzz']], [['fff']]]);
+  });
+
+  // A199: a `text` condition reads a node's label and value; the first that matches decides the node, so a value that
+  // would run long behind it spends none of the budget, as an assert's `some` does.
+  it("a node's value that matches decides it: its other value that would run long is not tried", () => {
+    const slowValue = `${'e'.repeat(30)}!`;
+    const tree = node({
+      role: 'container',
+      children: [
+        node({ role: 'textfield', label: 'eee', value: slowValue }),
+        node({ role: 'text', label: 'fff' }),
+        node({ role: 'textfield', label: 'eee', value: 'ggg' }),
+      ],
+    });
+    const start = performance.now();
+    const found = findAll(tree, String.raw`text~"^(?=e)(\w+\s?)+$"`);
+    expect(found.map((n) => n.value)).toEqual([slowValue, 'ggg']);
+    expect(performance.now() - start).toBeLessThan(MATCH_BUDGET_MS);
+  });
+
+  it('a node whose only value would run long is still stopped: no "not found" from a stopped match', () => {
+    const tree = node({
+      role: 'container',
+      children: [node({ role: 'textfield', label: 'eee', value: 'fff' }), node({ role: 'text', label: `${'e'.repeat(30)}?` })],
+    });
+    expect(() => findAll(tree, String.raw`text~"^(?=e)(\w+\s?)+$"`)).toThrow(RegexTimeoutError);
   });
 });
