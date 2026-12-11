@@ -381,6 +381,16 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     expect(ranked(wdaScreen([scrollView(r(0, 0, 402, 100)), strip]), (n) => n === strip)).toEqual([r(0, 0, 402, 100)]);
   });
 
+  it('ties in tree order however many: 80 views of two sizes listed alternately rank the larger 40, then the smaller '
+    + '40, each in tree order', () => {
+    // Far more ties than two, interleaved, so the tree order of each size is the sort's own stability, not chance.
+    const views = Array.from({ length: 80 }, (_, at) =>
+      scrollView(r(0, at * 5, 402, at % 2 === 0 ? 100 : 50), undefined, { identifier: `v${at}` }));
+    const answer = clipsFor(wdaScreen(views)).mainScrollViews(r(0, 0, 402, 874), () => false);
+    const ids = (parity: number) => views.filter((_, at) => at % 2 === parity).map((v) => v.identifier);
+    expect(answer.kind === 'drawn' && answer.views.map((v) => v.identifier)).toEqual([...ids(0), ...ids(1)]);
+  });
+
   it('where some node clips (Android): the largest clipping one alone — a larger list that does not clip, and the '
     + 'screen asked, change nothing', () => {
     const list = fakeNode({ role: 'container', clipsDescendants: true, rect: r(0, 737, 1080, 1417) });

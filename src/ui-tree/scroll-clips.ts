@@ -586,9 +586,10 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     };
     const ranked = scrollViewsOn(screen, ofKeyboard)
       .filter(({ node }) => node.hidden !== true && listsContent(node))
-      .map(({ node }, at) => ({ node, area: drawnOn(node), at }))
+      .map(({ node }) => ({ node, area: drawnOn(node) }))
       .filter(({ area }) => area > 0)
-      .sort((a, b) => b.area - a.area || a.at - b.at);
+      // Ties stay in tree order: Array.prototype.sort is stable.
+      .sort((a, b) => b.area - a.area);
     return { kind: 'drawn', views: ranked.map(({ node }) => node) };
   };
   return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward, mainScrollViews };
