@@ -6,6 +6,7 @@ import { round, SETTLE_CONFIRM_READS, startRounds, type RoundRead, type RoundRul
 import { boundText, describeScrollResult, scrollFailure, WITHIN_REMEDY } from '../../src/interact/scroll-text.js';
 import { WithinRefusedError, type WithinRefusal } from '../../src/interact/within.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
+import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
@@ -1231,7 +1232,8 @@ describe('round — a node drawn over the stroke\'s container (docs/bugs/2026-10
 /**
  * D59b: the exhausted stop says when its strokes went ACROSS the scroll view they were drawn over (stroke-plan.ts
  * #strokedAcross) — the page told vertical, a sideways scroll, no scroll view the tree shows that may scroll that way.
- * The trees are the derived lab ones (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are
+ * Since D90 a told page is not stroked across before a read either: the `across` stop comes first, with no swipe sent,
+ * and the exhausted stop's words are for a scroll view a later read tells. The trees are the derived lab ones (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are
  * tests/fixtures/d59b-b11-strokes.json's.
  */
 describe('round — strokes drawn across the scroll view they went over (D59b)', () => {
@@ -1244,14 +1246,26 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
     'each went across the scroll view it was drawn over, 0,0 1080x2220, which scrolls vertically, and the tree shows no scroll view that may scroll horizontally — if the element lies in a horizontal list the tree does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it';
   const strokes = (played: ReturnType<typeof play>) => played.steps.flatMap((st) => (st.do === 'stroke' ? [st] : []));
 
-  it('the carousel the dump does not mark as scrolling: the strokes go across the page, and the stop says so first, the way out with it — then the other causes', () => {
+  // D90 (ADR 0010's D89 amendment, path 1): a stroke across a scroll view told across it is not sent before a read
+  // either — measured on dialog-carousel-cut, such strokes pressed the card under them. The stop says what to do next.
+  it('the carousel the dump does not mark as scrolling: no stroke across the page (D90) — the stop before any swipe says why, and the ways on: along the page, or inside a list the tree does not show', () => {
     const tree = parseDump(LAZY.replace(/(class="android\.view\.View"[^>]*?)scrollable="true"([^>]*bounds="\[66,380\]\[1014,614\]")/, '$1scrollable="false"$2'));
-    const played = play(RIGHT, [{ tree }, { tree }, { tree }]);
-    expect(strokes(played).map((st) => st.box)).toEqual([PAGE, PAGE]);
-    // The parsed dump lists the active window only, whose note follows (ui-tree/miss.ts): the bound's words are what is pinned.
-    expect(failureOf(played, 'id:lab.carousel-lazy-free.C').message).toMatch(
-      `scroll_until id:lab.carousel-lazy-free.C failed after 2 swipes (the last 2, swiping right, did not change the screen: ${ACROSS}; else: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree`,
+    const played = play(RIGHT, [{ tree }]);
+    expect(strokes(played)).toEqual([]);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 0, toward: 'right', unfound: true, across: { rect: PAGE, axis: 'vertical' } });
+    // The parsed dump lists the active window only, whose note follows (ui-tree/miss.ts).
+    expect(failureOf(played, 'id:lab.carousel-lazy-free.C').message).toBe(
+      'scroll_until id:lab.carousel-lazy-free.C stopped before any swipe — element never appeared in the tree (the tree lists only the active window: if a sheet or a dialog is open over the screen, close it first) — ' +
+        'the scroll view a swipe would go over, 0,0 1080x2220, scrolls vertically and the tree shows none that may scroll horizontally, so a swipe right over it would move nothing but may press what it touches down on, and none was sent — ' +
+        'if the element lies in that scroll view, scroll_until it with direction up or down; if it lies in a horizontal list the tree does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it',
     );
+  });
+
+  it('a scroll view the plan\'s read did not tell (a WDA one whose content outgrew its frame later) is stroked across, and the round stops once a read tells it across (D90)', () => {
+    const outgrown = (axis?: 'vertical') => node({ role: 'container', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, ...(axis && { scrollAxis: axis }), rect: { ...PAGE }, children: [node({ role: 'other', rect: { x: 0, y: 0, width: 1080, height: 1100 } })] })] });
+    const played = play(RIGHT, [{ tree: outgrown() }, { tree: outgrown() }, { tree: outgrown('vertical') }]);
+    expect(strokes(played).map((st) => st.box)).toEqual([PAGE, PAGE]);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 2, across: { rect: PAGE, axis: 'vertical' } });
   });
 
   it('the lab tree as batch-11 read it: every stroke now goes inside the carousel (of unknown axis), none across the page — and with a carousel that lists no content (the derived tree, no card), no stroke is proven unmoved: the stop is maxSwipes, saying its motion was not shown', () => {
@@ -1270,10 +1284,12 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
     const row = node({ role: 'other', rect: { x: 0, y: 0, width: 1080, height: 1100 } });
     const chips = node({ role: 'scrollable', identifier: 'feed.chips', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 2000, width: 1080, height: 150 } });
     const tree = node({ role: 'container', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children: [row] }), chips] });
-    const played = play(RIGHT, [{ tree }, { tree }, { tree }]);
-    expect(strokes(played).map((st) => st.box)).toEqual([PAGE, PAGE]);
+    const played = play(RIGHT, [{ tree }]);
+    expect(strokes(played)).toEqual([]);
     expect(failureOf(played, 'id:t').message).toBe(
-      'scroll_until id:t failed after 2 swipes (the last 2, swiping right, did not change the screen: each went across the scroll view it was drawn over, 0,0 1080x2220, which scrolls vertically, and the tree shows scrollable id:feed.chips (0,2000 1080x150), which scrolls horizontally, and which the swipes did not go over — scroll_until it again with within: {"x":0,"y":2000,"width":1080,"height":150}; else: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree',
+      'scroll_until id:t stopped before any swipe — element never appeared in the tree — the scroll view a swipe would go over, 0,0 1080x2220, scrolls vertically, so a swipe right over it would move nothing but may press what it touches down on, and none was sent; ' +
+        'the tree shows scrollable id:feed.chips (0,2000 1080x150), which scrolls horizontally, and which a swipe would not go over — if the element lies in that scroll view, scroll_until it with direction up or down; ' +
+        'if it lies in the horizontal one, scroll_until it again with within: {"x":0,"y":2000,"width":1080,"height":150}',
     );
     // Once a read found the target its own scroll views are the candidates and `within` is ignored (D78): the way in by hand.
     const along = { view: { role: 'scrollable', label: null, identifier: 'feed.chips', rect: chips.rect }, targetRead: true as const };
@@ -1287,11 +1303,11 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
     const run = (chips: Rect, bands: { statusBand?: number; navigationBand?: number }) => {
       const tree = node({ role: 'container', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children: [row] }), node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...chips } })] });
       const screen = { box: PAGE, boxes: [PAGE], oriented: PAGE, from: 'device' as const, ...bands };
-      return failureOf(play(RIGHT, [{ tree, screen }, { tree, screen }, { tree, screen }]), 'id:t').message;
+      return failureOf(play(RIGHT, [{ tree, screen }]), 'id:t').message;
     };
-    expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, { navigationBand: 2088 })).toContain('the tree shows no scroll view that may scroll horizontally');
+    expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, { navigationBand: 2088 })).toContain('the tree shows none that may scroll horizontally');
     expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, {})).toContain('the tree shows scrollable (0,2100 1080x120)');
-    expect(run({ x: 0, y: 0, width: 1080, height: 60 }, { statusBand: 66 })).toContain('the tree shows no scroll view that may scroll horizontally');
+    expect(run({ x: 0, y: 0, width: 1080, height: 60 }, { statusBand: 66 })).toContain('the tree shows none that may scroll horizontally');
     expect(run({ x: 0, y: 0, width: 1080, height: 60 }, {})).toContain('the tree shows scrollable (0,0 1080x60)');
   });
 
@@ -1299,8 +1315,8 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
     const row = node({ role: 'other', rect: { x: 0, y: 0, width: 1080, height: 1100 } });
     const strip = node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 1200, width: 60, height: 200 } });
     const tree = node({ role: 'container', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children: [row, strip] })] });
-    expect(failureOf(play(RIGHT, [{ tree }, { tree }, { tree }]), 'id:t').message).toContain(
-      'which scrolls vertically, and the tree shows scrollable (0,1200 60x200), which scrolls horizontally, but which had no room for a swipe — swipe inside it (swipe, its coordinates), then scroll_until it; else: content exhausted, still loading, or the swipes were not taken)',
+    expect(failureOf(play(RIGHT, [{ tree }]), 'id:t').message).toContain(
+      'scrolls vertically, so a swipe right over it would move nothing but may press what it touches down on, and none was sent; the tree shows scrollable (0,1200 60x200), which scrolls horizontally, but which had no room for a swipe — if the element lies in that scroll view, scroll_until it with direction up or down; if it lies in the horizontal one, swipe inside it (swipe, its coordinates), then scroll_until it',
     );
   });
 
@@ -2480,9 +2496,16 @@ describe('round — `fully: true` on a row as tall as its list (D52, WDA)', () =
     );
   });
 
-  it('no scroll view around it (no drawn frame): never unfit', () => {
+  it('no scroll view around it (no drawn frame): never unfit — and the screen box\'s stroke, inside the button with no lane beside it (24 pt either side), is not sent (D90: the `clickable` stop)', () => {
     const played = play(FULLY, [tallRow(-10, 900, null)]);
-    expect(played.steps.map((s) => s.do)).toEqual(['stroke']);
+    expect(played.steps.map((s) => s.do)).toEqual(['stop']);
+    expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 0, node: { identifier: 'row' } });
+    expect(failureOf(played, 'id:row').message).toBe(
+      'scroll_until id:row stopped before any swipe — element is in the viewport but CLIPPED at top/bottom, 97% of it is in the viewport — ' +
+        'a swipe down over the screen whole would touch down and lift off inside button id:row (24,-10 354x900), which takes a click, and may press it — ' +
+        'no line across the screen keeps a swipe clear of it, and none was sent — if the element lies in content that scrolls there, swipe that content yourself ' +
+        '(swipe, with coordinates that start or end off that node), then scroll_until it. Last rect {"x":24,"y":-10,"width":354,"height":900} in a 402x874 viewport',
+    );
   });
 
   it('a row 352 tall (48 of room): stroked for', () => {
@@ -3185,11 +3208,11 @@ describe('round — a read that lists none of the stroked scroll view\'s content
     expect(describeScrollResult(resultOf(played))).toMatch(/visible after 5 swipes/);
   });
 
-  it('a stroke across a vertical list of full-width rows (direction right): the rows show no sideways motion, yet the list scrolls on y alone — two unchanged reads end it', () => {
+  it('a stroke across a vertical list of full-width rows (direction right): the list is told vertical (a ScrollView), so no stroke is sent across it before a read (D90) — the across stop at once', () => {
     const list = tabRead(tabDump('android.widget.ScrollView', undefined, [[300, 500, 'A'], [900, 1100, 'B']]));
-    const played = play({ ...DEFAULTS, direction: 'right' }, [list, list, list]);
-    expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', unchanged: 'tree' } });
-    expect(touchDowns(played)).toHaveLength(2);
+    const played = play({ ...DEFAULTS, direction: 'right' }, [list]);
+    expect(played.outcome).toMatchObject({ kind: 'across', swipes: 0, unfound: true, across: { axis: 'vertical' } });
+    expect(touchDowns(played)).toHaveLength(0);
   });
 
   it('the real form-picker list (14 full-width rows, its axis unnamed by its class), stroked sideways: the rows show no x motion, yet they are its content — two unchanged reads end it', () => {
@@ -3769,5 +3792,41 @@ describe('round — a bare read holds the stroke, as a wait\'s bare miss holds t
     expect(played.steps[0]).toEqual({ do: 'confirm' });
     expect(played.outcome).toMatchObject({ kind: 'within', swipes: 0 });
     expect(failureOf(played, 'id:x').message).toContain('is the rect of no scroll view in the tree; the tree shows 2 scroll views');
+  });
+});
+
+/**
+ * D90 on the lab's pressed cells (scripts/truth/live-pressed.ts, ADR 0010's D89 and D90 amendments): before the fix the
+ * screen box's stroke on card-tall ran inside T, a node that takes a click, from touch-down to lift-off — and pressed
+ * it, on Android and on iOS (idb, WDA). On `open` it lifted off past A and pressed nothing. The trees are the lab's
+ * captures (tests/fixtures/truth/).
+ */
+describe('round — the lab\'s pressed cells: no stroke both touches down and lifts off on a node that takes a click (D90)', () => {
+  const truth = (path: string) => readFileSync(new URL(`../fixtures/truth/${path}`, import.meta.url), 'utf8');
+  const ends = (played: Played) => played.steps.flatMap((s) => (s.do === 'stroke' ? [drawnFor(s)] : []));
+  const cells = [
+    { name: 'card-tall, Android', rules: ANDROID, tree: () => parseDump(truth('android-averi_lab-api33/card-tall.xml')), x: 1016 },
+    { name: 'card-tall, idb', rules: IPHONE, tree: () => parseIdbDescribeAll(truth('ios-iphone17-ios27/card-tall.idb.json')), x: 26 },
+    { name: 'card-tall, WDA', rules: IPHONE, tree: () => parseWdaSource(truth('ios-iphone17-ios27/card-tall.wda.json')), x: 26 },
+  ];
+  for (const { name, rules, tree: treeAt, x } of cells) {
+    for (const direction of ['down', 'up'] as const) {
+      it(`${name}, ${direction}: every stroke runs beside T, at x ${x}`, () => {
+        const tree = treeAt();
+        const t = [...everyNode(tree)].find((n) => n.identifier === 'lab.card-tall.T')!;
+        const played = play({ ...rules, direction }, [{ tree }, { tree }, { tree }]);
+        expect(ends(played).length).toBeGreaterThan(0);
+        for (const stroke of ends(played)) {
+          expect(containsPoint(t.rect, stroke.from) && containsPoint(t.rect, stroke.to)).toBe(false);
+          expect(stroke.from.x).toBe(x);
+        }
+      });
+    }
+  }
+
+  it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {
+    const tree = parseDump(truth('android-averi_lab-api33/open.xml'));
+    const played = play({ ...ANDROID, direction: 'down' }, [{ tree }, { tree }, { tree }]);
+    for (const stroke of ends(played)) expect(stroke.from.x).toBe(540);
   });
 });

@@ -365,6 +365,16 @@ export interface UiNode {
    */
   frameworkId?: true;
   /**
+   * Set where the source says the node takes a click: Android only, a node uiautomator dumps `clickable="true"`
+   * (adapters/android-tree-dialect.ts#normalizeNode) — a Compose `Modifier.clickable`, a View with a click listener,
+   * whatever its role (the lab's `card-tall` card is a bare `android.view.View`, role `other`). iOS sources list no such
+   * flag: there a control's role says it (ui-tree/selectors.ts#isInteractive). What it is for: a stroke over the screen
+   * box keeps its line off a node that takes a click and holds both its ends (interact/stroke-plan.ts#pressLane), since
+   * on Android such a stroke presses it (ADR 0010's D89 amendment). Not printed by `ui_snapshot`
+   * (mcp/tools.ts#snapshotJson): most rows of an Android read would carry it.
+   */
+  clickable?: true;
+  /**
    * The text the field shows while it is EMPTY — its hint or placeholder —
    * when the tree source reports one apart from the value.
    * docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md
