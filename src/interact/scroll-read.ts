@@ -1,7 +1,6 @@
 import { isTyped, type DeviceScreen, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
 import { axisOfEdge, rectIntersection, rectWithin, screenOf, type Edge } from '../ui-tree/geometry.js';
 import { toldFrame, type Clips } from '../ui-tree/scroll-clips.js';
-import { clips as clipsItsContent } from '../ui-tree/scroll-containers.js';
 import type { Cover } from '../ui-tree/cover.js';
 import type { SurfaceFinding } from '../ui-tree/eyes.js';
 import type { KeyboardCover } from '../ui-tree/keyboard-cover.js';
@@ -192,29 +191,35 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
 }
 
 /**
- * The screen's own scroll view for a stroke for no known target (`TreeFacts.mainScroller`), as its rect: the first of
- * the tree's ranked candidates (ui-tree/scroll-clips.ts#Clips.mainScrollViews, meeting the tree's screen, none of the
+ * The screen's own scroll view for a stroke for no known target (`TreeFacts.mainScroller`), as its rect, by the kind
+ * of the tree's answer (ui-tree/scroll-clips.ts#Clips.mainScrollViews, meeting the tree's screen, none of the
  * keyboard's own: `ofKeyboard`) —
- * - a CLIPPING one (Android's largest scroller) as it is: the one candidate where some node clips;
- * - else the first that no presented screen covers (draw-order.ts#DrawOrder.presentedOver: a sheet's surface over the
- *   list it was presented from — form-picker's country sheet over the form's own list, which WDA does not always mark
- *   hidden), so a sheet's own list is the one stroked; none when the topmost layer the source marks
+ * - `clipping`: that one (Android's largest scroller) as it is;
+ * - `drawn`: the first that no presented screen covers (draw-order.ts#DrawOrder.presentedOver: a sheet's surface over
+ *   the list it was presented from — form-picker's country sheet over the form's own list, which WDA does not always
+ *   mark hidden), so a sheet's own list is the one stroked; none when the topmost layer the source marks
  *   (presentation.ts#Presentation.topmost: an alert, an action sheet, a popover, a dialog), or the one it lists alone
  *   (presentation.ts#Presentation.alone: its root marked so), is a TYPED one, whose element takes every touch and is no
  *   list — the screen box then, and over a layer drawn over the screen the stroke guard's presented stop
- *   (stroke-plan.ts#planStroke's `hold`);
- * - undefined when none is left, and on idb's flat list, which lists no scroll view.
+ *   (stroke-plan.ts#planStroke's `hold`); none when none is left;
+ * - `none` and `untold` (idb's flat list, which lists no scroll view): undefined.
  * Derived when first asked (`factsOf`'s getter): the scene's draw order, which the judgement asks for anyway.
  */
 export function mainScrollerOf(tree: UiNode, scene: Pick<Scene, 'clips' | 'order'>, ofKeyboard: (node: UiNode) => boolean): Rect | undefined {
-  const ranked = scene.clips.mainScrollViews(screenOf(tree), ofKeyboard);
-  if (!ranked.told) return undefined;
-  const first = ranked.views[0];
-  if (first !== undefined && clipsItsContent(first)) return { ...first.rect };
-  const { topmost, alone } = scene.order.presentation;
-  if ([topmost, alone].some((layer) => layer !== undefined && isTyped(layer.kind))) return undefined;
-  const main = ranked.views.find((n) => scene.order.presentedOver(n) === undefined);
-  return main === undefined ? undefined : { ...main.rect };
+  const answer = scene.clips.mainScrollViews(screenOf(tree), ofKeyboard);
+  switch (answer.kind) {
+    case 'clipping':
+      return { ...answer.view.rect };
+    case 'drawn': {
+      const { topmost, alone } = scene.order.presentation;
+      if ([topmost, alone].some((layer) => layer !== undefined && isTyped(layer.kind))) return undefined;
+      const main = answer.views.find((n) => scene.order.presentedOver(n) === undefined);
+      return main === undefined ? undefined : { ...main.rect };
+    }
+    case 'none':
+    case 'untold':
+      return undefined;
+  }
 }
 
 /**

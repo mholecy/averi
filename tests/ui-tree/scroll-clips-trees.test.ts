@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { clipsOf, isUntold, nearestOf, toldFrame, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
+import { clipsOf, isUntold, nearestOf, toldFrame, type MainScrollViews, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
@@ -307,14 +307,14 @@ describe('Clips.mainScrollViews where some node clips — the screen\'s own scro
     role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y, width: 1080, height }, children,
     ...(clips && { clipsDescendants: true as const }),
   });
-  const main = (tree: UiNode): ScrollViewsOf =>
+  const main = (tree: UiNode): MainScrollViews =>
     clipsOf(tree, { ancestry: true }).mainScrollViews(tree.rect, () => false);
   it('the largest clipping node by area — a carousel above the list is the smaller; none without one', () => {
     const carousel = box(300, 300, true);
     const list = box(737, 1417, true);
-    expect(main(box(0, 2220, false, [carousel, list]))).toEqual({ told: true, views: [list] });
-    expect(main(box(0, 2220, false, [list, carousel]))).toEqual({ told: true, views: [list] });
-    expect(main(box(0, 2220, false, [box(300, 300, false)]))).toEqual({ told: true, views: [] });
+    expect(main(box(0, 2220, false, [carousel, list]))).toEqual({ kind: 'clipping', view: list });
+    expect(main(box(0, 2220, false, [list, carousel]))).toEqual({ kind: 'clipping', view: list });
+    expect(main(box(0, 2220, false, [box(300, 300, false)]))).toEqual({ kind: 'none' });
   });
 });
 
@@ -327,10 +327,10 @@ const clipsFor = (tree: UiNode) => {
 describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each dialect\'s own (A178)', () => {
   const fixture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(name, import.meta.url), 'utf8'));
   const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
-  /** The ranked views' rects (`told`), or `untold`. */
-  const ranked = (tree: UiNode, ofKeyboard: (n: UiNode) => boolean = () => false): readonly UiNode['rect'][] | 'untold' => {
+  /** The drawn views' rects, ranked (`drawn`: WDA's answer), or the answer's other kind. */
+  const ranked = (tree: UiNode, ofKeyboard: (n: UiNode) => boolean = () => false): readonly UiNode['rect'][] | string => {
     const views = clipsFor(tree).mainScrollViews(screenOf(tree), ofKeyboard);
-    return views.told ? views.views.map((v) => v.rect) : 'untold';
+    return views.kind === 'drawn' ? views.views.map((v) => v.rect) : views.kind;
   };
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   /** A row of content at the top of `rect`, 40 pt tall: what a scroll view that lists content holds. */
@@ -376,7 +376,7 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     const inner = scrollView(r(0, 100, 402, 500), undefined, { identifier: 'inner' });
     const outer = scrollView(r(0, 100, 402, 500), [inner], { identifier: 'outer' });
     const views = clipsFor(wdaScreen([outer])).mainScrollViews(r(0, 0, 402, 874), () => false);
-    expect(views.told && views.views.map((v) => v.identifier)).toEqual(['outer', 'inner']);
+    expect(views.kind === 'drawn' && views.views.map((v) => v.identifier)).toEqual(['outer', 'inner']);
     const strip = scrollView(r(0, 600, 402, 44));
     expect(ranked(wdaScreen([scrollView(r(0, 0, 402, 100)), strip]), (n) => n === strip)).toEqual([r(0, 0, 402, 100)]);
   });
@@ -387,14 +387,21 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     const carousel = fakeNode({ role: 'container', clipsDescendants: true, rect: r(0, 300, 1080, 300) });
     const loose = fakeNode({ role: 'scrollable', rect: r(0, 0, 1080, 2220) });
     const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [carousel, loose, list] });
-    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 500), () => false)).toEqual({ told: true, views: [list] });
+    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 500), () => false)).toEqual({ kind: 'clipping', view: list });
+  });
+
+  it('the answer\'s kind says whether its views clip: a clipping node decides it on any tree, so no `drawn` view '
+    + 'clips (A186)', () => {
+    const clipping = scrollView(r(0, 400, 402, 300), undefined, { clipsDescendants: true });
+    expect(clipsFor(wdaScreen([scrollView(r(0, 0, 402, 874)), clipping])).mainScrollViews(r(0, 0, 402, 874), () => false))
+      .toEqual({ kind: 'clipping', view: clipping });
   });
 
   it('an Android dump with nothing clipping: told, none — a `scrollable` node that does not clip (a ScrollView or an '
     + 'empty RecyclerView uiautomator marks `scrollable="false"`) is not ranked, as before A178', () => {
     const loose = scrollView(r(0, 0, 1080, 2220));
     const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [loose] });
-    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 2220), () => false)).toEqual({ told: true, views: [] });
+    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 2220), () => false)).toEqual({ kind: 'none' });
   });
 
   it('a WDA scroll view that lists no content of any area (an empty state) is left out: nothing under it, or only '
@@ -433,7 +440,7 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
 
   it('idb\'s flat list: untold — it lists no scroll view', async () => {
     const flat = parseIdbDescribeAll(await readFile(new URL(`${IOS_TRUTH}scroll-bounded.idb.json`, import.meta.url), 'utf8'));
-    expect(clipsFor(flat).mainScrollViews(screenOf(flat), () => false)).toEqual({ told: false });
+    expect(clipsFor(flat).mainScrollViews(screenOf(flat), () => false)).toEqual({ kind: 'untold' });
   });
 });
 

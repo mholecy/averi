@@ -51,7 +51,7 @@ describe('mainScrollerOf — WDA: the scroll view drawn largest that no presente
     const presenting = [...everyNode(shown)].find((n) => n.role === 'scrollable' && n.rect.y === 0 && n.rect.height === 874)!;
     // Ranked first, it is drawn the largest — and covered.
     const ranked = scene.clips.mainScrollViews(r(0, 0, 402, 874), () => false);
-    expect(ranked.told && ranked.views[0]).toBe(presenting);
+    expect(ranked.kind === 'drawn' && ranked.views[0]).toBe(presenting);
     expect(scene.order.presentedOver(presenting)).toBeDefined();
     expect(mainOf(shown)).toEqual(r(0, 62, 402, 812));
   });
