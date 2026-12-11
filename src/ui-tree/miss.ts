@@ -2,7 +2,7 @@ import { everyNode, type UiNode } from '../adapters/types.js';
 import type { Edge } from './geometry.js';
 import { presentedAloneOf, type MarkedLayer } from './presentation.js';
 import { dialectOf, type TopLayerOnlySource } from './dialect.js';
-import { clips } from './scroll-containers.js';
+import { clips, showsScroller } from './scroll-containers.js';
 import { findTarget, hasArea, soleIdOf, type Target } from './selectors.js';
 import { clippedOutText, revealText } from './sides.js';
 import { presentedLayerName, presentedRemedy } from './remedy-text.js';
@@ -35,7 +35,11 @@ import { errorHeadline } from '../util/error-message.js';
  * - `bare`: the last tree was bare (bare-tree.ts: only wrappers, unlabeled decoration, a launch's decor or splash),
  *   so it could not decide the question — no knowledge, whatever the source says of its windows: its BareReading and
  *   cure (bare-tree.ts#bareReadingOf, where A124's spinner exception is decided). Said for a target no bare read
- *   matched whose cure is `awaitRender` (a screen not rendered yet, or a presented layer still loading); one whose cure
+ *   matched whose cure is `awaitRender` (a screen not rendered yet, or a presented layer still loading) — marked
+ *   `scroller` where the reader strokes (`strokes`) and the tree holds a node that scrolls
+ *   (scroll-containers.ts#showsScroller): `scroll_until` strokes such a tree rather than hold it for its render, so
+ *   its note says that, not a deadline (`strokedBareNote`), and it is no less undecided (ADR 0018's A184
+ *   amendment); one whose cure
  *   is `closeLayer` is a presented layer listed alone, and a reader with a target hears it as `presented` (below),
  *   decision 4's words for the same cure. A reader with no target says `bare` only where its own verdict on the tree
  *   was `unknown` (`undecided`, the poll's fact: a bare tree can decide an absent check, a wrapper matched and
@@ -88,7 +92,7 @@ import { errorHeadline } from '../util/error-message.js';
 export type Miss =
   | { readonly of: 'unread'; readonly error?: Error }
   | { readonly of: 'zeroArea'; readonly clippedOut: readonly Edge[] }
-  | { readonly of: 'bare'; readonly reading: BareReading }
+  | { readonly of: 'bare'; readonly reading: BareReading; readonly scroller?: true }
   | { readonly of: 'presented'; readonly layer: MarkedLayer; readonly listed: ListedAs; readonly mayLieIn?: InPresentedWindow }
   | { readonly of: 'activeWindow' }
   | { readonly of: 'noIdListed'; readonly id: string }
@@ -137,17 +141,36 @@ const PRESENTED_ALONE: Record<ListedAs, string> = {
  * THE decision: why `target` is not in the last read of a miss (`Miss`, in its precedence). `tree` is that read, or
  * `readError` the error that stood in for it; `target` what the miss looked for, when the reader has it; `scrolled` —
  * the reader stroked the presented window's own scroll view for it already (`scroll_until`), so no `mayLieIn`;
+ * `strokes` — the reader strokes a bare tree that holds a node that scrolls rather than hold it (`scroll_until`), so
+ * its `bare` miss on one is marked `scroller`;
  * `undecided` — the reader's own verdict on `tree` was `unknown` (read-tree.ts#PollOutcome's `undecidedTree`). Asked
  * after a miss: of a tree that holds a match with area it says only the tree's own facts (`presented`, `activeWindow`).
  */
-export function missOf({ tree, readError, target, scrolled, undecided }: { tree?: UiNode; readError?: Error; target?: Target; scrolled?: boolean; undecided?: boolean }): Miss {
+export function missOf({
+  tree,
+  readError,
+  target,
+  scrolled,
+  strokes,
+  undecided,
+}: {
+  tree?: UiNode;
+  readError?: Error;
+  target?: Target;
+  scrolled?: boolean;
+  strokes?: boolean;
+  undecided?: boolean;
+}): Miss {
   if (readError !== undefined || tree === undefined) return { of: 'unread', ...(readError !== undefined && { error: readError }) };
   const matched = target === undefined ? [] : findTarget(tree, target);
   if (matched.length > 0 && !matched.some(hasArea)) return { of: 'zeroArea', clippedOut: clippedOutOf(matched) };
   if (target !== undefined && matched.length === 0) {
     // A layer listed alone with no spinner: to a reader with a target, `presented` below says the same cure.
     const reading = awaitingRender(tree);
-    if (reading !== undefined) return { of: 'bare', reading };
+    if (reading !== undefined) {
+      const scroller = strokes === true && showsScroller(tree);
+      return { of: 'bare', reading, ...(scroller && { scroller: true as const }) };
+    }
   }
   if (undecided === true) {
     const reading = bareReadingOf(tree);
@@ -267,15 +290,29 @@ export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHea
  * decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all
  * it needs`. The shape and what it holds are the tree's bare-tree.ts#bareReadingOf; a presented layer listed alone
  * (cure `closeLayer`) holds bare-tree.ts#PRESENTED_ALONE_CONTENTS instead, on a rendered screen no longer timeout
- * changes: its advice is to close the layer. `timeout` is the field's name in an averi.yaml step and in an assert spec
- * alike. The ladder's "every UI tree read was bare, the last one …" (flow/engine.ts#describeUnreadCause) is a
- * different fact — a whole probe, not the last round — and keeps its own sentence around the same reading.
+ * changes: its advice is to close the layer. A miss marked `scroller` says `strokedBareNote` instead. `timeout` is
+ * the field's name in an averi.yaml step and in an assert spec alike. The ladder's "every UI tree read was bare, the
+ * last one …" (flow/engine.ts#describeUnreadCause) is a different fact — a whole probe, not the last round — and keeps
+ * its own sentence around the same reading.
  */
 export const bareNote = ({ shape, cure, contents }: BareReading): string =>
   `the last UI tree read was bare, ${shape} holding ${contents}, so it could not decide this — ` +
   (cure === 'closeLayer' ?
     'the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'
   : 'the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs');
+
+/**
+ * The note of a `bare` miss marked `scroller`: a bare tree holding a node that scrolls, which the reader does not hold
+ * for its render (interact/scroll-rounds.ts#round), so the call ended at its own bound, not at a render's deadline —
+ * `bareNote`'s "had not rendered by the deadline … a longer timeout" would be false of it. True at any swipe count,
+ * none sent included. Nothing in the read tells a rendered list of textless cells from one still loading (a skeleton
+ * list can scroll too: ADR 0018's A164 residual), so it claims no absence and sends the reader to a screenshot, with
+ * the next step for each thing it may show.
+ */
+const strokedBareNote = ({ shape, contents }: BareReading): string =>
+  `the last UI tree read was bare, ${shape} holding ${contents} but a node that scrolls, so it was not held for a ` +
+  'render and could not decide this; compare with screenshot: if the list is still loading, scroll again once it ' +
+  'shows; if the element shows, select it as ui_snapshot lists it';
 
 /**
  * Whether the miss saw the screen, so a target it did not find is ABSENT (interact/resolve.ts#absenceError,
@@ -300,7 +337,7 @@ export function missNote(miss: Miss): string | undefined {
     case 'zeroArea':
       return zeroAreaNote(miss.clippedOut);
     case 'bare':
-      return bareNote(miss.reading);
+      return miss.scroller === true ? strokedBareNote(miss.reading) : bareNote(miss.reading);
     case 'presented': {
       const beneath = `${presentedLayerName(miss.layer)} is presented over it, and the tree lists only that ${miss.listed} — close it first`;
       return miss.mayLieIn === undefined ? beneath : `the tree lists only the window on top: ${scrollFirst(miss.layer)}`;
