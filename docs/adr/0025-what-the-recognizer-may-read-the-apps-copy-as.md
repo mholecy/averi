@@ -5,6 +5,7 @@ truthful results, and no false FAIL that reads as a rendering defect on a bankin
 `bugs/r14-oc` (`3d668f1` prep, `9837ef6` OC1, `cb0b7ac` OC2). Records the fold of 35321b4 (lab note TX1), until now
 recorded only in `src/verify/ocr-fold.ts`'s module doc and the TX1 note, as the base decision.
 Amended 2026-12-11 (A160): a `match` pattern's class folds as a whole.
+Amended 2026-12-11 (A182, A183): a class folds every member it names exactly; a negated class it cannot is not folded.
 
 ## Context
 
@@ -107,4 +108,16 @@ is named. A unit's ways:
   fold is added beside the class even when the class admits it already, which changes nothing — the class's members
   cannot tell (a range's `-` in `[a-z–]`, the digits of `\xe0` in `[^\xe0é]` list no character). Range
   endpoints, members written as an escape (`[\u2013]`) and a fold of more than one character (`[…]`) stay as
-  written, as `ocrFoldPattern` says.
+  written, as `ocrFoldPattern` then said — until A182, below.
+- 2026-12-11 (A182, A183, the decision applied, not reopened; on the goal that a false pass is worse than a lost
+  fold): a class member is read as the engine reads it in a pattern without the `u` flag
+  (src/verify/ocr-fold.ts#classMemberAt), a whole escape one member: `[\u2013]`, `[\xe9]` and `[\351]` fold as
+  `[–]` and `[é]` do, and `[\u2013]` admits a reading `x—y`; `\u{e9}` stays the literal `u{e9}` it is. A member whose
+  fold is longer than one character stands beside the class with that fold (`[…]` admits `...`), or, negated,
+  refuses it by a lookahead; a mark's fold, nothing, is an empty alternative. Range endpoints stay as written, never
+  expanded: a positive class admits fewer folds. A negated class must refuse on the folded reading every fold of what
+  it refuses as read; one that cannot name every fold character it refuses — a range reaching past ASCII
+  (`[^à-ÿ]`, `[^\xe0-\xff]`), `\D`, `\W` or `\S` (each holds fold characters, the marks among them), or a mark,
+  whose fold is gone from the folded reading — makes the pattern unfolded: `^x[^à-ÿ]’$` on a reading `xé’` was a pass
+  with `é` read as `e`, and is now no match. Such a NO MATCH carries no note that the fold was not tried, as none
+  does for a lookaround or a word boundary. Golden Changed 0.
