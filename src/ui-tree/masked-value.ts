@@ -51,12 +51,49 @@ export const isPartlyMaskedReading = (n: Pick<UiNode, 'role'> & { readonly secur
 export const allBullets = (text: string): string => text.replace(NOT_BULLET, '•');
 
 /**
- * `tree` as `ui_snapshot` prints it (ADR 0043, the A157 amendment): every node's label and value that is an input's
- * reading masked in part (`isPartlyMaskedReading`: Android's show-the-last-character `•••••t`, and the same text as the
- * label of an EditText with no content-desc) `allBullets`; every other field, and the key order, as read. A copy: the
- * read tree is left as it is.
+ * What the reading tests ask of a node: a tree's node (types.ts#UiNode), or a quoted copy (node-words.ts#QuotedNode),
+ * which carries no value nor secure mark, so no secure reading with no bullet.
  */
-export function maskedTree(tree: UiNode): UiNode {
-  const shown = (text: string | null) => (text !== null && isPartlyMaskedReading(tree, text) ? allBullets(text) : text);
-  return { ...tree, label: shown(tree.label), value: shown(tree.value), children: tree.children.map(maskedTree) };
+type ReadingNode = Pick<UiNode, 'role'> & Partial<Pick<UiNode, 'value' | 'secure' | 'placeholder'>>;
+
+/**
+ * Whether `text` on `n` is a secure input's reading with no bullet (ADR 0043, the A189 amendment): an input
+ * (`INPUT_ROLE`) its source says secure (types.ts#UiNode.secure `true`; unknown is not enough), `text` its reading —
+ * its `value`, or a label that repeats it (an Android EditText with no content-desc) — non-empty, holding no bullet (a
+ * reading with one is `isPartlyMaskedReading`'s, or a whole mask printed as read), and not its own `placeholder`
+ * (WDA's `placeholderValue`, an empty field's). A reading of `*` or `·` alone is one too: a mask or typed text, the
+ * dump does not say, and its bullets say the same length. A Material password field hidden reads its plain text so
+ * (measured, the A163 amendment), and its hint while empty, which the dump does not tell apart (A144); idb gives an
+ * empty secure field's placeholder as its value, named nowhere. A label that is not the reading (iOS's accessibility
+ * label) is the app's own words.
+ */
+export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boolean =>
+  n.role === INPUT_ROLE && n.secure === true && text === n.value && text !== '' && !hasBullet(text) && text !== n.placeholder;
+
+/**
+ * Whether averi never prints `text` on `n` as read: an input's reading masked in part (`isPartlyMaskedReading`) or a
+ * secure one with no bullet (`isSecureReadingWithNoBullet`). The one test every printing exit asks (ADR 0043, the A189
+ * amendment): `ui_snapshot` prints it `allBullets` (`maskedTree`), a selector matches it so (ui-tree/selectors.ts), and
+ * a sentence says it by its length (node-words.ts#subjectWords). The read tree keeps it: a fill compares the raw text.
+ */
+export const isMaskedReading = (n: ReadingNode, text: string): boolean => isPartlyMaskedReading(n, text) || isSecureReadingWithNoBullet(n, text);
+
+/** `text` on `n` as averi prints it: a masked reading (`isMaskedReading`) `allBullets`, its length kept; else as read. */
+export function printedText(n: ReadingNode, text: string): string;
+export function printedText(n: ReadingNode, text: string | null): string | null;
+export function printedText(n: ReadingNode, text: string | null): string | null {
+  return text !== null && isMaskedReading(n, text) ? allBullets(text) : text;
+}
+
+/**
+ * `tree` as `ui_snapshot` prints it (ADR 0043, the A157 and A189 amendments): every node's label and value
+ * `printedText` — an input's reading masked in part (Android's show-the-last-character `•••••t`) and a secure input's
+ * reading with no bullet (a hidden Material password, an empty one's hint) all bullets; every other field, and the key
+ * order, as read. A copy: the read tree is left as it is. `withNoBullet`, given, collects each printed node a secure
+ * reading with no bullet was masked on, for the note that says so (mcp/tool-text.ts#snapshotNote).
+ */
+export function maskedTree(tree: UiNode, withNoBullet?: UiNode[]): UiNode {
+  const printed: UiNode = { ...tree, label: printedText(tree, tree.label), value: printedText(tree, tree.value), children: tree.children.map((c) => maskedTree(c, withNoBullet)) };
+  if (withNoBullet !== undefined && [tree.label, tree.value].some((t) => t !== null && isSecureReadingWithNoBullet(tree, t))) withNoBullet.push(printed);
+  return printed;
 }

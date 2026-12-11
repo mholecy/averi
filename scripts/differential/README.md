@@ -283,8 +283,9 @@ The leak judge (`golden-spec/leak.ts`, A149) holds ADR 0043's A54 rule over ever
 text. After a capture's rows, golden reads the inputs of the raw tree it replayed (and of an Android capture's
 after-back dump) on its own, no averi code: WDA's `value` where it is not the `placeholderValue`, idb's `AXValue` (idb
 tells no placeholder apart, so a placeholder counts as a text), uiautomator's `text` of an EditText, an
-AutoCompleteTextView, a Compose text input or any node marked `password="true"`; each marked secure where its source
-says so (WDA's `SecureTextField`, idb's `AXSecureTextField`, `password="true"`).
+AutoCompleteTextView or a Compose text input, as averi reads one (a node marked `password="true"` of another class is
+none, backlog A181); each marked secure where its source says so (WDA's `SecureTextField`, idb's `AXSecureTextField`,
+`password="true"`).
 `tests/differential/golden-leak-parity.test.ts` holds that reading to averi's own parsers over the committed corpus:
 every node they read as a `textfield` is an input with the same text and secure mark, but for a WDA field whose value is
 its placeholder (empty to the judge) and idb's React Native multiline `TextArea` (an input to the judge only). Golden
@@ -292,13 +293,13 @@ refuses a normalized capture, whose tree holds no raw input. A reply holding 4 c
 input's text quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such run through: **own arguments** (the
 call's own selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
 `ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged; an input not secure, `Visa ••••
-4321` included), **an unmasked secure reading in the tree read** (the same, for a secure input's text with no bullet:
-idb's placeholder of an empty secure field as its `AXValue`, or a Material password field's hint while empty and its
-plain text while hidden, both dumped `password="true"`; a revealed password is dumped `password="false"`, the tree
-read's: ADR 0043's A163 amendment) and **a mask** (a run all bullets says a length only, A103). The two tree reads are
-told apart by the input's secure mark. A secure input's text with a bullet that is not all bullets (Android's `•••••t`)
-has no excuse: `ui_snapshot` prints it all bullets (ADR 0043's A157 amendment), so only its runs of bullets, a mask's,
-may stand in a reply. A capture with a row asked gets up to two checks, verb `leak`, no device calls: `<capture> values
+4321` included; a revealed password is dumped `password="false"`, the tree read's: ADR 0043's A163 amendment), **the
+app's copy in the tree read** (a secure input's text the JSON holds only outside every input's label and value: idb
+reads an empty secure field's placeholder as its `AXValue`, and the lab's form-errors PIN error repeats it) and **a
+mask** (a run all bullets says a length only, A103). A secure input's reading itself has no excuse, with a bullet or
+none: `ui_snapshot` prints it all bullets (Android's `•••••t`, a hidden Material password's plain text, an empty one's
+hint, idb's placeholder: ADR 0043's A157 and A189 amendments), so only its runs of bullets, a mask's, may stand in a
+reply. A capture with a row asked gets up to two checks, verb `leak`, no device calls: `<capture> values
 leak` over the recorded texts, where the tree holds one; and `<capture> sentinels leak`, where it holds any input: every
 row asked again over the tree with each input's text, empty ones too, a sentinel of its own (`ZqaXvaKwa`, `ZqbXvbKwb`,
 …; a secure field's, empty or not, `••••Zq…`, `leak.ts#sentinelled`), and each argument that is a recorded text, or a

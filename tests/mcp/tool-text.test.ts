@@ -208,3 +208,28 @@ describe('deepLinkText', () => {
     expect(text).not.toMatch(/Opened|⚠|\n|iOS/);
   });
 });
+
+describe("ui_snapshot's note on a secure field read with no bullet (ADR 0043, the A189 amendment)", () => {
+  const rect = { x: 0, y: 40, width: 100, height: 10 };
+  const printed = (over: Parameters<typeof el>[0] = {}) => el({ role: 'textfield', identifier: 'pw', label: '••••••••', value: '••••••••', secure: true, rect, ...over });
+  const LINE = (field: string, n: number) =>
+    `${field}: secure but read with no bullet, so printed as ${n} bullet${n === 1 ? '' : 's'} — an empty field reads its hint this way ` +
+    `(Android Material; idb its placeholder), so ${n} may be the hint's length rather than a typed one`;
+
+  it('one line per such field, naming it by its role, id and rect — never its text', () => {
+    const pw = printed();
+    const pin = printed({ identifier: null, value: '•', label: 'PIN' });
+    expect(snapshotNote(screen(pw, pin), undefined, [pw, pin])).toBe(
+      [LINE('textfield id:pw (0,40 100x10)', 8), LINE('textfield (0,40 100x10)', 1)].join('\n'),
+    );
+  });
+
+  it('beneath the match note, and alone when the filter matched', () => {
+    const pw = printed();
+    expect(snapshotNote(screen(pw), { selector: 'id:x', matched: [] }, [pw])).toBe(
+      `0 matches for id:x in a tree of 2 nodes (roles: container ×1, textfield ×1)\n${LINE('textfield id:pw (0,40 100x10)', 8)}`,
+    );
+    expect(snapshotNote(screen(pw), { selector: 'id:pw', matched: [pw] }, [pw])).toBe(LINE('textfield id:pw (0,40 100x10)', 8));
+    expect(snapshotNote(screen(pw), undefined, [])).toBeUndefined();
+  });
+});

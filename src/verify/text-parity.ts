@@ -2,6 +2,7 @@ import type { Platform, Rect, UiNode } from '../adapters/types.js';
 import { collectRects, rectText } from '../ui-tree/geometry.js';
 import { errorMessage } from '../util/error-message.js';
 import { pngRegion, type MeasuredFrame, type TreeFrame } from './capture.js';
+import { printedText } from '../ui-tree/masked-value.js';
 import { findBySpec } from '../ui-tree/selectors.js';
 import { problemsThrownBy, positiveTolerance, type LayoutAnchor, type LayoutContract } from './layout-contract.js';
 import type { Contributed } from './contribution.js';
@@ -183,8 +184,9 @@ export function renderedTextFromTree(tree: UiNode, id: string): string[] {
   const out: string[] = [];
   const walk = (n: UiNode): void => {
     if (n.role === 'text' && n.label !== null) out.push(n.label);
-    // Rule 2: a field's VALUE is rendered copy; its label is not.
-    else if (n.role === 'textfield' && n.value !== null) out.push(n.value);
+    // Rule 2: a field's VALUE is rendered copy; its label is not. A masked reading as averi prints it, all bullets
+    // (ui-tree/masked-value.ts#printedText, ADR 0043's A189 amendment): the screen shows bullets; no line quotes it.
+    else if (n.role === 'textfield' && n.value !== null) out.push(printedText(n, n.value));
     n.children.forEach(walk);
   };
   for (const node of matches) if (!inner.has(node)) walk(node);

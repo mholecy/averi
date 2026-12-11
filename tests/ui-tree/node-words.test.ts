@@ -111,4 +111,12 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
   it('`null` for no text', () => {
     expect(subjectWords(field({}), null)).toBe('null');
   });
+  it("a secure input's reading with no bullet (A189): by its length, its label repeating it too; its placeholder, or a quoted copy's text, quoted", () => {
+    const hidden = field({ label: 'Secret42', value: 'Secret42', secure: true });
+    expect(subjectWords(hidden, 'Secret42')).toBe('<8 characters>');
+    expect(listedText(hidden, 'Secret42', 'subject')).toBe('<8 characters> at 0,40 100x10');
+    expect(subjectWords(field({ value: 'Secret42', secure: true }), 'Password')).toBe('"Password"');
+    expect(subjectWords(field({ value: 'Password', placeholder: 'Password', secure: true }), 'Password')).toBe('"Password"');
+    expect(subjectWords(field({ value: 'Secret42' }), 'Secret42')).toBe('"Secret42"');
+  });
 });

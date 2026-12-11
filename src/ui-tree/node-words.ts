@@ -1,7 +1,7 @@
 import { INPUT_ROLE, type Rect, type UiNode } from '../adapters/types.js';
 import { charactersText } from '../util/count.js';
 import { rectText, sameRect } from './geometry.js';
-import { isPartlyMaskedReading } from './masked-value.js';
+import { isMaskedReading } from './masked-value.js';
 
 /**
  * HOW A SENTENCE NAMES A NODE, in every verb's reply: `nodeText`, `coverText`, `outsideScrollViewText`, `coverName`,
@@ -12,8 +12,9 @@ import { isPartlyMaskedReading } from './masked-value.js';
  * content-desc holding it) is quoted, unless the caller's `NamingPolicy` says every label by its length. The one policy
  * not under that rule, on purpose, names an assert's own subject (`SubjectPolicy`: `subjectWords`, and `listedText`
  * given it for the assert's contains-hint): quoted, its own text included, since its content is what the assert was
- * asked about (ADR 0043, the A54, A103 and A147 amendments) — except a not-known-plain input's reading masked in part,
- * said by its length.
+ * asked about (ADR 0043, the A54, A103, A147 and A189 amendments) — except a reading averi never prints as read
+ * (masked-value.ts#isMaskedReading: an input's reading masked in part, a secure one's with no bullet), said by its
+ * length.
  *
  * A leaf of the UI-tree layer: it takes the rect's spelling from geometry.ts#rectText and imports no verb.
  */
@@ -42,7 +43,8 @@ export type NamingPolicy = 'own-text' | 'every-label';
  * How an assert names its own subject (verify/assert.ts, verify/text-hint.ts), apart from `NamingPolicy` so that
  * interact/resolve.ts#ResolveOptions, which takes `NamingPolicy` only, cannot carry it into a list of other nodes:
  * quoted, its own text included, since that content is what the assert was asked about (ADR 0043, the A54, A103 and
- * A147 amendments) — except an input's reading masked in part (masked-value.ts#isPartlyMaskedReading), by its length.
+ * A147 amendments) — except a reading averi never prints as read (masked-value.ts#isMaskedReading), by its length (the
+ * A189 amendment).
  */
 export type SubjectPolicy = 'subject';
 
@@ -68,13 +70,14 @@ export const quoted = (n: NamedNode): QuotedNode => {
 /**
  * THE one function: a node's `text` as a sentence says it — JSON-quoted, or by its length when it is the input's own
  * text (`<its text, 8 characters>`), or, under `every-label`, any text (`<18 characters>`; `null`, none), or, under
- * `subject`, an input's reading masked in part, untrimmed (`<6 characters>`; its own plain text stays quoted).
+ * `subject`, a reading averi never prints as read (masked-value.ts#isMaskedReading), untrimmed (`<6 characters>`; an
+ * input's own plain text stays quoted).
  * `byLength`: said by its length, so the node's rect must follow to tell two such nodes apart.
  */
 function textWords(n: NamedNode, text: string | null, policy: TextPolicy): { readonly words: string; readonly byLength: boolean } {
   if (policy === 'every-label') return { words: text === null ? 'null' : `<${charactersText(text.trim().length)}>`, byLength: true };
   if (policy === 'subject') {
-    const byLength = text !== null && isPartlyMaskedReading(n, text);
+    const byLength = text !== null && isMaskedReading(n, text);
     return { words: byLength ? `<${charactersText(text.length)}>` : JSON.stringify(text), byLength };
   }
   const own = ownTextOf(n, text);
@@ -92,9 +95,9 @@ export const layerLabelWords = (label: string): string => JSON.stringify(label);
 export const labelWords = (n: NamedNode): string => textWords(n, n.label, 'own-text').words;
 
 /**
- * A text of an assert's own subject, alone in the assert's content line (verify/assert.ts): quoted, `"1 234,56"`, or
- * an input's reading masked in part by its length, `<6 characters>` — the `subject` policy, without the rect a list
- * adds (`listedText`): the line names the node by its spec.
+ * A text of an assert's own subject, alone in the assert's content line (verify/assert.ts): quoted, `"1 234,56"`, or a
+ * reading averi never prints as read (masked-value.ts#isMaskedReading) by its length, `<6 characters>` — the `subject`
+ * policy, without the rect a list adds (`listedText`): the line names the node by its spec.
  */
 export const subjectWords = (n: NamedNode, text: string | null): string => textWords(n, text, 'subject').words;
 
