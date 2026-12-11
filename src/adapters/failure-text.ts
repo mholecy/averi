@@ -181,13 +181,16 @@ export function withoutHostPaths(text: string, host: HostPaths): string {
 /** The longest a tool's name is read: a near-maximal argv must not make the last resort throw as well. */
 const TOOL_NAME_MAX = 256;
 
+/** The tool's name, all that `lastResortText` and `causeFirstText` read of a failure's `command` (`toolOf`, bounded). */
+const toolNameOf = (command: unknown): string => toolOf(String(command).slice(0, TOOL_NAME_MAX));
+
 /**
  * The words when commandFailureText threw: only the tool and its exit (or the signal that killed it), or the timeout, so
  * nothing it takes out can stand here. It cannot throw itself, on any value: the error it words must survive.
  */
 export function lastResortText(failure: CommandFailure): string {
   try {
-    const tool = toolOf(String(failure.command).slice(0, TOOL_NAME_MAX));
+    const tool = toolNameOf(failure.command);
     return failure.timedOut ? `Command timed out: ${tool}` : `Command failed (${howItEnded(failure)}): ${tool}`;
   } catch {
     return 'Command failed';
@@ -209,7 +212,7 @@ export function commandFailureText(failure: CommandFailure, host: HostPaths): st
   return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, host);
 }
 
-/** How a failed command ended, as the first line of causeFirstText says it after the tool's name. */
+/** How a failed command ended, as the first line of causeFirstText says it (after the tool's name, unless stderr names it). */
 const endedAs = ({ timedOut, signal, exitCode }: CommandFailure): string =>
   timedOut ? 'timed out'
   : signal ? `was killed by ${signal}`
@@ -220,15 +223,23 @@ const endedAs = ({ timedOut, signal, exitCode }: CommandFailure): string =>
  * A failed command's `message` (commandFailureText's, or lastResortText's) with what failed first (A166, ADR 0043's
  * amendment "What failed first"): `<tool> exited N: <stderr's first line>` — `was killed by SIGNAL`, `timed out`, or
  * `failed` with no exit — then the message's own lines, its argv first, less that stderr line. A stderr that said nothing
- * (empty, or node's own `Command failed: <argv>` line in its place) gives how it ended alone. Every word is the message's,
- * already scrubbed, so what may ride out is what the message lets out. For a failure whose readers quote one line: exec's
- * first line is the argv, which names the command but not what failed.
+ * (empty, or node's own `Command failed: <argv>` line in its place) gives how it ended alone. A stderr line that opens
+ * with the tool's name and a space or a colon (`idb crashed: …`, `adb: device offline`) names the tool itself: the line
+ * is `exited N: <stderr's first line>`, the stderr whole and the name said once. Every word but the tool's name is the
+ * message's, already scrubbed, so what may ride out is what the message lets out; the name is all that is read of
+ * `command` (`toolNameOf`). For a failure whose readers quote one line: exec's first line is the argv, which names the
+ * command but not what failed.
  */
 export function causeFirstText(failure: CommandFailure, message: string): string {
   const [commandLine, ...below] = message.split('\n');
-  const ended = `${toolOf(failure.command)} ${endedAs(failure)}`;
+  const tool = toolNameOf(failure.command);
+  const ended = `${tool} ${endedAs(failure)}`;
   if (failure.timedOut) return [ended, commandLine, ...below].join('\n');
   const [said = '', ...after] = below;
   const cause = said.trim() === '' || said.startsWith('Command failed:') ? undefined : said;
-  return [cause === undefined ? ended : `${ended}: ${cause}`, commandLine, ...after].join('\n');
+  const first =
+    cause === undefined ? ended
+    : cause.startsWith(`${tool} `) || cause.startsWith(`${tool}:`) ? `${endedAs(failure)}: ${cause}`
+    : `${ended}: ${cause}`;
+  return [first, commandLine, ...after].join('\n');
 }

@@ -412,7 +412,17 @@ describe('causeFirstText: what failed first, then the message less that line (A1
 
   it("the stderr line as the message says it: a host path out, a traceback's one line", () => {
     expect(causeFirst({ stderr: `cannot open ${HOME}/lib/x.sock` })).toBe(`idb exited 1: cannot open ~/lib/x.sock\nCommand failed (exit 1): ${ARGV}`);
-    expect(causeFirst({ stderr: CRASH_WITH_HOME }).split('\n')[0]).toMatch(/^idb exited 1: idb crashed: /);
+    expect(causeFirst({ stderr: CRASH_WITH_HOME }).split('\n')[0]).toMatch(/^exited 1: idb crashed: /);
+  });
+
+  // A165's review (N3): a stderr line that names the tool itself is said whole, and the tool's name once.
+  it("a stderr line opening with the tool's name and a space or a colon: the ending before it, the name said once", () => {
+    expect(causeFirst({ stderr: 'idb crashed: boom' })).toBe(`exited 1: idb crashed: boom\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: 'idb: no companion' })).toBe(`exited 1: idb: no companion\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ exitCode: null, signal: 'SIGKILL', stderr: 'idb killed' })).toBe(`was killed by SIGKILL: idb killed\nCommand failed (killed by SIGKILL): ${ARGV}`);
+    // Only the whole name opens it: a longer word that starts with it is no naming.
+    expect(causeFirst({ stderr: 'idb_companion gone' })).toBe(`idb exited 1: idb_companion gone\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: 'the idb crashed' })).toBe(`idb exited 1: the idb crashed\nCommand failed (exit 1): ${ARGV}`);
   });
 
   it('a note stays beneath, after the argv', () => {

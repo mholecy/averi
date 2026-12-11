@@ -450,10 +450,13 @@ ui describe-all --json --udid U`: the command, not what failed. Android's dump n
 `exec.ts#ExecError.causeFirst`, the ExecError its `cause` (as `IdbNoFrontmostError` and Android's diagnosis carry
 theirs): `failure-text.ts#causeFirstText` of the message, `<tool> exited N: <stderr's first line>` (`was killed by
 SIGNAL`, `timed out`, or `failed` with no exit; the ending alone when stderr said nothing — empty, or node's own
-`Command failed: <argv>` line), then the message's own lines, the argv first, less that stderr line. Every word is the
-message's, scrubbed as this ADR scrubs it, so nothing rides out that the message did not let out; `stderr`, `stdout`
-and `command` are not read. A per-reader layout of the one seam's words, not a second wording: the message stays the
-seam, and this reader puts its lines in another order.
+`Command failed: <argv>` line), then the message's own lines, the argv first, less that stderr line. A stderr line
+that opens with the tool's name and a space or a colon (a Python crash's `idb crashed: …`, `adb: …`) names the tool
+itself: the line is `exited N: <stderr's first line>`, the stderr whole and the name said once. Every word but the
+tool's name is the message's, scrubbed as this ADR scrubs it, so nothing rides out that the message did not let out;
+`stderr` and `stdout` are not read, and of `command` only the tool's name, as `failure-text.ts#lastResortText` reads
+it (`toolNameOf`: the first word's last path segment, or what `xcrun` runs). A per-reader layout of the one seam's
+words, not a second wording: the message stays the seam, and this reader puts its lines in another order.
 
 `last UI tree read failed: Command failed (exit 1): idb ui describe-all --json --udid U` now reads `last UI tree read
 failed: idb exited 1: Target not found`, and the thrown block beneath a wait's headline (read-tree.ts
