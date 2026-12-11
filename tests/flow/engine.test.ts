@@ -2069,7 +2069,9 @@ flows:
 
   it('reports when the element never appeared at all', async () => {
     resetLayout();
-    const fake = new FakeAdapter({ form: screen(el({ identifier: 'form_root' })) }, 'form');
+    // A rendered form (its title a text of the app's): on a bare one no swipe is drawn, and the bound says the bare
+    // read.
+    const fake = new FakeAdapter({ form: screen(el({ identifier: 'form_root' }), el({ role: 'text', label: 'Form' })) }, 'form');
     await expect(FlowEngine.run(cfg, fake, FAST, { flow: 'to_submit' })).rejects.toThrow(
       /element never appeared in the tree/,
     );

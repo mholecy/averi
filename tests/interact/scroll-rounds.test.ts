@@ -9,6 +9,8 @@ import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
+import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
+import { awaitingRender } from '../../src/ui-tree/miss.js';
 import { containsPoint } from '../../src/ui-tree/geometry.js';
 import { BACK, coverOver, decided, drawnFor, failureOf, match, NO_BACK, play, resultOf, strokeCovers, strokesToward, treeOf, type Played, type Row } from '../helpers/rounds.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
@@ -2101,6 +2103,12 @@ describe('round — a target under a screen presented over it (docs/adr/0018-a-l
     expect(played.outcome).toMatchObject({ kind: 'presented', swipes: 0 });
   });
 
+  it('a confirm whose reads are bare is a confirm whose reads did not read: confirmed while the budget allows, then the stop `presented` — "close it first", not the bare note at the deadline', () => {
+    const played = play(IPHONE, [rowOf('finportalForgot', 'lang_sk'), { tree: spinnerSheet() }, { tree: spinnerSheet() }, { tree: spinnerSheet() }]);
+    expect(played.steps.map((st) => st.do)).toEqual(['confirm', 'confirm', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'presented', swipes: 0 });
+  });
+
   it('reads that fail before the call\'s first read that reads confirm nothing: a target found under a presented screen on that first read still gets its confirming read', () => {
     const failed: Row = { error: 'WDA /source returned 500' };
     const forgot = rowOf('finportalForgot', 'lang_sk');
@@ -3481,8 +3489,8 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(failureOf(play({ ...ANDROID, direction: 'left', within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: withFeed }]), 'id:x').message).toContain(
       'the tree shows a scroll view that may scroll horizontally: container id:feed (0,1600 1080x500) (its axis not told) as within: {"x":0,"y":1600,"width":1080,"height":500}',
     );
-    const bare = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 } });
-    expect(failureOf(play({ ...ANDROID, within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: bare }]), 'id:x').message).toMatch(/is the rect of no scroll view in the tree; the tree shows no scroll view$/);
+    const none = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'text', label: 'Payments' })] });
+    expect(failureOf(play({ ...ANDROID, within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: none }]), 'id:x').message).toMatch(/is the rect of no scroll view in the tree; the tree shows no scroll view$/);
   });
 
   it('refused even when the first read already shows the target: resolved at the first read, before anything is judged', () => {
@@ -3635,5 +3643,131 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(failureOf(played, 'id:x').message).toBe(
       'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
     );
+  });
+});
+
+/**
+ * An Android launch's decor as uiautomator dumps it on the measured 1080x2220 screen — the window, android:id/content
+ * and the two bar backgrounds — with `content` inside android:id/content: nothing (the screen not yet rendered) or a
+ * lone ProgressBar (a screen that shows only a spinner). Both are bare (ui-tree/bare-tree.ts#isBareTree), cure
+ * `awaitRender`.
+ */
+const decor = (content = ''): UiNode =>
+  parseDump(`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="sk.example.app" content-desc="" bounds="[0,0][1080,2220]">
+    <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="sk.example.app" content-desc="" bounds="[0,0][1080,2220]">
+      <node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="sk.example.app" content-desc="" bounds="[0,0][1080,2220]">${content}</node>
+    </node>
+    <node index="1" text="" resource-id="android:id/statusBarBackground" class="android.view.View" package="sk.example.app" content-desc="" bounds="[0,0][1080,63]"/>
+    <node index="2" text="" resource-id="android:id/navigationBarBackground" class="android.view.View" package="sk.example.app" content-desc="" bounds="[0,2094][1080,2220]"/>
+  </node>
+</hierarchy>`);
+const SPINNER = '<node index="0" text="" resource-id="" class="android.widget.ProgressBar" package="sk.example.app" content-desc="" bounds="[490,1060][590,1160]"/>';
+
+describe('round — a bare read holds the stroke, as a wait\'s bare miss holds the tap (ADR 0018)', () => {
+  const RULES = { ...ANDROID, target: { id: 'x' } } as const;
+  /** A rendered read: the form's row at `y`, and the screen's own text. */
+  const rendered = (y: number): Row => ({ found: [formRow(y)], rest: 'Payments' });
+  const bareRows: [string, () => UiNode][] = [
+    ['the decor of a screen not yet rendered', () => decor()],
+    ['the decor holding a lone spinner', () => decor(SPINNER)],
+    ['a dialog window holding a lone spinner (a presented layer still loading)', spinnerDialog],
+  ];
+
+  it.each(bareRows)('%s: no stroke — read again after a settle, spending no confirming read, until a read shows the screen', (_, bare) => {
+    const played = play(RULES, [{ tree: bare() }, { tree: bare() }, { tree: bare() }, { tree: bare() }, rendered(500)]);
+    expect(played.steps.slice(0, 4)).toEqual([{ do: 'confirm' }, { do: 'confirm' }, { do: 'confirm' }, { do: 'confirm' }]);
+    expect(played.outcome).toMatchObject({ kind: 'visible', swipes: 0 });
+  });
+
+  it.each(bareRows)('%s to the deadline: the timeout bound, no swipe sent, said in the bare read\'s words — no absence', (_, bare) => {
+    const played = play(RULES, [{ tree: bare() }, { tree: bare() }, { tree: bare(), elapsedMs: 2_000 }]);
+    expect(played.steps.slice(0, 2)).toEqual([{ do: 'confirm' }, { do: 'confirm' }]);
+    // Nothing asked of the keyboard reading either: a bare read is judged by nothing.
+    expect(played.asks).toEqual([]);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' }, short: { of: 'bare' } });
+    const failure = failureOf(played, 'id:x');
+    expect(failure).not.toBeInstanceOf(ElementNotFoundError);
+    expect(failure.message).toMatch(/^scroll_until id:x failed after 2000ms \(timeout 2000ms; no swipe was sent; 3 tree reads took 0ms, the last 0ms\) — no swipe is drawn on a bare read — the last UI tree read was bare, .* holding nothing of the app's .*, so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs$/);
+  });
+
+  it('the decor\'s words whole', () => {
+    expect(failureOf(play(RULES, [{ tree: decor(), elapsedMs: 2_000 }]), 'id:x').message).toBe(
+      "scroll_until id:x failed after 2000ms (timeout 2000ms; no swipe was sent; 1 tree read took 0ms) — no swipe is drawn on a bare read — the last UI tree read was bare, 5 nodes (roles: other ×3, container ×2) holding nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), so it could not decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs",
+    );
+  });
+
+  it('after a stroke: the bare read is no stroke\'s read — no stroke on it, no screen change claimed, and the next rendered read goes on', () => {
+    const played = play(RULES, [rendered(2900), { tree: decor() }, { tree: decor() }, rendered(1500), rendered(1500)]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'confirm', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'visible', swipes: 1 });
+  });
+
+  it('a bare read proves no end: two strokes over an unmoved list with bare reads between them is no "content exhausted"', () => {
+    const list = { x: 0, y: 200, width: 1080, height: 1800 };
+    const gone: Row = { found: [], mainScroller: list, rest: 'Payments' };
+    const played = play(RULES, [gone, { tree: decor() }, gone, { tree: decor() }, { tree: decor(), elapsedMs: 2_000 }]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stroke', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 2, by: { of: 'timeout' }, short: { of: 'bare' } });
+  });
+
+  it('at maxSwipes, bare reads after the last stroke: held to the deadline, so the bound is the timeout\'s, not maxSwipes\'', () => {
+    const list = { x: 0, y: 200, width: 1080, height: 1800 };
+    const gone: Row = { found: [], mainScroller: list, rest: 'Payments' };
+    const played = play({ ...RULES, maxSwipes: 1 }, [gone, { tree: decor() }, { tree: decor(), elapsedMs: 2_000 }]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'timeout' }, short: { of: 'bare' } });
+    expect(failureOf(played, 'id:x').message).toMatch(/^scroll_until id:x failed after 2000ms \(timeout 2000ms; 1 swipe sent; .* — no swipe is drawn on a bare read — /);
+  });
+
+  it('a read failing after bare reads says the read failed, not that no read succeeded', () => {
+    const played = play(RULES, [{ tree: decor() }, { error: 'adb: device offline', elapsedMs: 2_000 }]);
+    expect(played.outcome).toMatchObject({ kind: 'bound', short: { of: 'readFailed' } });
+  });
+
+  it('a presented layer listed alone with nothing in it is not held: its cure is closing it, so the stroke onto it stops `presented` at once', () => {
+    expect(play(RULES, [{ tree: emptyDialog() }, { tree: emptyDialog() }]).outcome).toMatchObject({ kind: 'presented', swipes: 0 });
+  });
+
+  /**
+   * A Compose screen as uiautomator dumps it inside the decor (`decor`): the ComposeView, its root View, and a lazy list
+   * or grid — an android.view.View, `scrollable` as uiautomator says it (it says "true" only of a node that can scroll
+   * now: a Compose lazy list whose content runs past it) — holding `cells`.
+   */
+  const composeScreen = (scrollable: boolean, cells: string): UiNode =>
+    decor(
+      '<node index="0" text="" resource-id="" class="androidx.compose.ui.platform.ComposeView" package="sk.example.app" content-desc="" scrollable="false" bounds="[0,63][1080,2094]">' +
+        '<node index="0" text="" resource-id="" class="android.view.View" package="sk.example.app" content-desc="" scrollable="false" bounds="[0,63][1080,2094]">' +
+        `<node index="0" text="" resource-id="" class="android.view.View" package="sk.example.app" content-desc="" scrollable="${scrollable}" bounds="[0,63][1080,2094]">${cells}</node>` +
+        '</node></node>',
+    );
+  /** Tagged cells with no text (testTagsAsResourceId: an icon grid), two to a row, 600 px tall, past the list's bottom. */
+  const TAGGED_CELLS = Array.from({ length: 8 }, (_, i) => {
+    const x = (i % 2) * 540;
+    const y = 63 + Math.floor(i / 2) * 600;
+    return `<node index="${i}" text="" resource-id="cell_${i}" class="android.view.View" package="sk.example.app" content-desc="" scrollable="false" bounds="[${x},${y}][${x + 540},${Math.min(y + 600, 2094)}]"/>`;
+  }).join('');
+
+  it('a rendered Compose grid of tagged cells with no text — bare by the bare rule, but its grid scrolls now: stroked, not held', () => {
+    const grid = composeScreen(true, TAGGED_CELLS);
+    expect(awaitingRender(grid)).toBeDefined();
+    const played = play(RULES, [{ tree: grid }]);
+    expect(played.steps[0]?.do).toBe('stroke');
+  });
+
+  it('a lazy list holding only a spinner and no text cannot scroll (uiautomator says scrollable="false"): bare, held', () => {
+    const loading = composeScreen(false, SPINNER);
+    const played = play(RULES, [{ tree: loading }, { tree: loading }, { tree: loading, elapsedMs: 2_000 }]);
+    expect(played.steps.map((s) => s.do)).toEqual(['confirm', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 0, by: { of: 'timeout' }, short: { of: 'bare' } });
+  });
+
+  it('`within` is resolved on the first read that shows the screen, not refused on a bare one', () => {
+    const tree = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/scroll-bounded.xml', import.meta.url), 'utf8'));
+    const played = play({ ...RULES, within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: decor() }, { tree }]);
+    expect(played.steps[0]).toEqual({ do: 'confirm' });
+    expect(played.outcome).toMatchObject({ kind: 'within', swipes: 0 });
+    expect(failureOf(played, 'id:x').message).toContain('is the rect of no scroll view in the tree; the tree shows 2 scroll views');
   });
 });

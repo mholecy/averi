@@ -130,7 +130,7 @@ export function treeOf(row: Row, screen: DeviceScreen): UiNode {
   if (row.flatList === true) {
     if (chain.length > 0 || row.mainScroller !== undefined) throw new Error('treeOf: a flat list has no scrollers');
     const application = node({ role: 'other', rect: { x: 0, y: 0, ...screen } });
-    return node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children: [application, ...matches, ...(row.over ?? []), ...(row.rest !== undefined ? [node({ role: 'text', label: row.rest })] : [])] });
+    return node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children: [application, screenTitle(), ...matches, ...(row.over ?? []), ...(row.rest !== undefined ? [node({ role: 'text', label: row.rest })] : [])] });
   }
   const inScrollers =
     chain.length > 0
@@ -142,6 +142,7 @@ export function treeOf(row: Row, screen: DeviceScreen): UiNode {
     role: 'container',
     rect: { x: 0, y: 0, ...screen },
     children: [
+      screenTitle(),
       ...(row.mainScroller !== undefined ? [node({ role: 'container', identifier: 'main_scroller', rect: { ...row.mainScroller }, clipsDescendants: true, children: [...(row.mainContent ?? [mainRow(row.mainScroller)])] })] : []),
       ...inScrollers,
       ...(row.over ?? []),
@@ -150,6 +151,13 @@ export function treeOf(row: Row, screen: DeviceScreen): UiNode {
     ],
   });
 }
+
+/**
+ * The app's own text every tree `treeOf` builds holds, the same on every row: a rendered screen lists something of the
+ * app's, so a row that holds no match is still no bare read (ui-tree/miss.ts#awaitingRender), which no stroke follows.
+ * Of no area, so it lies over nothing and nothing judges it where it lies. A bare read is a row's own `tree`.
+ */
+const screenTitle = (): UiNode => node({ role: 'text', label: 'Screen', rect: { x: 0, y: 0, width: 0, height: 0 } });
 
 /**
  * The main scroller's content by default (`Row.mainContent`): a row of no label nor id flush with its top, half its
