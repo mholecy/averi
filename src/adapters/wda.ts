@@ -554,7 +554,8 @@ export class WdaServer {
     return new Error(
       `WDA ${lead}: the start of WebDriverAgent it was meant for is no longer up on port ${this.port} (udid ` +
         `${this.udid}) — a server that is not WebDriverAgent answered there, or the start was stopped or its ` +
-        `xcodebuild exited; the next call starts it again or names what holds the port. xcodebuild log: ${this.logPath}`,
+        `xcodebuild exited; the next call uses the start of ours that is up, starts one, or names what holds the ` +
+        `port. xcodebuild log: ${this.logPath}`,
     );
   }
 
