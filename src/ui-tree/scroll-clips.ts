@@ -173,16 +173,18 @@ export interface Clips {
    */
   scrollViewsOn(screen: Rect, ofKeyboard: (node: UiNode) => boolean): readonly ListedScrollView[];
   /**
-   * The screen's OWN scroll views, ranked as candidates for the one `scroll_until` strokes over while the target's own
-   * is not known (interact/scroll-read.ts#mainScrollerOf, `TreeFacts.mainScroller`), each dialect's answer:
-   * - where some node clips (Android's `scrollable="true"`): the largest of them alone (`largestClipping`), whatever
-   *   `screen` and `ofKeyboard` say — largest, not first: a carousel above a page's list is the smaller of the two;
-   * - where none clips on a tree whose frames are cut (`unclipped` false: an Android dump with nothing scrolling now,
-   *   its ScrollView or empty RecyclerView marked `scrollable="false"`): none — the screen box;
-   * - where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`, none of
-   *   the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`: form-picker's
-   *   presenting list under its sheet) and those that list no content — content being a node of some area under the
-   *   scroll view that is neither one of its scroll indicators (placed.ts#isScrollIndicator) nor a wrapper of nothing
+   * The screen's OWN scroll views, as candidates for the one `scroll_until` strokes over while the target's own is not
+   * known (interact/scroll-read.ts#mainScrollerOf, `TreeFacts.mainScroller`), each dialect's answer, its kind told
+   * (`MainScrollViews`) so that no reader asks again whether its views clip:
+   * - `clipping`, where some node clips (Android's `scrollable="true"`): the largest of them alone (`largestClipping`),
+   *   whatever `screen` and `ofKeyboard` say — largest, not first: a carousel above a page's list is the smaller of the
+   *   two;
+   * - `none`, where none clips on a tree whose frames are cut (`unclipped` false: an Android dump with nothing
+   *   scrolling now, its ScrollView or empty RecyclerView marked `scrollable="false"`) — the screen box;
+   * - `drawn`, where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`,
+   *   none of the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`:
+   *   form-picker's presenting list under its sheet) and those that list no content — content being a node of some
+   *   area under the scroll view that is neither one of its scroll indicators (placed.ts#isScrollIndicator) nor a wrapper of nothing
    *   (placed.ts#emptyFrame), at any depth: WDA lists an empty table as a wrapper at its frame and its two indicators,
    *   and a stroke over one reads `blank` and proves nothing, where the screen box's two unchanged reads end the call
    *   (ADR 0021's A178 amendment) — ranked by the area of each DRAWN on `screen` —
@@ -190,11 +192,11 @@ export interface Clips {
    *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
    *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested
    *   list is drawn no larger than the one around it;
-   * - UNTOLD (`{ told: false }`) on a tree that lists no ancestry: idb's flat list lists no scroll view.
-   * Which of them is drawn beneath a presented layer is draw order's to say, not this answer's. One walk of the tree
-   * a call, and `drawnIn`'s.
+   * - `untold` on a tree that lists no ancestry: idb's flat list lists no scroll view.
+   * Which of the drawn ones lies beneath a presented layer is draw order's to say, not this answer's. One walk of the
+   * tree a call, and `drawnIn`'s.
    */
-  mainScrollViews(screen: Rect, ofKeyboard: (node: UiNode) => boolean): ScrollViewsOf;
+  mainScrollViews(screen: Rect, ofKeyboard: (node: UiNode) => boolean): MainScrollViews;
   /**
    * What this tree lists of the content of the scroll view of rect `scroller` toward its `edge` (`ListedContent`) —
    * the scroll view found as `axesOf` finds its scroll view (scroll-containers.ts#isScrollViewOf, that exact rect — the
@@ -255,6 +257,17 @@ export interface Clips {
  * so that every reader decides what an untold node means for it.
  */
 export type ScrollViewsOf = { readonly told: true; readonly views: readonly UiNode[] } | { readonly told: false };
+
+/**
+ * The screen's own scroll views (`Clips.mainScrollViews`), by the dialect that ranked them: the one that CLIPS its
+ * content (`clipping`), none on cut frames (`none`), those drawn on the screen, none of which clips, largest first
+ * (`drawn`), or none told (`untold`).
+ */
+export type MainScrollViews =
+  | { readonly kind: 'clipping'; readonly view: UiNode }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'drawn'; readonly views: readonly UiNode[] }
+  | { readonly kind: 'untold' };
 
 /** The nearest of `views` (`Clips.scrollViewsOf`'s answer); undefined when it tells none, or none is told. */
 export const nearestOf = (views: ScrollViewsOf): UiNode | undefined => (views.told ? views.views[0] : undefined);
@@ -555,11 +568,11 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     scrollViewsOn(screen, ofKeyboard)
       .filter((v) => v.axis === axis)
       .map((v) => v.node);
-  const mainScrollViews = (screen: Rect, ofKeyboard: (node: UiNode) => boolean): ScrollViewsOf => {
-    if (!ancestry) return { told: false };
+  const mainScrollViews = (screen: Rect, ofKeyboard: (node: UiNode) => boolean): MainScrollViews => {
+    if (!ancestry) return { kind: 'untold' };
     const clipping = largestClipping(tree);
-    if (clipping !== undefined) return { told: true, views: [clipping] };
-    if (!unclipped) return { told: true, views: [] };
+    if (clipping !== undefined) return { kind: 'clipping', view: clipping };
+    if (!unclipped) return { kind: 'none' };
     // Content: a node of some area under the scroll view that is neither one of its scroll indicators nor a wrapper of
     // nothing (`emptyFrame`), at any depth — WDA lists an empty table as a wrapper at its frame and its two indicators.
     const isContent = (n: UiNode, parent: UiNode): boolean =>
@@ -573,10 +586,11 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     };
     const ranked = scrollViewsOn(screen, ofKeyboard)
       .filter(({ node }) => node.hidden !== true && listsContent(node))
-      .map(({ node }, at) => ({ node, area: drawnOn(node), at }))
+      .map(({ node }) => ({ node, area: drawnOn(node) }))
       .filter(({ area }) => area > 0)
-      .sort((a, b) => b.area - a.area || a.at - b.at);
-    return { told: true, views: ranked.map(({ node }) => node) };
+      // Ties stay in tree order: Array.prototype.sort is stable.
+      .sort((a, b) => b.area - a.area);
+    return { kind: 'drawn', views: ranked.map(({ node }) => node) };
   };
   return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward, mainScrollViews };
 }

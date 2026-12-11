@@ -2,6 +2,7 @@
 
 Status: accepted, 2026-10-12 (owner). Amended 2026-10-20 (round 14, lab note LE1): the drawn frame on Android (below).
 Amended 2026-12-11 (A178): on WDA the main scroller is the scroll view drawn largest (below); Gate C owed.
+Amended 2026-12-11 (A186): the main scroll views' answer tells whether its views clip (below); no choice changes.
 Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read presses what it both touches down and
 lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
 
@@ -1294,6 +1295,19 @@ cell is like `dialog-carousel-cut`. Path 3 is measured by none of these.
 
 The live cases stay MISMATCH, not known (no residual accepts them): `--groups pressed` exits 1 until the fix, whose
 runs then read them ok. tests/truth/live-rejudge.test.ts rejudges the three records as they are.
+
+## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
+
+**Context.** A178's answer was a list on every dialect that lists ancestry: Android's largest clipping scroll view
+alone, WDA's drawn ones ranked, none on cut frames; on idb's flat list it was untold.
+`interact/scroll-read.ts#mainScrollerOf` then told the dialects apart a second time, by asking whether the first view
+clips. No answer could be misread: a clipping node anywhere in the tree decides the clipping answer, so no drawn view
+clips. But the dialect was decided twice, and a third dialect would have to be taught to both.
+
+**Decision.** `ui-tree/scroll-clips.ts#Clips.mainScrollViews` answers a told kind (`MainScrollViews`): `clipping` (the
+one view), `none` (cut frames, nothing clipping), `drawn` (WDA's views, ranked) or `untold` (idb). `mainScrollerOf`
+switches on that kind alone: `clipping` as it is, `drawn` by A178's presented-layer rule, `none` and `untold` no main
+scroller. No choice changes (golden Changed 0).
 
 ## Bug note
 
