@@ -26,6 +26,7 @@ import type { AppHolder } from '../../src/adapters/types.js';
 import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { deepLinkText, launchText } from '../../src/mcp/tool-text.js';
 import { FOCUS_TEXT_NOT_READ } from '../../src/interact/fill-text.js';
+import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 
 /**
  * A src file's code without its comments, so a phrase that only a comment still says counts as no longer written. It
@@ -603,8 +604,9 @@ describe('the reads\' bounds (T13)', () => {
     expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: content exhausted)')).toBeUndefined();
   });
 
-  it('screenUnchangedFor reads the proven end as src/interact/scroll-text.ts#boundText writes it, every way and every '
-    + 'name of its scroll view — its unmoved strokes; none where the strokes did not move the target (A187)', () => {
+  it('screenUnchangedFor reads the exhausted bound as src/interact/scroll-text.ts#boundText writes it — the plain one '
+    + 'and a proven end, every way and every name of its scroll view: its unmoved strokes; none where the strokes did '
+    + 'not move the target (A187)', () => {
     const named = [
       { role: 'scrollable', label: null, identifier: null, rect: { x: 0, y: 380, width: 402, height: 180 } },
       { role: 'scrollable', label: null, identifier: 'lab.list', rect: { x: 0, y: 0, width: 1080, height: 2220 } },
@@ -616,8 +618,14 @@ describe('the reads\' bounds (T13)', () => {
           `scroll_until id:"x" failed ${boundText({ of: 'exhausted', lastStroke: way, unchanged, ends: { way, scrollView, unmoved } }, 3)}`;
         expect(screenUnchangedFor(failed(1, 'tree')), failed(1, 'tree')).toBe(1);
         expect(screenUnchangedFor(failed(2, 'tree')), failed(2, 'tree')).toBe(2);
+        expect(screenUnchangedFor(failed(17, 'tree')), failed(17, 'tree')).toBe(17);
         expect(screenUnchangedFor(failed(1, 'matches')), failed(1, 'matches')).toBeUndefined();
       }
+      // The plain exhausted bound: its last UNMOVED_STROKES_EXHAUST strokes, the screen unchanged — none where they
+      // did not move the target.
+      const bound = (unchanged: 'tree' | 'matches') => `scroll_until id:"x" failed ${boundText({ of: 'exhausted', lastStroke: way, unchanged }, 14)}`;
+      expect(screenUnchangedFor(bound('tree')), bound('tree')).toBe(UNMOVED_STROKES_EXHAUST);
+      expect(screenUnchangedFor(bound('matches')), bound('matches')).toBeUndefined();
     }
   });
 

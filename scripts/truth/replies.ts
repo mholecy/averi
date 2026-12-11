@@ -6,6 +6,7 @@ import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
 import { EDGE_TOWARD } from '../../src/interact/swipe.js';
+import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 import { nodeText } from '../../src/ui-tree/node-words.js';
 import { EDGES, rectText } from '../../src/ui-tree/geometry.js';
 import type { Rect } from '../../src/adapters/types.js';
@@ -424,15 +425,44 @@ const PROVEN_END_ONE = (() => {
 })();
 
 /**
- * A scroll_until failure that says its last strokes changed nothing on the screen (src/interact/scroll-text.ts: "the
- * last N, swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of
- * those strokes, or undefined. ONE stroke only where the tree proved the end (`PROVEN_END_ONE`), never a bare "swiping
- * <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll view's
- * motion leaves where it was.)
+ * The last strokes that left the screen unchanged, as the exhausted bound says them in both its sentences, derived from
+ * src's exported builder (src/interact/scroll-text.ts#boundText: "(the last N, swiping <dir>, did not change the
+ * screen: …"): one pattern a way, the words both renderings share after their parenthesis — the plain bound's (its
+ * count scroll-rounds.ts#UNMOVED_STROKES_EXHAUST) and a proven end's after a stand-in count — up to their last word,
+ * the count taken as any number. Loading fails when the two no longer share those words.
+ */
+const LAST_UNCHANGED = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
+  const standInCount = 987654321;
+  const scrollView = { role: 'scrollable', label: null, identifier: null, rect: { x: 0, y: 0, width: 0, height: 0 } };
+  const counted = (text: string, count: number): string => {
+    const open = text.slice(text.indexOf('(') + 1);
+    const at = open.indexOf(String(count));
+    return `${open.slice(0, at)}\u0001${open.slice(at + String(count).length)}`;
+  };
+  const plain = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree' }, 9), UNMOVED_STROKES_EXHAUST);
+  const proven = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView, unmoved: standInCount } }, 9), standInCount);
+  let shared = 0;
+  while (shared < plain.length && plain[shared] === proven[shared]) shared++;
+  const words = plain.slice(0, shared).replace(/\W+$/, '');
+  // Both sentences say the count and the way: shared words short of them are two wordings, not one.
+  if (!words.includes('\u0001') || !words.includes(way)) {
+    throw new Error(`replies.ts#LAST_UNCHANGED: boundText's two exhausted sentences no longer share their words: ${JSON.stringify(words)}`);
+  }
+  return new RegExp(escapeRegExp(words).replace('\u0001', '(\\d+)'));
+});
+
+/**
+ * A scroll_until failure that says its last strokes changed nothing on the screen (`LAST_UNCHANGED`: "the last N,
+ * swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of those
+ * strokes, or undefined. ONE stroke only where the tree proved the end (`PROVEN_END_ONE`), never a bare "swiping <dir>
+ * did not change the screen". (Not "did not move it": that is about the target, which another scroll view's motion
+ * leaves where it was.)
  */
 export function screenUnchangedFor(reply: string): number | undefined {
-  const m = /the last (\d+), swiping \w+, did not change the screen/.exec(reply);
-  if (m !== null) return Number(m[1]);
+  for (const pattern of LAST_UNCHANGED) {
+    const m = pattern.exec(reply);
+    if (m !== null) return Number(m[1]);
+  }
   return PROVEN_END_ONE.test(reply) ? 1 : undefined;
 }
 
