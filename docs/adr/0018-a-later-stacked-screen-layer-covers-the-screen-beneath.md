@@ -87,7 +87,12 @@ inside a kept container" below; residual 22 rewritten). Amended again 2026-12-04
 manager is asked for every target (see "Amendment: why a wait ended unanswered, one decision" below). Amended again
 2026-12-11 (backlog A164): `scroll_until` draws no swipe on a bare read with no node in it that scrolls — it reads
 again to its deadline, as a wait's bare miss taps nothing, and its bound says the bare read; a presented hold's bare
-read stops `presented` as a failed one does (see "Amendment: no swipe on a bare read" below).
+read stops `presented` as a failed one does (see "Amendment: no swipe on a bare read" below). Amended again 2026-12-11
+(backlog A184): a bare tree holding a node that scrolls, stroked to its bound, says it was not held for a render, not
+that it had not rendered by the deadline (see "Amendment: the bound's words on a bare tree that scrolls" below).
+Amended again 2026-12-11 (backlog A185): a clickable view of the app's own id and of real area counts as content to the
+bare rule, so the lab's views-drawn-over reads as rendered (see "Amendment: a clickable identified view is content"
+below).
 
 ## Context
 
@@ -1772,6 +1777,79 @@ the viewport is a loading screen that can scroll, so it is stroked as before thi
 untagged cells it can end early as "content exhausted". And when such a scrollable but
 bare-by-the-rule grid ends the call at its bound, the bound's miss is still `missOf`'s `bare` and its note says "had not
 rendered by the deadline", as it did before this amendment — the strokes were sent, the words not changed.
+
+## Amendment: the bound's words on a bare tree that scrolls (2026-12-11, A184)
+
+A164's residual: a tree bare by the rule that holds a node that scrolls (a Compose lazy grid of tagged cells with no
+text) is stroked, not held (A164 decision 4), yet when such a call ended at its bound — maxSwipes, an end the strokes
+proved, or the deadline — its `absent` shortfall carried `missOf`'s `bare` miss, whose note said "the screen had not
+rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs". That is false of a call
+stroked to exhaustion: nothing was held to a deadline, and a longer timeout changes nothing on a list already swiped to
+its end.
+
+**Decision.** `missOf` takes `strokes` from a reader that strokes a bare tree holding a node that scrolls rather than
+hold it (interact/scroll-rounds.ts#round, the one such reader). Its `bare` miss on such a tree
+(scroll-containers.ts#showsScroller) is marked `scroller`, and `missNote` says `strokedBareNote` in place of `bareNote`:
+`scroll_until id:x failed after 1 swipe (maxSwipes) — element never appeared in the tree (the last UI tree read was
+bare, 16 nodes (roles: other ×10, container ×6) holding nothing of the app's (…) but a node that scrolls, so the swipes were not held for a render, and the read could not decide this — nothing in
+it tells a rendered list of textless cells (a Compose grid of tagged cells) from one still loading; compare with
+screenshot: if the list is still loading, scroll again once it shows; if the element shows, ask for it as ui_snapshot
+lists it)`. The miss stays `bare`: `missSawScreen` false, `missUndecided` true, so the scroll's failure stays a plain
+Error and an `optional:` step is not skipped "(not present)" — a Compose skeleton list can scroll too (A164's residual),
+and absence claimed of one would be a false "not there". The waits' absence rule is unchanged: a tap's, fill's or
+assert's wait asks `missOf` without `strokes`, and keeps `bareNote` on the same tree.
+
+**What it changes.** Only the words of a `scroll_until` that ends on such a tree at its bound (and its `covered` stop,
+which quotes the same miss). Golden over tests/fixtures/truth: `## Changed: 0` (no capture is bare with a scroller in
+it).
+
+**Residual.** The note cannot tell a rendered textless list from a placeholder still loading; it says so and sends the
+reader to a screenshot. A scroll that ends at 0 swipes on such a tree (`maxSwipes: 0`, or a deadline reached on the
+first read) says the same words: nothing was held for a render there either.
+
+## Amendment: a clickable identified view is content (2026-12-11, A185)
+
+The lab's tests/fixtures/truth/android-averi_lab-api33/views-drawn-over.xml is a rendered screen of four identified,
+unlabelled FrameLayouts (`lab.views-drawn-over.A`, `B`, `A2`, `B2`, each 825 px wide, `clickable="true"`). The bare rule
+(ui-tree/bare-tree.ts#isBareTree) counted none of them — an identifier alone is the Android decor's shape — so every
+bare reader took it as not rendered: ui_snapshot's ⚠, `unknown` presence and absence verdicts, `scroll_until` held to
+its deadline, the ladder's probe `bare` and its DESTRUCTIVE rung refused.
+
+**Measured before deciding** (a scratch script over every tree of tests/fixtures/truth, both platforms, through the real
+parsers: 186 trees, 9 bare). The candidates and what each flips from bare to rendered:
+
+| Candidate | Flips | Of which a loading or transition state |
+| --- | --- | --- |
+| a `container`/`other` with the app's own id, real area, no wrapper by size | views-drawn-over.xml; android-rn-averi_lab-api33/rn-spinner.xml (`lab.rn-spinner.spinner`, the 55×55 host view of the spinner) | rn-spinner — a loading screen |
+| the same, and marked clickable by its source | views-drawn-over.xml | none |
+
+The other bare captures flip under neither: `held-no` and `held-no-spinner` (both platforms, every source: the held
+cells' loading phases), and idb's `sheet-medium-edges` (a presented layer listed alone) hold no identified structural
+node of the app's. The 45 trees outside the truth corpus (tests/fixtures) hold no bare tree. So an identifier alone
+would call the RN spinner rendered — a false "rendered", rejected; clickability is what tells the two apart.
+
+**Decision.** A node its source marks clickable (types.ts#UiNode.clickable: uiautomator's `clickable="true"`, set by
+adapters/android-tree-dialect.ts#normalizeNode — the one source that says it), carrying an identifier that is the app's
+(not `frameworkId`), of real area and no wrapper by size, counts as content whatever its role
+(bare-tree.ts's `actedOn`) — an unlabelled FrameLayout card, a clickable ImageView with no contentDescription (one of
+the rule's accepted costs, now lifted on Android). `ui_snapshot` does not print the mark (mcp/tools.ts#snapshotJson),
+as it does not print `frameworkId`.
+
+**What it does to the waits on views-drawn-over** (its one flip): ui_snapshot prints the tree with no ⚠; a selector
+it does not hold is decided — presence `no`, absence `yes` (an `absent:` assert passes at once instead of failing
+"could not verify" at its deadline), and a tap's or fill's wait for it ends `ElementNotFoundError` "(not present)"
+rather than the bare note; `scroll_until` judges the screen on its first read and strokes it instead of reading to its
+deadline; the ladder's probe reads content, so its second look decides and a DESTRUCTIVE rung may run. Golden over
+tests/fixtures/truth: `## Changed: 0` — the capture's checks are taps and judgements of the four views, which the tree
+holds, so no reply depended on the bareness.
+
+**Residual.** INFERRED, not measured: a loading screen whose placeholder views are clickable and carry the app's ids
+(a skeleton of clickable cards, a tap-to-cancel area with an id and no label) now reads as rendered — the unsafe
+direction (an `absent:` that passes on it, a DESTRUCTIVE rung not refused). No capture holds one; a spinner host and
+the held cells' empty roots are not clickable. iOS is unchanged: neither WDA nor idb marks a node clickable, so an
+icon-only screen of identified, unlabelled elements still reads bare there (bare-tree.ts's accepted cost). A184's
+grid and A164's residual are unchanged by this: a Compose cell is clickable only where the app made it so, and such a
+grid of clickable tagged cells is now rendered, not bare.
 
 ## Residuals accepted
 
