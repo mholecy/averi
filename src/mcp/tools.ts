@@ -181,7 +181,7 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
  * mark, on the decor of every Android read: the agent selects by the identifier, which it leaves as it was.
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
-  return JSON.stringify(value, (key, v: unknown) => ((key === 'secure' && v === false) || key === 'frameworkId' ? undefined : v), 2);
+  return JSON.stringify(value, (key, v: unknown) => ((key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' ? undefined : v), 2);
 }
 
 function stripChildren(node: UiNode): Omit<UiNode, 'children'> {

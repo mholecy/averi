@@ -668,6 +668,14 @@ export interface UiNode {
    */
   disabled?: true;
   /**
+   * Set on a node its source says a user can click: uiautomator's `clickable="true"`
+   * (adapters/android-tree-dialect.ts#normalizeNode), Android only — WDA and idb give no such flag. Absent is not
+   * clickable OR unknown. Read by one asker: ui-tree/bare-tree.ts#isBareTree, where a clickable view of the app's own
+   * id and of real area is something a user acts on, labelled or not (ADR 0018's A185 amendment). Not printed by
+   * `ui_snapshot` (mcp/tools.ts#snapshotJson): it would add a line to most nodes of every Android read.
+   */
+  clickable?: true;
+  /**
    * Set on a PRESENTED LAYER — a Window's direct child that the tree source itself says is presented over every
    * screen drawn before it (`PresentationKind`), or, under WDA, an in-window backdrop inside one (below) — by the WDA
    * parser (adapters/wda-source.ts#presentedLayers), one mark per layer, and by the uiautomator parser on the root,

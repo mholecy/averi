@@ -248,6 +248,44 @@ const PIN_SCREEN = [
   ...['1', '2', '3'].map((d, i) => axv('Button', d, { x: 40 + i * 110, y: 500, width: 100, height: 64 }, `pin_key_${d}`, null)),
 ];
 
+/**
+ * A185: a view of the app's (its own id) its source marks clickable, of real area and no wrapper by size, is something
+ * a user acts on — uiautomator's `clickable="true"` (types.ts#UiNode.clickable, Android only). Measured over the truth
+ * corpus: of its bare trees only the lab's views-drawn-over (four identified, unlabelled, clickable FrameLayouts — a
+ * rendered screen) holds one; no loading capture does (rn-spinner's identified spinner host is not clickable).
+ */
+describe('isBareTree: an identified clickable view of real area counts (A185)', () => {
+  const truthDump = (dir: string, cell: string) => parseDump(readFileSync(new URL(`../fixtures/truth/${dir}/${cell}.xml`, import.meta.url), 'utf8'));
+  const view = (attrs: string, bounds = '[127,303][952,479]') =>
+    `<node index="0" text="" class="android.widget.FrameLayout" package="md.bank.app" content-desc="" ${attrs} bounds="${bounds}"/>`;
+
+  it('the lab\'s views-drawn-over (four identified, unlabelled, clickable FrameLayouts) is a rendered screen, not bare', () => {
+    const tree = truthDump('android-averi_lab-api33', 'views-drawn-over');
+    expect(isBareTree(tree)).toBe(false);
+    // So an id the screen does not hold is decided: absent, not `unknown`.
+    expect(presenceVerdict([], tree)).toBe('no');
+    expect(absenceVerdict([], { width: 1080, height: 2220 }, tree)).toBe('yes');
+  });
+
+  it('rn-spinner, a loading screen whose spinner host is identified but not clickable, stays bare', () => {
+    expect(isBareTree(truthDump('android-rn-averi_lab-api33', 'rn-spinner'))).toBe(true);
+  });
+
+  it('a clickable ImageView with an id and no content-desc (a camera screen\'s control) counts', () => {
+    expect(isBareTree(parseDump(androidXml(view('resource-id="md.bank.app:id/shutter" clickable="true"').replace('FrameLayout', 'ImageView'))))).toBe(false);
+  });
+
+  it.each([
+    ['identified, not clickable', 'resource-id="md.bank.app:id/card" clickable="false"', undefined],
+    ['clickable, no id', 'resource-id="" clickable="true"', undefined],
+    ['clickable, a framework\'s id', 'resource-id="android:id/custom" clickable="true"', undefined],
+    ['clickable and identified, but screen-sized (a wrapper)', 'resource-id="md.bank.app:id/root" clickable="true"', '[0,0][1080,2400]'],
+    ['clickable and identified, of no area', 'resource-id="md.bank.app:id/card" clickable="true"', '[127,303][127,303]'],
+  ])('%s: still bare', (_, attrs, bounds) => {
+    expect(isBareTree(parseDump(androidXml(view(attrs, bounds))))).toBe(true);
+  });
+});
+
 describe('isBareTree: SpringBoard\'s launch tree on iOS 27 (measured 2026-10-08) is bare', () => {
   it('the 7-node read 0.3 s after launch_app — status bar + the zooming app icon — is bare, so presence and absence are both unknown', () => {
     const tree = springBoard(LAUNCH_ICON);

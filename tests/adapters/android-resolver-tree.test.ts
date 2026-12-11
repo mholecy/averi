@@ -29,13 +29,13 @@ const oneById = (root: UiNode, id: string): UiNode => {
 };
 
 describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator parser yields today', () => {
-  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below) and the `frameworkId` marks (A136, below), which ui_snapshot does not print', () => {
+  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below), the `frameworkId` marks (A136, below) and the `clickable` marks (A185, below), which ui_snapshot does not print', () => {
     const reply = readFileSync(new URL('../fixtures/android-ui-snapshot-lab-resolver.json', import.meta.url), 'utf8');
     // The node's own indent, then everything up to its (empty) children: the mark is the node's last key.
     const marked = (id: string) => new RegExp(`^( *)("identifier": "${id}",[\\s\\S]*?"children": \\[\\])`, 'm');
     const expected = reply.replace(marked('button_once'), '$1$2,\n$1"disabled": true').replace(marked('button_always'), '$1$2,\n$1"disabled": true');
     expect(expected.match(/"disabled": true/g)).toHaveLength(2);
-    expect(JSON.stringify(chooserTree, (key, value: unknown) => (key === 'readingOrder' || key === 'frameworkId' ? undefined : value), 2)).toBe(expected);
+    expect(JSON.stringify(chooserTree, (key, value: unknown) => (key === 'readingOrder' || key === 'frameworkId' || key === 'clickable' ? undefined : value), 2)).toBe(expected);
   });
 
   it('marks `readingOrder` (D75) on the seven classic runs of two or more children, each in AOSP\'s location order, and prints it', () => {
@@ -104,10 +104,18 @@ describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator p
     expect(raw).toMatch(/text="Just once" resource-id="android:id\/button_once" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     expect(raw).toMatch(/text="Always" resource-id="android:id\/button_always" class="android.widget.Button" [^>]*clickable="true" enabled="false"/);
     const root = chooserTree;
-    expect(oneById(root, 'button_once')).toEqual({ role: 'button', label: 'Just once', identifier: 'button_once', value: null, rect: { x: 604, y: 1983, width: 238, height: 149 }, children: [], disabled: true, frameworkId: true });
-    expect(oneById(root, 'button_always')).toEqual({ role: 'button', label: 'Always', identifier: 'button_always', value: null, rect: { x: 842, y: 1983, width: 188, height: 149 }, children: [], disabled: true, frameworkId: true });
+    expect(oneById(root, 'button_once')).toEqual({ role: 'button', label: 'Just once', identifier: 'button_once', value: null, rect: { x: 604, y: 1983, width: 238, height: 149 }, children: [], disabled: true, frameworkId: true, clickable: true });
+    expect(oneById(root, 'button_always')).toEqual({ role: 'button', label: 'Always', identifier: 'button_always', value: null, rect: { x: 842, y: 1983, width: 188, height: 149 }, children: [], disabled: true, frameworkId: true, clickable: true });
     expect(raw.match(/enabled="true"/g)).toHaveLength(25);
     expect([...everyNode(root)].filter((n) => n.disabled !== undefined).map((n) => n.identifier)).toEqual(['button_once', 'button_always']);
+  });
+
+  it('a node is marked `clickable` exactly where the dump says clickable="true" (A185); a dump that does not print it marks none', () => {
+    const clickable = [...everyNode(chooserTree)].filter((n) => n.clickable !== undefined);
+    expect(clickable).toHaveLength(raw.match(/ clickable="true"/g)?.length ?? 0);
+    expect(clickable.length).toBeGreaterThan(0);
+    const unprinted = parseDump(raw.slice(0, raw.lastIndexOf('>') + 1).replace(/ clickable="(true|false)"/g, ''));
+    expect([...everyNode(unprinted)].filter((n) => n.clickable !== undefined)).toEqual([]);
   });
 
   it('a dump that does not print `enabled` leaves every node unmarked: unknown is not disabled (fail open)', () => {
