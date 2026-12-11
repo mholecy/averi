@@ -48,29 +48,39 @@ match stopped at the bound, which is new.
 - **A pre-check refusing dangerous patterns.** It is not exact, since the trigger is in the reading, and it would refuse
   patterns users rely on. Not taken.
 
-Node 24 was not available to measure (the sandbox has Node 22 only). The design does not depend on what Node 24's
-linear engine covers: the `l` probe decides per pattern at runtime, and a Node that refuses the flag sends every
-pattern to the worker.
+Node 20 and Node 24 were not available to measure (the sandbox has Node 22 only). The design does not depend on what
+their linear engines cover: on each, the `l` probe decides per pattern at runtime, and a Node that refuses the flag
+sends every pattern to the worker.
 
 ## Decision
 
 - Every pattern a user writes compiles in src/util/user-regex.ts#userRegex, the one module, and matches through the
-  object it returns: `test`, `exec`, `matchMap` (each distinct input of a batch, one call) and `filter`. regexSource's
+  object it returns: `test`, `exec`, `matchMap` (each distinct input of a batch, one call), `some` (whether any input
+  of a batch matches, the first that does deciding, one call) and `filter`. regexSource's
   parse-time check compiles through it as well (util/regex.ts).
   - A pattern the linear engine runs is compiled with `l` and matched in-process: exact and linear.
   - Any other pattern runs in the worker under MATCH_BUDGET_MS (100 ms). A batch is one worker call. A selector
-    resolution tests every distinct string of a `~` condition's field in the tree in one call
-    (ui-tree/selectors.ts#findMatching), and an element assert's `match` the texts of every node found in one call;
-    the calls of one resolution share one budget (MatchBudget), each taking what its matches took in the worker. So
-    one resolution never blocks the server much past the budget, however many nodes or conditions it has.
+    resolution (ui-tree/selectors.ts#findMatching) first keeps, in one walk, the nodes its other conditions hold of,
+    then tests a `~` condition off the linear engine on the distinct strings of the nodes still kept, one call per
+    such condition. An `id:` that leaves one node so never runs the pattern on the rest of the tree, as a node-by-node
+    match did not. An element assert's `match` tests the texts of every node found with `some`, in tree order, so a
+    text that matches decides before a later one that would run long, as the node-by-node match did. The calls of one
+    resolution share one budget (MatchBudget), each taking what its matches took in the worker. So one resolution
+    never blocks the server much past the budget, however many nodes or conditions it has.
+  - The worker sets a shared word to each request's number once it has answered, and the caller waits for its own
+    number: a late number for an earlier request does not end the wait. A worker that exits sets the word to say so,
+    and the caller throws RegexWorkerError at once rather than wait out the budget. The worker keeps up to 16 patterns
+    compiled.
 - A pattern that gives no verdict throws a UserRegexError: RegexTimeoutError, stopped at the budget; RegexWorkerError,
   the worker did not start; RegexEngineError, the engine refused to run it (a pattern too large overflows its stack).
   The timeout names the pattern, the reading (truncated past 80 characters; of a batch, how many inputs and the
   longest) and the likely cause, and says that there is no verdict either way. It is never read as no match, so no
   absence is claimed from it. Asked again on the same reading within 5 s (a poll's next round), a single match that
   timed out throws at once, with no second budget; a batch's timeout is not kept, since which input ran long is not
-  known. A worker that fails or exits is replaced on the next call, its error listened to so that it cannot end the
-  server. Each catch between a match and the tool's text lets the error through:
+  known, and `some` does not try a kept input, so another that matches still decides. A worker that fails or exits is
+  replaced on the next call, its error and its exit listened to, the error so that it cannot end the server; a worker
+  that exits mid-call gives RegexWorkerError, never a timeout, so no reading is kept for it. Each catch between a
+  match and the tool's text lets the error through:
   - ocr-fold.ts's folded attempts (patternFoldMatch, readingFoldMatch), which read other failures as no match, and a
     RegexEngineError of the folded pattern as no match too: the fold made a pattern too large to run;
   - read-tree.ts#pollTree's handed round, which discards other throws;
