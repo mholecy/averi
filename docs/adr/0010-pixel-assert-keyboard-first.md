@@ -1195,20 +1195,25 @@ so it has no largest scroller" no longer holds for WDA.
 
 **Decision.** The screen's own scroll view is one dialect answer, `scroll-clips.ts#Clips.mainScrollViews`, ranked
 largest first:
-1. Where some node clips (uiautomator), the largest clipping scroll view, as before: no Android choice changes.
-2. Where none does (WDA, or an Android dump with nothing clipping), the scroll views on the screen (`scrollViewsOn`,
-   the keyboard's own left out) less those the source marks `hidden`, ranked by the area each is DRAWN on the screen
-   (its rect cut by its drawn frame, `Clips.drawnIn`, and the screen), ties in tree order. Drawn, not listed: a list
-   scrolled 437 pt up (`contacts-open-in-alert`, 0,-437 402x1311) ranks by its 874 pt on the screen.
+1. Where some node clips (uiautomator), the largest clipping scroll view, as before; where none does on a tree whose
+   frames are cut (an Android dump whose ScrollView or empty RecyclerView uiautomator marks `scrollable="false"`),
+   none, as before: the screen box. No Android choice changes.
+2. Where none clips on unclipped frames (WDA), the scroll views on the screen (`scrollViewsOn`, the keyboard's own
+   left out) less those the source marks `hidden` and those that list no content of any area (an empty state), ranked
+   by the area each is DRAWN on the screen (its rect cut by its drawn frame, `Clips.drawnIn`, and the screen), ties in
+   tree order. Drawn, not listed: a list scrolled 437 pt up (`contacts-open-in-alert`, 0,-437 402x1311) ranks by its
+   874 pt on the screen. An empty one left out: a stroke over it reads `blank` and proves nothing, so the call would
+   run to maxSwipes; over the screen box two unchanged reads end it, as before.
 3. idb lists no scroll view: untold, so the screen box as before.
 
 `interact/scroll-read.ts#mainScrollerOf` takes from that list what `TreeFacts.mainScroller` is: the first view when it
 clips its content (Android); else none when the topmost marked layer over the tree (`Presentation.topmost`, the root
-left out) is typed — an alert, action sheet, popover or dialog: the screen box, so the plan's `hold` sends no swipe
-under it; else the first view no presented screen covers (`DrawOrder.presentedOver`), so a sheet's own list wins over
-the list beneath it. The plan is unchanged: the main scroller, then the scroll views nested in it (D59b), so on WDA a
-sideways stroke for a card not in the tree now goes inside the carousel nested in the page (`Account Detail`:
-24,138 354x85), where it went over the screen box.
+left out) is typed — an alert, action sheet, popover or dialog — or so is the layer the source lists alone
+(`Presentation.alone`, its root marked): the screen box, so the plan's `hold` sends no swipe under it; else the first
+view no presented screen covers (`DrawOrder.presentedOver`), so a sheet's own list wins over the list beneath it. The
+plan is unchanged: the main scroller, then the scroll views nested in it (D59b), so on WDA a sideways stroke for a card
+not in the tree now goes inside the carousel nested in the page (`Account Detail`: 24,138 354x85), where it went over
+the screen box.
 
 **Golden.** Against main's base (06e16c65): exactly 1 check of 1842 changed, on purpose —
 `ios-iphone17-ios27/form-picker.wda.json` country.ST, whose `scroll_until` calls stroke `201 712 → 201 224` twice
@@ -1217,8 +1222,10 @@ before.
 
 **Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
 drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own
-scroll view (an action sheet's long list) is not stroked before the target is read: the screen box holds. An empty WDA
-scroll view reads `blank` (ADR 0021's A178 amendment). Gate C owed: the WDA strokes are unit- and golden-pinned only.
+scroll view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the
+target is read: the screen box holds. An empty WDA scroll view (no content of any area) is no candidate: the screen
+box's two unchanged reads end the call (ADR 0021's A178 amendment). Gate C owed: the WDA strokes are unit- and
+golden-pinned only.
 
 ## Bug note
 
