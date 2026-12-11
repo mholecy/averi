@@ -158,8 +158,8 @@
   "src/adapters/exec.ts": {
     "group": "core",
     "tests": ["tests/adapters/exec.test.ts", "tests/adapters/exec-home.test.ts"],
-    "floor": 79,
-    "baseline": "81.82 % on 2026-12-02 (round w2a at close: A109's ExecFailure details object and its code review's didNotAnswer / withNote; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts,src/adapters/ios-liveness.ts,src/interact/fill-landing.ts,src/ui-tree/draw-order.ts`, cold, 146 s): 77 mutants, 63 killed, 12 survived, 2 without coverage — the same classes as before: execOptions' shape, the stdin guard and its optional chains, the cause's undefined arm and hostTmp's empty read. Floor 79, two under the score's whole number"
+    "floor": 80,
+    "baseline": "82.05 % on 2026-12-12 (A166 with A165's review round: ExecError.causeFirst, killed by tests/adapters/exec.test.ts; `npm run mutate -- --group core --force`, cold, 417 s, on fix/a165-reply-wording-r2): 78 mutants, 64 killed, 12 survived, 2 without coverage — the same classes as before: execOptions' shape, the stdin guard and its optional chains, the cause's undefined arm and hostTmp's empty read. Floor 79 → 80, two under the score's whole number"
   },
   "src/adapters/wda-runner.ts": {
     "group": "wda",
