@@ -176,16 +176,17 @@ describe('a group\'s tests: every scoped test that imports a module of a group i
   it('a scoped test importing a module of another group is in a group above it: core, then batch, android, wda, scene, lab', () => {
     // Narrowing a group's include can only lower a score (fewer tests to kill a mutant): a loud floor failure, never a
     // false pass. So a scoped test that imports a module of a group runs in that group — unless the test's group builds
-    // on the module's (GROUPS' order: core, batch, android, wda, scene, lab). Lab's tests import batch's modules, what the lab
-    // is built on (runner, bounded, io …), and may kill batch mutants too (in main's single run lab-batch.test.ts was the
-    // first killer of some); batch's own tests must suffice for batch's floors. T2b-2's per-mutant compare with the
-    // single run found every status unchanged, and A98's, splitting batch out of core, found no kill the split took
-    // (ADR 0038, its T2b-2 part and A98 amendment). Lab's tests/truth/replies.test.ts imports core's src/ leaves too.
+    // on the module's (GROUPS' order: core, batch, android, wda, scene, lab). Lab's tests import batch's modules, what
+    // the lab is built on (runner, bounded, io …), and may kill batch mutants too (in main's single run
+    // lab-batch.test.ts was the first killer of some); batch's own tests must suffice for batch's floors. T2b-2's
+    // per-mutant compare with the single run found every status unchanged, and A98's, splitting batch out of core,
+    // found no kill the split took (ADR 0038, its T2b-2 part and A98 amendment). Lab's tests/truth/replies.test.ts
+    // imports core's src/ leaves too.
     // The same for scene's (A25): its tests build scenes on core's draw order and geometry, and core's own tests hold
     // core's floors. Android's (A27) sits below scene and lab because their tests read its parsers: scene's
     // tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's tests/truth/batch/lab-emu.test.ts too;
-    // android's own tests import core's modules only. Wda's (A172) import core's exec.ts, selectors.ts and ios-typing.ts;
-    // no test of scene or lab imports a wda module.
+    // android's own tests import core's modules only. Wda's (A172) import core's exec.ts, selectors.ts and
+    // ios-typing.ts; no test of scene or lab imports a wda module.
     const misplaced: string[] = [];
     for (const test of testFiles.filter((t) => inGroup(t))) {
       const source = readFileSync(join(root, test), 'utf8');

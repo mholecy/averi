@@ -159,7 +159,7 @@
     "group": "wda",
     "tests": ["tests/adapters/wda.test.ts", "tests/adapters/wda-clock.test.ts", "tests/adapters/wda-tree-source.test.ts"],
     "floor": 86,
-    "baseline": "88.13 % on 2026-12-11 (A172, the first run: `npm run mutate -- --group wda --force`, cold, 80 s at load 5 → 9): 379 mutants, 332 killed, 2 timed out, 44 survived, 1 without coverage — the real fetch, spawn and kill defaults, the error-text readers' optional chains, `{ cause }` objects, the restart's stop() before the drain, assertNotStopped's earlier checkpoints, the poll interval's default. Floor 86, two under the score's whole number"
+    "baseline": "88.13 % on 2026-12-11 (A172, the first run: `npm run mutate -- --group wda --force`, cold, 80 s at load 5 → 9): 379 mutants, 332 killed, 2 timed out, 44 survived, 1 without coverage — the real fetch, spawn and kill defaults, the DerivedData default path's words, resetWdaPortAllocatorForTests's body, the error-text readers' optional chains, `{ cause }` objects, the restart's stop() before the drain, assertNotStopped's earlier checkpoints, the poll interval's default, ensureRunning's `if (this.inflight === p)` (equivalent: inflight is always p when p settles). Floor 86, two under the score's whole number"
   },
   "src/util/regex.ts": {
     "group": "core",
