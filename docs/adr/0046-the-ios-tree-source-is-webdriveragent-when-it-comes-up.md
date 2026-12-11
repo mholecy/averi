@@ -570,7 +570,7 @@ probes and restarts once. Killing our xcodebuild at the look is the deviation: A
 second change rides on it: a stop during the ready look that a WebDriverAgent answers fails the start (above).
 
 Not covered: a `keys()` already past `ensureRunning` when the look lands may still send what it was about to send on the
-session it had (its lost-session retry makes a new session on whatever answers); that window is its own row, backlog
+session it had (its lost-session retry made a new session on whatever answered); that window is its own row, backlog
 A179, narrowed by the amendment below.
 
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
@@ -589,8 +589,8 @@ the move to `none`, the look's disown, the killed spawn's refusal in the poll, `
 From A173 (backlog row A179). Under A173 a stranger's look kills our xcodebuild and nothing reads as up afterwards, but
 a call already past `ensureRunning` did not ask again: `keys()` posted `/wda/keys` (the typed text, a credential
 perhaps) on the session it had awaited, and on a lost session its retry made a new session under start number -1 (what
-`upGeneration` fell back to when none was up) and posted `/session` and the text to whatever answered. `source()` sent
-its `/source` the same way. A `stop()` or an exiting xcodebuild opened the same window.
+`sessionId` fell back to when `upGeneration` named none) and posted `/session` and the text to whatever answered.
+`source()` sent its `/source` the same way. A `stop()` or an exiting xcodebuild opened the same window.
 
 - **Asked just before each send.** `adapters/wda.ts#WdaServer` asks `upGeneration` with nothing async between the ask
   and the request: `keys()`' session (`keysSession`) is made only while a start is up — none up fails, and no
