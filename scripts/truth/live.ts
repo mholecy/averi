@@ -119,6 +119,10 @@ import { parseLabApp, type LabApp } from './schema.js';
  * run unlabelled (refused with `--rejudge`). A run with no carousel case selected, and iOS, reads nothing of it
  * (device-state.ts#deviceLabelling).
  *
+ * `pressed` (D89, not in the default groups): a scroll_until for a row no cell has, its strokes sent before any read
+ * over a clickable — the screen box over `open` and `card-tall`, dialog-carousel-cut's carousel told across the stroke
+ * (live-pressed.ts) — judged by whether the app logged a `tap` or a `dismissed` before the state read after the call.
+ *
  * `chooser` (T7b, Android, not in the default groups): launch_app and open_deep_link around Android's "Open with"
  * chooser (live-chooser.ts) — lc1 the `-p` start that raises it, named; lc2 a one-handler link, no note; lc3 `.Twin`
  * named, no chooser; lc4' monkey from the launcher and lc4'' monkey over a link's chooser (D73's net: on demand, or in
@@ -158,7 +162,7 @@ const { values } = parseArgs({
 // `--rejudge`'s record (live-cases.ts#RunRecord): read here, judged by live-cases.ts#rejudge.
 const rejudging = values.rejudge === undefined ? undefined : (JSON.parse(await readFile(values.rejudge, 'utf8')) as RunRecord);
 if (rejudging === undefined && (values.udid === undefined) === (values.serial === undefined)) {
-  throw new Error('usage: live.ts --udid <lab simulator> [--wda-port 8120] [--sources idb,wda] [--groups forms,visibility,dismissal,ensure,carousel,chooser] [--cells …] [--cases …] [--side <checkout>] [--record <file>] | --serial <lab emulator> […] [--device-read none] | --rejudge <record> [--failures <file>]');
+  throw new Error('usage: live.ts --udid <lab simulator> [--wda-port 8120] [--sources idb,wda] [--groups forms,visibility,dismissal,ensure,carousel,chooser,pressed] [--cells …] [--cases …] [--side <checkout>] [--record <file>] | --serial <lab emulator> […] [--device-read none] | --rejudge <record> [--failures <file>]');
 }
 if (values.failures !== undefined && rejudging === undefined) throw new Error('--failures: only a rejudge writes its failure reasons; pass --rejudge <record>');
 // `--device-read none`: the carousel group's device reads skipped (device-state.ts#deviceLabelling). A rejudge reads no

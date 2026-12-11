@@ -128,6 +128,9 @@ export type VerdictClass =
   | 'scroll-called-changed'
   | 'scroll-stopped'
   | 'no-jump'
+  // The pressed cases (live-pressed.ts#judgeStrokePressed, D89): a scroll_until for a row no cell has whose strokes,
+  // sent before any read, made the app log a `tap` or a `dismissed`.
+  | 'stroke-pressed'
   // run-case.ts (T10): no first state to judge, the app wrote none after the calls (live-cases.ts#noFirstState) —
   // a broken lab app, not averi's; it fails the run (summarize).
   | 'no-state';

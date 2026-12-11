@@ -15,13 +15,14 @@ import { knownEntry, knownLive } from './live-known.js';
 import { judgeFullWindow, judgeHeldNo } from './live-ensure.js';
 import { FLOATING_PANEL_EVIDENCE, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneAfterBack, judgePhoneScroll, judgeUnderSheet, refusedCapped, refusedKept, refusedOnFocus, refusedUnchanged, short, type Source, valueOf } from './live-forms.js';
 import { hedgedStops, hedgedStopsLine, isJudged, isStateless, judgeDismissal, PRESENTED_WINDOW_CELLS, presentedAssertCase, visibilityCases, type LiveVerdict, type RunsUnder } from './live-visibility.js';
+import { pressedCases } from './live-pressed.js';
 import { allPassed, claimsTap, isError } from './replies.js';
 import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type KeypadSpec, type LabApp, type LabState } from './schema.js';
 
 /**
  * The live golden's cases and their judging, no device (run-case.ts runs one on a device, scripts/truth/live.ts is the CLI): the forms
  * cases (the keypad cases among them, live-keypad.ts), the visibility cases built from the cells' static truth, the dismissal cases, the carousel group's
- * (live-carousel.ts), the chooser group's (live-chooser.ts); `wantsLateRead` and `judged` (a case's reads, the
+ * (live-carousel.ts), the chooser group's (live-chooser.ts), the pressed group's (live-pressed.ts); `wantsLateRead` and `judged` (a case's reads, the
  * late one included: the one home of that rule); `summarize` (the report and the exit code, against live-known.ts); and `rejudge` — a recorded
  * run judged again by this checkout's judges, in process: what `live.ts --rejudge <record>` prints, and what
  * tests/truth/live-rejudge.test.ts reads without a node process a record.
@@ -148,7 +149,7 @@ export interface CaseReads {
 
 export interface Case extends RunsUnder {
   id: string;
-  group: 'forms' | 'visibility' | 'dismissal' | 'ensure' | 'carousel' | 'chooser';
+  group: 'forms' | 'visibility' | 'dismissal' | 'ensure' | 'carousel' | 'chooser' | 'pressed';
   cell: string;
   says: string;
   /** What it reads besides the launch and the final state. */
@@ -678,7 +679,7 @@ export interface Selection {
   groups: readonly string[];
   /** `--cases`: these ids only. */
   only?: readonly string[];
-  /** `--cells`: the visibility and dismissal cases of these cells only. */
+  /** `--cells`: the visibility, dismissal and pressed cases of these cells only. */
   onlyCells?: readonly string[];
 }
 
@@ -702,6 +703,11 @@ export async function selectCases({ platform, app, groups, only, onlyCells }: Se
     ...ENSURE.map(({ judgeOf, ...c }) => ({ ...c, group: 'ensure' as const, judge: judgeOf(heldOf(c.cell)) })),
     ...CAROUSEL_CASES.map((c) => ({ ...c, group: 'carousel' as const })),
     ...CHOOSER_CASES.map((c) => ({ ...c, group: 'chooser' as const })),
+    // D89: a scroll_until for a row no cell has, its strokes sent before any read, judged by what they pressed
+    // (live-pressed.ts). `--cells` narrows them as it narrows the visibility cases.
+    ...pressedCases(platform)
+      .filter((c) => onlyCells === undefined || onlyCells.includes(c.cell))
+      .map((c) => ({ ...c, group: 'pressed' as const })),
   ];
   if (groups.includes('visibility')) {
     for (const truth of await truthsOf(platform, app)) {
