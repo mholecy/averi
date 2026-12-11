@@ -114,6 +114,7 @@ Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whos
 
 ## src/ui-tree/screen-identity.ts
 
+- 88.64 % on 2026-12-03 (A146 review round 1: tests/ui-tree/screen-identity.test.ts asks nodeIdentity, listedOnce and sameTreeWithinPixel directly — a key listed twice dropped, a rect a pixel off and two pixels off, a label, id or value changed, a node more or fewer, an absent field read as an empty one; `npm run mutate -- --group core --force --mutate src/ui-tree/screen-identity.ts`, cold, alone, 30 s at load 2, the core group's tests): 308 mutants, 272 killed, 1 timeout (counted killed), 35 survived, 0 without coverage. The new cases kill the 17 uncovered and the 11 survivors in those three functions and saysOf. The survivors: keptScope's guards (9 on its candidate filter), touchedPersists' root and area guards, the kept-container comparison's dialect gate, the fingerprint's hash loop bound and padding, showsProgress' area guard, sameScreen's size check (a read after that lists every id and more), and anotherScreen's guard on a read after with no own id, which no case asks. Floor 86 (was 77), two under the score's whole number
 - 79.55 % on 2026-12-03 (A146, joined: screen identity moved out of read-tree.ts whole, anotherScreen made private and asked through screenChangedUnder; `npm run mutate -- --group core --force --mutate src/ui-tree/screen-identity.ts`, cold, alone, 35 s at load 8, the core group's tests): 308 mutants, 244 killed, 1 timeout (counted killed), 46 survived, 17 without coverage. The uncovered, and four survivors, are sameTreeWithinPixel's and listedOnce's, held only by tests/interact/motion-ledger.test.ts and motion-region.test.ts, which import ui-tree/standing.ts and so belong to scene's run, not core's (85.39 % with motion-ledger.test.ts in the list). The other survivors: keptScope's guards (9 on its candidate filter), touchedPersists' root and area guards, the kept-container comparison's dialect gate, saysOf's empty-field fallbacks, and anotherScreen's guard on a read after with no own id, which no case asks. Floor 77, two under the score's whole number
 
 ## src/util/user-regex.ts
@@ -499,3 +500,15 @@ No earlier baseline: the latest, in scope.json, is its first.
 - 75.37 % on 2026-11-10 (T10 review round 1: isJudged, not SKIP and not `no-state`, shared by the hedged ceiling and the residual tally; cold): 1 482 mutants, 345 survived, 20 without coverage — every new mutant killed (the T10 base read 75.20 %, 1 472 mutants, 345 survived)
 - 74.71 % on 2026-11-10 (T15 after its code review: hedgedStop, hedgedStops — the visibility group only, one `all` list, HEDGED_CUT shared with judgeScroll — and hedgedStopsLine; cold): 1 396 mutants, 334 survived, 19 without coverage — T13's, every one of T15's 103 new mutants killed; floor 70 → 72 (two below the score's integer part)
 - 72.70 % on 2026-11-10 (T13, joined at its measured score; cold): 1 293 mutants, 334 survived, 19 without coverage — 90 % would take some 230 more kills over thirty judges: backlog row T21. T17's LOUD gate is held but for its conjuncts redundant given a hedged lead, so counted survivors (T21), not argued equivalent (`visible`, `!holds`, `c.fully`, `g !== undefined`, `lead !== undefined`, each implied by a cut geometry and a hedged lead); its one gap, a hedged stop with no tap after it (`tapped?.outcome` unguarded), killed by T13's test. Floor low on purpose, like draw-order's: raise it as its tests come
+
+## src/ui-tree/miss.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/ui-tree/keyboard-cover.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/ui-tree/node-words.ts
+
+No earlier baseline: the latest, in scope.json, is its first.

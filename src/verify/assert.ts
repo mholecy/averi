@@ -31,7 +31,7 @@ import { DEFAULT_TOLERANCE_PCT, evaluateRectAssert, type RectExpectation } from 
 import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
 import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
-import { missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
+import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
@@ -701,8 +701,8 @@ export class Verifier {
           // two, and its words, is the one decision's (ui-tree/miss.ts#missOf:
           // the failed read first, the fresher fact). Asked with no target: a
           // decided absence words no not-found, so no note of the tree's windows.
-          timeoutDetail: ({ readError, undecidedTree, lastTree }) => {
-            const miss = missOf({ tree: undecidedTree ?? lastTree, readError, undecided: undecidedTree !== undefined });
+          timeoutDetail: (last) => {
+            const miss = missOf(lastReadOf(last));
             return missUndecided(miss) ? withMissNote(`could not verify within ${formatSeconds(timeoutMs)}`, miss) : `still visible after ${formatSeconds(timeoutMs)}`;
           },
         },

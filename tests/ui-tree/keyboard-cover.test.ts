@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KEYBOARD_ROLE, type KeyboardPanels, type KeyboardWitness, type Rect, type SoftKeyboard, type UiNode } from '../../src/adapters/types.js';
-import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
+import { readKeyboard, UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, recorded, screen, type FakeKeyboard } from '../helpers/fake.js';
 
@@ -36,6 +36,7 @@ describe('readKeyboard — the one switch between the oracle and the tree', () =
     expect(await reading.anywhere()).toBe('shown');
     expect(await reading.over({ x: 106, y: 571 }, submit)).toEqual({ kind: 'covered', frame: BAND, confirmed: true });
     expect((await reading.cover())?.band).toEqual(BAND);
+    expect((await reading.cover())?.rects).toStrictEqual([BAND]);
   });
 
   it('no oracle, no advice on the adapter: advice undefined, the reading unchanged', async () => {
@@ -76,6 +77,10 @@ describe('readKeyboard — the one switch between the oracle and the tree', () =
     expect(await reading.over({ x: 1, y: 1 })).toEqual({ kind: 'unknown' });
     expect(await reading.corroborated()).toBe(false);
     expect(await reading.unlocated()).toBe(false);
+  });
+
+  it('the unlocated keyboard\'s sentence, as a step\'s warning quotes it', () => {
+    expect(UNLOCATED_KEYBOARD).toBe('the input method reports a soft keyboard shown, but the window state gives it no area on screen (one still coming up? not measured), so where it lies is unknown');
   });
 
   it('the in-tree model has no second source: a shown band is corroborated by construction, never unlocated', async () => {
@@ -333,5 +338,40 @@ describe('the cover\'s gap — the strip between a floating keyboard\'s panels a
     const cover = await coverWith(region('(71,1092,1008,2100)(0,2088,1080,2220)'));
     expect(cover?.rects).toHaveLength(2); // the panels admitted: no gap by their geometry, not by a refusal
     expect(cover?.gap).toBeUndefined();
+  });
+});
+
+// The `whole ?` gate itself (ui-tree/keyboard-cover.ts#withPanels), on the oracle's answer as the adapter gives it —
+// not through Android's rules (`admitted`, above): the same panels, admitted whole or in part, open a gap or none.
+describe('the gap is opened only for a region admitted whole — the reading\'s own gate, on the answer as given', () => {
+  const PANEL = { x: 71, y: 1092, width: 937, height: 792 };
+  const coverOf = async (answer: KeyboardPanels) => {
+    const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
+    oracle.panelsAnswers.current = answer;
+    return readKeyboard(fake, screen()).cover();
+  };
+
+  it('whole: the strip below the panel down to the band, the band\'s width', async () => {
+    expect(await coverOf({ panels: [PANEL], whole: true })).toEqual({
+      rects: [GBOARD_STRIP, PANEL],
+      top: PANEL,
+      band: GBOARD_STRIP,
+      gap: { x: GBOARD_STRIP.x, y: 1884, width: GBOARD_STRIP.width, height: GBOARD_STRIP.y - 1884 },
+      remedy: { dismissal: 'back', advice: undefined },
+    });
+  });
+
+  it('the same panel from a region refused in part: tested as covered, and no gap — no `gap` key at all', async () => {
+    const cover = await coverOf({ panels: [PANEL], whole: false });
+    expect(cover?.rects).toEqual([GBOARD_STRIP, PANEL]);
+    expect(cover).not.toHaveProperty('gap');
+  });
+
+  it('no panel at all, whole or not: the band alone, no gap', async () => {
+    for (const whole of [true, false]) {
+      const cover = await coverOf({ panels: [], whole });
+      expect(cover?.rects).toEqual([GBOARD_STRIP]);
+      expect(cover).not.toHaveProperty('gap');
+    }
   });
 });

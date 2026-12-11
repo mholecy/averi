@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
-import { coverName, coverText, labelWords, listedText, nodeText, outsideScrollViewText, quoted, subjectWords } from '../../src/ui-tree/node-words.js';
+import { coverName, coverText, labelWords, layerLabelWords, listedText, nodeText, outsideScrollViewText, quoted, subjectWords } from '../../src/ui-tree/node-words.js';
 import { node } from '../helpers/fake.js';
 
 /** ui-tree/node-words.ts: how a sentence names a node, and the A54 rule in every form of it. */
@@ -108,8 +108,9 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
     expect(listedText(n, text, 'subject')).toBe(JSON.stringify(text));
   });
 
-  it('`null` for no text', () => {
+  it('`null` for no text, a secure input holding a value too', () => {
     expect(subjectWords(field({}), null)).toBe('null');
+    expect(subjectWords(field({ value: 'Secret42', secure: true }), null)).toBe('null');
   });
   it("a secure input's reading with no bullet (A189): by its length, its label repeating it too; its placeholder, or a quoted copy's text, quoted", () => {
     const hidden = field({ label: 'Secret42', value: 'Secret42', secure: true });
@@ -120,5 +121,45 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
     expect(subjectWords(field({ value: 'Secret42' }), 'Secret42')).toBe('"Secret42"');
     // A padded password: its label, trimmed when read, is its reading too.
     expect(subjectWords(field({ label: 'hunter2', value: 'hunter2 ', secure: true }), 'hunter2')).toBe('<7 characters>');
+  });
+});
+
+describe('the edges of the own-text rule (ui-tree/node-words.ts#textWords), one at a time', () => {
+  const input = node({ role: 'textfield', label: 'hunter2!', value: 'hunter2!', identifier: 'pw', rect: rect(0, 40, 100, 10) });
+
+  it('no text: `null`, even for an input that holds a value — and a quoted copy of an input with no label claims no own text', () => {
+    expect(listedText(input, null)).toBe('null');
+    expect(quoted({ ...input, label: null })).not.toHaveProperty('ownText');
+  });
+
+  it('an empty input labelled by its empty text: quoted, never `<its text, 0 characters>`', () => {
+    const empty = { ...input, label: '', value: '' };
+    expect(labelWords(empty)).toBe('""');
+    expect(listedText(empty, '')).toBe('""');
+    expect(labelWords({ ...input, label: '  ', value: '  ' })).toBe('"  "');
+  });
+
+  it("a quoted copy's flag is for its own label alone: another text beside it is quoted", () => {
+    const q = quoted(input);
+    expect(listedText(q, 'hunter2!')).toBe('<its text, 8 characters> at 0,40 100x10');
+    expect(listedText(q, 'Sign in')).toBe('"Sign in"');
+  });
+
+  it('a quoted copy whose label is blank, the flag set: quoted, never `<its text, 0 characters>`', () => {
+    expect(labelWords({ role: 'textfield', label: '  ', identifier: null, rect: rect(0, 0, 1, 1), ownText: true })).toBe('"  "');
+  });
+
+  it('an input with no value: its label quoted; one whose value is padded: its own text, the value trimmed', () => {
+    expect(labelWords({ ...input, value: undefined })).toBe('"hunter2!"');
+    expect(labelWords({ ...input, value: '  hunter2!  ' })).toBe('<its text, 8 characters>');
+  });
+
+  it('under `every-label`, a label is counted trimmed', () => {
+    expect(listedText(input, '  1234  ', 'every-label')).toBe('<4 characters> at 0,40 100x10');
+  });
+
+  it("a presented layer's label is always quoted (layerLabelWords)", () => {
+    expect(layerLabelWords('Delete?')).toBe('"Delete?"');
+    expect(layerLabelWords('')).toBe('""');
   });
 });

@@ -5,12 +5,21 @@ import { markIdbDialect, parseIdbDescribeAll } from '../../src/adapters/ios-tree
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import {
   ACTIVE_WINDOW_HINT,
+  awaitingRender,
+  carriable,
+  KEYBOARD_UNLISTED,
+  lastReadOf,
+  missCarried,
+  MissedError,
   missNote,
   missOf,
   missSawScreen,
   missUndecided,
   NO_ID_LISTED,
+  presentedAloneHeadline,
   READ_FAILED,
+  saysTopLayerOnly,
+  TOP_LAYER_ONLY_HINT,
   TREE_SOURCE_REMEDY,
   unreadWords,
   withMissNote,
@@ -281,5 +290,132 @@ describe('missNote — idb\'s dialect', () => {
     expect(withMissNote('not found', { of: 'activeWindow' })).toBe(`not found (${ACTIVE_WINDOW_HINT})`);
     expect(withMissNote('not found', { of: 'none' })).toBe('not found');
     expect(withMissNote('not found', undefined)).toBe('not found');
+  });
+});
+
+/**
+ * THE ORDER, one fact against the next: a read where both hold says the higher (ui-tree/miss.ts#Miss, ADR 0018
+ * decision 5 and its A150 amendment). The table above has each fact alone; here, each pair at once.
+ */
+describe('missOf — the precedence, each fact against the one below it', () => {
+  /** A tree whose root says both idb's flat list and uiautomator's active window: two dialect facts at once. */
+  const bothDialects = (tree: UiNode): UiNode => ({ ...markIdbDialect(tree), activeWindowOnly: true });
+
+  it.each([
+    ['unread over zeroArea: a failed read with a 0×0 match in the tree before it', { tree: plus(screen(), ghost('g')), readError: GONE }, 'id:g', { of: 'unread', error: GONE }],
+    ['zeroArea over bare: a bare tree holding the target at 0×0', { tree: plus(HELD_NO, ghost('g')) }, 'id:g', { of: 'zeroArea', clippedOut: [] }],
+    ['bare over presented: a presented layer still loading', { tree: spinnerSheet() }, 'id:login', { of: 'bare', reading: bareReadingOf(spinnerSheet()) }],
+    ['presented over activeWindow: uiautomator\'s dialog, listed alone on the active window', { tree: uiautomator('alert-dim') }, 'id:x', { of: 'presented', layer: { kind: 'dialog' }, listed: 'window' }],
+    ['activeWindow over idb\'s dialect: a root that says both', { tree: bothDialects(screen(node({ role: 'text', label: 'Home' }))) }, 'id:x', { of: 'activeWindow' }],
+    ['noIdListed, not idUnlisted, where the read lists no id at all', { tree: idb('sheet-long-list') }, 'id:x', noId('x')],
+  ] as const)('%s', (_, last, target, miss) => {
+    expect(missOf({ ...last, target })).toStrictEqual(miss);
+  });
+
+  it('unread carries the error only where there was one: no `error` key at all on a read that never came', () => {
+    expect(missOf({ target: 'id:x' })).toStrictEqual({ of: 'unread' });
+    expect(missOf({ tree: screen(), readError: GONE })).toStrictEqual({ of: 'unread', error: GONE });
+  });
+
+  it('a target matched WITH area on a bare tree (the decor\'s `content`): no bare miss of the target — the tree\'s own facts', () => {
+    expect(missOf({ tree: HELD_NO, target: 'id:content' })).toStrictEqual({ of: 'activeWindow' });
+  });
+
+  it('…unless the reader said the tree was undecided: a bare tree awaiting its render is bare to it, target or not', () => {
+    expect(missOf({ tree: HELD_NO, target: 'id:content', undecided: true })).toStrictEqual({ of: 'bare', reading: bareReadingOf(HELD_NO) });
+  });
+
+  it('a presented layer listed alone with nothing in it, the reader undecided and a target in hand: the layer, not bare (decision 4\'s words)', () => {
+    expect(missOf({ tree: emptySheet(), target: 'id:login', undecided: true })).toStrictEqual({ of: 'presented', layer: { kind: 'screen' }, listed: 'layer' });
+  });
+
+  it('a layer idb lists alone never says it may lie in its scroll view: only a window uiautomator lists alone does', () => {
+    const withList = plus(emptySheet(), node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 500, width: 402, height: 300 } }));
+    expect(missOf({ tree: withList, target: 'id:login' })).toStrictEqual({ of: 'presented', layer: { kind: 'screen' }, listed: 'layer' });
+  });
+});
+
+describe('awaitingRender — a read that awaits its render, asked before a reader acts', () => {
+  it('the bare decor of a launch, and a layer holding a spinner: their reading', () => {
+    expect(awaitingRender(HELD_NO)).toStrictEqual(bareReadingOf(HELD_NO));
+    expect(awaitingRender(spinnerDialog())).toStrictEqual(bareReadingOf(spinnerDialog()));
+  });
+
+  it('an empty presented layer (its cure is to close it), and a rendered screen: undefined', () => {
+    expect(awaitingRender(emptySheet())).toBeUndefined();
+    expect(awaitingRender(screen(node({ role: 'text', label: 'Home' })))).toBeUndefined();
+  });
+});
+
+describe('lastReadOf — a timed-out poll\'s last read, as a miss is asked of it', () => {
+  const tree = screen(node({ role: 'text', label: 'Home' }));
+
+  it('its last tree and error; undecided exactly when the poll kept an undecided tree', () => {
+    expect(lastReadOf({ lastTree: tree })).toStrictEqual({ tree, readError: undefined, undecided: false });
+    expect(lastReadOf({ lastTree: HELD_NO, undecidedTree: HELD_NO, readError: GONE })).toStrictEqual({ tree: HELD_NO, readError: GONE, undecided: true });
+  });
+
+  it('the tree as the window manager\'s word marked it, in place of the poll\'s own', () => {
+    const marked = heldNoStacked(HELD_NO);
+    expect(lastReadOf({ lastTree: HELD_NO }, marked).tree).toBe(marked);
+    expect(missOf({ ...lastReadOf({ lastTree: HELD_NO }, marked), target: 'id:ghost' })).toStrictEqual({ of: 'presented', layer: { kind: 'screen' }, listed: 'window' });
+  });
+});
+
+describe('the headline of the tap\'s wait on a layer listed alone (presentedAloneHeadline)', () => {
+  it('the window or the layer, as the source lists it, then the layer\'s remedy', () => {
+    expect(presentedAloneHeadline('element id:"x"', { of: 'presented', layer: { kind: 'dialog', label: 'Delete?' }, listed: 'window' })).toBe(
+      'element id:"x" is not in the tree, which lists only the window presented on top (the tree source lists the active window alone) — ' +
+        'a dialog is presented over it ("Delete?") — close it first',
+    );
+    expect(presentedAloneHeadline('element id:"x"', { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' })).toBe(
+      'element id:"x" is not in the tree, which lists only the layer presented on top (the tree source lists nothing beneath a presented layer) — ' +
+        'a screen is presented over it (a modal or a sheet) — close it first; no scroll moves it out from under that screen',
+    );
+  });
+
+  it('where the target may lie in the window\'s own list: the scroll first — the headline and the note alike', () => {
+    const miss: Miss = { of: 'presented', layer: { kind: 'dialog' }, listed: 'window', mayLieIn: 'itsScrollView' };
+    const scrollFirst = "scroll_until it in that window's own list first; if it is not there, a dialog is presented over it — close it first";
+    expect(presentedAloneHeadline('element id:"x"', miss)).toBe(
+      `element id:"x" is not in the tree, which lists only the window presented on top (the tree source lists the active window alone) — ${scrollFirst}`,
+    );
+    expect(missNote(miss)).toBe(`the tree lists only the window on top: ${scrollFirst}`);
+  });
+});
+
+describe('what a miss may carry, and the phrases other replies say beside it', () => {
+  it('saysTopLayerOnly: idb\'s two notes alone already say what idb lists beneath a presented layer', () => {
+    const says = (miss: Miss): boolean => saysTopLayerOnly(miss);
+    expect(says({ of: 'noIdListed', id: 'x' })).toBe(true);
+    expect(says({ of: 'idUnlisted', id: 'x' })).toBe(true);
+    for (const miss of [{ of: 'none' }, { of: 'activeWindow' }, { of: 'presented', layer: { kind: 'screen' }, listed: 'layer' }, { of: 'unread' }] as const) expect(says(miss)).toBe(false);
+  });
+
+  it('carriable: every kind but unread, whose error is the device\'s raw failure (ADR 0043)', () => {
+    expect(carriable({ of: 'unread', error: GONE })).toBe(false);
+    expect(carriable({ of: 'unread' })).toBe(false);
+    for (const miss of [{ of: 'none' }, { of: 'activeWindow' }, { of: 'zeroArea', clippedOut: [] }, { of: 'idUnlisted', id: 'x' }] as const) expect(carriable(miss)).toBe(true);
+  });
+
+  it('MissedError carries its miss and the cause it was given; missCarried reads it back, and nothing off any other error', () => {
+    const cause = new Error('under');
+    const e = new MissedError('element id:"x" not found', { of: 'activeWindow' }, { cause });
+    expect(e.message).toBe('element id:"x" not found');
+    expect(e.cause).toBe(cause);
+    expect(missCarried(e)).toStrictEqual({ of: 'activeWindow' });
+    expect(missCarried(new Error('element id:"x" not found'))).toBeUndefined();
+    expect(missCarried(undefined)).toBeUndefined();
+    // Only a MissedError carries one: a `miss` riding on any other error is not read.
+    expect(missCarried(Object.assign(new Error('x'), { miss: { of: 'none' } }))).toBeUndefined();
+  });
+
+  it('the hints of idb\'s top layer, as scroll_until\'s unmoved stop and the keyboard\'s line say them', () => {
+    expect(TOP_LAYER_ONLY_HINT.idb).toBe('idb lists only what a presented sheet, alert or cover leaves to accessibility: if the element lies beneath one, close it first');
+    expect(KEYBOARD_UNLISTED.idb).toBe('idb lists nothing beneath it');
+  });
+
+  it("the active-window hint, as a miss under uiautomator's mark says it", () => {
+    expect(ACTIVE_WINDOW_HINT).toBe('the tree lists only the active window: if a sheet or a dialog is open over the screen, close it first');
   });
 });
