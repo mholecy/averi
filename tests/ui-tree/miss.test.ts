@@ -25,6 +25,8 @@ import {
   unreadWords,
   withMissNote,
   type Miss,
+  bareNote as bareNoteOf,
+  READ_ADVICE,
 } from '../../src/ui-tree/miss.js';
 import { bareReadingOf } from '../../src/ui-tree/bare-tree.js';
 import type { Target } from '../../src/ui-tree/selectors.js';
@@ -181,6 +183,7 @@ describe('missNote — the words, once', () => {
     );
     expect(unreadAdvice(new Error('idb gone'))).toBeUndefined();
     expect(unreadAdvice(new Error('idb gone\n  \n'))).toBeUndefined();
+    expect(READ_ADVICE).toBe('↳ read error');
   });
 });
 
@@ -240,6 +243,10 @@ describe('a bare miss for a caller that can set no timeout (A167)', () => {
       ),
     );
     expect(missNote({ of: 'bare', reading: bareReadingOf(emptySheet()), timeoutFixed: true })).toBe(bareNote(emptySheet()));
+  });
+
+  it('bareNote, asked with no word on the timeout (a scroll\'s, a flow\'s), keeps the longer timeout', () => {
+    expect(bareNoteOf(bareReadingOf(spinnerDialog()))).toBe(loading('3 nodes (roles: container ×2, progress ×1)'));
   });
 });
 
