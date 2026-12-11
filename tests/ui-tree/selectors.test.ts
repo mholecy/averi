@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
 import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
@@ -401,5 +401,52 @@ describe('a selector regex runs under the bound', () => {
 
   it('one off the linear engine that runs past the bound throws: no "not found" from a stopped match', () => {
     expect(() => findAll(root, String.raw`label~"^(?=e)(\w+\s?)+$"`)).toThrow(RegexTimeoutError);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // A node at a time, each a worker round trip, a 1500-node tree took 32–36 ms off the linear engine (ADR 0048).
+  it('a resolution off the linear engine tests the distinct strings of the tree in one call per condition', () => {
+    const labels = Array.from({ length: 1_500 }, (_, i) => node({ role: 'text', label: `row ${i % 500}`, value: 'v' }));
+    const big = node({ role: 'container', children: labels });
+    const re = userRegex('^(?!x)row 4\\d\\d$');
+    expect(re.linear).toBe(false);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    const test = vi.spyOn(re, 'test');
+    const found = findAll(big, String.raw`role:text label~"^(?!x)row 4\d\d$"`);
+    expect(found).toHaveLength(300);
+    expect(found.every((n) => /^row 4\d\d$/.test(n.label ?? ''))).toBe(true);
+    expect(test).not.toHaveBeenCalled();
+    expect(matchMap).toHaveBeenCalledTimes(1);
+    expect(new Set(matchMap.mock.calls[0][0])).toEqual(new Set(labels.map((n) => n.label)));
+  });
+
+  // Twenty nodes each a fifth of the budget or more held the server 1.4 s, a node at a time, with no throw.
+  it('slow nodes are stopped at one budget for the whole resolution, though no node alone would reach it', () => {
+    const many = node({
+      role: 'container',
+      children: Array.from({ length: 20 }, (_, i) => node({ role: 'text', label: `${'e'.repeat(22)}${'!'.repeat(i + 1)}` })),
+    });
+    const start = performance.now();
+    expect(() => findAll(many, String.raw`label~"^(?=e)(\w+\s?)+$"`)).toThrow(/on one of 20 inputs/);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('regex conditions share the budget: a resolution spends it once', () => {
+    const many = node({
+      role: 'container',
+      children: Array.from({ length: 4 }, (_, i) =>
+        node({ role: 'text', label: `${'e'.repeat(21)}${'!'.repeat(i + 1)}`, value: `${'e'.repeat(21)}${'?'.repeat(i + 1)}` }),
+      ),
+    });
+    // Each of label and value alone fits the budget (four inputs of about 9 ms); with text (both again) they do not.
+    const slow = String.raw`~"^(?=e)(\w+\s?)+$"`;
+    // V8 interprets a pattern's first match and compiles it after: warmed, the worker's times are the native ones.
+    userRegex(String.raw`^(?=e)(\w+\s?)+$`).test('e');
+    expect(findAll(many, `label${slow}`)).toEqual([]);
+    expect(findAll(many, `value${slow}`)).toEqual([]);
+    expect(() => findAll(many, `label${slow} value${slow} text${slow}`)).toThrow(RegexTimeoutError);
   });
 });

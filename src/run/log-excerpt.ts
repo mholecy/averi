@@ -11,7 +11,7 @@ import { userRegex } from '../util/user-regex.js';
  * util/user-regex.ts#userRegex refuses: a global or sticky regex carries
  * `lastIndex` from one line into the next, silently dropping matches. The `i`
  * keeps the grep off V8's linear engine on Node 22, so it runs in
- * user-regex.ts's worker, a chunk of lines per call.
+ * user-regex.ts's worker, every distinct line in one call under one budget.
  */
 export const LOG_GREP_FLAGS = 'i';
 

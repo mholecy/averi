@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { MATCH_BUDGET_MS, RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useVirtualTime } from '../helpers/virtual-time.js';
+import {
+  MATCH_BUDGET_MS,
+  RegexEngineError,
+  RegexTimeoutError,
+  UserRegexError,
+  matchBudget,
+  runningWorker,
+  userRegex,
+} from '../../src/util/user-regex.js';
 
 /**
  * A user's pattern runs under a time bound (ADR 0048): exact on V8's linear engine where it can run, else in a worker
@@ -10,21 +19,32 @@ import { MATCH_BUDGET_MS, RegexTimeoutError, userRegex } from '../../src/util/us
  */
 const BOUND_MS = 400;
 
+/** Real elapsed milliseconds, whatever clock a test fakes (tests/helpers/virtual-time.ts fakes `performance`). */
+const realNow = (): number => Number(process.hrtime.bigint()) / 1e6;
+
 const timed = <T>(fn: () => T): { value: T; ms: number } => {
-  const start = performance.now();
+  const start = realNow();
   const value = fn();
-  return { value, ms: performance.now() - start };
+  return { value, ms: realNow() - start };
 };
 
 const timedThrow = (fn: () => unknown): { error: unknown; ms: number } => {
-  const start = performance.now();
+  const start = realNow();
   try {
     fn();
   } catch (error) {
-    return { error, ms: performance.now() - start };
+    return { error, ms: realNow() - start };
   }
   throw new Error('expected a throw');
 };
+
+/** `^(?=e)(\w+\s?)+$` fails on `n` e's and a bang in time doubling with `n`: about 17 ms at 22 on the worker. */
+const SLOW = String.raw`^(?=e)(\w+\s?)+$`;
+const slowInput = (n: number, tail = '!'): string => `${'e'.repeat(n)}${tail}`;
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('userRegex: the measured blow-ups are bounded (A195)', () => {
   const cases: [string, string, string][] = [
@@ -69,19 +89,79 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
     expect(re.linear).toBe(false);
     const { error, ms } = timedThrow(() => re.test('ab'));
     expect(error).not.toBeInstanceOf(RegexTimeoutError);
-    expect((error as Error).name).toBe('SyntaxError');
+    expect(error).toBeInstanceOf(RegexEngineError);
+    expect(error).toBeInstanceOf(UserRegexError);
+    expect((error as RegexEngineError).engineName).toBe('SyntaxError');
     expect((error as Error).message).toMatch(/: Stack overflow$/);
     expect(ms).toBeLessThan(MATCH_BUDGET_MS);
   });
 
-  it('a case-insensitive grep that blows up is stopped too, naming the chunk\'s longest line', () => {
+  it('a case-insensitive grep that blows up is stopped too, naming how many lines and the longest', () => {
     const re = userRegex(String.raw`^(\w+\s?)+$`, 'i');
     expect(re.linear).toBe(false);
     const lines = ['fine', `${'e'.repeat(30)}!`, 'ok'];
     const { error, ms } = timedThrow(() => re.filter(lines));
     expect(error).toBeInstanceOf(RegexTimeoutError);
-    expect((error as Error).message).toContain(JSON.stringify(lines[1]));
+    expect((error as Error).message).toContain(`ran past ${MATCH_BUDGET_MS} ms on one of 3 inputs (the longest: ${JSON.stringify(lines[1])})`);
     expect(ms).toBeLessThan(MATCH_BUDGET_MS + BOUND_MS);
+  });
+
+  // Round 2: a batch's budget is the whole call's, not each input's — twenty inputs each a fifth of the budget or
+  // more held the server for well over a second, a node at a time, with no throw.
+  it('a batch of slow inputs is stopped at one budget in all, though no input alone would reach it', () => {
+    const re = userRegex(SLOW);
+    const inputs = Array.from({ length: 20 }, (_, i) => slowInput(22, '!'.repeat(i + 1)));
+    const { error, ms } = timedThrow(() => re.matchMap(inputs));
+    expect(error).toBeInstanceOf(RegexTimeoutError);
+    expect((error as Error).message).toContain('on one of 20 inputs (the longest: ');
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS + BOUND_MS);
+  });
+
+  it('calls that share a MatchBudget draw on it: what one took is gone for the next, and a spent one throws at once', () => {
+    const re = userRegex(SLOW);
+    const budget = matchBudget();
+    expect(budget.remainingMs).toBe(MATCH_BUDGET_MS);
+    expect(re.matchMap([slowInput(21)], budget).get(slowInput(21))).toBe(false);
+    expect(budget.remainingMs).toBeLessThan(MATCH_BUDGET_MS - 2);
+    expect(budget.remainingMs).toBeGreaterThan(0);
+    budget.remainingMs = 0;
+    const { error, ms } = timedThrow(() => re.matchMap(['eee'], budget));
+    expect(error).toBeInstanceOf(RegexTimeoutError);
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS / 2);
+    // A call handed no budget has a whole one of its own.
+    expect(re.matchMap(['eee']).get('eee')).toBe(true);
+  });
+
+  it('a batch that timed out keeps none of its inputs as timed out: the longest it named still answers', () => {
+    const re = userRegex(String.raw`^(?=x|e)(\w+\s?)+$`);
+    const fine = 'x'.repeat(100);
+    expect(() => re.filter([fine, slowInput(30)])).toThrow(/one of 2 inputs \(the longest: "x{80}…" \(100 characters\)\)/);
+    expect(re.test(fine)).toBe(true);
+  });
+
+  it('an input a single match timed out on throws at once for a few seconds, then is matched again', () => {
+    useVirtualTime();
+    const re = userRegex(String.raw`^(?=e)(\w+\s?)+e$`);
+    const input = slowInput(30);
+    expect(() => re.test(input)).toThrow(RegexTimeoutError);
+    vi.advanceTimersByTime(4_000);
+    expect(timedThrow(() => re.test(input)).ms).toBeLessThan(MATCH_BUDGET_MS / 2);
+    vi.advanceTimersByTime(1_001);
+    expect(timedThrow(() => re.test(input)).ms).toBeGreaterThanOrEqual(MATCH_BUDGET_MS - 5);
+  });
+
+  it('a worker that fails is replaced on the next call, and its error ends nothing', async () => {
+    const re = userRegex('^(?!x)a');
+    expect(re.test('a')).toBe(true);
+    const worker = runningWorker();
+    expect(worker).toBeDefined();
+    // Not events.once: it would reject on the 'error' this test makes.
+    const exited = new Promise((resolve) => worker!.once('exit', resolve));
+    worker!.postMessage(null); // no request: the worker's handler throws, uncaught there
+    await exited;
+    expect(runningWorker()).toBeUndefined();
+    expect(re.test('a')).toBe(true);
+    expect(runningWorker()).not.toBe(worker);
   });
 });
 
@@ -150,6 +230,10 @@ describe('userRegex answers as RegExp does (A195)', () => {
     expect(userRegex(String.raw`(\w)\1`).linear).toBe(false);
     expect(userRegex('x{0,100}y').linear).toBe(false);
     expect(userRegex('sign IN', 'i').linear).toBe(false);
+    // The longest counted repeat the linear engine runs, measured on Node 22: 16.
+    expect(userRegex('x{16}').linear).toBe(true);
+    expect(userRegex('x{0,16}').linear).toBe(true);
+    expect(userRegex('x{17}').linear).toBe(false);
   });
 
   it('a pattern that does not compile throws the engine\'s diagnosis, as RegExp does', () => {
@@ -161,10 +245,21 @@ describe('userRegex answers as RegExp does (A195)', () => {
     expect(() => userRegex('a', 'y')).toThrow(/no g or y flag/);
   });
 
-  it('a filter longer than one chunk answers every input, in order', () => {
-    const lines = Array.from({ length: 2_500 }, (_, i) => `line ${i} ActivityManager`);
+  it('a filter of thousands of lines, some repeated, answers every input in order', () => {
+    const lines = Array.from({ length: 2_500 }, (_, i) => `line ${i % 2_000} ActivityManager`);
     const re = userRegex(String.raw`9\d* activitymanager`, 'i');
     expect(re.filter(lines)).toEqual(lines.map((l) => /9\d* activitymanager/i.test(l)));
+  });
+
+  it('matchMap answers each distinct input once, on either engine', () => {
+    for (const re of [userRegex('^Pay'), userRegex('^(?!x)Pay')]) {
+      expect([...re.matchMap(['Pay', 'Settings', 'Pay', 'Payee'])]).toEqual([
+        ['Pay', true],
+        ['Settings', false],
+        ['Payee', true],
+      ]);
+      expect(re.matchMap([]).size).toBe(0);
+    }
   });
 });
 
@@ -193,16 +288,33 @@ describe('every user pattern compiles in util/user-regex.ts (A195)', () => {
       e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
     );
 
+  /**
+   * A string's `.match(`, `.search(` and `.matchAll(` compile a string argument as a regex. Given a regex literal or a
+   * module constant (`BOUNDS_RE`) they run a fixed pattern; given anything else, these do — each a fixed one.
+   */
+  const HANDED: Record<string, number> = {
+    'adapters/android-start.ts': 1, // a start command's diagnosis line, from its READING row
+    'adapters/discovery.ts': 1, // a device.plist key, from fixed patterns
+    'adapters/typeable.ts': 2, // a typing path's refused characters (`refuses`), fixed classes
+  };
+  // Comments are not code: a doc naming `new RegExp(match)` compiles nothing.
+  const codes = (): [string, string][] =>
+    files(src)
+      .map((file): [string, string] => [relative(src, file), readFileSync(file, 'utf8')])
+      .filter(([path]) => path !== 'util/user-regex.ts')
+      .map(([path, text]) => [path, text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')]);
+  const counted = (re: RegExp): Record<string, number> =>
+    Object.fromEntries(
+      codes()
+        .map(([path, code]) => [path, (code.match(re) ?? []).length] as const)
+        .filter(([, count]) => count > 0),
+    );
+
   it('no file compiles a RegExp from a string but those listed, as many times as listed', () => {
-    const found: Record<string, number> = {};
-    for (const file of files(src)) {
-      const path = relative(src, file);
-      if (path === 'util/user-regex.ts') continue;
-      // Comments are not code: a doc naming `new RegExp(match)` compiles nothing.
-      const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-      const count = (code.match(/\bRegExp\(/g) ?? []).length;
-      if (count > 0) found[path] = count;
-    }
-    expect(found).toEqual(FIXED);
+    expect(counted(/\bRegExp\(/g)).toEqual(FIXED);
+  });
+
+  it('no file hands .match, .search or .matchAll anything but a regex literal or a constant, but those listed', () => {
+    expect(counted(/\.(?:match|search|matchAll)\(\s*(?!\/|[A-Z][A-Z0-9_]*\s*[),])/g)).toEqual(HANDED);
   });
 });

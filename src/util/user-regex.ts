@@ -1,51 +1,86 @@
 import { setFlagsFromString } from 'node:v8';
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads';
+import { monotonicNow } from './clock.js';
 
 /**
- * A regular expression a user wrote — a selector's `field~"…"`, an assert's `match`, an ocr assert's `match` and its
- * OCR fold (verify/ocr-fold.ts#readingMatch), get_logs' `grep` — run under a time bound (ADR 0048).
+ * A regular expression a user wrote — a selector's `field~"…"`, an assert's `match`, an ocr assert's `match` and
+ * its OCR fold (verify/ocr-fold.ts#readingMatch), get_logs' `grep` — run under a time bound (ADR 0048).
  *
  * Why: a JS regex runs synchronously on the event loop, and V8's default engine backtracks. An ambiguous pattern on a
  * reading that makes it fail late goes exponential — `^(\w+\s?)+$` on 30 `é` and a `!` took 4.6 s through the OCR
- * fold, `’.*’.*’.*’.*’.*’.*’X` on 150 `'` ran past 60 s — and the whole MCP server, every other tool call included,
- * waits for it. The trigger is in the reading, so no rule on the pattern alone can tell which will.
+ * fold, `’.*’.*’.*’.*’.*’.*’X` on 150 `'` ran past 60 s — and the whole MCP server, every other tool call
+ * included, waits for it. The trigger is in the reading, so no rule on the pattern alone can tell which will.
  *
  * How, exact either way:
- * - A pattern V8's linear engine can run (no lookahead, no backreference, no counted repeat past a few dozen, no `i`
- *   or `u` flag, on Node 22) is compiled with the `l` flag: matched in time linear in the input, same answers.
- *   Compiling with `l` is itself the probe — V8 refuses a pattern its linear engine cannot run.
+ * - A pattern V8's linear engine can run (no lookahead, no backreference, no counted repeat past 16, no `i` or `u`
+ *   flag, on Node 22) is compiled with the `l` flag: matched in time linear in the input, same answers. Compiling
+ *   with `l` is itself the probe — V8 refuses a pattern its linear engine cannot run.
  * - Any other runs in a worker thread, the caller blocked on Atomics.wait for at most MATCH_BUDGET_MS; past it the
  *   worker is terminated and the match throws RegexTimeoutError. A timed-out match has no verdict: never a no-match,
- *   never evidence of absence.
+ *   never evidence of absence. A batch (`matchMap`) is one worker call, and the calls that share a MatchBudget (one
+ *   selector resolution, one assert's read) draw on one MATCH_BUDGET_MS between them.
  *
  * Every user pattern compiles here (tests/util/user-regex.test.ts's source scan refuses a `new RegExp` elsewhere that
- * is not on its list of fixed patterns), so the next feature that takes one inherits the bound.
+ * is not on its list of fixed patterns, and a `.match(`, `.search(` or `.matchAll(` given anything but a regex
+ * literal), so the next feature that takes one inherits the bound.
  */
 
-/** How long one match — or one chunk of a batch (`filter`) — may run off the linear engine before it is stopped. */
+/** How long the matches of one MatchBudget — one call when none is shared — may run off the linear engine. */
 export const MATCH_BUDGET_MS = 100;
 
 /** How long the worker may take to start, once per worker: a start is no match, so it is not held to the budget. */
 const WORKER_START_MS = 5_000;
 
-/** How many inputs one worker call of `filter` carries: each chunk has the whole budget. */
-const FILTER_CHUNK = 1_000;
+/** How long an input a single match timed out on throws again at once, rather than spend another budget. */
+const TIMED_OUT_KEPT_MS = 5_000;
+
+/**
+ * A user's pattern that gave no verdict: stopped at its bound (RegexTimeoutError), the worker it runs in did not
+ * start (RegexWorkerError), or the engine refused to run it (RegexEngineError). Never a no-match: a catch that reads a
+ * miss as absence lets this through.
+ */
+export class UserRegexError extends Error {}
 
 /** A match of a user's pattern stopped at MATCH_BUDGET_MS: no verdict either way. */
-export class RegexTimeoutError extends Error {
-  constructor(source: string, flags: string, input: string) {
+export class RegexTimeoutError extends UserRegexError {
+  /** `inputs` is how many the stopped call carried; `input` the one named — the longest of several. */
+  constructor(source: string, flags: string, input: string, inputs = 1) {
+    const on = inputs === 1 ? preview(input) : `one of ${inputs} inputs (the longest: ${preview(input)})`;
     super(
-      `the pattern /${source}/${flags} ran past ${MATCH_BUDGET_MS} ms on ${preview(input)} and was stopped, ` +
-        'so there is no verdict either way. A lookahead, a backreference, a long counted repeat or the i flag keeps ' +
-        "a pattern off V8's linear engine, where a repeat inside a repeat such as (\\w+\\s?)+ can take exponential " +
-        'time: write it without one of them',
+      `the pattern /${source}/${flags} ran past ${MATCH_BUDGET_MS} ms on ${on} and was stopped, so there is no ` +
+        'verdict either way. A lookahead, a backreference, a long counted repeat or the i flag keeps a pattern off ' +
+        "V8's linear engine, where a repeat inside a repeat such as (\\w+\\s?)+ can take exponential time: write it " +
+        'without one of them',
     );
     this.name = 'RegexTimeoutError';
   }
 }
 
+/** The worker a pattern off the linear engine runs in did not start. */
+export class RegexWorkerError extends UserRegexError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RegexWorkerError';
+  }
+}
+
+/**
+ * What the engine threw running a pattern in the worker — a pattern too large to run overflows its stack — with the
+ * engine's message, and its error's name as `engineName`.
+ */
+export class RegexEngineError extends UserRegexError {
+  constructor(
+    message: string,
+    readonly engineName: string,
+  ) {
+    super(message);
+    this.name = 'RegexEngineError';
+  }
+}
+
 const preview = (input: string): string =>
-  JSON.stringify(input.length > 80 ? `${input.slice(0, 80)}…` : input) + (input.length > 80 ? ` (${input.length} characters)` : '');
+  JSON.stringify(input.length > 80 ? `${input.slice(0, 80)}…` : input) +
+  (input.length > 80 ? ` (${input.length} characters)` : '');
 
 /** One match's place: where it starts and what it matched. */
 export interface UserMatch {
@@ -53,17 +88,33 @@ export interface UserMatch {
   readonly text: string;
 }
 
+/**
+ * MATCH_BUDGET_MS shared by the worker calls handed it, so a caller that matches several patterns for one answer
+ * waits about the budget in all. Each call takes what its matches took, timed in the worker.
+ */
+export interface MatchBudget {
+  remainingMs: number;
+}
+
+/** A whole MATCH_BUDGET_MS, for the calls of one answer to share. */
+export const matchBudget = (): MatchBudget => ({ remainingMs: MATCH_BUDGET_MS });
+
 /** A user's pattern, compiled: every match under the bound. */
 export interface UserRegex {
   readonly source: string;
   readonly flags: string;
   /** Whether it ran on the linear engine (true) or runs in the worker under MATCH_BUDGET_MS (false). */
   readonly linear: boolean;
-  /** Whether `input` matches. Throws RegexTimeoutError past the budget. */
+  /** Whether `input` matches. Throws a UserRegexError (RegexTimeoutError past the budget). */
   test(input: string): boolean;
-  /** The first match in `input`, or null. Throws RegexTimeoutError past the budget. */
+  /** The first match in `input`, or null. Throws a UserRegexError (RegexTimeoutError past the budget). */
   exec(input: string): UserMatch | null;
-  /** `test` of each input, in order. Throws RegexTimeoutError when a chunk runs past the budget. */
+  /**
+   * `test` of each distinct input, in one worker call on `budget` (a whole one when none is handed). Throws a
+   * UserRegexError (RegexTimeoutError past what is left of the budget).
+   */
+  matchMap(inputs: Iterable<string>, budget?: MatchBudget): ReadonlyMap<string, boolean>;
+  /** `test` of each input, in order: `matchMap` of them. */
   filter(inputs: readonly string[]): boolean[];
 }
 
@@ -107,45 +158,68 @@ function compile(source: string, flags: string): UserRegex {
   new RegExp(source, flags); // throws the engine's diagnosis for a pattern that does not compile
   const linear = linearOf(source, flags);
   if (linear !== undefined) {
+    const matchMap = (inputs: Iterable<string>): Map<string, boolean> => {
+      const out = new Map<string, boolean>();
+      for (const input of inputs) if (!out.has(input)) out.set(input, linear.test(input));
+      return out;
+    };
     return {
       source,
       flags,
       linear: true,
       test: (input) => linear.test(input),
       exec: (input) => matchOf(linear.exec(input)),
+      matchMap,
       filter: (inputs) => inputs.map((input) => linear.test(input)),
     };
   }
-  // The input a match last timed out on: asked again (a poll re-reading the same text), it throws at once rather
-  // than spending another budget.
-  let timedOutOn: string | undefined;
-  const run = <T>(op: Op, inputs: readonly string[], shown: string): T => {
-    if (timedOutOn !== undefined && inputs.includes(timedOutOn)) throw new RegexTimeoutError(source, flags, timedOutOn);
-    const answer = inWorker(op, source, flags, inputs);
-    if (answer === TIMED_OUT) {
-      timedOutOn = inputs.length === 1 ? inputs[0] : shown;
-      throw new RegexTimeoutError(source, flags, shown);
+  // The inputs a single match timed out on, on a whole budget, each until when it throws again at once: a poll
+  // re-reading the same text spends one budget on it, not one per round. Not a batch's (which of its inputs ran long
+  // is not known), nor one stopped on what was left of a shared budget.
+  const timedOut = new Map<string, number>();
+  const stoppedBefore = (inputs: readonly string[]): string | undefined => {
+    const now = monotonicNow();
+    for (const [input, until] of timedOut) if (until <= now) timedOut.delete(input);
+    return inputs.find((input) => timedOut.has(input));
+  };
+  const run = <T>(op: Op, inputs: readonly string[], budget: MatchBudget): T[] => {
+    const stopped = stoppedBefore(inputs);
+    if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
+    const whole = budget.remainingMs >= MATCH_BUDGET_MS;
+    const answer = budget.remainingMs > 0 ? inWorker(op, source, flags, inputs, budget) : TIMED_OUT;
+    if (answer !== TIMED_OUT) return answer as T[];
+    if (inputs.length === 1 && whole) {
+      if (timedOut.size >= TIMED_OUT_KEPT) timedOut.clear();
+      timedOut.set(inputs[0], monotonicNow() + TIMED_OUT_KEPT_MS);
     }
-    return answer as T;
+    throw new RegexTimeoutError(source, flags, longest(inputs), inputs.length);
+  };
+  const matchMap = (inputs: Iterable<string>, budget = matchBudget()): Map<string, boolean> => {
+    const distinct = [...new Set(inputs)];
+    const out = new Map<string, boolean>();
+    if (distinct.length === 0) return out;
+    const answers = run<boolean>('test', distinct, budget);
+    distinct.forEach((input, i) => out.set(input, answers[i]));
+    return out;
   };
   return {
     source,
     flags,
     linear: false,
-    test: (input) => run<boolean[]>('test', [input], input)[0],
-    exec: (input) => run<(UserMatch | null)[]>('exec', [input], input)[0],
+    test: (input) => run<boolean>('test', [input], matchBudget())[0],
+    exec: (input) => run<UserMatch | null>('exec', [input], matchBudget())[0],
+    matchMap,
     filter: (inputs) => {
-      const out: boolean[] = [];
-      for (let i = 0; i < inputs.length; i += FILTER_CHUNK) {
-        const chunk = inputs.slice(i, i + FILTER_CHUNK);
-        out.push(...run<boolean[]>('test', chunk, longest(chunk)));
-      }
-      return out;
+      const tested = matchMap(inputs);
+      return inputs.map((input) => tested.get(input) === true);
     },
   };
 }
 
-/** The longest input of a chunk, named when the chunk times out: the likeliest culprit, and a real input. */
+/** Inputs kept per pattern as timed out, past which the oldest go. */
+const TIMED_OUT_KEPT = 64;
+
+/** The longest input of a batch, named when it times out: the likeliest culprit, and a real input. */
 const longest = (inputs: readonly string[]): string => inputs.reduce((a, b) => (b.length > a.length ? b : a), '');
 
 const matchOf = (m: RegExpExecArray | null): UserMatch | null => (m === null ? null : { index: m.index, text: m[0] });
@@ -155,8 +229,9 @@ type Op = 'test' | 'exec';
 const TIMED_OUT = Symbol('timed out');
 
 /**
- * The worker: compiles each request's pattern (the last one kept) and answers on the request's own port — the answers,
- * or what the engine threw — then flips the shared word the caller waits on. CommonJS source, evaluated: no file to resolve from src/ or dist/.
+ * The worker: compiles each request's pattern (the last one kept) and answers on the request's own port — the
+ * answers and how long they took, or what the engine threw — then flips the shared word the caller waits on.
+ * CommonJS source, evaluated: no file to resolve from src/ or dist/.
  */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -166,6 +241,7 @@ let keptKey;
 const done = () => { Atomics.store(word, 0, 1); Atomics.notify(word, 0); };
 done();
 parentPort.on('message', ({ port, op, source, flags, inputs }) => {
+  const began = performance.now();
   try {
     const key = flags + '/' + source;
     if (keptKey !== key) {
@@ -173,10 +249,11 @@ parentPort.on('message', ({ port, op, source, flags, inputs }) => {
       keptKey = key;
     }
     const re = kept;
-    port.postMessage({ answers: op === 'test' ? inputs.map((s) => re.test(s)) : inputs.map((s) => {
+    const answers = op === 'test' ? inputs.map((s) => re.test(s)) : inputs.map((s) => {
       const m = re.exec(s);
       return m === null ? null : { index: m.index, text: m[0] };
-    }) });
+    });
+    port.postMessage({ answers, ms: performance.now() - began });
   } catch (e) {
     port.postMessage({ error: String(e && e.message), name: String(e && e.name) });
   }
@@ -196,42 +273,61 @@ let running: Running | undefined;
  * Wait until the shared word is no longer 0, for at most `ms`: false when it is still 0. Atomics.wait keeps its own
  * time, so a test's fake clock cannot stretch the wait, and it wakes only on the worker's notify, which follows its 1.
  */
-const waitFor = (word: Int32Array, ms: number): boolean => Atomics.wait(word, 0, 0, ms) !== 'timed-out' || Atomics.load(word, 0) !== 0;
+const waitFor = (word: Int32Array, ms: number): boolean =>
+  Atomics.wait(word, 0, 0, ms) !== 'timed-out' || Atomics.load(word, 0) !== 0;
 
 function started(): Running {
   if (running !== undefined) return running;
   const word = new Int32Array(new SharedArrayBuffer(4));
-  // No execArgv of the parent's: a loader it was started with (`--import tsx`) would start in the worker too, waiting on
-  // the thread this blocks. V8's own flags are the process's, so the worker's engine is the caller's.
+  // No execArgv of the parent's: a loader it was started with (`--import tsx`) would start in the worker too,
+  // waiting on the thread this blocks. V8's own flags are the process's, so the worker's engine is the caller's.
   const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: word.buffer, execArgv: [] });
   worker.unref();
+  // A worker that fails is gone: the next call starts another. Listened to, its error is no uncaught one that would
+  // end the server.
+  worker.on('error', () => {
+    if (running?.worker === worker) running = undefined;
+  });
   if (!waitFor(word, WORKER_START_MS)) {
     void worker.terminate();
-    throw new Error(`the pattern worker did not start within ${WORKER_START_MS} ms`);
+    throw new RegexWorkerError(`the pattern worker did not start within ${WORKER_START_MS} ms`);
   }
   running = { worker, word };
   return running;
 }
 
-/** `op` of `source` on each input, in the worker, or TIMED_OUT past MATCH_BUDGET_MS (the worker terminated). */
-function inWorker(op: Op, source: string, flags: string, inputs: readonly string[]): unknown[] | typeof TIMED_OUT {
+/** The worker running now, if any: for tests/util/user-regex.test.ts to stop it under a call. */
+export const runningWorker = (): Worker | undefined => running?.worker;
+
+/**
+ * `op` of `source` on each input, in the worker, waiting at most what is left of `budget` and taking from it what the
+ * matches took; TIMED_OUT past it (the worker terminated).
+ */
+function inWorker(
+  op: Op,
+  source: string,
+  flags: string,
+  inputs: readonly string[],
+  budget: MatchBudget,
+): unknown[] | typeof TIMED_OUT {
   const { worker, word } = started();
   const { port1, port2 } = new MessageChannel();
   Atomics.store(word, 0, 0);
   worker.postMessage({ port: port2, op, source, flags, inputs }, [port2]);
-  const answered = waitFor(word, MATCH_BUDGET_MS);
+  const answered = waitFor(word, budget.remainingMs);
   const reply = answered ? receiveMessageOnPort(port1) : undefined;
   port1.close();
   if (reply === undefined) {
     // Terminated, not awaited: V8 stops a running match at its next interrupt check, and the next call starts anew.
+    budget.remainingMs = 0;
     running = undefined;
     void worker.terminate();
     return TIMED_OUT;
   }
-  const answer = reply.message as { answers: unknown[] } | { error: string; name: string };
-  if ('answers' in answer) return answer.answers;
-  // What the engine threw in the worker — a pattern too large to run overflows its stack — thrown here as it came.
-  const error = new Error(answer.error);
-  error.name = answer.name;
-  throw error;
+  const answer = reply.message as { answers: unknown[]; ms: number } | { error: string; name: string };
+  if ('answers' in answer) {
+    budget.remainingMs -= answer.ms;
+    return answer.answers;
+  }
+  throw new RegexEngineError(answer.error, answer.name);
 }

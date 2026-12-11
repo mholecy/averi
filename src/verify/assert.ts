@@ -9,7 +9,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { durationSchema, formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
 import { regexSource } from '../util/regex.js';
-import { userRegex } from '../util/user-regex.js';
+import { UserRegexError, userRegex } from '../util/user-regex.js';
 import { elementAssertSchema } from './element-assert.js';
 import {
   type BaselineFrame,
@@ -168,7 +168,10 @@ const ocrAssert = z
     ocr: z
       .object({
         text: z.string().optional(),
-        /** Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `userRegex(match)` (util/user-regex.ts); refused at parse when it does not compile. */
+        /**
+         * Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `userRegex(match)` (util/user-regex.ts);
+         * refused at parse when it does not compile.
+         */
         match: regexSource().optional(),
         /** Ink height in % of screen width, e.g. 3.8 — see text-parity.ts. */
         heightPct: z.number().positive().optional(),
@@ -387,9 +390,11 @@ export class Verifier {
    * The one step every assert runs through (A20): run its plan — whichever poll it is — and map the verdict to the
    * AssertResult, applying VerifierOptions.persistentRead once. A PersistentReadError (D21 — a read no wait cures,
    * which every poll throws at once, after its one read) is the assert's failing result under `fail`, its message the
-   * detail; under `throw`, and for any other error, it propagates as it came. Applied here once, no assert can
-   * forget it: one that did would reject a whole verify leg (run/verify.ts), losing its frame, screenshot and health
-   * line — what `fail` keeps.
+   * detail; under `throw`, and for any other error, it propagates as it came. A user's pattern that gave no verdict
+   * (util/user-regex.ts#UserRegexError, ADR 0048) the same: under `fail` the failing result, its detail saying there
+   * is no verdict; under `throw` an error naming the assert, the UserRegexError its cause. Applied here once, no
+   * assert can forget it: one that did would reject a whole verify leg (run/verify.ts), losing its frame, screenshot
+   * and health line — what `fail` keeps.
    */
   private async decided({ description, run }: PlannedAssert): Promise<AssertResult> {
     try {
@@ -398,6 +403,10 @@ export class Verifier {
     } catch (e) {
       if (this.persistentRead === 'fail' && e instanceof PersistentReadError) {
         return { description, pass: false, detail: e.message };
+      }
+      if (e instanceof UserRegexError) {
+        if (this.persistentRead === 'fail') return { description, pass: false, detail: `no verdict — ${e.message}` };
+        throw new Error(`${description}: no verdict — ${e.message}`, { cause: e });
       }
       throw e;
     }
@@ -435,13 +444,15 @@ export class Verifier {
     // compile (element-assert.ts).
     const pattern = match === undefined ? undefined : userRegex(match);
     // The node's texts as a selector reads them (ui-tree/selectors.ts#textsOf): a masked reading all bullets, so the
-    // assert is no oracle for what the bullets hide (ADR 0043, the A189 amendment).
-    const contentMatches = (n: UiNode): boolean => {
-      const values = textsOf(n);
-      if (text !== undefined) return values.includes(text);
-      if (pattern !== undefined) return values.some((v) => pattern.test(v));
-      if (error !== undefined) return n.error === error;
-      return true;
+    // assert is no oracle for what the bullets hide (ADR 0043, the A189 amendment). A `match` tests the texts of every
+    // node found in one call, as a selector's `~` does (ADR 0048).
+    const anyContentMatches = (found: readonly UiNode[]): boolean => {
+      if (text === undefined && pattern !== undefined) {
+        const tested = pattern.matchMap(found.flatMap(textsOf));
+        return [...tested.values()].includes(true);
+      }
+      if (text !== undefined) return found.some((n) => textsOf(n).includes(text));
+      return found.some((n) => error === undefined || n.error === error);
     };
     // Which literal string was expected to be SOMEONE's whole label — the only
     // kind of miss a containment hint explains. A `match` is already a regex
@@ -458,7 +469,7 @@ export class Verifier {
       this.treePoll<ElementMiss>(
         (tree) => {
           const found = findBySpec(tree, element);
-          if (found.some(contentMatches)) return { pass: true };
+          if (anyContentMatches(found)) return { pass: true };
           if (found.length === 0) return undefined;
           // The element is there but says the wrong thing — worth reporting at
           // the deadline, not worth ending the poll for.

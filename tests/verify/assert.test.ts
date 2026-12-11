@@ -19,6 +19,7 @@ import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 import { escapeRegExp } from '../../src/util/regex.js';
 import { Shot } from '../../src/verify/shot.js';
+import { RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on
 // (tests/helpers/sleep-recorder.ts): the stability delay is capture.ts's
@@ -3317,5 +3318,47 @@ describe('resultText', () => {
     );
     // An empty detail says nothing, so it adds no dash.
     expect(resultText({ description: 'd', pass: false, detail: '' })).toBe('d');
+  });
+});
+
+// A195 (ADR 0048): a `match` that gives no verdict (util/user-regex.ts#UserRegexError) is neither a pass nor a miss.
+// Verifier.decided maps it once for every assert, as it maps a PersistentReadError: under 'fail' the assert's failing
+// result saying so, under 'throw' (a flow's) an error naming the assert, the stopped match its cause.
+describe('a match that gives no verdict', () => {
+  const SLOW = String.raw`^(?=e)(\w+\s?)+$`;
+  const slowFake = () => {
+    resetLayout();
+    return new FakeAdapter({ s: screen(el({ role: 'text', identifier: 'slow', label: `${'e'.repeat(30)}!` })) }, 's');
+  };
+
+  it("under persistentRead 'fail': the assert fails, its detail saying there is no verdict and why", async () => {
+    const result = await new Verifier(slowFake(), { ...FAST, persistentRead: 'fail' }).assert({ element: { id: 'slow' }, match: SLOW });
+    expect(result.pass).toBe(false);
+    expect(result.description).toBe(`element id:"slow" matching /${SLOW}/ exists`);
+    expect(result.detail).toMatch(/^no verdict — the pattern \/.*\/ ran past 100 ms on "e{30}!" and was stopped/);
+  });
+
+  it("under persistentRead 'throw': an error naming the assert, the RegexTimeoutError its cause", async () => {
+    const error = (await new Verifier(slowFake(), FAST).assert({ element: { id: 'slow' }, match: SLOW }).catch((e: unknown) => e)) as Error;
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toMatch(new RegExp(`^${escapeRegExp(`element id:"slow" matching /${SLOW}/ exists: no verdict — the pattern`)}`));
+    expect(error.cause).toBeInstanceOf(RegexTimeoutError);
+  });
+
+  it('a match tests the texts of every node found in one call, not one call a node', async () => {
+    resetLayout();
+    const rows = Array.from({ length: 30 }, (_, i) => el({ role: 'text', identifier: 'row', label: `Row ${i}` }));
+    const fake = new FakeAdapter({ s: screen(...rows) }, 's');
+    const re = userRegex('^(?!x)Row 29$');
+    const matchMap = vi.spyOn(re, 'matchMap');
+    const test = vi.spyOn(re, 'test');
+    try {
+      expect(await new Verifier(fake, FAST).assert({ element: { id: 'row' }, match: '^(?!x)Row 29$' })).toMatchObject({ pass: true });
+      expect(test).not.toHaveBeenCalled();
+      expect(matchMap).toHaveBeenCalledTimes(1);
+      expect([...matchMap.mock.calls[0][0]]).toHaveLength(30);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

@@ -30,7 +30,10 @@ export const elementAssertSchema: z.ZodType<ElementAssert> = z
     element: elementSpecSchema,
     absent: z.boolean().optional(),
     text: z.string().optional(),
-    /** Unanchored, no flags — assert.ts compiles it as `userRegex(match)` (util/user-regex.ts); refused at parse when it does not compile. */
+    /**
+     * Unanchored, no flags — assert.ts compiles it as `userRegex(match)` (util/user-regex.ts); refused at parse when
+     * it does not compile.
+     */
     match: regexSource().optional(),
     error: z.string().optional(),
     timeout: durationSchema.optional(),

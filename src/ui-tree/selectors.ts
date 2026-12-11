@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Point, Selector, UiNode } from '../adapters/types.js';
 import { errorMessage } from '../util/error-message.js';
-import { userRegex, type UserRegex } from '../util/user-regex.js';
+import { matchBudget, userRegex, type UserRegex } from '../util/user-regex.js';
 import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
 import { printedText } from './masked-value.js';
@@ -146,18 +146,35 @@ function fieldValues(node: UiNode, field: Field): (string | null)[] {
  */
 export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
 
-function matches(node: UiNode, conditions: Condition[]): boolean {
-  return conditions.every((cond) => {
-    const values = fieldValues(node, cond.field).filter((v): v is string => v !== null);
-    if (cond.op === 'eq') return values.includes(cond.value);
-    return values.some((v) => cond.re.test(v));
-  });
+/** The strings of `field` that a condition on it reads, of every node under `root`. */
+function valuesUnder(root: UiNode, field: Field): string[] {
+  const out: string[] = [];
+  const walk = (node: UiNode): void => {
+    for (const v of fieldValues(node, field)) if (v !== null) out.push(v);
+    node.children.forEach(walk);
+  };
+  walk(root);
+  return out;
 }
 
+/**
+ * Each node under `root` that every condition holds of. A `re` condition off the linear engine tests every distinct
+ * string its field holds in the tree in one worker call (util/user-regex.ts#UserRegex.matchMap), the calls of one
+ * resolution sharing one MatchBudget: a node at a time, each a worker round trip, a 1500-node tree took 32–36 ms, and
+ * twenty nodes each near the budget held the server for 1.4 s with no throw (ADR 0048).
+ */
 function findMatching(root: UiNode, conditions: Condition[]): UiNode[] {
+  const budget = matchBudget();
+  const holds = conditions.map((cond): ((v: string) => boolean) => {
+    if (cond.op === 'eq') return (v) => v === cond.value;
+    if (cond.re.linear) return (v) => cond.re.test(v);
+    const tested = cond.re.matchMap(valuesUnder(root, cond.field), budget);
+    return (v) => tested.get(v) === true;
+  });
   const found: UiNode[] = [];
   const walk = (node: UiNode) => {
-    if (matches(node, conditions)) found.push(node);
+    const matches = conditions.every((cond, i) => fieldValues(node, cond.field).some((v) => v !== null && holds[i](v)));
+    if (matches) found.push(node);
     node.children.forEach(walk);
   };
   walk(root);
@@ -221,9 +238,9 @@ export const withArea = (found: readonly UiNode[]): UiNode[] => found.filter(has
 
 /**
  * The id a target names ALONE — one exact `id` and nothing else (`id:"x"`, `{ id: x }`) — or undefined. Only then is
- * "no tree read held a match" a statement about the id (miss.ts's `noIdListed`, `idUnlisted`): the fields AND (`matches`), so
- * `{ id, text }` misses with the id in every read when the text is what never matched; and a regex id (`id~"…"`)
- * names no one id.
+ * "no tree read held a match" a statement about the id (miss.ts's `noIdListed`, `idUnlisted`): the fields AND
+ * (`findMatching`), so `{ id, text }` misses with the id in every read when the text is what never matched; and a
+ * regex id (`id~"…"`) names no one id.
  */
 export function soleIdOf(target: Target): string | undefined {
   const conditions = typeof target === 'string' ? parseSelector(target) : conditionsOf(target);

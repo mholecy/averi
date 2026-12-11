@@ -14,6 +14,7 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { ACTIVE_WINDOW_HINT, missCarried, missNote } from '../../src/ui-tree/miss.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
+import { RegexTimeoutError } from '../../src/util/user-regex.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on
@@ -3049,6 +3050,27 @@ flows:
     expect(error).toBeInstanceOf(Error);
     expect(error.message).toMatch(/ran past \d+ ms on "e{30}!" and was stopped, so there is no verdict either way/);
     expect((error as FlowError).trace?.some((t) => t.action === 'optional')).toBe(false);
+  });
+
+  // The engine reads the cause chain (engine.ts#noVerdictIn): an error a stopped match caused is no verdict either,
+  // and not a tap refused on a present element — it fails the flow as it came, never as "optional step not skipped".
+  it('inside `optional:`, an error a stopped match caused fails the flow as it came, not as a refused tap', async () => {
+    const fake = new FakeAdapter({ s: screen(el({ identifier: 'go' })) }, 's');
+    const stopped = new RegexTimeoutError('^(?=e)(\\w+\\s?)+$', '', 'eee!');
+    fake.tap = async () => {
+      throw Object.assign(new Error('the look after back failed', { cause: stopped }), { refusedOnPresentElement: true as const });
+    };
+    const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - tap: { id: go }
+`);
+    const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+    expect(error.message.split('\n')[0]).toBe('the look after back failed');
+    expect(error.trace?.some((t) => t.action === 'optional')).toBe(false);
   });
 });
 
