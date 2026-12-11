@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
-import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint } from '../../src/ui-tree/selectors.js';
+import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
   role: 'container',
@@ -154,6 +154,51 @@ describe('findAll', () => {
     expect([...INTERACTIVE_ROLES]).toEqual(['button', 'textfield', 'switch', 'checkbox', 'radiobutton', 'slider']);
     for (const role of INTERACTIVE_ROLES) expect(isInteractive(node({ role }))).toBe(true);
     for (const role of ['text', 'container', 'image', '']) expect(isInteractive(node({ role }))).toBe(false);
+  });
+});
+
+describe('a masked reading is matched as printed (ADR 0043, the A189 amendment, backlog A180)', () => {
+  // A hidden Material password (secure, its plain text read, its label repeating it), Android's show-the-last-character
+  // field, and a field said plain: every selector reads the first two as ui_snapshot prints them.
+  const hidden = node({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true });
+  const partly = node({ role: 'textfield', identifier: 'pin', label: '•••••t', value: '•••••t', secure: true });
+  const plain = node({ role: 'textfield', identifier: 'shown', label: 'Secret42', value: 'Secret42', secure: false });
+  // A padded password: uiautomator's label trimmed, its value as dumped.
+  const padded = node({ role: 'textfield', identifier: 'padded', label: 'hunter2', value: 'hunter2 ', secure: true });
+  const masked = node({ role: 'container', children: [hidden, partly, plain, padded] });
+  const ids = (selector: string) => findAll(masked, selector).map((n) => n.identifier);
+
+  it.each([
+    ['value:"Secret42"', ['shown']],
+    ['text:"Secret42"', ['shown']],
+    ['label:"Secret42"', ['shown']],
+    ['value~"^S"', ['shown']],
+    ['text~"42$"', ['shown']],
+    ['value:"••••••••"', ['pw', 'padded']],
+    ['label:"••••••••"', ['pw']],
+    ['value:"••••••"', ['pin']],
+    ['value~"^•+$"', ['pw', 'pin', 'padded']],
+    ['label:"hunter2"', []],
+    ['label~"^h"', []],
+    ['text:"hunter2"', []],
+    ['label:"•••••••"', ['padded']],
+  ])('%s finds %j', (selector, found) => {
+    expect(ids(selector)).toEqual(found);
+  });
+
+  it('textsOf: the label and value a `text` condition reads, as printed, those the node has', () => {
+    expect(textsOf(hidden)).toEqual(['••••••••', '••••••••']);
+    expect(textsOf(partly)).toEqual(['••••••', '••••••']);
+    expect(textsOf(plain)).toEqual(['Secret42', 'Secret42']);
+    expect(textsOf(node({ label: 'Pay', value: null }))).toEqual(['Pay']);
+    expect(textsOf(node({}))).toEqual([]);
+  });
+
+  it('the spec form alike, and the node found is the read one, its text as read', () => {
+    expect(findBySpec(masked, { text: 'Secret42' })).toEqual([plain]);
+    const [found] = findBySpec(masked, { text: '••••••••' });
+    expect(found).toBe(hidden);
+    expect(found.value).toBe('Secret42');
   });
 });
 

@@ -583,6 +583,26 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     }
   });
 
+  it("reads a secure input's reading with no bullet as printed: all bullets to compare, by its length to say (A189)", async () => {
+    // A hidden Material password field: `password="true"` over its plain text, its label repeating it (the lab's
+    // views-password-reveal). Its text is no oracle: an assert of it fails, by its length; its bullets pass.
+    resetLayout();
+    const hidden = el({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true });
+    const verifier = new Verifier(new FakeAdapter({ s: screen(hidden) }, 's'), FAST);
+    const typed = await verifier.assert({ element: { id: 'pw' }, text: 'Secret42' });
+    expect(typed.detail).toBe('element found but content was: <8 characters>');
+    expect((await verifier.assert({ element: { id: 'pw' }, match: '^S' })).pass).toBe(false);
+    expect((await verifier.assert({ element: { id: 'pw' }, text: '••••••••' })).pass).toBe(true);
+    // A contains-hint, and a folded one, over the subject read it as printed too: no printed text holds `Secret`, nor
+    // differs from `Sécret 42` only in a diacritic.
+    resetLayout();
+    const spaced = el({ role: 'textfield', identifier: 'pw', label: 'Secret 42', value: 'Secret 42', secure: true });
+    const hinted = new Verifier(new FakeAdapter({ s: screen(spaced) }, 's'), FAST);
+    for (const text of ['Secret', 'Sécret 42']) {
+      expect((await hinted.assert({ element: { id: 'pw' }, text })).detail).toBe('element found but content was: <9 characters>');
+    }
+  });
+
   // A card row's `Visa •••• 4321` and an account's `Checking • 1234` are app text, not a mask over what was typed; an
   // input the source marks plain (`secure: false`) typed its bullets itself. Only a secure or not-known-plain input's
   // partly masked reading is said by its length — and a revealed password in a plain field stays quoted.
@@ -639,20 +659,15 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     );
   });
 
-  it("says a not-known-plain input's partly masked value by its length in the hint too, as its content line does (A147)", async () => {
-    // The hint names the assert's subject as the content line does (ui-tree/node-words.ts#SubjectPolicy): a
-    // partly masked reading of an input not known to be plain holds typed characters, so the hint gives it by its
-    // length and rect, never quoted.
+  it("says a not-known-plain input's partly masked value by its length, and no hint tells what its bullets hide (A147, A189)", async () => {
+    // A partly masked reading of an input not known to be plain holds typed characters: the content line gives it by
+    // its length (ui-tree/node-words.ts#SubjectPolicy), and the contains-hint reads it as printed, all bullets
+    // (ui-tree/masked-value.ts#printedText) — so no hint says the reading holds `4321`.
     resetLayout();
     const fake = new FakeAdapter({ s: screen(el({ role: 'textfield', identifier: 'card', label: 'Card number', value: '•••• 4321' })) }, 's');
     const result = await new Verifier(fake, FAST).assert({ element: { id: 'card' }, text: '4321' });
     expect(result.pass).toBe(false);
-    expect(result.detail).toBe(
-      'element found but content was: "Card number" (value <9 characters>)\n' +
-        '  no node has this exact text, but 1 node(s) CONTAIN it as a whole segment:\n' +
-        '    id=card value=<9 characters> at 0,20 100x10\n' +
-        '    (iOS combines a container\'s children into one accessibility element — use match: "4321" for a cross-platform assert)',
-    );
+    expect(result.detail).toBe('element found but content was: "Card number" (value <9 characters>)');
   });
 
   it('keeps the subject round\'s hint when the subject is gone from a later read (A66)', async () => {

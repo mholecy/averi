@@ -1070,6 +1070,39 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     });
   });
 
+  describe("ui_snapshot prints a secure input's reading with no bullet as bullets, and says so beneath (ADR 0043, A189)", () => {
+    // The lab's views-password-reveal (A163): a hidden Material password field is dumped `password="true"` over its
+    // plain text, and an empty one over its hint; neither has a content-desc, so the label repeats the text.
+    const rect = { x: 0, y: 100, width: 1080, height: 120 };
+    const field = (identifier: string, text: string, secure: boolean) => node({ role: 'textfield', identifier, label: text, value: text, secure, rect });
+    const tree = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [field('hidden', 'Secret42', true), field('empty', 'Password', true), field('shown', 'Secret42', false)] });
+    const read = async (filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts;
+    };
+    const LINE = (id: string) =>
+      `textfield id:${id} (0,100 1080x120): secure but read with no bullet, so printed as 8 bullets — an empty field reads its hint this way ` +
+      "(a classic Android EditText; idb its placeholder), so 8 may be the hint's length rather than a typed one";
+
+    it('the hidden text and the empty field\'s hint alike, label and value, each a line of the note; a field said plain as read', async () => {
+      const [json, note] = await read();
+      expect(JSON.parse(json).children.map((n: UiNode) => [n.identifier, n.label, n.value])).toEqual([
+        ['hidden', '••••••••', '••••••••'],
+        ['empty', '••••••••', '••••••••'],
+        ['shown', 'Secret42', 'Secret42'],
+      ]);
+      expect(note).toBe([LINE('hidden'), LINE('empty')].join('\n'));
+    });
+
+    it('the filter matches the printed field, and the note lists only the fields the JSON shows', async () => {
+      expect(await read('id:hidden value:"Secret42"')).toEqual(['[]', '0 matches for id:hidden value:"Secret42" in a tree of 4 nodes (roles: textfield ×3, container ×1)']);
+      const [json, note] = await read('value:"••••••••" id:hidden');
+      expect(JSON.parse(json)).toEqual([expect.objectContaining({ identifier: 'hidden', value: '••••••••' })]);
+      expect(note).toBe(LINE('hidden'));
+      expect((await read('id:shown'))[1]).toBeUndefined();
+    });
+  });
+
   it("ui_snapshot prints no `frameworkId` — screen identity's mark (types.ts#UiNode.frameworkId), not the agent's: the snapshot reads as before it", async () => {
     const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
     const marked = { ...plain, frameworkId: true as const };

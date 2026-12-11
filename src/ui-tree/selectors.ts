@@ -3,6 +3,7 @@ import type { Point, Selector, UiNode } from '../adapters/types.js';
 import { errorMessage } from '../util/error-message.js';
 import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
+import { printedText } from './masked-value.js';
 
 /**
  * Selector syntax (ARCHITECTURE.md §3): whitespace-separated conditions, all must match.
@@ -13,6 +14,7 @@ import { rectCentre } from './geometry.js';
  * Fields: id, text, role, label, value.
  *   `:` exact match (case-sensitive). `~` regex match (unanchored).
  *   `text` matches against label OR value; the others match their own field.
+ *   A label or value is matched as averi prints it (`fieldValues`), a masked reading all bullets.
  * Values with spaces must be double-quoted. Conditions are separated by any
  * whitespace (a tab or a newline as a space).
  */
@@ -114,20 +116,33 @@ function unquotedSpaceHint(parsed: Condition[], gap: string, rest: string): stri
   return `${rule} — did you mean ${last.field}${op}"${whole}"?`;
 }
 
+/**
+ * What a condition on `field` reads of `node`. A label or value is read as averi prints it (ADR 0043, the A157 and A189
+ * amendments; backlog A180): a reading masked-value.ts#isMaskedReading names — an input's reading masked in part, a
+ * secure one with no bullet — all bullets (masked-value.ts#printedText), so a `value:` copied from ui_snapshot selects
+ * the field in every tool, and no selector probes what the bullets hide (`value~"^S"`). The node matched is the read
+ * one: a fill compares its text as read.
+ */
 function fieldValues(node: UiNode, field: Field): (string | null)[] {
   switch (field) {
     case 'id':
       return [node.identifier];
     case 'text':
-      return [node.label, node.value];
+      return [printedText(node, node.label), printedText(node, node.value)];
     case 'role':
       return [node.role];
     case 'label':
-      return [node.label];
+      return [printedText(node, node.label)];
     case 'value':
-      return [node.value];
+      return [printedText(node, node.value)];
   }
 }
+
+/**
+ * A node's label and value, those it has, as a `text` condition reads them (`fieldValues`): a masked reading as printed
+ * (ui-tree/masked-value.ts#printedText), so whatever compares a node's text through it reads what a selector reads.
+ */
+export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
 
 function matches(node: UiNode, conditions: Condition[]): boolean {
   return conditions.every((cond) => {

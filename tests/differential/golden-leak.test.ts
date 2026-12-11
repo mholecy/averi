@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK } from '../../scripts/differential/differential.js';
 import { censusReport } from '../../scripts/differential/golden.js';
 import { IOS_ROLE_MAP } from '../../src/adapters/ios-node.js';
-import { EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASK, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, UNMASKED_SECURE_TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
+import { everyNode } from '../../src/adapters/types.js';
+import { parseDump } from '../helpers/android-dumps.js';
+import { APP_COPY_IN_TREE_READ, EXCUSES, inputsIn, IOS_INPUT_TYPES, leakCheck, MASK, OWN_ARGUMENTS, quotesIn, sentinelled, swapped, TREE_READ, type Excuse, type Input, type Replied } from '../../scripts/differential/golden-spec/leak.js';
 
 // The golden leak judge (scripts/differential/golden-spec/leak.ts): ADR 0043's A54 rule — no reply quotes an input's
 // own text — judged over every replayed reply. Its reading of a raw tree's inputs, the sentinel transform, and the
@@ -45,7 +47,7 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
     ]);
   });
 
-  it('uiautomator: an EditText, an AutoCompleteTextView, a Compose scroll text input, any node marked password — their text decoded', () => {
+  it('uiautomator: an EditText, an AutoCompleteTextView, a Compose scroll text input — their text decoded; a node marked password of no input class none, as averi reads it (A181)', () => {
     const payload = dump(
       node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: 'Jan &#352;', focusable: 'true', 'long-clickable': 'true' }),
       node({ class: 'android.widget.EditText', 'resource-id': 'a.name', text: '' }),
@@ -54,6 +56,7 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
       node({ class: 'android.widget.ScrollView', 'resource-id': 'a.list', text: '', focusable: 'true', 'long-clickable': 'false' }),
       node({ class: 'android.widget.TextView', 'resource-id': 'a.title', text: 'Name' }),
       node({ class: 'android.view.View', 'resource-id': 'a.pin', text: '•••••t', password: 'true' }),
+      node({ class: 'android.widget.EditText', 'resource-id': 'a.pin', text: '•••••t', password: 'true' }),
     );
     expect(inputsIn(payload, 'uiautomator')).toEqual([
       { key: 'a.name#0', value: 'Jan Š', secure: false },
@@ -61,6 +64,14 @@ describe('inputsIn: the inputs of a raw tree, as the harness reads them', () => 
       { key: '#0', value: 'Bra', secure: false },
       { key: 'a.user#0', value: 'jan', secure: false },
       { key: 'a.pin#0', value: '•••••t', secure: true },
+    ]);
+    // averi's own reading of the same dump: the same inputs, so the judge judges what averi masks (A181).
+    expect([...everyNode(parseDump(payload))].filter((n) => n.role === 'textfield').map((n) => [n.identifier, n.secure ?? null])).toEqual([
+      ['a.name', null],
+      ['a.name', null],
+      [null, null],
+      ['a.user', null],
+      ['a.pin', true],
     ]);
   });
 
@@ -110,6 +121,21 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
       ['pin#0', '••••ZqaXvaKwa'],
       ['card#0', 'ZqbXvbKwb'],
     ]);
+  });
+
+  it("with no bullet (A189): a secure field's sentinel bare and padded, as a hidden password field reads its plain text; a plain one's as ever", () => {
+    const payload = idb(
+      { type: 'TextField', subrole: 'AXSecureTextField', AXUniqueId: 'pin', AXValue: '4 digits' },
+      { type: 'TextField', AXUniqueId: 'name', AXValue: 'Jan' },
+    );
+    const s = sentinelled(payload, 'idb', new Map(), 'none');
+    expect(inputsIn(s.payload, 'idb')).toEqual([
+      { key: 'pin#0', value: 'ZqaXvaKwa ', secure: true },
+      { key: 'name#0', value: 'ZqbXvbKwb', secure: false },
+    ]);
+    expect(s.swaps).toEqual([['4 digits', 'ZqaXvaKwa '], ['Jan', 'ZqbXvbKwb']]);
+    const dumped = sentinelled(dump(node({ class: 'android.widget.EditText', 'resource-id': 'a.pin', password: 'true', text: 'Password' })), 'uiautomator', new Map(), 'none');
+    expect(inputsIn(dumped.payload, 'uiautomator')).toEqual([{ key: 'a.pin#0', value: 'ZqaXvaKwa ', secure: true }]);
   });
 
   it('idb and uiautomator: AXValue, and `text` (added where the dump writes none); a second tree of the capture keeps the first\'s sentinels by key', () => {
@@ -190,10 +216,10 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
   const judged = (row: Replied, input: Input = NAME) => leakCheck('r/f', 'values', [row], [input], EXCUSES);
 
   it('are the four', () => {
-    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', 'an unmasked secure reading in the tree read', 'a mask']);
+    expect(EXCUSES.map((e) => e.name)).toEqual(['own arguments', 'the tree read', "the app's copy in the tree read", 'a mask']);
   });
 
-  it('on an input\'s text in the tree read, at most one excuse answers for the run judged: by its secure mark and its bullets — none for a secure reading masked in part', () => {
+  it('on an input\'s text in the tree read, at most one excuse answers for the run judged: by its secure mark and its bullets — none for a secure reading that is no mask', () => {
     const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
     const which = (value: string, secure: boolean) => {
       const input: Input = { key: 'f#0', value, secure };
@@ -201,7 +227,7 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     };
     expect(which('Visa •••• 4321', false)).toEqual(['the tree read']);
     expect(which('Visa •••• 4321', true)).toEqual([]);
-    expect(which('4 digits', true)).toEqual(['an unmasked secure reading in the tree read']);
+    expect(which('4 digits', true)).toEqual([]);
     expect(which('4 digits', false)).toEqual(['the tree read']);
     expect(which('••••', true)).toEqual(['a mask']);
     expect(which('••••', false)).toEqual(['a mask']);
@@ -213,28 +239,38 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     expect(judged(asked('ui_snapshot', `${tree}${BLOCK}⚠ near "Jan Šťastný"`)).mismatch).toBeDefined();
     expect(judged(asked('ui_snapshot', '⚠ "Jan Šťastný" is not JSON')).mismatch).toBeDefined();
     expect(judged(asked('assert', tree)).mismatch).toBeDefined();
-    // A secure field's text with no bullet is not the tree read's: it has a name of its own.
+    // A secure field's text with no bullet is not the tree read's: averi prints it all bullets (A189).
     expect(TREE_READ.excuses(asked('ui_snapshot', tree), 'Jan ', { ...NAME, secure: true })).toBe(false);
   });
 
-  it('an unmasked secure reading in the tree read: idb\'s placeholder of an empty secure field — its own excuse, not in the note', () => {
+  it("a secure reading with no bullet has no excuse (A189): idb's placeholder of an empty secure field, printed all bullets, quotes nothing", () => {
     const PIN: Input = { key: 'pin#0', value: '4 digits', secure: true };
-    const tree = '[\n  {\n    "role": "textfield",\n    "secure": true,\n    "value": "4 digits"\n  }\n]';
-    const inJson = asked('ui_snapshot', tree);
-    expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', PIN)).toBe(true);
-    expect(judged(inJson, PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: an unmasked secure reading in the tree read 1)");
-    const inNote = asked('ui_snapshot', `[]${BLOCK}⚠ pin reads "4 digits"`);
-    expect(EXCUSES.filter((e) => e.excuses(inNote, 'digi', PIN))).toEqual([]);
-    expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', { ...PIN, secure: false })).toBe(false);
+    const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "secure": true,\n    "value": "${value}"\n  }\n]`);
+    expect(judged(json('••••••••'), PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text");
+    expect(EXCUSES.filter((e) => e.excuses(json('4 digits'), 'digi', PIN))).toEqual([]);
+    expect(judged(json('4 digits'), PIN).mismatch).toBe("quotes an input's text: 1 of 1 replies");
   });
 
-  it('on the lab\'s captured views-password-reveal (A163): a shown password is the tree read\'s; Material\'s hidden one and its empty one\'s hint are an unmasked secure reading', () => {
+  it("the app's copy in the tree read: a secure input's text outside every input's label and value (the lab's form-errors PIN error), nowhere else", () => {
+    const PIN: Input = { key: 'pin#0', value: '4 digits', secure: true };
+    const tree = (value: string, label: string | null = null) =>
+      asked('ui_snapshot', JSON.stringify([{ role: 'textfield', label, secure: true, error: 'PIN must have 4 digits', value }, { role: 'text', label: 'Use 4 digits' }], null, 2));
+    expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••'), 'digi', PIN)).toBe(true);
+    expect(judged(tree('••••••••'), PIN).reply).toBe("No reply quotes an input's text: 1 reply, 1 text (excused: the app's copy in the tree read 1)");
+    // An input's value or label holding it, a plain input's text, the note beneath: no.
+    expect(APP_COPY_IN_TREE_READ.excuses(tree('4 digits'), 'digi', PIN)).toBe(false);
+    expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••', 'PIN, 4 digits'), 'digi', PIN)).toBe(false);
+    expect(APP_COPY_IN_TREE_READ.excuses(tree('••••••••'), 'digi', { ...PIN, secure: false })).toBe(false);
+    expect(APP_COPY_IN_TREE_READ.excuses(asked('ui_snapshot', `[]${BLOCK}PIN must have 4 digits`), 'digi', PIN)).toBe(false);
+  });
+
+  it('on the lab\'s captured views-password-reveal (A163, A189): a shown password is the tree read\'s; Material\'s hidden one and its empty one\'s hint have no excuse, averi printing them all bullets', () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-password-reveal.xml', import.meta.url), 'utf8');
     const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
     const which = (input: Input) => EXCUSES.filter((e) => e.excuses(json(input.value ?? ''), [...(input.value ?? '')].slice(-4).join(''), input)).map((e) => e.name);
     expect(inputsIn(xml, 'uiautomator').map((input) => [input.key, input.value ?? null, input.value === undefined ? [] : which(input)])).toEqual([
-      ['lab.views-password-reveal.view.empty#0', 'Password', ['an unmasked secure reading in the tree read']],
-      ['lab.views-password-reveal.view.hidden#0', 'Secret42', ['an unmasked secure reading in the tree read']],
+      ['lab.views-password-reveal.view.empty#0', 'Password', []],
+      ['lab.views-password-reveal.view.hidden#0', 'Secret42', []],
       ['lab.views-password-reveal.view.shown#0', 'Secret42', ['the tree read']],
       ['lab.views-password-reveal.compose.empty#0', null, []],
       ['lab.views-password-reveal.compose.hidden#0', '••••••••', ['a mask']],

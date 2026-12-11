@@ -109,6 +109,13 @@ describe('renderedTextFromTree — what counts as rendered copy', () => {
     expect(renderedTextFromTree(ios, 'amount')).toEqual(['123']);
   });
 
+  it("reads a masked reading of a field's value as printed, all bullets (ADR 0043, A189): no UNREAD or drift line quotes it", () => {
+    const hidden = root(1080, [n({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true })]);
+    const partly = root(1080, [n({ role: 'textfield', identifier: 'pw', label: '•••••t', value: '•••••t', secure: true })]);
+    expect(renderedTextFromTree(hidden, 'pw')).toEqual(['••••••••']);
+    expect(renderedTextFromTree(partly, 'pw')).toEqual(['••••••']);
+  });
+
   it('descends into children — android cards expose their copy as separate text nodes', () => {
     const tree = root(1080, [
       n({ role: 'container', identifier: 'debit', children: [text(null, 'From:'), text(null, 'My Account CZK')] }),

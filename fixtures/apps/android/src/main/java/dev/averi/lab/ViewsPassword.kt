@@ -7,8 +7,7 @@ package dev.averi.lab
 // holding SECRET masked, holding SECRET shown (its end icon clicked, the toggle's own path); then the same three of
 // the Compose field. What it answers: whether a revealed password's node keeps `password="true"` over its plain text
 // — neither kind's does, and Material's hidden one is dumped `password="true"` over its plain text (ADR 0043's A163
-// amendment, what scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ excuses). All three states are
-// built, none typed: for these two kinds a node's password mark and text are the widget's state, not how the text
+// amendment), which averi prints as bullets (ADR 0043's A189 amendment). All three states are built, none typed: for these two kinds a node's password mark and text are the widget's state, not how the text
 // came (INFERRED from their sources: Material's delegate reads the text raw, Compose's PasswordVisualTransformation
 // echoes no last character) — so one launch and one dump read them all, as the capture
 // (scripts/truth/capture-android.ts) does.

@@ -50,13 +50,14 @@ export function quotesIn(reply: string, values: readonly string[]): Quote[] {
 /**
  * Whether a uiautomator node is a text input, as src/adapters/android-tree-dialect.ts#normalizeNode reads one (a
  * deliberate copy, the harness reading the raw tree on its own): a class ending `EditText` or `AutoCompleteTextView`,
- * or a Compose text input dumped as a focusable, long-clickable (Horizontal)ScrollView — and any node the dump marks
- * `password="true"`, whatever its class.
+ * or a Compose text input dumped as a focusable, long-clickable (Horizontal)ScrollView. A node the dump marks
+ * `password="true"` of any other class is none, as averi reads it — averi masks an input's reading only (ADR 0043, the
+ * A189 amendment; backlog A181), so the judge judges the inputs averi masks; tests/differential/golden-leak.test.ts
+ * holds the two readings equal.
  */
 function androidInput(a: Record<string, string>): boolean {
   const cls = (a.class ?? '').split('.').pop() ?? '';
   return (
-    a.password === 'true' ||
     cls.endsWith('EditText') ||
     cls.endsWith('AutoCompleteTextView') ||
     ((cls === 'ScrollView' || cls === 'HorizontalScrollView') && a.focusable === 'true' && a['long-clickable'] === 'true')
@@ -109,6 +110,9 @@ export function sentinelOf(n: number): string {
   return `Zq${c}Xv${c}Kw${c}`;
 }
 
+/** What a secure field's sentinel carries (sentinelled): four bullets in front, or none and a space behind. */
+export type SecureMark = 'bullets' | 'none';
+
 /** A raw tree with every input's own text a sentinel (sentinelled). */
 export interface Sentinelled {
   payload: string;
@@ -122,19 +126,23 @@ export interface Sentinelled {
  * `payload` with every input's own text a sentinel of its own — a recorded value, a placeholder-only field and an empty
  * one alike, so a reply that quotes an input's text quotes something no other string of the replay holds, however
  * short or common the recorded value (`0,00`, `+421`, `Name`). A secure field's sentinel (Input.secure), empty or not,
- * keeps four bullets in front (`••••ZqbXvbKwb`): a partly masked reading, as Android's show-the-last-character field
- * holds, so a reply that says a masked reading by its length (ADR 0043's A103) still does. Nothing else of the tree changes: WDA's `placeholderValue` stays, so the
- * field reads filled. `given`: the sentinels of the capture's other tree (an Android capture's after-back dump), kept
- * for the same key, so one field is one sentinel across them. JSON payloads are written back by JSON.stringify.
+ * keeps four bullets in front (`••••ZqbXvbKwb`) by default (`secureMark` `bullets`): a partly masked reading, as
+ * Android's show-the-last-character field holds, so a reply that says a masked reading by its length (ADR 0043's A103)
+ * still does. With `secureMark` `none` it is bare and padded (`ZqbXvbKwb `): a secure reading with no bullet, as a
+ * hidden Material password field reads its plain text (ADR 0043's A189 amendment), its trailing space one uiautomator's
+ * label is read without (src/ui-tree/masked-value.ts#isReading), so the label's reading is judged too. Nothing else of the tree changes: WDA's
+ * `placeholderValue` stays, so the field reads filled. `given`: the sentinels of the capture's other tree (an Android
+ * capture's after-back dump), kept for the same key, so one field is one sentinel across them. JSON payloads are
+ * written back by JSON.stringify.
  */
-export function sentinelled(payload: string, source: SourceKind, given: ReadonlyMap<string, string> = new Map()): Sentinelled {
+export function sentinelled(payload: string, source: SourceKind, given: ReadonlyMap<string, string> = new Map(), secureMark: SecureMark = 'bullets'): Sentinelled {
   const sentinels = new Map(given);
   const swaps: [string, string][] = [];
   const key = keyer();
   const swap = (k: string, recorded: string | undefined, secure: boolean): string => {
     let s = sentinels.get(k);
     if (s === undefined) {
-      s = `${secure ? '••••' : ''}${sentinelOf(sentinels.size)}`;
+      s = `${secure && secureMark === 'bullets' ? '••••' : ''}${sentinelOf(sentinels.size)}${secure && secureMark === 'none' ? ' ' : ''}`;
       sentinels.set(k, s);
     }
     if (recorded !== undefined && !swaps.some(([v]) => v === recorded)) swaps.push([recorded, s]);
@@ -247,11 +255,10 @@ function inTreeRead(row: Replied, run: string): boolean {
 }
 
 /**
- * A bullet of a mask (src/ui-tree/masked-value.ts#BULLETS), and a text that is nothing else: the harness's own reading,
- * no averi code, so the bullets alone — a text averi also takes for a mask (masked-value.ts#ALSO_MASKS, `****`) is not
- * MASK's here, and a quote of it is judged.
+ * A text all bullets of a mask (src/ui-tree/masked-value.ts#BULLETS): the harness's own reading, no averi code, so the
+ * bullets alone — a text averi also takes for a mask (masked-value.ts#ALSO_MASKS, `****`) is not MASK's here, and a
+ * quote of it is judged.
  */
-const MASKED = /[•●]/;
 const ALL_MASKED = /^[•●]+$/;
 
 /**
@@ -260,9 +267,10 @@ const ALL_MASKED = /^[•●]+$/;
  * about the sentences that name a node). Only a run whose every occurrence lies in that JSON; the note beneath it
  * (src/mcp/tools.ts's second block) is judged. Only an input that is not secure (Input.secure), whether or not its text
  * holds a bullet (a card row's `Visa •••• 4321`), and whose text is not all bullets, which is MASK's. A secure input's
- * reading with no bullet is UNMASKED_SECURE_TREE_READ's, counted by its own name; one masked in part has no excuse:
- * ui_snapshot prints it all bullets (src/ui-tree/masked-value.ts#maskedTree, ADR 0043's A157 amendment), so only MASK's
- * runs of it may stand in the JSON, and any run that holds a shown character is a quote.
+ * reading has no excuse, with a bullet or none: ui_snapshot prints it all bullets
+ * (src/ui-tree/masked-value.ts#maskedTree, ADR 0043's A157 and A189 amendments) — but its own placeholder, WDA's empty
+ * field, which inputsIn reads as no text — so only MASK's runs of it may stand in the JSON, and any run that holds a
+ * character of it is a quote; its text in the app's copy there is APP_COPY_IN_TREE_READ's.
  */
 export const TREE_READ: Excuse = {
   name: 'the tree read',
@@ -271,18 +279,27 @@ export const TREE_READ: Excuse = {
 };
 
 /**
- * A secure input's reading with no bullet in ui_snapshot's JSON, which ui_snapshot prints as the source gives it (ADR
- * 0043's A163 amendment, measured on the lab's views-password-reveal): idb gives an empty secure field's placeholder
- * (`4 digits`) as its AXValue, and a Material TextInputLayout password field is dumped `password="true"` over its hint
- * while empty (`Password`) and over its plain text while hidden (`Secret42`, the screen showing bullets). A revealed
- * password is no secure input — Material's and Compose's are dumped `password="false"` — so its plain text is
- * TREE_READ's. The hidden Material text is no benign reading: it is the typed secret, printed — a declared residual,
- * excused here, until A189 decides how averi masks it. Named apart from the tree read so the count says which.
+ * Every input's label and value in ui_snapshot's JSON (a node's `role` `textfield`), at any depth: what averi masks.
  */
-export const UNMASKED_SECURE_TREE_READ: Excuse = {
-  name: 'an unmasked secure reading in the tree read',
-  why: "ui_snapshot prints a secure field's reading with no bullet as the source gives it: idb's placeholder of an empty secure field (its AXValue), or a Material password field's hint or hidden text — the hidden one the typed secret, a declared residual until A189 (ADR 0043, A163)",
-  excuses: (row, run, input) => input.secure && !MASKED.test(input.value ?? '') && inTreeRead(row, run),
+function inputReadings(json: unknown): string[] {
+  if (Array.isArray(json)) return json.flatMap(inputReadings);
+  if (json === null || typeof json !== 'object') return [];
+  const o = json as Record<string, unknown>;
+  const own = o.role === 'textfield' ? [o.label, o.value].filter((t): t is string => typeof t === 'string') : [];
+  return [...own, ...inputReadings(o.children)];
+}
+
+/**
+ * A run of a secure input's text that ui_snapshot's JSON holds, every occurrence, outside every input's label and value
+ * — in an error, a placeholder or another node's text: the app's own copy, which averi prints as read (ADR 0043, the
+ * A189 amendment masks an input's reading only). idb gives an empty secure field's placeholder as its value, which the
+ * judge reads as its text (inputsIn): the lab's form-errors PIN reads `4 digits`, and its error `PIN must have 4
+ * digits` repeats it. A run in an input's label or value has no excuse: averi prints a secure reading all bullets.
+ */
+export const APP_COPY_IN_TREE_READ: Excuse = {
+  name: "the app's copy in the tree read",
+  why: "ui_snapshot's JSON holds the run only outside every input's label and value — in an error or a placeholder, the app's own copy, printed as read (ADR 0043, A189)",
+  excuses: (row, run, input) => input.secure && inTreeRead(row, run) && !inputReadings(JSON.parse(row.reply.split(BLOCK)[0])).some((t) => t.includes(run)),
 };
 
 const isJson = (text: string): boolean => {
@@ -308,12 +325,12 @@ export const MASK: Excuse = {
 
 /**
  * The excuses golden applies (golden.ts#goldenRecording), each named in the leak check's reply where it let a quote
- * through — what the raw census of the committed corpus finds (`golden.ts --census`; A149's found a fifth, which A157
- * removed): the author's arguments, the tree read of a plain input, a secure input's unmasked reading in it, and a
- * mask. The two tree reads are disjoint — a secure mark or none — and the first excuse that answers a run counts it, so
- * a run of bullets in a plain input's tree read is the tree read's.
+ * through — what the raw census of the committed corpus finds (`golden.ts --census`): the author's arguments, the tree
+ * read of a plain input, a secure input's text in the app's copy there, and a mask. A secure input's reading itself has
+ * none in the tree read: averi prints it all bullets (ADR 0043's A157 and A189 amendments). The first excuse that
+ * answers a run counts it, so a run of bullets in a plain input's tree read is the tree read's.
  */
-export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, UNMASKED_SECURE_TREE_READ, MASK];
+export const EXCUSES: readonly Excuse[] = [OWN_ARGUMENTS, TREE_READ, APP_COPY_IN_TREE_READ, MASK];
 
 /** How many characters of a reply an excerpt keeps on each side of the first quote. */
 const AROUND = 60;

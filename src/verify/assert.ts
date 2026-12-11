@@ -28,7 +28,7 @@ import { ocrEngineFor, type OcrEngineChoice } from './ocr.js';
 import { decodePng, type RawImage } from './png.js';
 import { DEFAULT_TOLERANCE_PCT, evaluateRectAssert, type RectExpectation } from './rect-parity.js';
 import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
-import { findBySpec } from '../ui-tree/selectors.js';
+import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
@@ -244,8 +244,9 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * and the two differ — `"Amount" (value "1 234,56")`, `"Notifications" (value "1")` — since a labelled field or a
  * toggle holds the asserted value in its value; one text when they agree or only one is there. Each text is said as
  * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54, A103 and A147
- * amendments): quoted, value included, except a secure or not-known-plain input's reading masked in part, said by its
- * length; other nodes are said by ui-tree/node-words.ts#listedText.
+ * amendments): quoted, value included, except a reading averi never prints as read
+ * (ui-tree/masked-value.ts#isMaskedReading: an input's reading masked in part, a secure one's with no bullet, the A189
+ * amendment), said by its length; other nodes are said by ui-tree/node-words.ts#listedText.
  */
 function contentWords(n: UiNode): string {
   const sole = n.label ?? n.value;
@@ -431,8 +432,10 @@ export class Verifier {
     const description = `element ${describeElementSpec(element)}${wants} exists`;
     // Compiled once for the whole poll; the schema refused a `match` that does not compile (element-assert.ts).
     const pattern = match === undefined ? undefined : new RegExp(match);
+    // The node's texts as a selector reads them (ui-tree/selectors.ts#textsOf): a masked reading all bullets, so the
+    // assert is no oracle for what the bullets hide (ADR 0043, the A189 amendment).
     const contentMatches = (n: UiNode): boolean => {
-      const values = [n.label, n.value].filter((v): v is string => v !== null);
+      const values = textsOf(n);
       if (text !== undefined) return values.includes(text);
       if (pattern !== undefined) return values.some((v) => pattern.test(v));
       if (error !== undefined) return n.error === error;

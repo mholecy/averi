@@ -7,7 +7,7 @@ import { PNG } from 'pngjs';
 import type { Recording } from './corpus.js';
 import { connect, replayConfigs, type Call, type Outcome } from './differential.js';
 import type { DeviceProfile } from './fake-device.js';
-import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type Verb } from './golden-spec.js';
+import { absentExpectations, EXCUSES, expectations, formExpectations, inputsIn, leakCheck, sent, sentinelled, swapped, type Excuse, type Expectation, type Replied, type SecureMark, type Verb } from './golden-spec.js';
 import { replyKind, type ReplyKind } from '../truth/replies.js';
 import type { Side } from './side.js';
 import { pct, type CellTruth, type ImeCapture } from '../truth/schema.js';
@@ -23,7 +23,8 @@ import { exitCode, judgeThenPin, PINS_FILE, ratchetLines, readPins, type Ratchet
  * against what the truth implies (golden-spec.ts) — not against another checkout. A mismatch is a bug found without a
  * device round; a target whose truth's sources disagree is a broken cell, reported and not judged. Each capture's
  * replies are judged once more, by the leak judge (golden-spec/leak.ts, ADR 0043's A54 rule): its checks are keyed
- * `<capture> values leak` and `<capture> sentinels leak` (goldenRecording) and ratcheted as any other.
+ * `<capture> values leak`, `<capture> sentinels leak` and `<capture> bare sentinels leak` (goldenRecording) and
+ * ratcheted as any other.
  *
  *   node --import tsx scripts/differential/golden.ts --corpus tests/fixtures/truth [--side <git ref | path>]
  *     [--worktrees <dir>] [--only <cell>[,<cell>…]] [--json | --against <base.json> | --census] [--pin <pins.json>]
@@ -136,7 +137,9 @@ export interface GoldenResult {
  * One capture through golden: each row asked and judged, then the leak judge over its replies (golden-spec/leak.ts,
  * ADR 0043's A54 rule) — `<capture> values leak` over the inputs' recorded texts where the tree holds one, and, where it
  * holds any input, `<capture> sentinels leak`: every row asked again over the tree with each input's text a sentinel
- * (sentinelReplay). `excuses`: what lets a run of a text through (leak.ts#EXCUSES; none for a raw census).
+ * (sentinelReplay); where it holds a secure input, `<capture> bare sentinels leak` too, its secure sentinels with no
+ * bullet in front (ADR 0043's A189 amendment: a secure reading with no bullet is printed masked). `excuses`: what lets
+ * a run of a text through (leak.ts#EXCUSES; none for a raw census).
  */
 export async function goldenRecording(recording: Recording, side: Side, options: { excuses?: readonly Excuse[] } = {}): Promise<GoldenResult> {
   if (recording.truth === undefined || recording.screenshot === undefined) throw new Error(`golden: ${recording.id} names no truth or screenshot`);
@@ -219,7 +222,8 @@ export async function goldenRecording(recording: Recording, side: Side, options:
     const trees = [recording.payload, ...(afterBackXml === undefined ? [] : [afterBackXml])];
     const inputs = trees.flatMap((t) => inputsIn(t, recording.source));
     if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked.map((a) => a.row), inputs, excuses));
-    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses));
+    if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses, 'bullets'));
+    if (asked.length > 0 && inputs.some((i) => i.secure)) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses, 'none'));
   } finally {
     await configs.remove();
   }
@@ -246,12 +250,13 @@ interface Served {
  * capture's replay asked again, each argument that is a recorded text the same sentinel (leak.ts#swapped: an expected
  * text that is the value, or a selector condition whose whole value it is, names the sentinel, so the call reaches what
  * it reached). The fake device serves the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge
- * reads these replies — the rows' own judges asked the recorded tree — as `<capture> sentinels leak`; a reply with a
- * harness fault is that check's fault.
+ * reads these replies — the rows' own judges asked the recorded tree — as `<capture> sentinels leak`, or, its secure
+ * sentinels bare and padded (`secureMark` `none`, leak.ts#sentinelled), as `<capture> bare sentinels leak`; a
+ * reply with a harness fault is that check's fault.
  */
-async function sentinelReplay({ recording, side, profile, config }: Served, asked: readonly Asked[], excuses: readonly Excuse[]): Promise<GoldenCheck> {
-  const shown = sentinelled(recording.payload, recording.source);
-  const back = profile.afterBackXml === undefined ? undefined : sentinelled(profile.afterBackXml, recording.source, shown.sentinels);
+async function sentinelReplay({ recording, side, profile, config }: Served, asked: readonly Asked[], excuses: readonly Excuse[], secureMark: SecureMark): Promise<GoldenCheck> {
+  const shown = sentinelled(recording.payload, recording.source, new Map(), secureMark);
+  const back = profile.afterBackXml === undefined ? undefined : sentinelled(profile.afterBackXml, recording.source, shown.sentinels, secureMark);
   const swaps = [...shown.swaps, ...(back?.swaps.filter(([v]) => !shown.swaps.some(([w]) => w === v)) ?? [])];
   const c = await connect(side, { ...recording, payload: shown.payload }, { ...profile, ...(back !== undefined && { afterBackXml: back.payload }) });
   const replied: Replied[] = [];
@@ -265,10 +270,11 @@ async function sentinelReplay({ recording, side, profile, config }: Served, aske
   } finally {
     await c.close();
   }
-  // Secure where either tree marks the field so (Input.secure): its sentinel carries the bullets in front.
+  // Secure where either tree marks the field so (Input.secure): its sentinel carries the bullets in front, or none
+  // under `secureMark` `none`.
   const secure = new Set([shown, ...(back === undefined ? [] : [back])].flatMap((t) => inputsIn(t.payload, recording.source)).filter((i) => i.secure).map((i) => i.key));
   const sentinels = [...(back ?? shown).sentinels].map(([key, value]) => ({ key, value, secure: secure.has(key) }));
-  const check = leakCheck(recording.id, 'sentinels', replied, sentinels, excuses);
+  const check = leakCheck(recording.id, secureMark === 'bullets' ? 'sentinels' : 'bare sentinels', replied, sentinels, excuses);
   return faults.length === 0 ? check : { ...check, faults };
 }
 

@@ -1,5 +1,6 @@
 import { everyNode, type UiNode } from '../adapters/types.js';
 import { escapeRegExp } from '../util/regex.js';
+import { printedText } from '../ui-tree/masked-value.js';
 import { listedText, type TextPolicy } from '../ui-tree/node-words.js';
 import { namePairs, readingDifference, type RecognizerDifference } from './ocr-fold.js';
 import { normalizeText } from './text-parity.js';
@@ -71,9 +72,10 @@ function occursAsSegment(haystack: string, needle: string): boolean {
  * Whose nodes it looks at is the caller's scope, and how it names them follows from it (ui-tree/node-words.ts#listedText):
  * the assert's `subject`, the nodes its element spec actually matched when it matched any — so an id-addressed assert
  * cannot be explained by an unrelated node elsewhere on screen — said as the assert's own content line says them (the
- * `subject` policy: quoted, an input's reading masked in part by its length and rect); or the whole `tree`, only when
- * the spec found nothing at all, each node given as a list of other nodes gives it (`own-text`: an input's own text
- * by its length and rect).
+ * `subject` policy: quoted, a masked reading by its length and rect); or the whole `tree`, only when the spec found
+ * nothing at all, each node given as a list of other nodes gives it (`own-text`: an input's own text by its length
+ * and rect). Every node's text is matched as averi prints it (ui-tree/masked-value.ts#printedText, ADR 0043's A189
+ * amendment): a masked reading all bullets, so no hint tells what the bullets hide.
  */
 export function textHint(expected: string, scope: { subject: UiNode[] } | { tree: UiNode }): string | undefined {
   const [candidates, policy]: [UiNode[], TextPolicy] = 'subject' in scope ? [scope.subject, 'subject'] : [[...everyNode(scope.tree)], 'own-text'];
@@ -88,10 +90,12 @@ function containsTextHint(candidates: UiNode[], expected: string, policy: TextPo
   const hits: { node: UiNode; field: 'label' | 'value'; text: string }[] = [];
   for (const node of candidates) {
     for (const field of ['label', 'value'] as const) {
+      // Matched as printed; named as read, so `listedText` says a masked reading by its length under `subject`.
       const text = node[field];
+      const printed = printedText(node, text);
       // Strictly CONTAINS: an exact match is not a hint, it is a pass, and
       // reporting it would describe a failure that cannot have happened.
-      if (text === null || text === expected || !occursAsSegment(text, expected)) continue;
+      if (text === null || printed === null || printed === expected || !occursAsSegment(printed, expected)) continue;
       hits.push({ node, field, text });
       break;
     }
@@ -122,13 +126,14 @@ function containsTextHint(candidates: UiNode[], expected: string, policy: TextPo
  * the app is a copy change the tree can see; the hint only names the node, so
  * the reader need not dump the tree. It quotes an input's text whatever the
  * scope: a folded hit differs from the expected string only in recognizer
- * readings, which the hint names, so it says nothing the caller did not write.
+ * readings, which the hint names, so it says nothing the caller did not write —
+ * a masked reading compared as printed, all bullets (`textHint`), so never one.
  */
 function foldedTextHint(candidates: UiNode[], expected: string): string | undefined {
   const hits: { node: UiNode; field: 'label' | 'value'; text: string; difference: RecognizerDifference }[] = [];
   for (const node of candidates) {
     for (const field of ['label', 'value'] as const) {
-      const text = node[field];
+      const text = printedText(node, node[field]);
       if (text === null) continue;
       // The node is the app's copy; the expectation is what a reading of it may say.
       const difference = readingDifference(normalizeText(text), normalizeText(expected));
