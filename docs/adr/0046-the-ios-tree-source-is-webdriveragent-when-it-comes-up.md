@@ -11,7 +11,9 @@ section. Amended 2026-11-17 (A72: the tree source owns its start, its fallback a
 2026-12-01 (A90: an up WebDriverAgent is asked nothing before a call; it is spawned only onto a free port, which is
 drained on shutdown, at a failed start and before the one restart) — its section. Amended 2026-12-04 (A154: the runner
 and the port's claim are one state value) — its section. Amended 2026-12-04 (A173: a stranger's look kills our
-xcodebuild, so nothing reads as up while a stranger answers on the port) — its section.
+xcodebuild, so nothing reads as up while a stranger answers on the port) — its section. Amended 2026-12-11 (A179:
+`keys()` and `source()` send only while the start they found up still is, and never fall back to no start) — its
+section.
 
 ## Context
 
@@ -568,8 +570,8 @@ probes and restarts once. Killing our xcodebuild at the look is the deviation: A
 second change rides on it: a stop during the ready look that a WebDriverAgent answers fails the start (above).
 
 Not covered: a `keys()` already past `ensureRunning` when the look lands may still send what it was about to send on the
-session it had (its lost-session retry makes a new session on whatever answers); that window is its own row, backlog
-A179.
+session it had (its lost-session retry made a new session on whatever answered); that window is its own row, backlog
+A179, narrowed by the amendment below.
 
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
 
@@ -581,3 +583,38 @@ refused, with nothing spawned or drained; a `keys()` made while `source()`'s sec
 stranger, sends it only `/status`, and no POST is sent at all; a `stop()` while the ready look that WebDriverAgent
 answers is out fails the start, never up). Each was hand-mutated and killed: the kill at the look,
 the move to `none`, the look's disown, the killed spawn's refusal in the poll, `ready`'s answer and its guard.
+
+## Amendment: A179 — a request is sent only on the start it found up (2026-12-11)
+
+From A173 (backlog row A179). Under A173 a stranger's look kills our xcodebuild and nothing reads as up afterwards, but
+a call already past `ensureRunning` did not ask again: `keys()` posted `/wda/keys` (the typed text, a credential
+perhaps) on the session it had awaited, and on a lost session its retry made a new session under start number -1 (what
+`sessionId` fell back to when `upGeneration` named none) and posted `/session` and the text to whatever answered.
+`source()` sent its `/source` the same way. A `stop()` or an exiting xcodebuild opened the same window.
+
+- **Asked just before each send.** `adapters/wda.ts#WdaServer` asks `upGeneration` with nothing async between the ask
+  and the request: `keys()`' session (`keysSession`) is made only while a start is up — none up fails, and no
+  `POST /session` is sent; its typing (`postKeys`) is sent only while the session's start is still the one up — a stop,
+  an exit, a stranger's look or a restart under a new number while the session was being made fails it; `source()`
+  (`sourceAttempt`) sends its `/source` only while a start is up. Number -1 is gone.
+- **The refusal.** `WdaServer.notUp`: "WDA /wda/keys was not sent — nothing was typed" (or "WDA /source was not
+  sent"), then that the start it was meant for is no longer up on the port, with the causes `WdaRunner.awaitReady`
+  names for a start given up — a server that is not WebDriverAgent answered there, or the start was stopped or its
+  xcodebuild exited — and the log. It is a plain `Error`, as every other WDA failure; the tree source passes it on, and
+  the next call starts WebDriverAgent under the A90 rules, whose claim refuses a stranger's port.
+- **What stays open.** Nothing looks at the port before a request, so a stranger that takes the port after the last
+  look and before the send still gets it: the check narrows the window to what no look has seen, and cannot close it.
+  A request already sent is not called back: a session `POST` in flight when the look lands reaches what answers (only
+  the typing that would follow it is held back), a typing in flight is typed or not as it was, and a `/source` answered
+  after a look met a stranger is taken as it is (refusing it would also fail a read of our own runner across another
+  read's restart). `activeAppInfo` and `quickSourceIfUp` already asked `upGeneration` with nothing async before their
+  GET, and are unchanged.
+
+Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed.
+
+Tests: tests/adapters/wda.test.ts (a stop after `keys()` found WebDriverAgent up sends no `/session` and no typing; a
+stop while the session is made, and a restart under a new number then, send no typing; a lost session whose start is
+no longer up is not made again; a stop after `source()` found it up sends no `/source`; a stranger seen by a read while
+`keys()` waits on its session gets no typing). Each guard was hand-mutated and killed: the refusal in `keysSession`
+(the fallback to -1 restored), the check in `postKeys` removed, that check weakened to "none up" (so a new number
+passes), the check in `sourceAttempt` removed, and the lost-session reset no longer limited to its own session.

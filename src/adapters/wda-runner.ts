@@ -502,9 +502,9 @@ export class WdaRunner {
   /**
    * A server that is not WebDriverAgent answers on our port: it is a stranger's now, and no drain may kill it. An
    * xcodebuild of ours on it (spawned or up) is killed here (ADR 0046's A173 amendment): nothing reads as up while the
-   * stranger answers, so no route is sent to it, and the next start's claim refuses the port. Not drained: what listens
-   * there is the stranger's; the killed xcodebuild's late exit finds a state that no longer holds it and drains
-   * nothing.
+   * stranger answers, so no route is sent to it from then on (a request already sent is not called back: ADR 0046's
+   * A179 amendment), and the next start's claim refuses the port. Not drained: what listens there is the stranger's;
+   * the killed xcodebuild's late exit finds a state that no longer holds it and drains nothing.
    */
   private disown(): void {
     const s = this.current;
