@@ -2255,5 +2255,7 @@ Why a group and not core: in core it was measured in the whole group (`npm run m
 (89.90 %), at a 1-minute load of 13 to 16, past this ADR's ~480 s line; an earlier run of that group at a 15-minute load
 of 32 passed the 600 s bound and was stopped. v1.1.0's cold core run took 353 s, and the module adds about 80 s there.
 Alone, against its own test, it takes seconds: measured cold (`npm run mutate -- --group ocr-fold --force`, 10 s at load
-5 to 7), 89.90 %, 782 mutants, 675 killed, 28 timeouts, 76 survived, 3 without coverage, the same as in core; every
-survivor is equivalent or near it (named in scope.json's baseline). Floor 87. Core's scope is as it was before A159.
+5 to 7), 89.90 %, 782 mutants, 675 killed, 28 timeouts, 76 survived, 3 without coverage, the same as in core. Three of
+those survivors, which that baseline called equivalent, were not: they let a negated class refuse less, a false pass
+(A182's review, round 1). Tests now kill them, and with that round's fixes the group measured 90.40 % (833 mutants, 76
+survived, each read as equivalent in scope.json's baseline), 10 s. Floor 88. Core's scope is as it was before A159.
