@@ -3756,6 +3756,19 @@ describe('round — a bare read holds the stroke, as a wait\'s bare miss holds t
     expect(played.steps[0]?.do).toBe('stroke');
   });
 
+  it('…stroked to its bound, the grid\'s miss says the swipes were not held for a render — not "had not rendered by the deadline" (A184)', () => {
+    const grid = composeScreen(true, TAGGED_CELLS);
+    const played = play({ ...RULES, maxSwipes: 1 }, [{ tree: grid }, { tree: grid }]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'maxSwipes' }, short: { of: 'absent', miss: { of: 'bare', scroller: true } } });
+    const failure = failureOf(played, 'id:x');
+    expect(failure.message).toContain('but a node that scrolls, so the swipes were not held for a render');
+    expect(failure.message).not.toContain('by the deadline');
+    expect(failure.message).not.toContain('longer timeout');
+    // No absence claimed: a plain Error, as every bare miss's.
+    expect(failure).not.toBeInstanceOf(ElementNotFoundError);
+  });
+
   it('a lazy list holding only a spinner and no text cannot scroll (uiautomator says scrollable="false"): bare, held', () => {
     const loading = composeScreen(false, SPINNER);
     const played = play(RULES, [{ tree: loading }, { tree: loading }, { tree: loading, elapsedMs: 2_000 }]);

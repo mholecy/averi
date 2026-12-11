@@ -201,6 +201,46 @@ describe('missNote of a bare read — its shape, what it holds, and its cure', (
   });
 });
 
+/**
+ * A rendered Compose lazy grid as uiautomator dumps it: an unlabelled container its source cut its content to
+ * (`scrollable="true"`, clipsDescendants) holding tagged cells with no text — bare by the bare rule, yet a node that
+ * scrolls (scroll-containers.ts#showsScroller), which `scroll_until` strokes rather than holds (ADR 0018's A164 decision 4).
+ */
+const GRID = screen(
+  node({
+    role: 'container',
+    rect: { x: 0, y: 100, width: 1000, height: 1800 },
+    clipsDescendants: true,
+    children: Array.from({ length: 4 }, (_, i) => node({ identifier: `cell_${i}`, rect: { x: (i % 2) * 500, y: 100 + Math.floor(i / 2) * 600, width: 500, height: 600 } })),
+  }),
+);
+
+describe('a bare tree that holds a node that scrolls, to a reader that strokes it (A184)', () => {
+  it('the stroking reader\'s miss is `bare` marked `scroller`; a wait\'s, asked without `strokes`, stays the plain `bare`', () => {
+    expect(missOf({ tree: GRID, target: 'id:x', strokes: true })).toEqual({ of: 'bare', reading: bareReadingOf(GRID), scroller: true });
+    expect(missOf({ tree: GRID, target: 'id:x' })).toEqual({ of: 'bare', reading: bareReadingOf(GRID) });
+    // A bare tree with nothing that scrolls is the plain `bare` to the stroking reader too: it was held to the deadline.
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost', strokes: true })).toEqual({ of: 'bare', reading: bareReadingOf(HELD_NO) });
+  });
+
+  it('its note says the swipes were not held for a render — never "had not rendered by the deadline" nor "a longer timeout"', () => {
+    const note = missNote({ of: 'bare', reading: bareReadingOf(GRID), scroller: true });
+    expect(note).toBe(
+      "the last UI tree read was bare, 6 nodes (roles: other ×4, container ×2) holding nothing of the app's (only wrappers, unlabeled " +
+        "decoration, or iOS's status bar and launch icon) but a node that scrolls, so the swipes were not held for a render, and the read " +
+        'could not decide this — nothing in it tells a rendered list of textless cells (a Compose grid of tagged cells) from one still ' +
+        'loading; compare with screenshot: if the list is still loading, scroll again once it shows; if the element shows, ask for it as ' +
+        'ui_snapshot lists it',
+    );
+  });
+
+  it('it claims no absence, as every bare miss: missSawScreen false, missUndecided true', () => {
+    const miss: Miss = { of: 'bare', reading: bareReadingOf(GRID), scroller: true };
+    expect(missSawScreen(miss)).toBe(false);
+    expect(missUndecided(miss)).toBe(true);
+  });
+});
+
 describe('the class rules: which misses saw the screen, which decided nothing', () => {
   const kinds: readonly [Miss, sawScreen: boolean, undecided: boolean][] = [
     [{ of: 'unread', error: GONE }, false, true],
