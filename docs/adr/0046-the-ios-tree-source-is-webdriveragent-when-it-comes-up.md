@@ -13,7 +13,8 @@ drained on shutdown, at a failed start and before the one restart) — its secti
 and the port's claim are one state value) — its section. Amended 2026-12-04 (A173: a stranger's look kills our
 xcodebuild, so nothing reads as up while a stranger answers on the port) — its section. Amended 2026-12-11 (A179:
 `keys()` and `source()` send only while the start they found up still is, and never fall back to no start) — its
-section.
+section. Amended 2026-12-11 (A190, A174: tests only — the two A179 guards no test pinned, and the drain's escalation
+tested on the runner) — its section.
 
 ## Context
 
@@ -618,3 +619,22 @@ no longer up is not made again; a stop after `source()` found it up sends no `/s
 `keys()` waits on its session gets no typing). Each guard was hand-mutated and killed: the refusal in `keysSession`
 (the fallback to -1 restored), the check in `postKeys` removed, that check weakened to "none up" (so a new number
 passes), the check in `sourceAttempt` removed, and the lost-session reset no longer limited to its own session.
+
+## Amendment: A190 and A174 — the A179 guards pinned, the drain's tests beside the runner (2026-12-11)
+
+Tests only; no behaviour changes. Golden Changed 0.
+
+- **A190.** Two guards of the A179 amendment survived a hand mutant each. The session-failure `.catch` in
+  `adapters/wda.ts#WdaServer.keysSession` forgets only its own session: a test fails a `/session` after a restart
+  made a newer one, and the next typing still uses the newer one (one `/session` for it, not two). "Nothing async
+  between the ask and the send" in `postKeys` and `sourceAttempt`: a stop queued as a microtask when the guard asks
+  `upGeneration`, or set on a 0 ms timer (by the `/session` answer for `keys()`, before the call for `source()`), lands
+  after the request was sent, and the request went out while its start was up. Hand mutants killed: the `.catch`
+  clearing any session; `await Promise.resolve()` and `await setTimeout(0)` between the guard and the send, in
+  `postKeys` and in `sourceAttempt`.
+- **A174.** tests/adapters/wda-tree-source.test.ts stops every source's server after each test, so no process `exit`
+  hook outlives its test. tests/adapters/wda.test.ts's describe of `WdaServer.shutdown` keeps its own contract (stop,
+  the drain awaited, terminal, nothing sent when never started); the drain's lsof line, every listed pid killed except
+  our own, the wedged listener waited out within the lifecycle budget and lsof's exit 1 moved to
+  tests/adapters/wda-runner.test.ts, on virtual time, where an lsof that fails otherwise (timed out, another exit, not
+  run) is now also pinned to its one stderr line.
