@@ -11,6 +11,7 @@ import {
   UserRegexError,
   matchBudget,
   runningWorker,
+  setWorkerStartMsForTests,
   userRegex,
 } from '../../src/util/user-regex.js';
 
@@ -220,6 +221,32 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
     expect(ms).toBeLessThan(MATCH_BUDGET_MS);
     await exited;
     expect(re.test('eee')).toBe(true);
+  });
+
+  it('a worker that does not start within its bound throws RegexWorkerError at once; the next call starts a fresh one', async () => {
+    const re = userRegex('^(?!x)a');
+    expect(re.test('a')).toBe(true);
+    const worker = runningWorker()!;
+    const exited = new Promise((resolve) => worker.once('exit', resolve));
+    await worker.terminate();
+    await exited;
+    // A bound of 0 ms: no worker can set its word before the wait looks once.
+    setWorkerStartMsForTests(0);
+    let failed: { error: unknown; ms: number };
+    try {
+      failed = timedThrow(() => re.test('a'));
+    } finally {
+      setWorkerStartMsForTests();
+    }
+    expect(failed.error).toBeInstanceOf(RegexWorkerError);
+    expect((failed.error as Error).message).toBe('the pattern worker did not start within 0 ms');
+    expect((failed.error as Error).name).toBe('RegexWorkerError');
+    expect(failed.ms).toBeLessThan(MATCH_BUDGET_MS);
+    // The worker that did not start is not kept, nor is the input kept as timed out: the next call starts another.
+    expect(runningWorker()).toBeUndefined();
+    expect(re.test('a')).toBe(true);
+    expect(runningWorker()).toBeDefined();
+    expect(runningWorker()).not.toBe(worker);
   });
 
   it("a worker's late number for an earlier request does not end the wait: a call waits for its own", () => {

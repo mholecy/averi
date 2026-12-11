@@ -2,7 +2,8 @@
 
 Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance-backlog.md; the owner's test: one
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
-match stopped at the bound, which is new.
+match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
+the test it allows) — its section.
 
 ## Context
 
@@ -119,3 +120,16 @@ sends every pattern to the worker.
 - An assert whose pattern gives no verdict fails on its own under `persistentRead: 'fail'`: the MCP assert tool's
   batch and a verify leg keep the other asserts' results, the frame and the screenshot, and its line says there is no
   verdict and why. A flow's `assert:` step throws, naming the assert, and `optional:` does not skip it.
+
+## Amendment: A197 — the worker's start bound, tested (2026-12-12)
+
+From A195 (backlog row A197). RegexWorkerError for a worker that does not start within WORKER_START_MS (5 s) had no
+test: no test waits 5 s for a start that does not come. `util/user-regex.ts#setWorkerStartMsForTests` sets the bound
+for a test (no argument restores 5 s), the same kind of test-only export as
+`adapters/wda.ts#resetWdaPortAllocatorForTests`; production never calls it, and the error names the bound in force. No
+behaviour changes; golden Changed 0.
+
+Tests: tests/util/user-regex.test.ts (with no worker running and a bound of 0 ms, a call throws RegexWorkerError "the
+pattern worker did not start within 0 ms" at once; the worker that did not start is not kept, the input is not kept as
+timed out, and the next call starts a fresh worker and answers). Hand mutants killed: the worker kept before the start
+check, the start check removed, the wait held to WORKER_START_MS instead of the bound in force.
