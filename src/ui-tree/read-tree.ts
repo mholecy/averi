@@ -1,5 +1,6 @@
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { monotonicNow } from '../util/clock.js';
+import { UserRegexError } from '../util/user-regex.js';
 import { sleep } from '../util/sleep.js';
 import type { Verdict } from './verdict.js';
 import { READ_FAILED } from './miss.js';
@@ -373,7 +374,9 @@ export interface PollRound {
  *   is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md) is round
  *   zero, asked before any device read. It may only END the poll: a value of
  *   `T` ends it there as on a fresh read; anything else — a miss,
- *   `Undecided`, a predicate's throw — is discarded, nothing of it reaches the
+ *   `Undecided`, a predicate's throw but a UserRegexError (a user's pattern
+ *   that gave no verdict, util/user-regex.ts: none for a fresh read to
+ *   overwrite, so it propagates) — is discarded, nothing of it reaches the
  *   outcome (`treesRead`, `lastTree`, `undecidedTree` count fresh reads only),
  *   the deadline is not checked, and the first fresh read follows the pause
  *   `pauseAfterRead` gives after the handed read, counted from when it ended.
@@ -407,7 +410,8 @@ export async function pollTree<T>(
     let verdict: T | typeof Undecided | undefined;
     try {
       verdict = await predicate(handed.tree, { deadline, handedOn: true });
-    } catch {
+    } catch (e) {
+      if (e instanceof UserRegexError) throw e;
       verdict = undefined;
     }
     if (verdict !== undefined && verdict !== Undecided) {

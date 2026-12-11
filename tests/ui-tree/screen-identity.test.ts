@@ -43,6 +43,14 @@ describe('treeFingerprint — the whole tree, as 8 hex digits (2026-10-09)', () 
 
 // The same node across reads, and the same tree within a pixel, asked directly (their callers are the motion modules,
 // interact/motion-ledger.ts and motion-shown.ts).
+describe('treeFingerprint — its value, pinned: FNV-1a over every character, 8 hex digits with leading zeros', () => {
+  const leaf = (label: string) => ({ role: 'text', label, identifier: null, value: null, rect: { x: 0, y: 0, width: 10, height: 10 }, children: [] });
+  it('a one-node tree hashes to the same 8 digits on every run and host; a hash under 0x10000000 keeps its leading zero', () => {
+    expect(treeFingerprint(leaf('Home'))).toBe('36e2c122');
+    expect(treeFingerprint(leaf('L7'))).toBe('09b5b3e0');
+  });
+});
+
 describe('nodeIdentity, listedOnce and sameTreeWithinPixel — one node, one tree, across two reads', () => {
   const at = (role: string, label: string | null, identifier: string | null, rect: UiNode['rect'], value: string | null = null): UiNode => ({ role, label, identifier, value, rect, children: [] });
   const R = { x: 0, y: 100, width: 300, height: 40 };
@@ -94,6 +102,15 @@ describe('showsProgress — a progress node with area (2026-10-09)', () => {
     expect(showsProgress(n('container', 100, [n('text', 10), n('container', 50, [n('progress', 80)])]))).toBe(true);
     expect(showsProgress(n('container', 100, [n('text', 10)]))).toBe(false);
     expect(showsProgress(n('container', 100, [n('progress', 0)]))).toBe(false);
+  });
+});
+
+describe('showsProgress — a progress node of no width, or no height, is no spinner', () => {
+  const progress = (width: number, height: number): UiNode => ({ role: 'progress', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width, height }, children: [] });
+  it('false for 0×80 and 80×0; true for 80×80', () => {
+    expect(showsProgress(progress(0, 80))).toBe(false);
+    expect(showsProgress(progress(80, 0))).toBe(false);
+    expect(showsProgress(progress(80, 80))).toBe(true);
   });
 });
 
@@ -216,6 +233,55 @@ describe('anotherScreen on uiautomator reads — the screen frame\'s id is every
     const after = node('container', null, screen, [node('text', 'X', small)]);
     const reads = [before, after].map((tree): IdentifiedRead => ({ tree, identity: screenIdentity(tree) }));
     expect(screenChangedUnder(reads[0], reads[1], [{ x: 540, y: 400 }])).toBeUndefined();
+  });
+
+  const identified = (tree: UiNode): IdentifiedRead => ({ tree, identity: screenIdentity(tree) });
+  /** A node whose id is a framework's (`UiNode.frameworkId`: an `android:id/` resource-id). */
+  const framework = (role: string, identifier: string, rect: UiNode['rect']): UiNode => ({ ...node(role, identifier, rect), frameworkId: true });
+
+  it('a read after with no id of its own — a form opening a chooser, whose every id is the platform\'s: never another screen', () => {
+    const form = node('container', null, screen, [node('button', 'A', small)]);
+    const chooser = node('container', null, screen, [framework('container', 'resolver_list', small)]);
+    expect(screenIdentity(chooser).ownIds.size).toBe(0);
+    expect(anotherScreenUnder(identified(form), identified(chooser))).toBe(false);
+  });
+
+  it('…and a read before with none of its own, the chooser closed onto a form: never another screen either', () => {
+    const chooser = node('container', null, screen, [framework('container', 'resolver_list', small)]);
+    const form = node('container', null, screen, [node('button', 'A', small)]);
+    expect(anotherScreenUnder(identified(chooser), identified(form))).toBe(false);
+  });
+
+  it('a touch-down on the root alone is never excused, though the root persists by role and label (a labelled text root, no frame)', () => {
+    const root = (id: string): UiNode => ({ role: 'text', label: 'App', identifier: null, value: null, rect: screen, children: [node('button', id, small)] });
+    expect(screenIdentity(root('A')).ownIds).toEqual(new Set(['button:A']));
+    expect(screenChangedUnder(identified(root('A')), identified(root('B')), [{ x: 540, y: 1500 }])).toStrictEqual({ touchDowns: [{ x: 540, y: 1500 }], gone: ['A'] });
+  });
+  it('a node of no area at the touch-down is never what the stroke touched, though it persists by role and label: changed', () => {
+    const at = { x: 540, y: 1500 };
+    const read = (id: string, rect: UiNode['rect']): UiNode =>
+      node('container', null, screen, [node('button', id, small), { role: 'text', label: 'Header', identifier: null, value: null, rect, children: [] }]);
+    for (const flat of [{ ...at, width: 0, height: 0 }, { ...at, width: 100, height: 0 }, { ...at, width: 0, height: 100 }]) {
+      expect(screenChangedUnder(identified(read('A', flat)), identified(read('B', flat)), [at])).toEqual({ touchDowns: [at], gone: ['A'] });
+    }
+    // The control: the same header with area under the touch-down persists, and excuses the stroke.
+    const header = { x: 0, y: 1450, width: 1080, height: 100 };
+    expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [at])).toBeUndefined();
+    // One stroke of several that touched down on what persists excuses them all.
+    expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [{ x: 540, y: 100 }, at])).toBeUndefined();
+    expect(screenChangedUnder(identified(read('A', header)), identified(read('B', header)), [{ x: 540, y: 100 }])).toStrictEqual({ touchDowns: [{ x: 540, y: 100 }], gone: ['A'] });
+  });
+});
+
+describe('sameScreen — every id of the one is the other\'s, and back', () => {
+  const at = { x: 0, y: 0, width: 10, height: 10 };
+  const ids = (...identifiers: string[]) =>
+    screenIdentity({ role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 400, height: 800 }, children: identifiers.map((identifier) => ({ role: 'text', label: null, identifier, value: null, rect: at, children: [] })) });
+
+  it('the same ids: one screen; an id more on either side (an inline error label appearing): another', () => {
+    expect(sameScreen(ids('a', 'b'), ids('b', 'a'))).toBe(true);
+    expect(sameScreen(ids('a'), ids('a', 'error'))).toBe(false);
+    expect(sameScreen(ids('a', 'error'), ids('a'))).toBe(false);
   });
 });
 
@@ -455,6 +521,11 @@ describe('screenChangedUnder inside a kept container — only where one containe
     expect(changed(tied(ONE), tied(TWO))).toBeUndefined();
   });
 
+  it("…the same sibling listed before the container (its elder): still a tie, no change — whichever comes first", () => {
+    const tied = (dump: string): string => elderOf(dump, 'dev.averi.lab:id/fragment_container', twin('twin'));
+    expect(changed(tied(ONE), tied(TWO))).toBeUndefined();
+  });
+
   it('two such containers tied at a shallower depth (the decor content\'s elder siblings): the deeper container still wins, changed inside fragment_container', () => {
     const shallow = (dump: string): string => elderOf(dump, 'android:id/content', twin('twin_a') + twin('twin_b'));
     expect(changed(shallow(ONE), shallow(TWO))?.inside).toBe('fragment_container');
@@ -466,6 +537,64 @@ describe('screenChangedUnder inside a kept container — only where one containe
 
   it("an id of the page kept inside the container (the read after's page frame given page one's id): no change", () => {
     expect(changed(ONE, TWO.replace('lab.views-chrome-swap.page2', 'lab.views-chrome-swap.page1'))).toBeUndefined();
+  });
+
+  /** The tree as WDA's parser marks it: no uiautomator mark, WDA's own. */
+  const asWdaTree = (tree: UiNode): UiNode => {
+    const { activeWindowOnly: _w, paddedTouchTargets: _p, boundsCutAtScreen: _b, ...rest } = tree;
+    return { ...rest, unclippedFrames: true };
+  };
+
+  it("one read uiautomator's and the other another source's, either way: no change — both reads must be uiautomator's", () => {
+    expect(screenChangedUnder(read(parseDump(ONE)), read(asWdaTree(parseDump(TWO))), AT)).toBeUndefined();
+    expect(screenChangedUnder(read(asWdaTree(parseDump(ONE))), read(parseDump(TWO)), AT)).toBeUndefined();
+  });
+
+  /** fragment_container's own node in `dump`, its attributes edited by `edit`. */
+  const editContainer = (dump: string, edit: (node: string) => string): string => {
+    const edited = dump.replace(/<node [^>]*resource-id="dev\.averi\.lab:id\/fragment_container"[^>]*>/, edit);
+    expect(edited).not.toBe(dump);
+    return edited;
+  };
+
+  it('the container\'s id a framework\'s (`android:id/`): no kept container, no change', () => {
+    const asFramework = (dump: string) => editContainer(dump, (n) => n.replace('dev.averi.lab:id/fragment_container', 'android:id/fragment_container'));
+    expect(changed(asFramework(ONE), asFramework(TWO))).toBeUndefined();
+  });
+
+  it('the container no structural node (a Button): no kept container, no change', () => {
+    const asButton = (dump: string) => editContainer(dump, (n) => n.replace('class="android.widget.FrameLayout"', 'class="android.widget.Button"'));
+    expect(changed(asButton(ONE), asButton(TWO))).toBeUndefined();
+  });
+
+  it('the container one that scrolls in the read before (and no more after): a list, no kept container, no change', () => {
+    expect(changed(editContainer(ONE, (n) => n.replace('scrollable="false"', 'scrollable="true"')), TWO)).toBeUndefined();
+  });
+
+  it('an ancestor of the container identified too (the chrome around it): the deeper container still holds the scope', () => {
+    const chrome = (dump: string): string => {
+      const edited = dump.replace(/(<node [^>]*?)resource-id=""([^>]*bounds="\[0,0\]\[1080,2220\]"[^>]*>\s*<node [^>]*resource-id="dev\.averi\.lab:id\/toolbar")/, '$1resource-id="dev.averi.lab:id/chrome"$2');
+      expect(edited).not.toBe(dump);
+      return edited;
+    };
+    expect(changed(chrome(ONE), chrome(TWO))?.inside).toBe('fragment_container');
+  });
+
+  it('one of two touch-downs on a scroll view of the page after: excused, no change', () => {
+    const listed = TWO.replace(/(<node [^>]*resource-id="lab\.views-chrome-swap\.goal"[^>]*)class="android\.widget\.TextView"([^>]*)scrollable="false"([^>]*)bounds="\[127,770\]\[952,946\]"/, '$1class="android.widget.ScrollView"$2scrollable="true"$3bounds="[0,1500][1080,1934]"');
+    expect(listed).not.toBe(TWO);
+    expect(changed(ONE, listed, [{ x: 540, y: 350 }])?.inside).toBe('fragment_container');
+    expect(changed(ONE, listed, [{ x: 540, y: 350 }, ...AT])).toBeUndefined();
+  });
+
+  it("the container's id the word `null`, unidentified FrameLayouts beside it: an id, never one of theirs — the scope holds", () => {
+    const asNull = (dump: string) => editContainer(dump, (n) => n.replace('dev.averi.lab:id/fragment_container', 'null'));
+    expect(asNull(ONE)).toMatch(/resource-id=""[^>]*class="android\.widget\.FrameLayout"|class="android\.widget\.FrameLayout"[^>]*resource-id=""/);
+    expect(changed(asNull(ONE), asNull(TWO))?.inside).toBe('null');
+  });
+
+  it('the container gone from the read after (its id another): no kept container, no change', () => {
+    expect(changed(ONE, editContainer(TWO, (n) => n.replace('fragment_container', 'fragment_holder')))).toBeUndefined();
   });
 
   it("the same two trees as another source gives them (WDA's root mark, no uiautomator mark): no change — the scope is uiautomator's alone", () => {

@@ -249,10 +249,9 @@ const witnessDenies = (witness: KeyboardWitness): boolean => witness === 'hidden
  */
 async function withPanels(oracle: KeyboardOracle, keyboard: Extract<SoftKeyboard, { state: 'shown' }>): Promise<WholeShown> {
   const { panels, whole } = await oracle.panels(keyboard.frame);
-  if (panels.length === 0) return keyboard;
-  // A gap only from a region admitted WHOLE: a dropped rect may lie in it, and the panels kept cannot say.
-  const gap = whole ? panelGap(keyboard.frame, panels) : undefined;
-  return { ...keyboard, panels, ...(gap !== undefined && { gap }) };
+  // A gap only from a region admitted WHOLE: a dropped rect may lie in it, and the panels kept cannot say. No panel,
+  // no gap (`panelGap`); `cover` says a gap only where there is one.
+  return { ...keyboard, panels, gap: whole ? panelGap(keyboard.frame, panels) : undefined };
 }
 
 /** A shown keyboard as a reading holds it: the band, its panels, and the gap below them (`panelGap`) when its region was admitted whole. */
@@ -306,6 +305,7 @@ export function readKeyboard(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboard
     const keyboard = await state();
     return oracle === undefined || keyboard.state !== 'shown' ? keyboard : withPanels(oracle, keyboard);
   });
+  // The in-tree model's witness is `unknown`, asking nothing: it neither denies a band nor says one is shown.
   const witness = once(async (): Promise<KeyboardWitness> => (oracle === undefined ? 'unknown' : oracle.witness()));
   let sideNodes: ReadonlySet<UiNode> | undefined;
   const ofKeyboard = (node: UiNode): boolean => tree !== undefined && (sideNodes ??= keyboardSideNodes(tree)).has(node);
@@ -343,10 +343,10 @@ export function readKeyboard(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboard
     },
     async corroborated() {
       if ((await state()).state !== 'shown') return false;
-      return oracle === undefined || !witnessDenies(await witness());
+      return !witnessDenies(await witness());
     },
     async unlocated() {
-      if (oracle === undefined || (await state()).state !== 'hidden') return false;
+      if ((await state()).state !== 'hidden') return false;
       return (await witness()) === 'shown';
     },
     async anywhere() {

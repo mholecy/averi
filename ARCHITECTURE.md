@@ -366,7 +366,8 @@ one cached adapter per device; **`configPath`** — where the call's averi.yaml 
 Leaves every layer may reach: `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
 `count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once),
 `read-failure.ts` (`readFailure`: why a file read failed, one wording for the contract and the project files),
-`regex.ts` (a regex field validated where it is parsed), `sleep.ts` (one owner, so
+`regex.ts` (a regex field validated where it is parsed), `user-regex.ts` (`userRegex`: every pattern a user writes
+compiles and matches there, under a time bound, ADR 0048), `sleep.ts` (one owner, so
 "waits, not sleeps" stays a rule), `version.ts` (the package version, read at runtime).
 
 
@@ -486,7 +487,7 @@ children}` plus the optional source marks `adapters/types.ts#UiNode` documents (
 
 **Selectors** resolve against it on either OS (`ui-tree/selectors.ts`): whitespace-separated conditions, all must match —
 `id:login_pin_field`, `text:"Continue"`, `role:button label~"Pay.*"`. Fields `id`, `text`, `role`, `label`, `value`;
-`:` exact, `~` an unanchored regex; `text` matches label or value.
+`:` exact, `~` an unanchored regex, matched under a time bound (ADR 0048); `text` matches label or value.
 
 ---
 
@@ -711,11 +712,12 @@ only what the tool descriptions do not already say:
   device cycle is a module** (`scripts/truth/run-case.ts#runCase`, ADR 0044): what a case reads is declared on the
   case, never inferred. ADR 0020: the truth outranks a hand-written expectation.
 - **A mutation run guards the pure leaves' tests** (`npm run mutate`, ADR 0038): Stryker mutates the modules
-  `scripts/mutation/scope.json` names, in seven groups (`core`, `ocr-fold`, `batch`, `android`, `wda`, `scene`,
-  `lab`), and fails when a module's score drops below its floor; each group is one Stryker process bounded at 600 s. A branch that touches
-  a scoped module, its tests or anything they import runs it cold (`npm run mutate -- --force`) before merging; a cold
-  run reads no incremental file, and each group's temp dir is in the checkout's own reports/mutation/. scope.json holds
-  each module's floor and latest baseline; earlier baselines are in docs/mutation-ledger.md.
+  `scripts/mutation/scope.json` names, in eight groups (`core`, `ocr-fold`, `batch`, `android`, `wda`, `reading`,
+  `scene`, `lab`), and fails when a module's score drops below its floor; each group is one Stryker process bounded at
+  600 s. A branch that touches a scoped module, its tests or anything they import runs it cold
+  (`npm run mutate -- --force`) before merging; a cold run reads no incremental file, and each group's temp dir is in
+  the checkout's own reports/mutation/. scope.json holds each module's floor and latest baseline; earlier baselines
+  are in docs/mutation-ledger.md.
 - **Releases** follow docs/release.md: gates A (off-device), B (Android) and C (iOS) before any version commit.
 
 ---

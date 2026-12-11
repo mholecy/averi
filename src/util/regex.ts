@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { errorMessage } from './error-message.js';
+import { userRegex } from './user-regex.js';
 
 /**
  * A string field that IS a regular expression, validated where the field is
  * parsed, not where the pattern is first compiled.
  *
- * Were such a field a bare `z.string()`, the pattern would meet `new RegExp`
+ * Were such a field a bare `z.string()`, the pattern would first be compiled
  * only deep inside the run, and one typo would fail differently per kind: an
  * element assert's `match: "("` would throw out of the tree poll's predicate
  * a few milliseconds in, out of assertAll mid-batch, losing every result
@@ -23,8 +24,9 @@ import { errorMessage } from './error-message.js';
  * grep, none for the asserts), so the verdict here is the verdict there: only
  * `u`/`v` change what parses today, but stating them costs nothing and keeps
  * the check honest if a consumer ever adds one. The runtime compiles stay in
- * each consumer — a string that passed this cannot throw there — so the spec
- * types are plain `string`.
+ * each consumer, through user-regex.ts#userRegex as this check does — a string
+ * that passed this cannot fail to compile there — so the spec types are plain
+ * `string`.
  *
  * A util leaf, like duration.ts, because the field lives in more than one
  * layer — verify's assert schemas and mcp's get_logs — and none of them owns
@@ -33,7 +35,7 @@ import { errorMessage } from './error-message.js';
 export const regexSource = (flags = ''): z.ZodEffects<z.ZodString> =>
   z.string().superRefine((source, ctx) => {
     try {
-      new RegExp(source, flags);
+      userRegex(source, flags);
     } catch (e) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: `not a valid regular expression — ${errorMessage(e)}` });
     }

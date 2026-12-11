@@ -47,6 +47,9 @@ Amended 2026-12-11 (A172: adapters/wda-runner.ts and adapters/wda.ts joined the 
 the A172 amendment at the end).
 Amended 2026-12-11 (A159: verify/ocr-fold.ts joined the run in a group of its own, `ocr-fold` — see the A159 amendment at
 the end).
+Amended 2026-12-11 (A195: util/user-regex.ts joined the `ocr-fold` group — see the A195 amendment at the end).
+Amended 2026-12-11 (A168: ui-tree/miss.ts, keyboard-cover.ts and node-words.ts joined the run in a group of their own,
+`reading`; screen-identity.ts's floor raised by A161 — see the A168 amendment at the end).
 
 ## Context
 
@@ -2299,3 +2302,46 @@ survived, each read as equivalent in scope.json's baseline), 10 s; with A194's r
 90.65 % (877 mutants), 17 s; with its review's rule that drops a group's alternative the same once folded, and
 tests, 92.14 % (929 mutants), 17 s; with round 3's refusal of any other `(?`, 92.28 % (894 mutants),
 15 s. Floor 90. Core's scope is as it was before A159.
+
+## Amendment: user-regex.ts joins the ocr-fold group (2026-12-11, backlog A195)
+
+src/util/user-regex.ts, where every pattern a user writes compiles and matches under a time bound (ADR 0048), joins the
+run in **the `ocr-fold` group**, beside the module whose every match it runs, held by tests/util/user-regex.test.ts and
+tests/ui-tree/selectors.test.ts. Selectors' test is core's and imports it, so it is in this group's list too
+(tests/mutation/group.test.ts's import guard); core's scope is unchanged.
+
+Its mutants do not hang the run: a match blocks on Atomics.wait for at most the budget, and a mutant that waits longer
+or never answers is stopped at Stryker's timeout and counted detected. Its tests take about a second. A source scan in
+its test (every `RegExp(` and `.match(` outside the module) skips a file Stryker instrumented, whose arguments carry
+Stryker's own code. Measured cold (`npm run mutate -- --group ocr-fold --force`, 23 s at load 9): 90.56 %, 180
+mutants, 163 killed, 12 survived, 5 without coverage. Floor 88. ocr-fold.ts in the same run: 92.80 %, floor 90. After
+the review's third round (`some`, the request numbers, the worker's exit mark), 30 s: 90.09 %, 223 mutants, 200
+detected, 19 survived (each read as equivalent in scope.json's baseline), 3 without coverage; ocr-fold.ts 92.47 %.
+
+## Amendment: the reading words join the run, in a group of their own (2026-12-11, backlog A168)
+
+src/ui-tree/miss.ts (why a target is missing from the last read, `missOf`, and the note each miss carries),
+src/ui-tree/keyboard-cover.ts (the soft keyboard's reading, `readKeyboard`) and src/ui-tree/node-words.ts (how a
+sentence names a node, the own-text rule) join the run. Each is held by its own direct tests: tests/ui-tree/miss.test.ts
+and window-mark.test.ts, keyboard-cover.test.ts, node-words.test.ts. Core's tests/flow/bare-tree-ladder.test.ts imports
+miss.ts and so is in miss.ts's list too (tests/mutation/group.test.ts's import guard).
+
+**An eighth group, `reading`.** Core measured 416 s and then 424 s cold (`npm run mutate -- --group core --force`, at
+1-minute loads of 9 to 19), near this ADR's ~480 s line; the three modules add some 540 mutants. On their own they run
+in 21 s. GROUPS is core, ocr-fold, batch, android, wda, reading, scene, lab (scripts/mutation/group.mjs); `npm run
+mutate -- --force` and docs/release.md's Gate A run all eight. The group sits below scene and lab because their tests
+read its modules (scene's tests/ui-tree/keyboard-position.test.ts imports keyboard-cover.ts, lab's
+tests/truth/replies.test.ts miss.ts, as do scene's two presented-layer adapter tests); its own tests import only modules
+of groups below it.
+
+Measured cold (`npm run mutate -- --group reading --force`, 21 s): **miss.ts 99.29 %** (280 mutants, 2 survived),
+**keyboard-cover.ts 98.69 %** (153 mutants, 2 survived) and **node-words.ts 98.06 %** (105 mutants, 2 compile errors, 2
+survived); floors 97, 96 and 96, two under each score's whole number. Every survivor is equivalent, each named in
+scope.json's baseline. Two guards that left only equivalent mutants were removed rather than counted, each with golden
+Changed 0: keyboard-cover.ts's `oracle === undefined` arms in corroborated and unlocated (the in-tree witness is
+`unknown`, which neither denies a band nor says one is shown), and screen-identity.ts's `rectArea > 0` before
+geometry.ts#containsPoint, which holds no point in a rect with no area.
+
+screen-identity.ts stays in core. A161's tests (keptScope's candidate filter and tie, the dialect gate, sameScreen's
+size check, anotherScreen's guards, the fingerprint pinned) raise it to 99.31 % (289 mutants, 2 survived, both
+equivalent), measured alone in core's run (`--mutate src/ui-tree/screen-identity.ts`); floor 97, was 86.

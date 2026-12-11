@@ -8,6 +8,7 @@ Amended 2026-12-11 (A160): a `match` pattern's class folds as a whole.
 Amended 2026-12-11 (A182, A183, A194): a class folds every member it names exactly; a negated class it cannot is not
 folded; a fold inside a repeated group is not folded; a group's alternative the same as an earlier one once folded is
 dropped.
+Amended 2026-12-11 (A195): every match of a `match` pattern, folded or not, runs under ADR 0048's time bound.
 
 ## Context
 
@@ -153,3 +154,9 @@ is named. A unit's ways:
   compared, so a fold beside an ASCII twin written another way still gives a place two ways — twenty-seven `(?:’|\x27)`
   on twenty-seven `'` then `a` took 8.7 s, `(?:’|['])` 5.7 s, `(?:’|'b?)` 14.8 s, each matching one way as written; A195
   bounds that too. Golden Changed 0.
+- 2026-12-11 (A195): the hazard A194 left — a user's own ambiguous loop, and a fold beside an ASCII twin written
+  another way — is bounded by ADR 0048: readingMatch's three attempts compile through src/util/user-regex.ts#userRegex,
+  so each of the measured cases above answers in under a millisecond on V8's linear engine. A pattern off that engine
+  runs under a 100 ms budget, and one stopped there throws RegexTimeoutError from whichever attempt it was. The folded
+  attempts' catches, which read an attempt the engine cannot run as no match (RegexEngineError included), let a
+  RegexTimeoutError or RegexWorkerError through: a stopped match is no NO MATCH. Golden Changed 0.

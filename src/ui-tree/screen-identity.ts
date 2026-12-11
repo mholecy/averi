@@ -321,7 +321,7 @@ function changedInside(before: IdentifiedRead, after: IdentifiedRead, touchDowns
   const inBefore = identityOf(descendants(scope.before), screenArea);
   const inAfter = identityOf(pageAfter, rectArea(screenOf(after.tree)));
   if (!anotherScreen(inBefore, inAfter)) return undefined;
-  const scrollViewAfter = (p: Point): boolean => pageAfter.some((m) => scrolls(m) && rectArea(m.rect) > 0 && containsPoint(m.rect, p));
+  const scrollViewAfter = (p: Point): boolean => pageAfter.some((m) => scrolls(m) && containsPoint(m.rect, p));
   if (touchDowns.some((p) => touchedPersists(before.tree, after, p) || scrollViewAfter(p))) return undefined;
   return changeOf(touchDowns, inBefore.identifiers, after, scope.identifier);
 }
@@ -358,11 +358,11 @@ function keptScope(before: UiNode, after: UiNode, touchDowns: readonly Point[], 
     const id = `${n.role}:${n.identifier}`;
     const inAfter = onceAfter.get(id);
     if (onceBefore.get(id) !== n || inAfter === undefined || inAfter === null || !sameRect(inAfter.rect, n.rect)) return;
-    if (deepest !== undefined && depth === deepest.depth) tied = true;
-    else if (deepest === undefined || depth > deepest.depth) [deepest, tied] = [{ before: n, after: inAfter, identifier: n.identifier, depth }, false];
+    if (deepest === undefined || depth > deepest.depth) [deepest, tied] = [{ before: n, after: inAfter, identifier: n.identifier, depth }, false];
+    else if (depth === deepest.depth) tied = true;
   };
   walk(before, 0);
-  return deepest === undefined || tied ? undefined : deepest;
+  return tied ? undefined : deepest;
 }
 
 /** Each `role:identifier` pair `tree` lists (`ScreenIdentity.ids`), to its node — null where the tree lists it twice or more. */
@@ -378,9 +378,10 @@ function listedOnceById(tree: UiNode): Map<string, UiNode | null> {
 
 /**
  * A touch-down at `point` lay on a node of `tree` (the read before) that PERSISTS in `after` — what the stroke dragged
- * is still there, so it scrolled rather than replaced the screen. The node: not the root, of some area, holding the
- * point, and no screen frame of the tree's screen (`isScreenFrame`: idb's `Application 'AveriLab'`, a window, a dim —
- * the frame every screen of the app has, persisting across any change). It persists when `after` lists:
+ * is still there, so it scrolled rather than replaced the screen. The node: not the root, holding the point (so of
+ * some area: geometry.ts#containsPoint holds no point in a rect of no width or no height), and no screen frame of the
+ * tree's screen (`isScreenFrame`: idb's `Application 'AveriLab'`, a window, a dim — the frame every screen of the
+ * app has, persisting across any change). It persists when `after` lists:
  * - for a node with a label and no identifier, a node of the same role and label, unidentified too;
  * - for a node that SCROLLS (scroll-containers.ts#scrolls), a scroll view of the very same rect
  *   (scroll-containers.ts#isScrollViewOf) — a list keeps its frame through a fling that recycles every row.
@@ -396,7 +397,7 @@ function touchedPersists(tree: UiNode, after: IdentifiedRead, point: Point): boo
   const persists = (n: UiNode): boolean =>
     (n.identifier === null && n.label !== null && afterNodes.some((m) => m.role === n.role && m.identifier === null && m.label === n.label)) ||
     (scrolls(n) && afterNodes.some((m) => isScrollViewOf(m, n.rect)));
-  return [...everyNode(tree)].some((n) => n !== tree && rectArea(n.rect) > 0 && containsPoint(n.rect, point) && !isScreenFrame(n, screenArea) && persists(n));
+  return [...everyNode(tree)].some((n) => n !== tree && containsPoint(n.rect, point) && !isScreenFrame(n, screenArea) && persists(n));
 }
 
 /** The accessibility label iOS gives a sheet's grabber — WDA's `label`, idb's `AXLabel` — whose value is the sheet's detent. */

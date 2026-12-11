@@ -378,7 +378,10 @@ Under WDA at truth/round-6's src (11683c3), four runs of each case:
    (docs/truth/live-records/ios-wda-vis-r7final.json, ios-wda-long-list-r7final-1…3.json); the entry struck off. The
    residual stays as the mechanism's bound — the cut is still planned over the largest carry sampled — but its measured
    margin is now 51 pt inside, not 14 pt past (the lab logs the table's offset after the strokes, not per stroke, so
-   which of A1's changes moved it is not measured).
+   which of A1's changes moved it is not measured). Filed again, intermittent, on 2026-12-11: Gate C's run of d7762d29
+   rested L at 1945, 25 pt past its window, in both of its cases ("CLIPPED at top, 61%"), the run before it (bd5de0ac)
+   at 1898.7 and 1663.3 (docs/truth/live-records/ios-wda-vis-d7762d29.json). The rests recorded here since round 7
+   span 1590–1945: the final stroke's carry varies run to run by about a fifth of it.
 2. **A plain stop under WDA may claim a row whose true centre rests within a point outside its scroll view's clip**
    (accepted 2026-10-25 by the owner, round 9;
    docs/bugs/2026-10-22-lab-ios-wda-plain-stop-on-a-row-resting-a-fraction-of-a-point-centre-out.md). WDA rounds each

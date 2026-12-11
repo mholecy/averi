@@ -1,4 +1,5 @@
 import { escapeRegExp } from '../util/regex.js';
+import { RegexEngineError, UserRegexError, userRegex } from '../util/user-regex.js';
 
 /**
  * What a text recognizer may read the app's copy as — one notion of "a
@@ -241,12 +242,13 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
  * match one place two ways once folded — `(?:’|')+` is `(?:'|')+` — and a
  * failing reading would be tried every way it splits, which takes exponential
  * time by the fold's own doing. So such a pattern is not folded: the reading as
- * read decides. Two cases are left to a time bound on the match (backlog
- * A195): a loop ambiguous as written (`(\w+\s?)+`), which can take that long on
- * a folded reading as on any reading; and a fold beside an ASCII twin that is no
- * literal text, so `ocrFoldPattern` does not drop it (`(?:’|\x27)`,
- * `(?:’|['])`, `(?:’|'b?)` written out twenty-seven times: seconds on
- * twenty-seven `'` then `a`).
+ * read decides. Two cases this leaves are bounded by the time bound every
+ * match runs under instead (util/user-regex.ts, ADR 0048): a loop ambiguous
+ * as written (`(\w+\s?)+`), which can take that long on a folded reading as on
+ * any reading; and a fold beside an ASCII twin that is no literal text, so
+ * `ocrFoldPattern` does not drop it (`(?:’|\x27)`, `(?:’|['])`, `(?:’|'b?)`
+ * written out twenty-seven times: seconds on twenty-seven `'` then `a`,
+ * unbounded).
  */
 function repeats(cps: readonly string[], at: number): boolean {
   const q = cps[at];
@@ -776,10 +778,13 @@ export interface FoldedMatch {
  * does not). A folded attempt the engine cannot run — a pattern the fold
  * leaves uncompilable, or one too large to run (V8 compiles a pattern
  * lazily: a long folded one overflows the stack on its first test) — is no
- * match: it never throws.
+ * match. Every attempt runs under util/user-regex.ts's bound (ADR 0048): one
+ * stopped there — or whose worker failed — throws its UserRegexError,
+ * whichever attempt it was, since a stopped match is no verdict and so no NO
+ * MATCH (`noVerdict`).
  */
 export function readingMatch(pattern: string, read: string): ReadingMatch | undefined {
-  if (new RegExp(pattern).test(read)) return {};
+  if (userRegex(pattern).test(read)) return {};
   const ofPattern = patternFoldMatch(pattern, read);
   if (ofPattern !== undefined) return { folded: { of: 'pattern', pairs: ofPattern, reason: foldReason(ofPattern) } };
   const ofReading = readingFoldMatch(pattern, read);
@@ -787,13 +792,20 @@ export function readingMatch(pattern: string, read: string): ReadingMatch | unde
   return undefined;
 }
 
+/**
+ * Whether a folded attempt's throw is no verdict, to propagate: a UserRegexError but the engine's own refusal
+ * (RegexEngineError, a folded pattern too large to run), which is no match.
+ */
+const noVerdict = (e: unknown): boolean => e instanceof UserRegexError && !(e instanceof RegexEngineError);
+
 /** The folded pattern on the folded reading: the pattern's characters it folded when that matches, else undefined. */
 function patternFoldMatch(pattern: string, read: string): [string, string][] | undefined {
   const fold = ocrFoldPattern(pattern);
   if (fold === undefined) return undefined;
   try {
-    return new RegExp(fold.source).test(ocrFold(read)) ? fold.folded : undefined;
-  } catch {
+    return userRegex(fold.source).test(ocrFold(read)) ? fold.folded : undefined;
+  } catch (e) {
+    if (noVerdict(e)) throw e;
     return undefined;
   }
 }
@@ -808,11 +820,12 @@ function readingFoldMatch(pattern: string, read: string): [string, string][] | u
   const folded = ocrFold(read);
   if (folded === read || !foldFree(pattern)) return undefined;
   try {
-    const m = new RegExp(pattern).exec(folded);
+    const m = userRegex(pattern).exec(folded);
     if (m === null) return undefined;
-    const here = readingFolds(read, m.index, m.index + m[0].length);
+    const here = readingFolds(read, m.index, m.index + m.text.length);
     return here.length > 0 ? here : readingFolds(read, 0, folded.length);
-  } catch {
+  } catch (e) {
+    if (noVerdict(e)) throw e;
     return undefined;
   }
 }
