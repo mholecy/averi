@@ -151,6 +151,14 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 - 78.26 % on 2026-12-02 (A93, joined: a closed stdin no crash, an outside kill no timeout; tests/adapters/exec-home.test.ts joins its tests in A98's review round 1; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts`, cold, alone, 25 s at load 2, the core group's tests): 69 mutants, 54 killed, 13 survived, 2 without coverage — execOptions' shape (an undefined key kept: the tests pin behaviour, this ADR's Consequences), the stdin guard and its optional chains, `encoding: 'buffer'` emptied, the cause's undefined arm, a non-numeric exit code read as one, and hostTmp's empty read. Without exec-home.test.ts (A98's first core run) 75.36 %: hostHome's catch uncovered. tests/adapters/exec.test.ts's HOME stubs read process.env through a node:os mock, so they hold under Stryker's worker threads (ADR 0038's A98 amendment). Floor 76, two under the score's whole number
 
+## src/adapters/wda-runner.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/adapters/wda.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
 ## src/util/regex.ts
 
 No earlier baseline: the latest, in scope.json, is its first.
