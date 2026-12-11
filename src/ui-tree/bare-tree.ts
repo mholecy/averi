@@ -48,8 +48,8 @@ import { countOf } from '../util/count.js';
  * says it — measured on the lab's views-drawn-over, a rendered screen of
  * four identified, unlabelled, clickable FrameLayouts and nothing else; ADR
  * 0018's A185 amendment). Any role other than `container`/`other` counts
- * (text, button,
- * textfield, switch, scrollable, …), even unlabeled. Decoration — `image`,
+ * (text, button, textfield, switch, scrollable, …), even unlabeled.
+ * Decoration — `image`,
  * `progress` — counts only when LABELLED, not when merely identified: a
  * lone splash image or spinner IS a loading screen, and the splash image
  * is identified — measured 2026-10-06 on finportal through WDA
@@ -99,16 +99,22 @@ import { countOf } from '../util/count.js';
  * Pressables with a testID and no accessibilityLabel on iOS, whose sources
  * mark no node clickable; one icon button alone on Android) is called bare —
  * rare, since nearly every loaded screen has a text, button, field,
- * scrollable or labelled node. The other way, a loading screen of two or
- * more clickable placeholder leaves carrying the app's ids and no spinner
- * reads as rendered (no capture holds one: the corpus's one loading screen
- * with an identified view, rn-spinner, has it unclickable and a spinner).
- * For ui_snapshot that miss is cheap: a wrong ⚠ sends the agent to a screenshot, never to a
+ * scrollable or labelled node. For ui_snapshot, a loaded screen called bare
+ * is cheap: a wrong ⚠ sends the agent to a screenshot, never to a
  * conclusion. Since the ladder asks too, it has a second cost: on such an
  * icon-only loaded screen `ensure_state` cannot reach a DESTRUCTIVE rung —
  * the probe reads `bare` for the whole second look and the rung is refused
  * (⛔) rather than run. That is the safe direction (a refusal, never a wipe),
- * and `run_flow` of the rung still runs it deliberately. And idb's read of a
+ * and `run_flow` of the rung still runs it deliberately. The other way is
+ * the unsafe one: a loading screen of two or more clickable placeholder
+ * leaves carrying the app's ids, with no spinner seen, reads as rendered —
+ * no ⚠, an `absent:` assert passes, a DESTRUCTIVE rung may run. A spinner
+ * is seen only where the dump names one (a ProgressBar, a progress
+ * semantic); a Lottie loader or a custom animated view dumps as an `image`,
+ * so such a loader beside two unlabelled clickable ImageViews (`id/close`,
+ * `id/share`) reads as rendered. No capture holds such a screen: the
+ * corpus's one loading screen with an identified view, rn-spinner, has it
+ * unclickable and shows a spinner. And idb's read of a
  * presented sheet that lists nothing of its own is called bare, though the
  * screen is rendered: measured on
  * tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json, which

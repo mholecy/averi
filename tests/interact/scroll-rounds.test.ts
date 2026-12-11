@@ -3743,6 +3743,7 @@ describe('round — a bare read holds the stroke, as a wait\'s bare miss holds t
         '</node></node>',
     );
   /** Tagged cells with no text (testTagsAsResourceId: an icon grid), two to a row, 600 px tall, past the list's bottom. */
+  // Unclickable on purpose: clickable Compose cells read rendered under A185 and never reach A184's bare path.
   const TAGGED_CELLS = Array.from({ length: 8 }, (_, i) => {
     const x = (i % 2) * 540;
     const y = 63 + Math.floor(i / 2) * 600;

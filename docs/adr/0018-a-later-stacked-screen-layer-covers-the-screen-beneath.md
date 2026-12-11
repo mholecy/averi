@@ -1792,12 +1792,13 @@ hold it (interact/scroll-rounds.ts#round, the one such reader). Its `bare` miss 
 (scroll-containers.ts#showsScroller) is marked `scroller`, and `missNote` says `strokedBareNote` in place of `bareNote`:
 `scroll_until id:x failed after 1 swipe (maxSwipes) — element never appeared in the tree (the last UI tree read was
 bare, 16 nodes (roles: other ×10, container ×6) holding nothing of the app's (…) but a node that scrolls, so it was not
-held for a render and could not decide this; compare with screenshot: if the list is still loading, scroll again once
-it shows; if the element shows, select it as ui_snapshot lists it)`. The words claim no swipe, so they are true at 0
-swipes too (`maxSwipes: 0`, or a deadline reached on the first read). The miss stays `bare`: `missSawScreen` false, `missUndecided` true, so the scroll's failure stays a plain
-Error and an `optional:` step is not skipped "(not present)" — a Compose skeleton list can scroll too (A164's residual),
-and absence claimed of one would be a false "not there". The waits' absence rule is unchanged: a tap's, fill's or
-assert's wait asks `missOf` without `strokes`, and keeps `bareNote` on the same tree.
+held for a render and could not decide this; compare with screenshot: if the list is still loading, scroll again once it
+shows; if the element shows, select it as ui_snapshot lists it)`. The words claim no swipe, so they are true at 0 swipes
+too (`maxSwipes: 0`, or a deadline reached on the first read). The miss stays `bare`: `missSawScreen` false,
+`missUndecided` true, so the scroll's failure stays a plain Error and an `optional:` step is not skipped "(not present)"
+— a Compose skeleton list can scroll too (A164's residual), and absence claimed of one would be a false "not there". The
+waits' absence rule is unchanged: a tap's, fill's or assert's wait asks `missOf` without `strokes`, and keeps `bareNote`
+on the same tree.
 
 **What it changes.** Only the words of a `scroll_until` that ends on such a tree at its bound (and its `covered` stop,
 which quotes the same miss). Golden over tests/fixtures/truth: `## Changed: 0` (no capture is bare with a scroller in
@@ -1815,8 +1816,8 @@ decor's shape — so every bare reader took it as not rendered: ui_snapshot's �
 verdicts, `scroll_until` held to its deadline, the ladder's probe `bare` and its DESTRUCTIVE rung refused.
 
 **Measured before deciding** (a scratch script over every tree of tests/fixtures, truth and the rest, both platforms,
-through the real parsers: 214 trees, 9 bare, all in tests/fixtures/truth). The candidates and what each flips from bare
-to rendered:
+through the real parsers: 229 trees (186 in truth), 9 bare, all in tests/fixtures/truth). The candidates and what each
+flips from bare to rendered:
 
 | Candidate | Flips | Of which a loading or transition state |
 | --- | --- | --- |
@@ -1854,7 +1855,10 @@ holds, so no reply depended on the bareness.
 ids and no spinner now reads as rendered — the unsafe direction (an `absent:` that passes on it, a DESTRUCTIVE rung not
 refused). Compose skeleton cards are that shape when their semantics are merged (each card one clickable leaf) and the
 app exposes testTags as resource ids (`testTagsAsResourceId`), with a shimmer and no progress indicator. No capture
-holds one; a spinner host and the held cells' empty roots are not clickable. One clickable identified leaf alone, or
+holds one; a spinner host and the held cells' empty roots are not clickable. A spinner is seen only where the dump
+names one (a ProgressBar, a progress semantic: screen-identity.ts#showsProgress): a Lottie loader or a custom animated
+view dumps as role `image`, so such a loader beside two unlabelled clickable ImageViews (`id/close`, `id/share`) reads
+as rendered. One clickable identified leaf alone, or
 any number beside a spinner, still reads bare: a rendered screen of one unlabelled icon button stays bare, the safe
 direction. iOS is unchanged: neither WDA nor idb marks a node clickable, so an icon-only screen of identified,
 unlabelled elements still reads bare there (bare-tree.ts's accepted cost). A184's grid and A164's residual are
