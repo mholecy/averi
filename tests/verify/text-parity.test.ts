@@ -1013,7 +1013,7 @@ describe('evaluateOcrAssert — what the recognizer cannot tell apart', () => {
     ['^PAYEE’S', "Payee's", false],
     ['^Loading…$', 'LoadingABC', false],
     ['^a…?$', 'a', true],
-    ['^[…]$', '...', false],
+    ['^[…]$', '...', true],
     ["^it's ’$", "it's '", true],
     ['^[a-–]$', 'b', true],
     ['^[^–]$', '-', true],

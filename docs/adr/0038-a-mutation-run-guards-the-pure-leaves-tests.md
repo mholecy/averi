@@ -45,6 +45,8 @@ Amended 2026-12-02 (A110: fill-landing.test.ts's small-alphabet sweep bounded �
 Amended 2026-12-03 (A146: ui-tree/screen-identity.ts joined the core run — see the A146 amendment at the end).
 Amended 2026-12-11 (A172: adapters/wda-runner.ts and adapters/wda.ts joined the run as a sixth group, `wda` — see
 the A172 amendment at the end).
+Amended 2026-12-11 (A159: verify/ocr-fold.ts joined the run in a group of its own, `ocr-fold` — see the A159 amendment at
+the end).
 
 ## Context
 
@@ -2274,3 +2276,26 @@ The code review found one survivor the fake hid: tests/helpers/fake-wda.ts#fakeS
 never hear a spawn's async ENOENT, which, unheard, throws out of the MCP server. The fake now hears 'exit' and 'error'
 only and throws on any other name, and the mutant is killed: wda-runner.ts 88.35 % (the wda group cold, 77 s, load 4; 43
 survived), floor 86 unchanged.
+## Amendment: ocr-fold.ts joins the run (2026-12-11, backlog A159)
+
+src/verify/ocr-fold.ts, what the recognizer may read the app's copy as (ADR 0025), is a pure leaf and joins the run in
+**a group of its own, `ocr-fold`**, held by tests/verify/ocr-fold.test.ts alone: string tests of its own for the fold
+table, the pattern's fold (`ocrFoldPattern`, `foldClass`, `classMemberAt`), the reading's folded characters
+(`readingFolds`), the alignment behind `readingDifference` and `namePairs`, asked through the module's exports.
+tests/verify/text-parity.test.ts, which reaches it through the ocr assert's words, stays out of its list (A159's row
+measured 79.59 % with it there, before these tests). With A172's `wda` (merged the same day), GROUPS is core, ocr-fold,
+batch, android, wda, scene, lab (scripts/mutation/group.mjs); `npm run mutate -- --force` and docs/release.md's Gate A
+run all seven, one Stryker process each. The group sits right after core: its test imports ocr-fold.ts alone, and no
+other group's test imports it, so tests/mutation/group.test.ts's import guard holds either way.
+
+Why a group and not core: in core it was measured in the whole group (`npm run mutate -- --group core --force`) in 511 s
+(89.90 %), at a 1-minute load of 13 to 16, past this ADR's ~480 s line; an earlier run of that group at a 15-minute load
+of 32 passed the 600 s bound and was stopped. v1.1.0's cold core run took 353 s, and the module adds about 80 s there.
+Alone, against its own test, it takes seconds: measured cold (`npm run mutate -- --group ocr-fold --force`, 10 s at load
+5 to 7), 89.90 %, 782 mutants, 675 killed, 28 timeouts, 76 survived, 3 without coverage, the same as in core. Three of
+those survivors, which that baseline called equivalent, were not: they let a negated class refuse less, a false pass
+(A182's review, round 1). Tests now kill them, and with that round's fixes the group measured 90.40 % (833 mutants, 76
+survived, each read as equivalent in scope.json's baseline), 10 s; with A194's rule for repeated groups and its tests,
+90.65 % (877 mutants), 17 s; with its review's rule that drops a group's alternative the same once folded, and
+tests, 92.14 % (929 mutants), 17 s; with round 3's refusal of any other `(?`, 92.28 % (894 mutants),
+15 s. Floor 90. Core's scope is as it was before A159.

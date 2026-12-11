@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { ocrFold, readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
+import { namePairs, ocrFold, readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
 
 /**
  * The recognizer's fold over strings (src/verify/ocr-fold.ts): what a `match`
@@ -83,20 +85,97 @@ describe('readingMatch', () => {
       ['–', '-'],
       ['—', '-'],
     ]);
-    // A class matches one character: `…` folds to three, so it stays as written, never a class of dots.
+    // A class matches one character, and `…` folds to three: never a class of dots.
     expect(readingMatch('^a[…]$', 'a.')).toBeUndefined();
     // Negated, it refuses the fold on the folded reading as well as as read.
     expect(readingMatch('^x[^–-]y$', 'x-y')).toBeUndefined();
-    // A range's `-` and the digits of `\xe0` list no character: the fold joins the class all the same, and a
-    // negated class refuses it, as it does beside a member listed twice.
+    // A fold the class admits already joins it all the same, and a negated class refuses it, as it does beside a
+    // member listed twice.
     expect(readingMatch('^x[a-z–]y$', 'x-y')).toEqual(dash);
-    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([
+      ['à', 'a'],
+      ['é', 'e'],
+    ]);
     expect(readingMatch('^x[^a-z–]y$', 'x–y')).toBeUndefined();
     expect(readingMatch('^[^\\xe0é]$', 'é')).toBeUndefined();
     expect(readingMatch('^[^éé]$', 'é')).toBeUndefined();
     expect(readingMatch('^[^a-z–]’$', '–’')).toBeUndefined();
     expect(readingMatch('^[^\\xe0é]’$', 'é’')).toBeUndefined();
     expect(readingMatch('^x[^–-]y$', 'xay')).toEqual({});
+  });
+
+  it('a class member written as an escape folds as the character it names, the whole escape one member', () => {
+    const dash = [['–', '-']];
+    expect(readingMatch('^x[\\u2013]y$', 'x—y')?.folded?.pairs).toEqual(dash);
+    expect(readingMatch('^x[\\x96\\u2013]y$', 'x-y')?.folded?.pairs).toEqual(dash);
+    expect(readingMatch('^caf[\\xe9]$', 'cafe')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^caf[\\351]$', 'cafe')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^caf[\\–]$', 'caf-')?.folded?.pairs).toEqual(dash);
+    // Every escape is stepped over whole: `\t`, `\cJ`, `\b`, `\d`, `\x41`, `\101`, `\]` and `\\` list no fold
+    // character, and what follows each is a member of its own.
+    expect(readingMatch('^x[\\t\\cJ\\b\\d\\x41\\101\\]\\\\–]y$', 'x—y')?.folded?.pairs).toEqual(dash);
+    // An escape of a fold character beside its fold, negated, refuses the fold as the character itself does.
+    expect(readingMatch('^caf[^\\xe9]’$', "cafe'")).toBeUndefined();
+    expect(readingMatch('^caf[^\\351]’$', 'cafa’')).toEqual({});
+    expect(readingMatch("^caf[^\\351]’$", "cafa'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // Without the `u` flag `\u{e9}` is no escape: `\u` is `u`, then `{`, `e`, `9` and `}` as written.
+    expect(new RegExp('^[\\u{e9}]$').test('9')).toBe(true);
+    expect(readingMatch('^x[\\u{e9}]–$', 'x9-')?.folded?.pairs).toEqual(dash);
+  });
+
+  it('a member whose fold is more than one character admits, or negated refuses, that fold where it stands', () => {
+    expect(readingMatch('^a[…]$', 'a...')?.folded?.pairs).toEqual([['…', '...']]);
+    expect(readingMatch('^a[…b]+$', 'a...b...')?.folded?.pairs).toEqual([['…', '...']]);
+    // `[^…]+` refuses the `…` a reading `x…’` holds; on the folded reading it refuses its `...` too.
+    expect(new RegExp('^x[^…]+’$').test('x…’')).toBe(false);
+    expect(readingMatch('^x[^…]+’$', 'x…’')).toBeUndefined();
+    expect(readingMatch('^x[^…]+’$', "xab'")?.folded?.pairs).toEqual([
+      ['…', '...'],
+      ['’', "'"],
+    ]);
+  });
+
+  it('a negated class with a range or class escape reaching a fold character is not folded: as read decides', () => {
+    // `[^à-ÿ]` refuses `é`; folded, `é` is `e`, which a range left as written would admit.
+    expect(new RegExp('^x[^à-ÿ]’$').test('xé’')).toBe(false);
+    expect(readingMatch('^x[^à-ÿ]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch("^x[^à-ÿ]’$", "xa'")).toBeUndefined();
+    expect(readingMatch('^x[^à-ÿ]’$', 'xa’')).toEqual({});
+    expect(readingMatch('^x[^\\xe0-\\xff]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\340-\\377]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\u00e0-\\u00ff]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\W]’$', 'xé’')).toBeUndefined();
+    // `\D` and `\S` hold the marks the fold drops: `[^\D]` refuses a mark before a digit the folded reading lacks.
+    expect(readingMatch('^x[^\\D]’$', 'x\u03011’')).toBeUndefined();
+    expect(readingMatch('^x[^\\S]’$', 'x\u0301 ’')).toBeUndefined();
+    // `\u{a}-é` is the range `}`-`é`, reaching past ASCII.
+    expect(readingMatch('^x[^\\u{a}-é]’$', 'xé’')).toBeUndefined();
+    // A mark the fold drops cannot be refused on the folded reading, where it is gone.
+    expect(readingMatch("^x[^\\u0301]’$", "xa'")).toBeUndefined();
+    expect(readingMatch("^x[^\\u0301]?’$", "x'")).toBeUndefined();
+    // A range or class escape within ASCII reaches no fold character, and a `-` that ends no range is a member.
+    expect(readingMatch("^x[^a-z]’$", "x1'")?.folded?.pairs).toEqual([['’', "'"]]);
+    expect(readingMatch("^x[^\\x41-\\x5a\\d\\w\\s]’$", "x.'")?.folded?.pairs).toEqual([['’', "'"]]);
+    expect(readingMatch("^x[^\\w-é]’$", "xa'")).toBeUndefined();
+    expect(readingMatch("^x[^\\w-é]’$", "x.'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    expect(readingMatch("^x[^a\\-é]’$", "xb'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // A positive class keeps a range as written: it admits fewer folds, never more.
+    expect(readingMatch('^x[à-ÿ]$', 'xe')).toBeUndefined();
+    // A range's escaped end is the whole escape: `\xe9-ÿ` is `é`-`ÿ`, no lone `é`.
+    expect(readingMatch('^x[\\xe9-ÿ]$', 'xe')).toBeUndefined();
+    expect(readingMatch('^x[à-ÿ]’$', "xé'")).toBeUndefined();
+    expect(readingMatch('^x[à-ÿ]’$', "x÷'")?.folded?.pairs).toEqual([['’', "'"]]);
+    // A positive class listing a mark admits the nothing it folds to.
+    expect(readingMatch('^e[\\u0301]$', 'é')?.folded?.pairs).toEqual([['\u0301', '']]);
   });
 
   it('a pattern naming a fold character is never run as written on the folded reading', () => {
@@ -191,5 +270,459 @@ describe('ocr-fold — the mask characters are no recognizer reading', () => {
   it.each(['•', '●', '∙', '·', '*'])('%s folds to itself and is read as nothing else', (mask) => {
     expect(ocrFold(`${mask}${mask}t`)).toBe(`${mask}${mask}t`);
     expect(readingDifference(`${mask}${mask}t`, 'abt')).toBeUndefined();
+  });
+});
+
+// String tests of the fold's own parts (A159): each asked through readingMatch, readingDifference, ocrFold and
+// namePairs, so tests/verify/ocr-fold.test.ts alone holds src/verify/ocr-fold.ts in the mutation run.
+describe('ocrFold — the punctuation look-alikes and the marks', () => {
+  it.each([
+    ['’', "'"],
+    ['‘', "'"],
+    ['ʼ', "'"],
+    ['′', "'"],
+    ['‛', "'"],
+    ['“', '"'],
+    ['”', '"'],
+    ['„', '"'],
+    ['″', '"'],
+    ['–', '-'],
+    ['—', '-'],
+    ['‒', '-'],
+    ['−', '-'],
+    ['…', '...'],
+  ])('%s folds to %s', (typographic, ascii) => {
+    expect(ocrFold(`a${typographic}b`)).toBe(`a${ascii}b`);
+  });
+
+  it('drops Latin combining marks only, recomposing the rest', () => {
+    expect(ocrFold('Prihlásiť')).toBe('Prihlasit');
+    expect(ocrFold('한 が')).toBe('한 が');
+  });
+});
+
+describe('readingMatch — the pattern folded (ocrFoldPattern)', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('an identity escape of a fold character outside a class folds as the character; of another, stays', () => {
+    expect(pairsOf('^x\\–y$', 'x-y')).toEqual([['–', '-']]);
+    expect(pairsOf('^caf\\é$', 'cafe')).toEqual([['é', 'e']]);
+    expect(readingMatch("^\\÷'$", '÷’')?.folded).toEqual({
+      of: 'reading',
+      pairs: [['’', "'"]],
+      reason: 'the recognizer does not tell typographic punctuation from its ASCII look-alike',
+    });
+    expect(pairsOf('^\\d’$', "1'")).toEqual([['’', "'"]]);
+  });
+
+  it('a word boundary written `\\B` counts as `\\b` does; another escape is no boundary', () => {
+    expect(readingMatch('^x\\Bé$', 'xe')).toBeUndefined();
+    expect(pairsOf('^\\dcafé$', '1cafe')).toEqual([['é', 'e']]);
+  });
+
+  it("a backreference's name stays as written, and what follows it folds; `\\k` without `<` is a `k`", () => {
+    expect(pairsOf('^(?<n>é)\\k<n>é$', 'eee')).toEqual([
+      ['é', 'e'],
+      ['é', 'e'],
+    ]);
+    expect(pairsOf('^(?<náme>é)\\k<náme>$', 'ee')).toEqual([['é', 'e']]);
+    expect(pairsOf('^\\ké$', 'ke')).toEqual([['é', 'e']]);
+    // With no group named, `\k<` is the characters `k<`; with no `>` after, the rest stays as written.
+    expect(readingMatch("^x\\k<é’$", "xk<é'")).toBeUndefined();
+    // Another escape before a `<` names nothing; a `>` before `\k<` ends no name.
+    expect(pairsOf("^\\d<’$", "1<'")).toEqual([['’', "'"]]);
+    expect(pairsOf('^(?<n>é)>\\k<n>é$', 'e>ee')).toEqual([
+      ['é', 'e'],
+      ['é', 'e'],
+    ]);
+  });
+
+  it('a lookahead or lookbehind of either kind leaves the pattern unfolded; another group folds', () => {
+    expect(readingMatch("’(?=')", "''")).toBeUndefined();
+    expect(readingMatch("’(?!')", "'")).toBeUndefined();
+    expect(readingMatch('(?<!x)’', "'")).toBeUndefined();
+    expect(readingMatch('(?<=x)’', "x'")).toBeUndefined();
+    expect(pairsOf('(?:’)', "'")).toEqual([['’', "'"]]);
+    expect(pairsOf('(’)', "'")).toEqual([['’', "'"]]);
+    // A group's name stays as written: folded, `(?<né>` would not compile.
+    expect(pairsOf("(?<né>x)’", "x'")).toEqual([['’', "'"]]);
+    // `?=`, `?<=` and `?<` after anything but `(` are a quantifier and characters.
+    expect(pairsOf("^a?=’$", "a='")).toEqual([['’', "'"]]);
+    expect(pairsOf("^a?<=’$", "a<='")).toEqual([['’', "'"]]);
+    expect(pairsOf("^a?<’$", "a<'")).toEqual([['’', "'"]]);
+  });
+
+  it('a word boundary with a letter folded leaves the pattern unfolded, whatever else is folded beside it', () => {
+    expect(readingMatch("\\bcafé’", "cafe'")).toBeUndefined();
+  });
+});
+
+describe('readingMatch — the members of a class (foldClass)', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('reads each escape to its own length, no further', () => {
+    // `\x4` is `x` then `4`, the `]` after it still closing the class.
+    expect(pairsOf('^x[\\x4]–$', 'x4-')).toEqual([['–', '-']]);
+    // `\-` is a `-`: the four characters after it are members of their own, no `\uXXXX`.
+    expect(pairsOf("^[\\-00e9]’$", "e'")).toEqual([['’', "'"]]);
+    // `\c` before a `*` is a backslash, then `c` and `*`.
+    expect(pairsOf('^x[\\c*–]y$', 'x—y')).toEqual([['–', '-']]);
+    // `\–` is the `–`, the `1` after it a member, no octal escape.
+    expect(pairsOf('^x[\\–1]y$', 'x-y')).toEqual([['–', '-']]);
+    // `\4` is one octal digit when the next is none: the `é` after it is a member.
+    expect(pairsOf("^[\\4é]’$", "e'")).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+  });
+
+  it("names a range's end exactly: a control escape ends within ASCII", () => {
+    expect(pairsOf("^[^\\x00-\\cJ]’$", "a'")).toEqual([['’', "'"]]);
+    // A `-` right after the `^` is a member, no range from the `^`.
+    expect(pairsOf("^x[^-é]’$", "xa'")).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+  });
+
+  it('a negated `\\W` with a fold before it leaves the pattern unfolded', () => {
+    expect(readingMatch("^’x[^\\W]$", "'xé")).toBeUndefined();
+  });
+
+  it('several folds of one class stand beside it, each its own alternative', () => {
+    expect(pairsOf('^x[’–“]y$', 'x—y')).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+      ['“', '"'],
+    ]);
+  });
+});
+
+describe("readingMatch — the reading's characters a fold-free match took (readingFolds)", () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('names only the characters inside the match: not one just before it, nor one just after', () => {
+    expect(pairsOf("Payee'", 'Payee’é')).toEqual([['’', "'"]]);
+    expect(pairsOf("'s", 'é’s')).toEqual([['’', "'"]]);
+    expect(pairsOf("^'", '’ \u0300')).toEqual([['’', "'"]]);
+  });
+
+  it('a mark dropped where the match starts is its; one dropped before is not', () => {
+    expect(pairsOf('e$', '’\u0300é')).toEqual([
+      ['\u0300', ''],
+      ['é', 'e'],
+    ]);
+    expect(pairsOf('e$', '’\u0300 é')).toEqual([['é', 'e']]);
+  });
+
+  it('an escape naming a character outside ASCII counts, `\\u`, `\\x` and octal; one naming ASCII does not', () => {
+    // As written on the folded reading, the lookbehind would never see the typographic character it names.
+    expect(readingMatch('(?<!\\u2019)s$', 'it’s')).toBeUndefined();
+    expect(readingMatch('(?<!\\xe9)s$', 'cafés')).toBeUndefined();
+    expect(readingMatch('^ca\\27e$', 'ca\u0017é')?.folded?.of).toBe('reading');
+    expect(readingMatch('^ca\\x7fe$', 'ca\u007fé')?.folded?.of).toBe('reading');
+  });
+});
+
+describe('readingDifference — the alignment', () => {
+  const LETTERS = 'the recognizer does not tell a letter from the look-alike it is read as';
+
+  it.each([
+    ['Ľ', "L'"],
+    ['ľ', "l'"],
+    ['ď', "d'"],
+    ['ť', "t'"],
+    ['Ĺ', 'Í'],
+    ['ĺ', 'í'],
+  ])('%s may be read as %s', (copy, read) => {
+    expect(readingDifference(`a${copy}b`, `a${read}b`)).toEqual({ pairs: [[copy, read]], reason: LETTERS });
+  });
+
+  it('reads no character more or fewer than the copy has: a reading longer, shorter, or without a leading space', () => {
+    expect(readingDifference('ab', 'abc')).toBeUndefined();
+    expect(readingDifference('ab', 'a')).toBeUndefined();
+    expect(readingDifference(' 1', '1')).toBeUndefined();
+    // Only a grouped number's space may be read as nothing, never its digits.
+    expect(readingDifference('1 234', '1 24')).toBeUndefined();
+  });
+
+  it("a grouped number's shape: a letter or a decimal mark before it, a letter after", () => {
+    const SEPARATOR = 'the recognizer does not tell a thousands separator between digit groups from no space';
+    expect(readingDifference('a 1 234', 'a 1234')).toEqual({ pairs: [['1 234', '1234']], reason: SEPARATOR });
+    expect(readingDifference('a,123 456', 'a,123456')).toEqual({ pairs: [['123 456', '123456']], reason: SEPARATOR });
+    expect(readingDifference('1x123 456', '1x123456')).toEqual({ pairs: [['123 456', '123456']], reason: SEPARATOR });
+    expect(readingDifference('1 234 x', '1234 x')).toEqual({ pairs: [['1 234', '1234']], reason: SEPARATOR });
+    expect(readingDifference('1,234 567', '1,234567')).toBeUndefined();
+  });
+
+  it('a mark either side has beyond the other is a pair of its own, against nothing', () => {
+    expect(readingDifference('’\u0300', "'")?.pairs).toEqual([
+      ['’', "'"],
+      ['\u0300', ''],
+    ]);
+    // A mark first on either side joins the letter after it in one span.
+    expect(readingDifference('\u0300a', 'a')?.pairs).toEqual([['\u0300a', 'a']]);
+    expect(readingDifference('a', '\u0300a')?.pairs).toEqual([['a', '\u0300a']]);
+    expect(readingDifference("'", '’\u0300')).toEqual({
+      pairs: [
+        ["'", '’'],
+        ['', '\u0300'],
+      ],
+      reason:
+        'the recognizer does not tell typographic punctuation from its ASCII look-alike, nor a letter with diacritics from one without',
+    });
+  });
+});
+
+describe('namePairs', () => {
+  it('names each pair once, a mark on a dotted circle, nothing as such; no pair is an encoding', () => {
+    expect(namePairs([])).toBe('composed vs decomposed characters');
+    expect(
+      namePairs([
+        ['’', "'"],
+        ['’', "'"],
+        ['…', '...'],
+      ]),
+    ).toBe("’ vs ', … vs ...");
+    expect(
+      namePairs([
+        ['\u0301', ''],
+        ['', 'x'],
+      ]),
+    ).toBe('◌\u0301 vs nothing, nothing vs x');
+    // A mark after a letter it does not compose with is shown with that letter.
+    expect(namePairs([['x\u0300', 'x']])).toBe('x\u0300 vs x');
+  });
+});
+
+describe('readingMatch — a folded class matches one way only', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+  /** readingMatch's answer and how long it took, in ms. */
+  const timed = (pattern: string, read: string) => {
+    const start = performance.now();
+    const answer = readingMatch(pattern, read);
+    return { answer, ms: performance.now() - start };
+  };
+
+  it('a long failing run of a character the class admits both as written and as a fold stays fast', () => {
+    // `[.…]` admits `.` itself and, folded, `...`: as two alternatives, a run of dots that fails at its end
+    // would be tried every way it splits into them.
+    for (const [pattern, read] of [
+      ['^[.…]+$', `…${'.'.repeat(60)}!`],
+      ["^[’']+$", `${"'".repeat(60)}!`],
+      ["^[\\w’' ]+$", `${"a'".repeat(40)}!`],
+      ['^[\\w –-]+$', `${'a-'.repeat(40)}!`],
+      ['^[\\s\\S’]+x$', "'".repeat(60)],
+    ]) {
+      const { answer, ms } = timed(pattern, read);
+      expect(answer).toBeUndefined();
+      expect(ms).toBeLessThan(100);
+    }
+  });
+
+  it('still folds: a fold the class admits where the character stands', () => {
+    expect(pairsOf('^[.…]$', '...')).toEqual([['…', '...']]);
+    expect(pairsOf('^x[’]+y$', "x''y")).toEqual([['’', "'"]]);
+    expect(pairsOf("^[’a]+$", "a'a'")).toEqual([['’', "'"]]);
+    // A mark's fold, nothing, guards nothing: the class as written still admits its `a`, beside
+    // another member's fold or alone.
+    expect(pairsOf("^x[a\u0301’]+$", "xa'")).toEqual([
+      ['\u0301', ''],
+      ['’', "'"],
+    ]);
+    expect(pairsOf("^x[a\u0301]+’$", "xa'")).toEqual([
+      ['\u0301', ''],
+      ['’', "'"],
+    ]);
+  });
+});
+
+describe('readingMatch — a `\\c` member, a hex escape and a negated range', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('a `\\c` before no letter is a backslash: the `’` after it stays a member a negated class refuses', () => {
+    expect(readingMatch('^x[^ab\\c’]’y$', 'x’’y')).toBeUndefined();
+    expect(readingMatch('^x[^\\c’]’y$', 'x’’y')).toBeUndefined();
+  });
+
+  it('a character before `d` is no escape, and a class with no fold of its own gains no alternative', () => {
+    expect(readingMatch('^x[^’d]’$', 'x’’')).toBeUndefined();
+    expect(pairsOf('^[’d]$', "'")).toEqual([['’', "'"]]);
+    // `[ab]` admits one of its letters still, never nothing.
+    expect(readingMatch("^x[ab]’$", "x'")).toBeUndefined();
+  });
+
+  it('`\\x` before a non-hex digit is the `x`: the `é` after it stays a member', () => {
+    expect(readingMatch('^x[^\\xé9]’$', 'xé’')).toBeUndefined();
+    expect(pairsOf('^[\\xé9]$', 'e')).toEqual([['é', 'e']]);
+  });
+
+  it('a negated range reaching past ASCII: no pass on the folded reading either', () => {
+    // `é` is inside `¿-ſ` and `×-÷`; folded, `e` is not, so the pattern as written would admit the folded reading.
+    expect(readingMatch("^x[^¿-ſ]'$", "xé'")).toBeUndefined();
+    expect(readingMatch('^x[^×-÷]y$', 'xéy')).toBeUndefined();
+    expect(readingMatch('^x[^\\xbf-\\u017f]y$', 'xéy')).toBeUndefined();
+    // A negated range within ASCII, its last character included, or a positive one past it: still fold-free.
+    expect(pairsOf("^x[^a-\\x7f]’$", "x1'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^x[^a-z]'$", 'x1’')).toEqual([['’', "'"]]);
+    expect(pairsOf("^[a-z×-÷]+'s$", 'café’s')).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // `[^\W]` is `\w`: a fold-free pattern as before.
+    expect(pairsOf("^x[^\\W]'$", "xé'")).toEqual([['é', 'e']]);
+  });
+});
+
+describe('readingMatch — a fold inside a repeated group (A194)', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+  /** readingMatch's answer and how long it took, in ms. */
+  const timed = (pattern: string, read: string) => {
+    const start = performance.now();
+    const answer = readingMatch(pattern, read);
+    return { answer, ms: performance.now() - start };
+  };
+
+  it('a failing reading stays fast where the fold would give a place two ways to match', () => {
+    // Folded, `’` is `'`: `(?:’|')` would match each `'` two ways, and a run of them that fails at its end would be
+    // tried every way it splits. Each run is long enough that without the rule it takes a second or more.
+    for (const [pattern, read] of [
+      ["^(?:’|')+$", `${"'".repeat(26)}!`],
+      ['^(?:…|\\.)+$', `${'.'.repeat(48)}!`],
+      ["^(x’|x')*$", `${"x'".repeat(26)}!`],
+      ["^(?:[’]|'){26}$", `${"'".repeat(26)}!`],
+      ["^(?:a(?:’|'))+$", `${"a'".repeat(26)}!`],
+    ]) {
+      const { answer, ms } = timed(pattern, read);
+      expect(answer).toBeUndefined();
+      expect(ms).toBeLessThan(100);
+    }
+  });
+
+  it('a group holding a fold is folded when it matches once at most', () => {
+    expect(pairsOf("^(x’y)$", "x'y")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(?:a’)?b$", "a'b")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(?<n>’)?(?:a)+$", "'aa")).toEqual([['’', "'"]]);
+    // A repeated group with no fold inside, or a fold repeated on its own, is folded.
+    expect(pairsOf("^(?:ab)+’$", "abab'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^’+$", "''")).toEqual([['’', "'"]]);
+    // A `{` that is no quantifier is a literal.
+    expect(pairsOf("^(’){x}$", "'{x}")).toEqual([['’', "'"]]);
+    // A quantifier later in the pattern is not this group's, after a literal `{` either.
+    expect(pairsOf("^(’){x}y{2}$", "'{x}yy")).toEqual([['’', "'"]]);
+  });
+
+  it('a repeated group holding a fold is not folded: the reading as read decides', () => {
+    expect(readingMatch("^(?:’)+$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){2}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){2,}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){1,3}$", "''")).toBeUndefined();
+    // A fold before the group does not hide the one inside it.
+    expect(readingMatch("^’(?:’)+$", "'''")).toBeUndefined();
+    expect(readingMatch("^(?:x(?:’)?)*$", "x'x")).toBeUndefined();
+    expect(readingMatch("^(?:’)+$", '’’')).toEqual({});
+  });
+});
+
+describe('readingMatch — a group\'s alternatives the same once folded', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('a later alternative whose folded text an earlier one has is dropped: a failing reading stays fast', () => {
+    // `(?:’|')` folded is `(?:'|')`: twenty-six of them in a row would match each `'` two ways.
+    for (const [pattern, read] of [
+      [`^${"(?:’|')".repeat(26)}$`, `${"'".repeat(26)}a`],
+      [`^${'(?:…|\\.\\.\\.)'.repeat(20)}$`, `${'...'.repeat(20)}a`],
+      [`^${"(?:\\.’|\\.')".repeat(26)}$`, `${".'".repeat(26)}a`],
+    ]) {
+      const start = performance.now();
+      expect(readingMatch(pattern, read)).toBeUndefined();
+      expect(performance.now() - start).toBeLessThan(100);
+    }
+  });
+
+  it('what the group accepts stays: the alternatives after a dropped one, and one with a group in it', () => {
+    expect(pairsOf("^(?:’|'|b)–$", 'b-')).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+    expect(pairsOf("^(?:’|')–$", "'-")).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+    // `(')` is a group: kept, and `\1` still names it.
+    expect(pairsOf("^(?:’|('))–\\1$", "'-'")).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+  });
+
+  it('an alternative is the same as an earlier one only when both are the same literal text', () => {
+    const passes = (pattern: string, read: string) => expect(readingMatch(pattern, read)?.folded).toBeDefined();
+    // A class, an escape naming more than one character, a quantifier, a group or a backreference is no literal text.
+    passes("^(?:[a]’|[b]')–$", "b'-");
+    passes('^(?:\\d|d)–$', 'd-');
+    passes("^(?:a\\*|a*)–$", 'aa-');
+    passes('^(?<n>a)(?:\\k<n>x|x)–$', 'ax-');
+    passes("^(?:(a)’|')–$", "'-");
+    // An escaped fold character is its fold; the empty alternative is a text of its own.
+    passes('^(?:\\’|)–$', '-');
+    // Outside any group a `|` ends no group's alternative.
+    passes('’|x', "'");
+  });
+
+  it('a group that only looks like a lookaround folds', () => {
+    const passes = (pattern: string, read: string) => expect(readingMatch(pattern, read)?.folded).toBeDefined();
+    passes('^(=’)$', "='");
+    passes('^(<=’)$', "<='");
+    passes('^(?:=’)$', "='");
+    passes('^=ab(?<n>’)$', "=ab'");
+    passes('^!ab(?<n>’)$', "!ab'");
+    // A negative lookbehind is a lookaround all the same.
+    expect(readingMatch('^’(?<!x)$', "'")).toBeUndefined();
+    // A `>` after a lookaround does not make it a named group.
+    expect(readingMatch("^’(?!x)>$", "'>")).toBeUndefined();
+    expect(readingMatch("^’(?<=')>$", "'>")).toBeUndefined();
+    expect(readingMatch("^’(?<!x)>$", "'>")).toBeUndefined();
+  });
+});
+
+describe('readingMatch — a `(?` other than `(?:`, a lookaround or a named group', () => {
+  // A modifier group (`(?i:…)`) compiles where the engine has modifiers (Node 24; Node 22 behind a flag).
+  const modifiers = (() => {
+    try {
+      new RegExp('(?i:a)');
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  it.runIf(modifiers)('is not folded: what it holds is not read, so a lookbehind after it is still seen', () => {
+    // As written it matches nothing: the lookbehind refuses the `’` just read.
+    expect(readingMatch('^’(?i:)(?<!’)$', "'")).toBeUndefined();
+    expect(readingMatch('^(?i:’)$', "'")).toBeUndefined();
+  });
+
+  it('is not folded, on an engine with modifiers whatever runs the suite', () => {
+    const module = pathToFileURL(fileURLToPath(new URL('../../src/verify/ocr-fold.ts', import.meta.url))).href;
+    const code = `import { readingMatch } from ${JSON.stringify(module)};
+      console.log(JSON.stringify([readingMatch('^’(?i:)(?<!’)$', "'"), readingMatch('^(?i:’)$', "'")]));`;
+    const flags = modifiers ? [] : ['--js-regexp-modifiers'];
+    const run = spawnSync(process.execPath, [...flags, '--import', 'tsx', '--input-type=module', '-e', code], {
+      encoding: 'utf8',
+    });
+    expect(run.stderr).toBe('');
+    expect(JSON.parse(run.stdout)).toEqual([null, null]);
+  });
+});
+
+describe('readingMatch — a `{…}` that matches once at most is no repeat', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('`{1}` and `{0,1}` fold; `{1,}` and `{0,2}` do not', () => {
+    expect(pairsOf("^(’){1}$", "'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(’){0,1}x$", "'x")).toEqual([['’', "'"]]);
+    expect(readingMatch("^(’){1,}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){0,2}$", "''")).toBeUndefined();
   });
 });
