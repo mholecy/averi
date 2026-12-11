@@ -578,8 +578,9 @@ describe('WdaServer.source', () => {
     expect(fetcher.urls.filter((u) => u.includes('/source'))).toEqual([]);
   });
 
-  // A190: the guard is the last thing before the GET. A stop queued as the guard asks (a microtask), or one a 0 ms timer
-  // set before the call brings, lands after /source was sent: it was sent while its start was up, and its answer taken.
+  // A190: the guard is the last thing before the GET. A stop queued as the guard asks (a microtask), or one a 0 ms
+  // timer set before the call brings, lands after /source was sent: it was sent while its start was up, and its answer
+  // taken.
   it.each([
     ['queued as a microtask at the guard\'s ask', 'ask'],
     ['set on a 0 ms timer before the call', 'timer'],
@@ -1158,8 +1159,10 @@ describe('WdaServer.shutdown — the process-shutdown form of stop()', () => {
   it('when the runner keeps answering past the budget, shutdown() returns once the drain SIGKILLed what listens on our port', async () => {
     const killed: number[] = [];
     const { server } = await started(() => true, '66260\n', killed);
+    const t0 = Date.now();
     await server.shutdown();
     expect(killed).toEqual([66260]);
+    expect(Date.now() - t0).toBeLessThan(1_200);
   }, 5_000);
 
   it('after shutdown() the server is terminal — ensureRunning refuses instead of respawning', async () => {

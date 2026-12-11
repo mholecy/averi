@@ -38,7 +38,11 @@ const WDA_ENVELOPE = {
 /** `GET /wda/activeAppInfo`'s envelope, as FBCustomCommands.m#handleActiveAppInfo answers it (WDA 16.1.7). */
 const ACTIVE_LAB = { value: { pid: 4242, bundleId: 'dev.averi.lab', name: '', processArguments: {} }, sessionId: null };
 
-/** Every source a test made, its server stopped after it: each spawn adds a process 'exit' hook until stop() removes it. */
+/**
+ * Every source a test made, its server stopped after it: each spawn adds a process 'exit' hook until stop() removes it.
+ * Stopped through the private server field, not dispose(): dispose() is shutdown(), which awaits the runner's drain and
+ * would add up to ~1.4 s to every test.
+ */
 const made: WdaTreeSource[] = [];
 
 /** A WdaTreeSource over `opts`, its server stopped after the test (afterEach below). */
