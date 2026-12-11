@@ -103,5 +103,7 @@ is named. A unit's ways:
   not: `^x[–-]y$` passes on a reading `x—y` as `^x[–]y$` does, its note naming `– vs -`. Before, a class whose fold
   characters' folds were all listed folded nothing, so the pattern had no fold of its own, and naming a fold character
   it was not run as written on the folded reading either: no attempt was left. A negated class refuses the fold on
-  the folded reading either way (`[^–-]` fails a reading `x-y`); as read, every pattern keeps its own meaning. Range
+  the folded reading either way (`[^–-]` fails a reading `x-y`); as read, every pattern keeps its own meaning. The
+  fold is added beside the class even when the class admits it already, which changes nothing — the class's members
+  cannot tell (a range's `-` in `[a-z–]`, the digits of `\xe0` in `[^\xe0é]` list no character). Range
   endpoints and a fold of more than one character (`[…]`) stay as written, as `ocrFoldPattern` says.

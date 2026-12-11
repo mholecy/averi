@@ -87,6 +87,13 @@ describe('readingMatch', () => {
     expect(readingMatch('^a[…]$', 'a.')).toBeUndefined();
     // Negated, it refuses the fold on the folded reading as well as as read.
     expect(readingMatch('^x[^–-]y$', 'x-y')).toBeUndefined();
+    // A range's `-` and the digits of `\xe0` list no character: the fold joins the class all the same, and a
+    // negated class refuses it, as it does beside a member listed twice.
+    expect(readingMatch('^x[a-z–]y$', 'x-y')).toEqual(dash);
+    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^x[^a-z–]y$', 'x–y')).toBeUndefined();
+    expect(readingMatch('^[^\\xe0é]$', 'é')).toBeUndefined();
+    expect(readingMatch('^[^éé]$', 'é')).toBeUndefined();
     expect(readingMatch('^x[^–-]y$', 'xay')).toEqual({});
   });
 
@@ -104,6 +111,8 @@ describe('readingMatch', () => {
     expect(readingMatch('(?<!\\351)s$', 'cafés')).toBeUndefined();
     // `\100` is `@`, ASCII; `\1` names a group — neither names a fold character.
     expect(readingMatch('^caf\\100$', 'caf@')).toEqual({});
+    // `\240` is a no-break space: outside ASCII, so counted too, as `\xa0` is — erring safe.
+    expect(readingMatch('^caf\\240?e$', 'café')).toBeUndefined();
     expect(readingMatch('^ca\\100e$', 'ca@é')?.folded?.of).toBe('reading');
     expect(readingMatch('^(e)\\1s$', 'eés')?.folded?.of).toBe('reading');
   });
