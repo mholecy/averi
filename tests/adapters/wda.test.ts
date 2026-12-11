@@ -525,6 +525,39 @@ describe('WdaServer.source', () => {
     expect(fetcher.urls.filter((u) => u.includes('/source'))).toEqual([]);
   });
 
+  // A190: the guard is the last thing before the GET. A stop queued as the guard asks (a microtask), or one a 0 ms timer
+  // set before the call brings, lands after /source was sent: it was sent while its start was up, and its answer taken.
+  it.each([
+    ['queued as a microtask at the guard\'s ask', 'ask'],
+    ['set on a 0 ms timer before the call', 'timer'],
+  ] as const)('a stop %s lands after /source was sent, on the start it found up', async (_what, when) => {
+    let server!: WdaServer;
+    const upAtSend: (number | undefined)[] = [];
+    const setup = await readySetup(() => {
+      upAtSend.push(server.upGeneration());
+      return { status: 200, body: { value: { type: 'Application' } } };
+    });
+    server = setup.server;
+    await server.ensureRunning();
+    const up = server.upGeneration();
+    const ask = server.upGeneration.bind(server);
+    let armed = false;
+    vi.spyOn(server, 'ensureRunning').mockImplementation(() => WdaServer.prototype.ensureRunning.call(server).then(() => {
+      armed = when === 'ask';
+    }));
+    vi.spyOn(server, 'upGeneration').mockImplementation(() => {
+      if (armed) {
+        armed = false;
+        queueMicrotask(() => server.stop());
+      }
+      return ask();
+    });
+    if (when === 'timer') setTimeout(() => server.stop(), 0);
+    await expect(server.source()).resolves.toEqual({ value: { type: 'Application' } });
+    expect(upAtSend).toEqual([up]);
+    await vi.waitFor(() => expect(ask()).toBeUndefined());
+  });
+
   it('a /source failure while /status still answers (no restart) names the udid, port, and log path — never a bare "fetch failed"', async () => {
     const { server } = await readySetup(() => 'refused');
     const err = await server.source().then(() => undefined, (e: Error) => e);
@@ -884,6 +917,81 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
     server = setup.server;
     await expect(server.keys('hunter2')).rejects.toThrow(NOT_UP);
     expect(setup.posts()).toEqual(['/session', '/session/S1/wda/keys']);
+  });
+
+  // A190: the guard is the last thing before the POST. A stop queued as the guard asks (a microtask), or one a timer
+  // brings right after the /session answer, lands after the typing was sent: it was sent while its start was up.
+  it.each([
+    ['queued as a microtask at the guard\'s ask', 'ask'],
+    ['set on a 0 ms timer by the /session answer', 'timer'],
+  ] as const)('a stop %s lands after /wda/keys was sent, on the start it was made on', async (_what, when) => {
+    let server!: WdaServer;
+    let armed = false;
+    const upAtSend: (number | undefined)[] = [];
+    const setup = await keysSetup(() => {
+      upAtSend.push(server.upGeneration());
+      return { status: 200, body: { value: null } };
+    }, () => {
+      if (when === 'timer') setTimeout(() => server.stop(), 0);
+      else armed = true;
+    });
+    server = setup.server;
+    await server.ensureRunning();
+    const up = server.upGeneration();
+    const ask = server.upGeneration.bind(server);
+    vi.spyOn(server, 'upGeneration').mockImplementation(() => {
+      if (armed) {
+        armed = false;
+        queueMicrotask(() => server.stop());
+      }
+      return ask();
+    });
+    await server.keys('hunter2');
+    expect(setup.posts()).toEqual(['/session', '/session/S1/wda/keys']);
+    expect(upAtSend).toEqual([up]);
+    await vi.waitFor(() => expect(ask()).toBeUndefined());
+  });
+
+  // A190: a session whose making fails forgets itself only: a newer one, made on the next start meanwhile, is kept.
+  it('a failed session that settles after a newer one was made leaves the newer one in use', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let sessions = 0;
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (url.endsWith('/session') && req.method === 'POST') {
+        sessions++;
+        return { status: 200, body: { value: { sessionId: `S${sessions}` }, sessionId: `S${sessions}` } };
+      }
+      return { status: 200, body: { value: null } };
+    });
+    let answerFirst!: () => void;
+    const firstAnswered = new Promise<void>((resolve) => { answerFirst = resolve; });
+    let firstSent!: () => void;
+    const firstHeld = new Promise<void>((resolve) => { firstSent = resolve; });
+    const posts: string[] = [];
+    const fetchFn: FetchFn = async (url, init) => {
+      if (init?.method !== 'POST') return fetcher.fn(url, init);
+      posts.push(new URL(url).pathname);
+      if (posts.length === 1) {
+        firstSent();
+        await firstAnswered;
+        return { ok: false, status: 500, json: async () => ({ value: { error: 'session not created' } }) };
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    const first = server.keys('a').then(() => undefined, (e: Error) => e);
+    await firstHeld;
+    server.stop();
+    await server.ensureRunning();
+    await server.keys('b');
+    answerFirst();
+    expect((await first)?.message).toMatch(/^WDA POST \/session failed: HTTP 500 session not created on port/);
+    await server.keys('c');
+    expect(posts).toEqual(['/session', '/session', '/session/S1/wda/keys', '/session/S1/wda/keys']);
+    server.stop();
   });
 
   it('after shutdown() a keys is refused before any request — the session went with the server', async () => {
