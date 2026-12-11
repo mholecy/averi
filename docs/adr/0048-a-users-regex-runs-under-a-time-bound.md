@@ -3,7 +3,8 @@
 Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance-backlog.md; the owner's test: one
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
 match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
-the test it allows; A199: a selector's node decided by its first value that matches) — their sections.
+the test it allows; A199: a selector's node decided by its first value that matches; A196: the worker runs a pattern
+once on '' as it compiles it) — their sections.
 
 ## Context
 
@@ -112,7 +113,8 @@ sends every pattern to the worker.
   worker bounds the same patterns written with a lookahead.
 - A pattern off the linear engine costs a worker call per batch: a selector resolution on a 1,500-node tree takes
   0.3–0.4 ms, as on the linear engine, and a single match (an ocr assert's reading) 17–27 µs instead of under 1 µs.
-  V8 interprets a pattern's first match in a new worker before compiling it, so a worker's first call is slower.
+  The worker runs a pattern it compiles once on '' first, so a request's first input meets a compiled match (the A196
+  amendment).
   Every log grep is case-insensitive, so each one runs in the worker.
 - A pattern that is slow but legitimate, past 100 ms off the linear engine on one reading or on a whole resolution's
   readings, now fails with the timeout's words where it used to pass slowly. No recorded case comes near: a selector
@@ -167,3 +169,31 @@ would run long; one worker call on the handed budget; an input in thirty groups 
 as timed out). Hand mutants killed: the worker testing every string of a group before `some`, its per-call cache
 removed, kept inputs not left out, a kept input in an undecided group not thrown, the linear `some` made `every`.
 
+## Amendment: A196 — a pattern's first match in the worker runs compiled (2026-12-12)
+
+From A195 (backlog row A196). V8 runs a regular expression's first match in its bytecode interpreter and compiles it
+to machine code only for the next. A match that backtracks a lot runs about ten times slower interpreted. This holds
+for any pattern new to a worker: a fresh worker after a timeout, and a pattern past the 16 the worker keeps.
+
+Measured on Node 22.24, a copy of the worker's protocol, 60 runs each (in-worker ms, median and p95; a fresh worker's
+first call, the same call again, a pattern new to a worker that has already matched):
+
+| pattern | inputs | first | again | new pattern | first, with the warm-up |
+|---|---|---|---|---|---|
+| `^(?=e)(\w+\s?)+$` | twenty `e`, `!` | 44.2 / 46.0 | 4.6 / 4.8 | 44.5 / 46.8 | 4.6 / 4.7 |
+| `^(?=e)(\w+\s?)+$` | twenty-two `e`, `!` | 172.5 / 182.8 | 18.1 / 18.7 | 172.6 / 183.1 | 18.3 / 19.1 |
+| `^(?!x)Pay.*$` | four labels | 0.021 / 0.025 | 0.002 / 0.002 | 0.014 / 0.022 | 0.021 / 0.023 |
+| `^(?!x)row 4\d\d$` | 500 labels | 0.032 / 0.033 | 0.013 / 0.014 | 0.027 / 0.029 | 0.032 / 0.033 |
+| `(\w+) \1` | one sentence | 0.020 / 0.022 | 0.013 / 0.014 | 0.011 / 0.018 | 0.027 / 0.029 |
+| `activitymanager.*proc 19\d\d\d ` `i` | 20,000 log lines | 1.11 / 1.18 | 1.02 / 1.05 | 1.00 / 1.03 | 1.12 / 1.17 |
+
+The cost belongs to a pattern new to the worker, not to a new worker: the third column matches the first. Without the
+warm-up, the twenty-two `e` reading, which a compiled match decides in a fifth of the budget, timed out the first
+time. The worker now runs a pattern it compiles once on '' first, inside the timed request. The common path is
+unchanged within 0.01 ms, and a fresh worker's first call stays about 0.5 ms wall-clock, warm-up or not. Through
+util/user-regex.ts, 20 patterns new to the worker on twenty-two `e` and a `!` took 18.1 ms of the budget (median;
+18.6 ms p95).
+
+Tests: tests/util/user-regex.test.ts (three patterns no other test compiles, each first run in the worker on
+twenty-two `e` and a late failure, answer no match rather than throw). Hand mutant killed: the warm-up removed (the
+test throws RegexTimeoutError at 100 ms).

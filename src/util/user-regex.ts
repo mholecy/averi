@@ -297,6 +297,11 @@ const WORKER_KEPT = 16;
  * The worker: compiles each request's pattern (WORKER_KEPT kept) and answers on the request's own port — the
  * answers and how long they took, or what the engine threw — then sets the shared word the caller waits on to the
  * request's number. CommonJS source, evaluated: no file to resolve from src/ or dist/.
+ *
+ * A pattern it compiles is run once on '' before the request's inputs: V8 interprets a pattern's first match and
+ * compiles it to machine code only for the next, and an interpreted match that backtracks ran about ten times slower
+ * (ADR 0048, the A196 amendment: 173 ms against 18 ms), so the request's first input would spend the budget
+ * that a compiled match decides in a fifth of it.
  */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -313,6 +318,7 @@ parentPort.on('message', ({ port, seq, op, source, flags, inputs }) => {
     if (re === undefined) {
       if (kept.size >= ${WORKER_KEPT}) kept.clear();
       re = new RegExp(source, flags);
+      re.test('');
       kept.set(key, re);
     }
     const seen = new Map();

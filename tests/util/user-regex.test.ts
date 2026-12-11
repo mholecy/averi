@@ -311,6 +311,20 @@ describe('some: whether any input matches, the first that does deciding (A195)',
   });
 });
 
+describe("a pattern's first match in the worker runs compiled (A196)", () => {
+  // V8 interprets a pattern's first match and compiles it only for the next: SLOW on 22 e's took 173 ms the first
+  // time and 18 ms after (ADR 0048, the A196 amendment), so a reading well inside the budget timed out on a pattern
+  // the worker had not run before. The worker runs each pattern it compiles once on '' first.
+  it('a reading a compiled match decides in a fifth of the budget is decided on a pattern new to the worker', () => {
+    // Three patterns no other test compiles, each new to the worker, each run first on a reading it fails late on.
+    for (const [i, tail] of ['!', '?', '%'].entries()) {
+      const re = userRegex(`${SLOW}${'(?:)'.repeat(i + 1)}`);
+      expect(re.linear).toBe(false);
+      expect(re.test(slowInput(22, tail))).toBe(false);
+    }
+  });
+});
+
 describe('someEach: some of each group, in one call (A199)', () => {
   it('on the linear engine: each group in order, false for an empty group and none for no group', () => {
     const re = userRegex('^Pay');
