@@ -115,12 +115,18 @@ is named. A unit's ways:
   (src/verify/ocr-fold.ts#classMemberAt), a whole escape one member: `[\u2013]`, `[\xe9]` and `[\351]` fold as `[–]` and
   `[é]` do, and `[\u2013]` admits a reading `x—y`; `\u{e9}` stays the literal `u{e9}` it is. A member whose fold is
   longer than one character stands beside the class with that fold (`[…]` admits `...`), or, negated, refuses it by a
-  lookahead; a mark's fold, nothing, is an empty alternative. A positive class too is kept off its folds by a lookahead
-  (`[.…]` is `(?:(?!\.\.\.)[.…]|\.\.\.)`), so a place in the reading matches one way: as two alternatives, a failing run
-  of what the class admits both ways (`^[.…]+$` on `…` and sixty dots, then `!`) was tried every way it splits, over a
-  minute inside the assert. It admits no more than the two alternatives did. Range endpoints stay as written, never
-  expanded: a positive class admits fewer folds. A negated class must refuse on the folded reading every fold of what it
-  refuses as read; one that cannot name every fold character it refuses — a range reaching past ASCII (`[^à-ÿ]`,
+  lookahead; a mark's fold, nothing, is an empty alternative. So a lone combining mark in a class lets the class match
+  nothing on the folded reading: `^Prihl[á]sit$`, its `á` written decomposed (`a` and a combining acute, two members),
+  passes on `Prihlsit`. That is sound: the class as written admits the mark alone, `Prihl` + mark + `sit` matches the
+  pattern, and its fold, the mark dropped, is `Prihlsit`. Written composed, `[á]` admits `a` and not nothing. A positive
+  class too is kept off its folds by a lookahead (`[.…]` is `(?:(?!\.\.\.)[.…]|\.\.\.)`), so a place in the reading
+  matches one way: as two alternatives, a failing run of what the class admits both ways (`^[.…]+$` on `…` and sixty
+  dots, then `!`) was tried every way it splits, over a minute inside the assert. It admits no more than the two
+  alternatives did. It admits less where the class could match its character and a fold could start at the same place:
+  `^[….]\.\.\.$` on a reading `.…` (folded `....`, which the pattern accepts as `.` and `...`) is no match, the
+  lookahead making the class take `...`; that split is a lost fold, never a false pass. Range endpoints stay as written,
+  never expanded: a positive class admits fewer folds. A negated class must refuse on the folded reading every fold of
+  what it refuses as read; one that cannot name every fold character it refuses — a range reaching past ASCII (`[^à-ÿ]`,
   `[^\xe0-\xff]`), `\D`, `\W` or `\S` (each holds fold characters, the marks among them), or a mark, whose fold is gone
   from the folded reading — makes the pattern unfolded: `^x[^à-ÿ]’$` on a reading `xé’` was a pass with `é` read as `e`,
   and is now no match. A pattern with nothing of its own to fold is run as written on the folded reading
@@ -130,9 +136,15 @@ is named. A unit's ways:
   tried, as none does for a lookaround or a word boundary. Golden Changed 0.
 - 2026-12-11 (A194, the same goal: a verdict that blocks the MCP server is no reliable verdict): a literal fold outside
   a class could give one place two ways to match where the pattern as written had one: `^(?:’|')+$` folded is
-  `^(?:'|')+$`, and a reading of forty `'` then `!` took 71 s inside the assert. A pattern with a fold inside a group
-  that may match more than once — `*`, `+` or `{…}` after it, not `?` — is not folded (src/verify/ocr-fold.ts#repeats):
-  the reading as read decides, as for a lookaround. That covers a class's fold beside its ASCII twin in such a group
-  (`(?:[’]|')+`), and folds what is left: a group matched once at most, a repeated group with no fold inside, a fold
-  repeated on its own (`’+`). It widens nothing; it loses the fold of a repeated group (`^(?:’)+$` on `''`). Golden
-  Changed 0.
+  `^(?:'|')+$`, and a reading of forty `'` then `!` took 71 s inside the assert. A194 refuses the folds that make a
+  repeated group ambiguous by the fold's own doing: a pattern with a fold inside a group that may match more than once —
+  `*`, `+`, or `{…}` with an upper bound over 1 — is not folded (src/verify/ocr-fold.ts#repeats), and the reading as
+  read decides, as for a lookaround. That covers a class's fold beside its ASCII twin in such a group (`(?:[’]|')+`),
+  and folds what is left: a group matched once at most, a repeated group with no fold inside, a fold repeated on its own
+  (`’+`). It widens nothing; it loses the fold of a repeated group (`^(?:’)+$` on `''`). A group's alternative whose
+  folded literal text an earlier alternative of it has is dropped, which matches the same: `(?:’|')` written out
+  twenty-six times took 1.5 s on twenty-six `'` then `a`. It does not close the hazard: a user's loop ambiguous as
+  written can still go exponential on a folded reading, as on any reading — `^(\w+\s?)+ – \d+$` on `Prihlásiť sa do
+  aplikácie teraz hneď – x` took 4.4 s, and the fold-free path's `^(\w+\s?)+$` on thirty `é` then `!` does the same. The
+  trigger is in the reading, so no rule on the pattern can bound it; a time bound on every match does, backlog A195, not
+  here. Golden Changed 0.

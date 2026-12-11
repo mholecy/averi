@@ -73,6 +73,21 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
   c !== undefined && c.charCodeAt(0) > 0x7f && foldChar(c) !== c ? c : undefined;
 
 /**
+ * A group `ocrFoldPattern` has open: how many folds came before it (`folds`),
+ * where its alternative now being read starts in the folded pattern, its `|`
+ * included (`from`), the literal text that alternative matches so far — or
+ * undefined once it holds anything else (a class, a group, a quantifier, an
+ * anchor, an escape naming more than one character) — and the texts of its
+ * earlier alternatives (`texts`).
+ */
+interface Group {
+  folds: number;
+  from: number;
+  text: string | undefined;
+  texts: Set<string>;
+}
+
+/**
  * A `match` pattern folded for a folded reading, with the characters it
  * folded — or undefined when there is nothing to fold or it cannot be folded
  * safely.
@@ -98,6 +113,9 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   `[^\W]`) is not folded;
  * - escapes outside a class other than an identity escape (`\u2019`, `\d`),
  *   group names and backreference names stay as written;
+ * - a group's alternative whose folded literal text an earlier alternative
+ *   of it has is dropped (`(?:’|')` is `(?:(?:'))`): it matches nothing the
+ *   earlier one does not, and two of them would match one place two ways;
  * - a pattern with a fold inside a group that may match more than once
  *   (`(?:’|')+`, `(’){2}`; `repeats`) is not folded: folded, a place could
  *   match two ways, and a failing reading take exponential time;
@@ -113,8 +131,20 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
   const folded: [string, string][] = [];
   let out = '';
   let boundary = false;
-  // For each group open here, how many folds came before it.
-  const groups: number[] = [];
+  // The groups open here, innermost last (`Group`).
+  const groups: Group[] = [];
+  /** What the innermost group's alternative matches now gains: a literal text, or something else (undefined). */
+  const gain = (text: string | undefined) => {
+    const top = groups.at(-1);
+    if (top !== undefined && top.text !== undefined) top.text = text === undefined ? undefined : top.text + text;
+  };
+  /** Ends the innermost group's alternative: dropped when an earlier one matches the same literal text. */
+  const endAlternative = () => {
+    const top = groups.at(-1);
+    if (top === undefined || top.text === undefined) return;
+    if (top.texts.has(top.text)) out = out.slice(0, top.from);
+    else top.texts.add(top.text);
+  };
   for (let i = 0; i < cps.length; i++) {
     const c = cps[i];
     if (c === '\\') {
@@ -124,14 +154,18 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
       if (lit !== undefined) {
         out += `(?:${escapeRegExp(foldChar(lit))})`;
         folded.push([lit, foldChar(lit)]);
+        gain(foldChar(lit));
       } else if (next === 'k' && cps[i + 2] === '<') {
         const end = cps.indexOf('>', i + 2);
         const stop = end === -1 ? cps.length - 1 : end;
         out += cps.slice(i, stop + 1).join('');
+        gain(undefined);
         i = stop;
         continue;
       } else {
         out += c + (next ?? '');
+        // An escaped ASCII punctuation mark is that mark; any other escape is more than one text.
+        gain(next !== undefined && /[!-/:-@[-`{-~]/.test(next) ? next : undefined);
       }
       i++;
       continue;
@@ -140,14 +174,35 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
     if (c === '(' && cps[i + 1] === '?' && cps[i + 2] === '<' && (cps[i + 3] === '=' || cps[i + 3] === '!')) {
       return undefined;
     }
-    if (c === '(') groups.push(folded.length);
-    // A group repeated more than once with a fold inside is not folded (`repeats`).
-    if (c === ')' && folded.length > (groups.pop() ?? folded.length) && repeats(cps, i + 1)) return undefined;
-    if (c === '(' && cps[i + 1] === '?' && cps[i + 2] === '<' && cps[i + 3] !== '=' && cps[i + 3] !== '!') {
-      const end = cps.indexOf('>', i + 3);
-      const stop = end === -1 ? cps.length - 1 : end;
+    if (c === '(') {
+      gain(undefined);
+      // `(`, `(?:` or `(?<name>`, written as it is.
+      const stop =
+        cps[i + 1] !== '?' ? i
+        : cps[i + 2] === ':' ? i + 2
+        : cps.indexOf('>', i + 3) === -1 ? cps.length - 1
+        : cps.indexOf('>', i + 3);
       out += cps.slice(i, stop + 1).join('');
+      groups.push({ folds: folded.length, from: out.length, text: '', texts: new Set() });
       i = stop;
+      continue;
+    }
+    if (c === '|') {
+      endAlternative();
+      const top = groups.at(-1);
+      if (top !== undefined) {
+        top.from = out.length;
+        top.text = '';
+      }
+      out += c;
+      continue;
+    }
+    if (c === ')') {
+      endAlternative();
+      const group = groups.pop();
+      // A group repeated more than once with a fold inside is not folded (`repeats`).
+      if (group !== undefined && folded.length > group.folds && repeats(cps, i + 1)) return undefined;
+      out += c;
       continue;
     }
     if (c === '[') {
@@ -155,15 +210,18 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
       if (cls === undefined) return undefined;
       out += cls.text;
       folded.push(...cls.added);
+      gain(undefined);
       i = cls.end;
       continue;
     }
     const f = foldChar(c);
     if (f === c) {
       out += c;
+      gain('.^$*+?{}'.includes(c) ? undefined : c);
     } else {
       out += `(?:${escapeRegExp(f)})`;
       folded.push([c, f]);
+      gain(f);
     }
   }
   if (folded.length === 0) return undefined;
@@ -175,17 +233,23 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
 }
 
 /**
- * Whether a quantifier at `cps[at]` may let what it follows match more than
- * once: `*`, `+` or a `{n}`, `{n,}` or `{n,m}` (a `{` in any other form is a
- * literal), anything but `?`. A group so repeated with a fold inside could
+ * Whether a quantifier at `cps[at]` lets what it follows match more than once:
+ * `*`, `+`, or a `{n}`, `{n,}` or `{n,m}` whose upper bound is over 1 (a `{` in
+ * any other form is a literal). A group so repeated with a fold inside could
  * match one place two ways once folded — `(?:’|')+` is `(?:'|')+` — and a
  * failing reading would be tried every way it splits, which takes exponential
- * time where the pattern as written did not. So such a pattern is not folded:
- * the reading as read decides.
+ * time by the fold's own doing. So such a pattern is not folded: the reading as
+ * read decides. A loop ambiguous as written (`(\w+\s?)+`) can still take that
+ * long on a folded reading, as on any reading; no rule on the pattern bounds
+ * that.
  */
 function repeats(cps: readonly string[], at: number): boolean {
   const q = cps[at];
-  return q === '*' || q === '+' || (q === '{' && /^\{\d+(?:,\d*)?\}/.test(cps.slice(at).join('')));
+  if (q === '*' || q === '+') return true;
+  const braces = /^\{(\d+)(,(\d*))?\}/.exec(cps.slice(at).join(''));
+  if (braces === null) return false;
+  const most = braces[2] === undefined ? braces[1] : braces[3];
+  return most === '' || Number(most) > 1;
 }
 
 /**
@@ -195,19 +259,19 @@ function repeats(cps: readonly string[], at: number): boolean {
  * octal escape from `\200` up (`\351` is `é`; in a pattern with that many
  * groups it would be a backreference — counted all the same, erring safe). The
  * rest name ASCII or no one character in a pattern without the `u` flag, as
- * `readingMatch` runs every pattern: a shorter octal escape and `\0` stay
- * below `\200`, `\cA` is a control character, `\1` a backreference (or
- * U+0001 in a pattern with no group), `\u{e9}` and `\p{L}` the literal
- * `u{e9}` and `p{L}`. A doubled backslash before one counts too, erring safe. Such a
- * pattern is also tried, as written, on the folded reading, so what it
- * accepts of a typographic or accented character it accepts of that
- * character's ASCII form too: a literal `'` matches a `’` read, and so does a
- * class or escape that leaves typographic and accented characters out —
- * `^[a-z]+$` passes on `résumé`, `^\w+$` on `café`, with a note. A negated
- * class with a range reaching past ASCII (`negatedPastAscii`) is not such a
- * class: `[^¿-ſ]` refuses `é` and would admit its `e`. A pattern
- * that names one is written as the screen reads (`ocrFoldPattern` folds it
- * instead): `(?<!’)s$` must still see the `’` a reading has.
+ * `readingMatch` runs every pattern: a shorter octal escape and `\0` stay below
+ * `\200`, `\cA` is a control character, `\1` a backreference (or U+0001 in a
+ * pattern with no group), `\u{e9}` and `\p{L}` the literal `u{e9}` and `p{L}`.
+ * A doubled backslash before one counts too, erring safe. Such a pattern is
+ * also tried, as written, on the folded reading, so what it accepts of a
+ * typographic or accented character it accepts of that character's ASCII form
+ * too: a literal `'` matches a `’` read, and so does a class or escape that
+ * leaves typographic and accented characters out — `^[a-z]+$` passes on
+ * `résumé`, `^\w+$` on `café`, with a note. A negated class with a range
+ * reaching past ASCII (`negatedPastAscii`) is not such a class: `[^¿-ſ]`
+ * refuses `é` and would admit its `e`. A pattern that names one is written as
+ * the screen reads (`ocrFoldPattern` folds it instead): `(?<!’)s$` must still
+ * see the `’` a reading has.
  */
 function foldFree(source: string): boolean {
   if (ocrFold(source) !== source) return false;

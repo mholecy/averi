@@ -621,3 +621,72 @@ describe('readingMatch — a fold inside a repeated group (A194)', () => {
     expect(readingMatch("^(?:’)+$", '’’')).toEqual({});
   });
 });
+
+describe('readingMatch — a group\'s alternatives the same once folded', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('a later alternative whose folded text an earlier one has is dropped: a failing reading stays fast', () => {
+    // `(?:’|')` folded is `(?:'|')`: twenty-six of them in a row would match each `'` two ways.
+    for (const [pattern, read] of [
+      [`^${"(?:’|')".repeat(26)}$`, `${"'".repeat(26)}a`],
+      [`^${'(?:…|\\.\\.\\.)'.repeat(20)}$`, `${'...'.repeat(20)}a`],
+      [`^${"(?:\\.’|\\.')".repeat(26)}$`, `${".'".repeat(26)}a`],
+    ]) {
+      const start = performance.now();
+      expect(readingMatch(pattern, read)).toBeUndefined();
+      expect(performance.now() - start).toBeLessThan(100);
+    }
+  });
+
+  it('what the group accepts stays: the alternatives after a dropped one, and one with a group in it', () => {
+    expect(pairsOf("^(?:’|'|b)–$", 'b-')).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+    expect(pairsOf("^(?:’|')–$", "'-")).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+    // `(')` is a group: kept, and `\1` still names it.
+    expect(pairsOf("^(?:’|('))–\\1$", "'-'")).toEqual([
+      ['’', "'"],
+      ['–', '-'],
+    ]);
+  });
+
+  it('an alternative is the same as an earlier one only when both are the same literal text', () => {
+    const passes = (pattern: string, read: string) => expect(readingMatch(pattern, read)?.folded).toBeDefined();
+    // A class, an escape naming more than one character, a quantifier, a group or a backreference is no literal text.
+    passes("^(?:[a]’|[b]')–$", "b'-");
+    passes('^(?:\\d|d)–$', 'd-');
+    passes("^(?:a\\*|a*)–$", 'aa-');
+    passes('^(?<n>a)(?:\\k<n>x|x)–$', 'ax-');
+    passes("^(?:(a)’|')–$", "'-");
+    // An escaped fold character is its fold; the empty alternative is a text of its own.
+    passes('^(?:\\’|)–$', '-');
+    // Outside any group a `|` ends no group's alternative.
+    passes('’|x', "'");
+  });
+
+  it('a group that only looks like a lookaround folds', () => {
+    const passes = (pattern: string, read: string) => expect(readingMatch(pattern, read)?.folded).toBeDefined();
+    passes('^(=’)$', "='");
+    passes('^(<=’)$', "<='");
+    passes('^(?:=’)$', "='");
+    passes('^=ab(?<n>’)$', "=ab'");
+    passes('^!ab(?<n>’)$', "!ab'");
+    // A negative lookbehind is a lookaround all the same.
+    expect(readingMatch('^’(?<!x)$', "'")).toBeUndefined();
+  });
+});
+
+describe('readingMatch — a `{…}` that matches once at most is no repeat', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('`{1}` and `{0,1}` fold; `{1,}` and `{0,2}` do not', () => {
+    expect(pairsOf("^(’){1}$", "'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(’){0,1}x$", "'x")).toEqual([['’', "'"]]);
+    expect(readingMatch("^(’){1,}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){0,2}$", "''")).toBeUndefined();
+  });
+});
