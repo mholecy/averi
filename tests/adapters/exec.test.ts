@@ -33,6 +33,12 @@ describe('exec', () => {
     });
   });
 
+  // A166: a quote that takes the first line says what failed, not the argv (adapters/failure-text.ts#causeFirstText).
+  it('ExecError.causeFirst says what failed first, the message beneath', async () => {
+    const err = await exec('sh', ['-c', 'echo boom >&2; exit 3']).then(() => undefined, (e: unknown) => e as InstanceType<typeof ExecError>);
+    expect(err?.causeFirst()).toBe(`sh exited 3: boom\n${err?.message.split('\n')[0]}`);
+  });
+
   it('ExecError keeps what the command printed to STDOUT (xcodebuild puts diagnostics there)', async () => {
     const err = await exec('sh', ['-c', 'echo "error: details on stdout"; echo trailer >&2; exit 65'])
       .then(() => undefined, (e: unknown) => e as InstanceType<typeof ExecError>);

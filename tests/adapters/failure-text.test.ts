@@ -400,6 +400,8 @@ describe('causeFirstText: what failed first, then the message less that line (A1
   it("a stderr that said nothing (node's own `Command failed:` line in its place): the exit alone", () => {
     expect(causeFirst({ stderr: `Command failed: ${ARGV}\n` })).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
     expect(causeFirst({ stderr: '' })).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirstText(failure(), `Command failed (exit 1): ${ARGV}\n   \nretry`)).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}\nretry`);
+    expect(causeFirstText(failure(), `Command failed (exit 1): ${ARGV}`)).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
   });
 
   it('a signal, a timeout and no exit at all each say how it ended', () => {
