@@ -107,6 +107,12 @@
     "floor": 86,
     "baseline": "88.64 % on 2026-12-03 (A146 review round 1: tests/ui-tree/screen-identity.test.ts asks nodeIdentity, listedOnce and sameTreeWithinPixel directly — a key listed twice dropped, a rect a pixel off and two pixels off, a label, id or value changed, a node more or fewer, an absent field read as an empty one; `npm run mutate -- --group core --force --mutate src/ui-tree/screen-identity.ts`, cold, alone, 30 s at load 2, the core group's tests): 308 mutants, 272 killed, 1 timeout (counted killed), 35 survived, 0 without coverage. The new cases kill the 17 uncovered and the 11 survivors in those three functions and saysOf. The survivors: keptScope's guards (9 on its candidate filter), touchedPersists' root and area guards, the kept-container comparison's dialect gate, the fingerprint's hash loop bound and padding, showsProgress' area guard, sameScreen's size check (a read after that lists every id and more), and anotherScreen's guard on a read after with no own id, which no case asks. Floor 86 (was 77), two under the score's whole number"
   },
+  "src/util/user-regex.ts": {
+    "group": "ocr-fold",
+    "tests": ["tests/util/user-regex.test.ts", "tests/ui-tree/selectors.test.ts"],
+    "floor": 88,
+    "baseline": "90.56 % on 2026-12-11 (A195 review round 2, joined: a user's pattern under a time bound, ADR 0048; held by tests/util/user-regex.test.ts and tests/ui-tree/selectors.test.ts, core's, which imports it; `npm run mutate -- --group ocr-fold --force`, cold, 23 s at load 9, on fix/a195-regex-time-bound): 180 mutants, 163 killed, 12 survived, 5 without coverage. The uncovered are the worker that does not start within 5 s (RegexWorkerError) and the cap of 64 inputs kept as timed out, which no test waits out. The survivors read as equivalent: the compile cache's and the timeout memo's size caps (a bound on memory, not an answer); a linear batch's duplicate check (the same answer set twice); linearOf's empty catch (undefined either way); exec's op word (any word but test is exec in the worker); the worker error handler's guard against a worker already replaced, and its execArgv; the reply port's close. Floor 88, two under the score's whole number"
+  },
   "src/verify/ocr-fold.ts": {
     "group": "ocr-fold",
     "tests": ["tests/verify/ocr-fold.test.ts"],

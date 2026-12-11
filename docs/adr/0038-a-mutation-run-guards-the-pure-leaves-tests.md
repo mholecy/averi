@@ -47,6 +47,7 @@ Amended 2026-12-11 (A172: adapters/wda-runner.ts and adapters/wda.ts joined the 
 the A172 amendment at the end).
 Amended 2026-12-11 (A159: verify/ocr-fold.ts joined the run in a group of its own, `ocr-fold` — see the A159 amendment at
 the end).
+Amended 2026-12-11 (A195: util/user-regex.ts joined the `ocr-fold` group — see the A195 amendment at the end).
 
 ## Context
 
@@ -2299,3 +2300,17 @@ survived, each read as equivalent in scope.json's baseline), 10 s; with A194's r
 90.65 % (877 mutants), 17 s; with its review's rule that drops a group's alternative the same once folded, and
 tests, 92.14 % (929 mutants), 17 s; with round 3's refusal of any other `(?`, 92.28 % (894 mutants),
 15 s. Floor 90. Core's scope is as it was before A159.
+
+## Amendment: user-regex.ts joins the ocr-fold group (2026-12-11, backlog A195)
+
+src/util/user-regex.ts, where every pattern a user writes compiles and matches under a time bound (ADR 0048), joins the
+run in **the `ocr-fold` group**, beside the module whose every match it runs, held by tests/util/user-regex.test.ts and
+tests/ui-tree/selectors.test.ts. Selectors' test is core's and imports it, so it is in this group's list too
+(tests/mutation/group.test.ts's import guard); core's scope is unchanged.
+
+Its mutants do not hang the run: a match blocks on Atomics.wait for at most the budget, and a mutant that waits longer
+or never answers is stopped at Stryker's timeout and counted detected. Its tests take about a second. A source scan in
+its test (every `RegExp(` and `.match(` outside the module) skips a file Stryker instrumented, whose arguments carry
+Stryker's own code. Measured cold (`npm run mutate -- --group ocr-fold --force`, 23 s at load 9): 90.56 %, 180
+mutants, 163 killed, 12 survived (each read as equivalent in scope.json's baseline), 5 without coverage. Floor 88.
+ocr-fold.ts in the same run: 92.80 %, floor 90.

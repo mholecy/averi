@@ -273,8 +273,10 @@ let running: Running | undefined;
  * Wait until the shared word is no longer 0, for at most `ms`: false when it is still 0. Atomics.wait keeps its own
  * time, so a test's fake clock cannot stretch the wait, and it wakes only on the worker's notify, which follows its 1.
  */
-const waitFor = (word: Int32Array, ms: number): boolean =>
-  Atomics.wait(word, 0, 0, ms) !== 'timed-out' || Atomics.load(word, 0) !== 0;
+const waitFor = (word: Int32Array, ms: number): boolean => {
+  Atomics.wait(word, 0, 0, ms);
+  return Atomics.load(word, 0) !== 0;
+};
 
 function started(): Running {
   if (running !== undefined) return running;
@@ -314,8 +316,9 @@ function inWorker(
   const { port1, port2 } = new MessageChannel();
   Atomics.store(word, 0, 0);
   worker.postMessage({ port: port2, op, source, flags, inputs }, [port2]);
-  const answered = waitFor(word, budget.remainingMs);
-  const reply = answered ? receiveMessageOnPort(port1) : undefined;
+  // The worker posts its reply before it flips the word: a reply there is an answer, however late the wake.
+  Atomics.wait(word, 0, 0, budget.remainingMs);
+  const reply = receiveMessageOnPort(port1);
   port1.close();
   if (reply === undefined) {
     // Terminated, not awaited: V8 stops a running match at its next interrupt check, and the next call starts anew.
