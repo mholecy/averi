@@ -513,6 +513,18 @@ describe('WdaServer.source', () => {
     server.stop();
   });
 
+  // A179: a read is sent only while the start it found up still is.
+  it('a stop() landing after source() found WDA up sends no /source: it fails saying so, naming the port and the log', async () => {
+    const { server, fetcher } = await readySetup(() => ({ status: 200, body: { value: {} } }));
+    await server.ensureRunning();
+    const read = server.source().then(() => undefined, (e: Error) => e);
+    server.stop();
+    const err = await read;
+    expect(err?.message).toMatch(/^WDA \/source was not sent: the start of WebDriverAgent it was meant for is no longer up on port \d+ \(udid AAAA-1111\) — /);
+    expect(err?.message).toContain(server.logPath);
+    expect(fetcher.urls.filter((u) => u.includes('/source'))).toEqual([]);
+  });
+
   it('a /source failure while /status still answers (no restart) names the udid, port, and log path — never a bare "fetch failed"', async () => {
     const { server } = await readySetup(() => 'refused');
     const err = await server.source().then(() => undefined, (e: Error) => e);
@@ -634,7 +646,7 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
  */
 describe('WdaServer.keys — one session per WDA start, one retry on a lost session, none after a timeout (D43)', () => {
   type Reply = 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown };
-  async function keysSetup(keys: (req: FakeRequest, n: number) => Reply = () => ({ status: 200, body: { value: null } })) {
+  async function keysSetup(keys: (req: FakeRequest, n: number) => Reply = () => ({ status: 200, body: { value: null } }), onSession = () => {}) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     let sessions = 0;
@@ -643,6 +655,7 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
       if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
       if (url.endsWith('/session') && req.method === 'POST') {
         sessions++;
+        onSession();
         return { status: 200, body: { value: { sessionId: `S${sessions}`, capabilities: {} }, sessionId: `S${sessions}` } };
       }
       if (url.endsWith('/wda/keys')) return keys(req, ++keyCalls);
@@ -809,6 +822,68 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
     expect(budgets.slice(-2)).toEqual([10_000, 2_400]);
     expect(keysTimeoutMs(40)).toBe(4_000);
     server.stop();
+  });
+
+  // A179: a typing is sent only on the WDA start it found up. No look precedes a POST, so this narrows the window a
+  // stranger's look (or a stop, or an exit) opens; it cannot close it (ADR 0046's A179 amendment).
+  const NOT_UP = /^WDA \/wda\/keys was not sent — nothing was typed: the start of WebDriverAgent it was meant for is no longer up on port \d+ \(udid AAAA-1111\) — /;
+
+  it('a stop() landing after keys() found WDA up sends nothing: no /session, no typing', async () => {
+    const { server, posts } = await keysSetup();
+    await server.ensureRunning();
+    const typing = server.keys('hunter2').then(() => undefined, (e: Error) => e);
+    server.stop();
+    const err = await typing;
+    expect(err?.message).toMatch(NOT_UP);
+    expect(err?.message).toContain(server.logPath);
+    expect(err?.message).not.toContain('hunter2');
+    expect(posts()).toEqual([]);
+  });
+
+  it('a stop() landing while the session is made: the session is not used — no typing sent', async () => {
+    let server!: WdaServer;
+    const setup = await keysSetup(() => ({ status: 200, body: { value: null } }), () => server.stop());
+    server = setup.server;
+    await expect(server.keys('hunter2')).rejects.toThrow(NOT_UP);
+    expect(setup.posts()).toEqual(['/session']);
+  });
+
+  it('a restart under a new number while the session is made: that session is not used — no typing sent', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (url.endsWith('/session') && req.method === 'POST') return { status: 200, body: { value: { sessionId: 'S1' }, sessionId: 'S1' } };
+      return { status: 200, body: { value: null } };
+    });
+    let server!: WdaServer;
+    let restarted = false;
+    const fetchFn: FetchFn = async (url, init) => {
+      if (!restarted && url.endsWith('/session') && init?.method === 'POST') {
+        restarted = true;
+        server.stop();
+        await server.ensureRunning();
+      }
+      return fetcher.fn(url, init);
+    };
+    server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    const first = server.upGeneration();
+    await expect(server.keys('hunter2')).rejects.toThrow(NOT_UP);
+    expect(server.upGeneration()).not.toBe(first);
+    expect(fetcher.requests.filter((r) => r.method === 'POST').map((r) => new URL(r.url).pathname)).toEqual(['/session']);
+    server.stop();
+  });
+
+  it('a lost session whose WDA is no longer up is not made again: no /session on whatever answers, no second typing', async () => {
+    let server!: WdaServer;
+    const setup = await keysSetup((_req, n) => {
+      if (n === 1) server.stop();
+      return n === 1 ? { status: 404, body: { value: { error: 'invalid session id' } } } : { status: 200, body: { value: null } };
+    });
+    server = setup.server;
+    await expect(server.keys('hunter2')).rejects.toThrow(NOT_UP);
+    expect(setup.posts()).toEqual(['/session', '/session/S1/wda/keys']);
   });
 
   it('after shutdown() a keys is refused before any request — the session went with the server', async () => {
@@ -1517,6 +1592,46 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     expect((await read)?.message).toMatch(/answers \/status but is not WebDriverAgent/);
     expect(fetcher.requests.filter((r) => r.method === 'POST')).toEqual([]);
     expect(spawner.spawns).toHaveLength(1);
+    await server.shutdown();
+    expect(events).toEqual([]);
+    errSpy.mockRestore();
+  }, 5_000);
+
+  it('a stranger seen by a read while keys() waits on its session: the typing is not sent to it', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const events: string[] = [];
+    const { exec, killProcess } = seams(() => [4242], events);
+    let stranger = false;
+    const fetcher = fakeFetch((url, req): Reply => {
+      if (spawner.spawns.length === 0) return 'refused';
+      // The session was asked of our runner before the stranger came: it answers with one.
+      if (url.endsWith('/session') && req.method === 'POST') return { status: 200, body: { value: { sessionId: 'S1' }, sessionId: 'S1' } };
+      if (stranger) return url.endsWith('/status') ? { status: 200, body: IMPOSTER_STATUS } : { status: 200, body: { value: {} } };
+      if (url.endsWith('/status')) return { status: 200, body: WDA_STATUS };
+      stranger = true; // our runner died inside the simulator; a dev server took the port
+      return 'refused';
+    });
+    let release!: () => void;
+    let reached!: () => void;
+    const atSession = new Promise<void>((r) => { reached = r; });
+    const fetchFn: FetchFn = async (url, init) => {
+      if (url.endsWith('/session') && init?.method === 'POST') {
+        reached();
+        await new Promise<void>((r) => { release = r; });
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    await server.ensureRunning();
+    const typing = server.keys('hunter2').then(() => undefined, (e: Error) => e);
+    await atSession;
+    await expect(server.source()).rejects.toThrow(/answers \/status but is not WebDriverAgent/);
+    expect(server.upGeneration()).toBeUndefined();
+    release();
+    expect((await typing)?.message).toMatch(/^WDA \/wda\/keys was not sent — nothing was typed/);
+    expect(fetcher.requests.filter((r) => r.url.includes('/wda/keys'))).toEqual([]);
     await server.shutdown();
     expect(events).toEqual([]);
     errSpy.mockRestore();
