@@ -51,7 +51,10 @@ export interface Row {
   scrollers?: readonly Rect[];
   /** The matches lie in no scroll view at all (no `scroller(s)` with it): content no scroll moves — a hero, an app bar, a sheet laid in the screen. Default false. */
   unscrolled?: boolean;
-  /** Another clipping container in the tree, beside the matches' (the screen's own list, for scroll-clips.ts#largestScroller); default none. */
+  /**
+   * Another clipping container in the tree, beside the matches' (the screen's own list, for
+   * interact/scroll-read.ts#mainScrollerOf); default none.
+   */
   mainScroller?: Rect;
   /**
    * What `mainScroller` lists of its content; default one fixed row (`mainRow`) whose bottom lies inside it, so a

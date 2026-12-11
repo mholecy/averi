@@ -7,7 +7,6 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { acrossUnstroked, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, roomAlong, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type AcrossOnly, type NamedNoRoom, type PlannedStroke, type ProbePlan, type RoomMeasure, type StrokeMemory, type StrokePlan } from '../../src/interact/stroke-plan.js';
 import { shortenStroke, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
@@ -542,7 +541,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
 
   it('the derived lab trees read as batch-10 read the device: the page told vertical, the carousel nested in it of no told axis — the largest scroller the page', () => {
     for (const tree of [lazy, recycler]) {
-      expect(largestScroller(tree)).toEqual(PAGE);
+      expect(factsOf(tree).mainScroller).toEqual(PAGE);
       expect(sceneOf(tree).clips.axesOf(PAGE)).toEqual({ axis: 'vertical', nested: [{ rect: CAROUSEL, axis: undefined }] });
     }
   });
@@ -624,7 +623,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
 
   it('iOS: WDA marks no node clipping, but its largest drawn scroll view is the page (A178) — so a sideways stroke for a card goes inside the carousel nested in it, as on Android; idb\'s flat list tells none: the screen box', async () => {
     const wda = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-lab-carousel-in-list.json', import.meta.url), 'utf8'));
-    expect(largestScroller(wda)).toBeUndefined();
+    expect([...everyNode(wda)].some((n) => n.clipsDescendants === true)).toBe(false);
     expect(factsOf(wda).mainScroller).toEqual(PHONE);
     const carousel: Rect = { x: 24, y: 138, width: 354, height: 85 };
     expect(sends(planOn(wda, 'right', { gesture: PHONE }))).toMatchObject({ box: carousel, points: swipeVector(carousel, 'right', 'content') });
@@ -1126,13 +1125,13 @@ describe('the presented touch-down — asked of the scene at the points as sent'
       get: (target, key, receiver) =>
         key === 'presentedAt' ? (point: Point, on?: UiNode) => (asked.push({ ...point }), target.presentedAt(point, on)) : Reflect.get(target, key, receiver),
     });
-    const facts = { tree, scene: recording, mainScroller: largestScroller(tree) };
+    const facts = { tree, scene: recording, mainScroller: mainScrollerOf(tree, scene, () => false) };
     const recorded = planStroke(seeRead(startStrokes(), { facts, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: field } });
     expect(asked).toEqual([{ x: 201, y: 329 }]);
     expect(recorded.of).toBe('hold');
     // With nothing presented there, the same plan sends its stroke — from the very point it asked about.
     const bare = new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => undefined : Reflect.get(target, key, receiver)) });
-    const clear = { tree, scene: bare, mainScroller: largestScroller(tree) };
+    const clear = { tree, scene: bare, mainScroller: mainScrollerOf(tree, scene, () => false) };
     const sent = planStroke(seeRead(startStrokes(), { facts: clear, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts: clear, target: field } });
     expect(sends(sent).points.from).toEqual({ x: 201, y: 329 });
   });

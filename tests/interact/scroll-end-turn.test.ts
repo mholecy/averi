@@ -5,7 +5,7 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import type { RoundRules } from '../../src/interact/scroll-rounds.js';
 import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import { planStroke, seeRead, startStrokes, strokedContent, strokeSent } from '../../src/interact/stroke-plan.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
@@ -85,7 +85,8 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
   });
 
   it('strokedContent asks it of the scroll view the last stroke SENT went over, the edge the stroke\'s direction brings content in through', () => {
-    const facts = { tree: CAPTURE, scene: sceneOf(CAPTURE), mainScroller: largestScroller(CAPTURE) };
+    const scene = sceneOf(CAPTURE);
+    const facts = { tree: CAPTURE, scene, mainScroller: mainScrollerOf(CAPTURE, scene, () => false) };
     const f = [...everyNode(CAPTURE)].find((n) => n.identifier === F);
     const seen = seeRead(startStrokes(), { facts, keyboard: undefined, target: f });
     const plan = planStroke(seen, { kind: 'full', toward: 'up', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: f } });
@@ -175,15 +176,28 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     );
   });
 
-  it('a target not in the tree over an EMPTY WDA scroll view (an empty state, listing nothing of any area): it is '
-    + 'no candidate, so the strokes go over the screen box and two unchanged trees end the call, as before A178',
+  it('a target not in the tree over an EMPTY WDA scroll view (an empty state: its scroll indicators and a wrapper of '
+    + 'nothing): it is no candidate, so the strokes go over the screen box and two unchanged trees end the call',
   () => {
     const title = node({ role: 'text', label: 'Title', rect: { x: 0, y: 50, width: 402, height: 40 } });
-    const list = node({ role: 'scrollable', rect: { x: 0, y: 100, width: 402, height: 700 } });
+    // As WDA lists an empty table: a wrapper at its frame, then its two scroll indicators, each with its bare thumb.
+    const frame = { x: 0, y: 100, width: 402, height: 700 };
+    const bar = (label: string, rect: Rect, thumb: Rect): UiNode =>
+      node({ role: 'container', label, value: '0 %', rect, children: [node({ role: 'container', rect: thumb })] });
+    const list = node({ role: 'scrollable', rect: frame, children: [
+      node({ role: 'container', rect: frame }),
+      bar('Vertical scroll bar, 1 page', { x: 369, y: 100, width: 30, height: 694 },
+        { x: 393, y: 103, width: 3, height: 688 }),
+      bar('Horizontal scroll bar, 1 page', { x: 0, y: 767, width: 402, height: 30 },
+        { x: 3, y: 791, width: 396, height: 3 }),
+    ] });
     const screen = { x: 0, y: 0, width: 402, height: 874 };
     const empty = node({ role: 'container', unclippedFrames: true, rect: screen, children: [title, list] });
     const row: Row = { tree: empty, found: [] };
     const played = play({ ...IPHONE, direction: 'down', maxSwipes: 4 }, [row, row, row]);
+    // Over the screen box, not the list's 201,660 → 201,240.
+    const box = { from: { x: 201, y: 699 }, to: { x: 201, y: 175 } };
+    expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []))).toEqual([box, box]);
     expect(strokesToward(played)).toEqual(['down', 'down']);
     expect(failureOf(played, 'id:"nope"').message).toContain(
       'failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, '

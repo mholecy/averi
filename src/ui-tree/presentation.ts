@@ -65,10 +65,9 @@ export interface Presentation {
    * The TOPMOST presented layer the source marks over the tree's own content, as a sentence names it (`MarkedLayer`):
    * on a tree with ancestry, the last marked layer whose cover lies on the screen (`byMarks`), the root left out — a
    * layer listed `alone` covers nothing of its own tree. Its kind says what a stroke for no target may go over beneath
-   * it: a typed one (an alert,
-   * an action sheet, a popover, a dialog) takes every touch, its element no list; a `screen` layer (a sheet) holds its
-   * own scroll views (interact/scroll-read.ts#mainScrollerOf). Undefined when none: a screen presented by shape alone
-   * is not one.
+   * it: a typed one (an alert, an action sheet, a popover, a dialog) takes every touch, its element no list; a `screen`
+   * layer (a sheet) holds its own scroll views (interact/scroll-read.ts#mainScrollerOf). Undefined when none: a screen
+   * presented by shape alone is not one.
    */
   readonly topmost: MarkedLayer | undefined;
   /** What presentation says of the nodes drawn after `node` as a TARGET (`PresentedOver`); a node not in the tree has nothing presented over it. */
@@ -185,6 +184,10 @@ interface PresentationAdapter {
 
 const NOTHING_OVER: PresentedOver = { drawn: () => true, wholeScreen: () => false, surface: () => undefined, givesWay: () => false, coversAhead: [] };
 
+/** The first adapter's answer to `key` (`Presentation.alone`, `.topmost`): only the marks adapter's to give. */
+const firstOf = (adapters: readonly PresentationAdapter[], key: 'alone' | 'topmost'): MarkedLayer | undefined =>
+  adapters.reduce<MarkedLayer | undefined>((found, a) => found ?? a[key], undefined);
+
 /**
  * The presentation of `tree`, over its walk (`order`, placed.ts#walkOf — draw order hands its own, so the tree is
  * walked once) and each node's places in it (`places`, placed.ts#placesBy — draw order hands its own too): the marks
@@ -200,8 +203,8 @@ export function presentationOf(tree: UiNode, order: readonly Placed[] = walkOf(t
   const adapters: readonly PresentationAdapter[] = [byMarks(order, screen, dialect.ancestry), ...(fallback === 'shape' ? [byShape(screenArea, dialect.ancestry)] : [])];
   return {
     fallback,
-    alone: adapters.reduce<MarkedLayer | undefined>((found, a) => found ?? a.alone, undefined),
-    topmost: adapters.reduce<MarkedLayer | undefined>((found, a) => found ?? a.topmost, undefined),
+    alone: firstOf(adapters, 'alone'),
+    topmost: firstOf(adapters, 'topmost'),
     over(node) {
       const here = places.get(node);
       if (here === undefined) return NOTHING_OVER;

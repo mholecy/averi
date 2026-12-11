@@ -41,16 +41,17 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * window of its own.
  *
  * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first
- * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's largest scroller
- * (interact/scroll-read.ts#TreeFacts.mainScroller: Android's largest clipping one, WDA's drawn largest that no
- * presented sheet covers, none under an alert) — or the scroll view the caller NAMED in its place (`scroll_until`'s
- * `within`, D78: `nameScrollView`, resolved by
- * interact/within.ts; a row of a sibling list the largest scroller does not hold is reached only so, ADR 0010's D78
- * amendment) — then the scroll views nested in it,
- * largest first, text inputs left out (`candidatesOf`, D59b: the axis rule below takes a nested one only when the
- * largest scrolls across the stroke — a carousel in a vertical page, stroked `right` for a card not laid out yet, is
- * stroked inside, not across the page's centre row, ADR 0010's D59b amendment); none (the screen box) when the target
- * was found in none. Once a read has found the target the named scroll view counts no more. Each is remembered with its
+ * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's main scroll view
+ * (interact/scroll-read.ts#TreeFacts.mainScroller: Android's largest clipping one; WDA's drawn largest that lists
+ * content and that no presented screen covers; none, the screen box, under a typed layer drawn over the screen or
+ * listed alone, where every scroll view is hidden, lists no content or lies under a presented screen, on Android where
+ * nothing clips, and on idb) — or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78:
+ * `nameScrollView`, resolved by interact/within.ts; a row of a sibling list the main scroll view does not hold is
+ * reached only so, ADR 0010's D78 amendment) — then the scroll views nested in it, largest first, text inputs left out
+ * (`candidatesOf`, D59b: the axis rule below takes a nested one only when the main one scrolls across the stroke — a
+ * carousel in a vertical page, stroked `right` for a card not laid out yet, is stroked inside, not across the page's
+ * centre row, ADR 0010's D59b amendment); none (the screen box) when the target was found in none. Once a read has
+ * found the target the named scroll view counts no more. Each is remembered with its
  * AXIS and its nested scroll views' (`ScrollView.axes`, asked of the read's tree: ui-tree/scroll-clips.ts#Clips.axesOf, per
  * source ui-tree/scroll-containers.ts#scrollAxis — Android's class, WDA's `Table`, else on WDA the content's extent
  * past the frame; unknown for a Compose lazy list, a RecyclerView and on idb, which lists no scroll view). The stroke
@@ -147,7 +148,7 @@ interface Memory {
   readonly target: readonly ScrollView[] | undefined;
   /**
    * The scroll view the caller named (`scroll_until`'s `within`, D78; interact/within.ts#resolveWithin), with what is
-   * drawn over it and its axes — the candidate in place of the screen's largest scroller until a read finds the target
+   * drawn over it and its axes — the candidate in place of the screen's main scroll view until a read finds the target
    * (`candidatesOf`), refreshed by every plan with that round's read, as `target` is; kept by a read that lost its rect.
    * Undefined when none was named.
    */
@@ -205,7 +206,7 @@ export function startStrokes(): StrokeMemory {
 /**
  * The memory with the scroll view of rect `rect` NAMED (`scroll_until`'s `within`, D78, resolved on `facts`' tree by
  * interact/within.ts#resolveWithin): until a read finds the target the strokes go over it — then over the scroll views
- * nested in it, as over the largest scroller's (`candidatesOf`) — never over the screen's largest scroller. Once a read
+ * nested in it, as over the main scroll view's (`candidatesOf`) — never over the screen's main scroll view. Once a read
  * has found the target its own scroll views are the candidates, and the named one counts no more.
  */
 export function nameScrollView(memory: StrokeMemory, facts: Pick<TreeFacts, 'scene'>, rect: Rect): StrokeMemory {
@@ -234,8 +235,8 @@ export interface ScrollRegion {
  * caller's direction alone, a strip whose lower half a bar covers has no room going down, and the turned content-up
  * stroke would go over the screen box, touching down off the strip that has room going up). None with room is the
  * screen box: the last read's scroll view is not kept — it is stale, and may be another list — nor is the screen's
- * largest scroller taken: a largest scroller with room that is not one of the target's ancestors is a list that cannot
- * hold the target.
+ * main scroll view taken: one with room that is not one of the target's ancestors is a list that cannot hold the
+ * target.
  *
  * On a tree that tells no scroll view of the target (idb's), its one scroll view is the region its motion showed
  * (`region`, the round's motion ledger's: interact/motion-ledger.ts#regionOf): none until two reads saw the target
@@ -768,9 +769,9 @@ function alongOf(facts: Pick<TreeFacts, 'scene' | 'reading'>, way: ScrollAxis, s
  * (undefined: the gesture box whole), and `others`, every other scroll view the tree tells scrolls the stroke's way,
  * largest first. Over the gesture box whole, `at`, the last touch-down, and `landed`, the smallest scroll view told
  * along the stroke that holds it, when one does (on WDA under a typed layer, drawn over or listed alone, or over a read
- * whose every scroll view is hidden, lists nothing of any area or lies under a presented screen, and on Android where
- * nothing clips, the strokes before the target is read go over the screen: where the finger landed is what the reader
- * can check).
+ * whose every scroll view is hidden, lists no content (scroll-clips.ts#Clips.mainScrollViews) or lies under a presented
+ * screen, and on Android where nothing clips, the strokes before the target is read go over the screen: where the
+ * finger landed is what the reader can check).
  */
 export interface StrokedBeside {
   /** The stroke's axis, along which every one of `others` is told to scroll. */
@@ -942,13 +943,14 @@ const overIn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): Rect[] | undefined
  * The scroll views a round's stroke toward the target may go over, nearest first (`planStroke` judges their room): with
  * no read this round (`facts` undefined), the last plan's; once a read found the target, its scroll views — each cut by
  * what this read draws over it, or by what it carried, when this read has lost its rect — none when it was found in
- * none (the screen box); else the scroll view the caller named (`Memory.named`, D78) or, none named, the screen's
- * largest scroller, then the scroll views nested in it — those the tree tells scroll along `toward` first, then the
- * rest, each largest first (its `ScrollAxes.nested`, text inputs left out: ui-tree/scroll-clips.ts#Clips.axesOf) — or none.
+ * none (the screen box); else the scroll view the caller named (`Memory.named`, D78) or, none named, the screen's main
+ * scroll view (`TreeFacts.mainScroller`), then the scroll views nested in it — those the tree tells scroll along
+ * `toward` first, then the rest, each largest first (its `ScrollAxes.nested`, text inputs left out:
+ * ui-tree/scroll-clips.ts#Clips.axesOf) — or none.
  * Told along before unknown: a chips row (a HorizontalScrollView) above a larger feed of unknown axis (a RecyclerView,
  * most likely vertical) is the one a sideways stroke is for.
  *
- * Why the nested ones (D59b): before a read finds the target the largest scroller alone was the candidate, so a
+ * Why the nested ones (D59b): with the main scroll view alone the candidate before a read finds the target, a
  * sideways stroke for a card of a carousel nested in a vertical page — C not laid out at launch, so no read finds it —
  * went over the page, which scrolls across it (`strokeRoom`'s fallback), on its centre row: batch-11 measured every
  * stroke at (864,1110)→(216,1110), 496 px below the carousel's band (y 380–614), the carousel never moved, while a raw
@@ -966,8 +968,8 @@ function candidatesOf(m: Memory, facts: Pick<TreeFacts, 'scene' | 'mainScroller'
     return { rect, over: overIn(facts, rect) ?? over, axes: told ?? axes, ...(told === undefined && untold === true && { untold }) };
   };
   if (m.target !== undefined) return m.target.map(refreshed);
-  // The named scroll view (`within`, D78) in place of the largest scroller — this read's cut, or the one it was named
-  // with when this read lost its rect — and the scroll views nested in it after it, as the largest scroller's.
+  // The named scroll view (`within`, D78) in place of the main scroll view — this read's cut, or the one it was named
+  // with when this read lost its rect — and the scroll views nested in it after it, as the main scroll view's.
   let first: ScrollView;
   if (m.named !== undefined) first = refreshed(m.named);
   else if (facts.mainScroller !== undefined) first = scrollViewOn(facts, facts.mainScroller);

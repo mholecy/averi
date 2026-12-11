@@ -1,10 +1,10 @@
 import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, STRUCTURAL_ROLES, type DrawnOverStrip, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
-import { emptyFrame, FRAME_EXCUSES, fillsScreen, framesOnly, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
+import { emptyFrame, FRAME_EXCUSES, fillsScreen, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
-import { isScrollViewOf, scrolls } from './scroll-containers.js';
+import { isScrollViewOf } from './scroll-containers.js';
 import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
@@ -1169,18 +1169,12 @@ const NOT_DRAWN = {
    * text:"Payee’s name"`, the field's placeholder label beside it, and
    * named the bar over every such label of the form. Matched by its shape
    * and its parent's role, never by its label: WDA's label follows the
-   * device's language. A labelled `container` of that shape under any other
+   * device's language (the shape is placed.ts#isScrollIndicator). A labelled `container` of that shape under any other
    * interactive parent (a button) still covers.
    * docs/bugs/2026-10-09-ios-wda-cell-background-and-textfield-scroll-bar-read-as-covers.md
    */
   scrollIndicator: {
-    target: ({ node, parent }) =>
-      parent !== undefined &&
-      (scrolls(parent.node) || parent.node.role === INPUT_ROLE) &&
-      node.role === 'container' &&
-      !node.identifier &&
-      node.children.length > 0 &&
-      framesOnly(node),
+    target: ({ node, parent }) => isScrollIndicator(node, parent?.node),
   },
 
   /**
