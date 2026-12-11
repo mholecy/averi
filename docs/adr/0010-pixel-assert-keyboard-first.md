@@ -5,6 +5,8 @@ Amended 2026-12-11 (A178): on WDA the main scroller is the scroll view drawn lar
 Amended 2026-12-11 (A186): the main scroll views' answer tells whether its views clip (below); no choice changes.
 Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read presses what it both touches down and
 lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
+Amended 2026-12-11 (D90): no stroke across a told scroll view before a read, and none over the screen box that both
+touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed.
 
 ## Context
 
@@ -1302,6 +1304,66 @@ the button's bounds presses it on lift-off, as on Android. Path 2 presses on bot
 
 The live cases stay MISMATCH, not known (no residual accepts them): `--groups pressed` exits 1 until the fix, whose
 runs then read them ok. tests/truth/live-rejudge.test.ts rejudges the three records as they are.
+
+## Amendment: D90 — no stroke before a read presses what it goes over (2026-12-11)
+
+**Context.** D89 measured paths 1 and 2 pressing: dialog-carousel-cut's strokes across its carousel pressed C, and
+card-tall's screen-box strokes pressed T, on Android and under both iOS sources. A scroll must never press what it
+scrolls over.
+
+**Decision, path 1.** `src/interact/stroke-plan.ts#planStroke` refuses `across` before a read as after one: when the
+plan's `'any axis'` pass is all it has and the scroll view it took is told across the stroke, no stroke is sent
+(`AcrossOnly.unfound` marks the refusal of a round with no read target). One exception, `#innerAlong`: a scroll view of
+the same rect that the tree does not tell across the stroke (a ViewPager told horizontal over its RecyclerView, stroked
+`down`) takes the drag, and the stroke is sent as before. The stop has its own words,
+`src/interact/scroll-text.ts#acrossUnfoundText`, not `acrossStopText`'s `unread`: the scroll view a swipe would go over
+and its axis, that a swipe would move nothing but may press what it touches down on and none was sent, then what to do
+— `scroll_until` with a direction along that view if the element lies in it; else `within` a scroll view the tree
+tells along the stroke, or a swipe by hand inside one with no room or a list the tree does not show. A scroll view a
+later read tells across (a WDA one the plan's read left untold) still gets D59b's exhausted words
+(`#strokedAcross`).
+
+**Decision, path 2.** With no scroll view taken, the stroke over the gesture box whole keeps its line off every node
+that takes a click and would hold both its ends (`#pressLane`, the screen box's counterpart of `#clearLane`). A node
+takes a click when uiautomator dumps it `clickable="true"` (`src/adapters/types.ts#UiNode.clickable`, new, Android
+only; `ui_snapshot` does not print it) or its role is a control (`src/ui-tree/selectors.ts#isInteractive`), which is
+how idb and WDA say it: card-tall's T is a `button` under both. Both ends, not the touch-down alone, as measured: a
+stroke with one end off every such node stands (`open`), so content the tree does not mark as scrolling (a WebView's,
+a custom gesture scroller's) is still reached. The stroke moves to the middle of the widest lane across it clear of
+every such node whose span along the stroke holds both its ends (a sideways stroke's lane above the keyboard line),
+its ends along it unchanged, when that lane is at least `#MIN_PRESS_LANE` (twice TOUCH_SLOP, 48); else the round
+stops before the stroke (`ScrollOutcome`'s `clickable`, `scroll-text.ts#clickableStopText`), naming the node and the
+way out: a swipe by hand with an end off that node, then `scroll_until`. A round whose tree did not read keeps off the
+last read's nodes. Over a scroll view the plan took nothing moves: the scroll view consumes the drag.
+
+| Cell | Before | After |
+| --- | --- | --- |
+| `card-tall`, Android, down / up | `540 1776 → 444` / `540 444 → 1776`, T pressed | `1016 1776 → 444` / `1016 444 → 1776` (lane 952–1080) |
+| `card-tall`, idb and WDA, down / up | x 201, T pressed | x 26 (lane 0–51) |
+| `open`, either platform | centre line, nothing pressed | unchanged |
+| `dialog-carousel-cut`, Android, down | `540 1246 → 1106` twice, C pressed | no stroke: the `across` stop before any swipe |
+
+**Measured: Android** (averi_lab AVD, emulator-5554; docs/truth/live-records/android-pressed-d90-1.json to -3, the
+branch's src): `--groups pressed` read 4 cases, 4 ok, exit 0, in each of three runs. card-tall drew
+`1016 1776 → 444` and `1016 444 → 1776`, two swipes each, the app logging touches and no tap; dialog-carousel-cut sent
+no stroke and logged nothing; `open` as before. tests/truth/live-rejudge.test.ts rejudges the three records. Gate B (`npm run truth:lab`, the
+branch's head b3f96210 as main in a scratch clone) passed, exit 0: chooser 5 of 5 ok, forms 64 ok, 2 loud, 1 mismatch
+(0 not known), visibility 186 ok, 7 loud, 1 mismatch (0 not known) of 194, ensure 3 of 3, carousel 11 of 11.
+
+**iOS.** The same lane on both sources, unit- and round-pinned on the lab's captures
+(tests/fixtures/truth/ios-iphone17-ios27/card-tall.*); D89's iOS records stay as measured, before the fix. Gate C owed:
+the owner's `--groups pressed` runs under idb and WDA.
+
+**Golden.** Against 10b94c67's base: 0 checks changed of 1854, mismatches 107 as before; the iOS card-tall captures
+are not in that base.
+
+**Residuals.** (1) Path 3 (idb, a read target, the stroke over the region its motion showed) is unmeasured: D91. (2)
+Path 1 on WDA has no lab cell. (3) The lane's middle sits near the screen's edge on card-tall: 64 px from Android's
+right edge, inside the 24 dp (66 px) band where gesture navigation, when on, takes a sideways drag as back, and 26 pt
+from iOS's left. The strokes are vertical, and on Android the app logged each one's touch and the screen did not change;
+no lane keeps a margin from the system's edge bands. (4) A target beyond a carousel told across the stroke, asked the
+wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
+neither `clickable` nor a control role on a node that takes a click is not kept off.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
