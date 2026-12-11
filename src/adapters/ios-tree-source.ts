@@ -456,7 +456,8 @@ export class IdbEmptyTreeError extends Error {
   constructor(udid: string, types: readonly (string | undefined)[], opts: { reread?: number } = {}) {
     // The cause on the first line, the advice after a newline: a trace entry
     // quotes only the first line (util/error-message.ts#errorHeadline), so a probe
-    // that fails every round repeats the cause, not a paragraph of advice.
+    // that fails every round repeats the cause, not a paragraph of advice; the
+    // advice is said once per reply (ui-tree/miss.ts#unreadAdvice).
     // The first line is the same in both forms for that reason.
     super(
       `idb returned an empty accessibility tree (${describeEmptyPayload(types)})\n` +

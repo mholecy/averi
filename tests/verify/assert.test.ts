@@ -2505,6 +2505,34 @@ describe('timeout-detail precedence (shared poll, per-assert wording)', () => {
     expect(result.detail).not.toContain('may still be rendered');
   });
 
+  // A165: what the one-line detail leaves out rides beside it, for the reply to say once (run/run-reply.ts#legText).
+  it('…and carries the advice it left out as readAdvice — an element assert too; a one-line read error none', async () => {
+    const fake = seesThenBlinds();
+    fake.uiTree = async () => {
+      throw new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered\n  Compare with screenshot');
+    };
+    const verifier = new Verifier(fake, { pollMs: 5, timeoutMs: 100 });
+    expect((await verifier.assert({ element: { id: 'gone' }, absent: true })).readAdvice).toBe('The app may still be rendered Compare with screenshot');
+    expect((await verifier.assert({ element: { id: 'gone' } })).readAdvice).toBe('The app may still be rendered Compare with screenshot');
+    fake.uiTree = async () => {
+      throw new Error('null root node');
+    };
+    expect(await verifier.assert({ element: { id: 'gone' } })).not.toHaveProperty('readAdvice');
+  });
+
+  it('a miss that stands is the finding: its detail quotes no read error, so no readAdvice', async () => {
+    const fake = seesThenBlinds();
+    const real = fake.uiTree.bind(fake);
+    let reads = 0;
+    fake.uiTree = async () => {
+      if (reads++ > 0) throw new Error('null root node\nadvice');
+      return real();
+    };
+    const result = await new Verifier(fake, FAST).assert({ element: { id: 'amount' }, rect: { x: 999, frameWidth: 393 } });
+    expect(result.detail).toContain('vs contract');
+    expect(result).not.toHaveProperty('readAdvice');
+  });
+
   // A reader that words no not-found says a note only for a read that decided nothing (ui-tree/miss.ts#missUndecided):
   // on a rendered tree whose source lists the active window only, never the active-window hint.
   it('an absent assert on a rendered uiautomator tree whose element stays visible: exactly "still visible", no note', async () => {

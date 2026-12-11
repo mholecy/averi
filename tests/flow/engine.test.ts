@@ -2689,6 +2689,63 @@ flows:
       ]);
     });
 
+    // A165: a skip line quotes the read error's first line; its later lines (the advice) are said once per reply,
+    // on a line of their own right after the first quote — never once per skip.
+    it('a read error\'s later lines: one `↳ read error` line after the first skip that quotes it, none after the second', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect;\n  then retry');
+      };
+      const trace = await FlowEngine.run(optionalFlow('tap: { id: promo_close }\n      - optional:\n          - tap: { id: promo_later }'), fake, FAST, { flow: 'f' });
+      const timedOut = (id: string) =>
+        `skipped id:"${id}" (Timed out after ${FAST.optionalTimeoutMs}ms waiting for element id:"${id}" to appear (last UI tree read failed: device offline))`;
+      expect(trace.slice(1)).toEqual([
+        { action: 'optional', detail: timedOut('promo_close') },
+        { action: '↳ read error', detail: 'Reconnect it: adb reconnect; then retry' },
+        { action: 'optional', detail: timedOut('promo_later') },
+        { action: 'flow f', detail: 'done' },
+      ]);
+    });
+
+    it('…and none in a failing flow whose error says the read error whole beneath its headline: said once, there', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - tap: { id: promo_close }
+      - wait: { element: { id: home }, timeout: 50ms }
+`);
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message).toMatch(/^Timed out after 50ms waiting for element id:"home"\n {2}\(last UI tree read failed: device offline\n {3}Reconnect it: adb reconnect\)\n/);
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+      expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    });
+
+    it('…and a flow `assert:` whose detail quotes the read error says the advice once after its FAIL lines', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - assert: [{ element: { id: home }, timeout: 50ms }, { element: { id: menu }, timeout: 50ms }]
+`);
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.trace.slice(1, 4).map((t) => t.action)).toEqual(['assert FAIL', 'assert FAIL', '↳ read error']);
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+    });
+
     // A CONFIG refusal is not an absent interstitial. Skipped, an empty secret
     // inside `optional:` would let the flow run on with the login half-typed;
     // it fails the flow with its own refusal, the ✗ on the step that raised

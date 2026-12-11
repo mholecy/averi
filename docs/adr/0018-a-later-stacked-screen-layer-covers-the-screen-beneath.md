@@ -94,7 +94,9 @@ Amended again 2026-12-11 (backlog A185): two or more clickable leaves of the app
 that shows no spinner, count as content to the bare rule, so the lab's views-drawn-over reads as rendered (see
 "Amendment: clickable identified leaves are content" below). Amended again 2026-12-11 (backlog A167): the bare
 loading note of the MCP tap and type_text, which take no timeout, says to assert the target first with a longer
-timeout (see "Amendment: a bare note for a call that takes no timeout" below).
+timeout (see "Amendment: a bare note for a call that takes no timeout" below). Amended again 2026-12-12 (backlog
+A165): what a one-line quote of a read error leaves out is said once per reply, on a `↳ read error` line (see
+"Amendment: a read error's advice, once per reply" below).
 
 ## Context
 
@@ -2237,3 +2239,23 @@ carries the marked miss, so any later quote of its note says the same words.
 
 **What it changes.** Only the two tools' replies on a bare last read. Golden over tests/fixtures/truth: `## Changed: 0`
 (its rows run no MCP tap or type_text).
+
+## Amendment: a read error's advice, once per reply (2026-12-12, A165)
+
+A one-line reply quotes a failed read by its first line, the cause (ui-tree/miss.ts#unreadWords,
+ui-tree/read-tree.ts#readErrorLine): an `optional:` step's skip line, a `branch:` timeout skipped in one, a `⚠ detect`
+line, an assert's detail. The rest of the error — idb's empty-tree advice (terminate and relaunch, then reboot, or
+`treeSource: wda`), an ExecError's argv and stderr beneath its first line — was said nowhere: a ladder refused on a
+stuck idb told the agent the cause four times and what to do never. A thrown poll timeout says it whole beneath its
+headline (read-tree.ts#pollTimeoutMessage), which stays.
+
+**Decision.** The later lines are said once per reply, as one line `↳ read error: <the later lines joined>` right after
+the first line that quotes the error (ui-tree/miss.ts#unreadAdvice, read-tree.ts#readErrorAdvice for a poll timeout's
+message). In a flow the engine keeps a per-run set (flow/engine.ts#FlowEngine `advise`); a failing run whose error says
+the same words beneath its headline drops the trace's line, so the words are never said twice. The asserts carry
+theirs beside the detail (verify/assert.ts#AssertResult `readAdvice`, only when the detail quotes the read error), and
+run/run-reply.ts#legText says each distinct one once beneath the assert lines, none the trace already says. Every
+one-line quote is unchanged: the advice never enters a parenthesis.
+
+**What it changes.** A trace or assert reply whose read error has more than one line gains one line. Golden over
+tests/fixtures/truth: `## Changed: 0` (its rows read no tree that fails).

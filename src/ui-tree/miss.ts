@@ -309,6 +309,26 @@ export const READ_FAILED = 'last UI tree read failed';
  */
 export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHeadline(error)}`;
 
+/**
+ * What `unreadWords` leaves out — a read error's later lines (idb's empty tree's advice, an ExecError's argv and
+ * stderr beneath its first line), trimmed and joined as one line — or `undefined` when it has none. A reply that
+ * quotes a read error on one line says this once, as a `READ_ADVICE` line (A165): flow/engine.ts#FlowEngine's trace,
+ * run/run-reply.ts#legText for the asserts. Like `unreadWords`, the scrubbed `message` alone (ADR 0043).
+ */
+export const unreadAdvice = (error: Error): string | undefined => adviceOf(error.message.split('\n').slice(1));
+
+/**
+ * A read error's later lines as one line, `undefined` when none holds a word — `unreadAdvice`'s, and
+ * read-tree.ts#readErrorAdvice's.
+ */
+export const adviceOf = (later: readonly string[]): string | undefined => {
+  const said = later.map((line) => line.trim()).filter((line) => line !== '');
+  return said.length === 0 ? undefined : said.join(' ');
+};
+
+/** The label of the line a reply says a read error's advice on (`unreadAdvice`): `↳ read error: <advice>`. */
+export const READ_ADVICE = '↳ read error';
+
 /** What a caller that can set no timeout can do instead of a longer one (`bareNote`): an assert waits as long as it is told. */
 const TIMED_ASSERT_FIRST = 'asserting it present with a longer timeout first';
 

@@ -19,6 +19,21 @@ describe('legText', () => {
     expect(legText({ asserts: [pass, pass], health: HEALTH })).toBe('All 2 asserts passed\nPASS  a\nPASS  a\nappAlive: true');
   });
 
+  // A165: an assert's detail quotes a failed read's first line; its later lines are said once, beneath the asserts.
+  it('a read error\'s advice: one `↳ read error` line beneath the asserts, however many quote it, none a trace already says', () => {
+    const unread = (description: string) => ({ description, pass: false, detail: 'not found within 5 s (last UI tree read failed: idb empty)', readAdvice: 'Compare with screenshot' });
+    expect(legText({ asserts: [unread('a'), unread('b'), { ...unread('c'), readAdvice: 'Reboot it' }], health: HEALTH })).toBe(
+      '3/3 asserts FAILED\n' +
+        'FAIL  a — not found within 5 s (last UI tree read failed: idb empty)\n' +
+        'FAIL  b — not found within 5 s (last UI tree read failed: idb empty)\n' +
+        'FAIL  c — not found within 5 s (last UI tree read failed: idb empty)\n' +
+        '↳ read error: Compare with screenshot\n↳ read error: Reboot it\nappAlive: true',
+    );
+    expect(legText({ trace: 'flow f: start\n↳ read error: Compare with screenshot', asserts: [unread('a')], health: '' })).toBe(
+      'flow f: start\n↳ read error: Compare with screenshot\n1/1 asserts FAILED\nFAIL  a — not found within 5 s (last UI tree read failed: idb empty)',
+    );
+  });
+
   it('the assert tool with no averi.yaml: no health line, and nothing after the last assert', () => {
     expect(legText({ asserts: [fail], health: '' })).toBe('1/1 asserts FAILED\nFAIL  b — not found');
   });

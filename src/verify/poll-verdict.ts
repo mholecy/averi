@@ -1,7 +1,7 @@
 import type { DeviceAdapter, Rect, UiNode } from '../adapters/types.js';
 import { pollTree, Undecided, type FirstSample, type PollObserver, type PollRound } from '../ui-tree/read-tree.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
-import { missOf, withMissNote } from '../ui-tree/miss.js';
+import { missOf, unreadAdvice, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { Target } from '../ui-tree/selectors.js';
 import { formatSeconds } from '../util/duration.js';
 import type { MeasuredFrame } from './capture.js';
@@ -19,9 +19,10 @@ import type { Shot } from './shot.js';
 /**
  * A verdict in sentences: an assert's result, and what a measurement concludes of one round. `pass: true` stops the
  * poll; `pass: false` carries a detail worth reporting IF the deadline is reached, without ending the poll (a round's
- * miss, `asRound`) — unless it is final.
+ * miss, `asRound`) — unless it is final. `readAdvice` is a timeout's: what its detail's one-line quote of the last
+ * read's error leaves out (ui-tree/miss.ts#unreadAdvice), for the reply to say once.
  */
-export type PollVerdict = { pass: boolean; detail?: string; final?: undefined } | FinalVerdict;
+export type PollVerdict = { pass: boolean; detail?: string; final?: undefined; readAdvice?: string } | FinalVerdict;
 
 /**
  * A miss no later round can change: the poll ends at once with this verdict
@@ -37,6 +38,8 @@ export interface FinalVerdict {
   pass: false;
   detail: string;
   final: true;
+  /** A final verdict is no timeout: no read error's advice to say. */
+  readAdvice?: undefined;
 }
 
 /**
@@ -177,10 +180,11 @@ export async function pollVerdicts<M>(
   // The window manager's word on the last tree's window, asked now the poll has given up on a target it never found
   // (ui-tree/window-mark.ts): a standing miss is the finding, and no not-found is worded beside it.
   const lastTree = await markedForMiss(adapter, outcome, missing?.(miss));
-  return {
-    pass: false,
-    detail: timeoutDetail({ ...(miss !== undefined && { miss }), readError: outcome.readError, undecidedTree: outcome.undecidedTree, lastTree }),
-  };
+  const detail = timeoutDetail({ ...(miss !== undefined && { miss }), readError: outcome.readError, undecidedTree: outcome.undecidedTree, lastTree });
+  // The advice only of a read error the detail quotes: a miss that stands is the finding, its read error unsaid.
+  const { readError } = outcome;
+  const readAdvice = readError !== undefined && detail.includes(unreadWords(readError)) ? unreadAdvice(readError) : undefined;
+  return { pass: false, detail, ...(readAdvice !== undefined && { readAdvice }) };
 }
 
 /**

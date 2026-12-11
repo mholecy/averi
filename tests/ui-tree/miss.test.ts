@@ -21,6 +21,7 @@ import {
   saysTopLayerOnly,
   TOP_LAYER_ONLY_HINT,
   TREE_SOURCE_REMEDY,
+  unreadAdvice,
   unreadWords,
   withMissNote,
   type Miss,
@@ -172,6 +173,14 @@ describe('missNote — the words, once', () => {
     expect(withMissNote('not found within 1 s', { of: 'unread', error: idbEmpty })).toBe(
       'not found within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))',
     );
+  });
+
+  it('unreadAdvice: what unreadWords leaves out, the later lines as one line — none for a one-line error (A165)', () => {
+    expect(unreadAdvice(new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered.\n  Compare with screenshot'))).toBe(
+      'The app may still be rendered. Compare with screenshot',
+    );
+    expect(unreadAdvice(new Error('idb gone'))).toBeUndefined();
+    expect(unreadAdvice(new Error('idb gone\n  \n'))).toBeUndefined();
   });
 });
 

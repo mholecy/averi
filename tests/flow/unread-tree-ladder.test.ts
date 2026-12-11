@@ -182,9 +182,13 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
     expect(error.message).toMatch(
       /^Refused to run reach flow "login" for state "logged_in": the rung is DESTRUCTIVE .* last UI tree read failed: idb returned an empty accessibility tree \(only a 0×0 Application\)\. Compare with screenshot; retry once the tree reads\n/,
     );
-    // The trace quotes the read error's first line only: the cause, never idb's paragraph of advice, however many probes failed.
+    // Each line quotes the read error's first line only, the cause; idb's paragraph of advice is said once, on the
+    // `↳ read error` line after the first quote, however many probes failed (A165).
     expect(error.trace.filter((t) => t.detail?.includes('idb returned an empty accessibility tree') === true).length).toBeGreaterThan(3);
-    expect(error.trace.some((t) => t.detail?.includes('The app may still be rendered') === true)).toBe(false);
+    const advice = error.trace.filter((t) => t.detail?.includes('The app may still be rendered') === true);
+    expect(advice).toEqual([{ action: '↳ read error', detail: expect.stringMatching(/^The app may still be rendered: .* reads the tree through WebDriverAgent instead$/) }]);
+    expect(error.message.match(/The app may still be rendered/g)).toHaveLength(1);
+    expect(actions(error.trace).indexOf('↳ read error')).toBe(actions(error.trace).findIndex((a) => a === '⚠ detect') + 1);
   });
 
   it('a nested refusal is terminal: the OUTER ladder neither escalates past it nor salvages it', async () => {
@@ -227,8 +231,8 @@ describe('the ladder refuses a DESTRUCTIVE rung when the probe right before it n
     const error = await failure(FlowEngine.run(CFG, fake, FAST, { state: 'login_only' }));
     expect(error.message).toMatch(/^Refused to run reach flow "login" for state "login_only"/);
     expect(fake.launches).toEqual([]);
-    // The entry probe and its second look both failed to read.
-    expect(actions(error.trace)).toEqual(['⚠ detect', '⚠ detect', '⛔ reach login']);
+    // The entry probe and its second look both failed to read; the read error's advice is said after the first.
+    expect(actions(error.trace)).toEqual(['⚠ detect', '↳ read error', '⚠ detect', '⛔ reach login']);
     // The two read-failed lines are told apart: the second names its look and window.
     const detects = error.trace.filter((t) => t.action === '⚠ detect').map((t) => t.detail ?? '');
     expect(detects[0]).not.toMatch(/second look/);

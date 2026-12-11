@@ -202,6 +202,11 @@ export interface AssertResult {
   description: string;
   pass: boolean;
   detail?: string;
+  /**
+   * What the detail's one-line quote of a failed read leaves out (verify/poll-verdict.ts#PollVerdict), said once per
+   * reply beneath the assert lines (run/run-reply.ts#legText; a flow's trace, flow/engine.ts#FlowEngine).
+   */
+  readAdvice?: string;
 }
 
 /**
@@ -398,8 +403,8 @@ export class Verifier {
    */
   private async decided({ description, run }: PlannedAssert): Promise<AssertResult> {
     try {
-      const { pass, detail } = await run();
-      return { description, pass, detail };
+      const { pass, detail, readAdvice } = await run();
+      return { description, pass, detail, ...(readAdvice !== undefined && { readAdvice }) };
     } catch (e) {
       if (this.persistentRead === 'fail' && e instanceof PersistentReadError) {
         return { description, pass: false, detail: e.message };

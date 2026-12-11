@@ -3,7 +3,7 @@ import { monotonicNow } from '../util/clock.js';
 import { UserRegexError } from '../util/user-regex.js';
 import { sleep } from '../util/sleep.js';
 import type { Verdict } from './verdict.js';
-import { READ_FAILED } from './miss.js';
+import { adviceOf, READ_FAILED } from './miss.js';
 
 /**
  * Reading the UI tree, and waiting on it.
@@ -257,7 +257,8 @@ const READ_ERROR_CONTINUATION = '   ';
  * parenthesis closed after it: the cause, never the advice — the rule
  * every one-line quote of a read error follows (ui-tree/miss.ts#unreadWords;
  * pinned for the whole flow trace in
- * tests/flow/unread-tree-ladder.test.ts). Here, beside the wording, so the
+ * tests/flow/unread-tree-ladder.test.ts); the advice is said once per reply on
+ * a line of its own (`readErrorAdvice`). Here, beside the wording, so the
  * shape has one owner.
  */
 export function readErrorLine(message: string): string | undefined {
@@ -265,6 +266,20 @@ export function readErrorLine(message: string): string | undefined {
   if (first === undefined || !first.startsWith(READ_ERROR_OPEN)) return undefined;
   const continued = next !== undefined && next.startsWith(READ_ERROR_CONTINUATION);
   return continued ? `${first.trim()})` : first.trim();
+}
+
+/**
+ * What `readErrorLine` leaves out: the later lines of a poll timeout's read-error parenthesis (the idb empty tree's
+ * advice, an ExecError's argv), its re-indent and closing parenthesis taken off, as one line (ui-tree/miss.ts
+ * #adviceOf) — or `undefined` when the parenthesis has one line, or the message carries none. The same words
+ * ui-tree/miss.ts#unreadAdvice gives for the error itself, so a reply can say them once (A165).
+ */
+export function readErrorAdvice(message: string): string | undefined {
+  const [, first, ...below] = message.split('\n');
+  if (first === undefined || !first.startsWith(READ_ERROR_OPEN)) return undefined;
+  const end = below.findIndex((line) => !line.startsWith(READ_ERROR_CONTINUATION));
+  const later = end === -1 ? below : below.slice(0, end);
+  return adviceOf(later.map((line, i) => (i === later.length - 1 ? line.replace(/\)$/, '') : line)));
 }
 
 /**

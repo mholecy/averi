@@ -15,6 +15,7 @@ import {
   pollOnVerdict,
   pollTimeoutMessage,
   pollTree,
+  readErrorAdvice,
   readErrorLine,
   Undecided,
   type FirstSample,
@@ -23,7 +24,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
+import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -517,6 +518,8 @@ export class FlowEngine {
   private swallowDepth = 0;
   /** Errors that already produced a ✗ trace line — one per failure, however deep it propagates (see runStep). */
   private readonly loggedFailures = new WeakSet<object>();
+  /** The read errors' later lines this run's trace has said (`advise`): each once per reply. */
+  private readonly advised = new Set<string>();
   private readonly pollMs: number;
   private readonly tapTimeoutMs: number;
   private readonly waitTimeoutMs: number;
@@ -1200,6 +1203,7 @@ export class FlowEngine {
     // normal case.
     if (outcome.readError !== undefined && allBareTree === undefined) {
       this.log('⚠ detect', `${subject} — ${unreadWords(outcome.readError)}`);
+      this.advise(unreadAdvice(outcome.readError));
     }
     // A probe that read NO tree in any round is unknown, not "no" (the
     // measured incident of 2026-10-06: the idb 0×0 tree) — the ladder refuses
@@ -1500,6 +1504,7 @@ export class FlowEngine {
     });
     const results = await verifier.assertAll(specs);
     for (const r of results) this.log(r.pass ? 'assert PASS' : 'assert FAIL', resultText(r));
+    for (const r of results) this.advise(r.readAdvice);
     const failed = results.filter((r) => !r.pass);
     if (failed.length > 0) {
       throw new Error(
@@ -1620,6 +1625,7 @@ export class FlowEngine {
         // #missNote): on a tree that lists the active window only the interstitial may be beneath a sheet it does not list.
         const reason = e instanceof ElementNotFoundError ? withMissNote('(not present)', e.miss) : `(${skipReason(e)})`;
         this.log('optional', `skipped ${this.optionalSubject(s)} ${reason}`);
+        this.advise(readErrorAdvice(errorMessage(e)));
       }
     }
   }
@@ -1845,6 +1851,19 @@ export class FlowEngine {
     return resolved;
   }
 
+  /**
+   * A read error's later lines (ui-tree/miss.ts#unreadAdvice) — what a one-line quote of it leaves out: the `optional:`
+   * skip line, the `⚠ detect` line, a failed `assert` line — as one `READ_ADVICE` line right after the first line that
+   * quotes it, and never again in this run (A165). Every later quote of the same error is its first line alone, so a
+   * stuck idb probed ten times says its paragraph of advice once. `guard` drops the line when the error a run fails on
+   * says the same words beneath its headline.
+   */
+  private advise(advice: string | undefined): void {
+    if (advice === undefined || this.advised.has(advice)) return;
+    this.advised.add(advice);
+    this.log(READ_ADVICE, advice);
+  }
+
   private log(action: string, detail?: string): void {
     this.trace.push({ action: this.redact(action), detail: detail === undefined ? undefined : this.redact(detail) });
   }
@@ -1858,7 +1877,10 @@ export class FlowEngine {
       return await fn();
     } catch (e) {
       const message = this.redact(errorMessage(e));
-      const trace = [...this.trace];
+      // The error's own read error, whole beneath its headline (read-tree.ts#pollTimeoutMessage), says the advice: the
+      // trace's line for it would be its second saying (`advise`).
+      const said = message.replace(/\s+/g, ' ');
+      const trace = this.trace.filter((t) => t.action !== READ_ADVICE || t.detail === undefined || !said.includes(t.detail));
       // The environment line alone is not a step — do not dress it up as one.
       const steps = trace.filter((t) => !t.action.startsWith('environment '));
       throw new FlowError(
