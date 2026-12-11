@@ -571,3 +571,53 @@ describe('readingMatch — a `\\c` member, a hex escape and a negated range', ()
     expect(pairsOf("^x[^\\W]'$", "xé'")).toEqual([['é', 'e']]);
   });
 });
+
+describe('readingMatch — a fold inside a repeated group (A194)', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+  /** readingMatch's answer and how long it took, in ms. */
+  const timed = (pattern: string, read: string) => {
+    const start = performance.now();
+    const answer = readingMatch(pattern, read);
+    return { answer, ms: performance.now() - start };
+  };
+
+  it('a failing reading stays fast where the fold would give a place two ways to match', () => {
+    // Folded, `’` is `'`: `(?:’|')` would match each `'` two ways, and a run of them that fails at its end would be
+    // tried every way it splits. Each run is long enough that without the rule it takes a second or more.
+    for (const [pattern, read] of [
+      ["^(?:’|')+$", `${"'".repeat(26)}!`],
+      ['^(?:…|\\.)+$', `${'.'.repeat(48)}!`],
+      ["^(x’|x')*$", `${"x'".repeat(26)}!`],
+      ["^(?:[’]|'){26}$", `${"'".repeat(26)}!`],
+      ["^(?:a(?:’|'))+$", `${"a'".repeat(26)}!`],
+    ]) {
+      const { answer, ms } = timed(pattern, read);
+      expect(answer).toBeUndefined();
+      expect(ms).toBeLessThan(100);
+    }
+  });
+
+  it('a group holding a fold is folded when it matches once at most', () => {
+    expect(pairsOf("^(x’y)$", "x'y")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(?:a’)?b$", "a'b")).toEqual([['’', "'"]]);
+    expect(pairsOf("^(?<n>’)?(?:a)+$", "'aa")).toEqual([['’', "'"]]);
+    // A repeated group with no fold inside, or a fold repeated on its own, is folded.
+    expect(pairsOf("^(?:ab)+’$", "abab'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^’+$", "''")).toEqual([['’', "'"]]);
+    // A `{` that is no quantifier is a literal.
+    expect(pairsOf("^(’){x}$", "'{x}")).toEqual([['’', "'"]]);
+    // A quantifier later in the pattern is not this group's, after a literal `{` either.
+    expect(pairsOf("^(’){x}y{2}$", "'{x}yy")).toEqual([['’', "'"]]);
+  });
+
+  it('a repeated group holding a fold is not folded: the reading as read decides', () => {
+    expect(readingMatch("^(?:’)+$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){2}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){2,}$", "''")).toBeUndefined();
+    expect(readingMatch("^(’){1,3}$", "''")).toBeUndefined();
+    // A fold before the group does not hide the one inside it.
+    expect(readingMatch("^’(?:’)+$", "'''")).toBeUndefined();
+    expect(readingMatch("^(?:x(?:’)?)*$", "x'x")).toBeUndefined();
+    expect(readingMatch("^(?:’)+$", '’’')).toEqual({});
+  });
+});

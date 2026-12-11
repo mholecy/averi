@@ -5,7 +5,8 @@ truthful results, and no false FAIL that reads as a rendering defect on a bankin
 `bugs/r14-oc` (`3d668f1` prep, `9837ef6` OC1, `cb0b7ac` OC2). Records the fold of 35321b4 (lab note TX1), until now
 recorded only in `src/verify/ocr-fold.ts`'s module doc and the TX1 note, as the base decision.
 Amended 2026-12-11 (A160): a `match` pattern's class folds as a whole.
-Amended 2026-12-11 (A182, A183): a class folds every member it names exactly; a negated class it cannot is not folded.
+Amended 2026-12-11 (A182, A183, A194): a class folds every member it names exactly; a negated class it cannot is not
+folded; a fold inside a repeated group is not folded.
 
 ## Context
 
@@ -127,3 +128,11 @@ is named. A unit's ways:
   (`^x[^¿-ſ]'$` on `xé'`, `^x[^×-÷]y$` on `xéy`) refuses `é` and would admit its `e`, so such a pattern is not run on
   the folded reading either; `[^\W]`, which is `\w`, still is. Such a NO MATCH carries no note that the fold was not
   tried, as none does for a lookaround or a word boundary. Golden Changed 0.
+- 2026-12-11 (A194, the same goal: a verdict that blocks the MCP server is no reliable verdict): a literal fold outside
+  a class could give one place two ways to match where the pattern as written had one: `^(?:’|')+$` folded is
+  `^(?:'|')+$`, and a reading of forty `'` then `!` took 71 s inside the assert. A pattern with a fold inside a group
+  that may match more than once — `*`, `+` or `{…}` after it, not `?` — is not folded (src/verify/ocr-fold.ts#repeats):
+  the reading as read decides, as for a lookaround. That covers a class's fold beside its ASCII twin in such a group
+  (`(?:[’]|')+`), and folds what is left: a group matched once at most, a repeated group with no fold inside, a fold
+  repeated on its own (`’+`). It widens nothing; it loses the fold of a repeated group (`^(?:’)+$` on `''`). Golden
+  Changed 0.

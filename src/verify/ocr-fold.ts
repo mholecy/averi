@@ -98,6 +98,9 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   `[^\W]`) is not folded;
  * - escapes outside a class other than an identity escape (`\u2019`, `\d`),
  *   group names and backreference names stay as written;
+ * - a pattern with a fold inside a group that may match more than once
+ *   (`(?:’|')+`, `(’){2}`; `repeats`) is not folded: folded, a place could
+ *   match two ways, and a failing reading take exponential time;
  * - a pattern with a lookaround is not folded: the lookaround would see the
  *   characters a folded literal stands for (`’(?<=')` accepts nothing, its
  *   fold `'(?<=')` would accept `'`);
@@ -110,6 +113,8 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
   const folded: [string, string][] = [];
   let out = '';
   let boundary = false;
+  // For each group open here, how many folds came before it.
+  const groups: number[] = [];
   for (let i = 0; i < cps.length; i++) {
     const c = cps[i];
     if (c === '\\') {
@@ -135,6 +140,9 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
     if (c === '(' && cps[i + 1] === '?' && cps[i + 2] === '<' && (cps[i + 3] === '=' || cps[i + 3] === '!')) {
       return undefined;
     }
+    if (c === '(') groups.push(folded.length);
+    // A group repeated more than once with a fold inside is not folded (`repeats`).
+    if (c === ')' && folded.length > (groups.pop() ?? folded.length) && repeats(cps, i + 1)) return undefined;
     if (c === '(' && cps[i + 1] === '?' && cps[i + 2] === '<' && cps[i + 3] !== '=' && cps[i + 3] !== '!') {
       const end = cps.indexOf('>', i + 3);
       const stop = end === -1 ? cps.length - 1 : end;
@@ -164,6 +172,20 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
   // character, which would move a word boundary.
   if (boundary && folded.some(([, f]) => /\w/.test(f))) return undefined;
   return { source: out, folded };
+}
+
+/**
+ * Whether a quantifier at `cps[at]` may let what it follows match more than
+ * once: `*`, `+` or a `{n}`, `{n,}` or `{n,m}` (a `{` in any other form is a
+ * literal), anything but `?`. A group so repeated with a fold inside could
+ * match one place two ways once folded — `(?:’|')+` is `(?:'|')+` — and a
+ * failing reading would be tried every way it splits, which takes exponential
+ * time where the pattern as written did not. So such a pattern is not folded:
+ * the reading as read decides.
+ */
+function repeats(cps: readonly string[], at: number): boolean {
+  const q = cps[at];
+  return q === '*' || q === '+' || (q === '{' && /^\{\d+(?:,\d*)?\}/.test(cps.slice(at).join('')));
 }
 
 /**
