@@ -1,6 +1,7 @@
 import { everyNode, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
 import { rectArea, screenOf } from './geometry.js';
 import { presentedAloneOf } from './presentation.js';
+import { showsProgress } from './screen-identity.js';
 import { countOf } from '../util/count.js';
 
 /**
@@ -40,8 +41,15 @@ import { countOf } from '../util/count.js';
  *   bare would tell the registration guard "⚠" on a loaded screen: the
  *   dangerous direction.
  *
- * So: any role other than `container`/`other` counts (text, button,
- * textfield, switch, scrollable, …), even unlabeled. Decoration — `image`,
+ * So: two or more leaves their source marks clickable, each carrying an id
+ * of the app's own, of real area and no wrapper by size, make the tree a
+ * screen whatever their roles, unless it shows a spinner (`actedOn`,
+ * `ACTED_ON_SCREEN`: uiautomator's `clickable="true"`, the one source that
+ * says it — measured on the lab's views-drawn-over, a rendered screen of
+ * four identified, unlabelled, clickable FrameLayouts and nothing else; ADR
+ * 0018's A185 amendment). Any role other than `container`/`other` counts
+ * (text, button, textfield, switch, scrollable, …), even unlabeled.
+ * Decoration — `image`,
  * `progress` — counts only when LABELLED, not when merely identified: a
  * lone splash image or spinner IS a loading screen, and the splash image
  * is identified — measured 2026-10-06 on finportal through WDA
@@ -86,17 +94,27 @@ import { countOf } from '../util/count.js';
  * absent-`login_username` wait pass ~1.6 s after a cold launch in 3 of 5
  * launches (docs/plans/2026-10-08-round3-phase1-device-check.md); a
  * development-build artefact, no release build shows it; and a LOADED screen
- * whose only non-wrapper nodes are identified-but-unlabeled images or
- * spinners (icon-only RN Pressables with a testID and no accessibilityLabel,
- * an Android camera/QR screen whose controls are clickable ImageViews without
- * contentDescription) is called bare — rare, since nearly every loaded screen
- * has a text, button, field, scrollable or labelled node. For ui_snapshot
- * that miss is cheap: a wrong ⚠ sends the agent to a screenshot, never to a
+ * whose only non-wrapper nodes are identified-but-unlabeled images, spinners
+ * or containers, and not two clickable identified leaves (icon-only RN
+ * Pressables with a testID and no accessibilityLabel on iOS, whose sources
+ * mark no node clickable; one icon button alone on Android) is called bare —
+ * rare, since nearly every loaded screen has a text, button, field,
+ * scrollable or labelled node. For ui_snapshot, a loaded screen called bare
+ * is cheap: a wrong ⚠ sends the agent to a screenshot, never to a
  * conclusion. Since the ladder asks too, it has a second cost: on such an
  * icon-only loaded screen `ensure_state` cannot reach a DESTRUCTIVE rung —
  * the probe reads `bare` for the whole second look and the rung is refused
  * (⛔) rather than run. That is the safe direction (a refusal, never a wipe),
- * and `run_flow` of the rung still runs it deliberately. And idb's read of a
+ * and `run_flow` of the rung still runs it deliberately. The other way is
+ * the unsafe one: a loading screen of two or more clickable placeholder
+ * leaves carrying the app's ids, with no spinner seen, reads as rendered —
+ * no ⚠, an `absent:` assert passes, a DESTRUCTIVE rung may run. A spinner
+ * is seen only where the dump names one (a ProgressBar, a progress
+ * semantic); a Lottie loader or a custom animated view dumps as an `image`,
+ * so such a loader beside two unlabelled clickable ImageViews (`id/close`,
+ * `id/share`) reads as rendered. No capture holds such a screen: the
+ * corpus's one loading screen with an identified view, rn-spinner, has it
+ * unclickable and shows a spinner. And idb's read of a
  * presented sheet that lists nothing of its own is called bare, though the
  * screen is rendered: measured on
  * tests/fixtures/truth/ios-iphone17-ios27/sheet-medium-edges.idb.json, which
@@ -179,8 +197,10 @@ export function isBareTree(tree: UiNode): boolean {
   const wrapperBySize = (n: UiNode) => screen === undefined || rectArea(n.rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION;
   const statusLine = screen === undefined ? undefined : statusBarBottom(nodes, screen);
   const content: UiNode[] = [];
+  let acted = 0;
   for (const n of nodes) {
     if (statusLine !== undefined && screen !== undefined && within(n.rect, screen, statusLine)) continue;
+    if (actedOn(n, wrapperBySize)) acted++;
     const counts =
       DECORATION_ROLES.has(n.role) ? Boolean(n.label)
       : STRUCTURAL_ROLES.has(n.role) ? (Boolean(n.label) || Boolean(n.value)) && !wrapperBySize(n)
@@ -188,8 +208,32 @@ export function isBareTree(tree: UiNode): boolean {
     // Two content nodes settle it: the launch icon is only ever alone.
     if (counts && content.push(n) > 1) return false;
   }
+  if (acted >= ACTED_ON_SCREEN && !showsProgress(tree)) return false;
   return content.length === 0 || (statusLine !== undefined && content[0].role === 'button');
 }
+
+/**
+ * A view a user acts on, labelled or not: a LEAF its source marks clickable (types.ts#UiNode.clickable,
+ * uiautomator's `clickable="true"`), carrying an id of the app's own (not a framework's:
+ * types.ts#UiNode.frameworkId), of real area and no wrapper by size — an unlabelled FrameLayout card, a
+ * clickable ImageView with no contentDescription. A leaf, because a clickable view holding others is as
+ * often a loading overlay over a ProgressBar or a skeleton card over placeholder views. Counted only
+ * together (`ACTED_ON_SCREEN`) and only on a tree that shows no spinner
+ * (screen-identity.ts#showsProgress): ADR 0018's A185 amendment.
+ */
+const actedOn = (n: UiNode, wrapperBySize: (n: UiNode) => boolean): boolean =>
+  n.clickable === true &&
+  n.children.length === 0 &&
+  n.identifier !== null &&
+  n.frameworkId !== true &&
+  rectArea(n.rect) > 0 &&
+  !wrapperBySize(n);
+
+/**
+ * How many `actedOn` views make a screen: two. One alone — a close button over a splash, a lone tap
+ * target of an overlay — is what a loading screen may also hold.
+ */
+const ACTED_ON_SCREEN = 2;
 
 /**
  * The screen sizes are judged against — geometry.ts#screenOf's, the one every

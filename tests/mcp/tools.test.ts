@@ -1115,16 +1115,15 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(await read(marked, 'id:content')).not.toContain('frameworkId');
   });
 
-  it("ui_snapshot prints no `clickable` — the stroke plan's mark (types.ts#UiNode.clickable), on most rows of an Android read: the snapshot reads as before it", async () => {
-    const ok = (extra: Partial<UiNode> = {}) => node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 }, ...extra });
-    const tree = (extra: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [ok(extra)] });
-    const read = async (t: UiNode, filter?: string) => {
-      const { call } = await connect({ android: new FakeAdapter({ s: t }, 's'), ios: home() });
+  it("ui_snapshot prints no `clickable`, the bare rule's and the stroke plan's mark (types.ts#UiNode.clickable), on any node", async () => {
+    const button = node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } });
+    const plain = node({ role: 'container', identifier: 'root', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [button] });
+    const marked = { ...plain, children: [{ ...button, clickable: true as const }] };
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
       return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts[0];
     };
-    const marked = tree({ clickable: true });
-    expect(await read(marked)).toBe(await read(tree()));
-    expect(await read(marked)).not.toContain('clickable');
+    expect(await read(marked)).toBe(await read(plain));
     expect(await read(marked, 'id:ok')).not.toContain('clickable');
   });
 

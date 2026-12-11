@@ -357,7 +357,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     ...(raw.enabled === 'false' && { disabled: true as const }),
     // A framework's id, not the app's (types.ts#UiNode.frameworkId): the `android` package's, or AppCompat's sub-decor's.
     ...(isFrameworkId(resourceId) && { frameworkId: true as const }),
-    // Takes a click, as the dump says it (types.ts#UiNode.clickable).
+    // Clickable, as the dump says it (types.ts#UiNode.clickable): any other value stays unknown.
     ...(raw.clickable === 'true' && { clickable: true as const }),
   };
   // A `hint` attribute, on a text input, is the node's placeholder (types.ts#UiNode.placeholder). Read

@@ -178,11 +178,15 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
  * and `clickable`. A plain input says `false` (types.ts#UiNode.secure) so that a fill may skip its post-focus re-read;
  * to the agent, a mark that every plain field of an Android form would repeat is noise, and absent and `false` ask the
  * same of it. `true` is printed, as `heading` is. `frameworkId` (types.ts#UiNode.frameworkId) is screen identity's
- * mark, on the decor of every Android read: the agent selects by the identifier, which it leaves as it was. `clickable`
- * (types.ts#UiNode.clickable) is the stroke plan's, on most rows of an Android read.
+ * mark, on the decor of every Android read: the agent selects by the identifier, which it leaves as it was.
+ * `clickable` (types.ts#UiNode.clickable) is the bare rule's mark and the stroke plan's: it tells the agent nothing a
+ * tap acts on, since a tap is sent whatever the dump says of clicking, and it would add a line to every clickable node
+ * of an Android read.
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
-  return JSON.stringify(value, (key, v: unknown) => ((key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' ? undefined : v), 2);
+  const unprinted = (key: string, v: unknown): boolean =>
+    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable';
+  return JSON.stringify(value, (key, v: unknown) => (unprinted(key, v) ? undefined : v), 2);
 }
 
 function stripChildren(node: UiNode): Omit<UiNode, 'children'> {

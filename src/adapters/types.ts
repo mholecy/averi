@@ -365,16 +365,6 @@ export interface UiNode {
    */
   frameworkId?: true;
   /**
-   * Set where the source says the node takes a click: Android only, a node uiautomator dumps `clickable="true"`
-   * (adapters/android-tree-dialect.ts#normalizeNode) — a Compose `Modifier.clickable`, a View with a click listener,
-   * whatever its role (the lab's `card-tall` card is a bare `android.view.View`, role `other`). iOS sources list no
-   * such flag: there a control's role says it (ui-tree/selectors.ts#isInteractive). What it is for: a stroke over the
-   * screen box keeps its line off a node that takes a click and holds both its ends
-   * (interact/stroke-plan.ts#pressLane), since on Android such a stroke presses it (ADR 0010's D89 amendment). Not
-   * printed by `ui_snapshot` (mcp/tools.ts#snapshotJson): most rows of an Android read would carry it.
-   */
-  clickable?: true;
-  /**
    * The text the field shows while it is EMPTY — its hint or placeholder —
    * when the tree source reports one apart from the value.
    * docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md
@@ -677,6 +667,17 @@ export interface UiNode {
    * docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md
    */
   disabled?: true;
+  /**
+   * Set on a node its source says a user can click: uiautomator's `clickable="true"`
+   * (adapters/android-tree-dialect.ts#normalizeNode), Android only — WDA and idb give no such flag; there a control's
+   * role stands in for it (ui-tree/selectors.ts#isInteractive). Absent is not clickable OR unknown. Two readers:
+   * ui-tree/bare-tree.ts#isBareTree, where two or more clickable leaves of the app's own ids and of real area, with no
+   * spinner, make a screen, labelled or not (ADR 0018's A185 amendment); and interact/stroke-plan.ts#pressLane, where a
+   * stroke over the screen box keeps its line off a node that takes a click and holds both its ends, since such a
+   * stroke presses it (ADR 0010's D89 and D90 amendments). Not printed by `ui_snapshot` (mcp/tools.ts#snapshotJson):
+   * it says nothing a tap acts on, and would add a line to every clickable node.
+   */
+  clickable?: true;
   /**
    * Set on a PRESENTED LAYER — a Window's direct child that the tree source itself says is presented over every
    * screen drawn before it (`PresentationKind`), or, under WDA, an in-window backdrop inside one (below) — by the WDA
