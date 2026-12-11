@@ -822,17 +822,16 @@ screen's own scroll view, the one drawn largest (`scroll-read.ts#mainScrollerOf`
    `absent:scroll-top-edge-end`, down into the page's end). The live judge accepts that one-stroke proof
    (`scripts/truth/live-visibility.ts#judgeAbsentAtEnd`, `scripts/truth/replies.ts#screenUnchangedFor`), and only it:
    one swipe without the proof's words is still red.
-2. A WDA scroll view that lists nothing of any area is no main scroller
-   (`scroll-clips.ts#Clips.mainScrollViews` leaves it out): stroked, it would read `blank` (decision 6's refinement of
-   2026-10-21), no proof and no unmoved evidence, and the strokes would run to maxSwipes. Left out, the strokes go
-   over the screen box and two unchanged trees end the call, as before A178 (tests/interact/scroll-end-turn.test.ts
-   pins it, and that an Android dump with nothing clipping, an empty RecyclerView's, still ends so). Not every empty
-   state: WDA lists a UIScrollView's two scroll indicators as children of positive area (draw-order.ts#scrollIndicator;
-   44 of the 63 scroll views of the committed WDA captures), and often a wrapper at the scroll view's frame, so a real
-   empty list listed so still ranks, reads `blank` and runs to maxSwipes — unproven until Gate C.
+2. A WDA scroll view that lists no content — nothing of some area but its scroll indicators and wrappers of nothing,
+   as WDA lists an empty table (`scroll-clips.ts#Clips.mainScrollViews`) — is no main scroller. Stroked, a list
+   holding only a wrapper would read `blank` (decision 6's refinement of 2026-10-21), no proof and no unmoved
+   evidence, and the strokes would run to maxSwipes. Left out, the strokes go over the screen box and two unchanged
+   trees end the call, as before A178 (tests/interact/scroll-end-turn.test.ts pins it for an empty table listed with
+   its wrapper and two indicators, and that an Android dump with nothing clipping, an empty RecyclerView's, still ends
+   so).
 3. The first residual under "Consequences and residuals" (a lazy list resting on a row boundary, one untaken stroke a
    false proof) now applies to absent targets under WDA too, where the two-stroke stop held them before.
 
 **Golden.** 1 check of 1842 changed (ADR 0010's A178 amendment: form-picker's sheet strokes); no golden row holds an
 absent target under WDA. Gate C owed: `wda-visibility` (`absent:scroll-top-edge-end` now one swipe), `wda-forms`
-(form-picker's sheet cells).
+(form-picker's sheet cells), and an empty-state table on WDA (two unchanged screen-box swipes).
