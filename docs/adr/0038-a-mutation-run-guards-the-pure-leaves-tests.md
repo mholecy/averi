@@ -2258,4 +2258,6 @@ Alone, against its own test, it takes seconds: measured cold (`npm run mutate --
 5 to 7), 89.90 %, 782 mutants, 675 killed, 28 timeouts, 76 survived, 3 without coverage, the same as in core. Three of
 those survivors, which that baseline called equivalent, were not: they let a negated class refuse less, a false pass
 (A182's review, round 1). Tests now kill them, and with that round's fixes the group measured 90.40 % (833 mutants, 76
-survived, each read as equivalent in scope.json's baseline), 10 s. Floor 88. Core's scope is as it was before A159.
+survived, each read as equivalent in scope.json's baseline), 10 s; with A194's rule for repeated groups and its tests,
+90.65 % (877 mutants), 17 s; with its review's rule that drops a group's alternative the same once folded, and
+tests, 92.14 % (929 mutants), 17 s. Floor 90. Core's scope is as it was before A159.
