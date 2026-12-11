@@ -2312,5 +2312,6 @@ Its mutants do not hang the run: a match blocks on Atomics.wait for at most the 
 or never answers is stopped at Stryker's timeout and counted detected. Its tests take about a second. A source scan in
 its test (every `RegExp(` and `.match(` outside the module) skips a file Stryker instrumented, whose arguments carry
 Stryker's own code. Measured cold (`npm run mutate -- --group ocr-fold --force`, 23 s at load 9): 90.56 %, 180
-mutants, 163 killed, 12 survived (each read as equivalent in scope.json's baseline), 5 without coverage. Floor 88.
-ocr-fold.ts in the same run: 92.80 %, floor 90.
+mutants, 163 killed, 12 survived, 5 without coverage. Floor 88. ocr-fold.ts in the same run: 92.80 %, floor 90. After
+the review's third round (`some`, the request numbers, the worker's exit mark), 30 s: 90.09 %, 223 mutants, 200
+detected, 19 survived (each read as equivalent in scope.json's baseline), 3 without coverage; ocr-fold.ts 92.47 %.

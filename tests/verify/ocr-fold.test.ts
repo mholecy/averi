@@ -751,7 +751,8 @@ describe("readingMatch — a user's own ambiguous pattern runs under the bound (
     return { answer, ms: performance.now() - start };
   };
 
-  // Each took seconds or more before the bound (ADR 0048's table): the fold, the fold-free path and the reading as read.
+  // Each took seconds or more before the bound (ADR 0048's table): the fold, the fold-free path and the reading as
+  // read.
   for (const [name, pattern, read] of [
     ['through the fold', String.raw`^(\w+\s?)+ – \d+$`, 'Prihlásiť sa do aplikácie teraz hneď – x'],
     ['on the fold-free path', String.raw`^(\w+\s?)+$`, `${'é'.repeat(30)}!`],
