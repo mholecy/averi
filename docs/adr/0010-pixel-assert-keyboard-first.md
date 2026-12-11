@@ -1260,7 +1260,7 @@ docs/truth/live-records/android-pressed-d89-1.json to -3). Every case ran the sa
 | --- | --- | --- | --- | --- | --- |
 | `dialog-carousel-cut` down | 1 | `540 1246 → 1106`, 300 ms | C 1059–1293 | touch 540,1246, then `tap C` 304–316 ms later | 2 of 2, 3 runs |
 | `card-tall` down | 2 | `540 1776 → 444`, 1334 ms | T 222–1998 | touch 540,1776, then `tap T` 1340–1350 ms later | 2 of 2, 3 runs |
-| `card-tall` up | 2 | `540 444 → 1776`, 1334 ms | T 222–1998 | touch 540,444, then `tap T` 1335–1350 ms later | 2 of 2, 3 runs |
+| `card-tall` up | 2 | `540 444 → 1776`, 1334 ms | T 222–1998 | touch 540,444, then `tap T` 1336–1350 ms later | 2 of 2, 3 runs |
 | `open` up | 2 | `540 444 → 1776`, 1334 ms | A 303–479, D 1788–1964 | touch 540,444 alone | none |
 
 Each tap lands at the stroke's end, its lift-off: a Compose clickable fires on lift-off inside its bounds when no
@@ -1275,13 +1275,14 @@ answers no SwiftUI macro), so `card-tall`'s iOS capture and the iOS cases (`open
 idb and WDA) are the owner's: build and install the lab app (scripts/truth/batch/lab-build.ts's steps), capture
 `--cells card-tall`, then `live.ts --udid <lab simulator> --groups pressed --record …` under each source. A SwiftUI
 Button is expected to cancel its press once the touch leaves its bounds, so `card-tall` (the stroke inside the card)
-is the case that would press, if any does — an expectation, not a reading. Path 3 is measured by none of these.
+is the case that would press, if any does — an expectation, not a reading. Path 1 on WDA has no lab case: no iOS
+cell is like `dialog-carousel-cut`. Path 3 is measured by none of these.
 
 **Recommendation, per path, for the fix row** (not implemented here):
 - Path 1, pressed: refuse `across` before a read on the told axes as after one — the plan's `'any axis'` pass gives no
   stroke when every candidate is told across it, and the round stops with the across words (residual (2)'s cost: a
-  target beyond such a carousel asked the wrong way fails at once). The `unread` wording already exists for a round
-  whose tree did not read.
+  target beyond such a carousel asked the wrong way fails at once). That stop needs its own wording, for a target not
+  yet read: `src/interact/scroll-text.ts#acrossStopText`'s `unread` is said of a round whose read failed.
 - Path 2, pressed: move the touch-down off a clickable that contains the whole stroke — the screen box's
   `clearLane` counterpart over the clickables the tree lists (the stroke's line kept clear of any node that holds both
   its ends) — or, where the tree tells no scroll view at all (Android's `card-tall` and `open`), stop with a reply that

@@ -17,7 +17,7 @@ enum Slot {
 }
 
 /// `card-tall`'s one target: Slot's width, from 10 % of the screen's height to 90 %, centred — no scroll view, so a
-/// stroke over the screen box touches down and lifts off on it (scripts/truth/live-pressed.ts).
+/// stroke over the screen box touches down and lifts off on it.
 enum TallCard {
     static let cell = "card-tall"
     static let top: CGFloat = 0.1

@@ -79,7 +79,7 @@ internal const val CARD_TALL = "card-tall"
 
 /**
  * `card-tall`'s one target: SLOT_WIDTH wide, from 10 % of the screen's height to 90 %, centred — no scroll view, so a
- * stroke over the screen box touches down and lifts off on it (scripts/truth/live-pressed.ts).
+ * stroke over the screen box touches down and lifts off on it.
  */
 internal object TallCard {
     const val TOP = 0.1f
@@ -87,8 +87,8 @@ internal object TallCard {
 }
 
 /**
- * The targets beneath the layer, each at its slot (`card-tall`'s TallCard), the cell's layer (none for `open`) raised by
- * PresentedLayer (Presented.kt).
+ * The targets beneath the layer, each at its slot (`card-tall`'s TallCard), the cell's layer (none for `open`) raised
+ * by PresentedLayer (Presented.kt).
  */
 @Composable
 internal fun CellScreen(cell: Cell, lab: Lab) {
