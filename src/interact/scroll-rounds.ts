@@ -432,7 +432,8 @@ export interface ReadTime {
  * - `readFailed`: the last tree read failed — quoted, whatever came before;
  * - `neverRead`: no tree read of the call read — the last one's error quoted, and why no swipe was sent: none is
  *   drawn before a read has read (`round`, the call's evidence `unread`);
- * - `bare`: the last tree read was bare (ui-tree/miss.ts#awaitingRender), its reading — whatever came before, as a
+ * - `bare`: the last tree read was held as bare (`round`: ui-tree/miss.ts#awaitingRender, no node
+ *   that scrolls), its reading — whatever came before, as a
  *   failed read's: it decided nothing, and no swipe is drawn on it (`round`);
  * - `clipped`: in the frame but clipped — an edge cut with `fully: true`,
  *   its centre off the screen without (`shortOf`);
@@ -1541,7 +1542,7 @@ function strokeKind(evidence: CallEvidence, toward: Direction): StrokeKind {
 interface BoundRound {
   /** Why this round's tree did not read, if it did not. */
   readonly readError: Error | undefined;
-  /** This round's tree read bare (ui-tree/miss.ts#awaitingRender): its reading. */
+  /** This round's tree was held as bare (`round`: miss.ts#awaitingRender, no node that scrolls): its reading. */
   readonly bare: BareReading | undefined;
   readonly found: readonly UiNode[];
   /** The best of them as judged (scroll-read.ts#judge), if any. */

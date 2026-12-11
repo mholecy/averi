@@ -1734,7 +1734,8 @@ drift, on the stroke's side).
    held, whatever the bare rule reads of it: uiautomator dumps a Compose LazyColumn or LazyVerticalGrid as an unlabelled
    `android.view.View`, role `container`, so a rendered grid of tagged cells with no text is bare by the rule — and a
    stroke has a list to move there. uiautomator says `scrollable="true"` only of a node that can scroll now
-   (adapters/android-tree-dialect.ts's `scrollable`; Compose sets it when its scroll range is not empty), so a lazy list
+   (adapters/android-tree-dialect.ts's `scrollable`; that Compose sets it only when its scroll range is not empty is
+   INFERRED from its accessibility delegate, not measured), so a lazy list
    holding only a spinner is no scroller, and its tree stays bare and held. Asked in the round only, not in
    `awaitingRender`: a wait strokes nothing, so the question "is there a screen to stroke" is the stroke's alone.
    Moved into `awaitingRender`, it would change every wait for a target (`missOf` without `undecided`: a tap's or
@@ -1764,8 +1765,11 @@ costs with no scroller in them: a screen of identified-but-unlabelled views (ico
 the corpus, the lab's tests/fixtures/truth/android-averi_lab-api33/views-drawn-over.xml, four identified FrameLayouts
 and nothing else), a lone labelled full-screen root, a Compose lazy list whose tagged, textless content fits it
 (`scrollable="false"`: no stroke would move it), and idb's flat list of identified, unlabelled images (idb lists no
-scroll view, so nothing there scrolls). Held no more (4): a Compose lazy list or grid that can scroll, and any tree with
-a scroll view or a web view; a text, a button, a field or a labelled node was never bare. And when such a scrollable but
+scroll view, so nothing there scrolls). Held no more (4): a Compose lazy list or grid that can scroll — the only shape decision 4
+changes, a structural node uiautomator marks `scrollable="true"`; a scroll view, a web view, a text, a button, a field
+or a labelled node was never bare. Its cost: a Compose skeleton or shimmer list whose textless placeholders run past
+the viewport is a loading screen that can scroll, so it is stroked as before this amendment, and with identical
+untagged cells it can end early as "content exhausted". And when such a scrollable but
 bare-by-the-rule grid ends the call at its bound, the bound's miss is still `missOf`'s `bare` and its note says "had not
 rendered by the deadline", as it did before this amendment — the strokes were sent, the words not changed.
 
