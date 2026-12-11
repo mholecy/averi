@@ -250,6 +250,24 @@ describe('WdaRunner.spawnOntoFreePort and awaitReady — one xcodebuild of ours,
     expect(runner.state.kind).toBe('exited');
   });
 
+  it('a start stopped during its ready look spends no number: the next start to come up is number 1', async () => {
+    const spawner = fakeSpawn();
+    let runner: WdaRunner | undefined;
+    let stopOnce = true;
+    const fetcher = fakeFetch((): Reply => {
+      if (runner!.state.kind !== 'spawned') return 'refused';
+      if (stopOnce) { stopOnce = false; runner!.stop(); }
+      return ANSWERS;
+    });
+    runner = runnerWith({ fetchFn: fetcher.fn, spawnFn: spawner.fn });
+    const stopped = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    await expect(runner.awaitReady(stopped, go)).rejects.toThrow(/was given up before it answered \/status/);
+    await runner.drain();
+    const next = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    await runner.awaitReady(next, go);
+    expect(runner.upGeneration()).toBe(1);
+  });
+
   it('the ready timeout fails naming the port, the bound, the log and the first build', async () => {
     const { runner } = scripted(() => 'refused', { readyTimeoutMs: 1_000, listeners: () => [] });
     const spawn = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
@@ -342,7 +360,7 @@ describe('WdaRunner — a stranger\'s look disowns the port, whoever looked', ()
 });
 
 describe('WdaRunner — a spawn\'s own events move the state only while the state holds it', () => {
-  it('xcodebuild exiting while up enters the drain in the same tick: a start waits for it, and it kills the wedged listener', async () => {
+  it('xcodebuild quitting while up enters the drain in the same tick: a start waits for it, and it kills the wedged listener', async () => {
     const { runner, spawner, spawn, events, set } = await upRunner();
     set('timeout'); // its runner stays on the port, wedged
     spawner.children[0].exit.forEach((l) => l());
@@ -356,7 +374,7 @@ describe('WdaRunner — a spawn\'s own events move the state only while the stat
     expect(spawner.kills).toEqual([]); // it had exited: no signal to a reaped pid
   });
 
-  it('xcodebuild exiting while the port is a stranger\'s goes to none: nothing probed, listed or killed', async () => {
+  it('xcodebuild quitting while the port is a stranger\'s goes to none: nothing probed, listed or killed', async () => {
     const { runner, spawner, events, fetcher, set } = await upRunner();
     set(STRANGER);
     await runner.look(1_000);
@@ -403,7 +421,7 @@ describe('WdaRunner.awaitReady — a failure drains only a spawn the state still
     expect(runner.state.kind).toBe('stayed');
   });
 
-  it('an xcodebuild that exits mid-poll: the failure waits for the exit\'s drain, then rejects naming the exit', async () => {
+  it('an xcodebuild that quits mid-poll: the failure waits for its exit\'s drain, then rejects naming the exit', async () => {
     let exited = false;
     const t = scripted(() => {
       if (!exited) {

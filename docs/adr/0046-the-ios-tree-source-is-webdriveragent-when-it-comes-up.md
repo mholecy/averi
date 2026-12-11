@@ -14,7 +14,8 @@ and the port's claim are one state value) — its section. Amended 2026-12-04 (A
 xcodebuild, so nothing reads as up while a stranger answers on the port) — its section. Amended 2026-12-11 (A179:
 `keys()` and `source()` send only while the start they found up still is, and never fall back to no start) — its
 section. Amended 2026-12-11 (A190, A174: tests only — the two A179 guards no test pinned, and the drain's escalation
-tested on the runner) — its section.
+tested on the runner) — its section. Amended 2026-12-12 (A175: a spawn's own exit is `quit`, and only a start that
+comes up takes a number) — its section.
 
 ## Context
 
@@ -638,3 +639,24 @@ Tests only; no behaviour changes. Golden Changed 0.
   our own, the wedged listener waited out within the lifecycle budget and lsof's exit 1 moved to
   tests/adapters/wda-runner.test.ts, on virtual time, where an lsof that fails otherwise (timed out, another exit, not
   run) is now also pinned to its one stderr line.
+
+## Amendment: A175 — one word per meaning, a number per start that came up (2026-12-12)
+
+From the R3 code review (backlog row A175). Two narrowings in `adapters/wda-runner.ts`, no change a caller can see.
+
+- **`exited` means one thing.** `RunnerState`'s `exited` is a spawn of ours killed while the port was ours, a drain
+  owed. A spawn's record said `exited` too (`Spawn.ended`) for an xcodebuild that ended on its own, which goes
+  straight to `draining`, never to `exited`. That record's value is now `quit` (`killed`, `quit`, or its error), and
+  its `exit` listener is `WdaRunner.quit`. The A154 text above names the record's value as it was then. The refusal a
+  ready poll gives for it keeps A90's words ("exited before WDA answered /status").
+- **A number per start that came up.** `WdaRunner.ready` counted a start before it asked whether the state still held
+  the spawn, so a start stopped, replaced or disowned during its ready look spent a number no start was up under. It now
+  counts only when it moves to `up`: the numbers `upGeneration` answers run 1, 2, 3 without gaps. Every reader compares
+  them for equality only (`WdaServer`'s session and its sends, `WdaTreeSource`'s failed ask), so none reads
+  differently. A191's question stands as the A179 amendment put it: another read's restart still changes the number.
+
+Golden Changed 0 (no recording runs WdaServer).
+
+Tests: tests/adapters/wda-runner.test.ts (a start stopped during its ready look that a WebDriverAgent answers spends no
+number: the next start to come up is number 1; the test names of the spawn's own exit say it quits). Hand mutant
+killed: the count moved back before `ready`'s guard.
