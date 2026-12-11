@@ -175,6 +175,11 @@ const homeScreen = (): Record<string, UiNode> => ({
   home: screen(el({ role: 'container', identifier: 'home_root' })),
 });
 const home = () => new FakeAdapter(homeScreen(), 'home');
+/**
+ * The home screen with a text of the app's on it: rendered, so a scroll_until on it strokes — the bare `home` is a
+ * screen not yet rendered, which no stroke follows (ui-tree/miss.ts#awaitingRender).
+ */
+const renderedHome = () => new FakeAdapter({ home: screen(el({ role: 'container', identifier: 'home_root' }), el({ role: 'text', label: 'Home' })) }, 'home');
 
 const frame = (tag: string): Buffer => Buffer.from(`frame:${tag}`);
 
@@ -1828,7 +1833,7 @@ describe('scroll_until', () => {
 
   // A99: past 2³¹−1 ms is no duration (util/duration.ts#MAX_DURATION_MS), at parse as at load; 2³¹−1 itself passes.
   it('a timeoutMs past 2³¹−1 ms is refused at parse, nothing bound', async () => {
-    const { call, bound } = await connect();
+    const { call, bound } = await connect({ android: renderedHome() });
     const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 2 ** 31, configPath: missing() });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('timeoutMs');
@@ -1841,7 +1846,7 @@ describe('scroll_until', () => {
 
 describe('scroll_until within (D78) — a selector or a rect, passed through; a malformed rect refused by the schema', () => {
   it('a selector: resolved on the first read — one that matches nothing stops before any swipe', async () => {
-    const { call, fakes } = await connect();
+    const { call, fakes } = await connect({ android: renderedHome() });
     const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', within: 'id:no_list', configPath: missing() });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('scroll_until id:never_there stopped before any swipe — within id:no_list matches nothing in the tree');
@@ -1849,7 +1854,7 @@ describe('scroll_until within (D78) — a selector or a rect, passed through; a 
   });
 
   it('a rect: the scroll view of exactly that rect — none, refused naming it as given', async () => {
-    const { call, fakes } = await connect();
+    const { call, fakes } = await connect({ android: renderedHome() });
     const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', within: { x: 1, y: 2, width: 3, height: 4 }, configPath: missing() });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('stopped before any swipe — within {"x":1,"y":2,"width":3,"height":4} is the rect of no scroll view in the tree');

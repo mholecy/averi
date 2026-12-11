@@ -3481,8 +3481,8 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(failureOf(play({ ...ANDROID, direction: 'left', within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: withFeed }]), 'id:x').message).toContain(
       'the tree shows a scroll view that may scroll horizontally: container id:feed (0,1600 1080x500) (its axis not told) as within: {"x":0,"y":1600,"width":1080,"height":500}',
     );
-    const bare = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 } });
-    expect(failureOf(play({ ...ANDROID, within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: bare }]), 'id:x').message).toMatch(/is the rect of no scroll view in the tree; the tree shows no scroll view$/);
+    const none = node({ role: 'container', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'text', label: 'Payments' })] });
+    expect(failureOf(play({ ...ANDROID, within: { x: 1, y: 1, width: 2, height: 2 } }, [{ tree: none }]), 'id:x').message).toMatch(/is the rect of no scroll view in the tree; the tree shows no scroll view$/);
   });
 
   it('refused even when the first read already shows the target: resolved at the first read, before anything is judged', () => {

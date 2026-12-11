@@ -261,6 +261,8 @@ describe('what the stroke touched persists only as the rule says', () => {
     const dump = (top: number, from: number): UiNode =>
       parseDump(
         `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node ${attrs('', 'android.widget.FrameLayout', '[0,0][1080,2220]', ' scrollable="false"')}>` +
+          // The screen's title, so the read is no bare one (ui-tree/miss.ts#awaitingRender), which no stroke follows.
+          `<node ${attrs('', 'android.widget.TextView', '[0,0][1080,150]', ' scrollable="false"')} />` +
           `<node ${attrs('', 'android.view.View', `[0,${top}][1080,2220]`, ' scrollable="true"')}>` +
           Array.from({ length: 8 }, (_, i) => `<node ${attrs(`row_${from + i}`, 'android.view.View', `[0,${top + 200 * i}][1080,${top + 200 * i + 200}]`, ' scrollable="false"')} />`).join('') +
           '</node></node></hierarchy>',
