@@ -85,8 +85,9 @@ inside an app's kept chrome is told changed; a page swapped for another list is 
 inside a kept container" below; residual 22 rewritten). Amended again 2026-12-04 (backlog A150): decision 5's
 `missOf` is the one decision for why a wait ended unanswered — a read error and a bare read included — and the window
 manager is asked for every target (see "Amendment: why a wait ended unanswered, one decision" below). Amended again
-2026-12-11 (backlog A164): `scroll_until` draws no swipe on a bare read — it reads again to its deadline, as a wait's
-bare miss taps nothing, and its bound says the bare read (see "Amendment: no swipe on a bare read" below).
+2026-12-11 (backlog A164): `scroll_until` draws no swipe on a bare read with no node in it that scrolls — it reads
+again to its deadline, as a wait's bare miss taps nothing, and its bound says the bare read; a presented hold's bare
+read stops `presented` as a failed one does (see "Amendment: no swipe on a bare read" below).
 
 ## Context
 
@@ -1708,7 +1709,8 @@ holding only a ProgressBar, a stop `presented` telling the caller to close a lay
 drift, on the stroke's side).
 
 **Decision.** A read that holds no match and whose tree awaits its render (ui-tree/miss.ts#awaitingRender: bare, cure
-`awaitRender` — exactly `missOf`'s `bare` for a target not in it) holds the stroke, at any swipe:
+`awaitRender` — exactly `missOf`'s `bare` for a target not in it), and holds no node that scrolls
+(interact/scroll-rounds.ts#showsScroller), holds the stroke, at any swipe:
 
 1. *No stroke on it.* The round reads again after a settle, spending no confirming read, within the call's own
    `timeoutMs` and `maxSwipes` (no new knob) — the rule "No stroke before a read has read" (above), extended: a bare
@@ -1725,21 +1727,47 @@ drift, on the stroke's side).
    container ×2) holding nothing of the app's (…), so it could not decide this — the screen had not rendered by the
    deadline; compare with screenshot, and a longer timeout may be all it needs` — miss.ts#bareNote, a wait's bare
    note, never "not found after N swipes" or "content exhausted". A plain Error: no absence. `neverRead` is said only
-   when no tree read at all (a failure after bare reads is `readFailed`).
+   when no tree read at all (a failure after bare reads is `readFailed`). The bound is the deadline's even with
+   `maxSwipes` spent: a bare read is held to the deadline, so "failed after 1 swipe (maxSwipes)" is never its words.
+4. *A node that scrolls shows a screen.* A tree holding a node that scrolls (ui-tree/scroll-containers.ts#scrolls — the
+   notion the strokes' own plan reads: a scroll view, a web view, a node uiautomator marks `scrollable="true"`) is not
+   held, whatever the bare rule reads of it: uiautomator dumps a Compose LazyColumn or LazyVerticalGrid as an unlabelled
+   `android.view.View`, role `container`, so a rendered grid of tagged cells with no text is bare by the rule — and a
+   stroke has a list to move there. uiautomator says `scrollable="true"` only of a node that can scroll now
+   (adapters/android-tree-dialect.ts's `scrollable`; Compose sets it when its scroll range is not empty), so a lazy list
+   holding only a spinner is no scroller, and its tree stays bare and held. Asked in the round only, not in
+   `awaitingRender`: a wait strokes nothing, so the question "is there a screen to stroke" is the stroke's alone.
+   Moved into `awaitingRender`, it would change every wait for a target (`missOf` without `undecided`: a tap's or
+   fill's wait, assert's `not found`, a flow's `wait:`): on such a grid `missOf` would no longer say `bare`, so
+   `missSawScreen` would pass and the tap's wait would claim absence (interact/resolve.ts#ElementNotFoundError) of a
+   tree whose presence verdict still reads it as bare (verdict.ts: `unknown`).
+5. *A presented hold's bare read is an unread one.* A `presented` stop held for its confirming read
+   (`presentedHold`) whose confirming reads are bare is confirmed as one whose reads failed: read again while a
+   confirming read is left, then the `presented` stop on the last read that showed a screen — "close it first", not the
+   bare note at the deadline.
 
 A presented layer listed alone with nothing in it (cure `closeLayer`) is not held: it is rendered, and the stroke's
 own hold already stops `presented` with "close it first" — the remedy `missOf` gives a target there.
 
 **What it changes.** On a device, a `scroll_until` sent before its screen rendered waits for it instead of stroking
 the decor; one whose screen goes bare after a stroke waits for the next screen and judges that. Golden over
-tests/fixtures/truth: `## Changed: 0` (no committed case ends a scroll on a bare read with a spinner or decor). Tests
+tests/fixtures/truth: `## Changed: 0` (no committed case ends a scroll on a bare read with a spinner or decor). Of
+the corpus's 184 trees 9 are bare: 8 await their render and hold no node that scrolls (held: the `held-no` and
+`held-no-spinner` captures on both platforms, `rn-spinner`, `views-drawn-over`), and the idb medium sheet's edges is
+a presented layer listed alone (not held); no tree is bare with a scroller in it, so decision 4 changes none. Tests
 whose synthetic trees held nothing of an app (tests/helpers/rounds.ts#treeOf, two fakes in tests/mcp/tools.test.ts and
 tests/flow/engine.test.ts, two dumps) now hold an app's text, so they still read as rendered.
 
-**Residual.** A rendered screen the bare rule calls bare (bare-tree.ts's accepted costs: an icon-only screen of
-identified-but-unlabelled images, a lone labelled full-screen root) is not stroked: the call reads to its deadline
-and says the bare note, which sends the reader to a screenshot. Any screen with a scroll view (`scrollable`: a
-RecyclerView, ScrollView, Table, CollectionView) or a text is not bare.
+**Residual.** A rendered screen the bare rule calls bare and that holds no node that scrolls is not stroked: the call
+reads to its deadline and says the bare note, which sends the reader to a screenshot. That is bare-tree.ts's accepted
+costs with no scroller in them: a screen of identified-but-unlabelled views (icon-only images, clickable ImageViews; in
+the corpus, the lab's tests/fixtures/truth/android-averi_lab-api33/views-drawn-over.xml, four identified FrameLayouts
+and nothing else), a lone labelled full-screen root, a Compose lazy list whose tagged, textless content fits it
+(`scrollable="false"`: no stroke would move it), and idb's flat list of identified, unlabelled images (idb lists no
+scroll view, so nothing there scrolls). Held no more (4): a Compose lazy list or grid that can scroll, and any tree with
+a scroll view or a web view; a text, a button, a field or a labelled node was never bare. And when such a scrollable but
+bare-by-the-rule grid ends the call at its bound, the bound's miss is still `missOf`'s `bare` and its note says "had not
+rendered by the deadline", as it did before this amendment — the strokes were sent, the words not changed.
 
 ## Residuals accepted
 
