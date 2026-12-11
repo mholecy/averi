@@ -1,6 +1,7 @@
 # 10. The pixel assert judges the soft keyboard first, with K1's reading outside standing
 
 Status: accepted, 2026-10-12 (owner). Amended 2026-10-20 (round 14, lab note LE1): the drawn frame on Android (below).
+Amended 2026-12-11 (A178): on WDA the main scroller is the scroll view drawn largest (below); Gate C owed.
 
 ## Context
 
@@ -1182,6 +1183,42 @@ flush-cut words cut.
 **Live.** docs/truth/live-records/android-dialog-edge-w9-4.json to -6 (emulator-5554): each run exit 0, the `fully` case
 LOUD and said so, the app's log holding one touch per case, the judge's own tap at 694,1176, and the carousel's offset
 418 unchanged.
+
+## Amendment: A178 — WDA's main scroller, the scroll view drawn largest (2026-12-11)
+
+**Context.** D59b's first candidate before a read finds the target is the screen's largest scroller, and it was
+clip-only (`ui-tree/scroll-clips.ts#largestScroller`): WDA marks no node clipping, so on iOS WDA there was none, and
+every stroke before the first sighting went over the screen box. Over the lab app's `tabbar-floating` (WDA capture)
+that box's `up` stroke touches down at 201,175, inside the 200-pt header, not the list; over `form-picker`'s presented
+sheet the box's centre column ran 201 699 → 201 175, not cut to the sheet's list. D59b's "WDA marks no node clipping,
+so it has no largest scroller" no longer holds for WDA.
+
+**Decision.** The screen's own scroll view is one dialect answer, `scroll-clips.ts#Clips.mainScrollViews`, ranked
+largest first:
+1. Where some node clips (uiautomator), the largest clipping scroll view, as before: no Android choice changes.
+2. Where none does (WDA, or an Android dump with nothing clipping), the scroll views on the screen (`scrollViewsOn`,
+   the keyboard's own left out) less those the source marks `hidden`, ranked by the area each is DRAWN on the screen
+   (its rect cut by its drawn frame, `Clips.drawnIn`, and the screen), ties in tree order. Drawn, not listed: a list
+   scrolled 437 pt up (`contacts-open-in-alert`, 0,-437 402x1311) ranks by its 874 pt on the screen.
+3. idb lists no scroll view: untold, so the screen box as before.
+
+`interact/scroll-read.ts#mainScrollerOf` takes from that list what `TreeFacts.mainScroller` is: the first view when it
+clips its content (Android); else none when the topmost marked layer over the tree (`Presentation.topmost`, the root
+left out) is typed — an alert, action sheet, popover or dialog: the screen box, so the plan's `hold` sends no swipe
+under it; else the first view no presented screen covers (`DrawOrder.presentedOver`), so a sheet's own list wins over
+the list beneath it. The plan is unchanged: the main scroller, then the scroll views nested in it (D59b), so on WDA a
+sideways stroke for a card not in the tree now goes inside the carousel nested in the page (`Account Detail`:
+24,138 354x85), where it went over the screen box.
+
+**Golden.** Against main's base (06e16c65): exactly 1 check of 1842 changed, on purpose —
+`ios-iphone17-ios27/form-picker.wda.json` country.ST, whose `scroll_until` calls stroke `201 712 → 201 224` twice
+(inside the presented sheet's list) where they stroked `201 699 → 201 175`; its reply unchanged. Mismatches 107, as
+before.
+
+**Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
+drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own
+scroll view (an action sheet's long list) is not stroked before the target is read: the screen box holds. An empty WDA
+scroll view reads `blank` (ADR 0021's A178 amendment). Gate C owed: the WDA strokes are unit- and golden-pinned only.
 
 ## Bug note
 
