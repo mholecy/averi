@@ -917,18 +917,17 @@ describe('live.ts --rejudge over the committed Android record of B4-L1\'s first 
   });
 });
 
-// A1's fix reaching the long list (round 7's carry); struck at round 7's final device check.
+// A1's fix reaching the long list (round 7's carry); struck at round 7's final device check, filed again at d7762d29.
 describe('live.ts --rejudge over the committed iOS record of the src before the one-stroke stop reached the long list', () => {
-  // The long-list carry case was known as ADR 0021 residual 1 (intermittent) until round 7's final device check struck
-  // it off: at truth/round-7 836e04b1 L rested 51–330 pt inside its window in four runs of four (the records pinned
-  // above). A2's run 1 (src a1b0b82, before A1's src reached it) rested L 14 pt past its window: it reads
-  // as recorded, not known — a calibration of that src now: exit 1, as recorded.
-  it('ios-wda-long-list-parked-1.json: the carry case not known, everything else as HEAD knows it', { timeout: 60_000 }, async () => {
+  // The long-list carry case, known as ADR 0021 residual 1 (intermittent): struck off by round 7's final device check
+  // (L 51–330 pt inside its window in four runs of four, the records pinned above), filed again when Gate C's run of
+  // d7762d29 rested L 25 pt past it (the block below). A2's run 1 (src a1b0b82, before A1's src reached it) rested L
+  // 14 pt past its window: known, exit 0.
+  it('ios-wda-long-list-parked-1.json: the carry case known, nothing not known', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-wda-long-list-parked-1.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 6 cases, 5 ok, 0 loud, 1 mismatches \(1 not known\), 0 skipped$/m);
-    const unknown = [...out.matchAll(/^- MISMATCH (?:\([A-Za-z-]+\) )?(\S+) (?!.*\[known).*$/gm)].map((m) => m[1]);
-    expect(unknown).toEqual(['carry:sheet-long-list.L']);
-    expect(code).toBe(1);
+    expect(out).toMatch(/^# Live golden: 6 cases, 5 ok, 0 loud, 1 mismatches \(0 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
+    expect(code).toBe(0);
   });
 });
 
@@ -1547,5 +1546,17 @@ describe('D91: the pressed group on iOS, rejudged', () => {
       'MISMATCH stroke-pressed pressed:card-tall.up',
     ]);
     expect(code).toBe(1);
+  });
+});
+
+describe('ADR 0021 residual 1 again: Gate C\'s WDA visibility run of d7762d29, rejudged', () => {
+  // Both of sheet-long-list L's cases at rest at 1945, 25 pt past its window 1172–1920, "CLIPPED at top, 61%" —
+  // R-direction on `visible`, known as intermittent (scripts/truth/live-known.ts#CARRY_PAST_WINDOW); the six blur-menu
+  // cases known as before. Nothing not known: exit 0.
+  it('ios-wda-vis-d7762d29.json: 7 mismatches, every one known', { timeout: 60_000 }, async () => {
+    const { code, out } = await rejudgeInProcess('ios-wda-vis-d7762d29.json', 'visibility');
+    expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(0 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
+    expect(code).toBe(0);
   });
 });

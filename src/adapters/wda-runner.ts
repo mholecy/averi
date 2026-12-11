@@ -28,7 +28,7 @@ export const STATUS_PROBE_TIMEOUT_MS = 1_000;
  * each look's budget is cut to what is left of it) ≈ 1 350 < 1 500. The first
  * three measured 694–833 ms against real sockets; a 1 000 + 2 000 sizing
  * measured 1 030–1 134 ms, over budget. Every other drain (the restart's, a
- * failed start's, an exited xcodebuild's) is bounded the same way.
+ * failed start's, a quit xcodebuild's) is bounded the same way.
  */
 const DRAIN_GONE_MS = 600;
 const DRAIN_POLL_MS = 100;
@@ -96,12 +96,12 @@ export type PortLook = { kind: 'refused' } | { kind: 'wda' } | { kind: 'held' } 
 export type PortClaim = 'none' | 'spawned' | 'stayed';
 
 /**
- * One spawn of xcodebuild and how it ended: `killed` by us (SIGTERM to it and its group), `exited` on its own, or an
+ * One spawn of xcodebuild and how it ended: `killed` by us (SIGTERM to it and its group), `quit` on its own, or an
  * `error` event (ENOENT and friends: it never started). Only its own listeners and the kill write it.
  */
 export interface Spawn {
   readonly child: WdaChild;
-  readonly ended: undefined | 'killed' | 'exited' | { readonly error: Error };
+  readonly ended: undefined | 'killed' | 'quit' | { readonly error: Error };
 }
 
 type SpawnRecord = { -readonly [K in keyof Spawn]: Spawn[K] };
@@ -150,7 +150,7 @@ function heldSpawn(state: RunnerState): Spawn | undefined {
 
 export class WdaRunner {
   private current: RunnerState = { kind: 'none' };
-  /** Counts the starts that reached /status: upGeneration's number. */
+  /** Counts the starts that came up: upGeneration's number. */
   private starts = 0;
   private exitHook: (() => void) | undefined;
 
@@ -222,7 +222,7 @@ export class WdaRunner {
    * Resolves only when the port REFUSES the connection: the one port a start spawns onto, so a `spawned` claim means a
    * port that was free. One look:
    * - It never drains: /status names no process, so our leftover and another averi process's WDA on the same
-   *   per-process port look alike here. Our own xcodebuild's exit drained its port when it exited.
+   *   per-process port look alike here. When our own xcodebuild quit, its exit drained its port.
    * - A WebDriverAgent answers: not ours (notOursError). Something else answers: a stranger (strangerError), and the
    *   look disowned the port.
    * - A listener holds it without answering in time: refused — as ours when our last drain left it held (the claim
@@ -298,7 +298,7 @@ export class WdaRunner {
     }
     const spawn: SpawnRecord = { child, ended: undefined };
     this.move({ kind: 'spawned', spawn });
-    child.once('exit', () => this.exited(spawn));
+    child.once('exit', () => this.quit(spawn));
     // ENOENT and friends arrive as an 'error' EVENT, not a spawn throw — with
     // no listener that is an uncaught exception that takes the MCP server
     // down, and 'exit' never fires for a failed spawn.
@@ -318,11 +318,11 @@ export class WdaRunner {
   }
 
   /** The spawn's own 'exit'. Killed by us, or no longer the state's: it moves nothing (stop's callers drain; a stranger's look drains nothing). */
-  private exited(spawn: SpawnRecord): void {
-    if (spawn.ended === undefined) spawn.ended = 'exited';
+  private quit(spawn: SpawnRecord): void {
+    if (spawn.ended === undefined) spawn.ended = 'quit';
     const s = this.current;
     if (heldSpawn(s) !== spawn) return;
-    // xcodebuild exited on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
+    // xcodebuild quit on its own; its runner may stay on the port, answering or wedged. Drain now, while the port is
     // almost surely ours: /status names no process, so a later read could not tell our leftover from another averi
     // process's WebDriverAgent (claimFree never drains). The drain begins in this tick, so a start or read meanwhile
     // waits for it (whenDrained). Nothing awaits this drain, so a rejection would be unhandled and end the MCP server:
@@ -364,7 +364,7 @@ export class WdaRunner {
               `replaced) — xcodebuild log: ${logPath}`,
           );
         }
-        if (ended === 'exited' || typeof ended === 'object') {
+        if (ended === 'quit' || typeof ended === 'object') {
           throw new Error(
             typeof ended === 'object'
               ? `xcodebuild test-without-building failed to start: ${ended.error.message} — ` +
@@ -395,11 +395,13 @@ export class WdaRunner {
     }
   }
 
-  /** The spawn up under a new start number, while the state still holds it; whether it did. */
+  /**
+   * The spawn up under a new start number, while the state still holds it; whether it did. A spawn no longer held
+   * (stopped, replaced or disowned during its ready look) takes no number.
+   */
   private ready(spawn: Spawn): boolean {
-    const gen = ++this.starts;
     if (heldSpawn(this.current) !== spawn) return false;
-    this.move({ kind: 'up', spawn, gen });
+    this.move({ kind: 'up', spawn, gen: ++this.starts });
     return true;
   }
 
@@ -438,7 +440,7 @@ export class WdaRunner {
    *
    * Killing by port rests on the claim: this drains solely a port claimed `spawned` (a spawn still held is killed
    * first), which a start spawns onto only while it refuses connections (claimFree); a stranger answering since
-   * disowns it (look), and a start that failed drains at once (awaitReady), as does an xcodebuild that exits on its
+   * disowns it (look), and a start that failed drains at once (awaitReady), as does an xcodebuild that quits on its
    * own, and something that is not WebDriverAgent answering ends the drain unkilled. /status names no process, though,
    * so a WebDriverAgent answering is killed as ours: the listener is ours or its remains, except in two windows,
    * accepted: another process's WDA binds the port between our refused check and our runner's bind (our start then

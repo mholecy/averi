@@ -32,6 +32,17 @@ export const MATCH_BUDGET_MS = 100;
 /** How long the worker may take to start, once per worker: a start is no match, so it is not held to the budget. */
 const WORKER_START_MS = 5_000;
 
+/** The start bound in force: WORKER_START_MS but under setWorkerStartMsForTests. */
+let workerStartMs = WORKER_START_MS;
+
+/**
+ * Test-only: the worker's start bound set to `ms` (WORKER_START_MS when none is given), so
+ * tests/util/user-regex.test.ts can meet a worker that does not start within it. Production never calls it.
+ */
+export function setWorkerStartMsForTests(ms: number = WORKER_START_MS): void {
+  workerStartMs = ms;
+}
+
 /** How long an input a single match timed out on throws again at once, rather than spend another budget. */
 const TIMED_OUT_KEPT_MS = 5_000;
 
@@ -332,9 +343,9 @@ function started(): Running {
   };
   worker.on('error', gone);
   worker.on('exit', gone);
-  if (waitFor(word, STARTED, WORKER_START_MS) !== STARTED) {
+  if (waitFor(word, STARTED, workerStartMs) !== STARTED) {
     void worker.terminate();
-    throw new RegexWorkerError(`the pattern worker did not start within ${WORKER_START_MS} ms`);
+    throw new RegexWorkerError(`the pattern worker did not start within ${workerStartMs} ms`);
   }
   running = { worker, word, sent: STARTED };
   return running;
