@@ -2260,4 +2260,5 @@ those survivors, which that baseline called equivalent, were not: they let a neg
 (A182's review, round 1). Tests now kill them, and with that round's fixes the group measured 90.40 % (833 mutants, 76
 survived, each read as equivalent in scope.json's baseline), 10 s; with A194's rule for repeated groups and its tests,
 90.65 % (877 mutants), 17 s; with its review's rule that drops a group's alternative the same once folded, and
-tests, 92.14 % (929 mutants), 17 s. Floor 90. Core's scope is as it was before A159.
+tests, 92.14 % (929 mutants), 17 s; with round 3's refusal of any other `(?`, 92.28 % (894 mutants),
+15 s. Floor 90. Core's scope is as it was before A159.
