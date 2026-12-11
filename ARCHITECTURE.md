@@ -146,11 +146,11 @@ question:
   every not-found reply), `masked-value.ts` (mask characters, and `isMaskedReading`, the one test of a node's text as a
   reading averi never prints as read — an input's reading masked in part, a secure one's with no bullet — which a
   sentence says by its length, `maskedTree` prints all bullets for `ui_snapshot` and `selectors.ts` matches all bullets
-  in every tool, ADR 0043's A157 and A189 amendments; a fill compares the text as read), `node-words.ts` (how a sentence names a node,
-  `QuotedNode` and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`, `subjectWords` — so ADR
-  0043's A54 rule holds in each: an input labelled by its own text is said by that text's length, never quoted; except
-  under `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147 amendments) and a masked
-  reading said by its length).
+  in every tool, ADR 0043's A157 and A189 amendments; a fill compares the text as read), `node-words.ts` (how a
+  sentence names a node, `QuotedNode` and every form of its name — `nodeText`, `coverText`, `coverName`, `listedText`,
+  `subjectWords` — so ADR 0043's A54 rule holds in each: an input labelled by its own text is said by that text's
+  length, never quoted; except under `subject`, an assert's own subject, which is quoted (ADR 0043's A54, A103 and A147
+  amendments) and a masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the

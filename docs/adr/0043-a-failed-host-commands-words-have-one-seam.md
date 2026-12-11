@@ -337,8 +337,8 @@ or typed text, the dump does not say, and bullets of its length say the same. Su
 
 - printed all bullets, one per UTF-16 unit, by `ui_snapshot` (`ui-tree/masked-value.ts#maskedTree`), and the note
   beneath gains a line per such field shown — its role, id and rect, never its text: secure but read with no bullet, so
-  printed as N bullets, and an empty field reads its hint this way (Android Material; idb its placeholder), so N may be
-  the hint's length rather than a typed one (`mcp/tool-text.ts#snapshotNote`);
+  printed as N bullets, and an empty field reads its hint this way (a classic Android EditText; idb its placeholder), so
+  N may be the hint's length rather than a typed one (`mcp/tool-text.ts#snapshotNote`);
 - said by its length in an assert's content line and its contains-hint over its own subject (`ui-tree/node-words.ts`'s
   `subject` policy), and compared as printed by both hints (`verify/text-hint.ts#textHint`), so no hint tells what the
   bullets hide: the A147 hint that a masked reading CONTAINS the expected text (`id=card value=<9 characters> at …`
@@ -353,11 +353,12 @@ Backlog A180, decided: every selector matches a masked reading — this one and 
 included) and `ensure_state`, as `ui_snapshot`'s filter already did. So a `value:` copied from the snapshot selects the
 field in every tool, and no selector or assert is an oracle for what the bullets hide. The node a selector finds is the
 read one: a fill's landing, its clear and the comparisons of backlog D51, D53 and ADR 0034 read the raw text, and
-`interact/fill-clear.ts` keeps excluding a masked reading from `unchanged`. The cost, said in
+`interact/fill-clear.ts` keeps excluding a whole mask (`ui-tree/masked-value.ts#isMaskedValue`) from `unchanged`. The cost, said in
 `skill/references/tools.md#ui_snapshot`: an assert of a hidden Material password's text compares its bullets
 (`text: "••••••••"` passes, the typed text fails, said by its length) — on iOS and Compose that field always read
 bullets, so no portable assert depended on it; an empty Material field is not found by its hint (`text:"Password"`),
-nor an empty idb secure field by its placeholder — select a password field by id; and an empty Material or idb secure
+or a label repeating the hint is found instead (a fill of `text:"Password"` beside a TextView `Password` taps the
+label), nor an empty idb secure field by its placeholder — select a password field by id; and an empty Material or idb secure
 field prints its hint's length as bullets, which the note names.
 
 The leak judge follows: the excuse `an unmasked secure reading in the tree read` is deleted. The idb captures' PIN
@@ -367,9 +368,16 @@ label and value, excused by name as `the app's copy in the tree read`
 (`scripts/differential/golden-spec/leak.ts#APP_COPY_IN_TREE_READ`). Backlog A181: the judge's Android input is averi's
 (`scripts/differential/golden-spec/leak.ts`'s `androidInput`: an EditText, an AutoCompleteTextView, a Compose text
 input), no longer any node dumped `password="true"`, so it judges the inputs averi masks;
-`tests/differential/golden-leak.test.ts` reads one dump both ways. Golden changes 12 checks on purpose, all on the two
-idb form captures: ten `snapshot` replies (the PIN's `4 digits` printed `••••••••`, and the note's line) and the two
-`values leak` replies (their excuse counts).
+`tests/differential/golden-leak.test.ts` reads one dump both ways. This narrows the judge: a node of another class
+dumped `password="true"` is no longer an input to it, its text unjudged, as averi neither masks nor calls it an input.
+And golden asks the masking end to end: where a capture holds a secure input, `<capture> bare sentinels leak` replays
+every row with each secure field's sentinel bare, no bullet in front (`scripts/differential/golden-spec/leak.ts`'s
+`sentinelled`, `secureMark` `none`) — with this amendment's printing undone, all nine such checks quote it.
+
+Golden changes 12 checks on purpose, all on the two idb form captures: ten `snapshot` replies (the PIN's `4 digits`
+printed `••••••••`, and the note's line) and the two `values leak` replies (their excuse counts); and adds nine, the
+`bare sentinels leak` of the nine captures with a secure field (Android and iOS idb and wda, form-basic, form-errors
+and form-prefilled), each green.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

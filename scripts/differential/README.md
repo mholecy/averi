@@ -299,18 +299,21 @@ reads an empty secure field's placeholder as its `AXValue`, and the lab's form-e
 mask** (a run all bullets says a length only, A103). A secure input's reading itself has no excuse, with a bullet or
 none: `ui_snapshot` prints it all bullets (Android's `•••••t`, a hidden Material password's plain text, an empty one's
 hint, idb's placeholder: ADR 0043's A157 and A189 amendments), so only its runs of bullets, a mask's, may stand in a
-reply. A capture with a row asked gets up to two checks, verb `leak`, no device calls: `<capture> values
+reply. A capture with a row asked gets up to three checks, verb `leak`, no device calls: `<capture> values
 leak` over the recorded texts, where the tree holds one; and `<capture> sentinels leak`, where it holds any input: every
 row asked again over the tree with each input's text, empty ones too, a sentinel of its own (`ZqaXvaKwa`, `ZqbXvbKwb`,
 …; a secure field's, empty or not, `••••Zq…`, `leak.ts#sentinelled`), and each argument that is a recorded text, or a
 selector's `text:`, `label:` or `value:` condition whose whole value is one, swapped for its sentinel
 (`leak.ts#swapped`; a string that only holds one keeps it). So a short or common value (`0,00`, `+421`, `Name`) can
-neither hide a quote nor fake one. Only the leak judge reads the sentinel replies. A green check's reply counts the
+neither hide a quote nor fake one. Where the tree holds a secure input, `<capture> bare sentinels leak` asks every row
+once more with each secure field's sentinel bare (`ZqbXvbKwb`, no bullet in front): a secure reading with no bullet, as
+a hidden Material password field reads its plain text, which `ui_snapshot` prints all bullets (ADR 0043's A189
+amendment) — with that printing undone, all nine such checks quote it. Only the leak judge reads the sentinel replies. A green check's reply counts the
 replies and texts judged and the quotes each excuse let through (`No reply quotes an input's text: 16 replies, 5 texts
 (excused: the tree read 20, a mask 5)`); a red one is class `quotes an input's text`, its reply a line per row and input
 quoted, every input's text in the excerpt, excused or not, said by its length (`<11 characters of
 lab.form-basic.name#0>`): never the text. They count in COUNTS as any check; `--against` a run without them shows each
-under `## Changed` as `- NEW <capture> sentinels leak: ok`. `golden.ts --corpus tests/fixtures/truth --census` replays
+under `## Changed` as `- NEW <capture> sentinels leak: ok` (or `bare sentinels leak`). `golden.ts --corpus tests/fixtures/truth --census` replays
 with no excuse and prints every leak check with its full reply (exit 0, nothing judged): over the committed corpus every
 quote it lists falls under one of the four excuses, so with them every leak check is green. A partly masked reading
 appears only in the sentinel replays of the nine captures with a secure field (each holds a masked sentinel; the three
