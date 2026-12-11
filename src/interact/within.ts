@@ -35,10 +35,10 @@ import { axisOf, type Direction } from './swipe.js';
  * stroked would read the exhausted reply as that list's. On a tree that lists no scroll view (idb's flat list,
  * dialect.ts#TreeDialect.ancestry) nothing can be named: refused whatever the form.
  *
- * Resolved ONCE, at the scroll's first read that reads (scroll-rounds.ts#round), before any swipe; the plan remembers
- * the rect (stroke-plan.ts#nameScrollView). Pure: no adapter, no clock. Cost: a walk of the tree for the selector, one
- * for `axesOf`, one more for `scrollViewsOn` on a stale rect only. A flow names no rect (D81: device-specific; its
- * loader refuses one, flow/config.ts), so a flow's `within` takes the selector path only.
+ * Resolved ONCE, at the scroll's first read that reads a screen, not a bare one (scroll-rounds.ts#round), before any
+ * swipe; the plan remembers the rect (stroke-plan.ts#nameScrollView). Pure: no adapter, no clock. Cost: a walk of the
+ * tree for the selector, one for `axesOf`, one more for `scrollViewsOn` on a stale rect only. A flow names no rect (D81:
+ * device-specific; its loader refuses one, flow/config.ts), so a flow's `within` takes the selector path only.
  */
 
 /**

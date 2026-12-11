@@ -174,8 +174,8 @@ const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): boolean =
 
 /**
  * THE SCREEN CHANGED UNDER THE STROKE (iOS point 4 of docs/truth/live-ios-2026-10-18-visibility.md; ADR 0018's
- * amendment "idb's presented layer", residual 6): the first read that reads after the strokes since the last one is
- * ANOTHER SCREEN than that read — by identity, none of its own ids is listed any more, a screen frame's or a
+ * amendment "idb's presented layer", residual 6): the first read that reads a screen (not a bare one,
+ * interact/scroll-rounds.ts#round) after the strokes since the last one is ANOTHER SCREEN than that read — by identity, none of its own ids is listed any more, a screen frame's or a
  * framework's aside (`anotherScreen`) — and no stroke among them touched down on a node of that read that the read after STILL LISTS
  * (`touchedPersists`: a labelled node by role and label, a scroll view by its rect; the root and a screen frame
  * aside). Then what the strokes moved was not content but the screen itself: a sheet or a modal they touched down on

@@ -1,4 +1,4 @@
-import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
+import { everyNode, type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
 import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
 import type { ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted } from '../ui-tree/node-words.js';
@@ -11,6 +11,7 @@ import { hasArea, tapPoint } from '../ui-tree/selectors.js';
 import { dialectOf, type TopLayerOnlySource } from '../ui-tree/dialect.js';
 import { awaitingRender, missOf, saysTopLayerOnly, type Miss } from '../ui-tree/miss.js';
 import type { BareReading } from '../ui-tree/bare-tree.js';
+import { scrolls } from '../ui-tree/scroll-containers.js';
 import { noScrollStanding, outsideItsScrollView, type NoScrollStanding } from '../ui-tree/standing.js';
 import { SIDES } from '../ui-tree/sides.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
@@ -113,7 +114,7 @@ import { resolveWithin, type Within, type WithinRefusal } from './within.js';
  * than the one before, so on a source of whole-unit rects (WDA's points,
  * uiautomator's pixels) there are fewer of them than the first one's motion
  * in units — two on the measured carousel — and the deadline ends them in
- * any case; and the reads before the call's first read that reads, which
+ * any case; and the reads before the call's first read that reads a screen, and every bare read (`round`'s hold), which
  * stroke nothing (`CallEvidence`'s `unread`) and end at the deadline. Cost: no I/O; one copy of the state record a call.
  */
 
@@ -699,7 +700,10 @@ interface State {
   readonly inTreeAfter: number | undefined;
   /** The top sheet's grabber at the first read that read and at the last (`TreeFacts.detent`); undefined until a read reads. */
   readonly detents: { readonly first: SheetDetent | undefined; readonly last: SheetDetent | undefined } | undefined;
-  /** The last read that read a screen (not a bare one), its tree and the screen's identity — what ui-tree/screen-identity.ts#screenChangedUnder compares the next one with; undefined until a read reads one. */
+  /**
+   * The last read that read a screen (not a bare one), its tree and the screen's identity — what
+   * ui-tree/screen-identity.ts#screenChangedUnder compares the next one with; undefined until a read reads one.
+   */
   readonly screenBefore: IdentifiedRead | undefined;
   /** Where each stroke drawn since that read touched down (`RoundSeen.drawn`'s `from`), in order. */
   readonly touchDowns: readonly Point[];
@@ -906,8 +910,9 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // for the absence rule (which a bare miss never meets, ui-tree/miss.ts#missSawScreen), and is otherwise a read that
   // did not read — no screen identity, no judgement, nothing shown to the ledger but the stroke drawn before it, no
   // stroke after it (the hold below, with the unread one) — and at the deadline the bound says it (`Shortfall`'s
-  // `bare`).
-  const bare = read === undefined || found.length > 0 ? undefined : awaitingRender(read.tree);
+  // `bare`). Not a tree holding a node that scrolls (`showsScroller`): a stroke has a screen to move there.
+  const awaiting = read === undefined || found.length > 0 ? undefined : awaitingRender(read.tree);
+  const bare = awaiting !== undefined && read !== undefined && !showsScroller(read.tree) ? awaiting : undefined;
   s.reads = { count: s.reads.count + 1, totalMs: s.reads.totalMs + seen.readMs, lastMs: seen.readMs };
   if (read !== undefined) {
     s.treesRead++;
@@ -1158,20 +1163,23 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // below says no read succeeded (`neverRead`). A BARE READ alike (`bare`, above), at any swipe: a stroke on a screen
   // not yet rendered lands on whatever renders under it, and no read shows what it moved — read again after a settle,
   // the same way, until a read shows the screen; at the deadline the bound says the bare read (`Shortfall`'s `bare`).
-  if ((callEvidence(s).of === 'unread' || bare !== undefined) && seen.elapsedMs < s.rules.timeoutMs) return waitOut(s);
+  // A presented hold's confirming read that is bare is one that did not read (the presented stop, below).
+  const bareHeld = bare !== undefined && s.presentedHold === undefined;
+  if ((callEvidence(s).of === 'unread' || bareHeld) && seen.elapsedMs < s.rules.timeoutMs) return waitOut(s);
   // A rebound that may be under way (UNMOVED_STROKES_EXHAUST's rebound, motion-ledger.ts#Moved `rebounding`): read
   // again after a settle, the stroke's first confirming read (the stroke left none spent) — the settled read answers
   // for the stroke. Only while time is left: at the deadline, the bound. At maxSwipes too: the last stroke is answered.
   if (motion.moved?.rebounding === true && mayConfirm(s, seen.elapsedMs)) return confirm(s);
-  // A confirming read that did not read, or the read after a probe: read
-  // again, within the same budget, rather than stroke away from a stop the
-  // last read saw.
-  if ((current === 'settle' || afterProbe) && read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
+  // A confirming read that did not read, or read bare (only a presented hold's reaches here before the deadline), or
+  // the read after a probe: read again, within the same budget, rather than stroke away from a stop the last read saw.
+  const unread = read === undefined || bare !== undefined;
+  if ((current === 'settle' || afterProbe) && unread && mayConfirm(s, seen.elapsedMs)) return confirm(s);
   // A presented stop held for its confirming read (`presentedHold`) and no read left to confirm it with: stop as the
   // last read that read left it — never a stroke drawn blind, which would land on the screen that read saw presented
   // (a read failing three times after the popover's hold had stroked onto its dim). Not a wait to the deadline: the
-  // reads are failing, and the last one that read is the evidence there is.
-  if (read === undefined && s.presentedHold !== undefined) return stop(s, s.presentedHold);
+  // reads are failing, or bare, and the last one that read a screen is the evidence there is — its "close it first"
+  // kept, not traded for the bare note at the deadline.
+  if (unread && s.presentedHold !== undefined) return stop(s, s.presentedHold);
   // What this round's read saw, for a target no round matched (ui-tree/miss.ts — the not-found's note; asked only at a
   // stop that may say "never appeared", so a round that goes on pays no presentation walk). A call that has stroked has
   // searched a presented window's own scroll view (ADR 0018 decision 3: the strokes go there), so its note sends no one
@@ -1270,7 +1278,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
         }
       : movesWith !== undefined
         ? { of: 'movesWith', offset: movesWith }
-        : s.swipes >= s.rules.maxSwipes
+        : s.swipes >= s.rules.maxSwipes && bare === undefined
         ? { of: 'maxSwipes', ...besideSaid }
         : { of: 'timeout', timeoutMs: s.rules.timeoutMs, elapsedMs: seen.elapsedMs, reads: s.reads, ...besideSaid };
     return stop(s, {
@@ -1395,6 +1403,19 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
   if (plan.of !== 'send') return stop(s, visible);
   s.centreStroked = true;
   return send(s, next, plan);
+}
+
+/**
+ * `tree` holds a node that scrolls (ui-tree/scroll-containers.ts#scrolls: a scroll view, a web view, or a node its
+ * source cut its content to — uiautomator's scrollable="true", said only of a node that can scroll now): a screen a
+ * stroke can move, whatever the bare rule (ui-tree/bare-tree.ts#isBareTree) reads of it — a rendered Compose lazy grid
+ * of tagged cells with no text is an unlabelled container of identified, unlabelled nodes. A lazy list holding only a
+ * spinner cannot scroll, so its tree is still bare. Asked of a read `round` would hold as bare, and only there: a
+ * wait's bare miss (ui-tree/miss.ts#missOf) strokes nothing, so it keeps the bare rule's reading.
+ */
+function showsScroller(tree: UiNode): boolean {
+  for (const n of everyNode(tree)) if (scrolls(n)) return true;
+  return false;
 }
 
 /**
