@@ -259,16 +259,16 @@ and only an input's label can be its own text.
 
 The rule is about sentences (2026-12-03, backlog A149). `ui_snapshot`'s JSON is the tree itself and prints each node's
 label and value as the source gives them, a plain input's text included: that is what the tool is for, and the golden
-leak judge (`scripts/differential/golden-spec/leak.ts`, backlog A149) excuses it by name. One residual: a secure
-input's partly masked reading (Android's show-the-last-character `•••••t`, and the same text as the label of an
-EditText with no content-desc) is printed as read, so the JSON can hold the one typed character an assert says by its
-length (A103). No committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its
-own excuse, `a partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A
-secure input's reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree
-read`: idb gives an empty secure field's placeholder (`4 digits`) as its `AXValue`; and a revealed password may stay
-marked secure (Android's `password="true"` over plain text, not measured), whose plain value the JSON prints as an
-assert's content line quotes it (A103 says only a reading masked in part by its length) — the residual above, a
-revealed password's plain value, whether or not its source still says it secure.
+leak judge (`scripts/differential/golden-spec/leak.ts`, backlog A149) excuses it by name. One residual: a secure input's
+partly masked reading (Android's show-the-last-character `•••••t`, and the same text as the label of an EditText with no
+content-desc) is printed as read, so the JSON can hold the one typed character an assert says by its length (A103). No
+committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its own excuse, `a
+partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A secure input's
+reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree read`: idb gives
+an empty secure field's placeholder (`4 digits`) as its `AXValue`; and a revealed password may stay marked secure
+(Android's `password="true"` over plain text, not measured; measured false, the A163 amendment below), whose plain value
+the JSON prints as an assert's content line quotes it (A103 says only a reading masked in part by its length) — the
+residual above, a revealed password's plain value, whether or not its source still says it secure.
 
 The residual is closed (2026-12-04, backlog A157): `ui_snapshot` prints an input's reading masked in part with every
 character that is no bullet a `•`, its length kept in UTF-16 units, so `•••••t` prints `••••••` in its `value` and its
@@ -285,7 +285,8 @@ filtered`), `skill/references/tools.md#ui_snapshot` in full. The leak judge's ex
 excuse is asked of a run, a run all bullets saying no typed character, so the sentinel replay's `••••ZqbXvbKwb`, printed
 as thirteen bullets, quotes only its `••••`, and with the printing undone the nine sentinel checks with a secure field
 quote the rest. A revealed password still marked secure (the paragraph above, backlog A163) has no bullet and is printed
-as read: this amendment does not decide it.
+as read: this amendment does not decide it (the A163 amendment below measures it: no revealed password stays marked
+secure).
 
 Measured (2026-12-11, backlog A163), on the lab's `views-password-reveal` (fixtures/apps/android ViewsPassword.kt,
 captured on the averi_lab AVD, API 33, Material Components 1.13.0 and Compose Material 3 1.3.1; the dump
