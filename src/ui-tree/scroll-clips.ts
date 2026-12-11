@@ -180,10 +180,10 @@ export interface Clips {
    *   its ScrollView or empty RecyclerView marked `scrollable="false"`): none — the screen box, as before A178;
    * - where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`, none of
    *   the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`: form-picker's
-   *   presenting list under its sheet) and those that list nothing of any area (a stroke over one
-   *   reads `blank` and proves nothing, where the screen box's two unchanged reads end the call — ADR 0021's A178
-   *   amendment; an empty list WDA lists with its scroll indicators or a wrapper at its frame lists something, and still
-   *   ranks), ranked by the area of each DRAWN on `screen` —
+   *   presenting list under its sheet) and those that list nothing of any area (a stroke over one reads `blank` and
+   *   proves nothing, where the screen box's two unchanged reads end the call — ADR 0021's A178 amendment; an empty
+   *   list WDA lists with its scroll indicators or a wrapper at its frame lists something, and still ranks), ranked by
+   *   the area of each DRAWN on `screen` —
    *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
    *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
    *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested

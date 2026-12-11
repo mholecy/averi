@@ -1221,12 +1221,12 @@ the screen box.
 before.
 
 **Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
-drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own
-scroll view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the
-target is read: the screen box holds. A WDA scroll view that lists nothing of any area is no candidate: the screen
-box's two unchanged reads end the call (ADR 0021's A178 amendment). A real empty list WDA lists with its scroll
-indicators or a wrapper still ranks, and its strokes read `blank` to maxSwipes — unproven until Gate C. Gate C owed: the WDA strokes are unit- and
-golden-pinned only.
+drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own scroll
+view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the target is
+read: the screen box holds. A WDA scroll view that lists nothing of any area is no candidate: the screen box's two
+unchanged reads end the call (ADR 0021's A178 amendment). A real empty list WDA lists with its scroll indicators or a
+wrapper still ranks, and its strokes read `blank` to maxSwipes — unproven until Gate C. Gate C owed: the WDA strokes are
+unit- and golden-pinned only.
 
 ## Bug note
 
