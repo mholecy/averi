@@ -6,7 +6,8 @@ Amended 2026-12-11 (A186): the main scroll views' answer tells whether its views
 Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read presses what it both touches down and
 lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
 Amended 2026-12-11 (D90): no stroke across a told scroll view before a read, and none over the screen box that both
-touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed.
+touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed. Amended 2026-12-12
+(D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below).
 
 ## Context
 
@@ -1328,9 +1329,17 @@ that takes a click and would hold both its ends (`#pressLane`, the screen box's 
 takes a click when uiautomator dumps it `clickable="true"` (`src/adapters/types.ts#UiNode.clickable`, new, Android
 only; `ui_snapshot` does not print it) or its role is a control (`src/ui-tree/selectors.ts#isInteractive`), which is
 how idb and WDA say it: card-tall's T is a `button` under both. Both ends, not the touch-down alone, as measured: a
-stroke with one end off every such node stands (`open`), so content the tree does not mark as scrolling (a WebView's,
-a custom gesture scroller's) is still reached. A node `disabled` or `hidden` takes no click. The stroke moves into a
-lane across it clear of every such node whose span along the stroke holds both its ends, its ends along it unchanged.
+stroke with one end off every such node stands (`open`). A node `disabled` or `hidden` takes no click. Nor is a node
+counted when a descendant of it under the touch-down takes the drag first (`#Clickable`'s takers, 2026-12-12): one that
+takes a click itself, which is then the node asked, or one that scrolls (`src/ui-tree/scroll-containers.ts#scrolls`: a
+scroll view the plan did not take, a web view), whose drag it is, so the click of the node holding it never fires. A
+fragment root marked `android:clickable="true"` over a WebView, or a clickable card wrapping one, is stroked as if it
+took no click, so the WebView's content is still reached. Content a tree marks neither way (a custom gesture scroller's)
+is reached when the stroke has an end off every such node, not inside one it would press. The stroke moves into a lane
+across it clear of every such node whose span along the stroke holds both its ends, less the spans of its descendants
+that scroll and take no click and hold the touch-down along it, its ends along it unchanged: not across a control inside
+it, where the moved line would touch down on that control (views-password-reveal's Show toggle, at y 1177, would win
+over the gap between two fields, at 819).
 The lanes are searched inside the gesture box less its system bands (`src/ui-tree/geometry.ts#clearOfSystemBands`,
 `StrokeAsk.usable`) and, sideways, above the keyboard line: a sideways drag on the status bar or the gesture handle is
 the system's. A lane is at least `#MIN_PRESS_LANE` (twice TOUCH_SLOP, 48) wide. Its line lies TOUCH_SLOP in from the
@@ -1355,7 +1364,9 @@ branch's src): `--groups pressed` read 4 cases, 4 ok, exit 0, in each of three r
 no stroke and logged nothing; `open` as before. tests/truth/live-rejudge.test.ts rejudges the three records. Gate B
 (`npm run truth:lab`, the branch's head 967b81c3 as main in a scratch clone) passed, exit 0: chooser 5 of 5 ok,
 forms 64 ok, 2 loud, 1 mismatch (0 not known), visibility 185 ok, 8 loud, 1 mismatch (0 not known) of 194, ensure 3
-of 3, carousel 11 of 11.
+of 3, carousel 11 of 11. Visibility was 186 ok, 7 loud on b3f96210's run: the one case loud since,
+`scroll:tabbar-floating.F`, strokes the list the plan takes (no press lane) and ran out its 15 s, six tree reads
+taking 12 s of it, F under the tab bar — a slow run, not D90's; its 30-s twin `blank:tabbar-floating.F` was ok in both.
 
 **iOS.** The same lane on both sources, unit- and round-pinned on the lab's captures
 (tests/fixtures/truth/ios-iphone17-ios27/card-tall.*); D89's iOS records stay as measured, before the fix. Gate C owed:
@@ -1379,9 +1390,14 @@ reach (lowest line y 811 of 874). (4) A target beyond a carousel told across the
 wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
 neither `clickable` nor a control role on a node that takes a click is not kept off. (6) iOS: a UIControl takes a
 lift-off within about 70 pt outside its bounds as `touchUpInside` once the touch went down inside it. The lane's line
-touches down outside every such node, so a moved stroke cannot fire it; a stroke that stands with its touch-down in a
-control and its lift-off just past its edge (`open`'s shape on a control under 70 pt from the lift-off) can, and is not
-kept off.
+lies outside every such node that holds both its ends; one holding the touch-down alone is as for a standing stroke: a
+stroke with its touch-down in a control and its lift-off just past its edge (`open`'s shape on a control under 70 pt
+from the lift-off), moved or standing, can fire it, and is not kept off. (7) Landscape (2026-12-12): the system bands
+are read in portrait only (`src/ui-tree/geometry.ts#clearOfSystemBands`), and in landscape Android moves the 3-button
+bar to a side (2220x1080: a lane's line at x 2112) and keeps the gesture handle at the bottom (y 1024). So on a gesture
+box wider than tall no lane is searched: a stroke a node would take is refused with `clickable`, as when no lane fits,
+and the stop's words ("no line across the screen keeps a swipe clear of it") then mean none was looked for. Fail closed
+until landscape bands are read; a stroke that presses nothing stands as in portrait.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
