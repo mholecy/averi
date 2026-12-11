@@ -83,20 +83,97 @@ describe('readingMatch', () => {
       ['–', '-'],
       ['—', '-'],
     ]);
-    // A class matches one character: `…` folds to three, so it stays as written, never a class of dots.
+    // A class matches one character, and `…` folds to three: never a class of dots.
     expect(readingMatch('^a[…]$', 'a.')).toBeUndefined();
     // Negated, it refuses the fold on the folded reading as well as as read.
     expect(readingMatch('^x[^–-]y$', 'x-y')).toBeUndefined();
-    // A range's `-` and the digits of `\xe0` list no character: the fold joins the class all the same, and a
-    // negated class refuses it, as it does beside a member listed twice.
+    // A fold the class admits already joins it all the same, and a negated class refuses it, as it does beside a
+    // member listed twice.
     expect(readingMatch('^x[a-z–]y$', 'x-y')).toEqual(dash);
-    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([
+      ['à', 'a'],
+      ['é', 'e'],
+    ]);
     expect(readingMatch('^x[^a-z–]y$', 'x–y')).toBeUndefined();
     expect(readingMatch('^[^\\xe0é]$', 'é')).toBeUndefined();
     expect(readingMatch('^[^éé]$', 'é')).toBeUndefined();
     expect(readingMatch('^[^a-z–]’$', '–’')).toBeUndefined();
     expect(readingMatch('^[^\\xe0é]’$', 'é’')).toBeUndefined();
     expect(readingMatch('^x[^–-]y$', 'xay')).toEqual({});
+  });
+
+  it('a class member written as an escape folds as the character it names, the whole escape one member', () => {
+    const dash = [['–', '-']];
+    expect(readingMatch('^x[\\u2013]y$', 'x—y')?.folded?.pairs).toEqual(dash);
+    expect(readingMatch('^x[\\x96\\u2013]y$', 'x-y')?.folded?.pairs).toEqual(dash);
+    expect(readingMatch('^caf[\\xe9]$', 'cafe')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^caf[\\351]$', 'cafe')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^caf[\\–]$', 'caf-')?.folded?.pairs).toEqual(dash);
+    // Every escape is stepped over whole: `\t`, `\cJ`, `\b`, `\d`, `\x41`, `\101`, `\]` and `\\` list no fold
+    // character, and what follows each is a member of its own.
+    expect(readingMatch('^x[\\t\\cJ\\b\\d\\x41\\101\\]\\\\–]y$', 'x—y')?.folded?.pairs).toEqual(dash);
+    // An escape of a fold character beside its fold, negated, refuses the fold as the character itself does.
+    expect(readingMatch('^caf[^\\xe9]’$', "cafe'")).toBeUndefined();
+    expect(readingMatch('^caf[^\\351]’$', 'cafa’')).toEqual({});
+    expect(readingMatch("^caf[^\\351]’$", "cafa'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // Without the `u` flag `\u{e9}` is no escape: `\u` is `u`, then `{`, `e`, `9` and `}` as written.
+    expect(new RegExp('^[\\u{e9}]$').test('9')).toBe(true);
+    expect(readingMatch('^x[\\u{e9}]–$', 'x9-')?.folded?.pairs).toEqual(dash);
+  });
+
+  it('a member whose fold is more than one character admits, or negated refuses, that fold where it stands', () => {
+    expect(readingMatch('^a[…]$', 'a...')?.folded?.pairs).toEqual([['…', '...']]);
+    expect(readingMatch('^a[…b]+$', 'a...b...')?.folded?.pairs).toEqual([['…', '...']]);
+    // `[^…]+` refuses the `…` a reading `x…’` holds; on the folded reading it refuses its `...` too.
+    expect(new RegExp('^x[^…]+’$').test('x…’')).toBe(false);
+    expect(readingMatch('^x[^…]+’$', 'x…’')).toBeUndefined();
+    expect(readingMatch('^x[^…]+’$', "xab'")?.folded?.pairs).toEqual([
+      ['…', '...'],
+      ['’', "'"],
+    ]);
+  });
+
+  it('a negated class with a range or class escape reaching a fold character is not folded: as read decides', () => {
+    // `[^à-ÿ]` refuses `é`; folded, `é` is `e`, which a range left as written would admit.
+    expect(new RegExp('^x[^à-ÿ]’$').test('xé’')).toBe(false);
+    expect(readingMatch('^x[^à-ÿ]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch("^x[^à-ÿ]’$", "xa'")).toBeUndefined();
+    expect(readingMatch('^x[^à-ÿ]’$', 'xa’')).toEqual({});
+    expect(readingMatch('^x[^\\xe0-\\xff]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\340-\\377]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\u00e0-\\u00ff]’$', 'xé’')).toBeUndefined();
+    expect(readingMatch('^x[^\\W]’$', 'xé’')).toBeUndefined();
+    // `\D` and `\S` hold the marks the fold drops: `[^\D]` refuses a mark before a digit the folded reading lacks.
+    expect(readingMatch('^x[^\\D]’$', 'x\u03011’')).toBeUndefined();
+    expect(readingMatch('^x[^\\S]’$', 'x\u0301 ’')).toBeUndefined();
+    // `\u{a}-é` is the range `}`-`é`, reaching past ASCII.
+    expect(readingMatch('^x[^\\u{a}-é]’$', 'xé’')).toBeUndefined();
+    // A mark the fold drops cannot be refused on the folded reading, where it is gone.
+    expect(readingMatch("^x[^\\u0301]’$", "xa'")).toBeUndefined();
+    expect(readingMatch("^x[^\\u0301]?’$", "x'")).toBeUndefined();
+    // A range or class escape within ASCII reaches no fold character, and a `-` that ends no range is a member.
+    expect(readingMatch("^x[^a-z]’$", "x1'")?.folded?.pairs).toEqual([['’', "'"]]);
+    expect(readingMatch("^x[^\\x41-\\x5a\\d\\w\\s]’$", "x.'")?.folded?.pairs).toEqual([['’', "'"]]);
+    expect(readingMatch("^x[^\\w-é]’$", "xa'")).toBeUndefined();
+    expect(readingMatch("^x[^\\w-é]’$", "x.'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    expect(readingMatch("^x[^a\\-é]’$", "xb'")?.folded?.pairs).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // A positive class keeps a range as written: it admits fewer folds, never more.
+    expect(readingMatch('^x[à-ÿ]$', 'xe')).toBeUndefined();
+    // A range's escaped end is the whole escape: `\xe9-ÿ` is `é`-`ÿ`, no lone `é`.
+    expect(readingMatch('^x[\\xe9-ÿ]$', 'xe')).toBeUndefined();
+    expect(readingMatch('^x[à-ÿ]’$', "xé'")).toBeUndefined();
+    expect(readingMatch('^x[à-ÿ]’$', "x÷'")?.folded?.pairs).toEqual([['’', "'"]]);
+    // A positive class listing a mark admits the nothing it folds to.
+    expect(readingMatch('^e[\\u0301]$', 'é')?.folded?.pairs).toEqual([['\u0301', '']]);
   });
 
   it('a pattern naming a fold character is never run as written on the folded reading', () => {
