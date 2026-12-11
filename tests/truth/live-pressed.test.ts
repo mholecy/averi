@@ -55,11 +55,11 @@ describe('the pressed cases', () => {
     expect(v.why).toContain('2 swipe(s) said, drawn (540,444)→(540,1776)');
   });
 
-  it('judged on the state read right after the call, not the final one', () => {
+  it('judged on the state read after the call', () => {
     const c = pressedCases('android').find((x) => x.id === 'pressed:card-tall.down')!;
     const pressed = state([{ kind: 'touch', tag: '540,1665' }, { kind: 'tap', tag: 'T' }]);
-    expect(c.judge(launched, [EXHAUSTED], 'uiautomator', launched, [pressed]).outcome).toBe('MISMATCH');
-    expect(c.judge(pressed, [EXHAUSTED], 'uiautomator', launched, [launched]).outcome).toBe('ok');
+    expect(c.judge(pressed, [EXHAUSTED], 'uiautomator', launched, []).outcome).toBe('MISMATCH');
+    expect(c.judge(launched, [EXHAUSTED], 'uiautomator', launched, []).outcome).toBe('ok');
   });
 
   it('in the pressed group alone, per platform, `--cells` narrowing them', async () => {

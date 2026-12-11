@@ -19,7 +19,7 @@ import type { Direction } from './truth.js';
  *   stroke over the screen box touches down and lifts off on it.
  *
  * The oracle is the app's own log (LabState.events): a `tap` or `dismissed` logged between the launch and the state read
- * right after the call (`after[0]`) is what a stroke pressed. The strokes averi drew are logged too (CaseReads.swipes),
+ * after the one call is what a stroke pressed. The strokes averi drew are logged too (CaseReads.swipes),
  * so each verdict names where they ran — on Android: the SwipeHook wraps the Android adapter alone
  * (live-factory.ts#liveFactory), so an iOS record's `swipes` is empty and its touches (LabState.events) say where. Not in the default groups: `--groups pressed`, a
  * measurement whose outcome ADR 0010's D89 section records (docs/truth/live-records/*-d89-*.json); pure, pinned without
@@ -59,7 +59,7 @@ const strokesText = (strokes: readonly SwipeEntry[] | undefined): string =>
   strokes === undefined || strokes.length === 0 ? '' : `, drawn ${strokes.map((e) => `(${e.from.x},${e.from.y})→(${e.to.x},${e.to.y})`).join(' ')}`;
 
 /**
- * One pressed case's verdict, on the state read right after its scroll_until (`atStop`): anything it pressed
+ * One pressed case's verdict, on the state read after its scroll_until (`atStop`): anything it pressed
  * (`PRESSES`) is MISMATCH `stroke-pressed`, the touches, the reply's swipes and the strokes logged (`strokes`) said;
  * the row claimed found is MISMATCH `stop-claim` (it does not exist); else ok, the same said — what the measurement
  * reads either way.
@@ -77,7 +77,7 @@ export function judgeStrokePressed(ask: Pick<PressedAsk, 'path'>, [scroll]: read
   return { outcome: 'ok', kind, why: `${ask.path}: nothing pressed — ${sent} — averi: ${short(scroll)}` };
 }
 
-/** A pressed case's reads: the visibility cases' (the state right after the call), and the strokes logged. */
+/** A pressed case's reads: the visibility cases' (no late read), and the strokes logged. */
 export const PRESSED_READS = { ...VISIBILITY_READS, swipes: {} } as const satisfies CaseReads;
 
 /** One case per row of STROKE_PRESSED on `platform`: `pressed:<cell>.<direction>`. */
@@ -89,6 +89,6 @@ export const pressedCases = (platform: Platform): Omit<Case, 'group'>[] =>
     reads: PRESSED_READS,
     says: `scroll_until a row ${ask.cell} does not have, ${ask.direction} (${ask.path}: ${ask.over}): no stroke presses anything — no tap, nothing dismissed`,
     calls: [{ tool: 'scroll_until' as const, args: { selector: labSelector(ask.cell, 'absent'), direction: ask.direction } }],
-    judge: (state: LabState, replies: string[], _source: string, launched: LabState, after: readonly (LabState | undefined)[], log?: DeviceLog) =>
-      judgeStrokePressed(ask, replies, after[0] ?? state, launched, log?.swipes),
+    judge: (state: LabState, replies: string[], _source: string, launched: LabState, _after: readonly (LabState | undefined)[], log?: DeviceLog) =>
+      judgeStrokePressed(ask, replies, state, launched, log?.swipes),
   }));
