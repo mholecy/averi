@@ -5,6 +5,8 @@ import { ACTIVE_WINDOW_HINT, COVERED_FIRST, IDB_UNLISTS, KEYBOARD_UNLISTED, NO_I
 import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
+import { EDGE_TOWARD } from '../../src/interact/swipe.js';
+import { nodeText } from '../../src/ui-tree/node-words.js';
 import { EDGES, rectText } from '../../src/ui-tree/geometry.js';
 import type { Rect } from '../../src/adapters/types.js';
 import type { Direction } from '../../src/ui-tree/sides.js';
@@ -403,17 +405,35 @@ export function swipesOf(reply: string): number | undefined {
 }
 
 /**
+ * The proven end after one unmoved stroke, derived from src's exported builder (src/interact/scroll-text.ts#boundText,
+ * its `ends`: "(swiping <dir> did not change the screen: the tree lists the content of <scroll view> ending at its
+ * <edge>"), one pattern a way, from its parenthesis to its edge: each rendered over a stand-in scroll view, whose name
+ * the pattern takes as any text.
+ */
+const PROVEN_END_ONE = (() => {
+  const standIn = { role: 'scrollable', label: null, identifier: '\u0000', rect: { x: 0, y: 0, width: 0, height: 0 } };
+  const name = nodeText(standIn);
+  const ways = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
+    const text = boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: standIn, unmoved: 1 } }, 1);
+    const at = text.indexOf(name);
+    const after = text.slice(at + name.length);
+    const edge = EDGE_TOWARD[way];
+    return `${escapeRegExp(text.slice(text.indexOf('('), at))}.+${escapeRegExp(after.slice(0, after.indexOf(edge) + edge.length))}\\b`;
+  });
+  return new RegExp(ways.join('|'));
+})();
+
+/**
  * A scroll_until failure that says its last strokes changed nothing on the screen (src/interact/scroll-text.ts: "the
  * last N, swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of
- * those strokes, or undefined. ONE stroke only where the tree proved the end (scroll-text.ts's `ends` sentence:
- * "(swiping <dir> did not change the screen: the tree lists the content of … ending at its <edge>"), never a bare
- * "swiping <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll
- * view's motion leaves where it was.)
+ * those strokes, or undefined. ONE stroke only where the tree proved the end (`PROVEN_END_ONE`), never a bare "swiping
+ * <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll view's
+ * motion leaves where it was.)
  */
 export function screenUnchangedFor(reply: string): number | undefined {
   const m = /the last (\d+), swiping \w+, did not change the screen/.exec(reply);
   if (m !== null) return Number(m[1]);
-  return /\(swiping \w+ did not change the screen: the tree lists the content of .+ ending at its (?:top|bottom|left|right)\b/.test(reply) ? 1 : undefined;
+  return PROVEN_END_ONE.test(reply) ? 1 : undefined;
 }
 
 // --- the live forms and turn judges' words (live-forms.ts, live-visibility.ts) ---

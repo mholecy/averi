@@ -603,6 +603,24 @@ describe('the reads\' bounds (T13)', () => {
     expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: content exhausted)')).toBeUndefined();
   });
 
+  it('screenUnchangedFor reads the proven end as src/interact/scroll-text.ts#boundText writes it, every way and every '
+    + 'name of its scroll view — its unmoved strokes; none where the strokes did not move the target (A187)', () => {
+    const named = [
+      { role: 'scrollable', label: null, identifier: null, rect: { x: 0, y: 380, width: 402, height: 180 } },
+      { role: 'scrollable', label: null, identifier: 'lab.list', rect: { x: 0, y: 0, width: 1080, height: 2220 } },
+      { role: 'table', label: 'Transactions', identifier: null, rect: { x: 0, y: 180, width: 402, height: 694 } },
+    ];
+    for (const way of ['up', 'down', 'left', 'right'] as const) {
+      for (const scrollView of named) {
+        const failed = (unmoved: number, unchanged: 'tree' | 'matches') =>
+          `scroll_until id:"x" failed ${boundText({ of: 'exhausted', lastStroke: way, unchanged, ends: { way, scrollView, unmoved } }, 3)}`;
+        expect(screenUnchangedFor(failed(1, 'tree')), failed(1, 'tree')).toBe(1);
+        expect(screenUnchangedFor(failed(2, 'tree')), failed(2, 'tree')).toBe(2);
+        expect(screenUnchangedFor(failed(1, 'matches')), failed(1, 'matches')).toBeUndefined();
+      }
+    }
+  });
+
   it('dismissalCover: the role the guard\'s own clause names, in a parenthesis after a selector; none without the clause', () => {
     expect(dismissalCover('ERROR id:"a" was not tapped: none of the configured dismissals is usable on this screen (id:"done" covered by toolbar 0,0 1080x200)')).toBe('toolbar');
     expect(dismissalCover('ERROR id:"a" was not tapped: none of the configured dismissals is usable on this screen (id:"done" covered by scrollable 0,0 1080x200)')).toBe('scrollable');
