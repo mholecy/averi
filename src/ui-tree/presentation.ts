@@ -38,6 +38,7 @@ import { scrolls } from './scroll-containers.js';
  *   is a marked layer's cover, what that layer is (`MarkedLayer`) — the verbs' one view of a source's mark.
  * - `alone` — the presented layer the tree lists ALONE: its root, which the source marks presented — the screen
  *   beneath it is not in the tree, so a target not found may lie there.
+ * - `topmost` — the topmost marked layer over the tree's own content, the root left out.
  * - `fallback` — whether the shape adapter infers what the source did not judge (`shape`), none on a judged tree.
  *
  * The policy is ADR 0018's and unchanged by where it lives: the source's marks first, the shape only as the fallback
@@ -60,6 +61,15 @@ export interface Presentation {
    * one whose root is not marked.
    */
   readonly alone: MarkedLayer | undefined;
+  /**
+   * The TOPMOST presented layer the source marks over the tree's own content, as a sentence names it (`MarkedLayer`):
+   * on a tree with ancestry, the last marked layer whose cover lies on the screen (`byMarks`), the root left out — a
+   * layer listed `alone` covers nothing of its own tree. Its kind says what a stroke for no target may go over beneath
+   * it: a typed one (an alert, an action sheet, a popover, a dialog) takes every touch, its element no list; a `screen`
+   * layer (a sheet) holds its own scroll views (interact/scroll-read.ts#mainScrollerOf). Undefined when none: a screen
+   * presented by shape alone is not one.
+   */
+  readonly topmost: MarkedLayer | undefined;
   /** What presentation says of the nodes drawn after `node` as a TARGET (`PresentedOver`); a node not in the tree has nothing presented over it. */
   over(node: UiNode): PresentedOver;
   /**
@@ -164,6 +174,8 @@ export interface PresentedTop {
 interface PresentationAdapter {
   /** `Presentation.alone`: only the marks adapter's to answer. */
   readonly alone?: MarkedLayer;
+  /** `Presentation.topmost`: only the marks adapter's to answer. */
+  readonly topmost?: MarkedLayer;
   over(places: readonly Placed[]): PresentedOver;
   topmostAt(point: Point): PresentedTop | undefined;
   /** The marked layer `surface` is the cover of — its reach the whole screen — or undefined. */
@@ -171,6 +183,10 @@ interface PresentationAdapter {
 }
 
 const NOTHING_OVER: PresentedOver = { drawn: () => true, wholeScreen: () => false, surface: () => undefined, givesWay: () => false, coversAhead: [] };
+
+/** The first adapter's answer to `key` (`Presentation.alone`, `.topmost`): only the marks adapter's to give. */
+const firstOf = (adapters: readonly PresentationAdapter[], key: 'alone' | 'topmost'): MarkedLayer | undefined =>
+  adapters.reduce<MarkedLayer | undefined>((found, a) => found ?? a[key], undefined);
 
 /**
  * The presentation of `tree`, over its walk (`order`, placed.ts#walkOf — draw order hands its own, so the tree is
@@ -187,7 +203,8 @@ export function presentationOf(tree: UiNode, order: readonly Placed[] = walkOf(t
   const adapters: readonly PresentationAdapter[] = [byMarks(order, screen, dialect.ancestry), ...(fallback === 'shape' ? [byShape(screenArea, dialect.ancestry)] : [])];
   return {
     fallback,
-    alone: adapters.reduce<MarkedLayer | undefined>((found, a) => found ?? a.alone, undefined),
+    alone: firstOf(adapters, 'alone'),
+    topmost: firstOf(adapters, 'topmost'),
     over(node) {
       const here = places.get(node);
       if (here === undefined) return NOTHING_OVER;
@@ -293,8 +310,10 @@ function byMarks(order: readonly Placed[], screen: Rect, ancestry: boolean): Pre
   });
   const root = order.at(0);
   const alone = root === undefined ? undefined : marked.find(({ layer }) => layer === root)?.named;
+  const topmost = marked.filter(({ layer }) => layer !== root).at(-1)?.named;
   return {
     ...(alone !== undefined && { alone }),
+    ...(topmost !== undefined && { topmost }),
     /**
      * The marked layers over the target at `places`: each drawn after it and OUTSIDE it (on a flat list, a non-root one
      * listed BEFORE it: `isListedAhead`) — never one holding it (a layer's own nodes are not beneath it: the popover's

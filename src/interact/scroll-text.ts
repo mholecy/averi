@@ -1270,14 +1270,15 @@ function acrossText({ rect, axis, along }: StrokedAcross, remedy: WithinRemedy):
 
 /**
  * The scroll views along the stroke the swipes did not go over, the target not read yet (scroll-rounds.ts#BoundBy's
- * `beside`, D76): `the swipes went over the scroll view <rect> only` (or, over the screen box — WDA, which marks no
- * node clipping, before the target is read — `were drawn over the screen whole (aimed at no scroll view), touching down
- * at x,y inside the scroll view <rect>`), then `the tree shows another scroll view that scrolls vertically, which the
- * swipes did not go over: <node>` — several counted, the BESIDE_NAMED largest named and the rest counted (`and 2 more`)
- * — with `if the element lies in it, scroll_until it again with within: {"x":…,"y":…,"width":…,"height":…}` (D78: its
- * rect as `within` takes it, `withinRect`; several: each named `<node> as within: {…}`, then `… in one of them,
- * scroll_until it again with that one's within`). "Did not go over": no swipe touched down in it. The remedy is the
- * caller's: the swipes are not tried there (D76's decision, ADR 0010's D76 amendment).
+ * `beside`, D76): `the swipes went over the scroll view <rect> only` (or, over the screen box — before the target is
+ * read with no main scroller, stroke-plan.ts#StrokedBeside — `were drawn over the screen whole (aimed at no scroll
+ * view), touching down at x,y inside the scroll view <rect>`), then `the tree shows another scroll view that scrolls
+ * vertically, which the swipes did not go over: <node>` — several counted, the BESIDE_NAMED largest named and the rest
+ * counted (`and 2 more`) — with `if the element lies in it, scroll_until it again with within:
+ * {"x":…,"y":…,"width":…,"height":…}` (D78: its rect as `within` takes it, `withinRect`; several: each named `<node> as
+ * within: {…}`, then `… in one of them, scroll_until it again with that one's within`). "Did not go over": no swipe
+ * touched down in it. The remedy is the caller's: the swipes are not tried there (D76's decision, ADR 0010's D76
+ * amendment).
  */
 function besideText({ strokedOver, at, landed, axis, others }: StrokedBeside, remedy: WithinRemedy): string {
   const where = at === undefined ? '' : `, touching down at ${at.x},${at.y}${landed === undefined ? '' : ` inside the scroll view ${rectText(landed)}`}`;

@@ -36,6 +36,9 @@ narrows residual 3 again, whose accepted text stands.
 2026-11-11 (performance backlog T6d): the amendment "a golden row for D52's `unfit`" (below): a lab cell, a golden row
 and their pins; src's behaviour unchanged, src only exporting android-tree-dialect.ts#AXIS_BY_CLASS for the harness to
 read; implemented on `feat/t6d-unfit-cell`. Its capture is the owner's.
+2026-12-11 (performance backlog A178): the amendment "the end proof over WDA's main scroller" (below): WDA's
+strokes go over a scroll view, so the proof applies to absent targets there; implemented on
+`fix/a178-wda-main-scroll-view`. Gate C owed.
 
 ## Context
 
@@ -802,3 +805,33 @@ D52's WDA twin is unit-pinned). D59's inferred axis stays live-only: a replayed 
 card. The soft keyboard's line, the one cut of src's judged frame, is not modelled (no edges cell shows a keyboard). A
 scroller the replayed tree lists but the lab's state does not report is not seen by the harness (the lab reports every
 scroll view its cells build).
+
+## Amendment: the end proof over WDA's main scroller (2026-12-11, performance backlog A178)
+
+**Context.** Before A178 a target not in the tree under WDA was stroked over the screen box (ADR 0010's A178
+amendment): no scroll view was stroked, so `stroke-plan.ts#strokedContent` was undefined, decision 1's one-stroke
+proof never applied to an absent target, and the call stopped on two unchanged trees. WDA's strokes now go over the
+screen's own scroll view, the one drawn largest (`scroll-read.ts#mainScrollerOf`), so the read after each stroke asks
+`Clips.contentToward` of it.
+
+**Decision.** Nothing in the proof changes; where it applies does:
+1. An absent target under WDA ends on decision 1's proof: one stroke that moved nothing over a scroll view whose
+   listed content ends at its edge the stroke's way — `failed after 1 swipe (swiping up did not change the screen: the
+   tree lists the content of … ending at its top — content exhausted)`, where two unchanged strokes were needed
+   (unit-pinned up over `scroll-bounded`'s `upper`, tests/interact/scroll-end-turn.test.ts; live, the lab case
+   `absent:scroll-top-edge-end`, down into the page's end). The live judge accepts that one-stroke proof
+   (`scripts/truth/live-visibility.ts#judgeAbsentAtEnd`, `scripts/truth/replies.ts#screenUnchangedFor`), and only it:
+   one swipe without the proof's words is still red.
+2. A WDA scroll view that lists no content — nothing of some area but its scroll indicators and wrappers of nothing,
+   as WDA lists an empty table (`scroll-clips.ts#Clips.mainScrollViews`) — is no main scroller. Stroked, a list
+   holding only a wrapper would read `blank` (decision 6's refinement of 2026-10-21), no proof and no unmoved
+   evidence, and the strokes would run to maxSwipes. Left out, the strokes go over the screen box and two unchanged
+   trees end the call, as before A178 (tests/interact/scroll-end-turn.test.ts pins it for an empty table listed with
+   its wrapper and two indicators, and that an Android dump with nothing clipping, an empty RecyclerView's, still ends
+   so).
+3. The first residual under "Consequences and residuals" (a lazy list resting on a row boundary, one untaken stroke a
+   false proof) now applies to absent targets under WDA too, where the two-stroke stop held them before.
+
+**Golden.** 1 check of 1842 changed (ADR 0010's A178 amendment: form-picker's sheet strokes); no golden row holds an
+absent target under WDA. Gate C owed: `wda-visibility` (`absent:scroll-top-edge-end` now one swipe), `wda-forms`
+(form-picker's sheet cells), and an empty-state table on WDA (two unchanged screen-box swipes).

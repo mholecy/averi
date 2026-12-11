@@ -1,4 +1,4 @@
-import { KEYBOARD_ROLE, rectArea, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
+import { INPUT_ROLE, KEYBOARD_ROLE, rectArea, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
 import { rectWithin } from './geometry.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import { scrolls } from './scroll-containers.js';
@@ -132,6 +132,21 @@ export const emptyFrame = (n: UiNode): boolean => n.role === 'container' && isUn
  * candidate for every target (`FRAME_EXCUSES`).
  */
 export const framesOnly = (n: UiNode): boolean => n.children.every((child) => emptyFrame(child) && framesOnly(child));
+
+/**
+ * A SCROLL INDICATOR as WDA lists one (draw-order.ts's `scrollIndicator` row, which says why and shows the captures): a
+ * `container` child of a node that scrolls (scroll-containers.ts#scrolls) or of a text input (`INPUT_ROLE`), with no
+ * identifier, holding nothing but empty frames (`framesOnly`: its bare thumb). Matched by its shape and its parent's
+ * role, never by its label, which follows the device's language. Also asked by scroll-clips.ts#clipsOf's
+ * `mainScrollViews`: an indicator is no content of its scroll view.
+ */
+export const isScrollIndicator = (node: UiNode, parent: UiNode | undefined): boolean =>
+  parent !== undefined &&
+  (scrolls(parent) || parent.role === INPUT_ROLE) &&
+  node.role === 'container' &&
+  !node.identifier &&
+  node.children.length > 0 &&
+  framesOnly(node);
 
 /** A `toolbar` none of whose descendants could be an item (draw-order.ts's `itemlessToolbar` row). */
 export const itemless = (n: UiNode): boolean => n.role === 'toolbar' && framesOnly(n);

@@ -125,7 +125,9 @@ export interface ScrollUntilSpec {
   /**
    * The scroll view the swipes go over until the element is first read (D81; interact/within.ts): an element spec of
    * it or of an element inside it (the scroll view of its very rect, else its nearest). Resolved and refused as the
-   * MCP tool's `within` is. No rect — device-specific (`WITHIN_NO_RECT`). Default: the screen's largest scroller.
+   * MCP tool's `within` is. No rect — device-specific (`WITHIN_NO_RECT`). Default: the screen's own scroll view
+   * (interact/scroll-read.ts#mainScrollerOf: the largest clipping one on Android, none where nothing clips; the one
+   * drawn largest on iOS WDA).
    */
   within?: ElementSpec;
 }

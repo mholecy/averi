@@ -76,6 +76,18 @@ describe('the fallback: which adapter infers presented screens where the source 
     expect(presentationOf({ ...tree, presentation: 'dialog' }).alone).toEqual({ kind: 'dialog', label: 'Example' });
   });
 
+  it('`topmost`: the last marked layer on the screen over the tree\'s own content — the root\'s mark (a window listed alone) is none, nor a layer off the screen, nor a shape (A178)', () => {
+    const { tree, modal } = modalShape({ activeWindowOnly: true });
+    expect(presentationOf(tree).topmost).toBeUndefined();
+    expect(presentationOf({ ...tree, presentation: 'dialog' }).topmost).toBeUndefined();
+    modal.presentation = 'screen';
+    expect(presentationOf(tree).topmost).toEqual({ kind: 'screen' });
+    const later = node({ role: 'container', label: 'Session expired', presentation: 'alert', rect: rect(41, 365, 320, 172) });
+    const off = node({ role: 'container', label: 'Gone', presentation: 'alert', rect: rect(41, 1000, 320, 172) });
+    const both = { ...tree, children: [...tree.children, later, off] };
+    expect(presentationOf(both).topmost).toEqual({ kind: 'alert', label: 'Session expired' });
+  });
+
   it('a screen presented by its frames alone is not asked of no target, and named by no layer', () => {
     const { layer: beneath } = list();
     const { layer } = sheet();

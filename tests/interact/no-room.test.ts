@@ -3,7 +3,7 @@ import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { nameScrollView, planStroke, seeRead, startStrokes } from '../../src/interact/stroke-plan.js';
 import { scrollFailure } from '../../src/interact/scroll-text.js';
 import { axisOf, type Direction } from '../../src/interact/swipe.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
@@ -19,7 +19,11 @@ import { BACK, NO_BACK, refusal } from '../helpers/rounds.js';
  */
 
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
-const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: largestScroller(tree), reading: { ofKeyboard: (n: UiNode) => keyboardSideNodes(tree).has(n) } });
+const factsOf = (tree: UiNode) => {
+  const scene = sceneOf(tree);
+  const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
+  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, ofKeyboard), reading: { ofKeyboard } };
+};
 const sideways = (toward: Direction): boolean => axisOf(toward) === 'horizontal';
 
 /**

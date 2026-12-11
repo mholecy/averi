@@ -305,6 +305,13 @@ describe('judgeAbsentAtEnd\'s verdicts, whole', () => {
     const untried = `${said(2, unchanged)} — if it lies above, try direction: "up"`;
     expect(judgeAbsentAtEnd([untried], still, launched)).toEqual({ outcome: 'MISMATCH', cls: 'end-unread', kind: 'not found', why: `a list that never moved names a side never stroked — averi: ${untried}` });
   });
+  it('ONE unmoved swipe where the tree proved the end (WDA strokes the page for a row not in the tree, A178): ok, nothing fired — a moving stroke breaks it, and one swipe without the proof is the end unread', () => {
+    const proven = 'swiping down did not change the screen: the tree lists the content of scrollable (0,0 402x874) ending at its bottom — content exhausted';
+    const one = state({ strokes: [stroke(1200, 1200)] });
+    expect(judgeAbsentAtEnd([said(1, proven).replace('1 swipes', '1 swipe')], one, launched)).toEqual({ outcome: 'ok', kind: 'not found', why: `exhausted after 1 swipe, nothing fired — ${said(1, proven).replace('1 swipes', '1 swipe')}` });
+    expect(judgeAbsentAtEnd([said(1, proven)], state({ strokes: [stroke(1200, 900)] }), launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'unchanged-claim' });
+    expect(judgeAbsentAtEnd([said(1, 'swiping down did not change the screen: content exhausted')], one, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'end-unread' });
+  });
   it('more swipes than the two-stroke stop, or two without the unchanged claim: the end read as more to come', () => {
     const three = said(3, unchanged);
     expect(judgeAbsentAtEnd([three], state({ strokes: [stroke(1200, 1200), stroke(1200, 1200), stroke(1200, 1200)] }), launched)).toEqual({ outcome: 'MISMATCH', cls: 'end-unread', kind: 'not found', why: `the list's end read as more to come — averi: ${three}` });

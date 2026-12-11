@@ -7,7 +7,7 @@ import { heldBack, overRegion, regionOf, seeMotion, startLedger, type MotionLedg
 import { planStroke, seeRead, startStrokes, type StrokeMemory } from '../../src/interact/stroke-plan.js';
 import type { Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectIntersection } from '../../src/ui-tree/geometry.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
 import { sends } from '../helpers/rounds.js';
@@ -23,7 +23,10 @@ import { sends } from '../helpers/rounds.js';
 /** The iPhone 17's screen, the gesture box of the captures below. */
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
 /** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its scene and its largest scroller. */
-const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: largestScroller(tree) });
+const factsOf = (tree: UiNode) => {
+  const scene = sceneOf(tree);
+  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, () => false) };
+};
 /** A WDA tree of `children` on the phone's screen. */
 const wdaScreen = (children: UiNode[]): UiNode => node({ role: 'container', unclippedFrames: true, rect: { ...PHONE }, children });
 /** Is `p` inside `r`, its edges included as the driver's points are whole units. */

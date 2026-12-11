@@ -127,23 +127,24 @@ describe('round — a list\'s end that rebounds under a fling (iOS)', () => {
 });
 
 /**
- * WDA (a nested tree of unclipped frames): the lab's scroll-bounded capture, `lower` at rest at its top, asked `up` for
- * a row it does not have — each stroke's read catches `lower`'s content dragged down, each settled read finds it back at
- * rest. No end proof here (a target not in the tree is stroked over the screen, no scroll view of it: ADR 0021 decision
- * 2's `ends` is never asked), so the two-stroke rule decides, on the settled reads.
+ * WDA (a nested tree of unclipped frames): the lab's scroll-bounded capture, `upper` at rest at its top, asked `up` for
+ * a row it does not have. A target not in the tree is stroked over the screen's own scroll view — on WDA the one
+ * drawn largest, `upper` (A178, interact/scroll-read.ts#mainScrollerOf) — so the read the stroke left catches
+ * `upper`'s content dragged down, and the settled read finds it back at rest, listing nothing above its top: ADR 0021 decision 2's
+ * `ends` proves the end after that one stroke.
  */
 describe('round — a rebound under WDA', () => {
   const CAPTURE = parseWdaSource(readFileSync(new URL('../fixtures/wda-capture-lab-scroll-bounded.json', import.meta.url), 'utf8'));
-  const LOWER: Rect = { x: 0, y: 380, width: 402, height: 180 };
+  const UPPER: Rect = { x: 0, y: 110, width: 402, height: 220 };
   const scrolled = (offset: number): Row => {
     const shift = (n: UiNode, by: number): UiNode => ({ ...n, rect: { ...n.rect, y: n.rect.y - by }, children: n.children.map((c) => shift(c, by)) });
     const walk = (n: UiNode): UiNode =>
-      n.role === 'scrollable' && n.rect.y === LOWER.y && n.rect.height === LOWER.height ? { ...n, children: n.children.map((c) => shift(c, offset)) } : { ...n, children: n.children.map(walk) };
+      n.role === 'scrollable' && n.rect.y === UPPER.y && n.rect.height === UPPER.height ? { ...n, children: n.children.map((c) => shift(c, offset)) } : { ...n, children: n.children.map(walk) };
     return { tree: walk(CAPTURE), found: [] };
   };
-  it('each stroke\'s read inside the bounce, each settled read at rest: exhausted after the two strokes', () => {
-    const played = play({ ...IOS, direction: 'up' }, [scrolled(0), scrolled(-60), scrolled(0), scrolled(-25), scrolled(0)]);
-    expect(steps(played)).toEqual(['stroke', 'confirm', 'stroke', 'confirm', 'stop']);
-    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 2, by: { of: 'exhausted', unchanged: 'tree' } });
+  it('the stroke\'s read inside the bounce, the settled read at rest listing nothing above `upper`\'s top: exhausted after the one stroke, on the end proof', () => {
+    const played = play({ ...IOS, direction: 'up' }, [scrolled(0), scrolled(-60), scrolled(0)]);
+    expect(steps(played)).toEqual(['stroke', 'confirm', 'stop']);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 1, by: { of: 'exhausted', unchanged: 'tree', ends: { way: 'up', scrollView: { rect: UPPER }, unmoved: 1 } } });
   });
 });

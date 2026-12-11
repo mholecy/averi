@@ -1,6 +1,7 @@
-import type { DeviceScreen, Rect, ScrollAxis, UiNode } from '../adapters/types.js';
-import { axisOfEdge, rectIntersection, rectWithin, type Edge } from '../ui-tree/geometry.js';
-import { largestScroller, toldFrame, type Clips } from '../ui-tree/scroll-clips.js';
+import { isTyped, type DeviceScreen, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
+import { axisOfEdge, rectIntersection, rectWithin, screenOf, type Edge } from '../ui-tree/geometry.js';
+import { toldFrame, type Clips } from '../ui-tree/scroll-clips.js';
+import { clips as clipsItsContent } from '../ui-tree/scroll-containers.js';
 import type { Cover } from '../ui-tree/cover.js';
 import type { SurfaceFinding } from '../ui-tree/eyes.js';
 import type { KeyboardCover } from '../ui-tree/keyboard-cover.js';
@@ -12,7 +13,7 @@ import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { keyboardUp, type KeyboardUp } from './target-text.js';
 import type { CarriedUnder } from './motion-ledger.js';
 import { inferredAlong, type CallMotion } from './unfit-axis.js';
-import { bandRect, farEdgeFrames, type ScrollViewCut, type Standing, type StandingFacts, type SystemBar, type TouchPurpose } from '../ui-tree/standing.js';
+import { bandRect, farEdgeFrames, type Scene, type ScrollViewCut, type Standing, type StandingFacts, type SystemBar, type TouchPurpose } from '../ui-tree/standing.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
 
 /**
@@ -53,7 +54,7 @@ import type { UsableScreen } from '../ui-tree/usable-screen.js';
  * round's (it needs the stop and the probe first); it reads `offered`.
  *
  * Pure: no adapter, no clock, no I/O. Cost: one `factsOf` (the scene, the
- * largest scroller, the fingerprint, the progress check), one standing per
+ * main scroller, the fingerprint, the progress check), one standing per
  * match per box that counts, and per match again above an applied cover.
  */
 
@@ -70,7 +71,7 @@ export type Since = 'start' | 'stroke' | 'settle';
  * the driver builds one per round.
  *
  * The facts derived from the tree — the matches' clipping ancestors, the
- * largest clipping container, the tree's fingerprint and whether it showed
+ * screen's own scroll view, the tree's fingerprint and whether it showed
  * progress — are pure functions of the tree, so the read's judgement
  * derives them (`factsOf`): a driver cannot omit one and silently disable a
  * rule.
@@ -121,10 +122,11 @@ export interface RoundRead {
  */
 export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
   /**
-   * The largest clipping container (ui-tree/scroll-clips.ts#largestScroller) —
-   * the screen's own scroll view, for a stroke while the target's own
-   * container is not known (it has not been read yet). Undefined when the
-   * tree has none (iOS).
+   * The screen's own scroll view (`mainScrollerOf`), for a stroke while the target's own container is not known (it
+   * has not been read yet): the largest clipping container where some node clips (Android; none where nothing clips),
+   * else the scroll view drawn largest on the screen, listing content, that no presented screen covers (WDA). Undefined
+   * when the tree has none, when a typed layer (an alert) is presented over the screen or listed alone, and on idb's
+   * flat list.
    */
   mainScroller: Rect | undefined;
   /**
@@ -152,7 +154,7 @@ export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
 
 /**
  * `TreeFacts` of a read: its look (the scene's draw order and clip facts and
- * the keyboard position, each derived on first use), the largest scroller, the fingerprint, the
+ * the keyboard position, each derived on first use), the main scroller (on first use too), the fingerprint, the
  * progress check and the sheet's detent. Derived ONCE per `judgeRead` — once per call of
  * scroll-rounds.ts#round that read — BEFORE the judgement, and handed to it
  * and along (`ReadJudgement.facts`, which the round keeps for the steps
@@ -161,7 +163,7 @@ export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
  * needs only the judgement), an `ask unlocated` (a `fully: true` or bound
  * stop, once a scroll) or an `ask witness` before a probe derives them
  * again: the module holds no state between calls, so nothing is cached —
- * the fingerprint, the progress check and the largest scroller are walked
+ * the fingerprint, the progress check and the main scroller are walked
  * on a round that then asks for the witness too, a pure walk of an
  * in-memory tree beside a device read.
  */
@@ -169,6 +171,7 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
   // Told the order the eyes saw, on the read that asked them (`RoundRead.seen`): the same told look as the tap's (ui-tree/eyes.ts#judgedWithOrder).
   const look = seen === undefined ? lookAt(tree, { ofKeyboard }) : lookTold({ tree, reading: { ofKeyboard } }, seen);
   // The look's members through getters: derived on first use, as the look derives them (a spread would evaluate them).
+  let main: { readonly rect: Rect | undefined } | undefined;
   return {
     tree,
     reading: look.reading,
@@ -178,11 +181,40 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
     get keyboard() {
       return look.keyboard;
     },
-    mainScroller: largestScroller(tree),
+    get mainScroller() {
+      main ??= { rect: mainScrollerOf(tree, look.scene, ofKeyboard) };
+      return main.rect;
+    },
     fingerprint: treeFingerprint(tree),
     loading: showsProgress(tree),
     detent: sheetDetent(tree),
   };
+}
+
+/**
+ * The screen's own scroll view for a stroke for no known target (`TreeFacts.mainScroller`), as its rect: the first of
+ * the tree's ranked candidates (ui-tree/scroll-clips.ts#Clips.mainScrollViews, meeting the tree's screen, none of the
+ * keyboard's own: `ofKeyboard`) —
+ * - a CLIPPING one (Android's largest scroller) as it is: the one candidate where some node clips;
+ * - else the first that no presented screen covers (draw-order.ts#DrawOrder.presentedOver: a sheet's surface over the
+ *   list it was presented from — form-picker's country sheet over the form's own list, which WDA does not always mark
+ *   hidden), so a sheet's own list is the one stroked; none when the topmost layer the source marks
+ *   (presentation.ts#Presentation.topmost: an alert, an action sheet, a popover, a dialog), or the one it lists alone
+ *   (presentation.ts#Presentation.alone: its root marked so), is a TYPED one, whose element takes every touch and is no
+ *   list — the screen box then, and over a layer drawn over the screen the stroke guard's presented stop
+ *   (stroke-plan.ts#planStroke's `hold`);
+ * - undefined when none is left, and on idb's flat list, which lists no scroll view.
+ * Derived when first asked (`factsOf`'s getter): the scene's draw order, which the judgement asks for anyway.
+ */
+export function mainScrollerOf(tree: UiNode, scene: Pick<Scene, 'clips' | 'order'>, ofKeyboard: (node: UiNode) => boolean): Rect | undefined {
+  const ranked = scene.clips.mainScrollViews(screenOf(tree), ofKeyboard);
+  if (!ranked.told) return undefined;
+  const first = ranked.views[0];
+  if (first !== undefined && clipsItsContent(first)) return { ...first.rect };
+  const { topmost, alone } = scene.order.presentation;
+  if ([topmost, alone].some((layer) => layer !== undefined && isTyped(layer.kind))) return undefined;
+  const main = ranked.views.find((n) => scene.order.presentedOver(n) === undefined);
+  return main === undefined ? undefined : { ...main.rect };
 }
 
 /**

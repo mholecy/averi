@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
-import { clipsOf, isUntold, nearestOf, toldFrame, largestScroller, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
-import { dialectOf } from '../../src/ui-tree/dialect.js';
+import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
+import { clipsOf, isUntold, nearestOf, toldFrame, type ScrollViewsOf } from '../../src/ui-tree/scroll-clips.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
 import { androidTrees } from '../helpers/android-trees.js';
 import { iosTrees } from '../helpers/ios-trees.js';
+import { dialectOf } from '../../src/ui-tree/dialect.js';
+import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node as fakeNode } from '../helpers/fake.js';
 
 /**
@@ -301,16 +302,138 @@ describe('cutSliver — inherited from an ancestor cut to a sliver at the edge t
   });
 });
 
-describe('largestScroller — the screen\'s own scroll view (2026-10-09)', () => {
+describe('Clips.mainScrollViews where some node clips — the screen\'s own scroll view (2026-10-09)', () => {
   const box = (y: number, height: number, clips: boolean, children: UiNode[] = []): UiNode => ({
-    role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y, width: 1080, height }, children, ...(clips && { clipsDescendants: true as const }),
+    role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y, width: 1080, height }, children,
+    ...(clips && { clipsDescendants: true as const }),
   });
+  const main = (tree: UiNode): ScrollViewsOf =>
+    clipsOf(tree, { ancestry: true }).mainScrollViews(tree.rect, () => false);
   it('the largest clipping node by area — a carousel above the list is the smaller; none without one', () => {
     const carousel = box(300, 300, true);
     const list = box(737, 1417, true);
-    expect(largestScroller(box(0, 2220, false, [carousel, list]))).toEqual(list.rect);
-    expect(largestScroller(box(0, 2220, false, [list, carousel]))).toEqual(list.rect);
-    expect(largestScroller(box(0, 2220, false, [box(300, 300, false)]))).toBeUndefined();
+    expect(main(box(0, 2220, false, [carousel, list]))).toEqual({ told: true, views: [list] });
+    expect(main(box(0, 2220, false, [list, carousel]))).toEqual({ told: true, views: [list] });
+    expect(main(box(0, 2220, false, [box(300, 300, false)]))).toEqual({ told: true, views: [] });
+  });
+});
+
+/** The tree's `Clips` as its scene builds them (ui-tree/standing.ts#sceneOf): its dialect's three fields handed in. */
+const clipsFor = (tree: UiNode) => {
+  const { ancestry, framesUnclipped, cutsAtScreen } = dialectOf(tree);
+  return clipsOf(tree, { ancestry, unclipped: framesUnclipped, cutAtScreen: cutsAtScreen });
+};
+
+describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each dialect\'s own (A178)', () => {
+  const fixture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(name, import.meta.url), 'utf8'));
+  const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
+  /** The ranked views' rects (`told`), or `untold`. */
+  const ranked = (tree: UiNode, ofKeyboard: (n: UiNode) => boolean = () => false): readonly UiNode['rect'][] | 'untold' => {
+    const views = clipsFor(tree).mainScrollViews(screenOf(tree), ofKeyboard);
+    return views.told ? views.views.map((v) => v.rect) : 'untold';
+  };
+  const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
+  /** A row of content at the top of `rect`, 40 pt tall: what a scroll view that lists content holds. */
+  const rowAt = (rect: UiNode['rect']): UiNode =>
+    fakeNode({ role: 'text', label: 'Row', rect: { ...rect, height: Math.min(40, rect.height) } });
+  /** A scroll view of `rect`, listing a row (`rowAt`) unless given its `children`. */
+  const scrollView = (rect: UiNode['rect'], children: UiNode[] = [rowAt(rect)], extra: Partial<UiNode> = {}): UiNode =>
+    fakeNode({ role: 'scrollable', rect, children, ...extra });
+  const wdaScreen = (children: UiNode[]): UiNode => fakeNode({ role: 'container', unclippedFrames: true, rect: r(0, 0, 402, 874), children });
+
+  it('form-picker (WDA): the country sheet\'s list alone — the form\'s own list under the sheet, which WDA reports hidden, is left out', async () => {
+    const tree = await fixture(`${IOS_TRUTH}form-picker.wda.json`);
+    const hidden = [...everyNode(tree)].filter((n) => n.role === 'scrollable' && n.hidden === true).map((n) => n.rect);
+    expect(hidden).toEqual([r(0, 0, 402, 874)]);
+    expect(ranked(tree)).toEqual([r(0, 62, 402, 812)]);
+  });
+
+  it('Contacts\' New Contact sheet (WDA): its form, the list it was presented from (hidden) left out', async () => {
+    expect(ranked(await fixture('../fixtures/wda-capture-contacts-new-contact.json'))).toEqual([r(0, 62, 402, 812)]);
+  });
+
+  it('Account Detail (WDA): its transaction list before the carousel above it, the smaller', async () => {
+    expect(ranked(await fixture('../fixtures/wda-capture-account-detail-bar-shown.json'))).toEqual([r(0, 180, 402, 694), r(24, 138, 354, 85)]);
+  });
+
+  it('scroll-bounded (WDA): `upper` (402x220) before `lower` (402x180), though `lower` lists its content 1300 pt tall', async () => {
+    expect(ranked(await fixture('../fixtures/wda-capture-lab-scroll-bounded.json'))).toEqual([r(0, 110, 402, 220), r(0, 380, 402, 180)]);
+  });
+
+  it('by the area DRAWN on the screen, not the area listed: Contacts\' list laid out at 0,-437 402x1311 is drawn 402x874 — still first, over the alert\'s two; a list scrolled mostly off it ranks after a smaller one drawn whole', async () => {
+    expect(ranked(await fixture('../fixtures/wda-capture-contacts-open-in-alert.json'))).toEqual([r(0, -437, 402, 1311), r(41, 434, 320, 80), r(41, 388, 320, 46)]);
+    // Listed 402x1311, drawn 402x311 on the screen; the other listed and drawn 402x400.
+    expect(ranked(wdaScreen([scrollView(r(0, -1000, 402, 1311)), scrollView(r(0, 400, 402, 400))]))).toEqual([r(0, 400, 402, 400), r(0, -1000, 402, 1311)]);
+    // A nested scroll view laid out past its parent\'s frame is drawn inside it: listed 402x600, drawn 402x100.
+    const nested = scrollView(r(0, 500, 402, 600));
+    expect(ranked(wdaScreen([scrollView(r(0, 0, 402, 300)), scrollView(r(0, 500, 402, 100), [nested])]))).toEqual([r(0, 0, 402, 300), r(0, 500, 402, 100), r(0, 500, 402, 600)]);
+    // Drawn nowhere on the screen (wholly cut by its parent): left out.
+    const off = scrollView(r(0, 700, 402, 100));
+    expect(ranked(wdaScreen([scrollView(r(0, 500, 402, 100), [off])]))).toEqual([r(0, 500, 402, 100)]);
+  });
+
+  it('ties in tree order — the outer before a nested one of its rect; the keyboard\'s own left out', () => {
+    const inner = scrollView(r(0, 100, 402, 500), undefined, { identifier: 'inner' });
+    const outer = scrollView(r(0, 100, 402, 500), [inner], { identifier: 'outer' });
+    const views = clipsFor(wdaScreen([outer])).mainScrollViews(r(0, 0, 402, 874), () => false);
+    expect(views.told && views.views.map((v) => v.identifier)).toEqual(['outer', 'inner']);
+    const strip = scrollView(r(0, 600, 402, 44));
+    expect(ranked(wdaScreen([scrollView(r(0, 0, 402, 100)), strip]), (n) => n === strip)).toEqual([r(0, 0, 402, 100)]);
+  });
+
+  it('where some node clips (Android): the largest clipping one alone — a larger list that does not clip, and the '
+    + 'screen asked, change nothing', () => {
+    const list = fakeNode({ role: 'container', clipsDescendants: true, rect: r(0, 737, 1080, 1417) });
+    const carousel = fakeNode({ role: 'container', clipsDescendants: true, rect: r(0, 300, 1080, 300) });
+    const loose = fakeNode({ role: 'scrollable', rect: r(0, 0, 1080, 2220) });
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [carousel, loose, list] });
+    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 500), () => false)).toEqual({ told: true, views: [list] });
+  });
+
+  it('an Android dump with nothing clipping: told, none — a `scrollable` node that does not clip (a ScrollView or an '
+    + 'empty RecyclerView uiautomator marks `scrollable="false"`) is not ranked, as before A178', () => {
+    const loose = scrollView(r(0, 0, 1080, 2220));
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [loose] });
+    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 2220), () => false)).toEqual({ told: true, views: [] });
+  });
+
+  it('a WDA scroll view that lists no content of any area (an empty state) is left out: nothing under it, or only '
+    + 'nodes of no area', () => {
+    const bare = scrollView(r(0, 100, 402, 700), []);
+    const zero = scrollView(r(0, 100, 402, 700), [fakeNode({ role: 'other', rect: r(0, 100, 402, 0) })]);
+    const listing = scrollView(r(0, 820, 402, 40));
+    expect(ranked(wdaScreen([bare]))).toEqual([]);
+    expect(ranked(wdaScreen([zero, listing]))).toEqual([r(0, 820, 402, 40)]);
+    // Its content a scroll view of its own that lists some: kept, and the nested one after it.
+    const inner = scrollView(r(0, 100, 402, 700));
+    const outer = scrollView(r(0, 100, 402, 700), [inner]);
+    expect(ranked(wdaScreen([outer]))).toEqual([r(0, 100, 402, 700), r(0, 100, 402, 700)]);
+  });
+
+  it('a WDA scroll view listing only its scroll indicators (draw-order.ts\'s `scrollIndicator`) and wrappers of '
+    + 'nothing is left out: WDA\'s shape of an empty list', () => {
+    const view = r(0, 100, 402, 700);
+    const indicator = (label: string, rect: UiNode['rect'], thumb: UiNode['rect']): UiNode =>
+      fakeNode({ role: 'container', label, value: '0 %', rect,
+        children: [fakeNode({ role: 'container', rect: thumb })] });
+    const indicators = [
+      indicator('Vertical scroll bar, 1 page', r(369, 100, 30, 694), r(393, 103, 3, 688)),
+      indicator('Horizontal scroll bar, 1 page', r(0, 767, 402, 30), r(3, 791, 396, 3)),
+    ];
+    const wrapper = (children: UiNode[] = []): UiNode => fakeNode({ role: 'container', rect: view, children });
+    expect(ranked(wdaScreen([scrollView(view, [wrapper([wrapper()]), ...indicators])]))).toEqual([]);
+    expect(ranked(wdaScreen([scrollView(view, indicators)]))).toEqual([]);
+    // A row in the wrapper, or beside the indicators, is content: ranked.
+    expect(ranked(wdaScreen([scrollView(view, [wrapper([rowAt(view)]), ...indicators])]))).toEqual([view]);
+    expect(ranked(wdaScreen([scrollView(view, [rowAt(view), ...indicators])]))).toEqual([view]);
+    // A labelled container is no wrapper of nothing: ranked.
+    const named = fakeNode({ role: 'container', label: 'No messages', rect: r(0, 300, 402, 60) });
+    expect(ranked(wdaScreen([scrollView(view, [named, ...indicators])]))).toEqual([view]);
+  });
+
+  it('idb\'s flat list: untold — it lists no scroll view', async () => {
+    const flat = parseIdbDescribeAll(await readFile(new URL(`${IOS_TRUTH}scroll-bounded.idb.json`, import.meta.url), 'utf8'));
+    expect(clipsFor(flat).mainScrollViews(screenOf(flat), () => false)).toEqual({ told: false });
   });
 });
 
@@ -492,11 +615,6 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     return answer.views;
   };
   const truth = async (dir: string, name: string): Promise<string> => readFile(new URL(`../fixtures/truth/${dir}/${name}`, import.meta.url), 'utf8');
-  /** The tree's `Clips` as its scene builds them (ui-tree/standing.ts#sceneOf): its dialect's three fields handed in. */
-  const clipsFor = (tree: UiNode) => {
-    const { ancestry, framesUnclipped, cutsAtScreen } = dialectOf(tree);
-    return clipsOf(tree, { ancestry, unclipped: framesUnclipped, cutAtScreen: cutsAtScreen });
-  };
 
   it("the lab's scroll-bounded on WDA, which marks nothing clipping: O and F are rows of `lower`, W of `upper` — each its own list; idb's flat twin lists no scroll view: untold", async () => {
     const wda = parseWdaSourceValue(JSON.parse(await truth('ios-iphone17-ios27', 'scroll-bounded.wda.json')));

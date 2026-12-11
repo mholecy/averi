@@ -2120,13 +2120,13 @@ failure is dropped, since the open throws its own error. The first run, before t
 
 ## Amendment: geometry.ts splits, and scroll-clips.ts takes a floor of its own (2026-11-17, backlog A75)
 
-A75 moved the scroll clips (`Clips`, `clipsOf`, the drawn frame, the evidenced cuts and `largestScroller`) out of
-src/ui-tree/geometry.ts into src/ui-tree/scroll-clips.ts, and their tests with them: geometry-clips.test.ts became
-scroll-clips.test.ts and took geometry-viewport.test.ts's drawn-frame and screen-edge cases (drawnPart, isUntold,
-toldFrame, cutAtScreenEdges), and geometry.test.ts's tree cases went to scroll-clips-trees.test.ts. scope.json gives the
-new module its own `core` entry, tested by `tests/ui-tree/scroll-clips*.test.ts`; geometry.ts keeps
-`tests/ui-tree/geometry*.test.ts`. The group's test set holds the same cases as before, so the cross-module kills the
-D45 amendment describes still count.
+A75 moved the scroll clips (`Clips`, `clipsOf`, the drawn frame, the evidenced cuts and the largest scroller, a function
+A178 removed) out of src/ui-tree/geometry.ts into src/ui-tree/scroll-clips.ts, and their tests with them:
+geometry-clips.test.ts became scroll-clips.test.ts and took geometry-viewport.test.ts's drawn-frame and screen-edge
+cases (drawnPart, isUntold, toldFrame, cutAtScreenEdges), and geometry.test.ts's tree cases went to
+scroll-clips-trees.test.ts. scope.json gives the new module its own `core` entry, tested by
+`tests/ui-tree/scroll-clips*.test.ts`; geometry.ts keeps `tests/ui-tree/geometry*.test.ts`. The group's test set holds
+the same cases as before, so the cross-module kills the D45 amendment describes still count.
 
 Cold run of the two (`npm run mutate -- --group core --force --mutate
 src/ui-tree/geometry.ts,src/ui-tree/scroll-clips.ts --tempDirName reports/mutation/stryker-tmp-a75`, 70 s): geometry.ts

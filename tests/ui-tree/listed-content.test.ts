@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { iosTrees } from '../helpers/ios-trees.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
+import { keyboardSideNodes } from '../../src/ui-tree/soft-keyboard.js';
 
 /**
  * What a read lists of a scroll view's content toward an edge (ui-tree/scroll-clips.ts#Clips.contentToward,
@@ -71,14 +73,15 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
     expect(sceneOf(noCard).clips.contentToward(carousel, 'top')).toEqual({ kind: 'listed' });
   });
 
-  it('every committed Android capture\'s largest scroller (where a stroke for a target not in the tree goes) lists content that shows motion, along either axis', () => {
+  it('every committed Android capture\'s main scroll view, its largest clipping one ('
+    + 'where a stroke for a target not in the tree goes) lists content that shows motion, along either axis', () => {
     const dirs = ['../fixtures/truth/android-averi_lab-api33/', '../fixtures/truth/android-rn-averi_lab-api33/', '../fixtures/'].map((d) => new URL(d, import.meta.url));
     const read: string[] = [];
     const blank: string[] = [];
     for (const dir of dirs) {
       for (const f of readdirSync(dir).filter((x) => x.endsWith('.xml'))) {
         const tree = parseDump(readFileSync(new URL(f, dir), 'utf8'));
-        const main = largestScroller(tree);
+        const main = mainScrollerOf(tree, sceneOf(tree), () => false);
         if (main === undefined) continue;
         read.push(f);
         const { clips } = sceneOf(tree);
@@ -86,6 +89,22 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
       }
     }
     expect(read.length).toBeGreaterThan(20);
+    expect(blank).toEqual([]);
+  });
+
+  it('every committed WDA capture\'s main scroller (A178: the scroll view drawn largest, interact/scroll-read.ts#mainScrollerOf) lists content: never blank along either axis — `ends` where the tree shows its content ending, else listed', async () => {
+    const read: string[] = [];
+    const blank: string[] = [];
+    for (const [name, tree] of await iosTrees()) {
+      if (!name.startsWith('wda-') && !name.endsWith('.wda.json')) continue;
+      const keys = keyboardSideNodes(tree);
+      const scene = sceneOf(tree);
+      const main = mainScrollerOf(tree, scene, (n) => keys.has(n));
+      if (main === undefined) continue;
+      read.push(name);
+      for (const edge of ['top', 'bottom', 'left', 'right'] as const) if (scene.clips.contentToward(main, edge)?.kind === 'blank') blank.push(`${name} ${edge}`);
+    }
+    expect(read.length).toBeGreaterThan(30);
     expect(blank).toEqual([]);
   });
 });
@@ -132,7 +151,7 @@ describe('Clips.contentToward — rows each spanning the stroke\'s axis, lying a
    * unchanged reads end that stroke's call as they did. One node spanning it (LV1's undescribed image) stays `blank`.
    */
   const tree = parseDump(readFileSync(new URL('form-picker.xml', LAB), 'utf8'));
-  const list = largestScroller(tree)!;
+  const list = mainScrollerOf(tree, sceneOf(tree), () => false)!;
 
   it('form-picker\'s list, asked left and right: listed', () => {
     expect(list).toEqual({ x: 0, y: 221, width: 1080, height: 1933 });

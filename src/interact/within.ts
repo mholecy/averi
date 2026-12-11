@@ -9,10 +9,10 @@ import { axisOf, type Direction } from './swipe.js';
 
 /**
  * `scroll_until`'s `within` (D78): the scroll view the caller names for the strokes to go over until the target is
- * first read — before that read the plan strokes the screen's largest scroller and the scroll views nested in it
- * (interact/stroke-plan.ts#candidatesOf), so a row of a SIBLING list (the lab's `scroll-bounded`: O and F, rows of
- * `lower`, beside the larger `upper`) is never reached. Named here as the caller can name it (ADR 0010's D78
- * amendment):
+ * first read — before that read the plan strokes the screen's main scroll view (scroll-read.ts#TreeFacts.mainScroller)
+ * and the scroll views nested in it (interact/stroke-plan.ts#candidatesOf), so a row of a SIBLING list (the lab's
+ * `scroll-bounded`: O and F, rows of `lower`, beside the larger `upper`) is never reached. Named here as the caller can
+ * name it (ADR 0010's D78 amendment):
  * - a SELECTOR of exactly one node — a selector string (the MCP tool's), or an element spec (a flow's `scroll_until`,
  *   D81: matched as a step's `element` is, ui-tree/selectors.ts#findTarget, every field exact) — by one rule: the
  *   scroll view of that node's very rect (ui-tree/scroll-containers.ts#isScrollViewOf, through `Clips.axesOf` — the
@@ -31,7 +31,7 @@ import { axisOf, type Direction } from './swipe.js';
  *
  * Every refusal is `scroll_until`'s stop before any swipe (scroll-rounds.ts's `within` stop, its words
  * scroll-text.ts's) but `noRoom` (D80), which the stroke plan finds at any round and stops after the swipes sent: no
- * silent fallback to the largest scroller, nor to the gesture box whole — a caller who named a list and had another
+ * silent fallback to the main scroll view, nor to the gesture box whole — a caller who named a list and had another
  * stroked would read the exhausted reply as that list's. On a tree that lists no scroll view (idb's flat list,
  * dialect.ts#TreeDialect.ancestry) nothing can be named: refused whatever the form.
  *
