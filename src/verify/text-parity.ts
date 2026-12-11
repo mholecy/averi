@@ -1025,8 +1025,10 @@ export interface OcrExpectation {
  * Only the OCR work — encoding the frame and the recognizer call — is
  * caught. A throw from anything else here is this code's own bug, not an OCR
  * failure, and propagates out of the poll rather than being dressed as a
- * reading (the regex, the one thing in the verdict that could throw on
- * input, is refused at parse). The frame's scale note rides along on the
+ * reading — the regex too: refused at parse when it does not compile, it
+ * throws a UserRegexError when it gives no verdict on the reading
+ * (ocr-fold.ts#readingMatch, ADR 0048), which the assert's verdict maps
+ * (assert.ts#Verifier.decided). The frame's scale note rides along on the
  * verdicts built from the recognizer's reading — an unread region or an
  * evaluated one — before the fail-closed tail when there is one; a
  * recognizer that threw carries none, and a rect with no region has none.

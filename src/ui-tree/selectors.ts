@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Point, Selector, UiNode } from '../adapters/types.js';
 import { errorMessage } from '../util/error-message.js';
+import { matchBudget, userRegex, type UserRegex } from '../util/user-regex.js';
 import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
 import { printedText } from './masked-value.js';
@@ -24,7 +25,7 @@ type Field = 'id' | 'text' | 'role' | 'label' | 'value';
 /** One condition; a `re` one carries its pattern, compiled once at parse for every node it is tested on. */
 type Condition =
   | { readonly field: Field; readonly op: 'eq'; readonly value: string }
-  | { readonly field: Field; readonly op: 're'; readonly value: string; readonly re: RegExp };
+  | { readonly field: Field; readonly op: 're'; readonly value: string; readonly re: UserRegex };
 
 const CONDITION_RE = /(id|text|role|label|value)([:~])(?:"([^"]*)"|(\S+))/gy;
 
@@ -59,12 +60,13 @@ export function parseSelector(selector: Selector): Condition[] {
 }
 
 /**
- * `value` compiled as the matcher tests it (no flags), or a throw of the engine's diagnosis ("Invalid regular
- * expression: /Pay (/: Unterminated group") naming `written`, the condition as the selector spells it.
+ * `value` compiled as the matcher tests it (no flags, under util/user-regex.ts's bound), or a throw of the engine's
+ * diagnosis ("Invalid regular expression: /Pay (/: Unterminated group") naming `written`, the condition as the selector
+ * spells it.
  */
-function compiled(written: string, value: string): RegExp {
+function compiled(written: string, value: string): UserRegex {
   try {
-    return new RegExp(value);
+    return userRegex(value);
   } catch (e) {
     throw new Error(`${errorMessage(e)} — in the selector's ${written}`);
   }
@@ -144,21 +146,41 @@ function fieldValues(node: UiNode, field: Field): (string | null)[] {
  */
 export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
 
-function matches(node: UiNode, conditions: Condition[]): boolean {
-  return conditions.every((cond) => {
-    const values = fieldValues(node, cond.field).filter((v): v is string => v !== null);
-    if (cond.op === 'eq') return values.includes(cond.value);
-    return values.some((v) => cond.re.test(v));
-  });
-}
+/** The strings of `field` a condition on it reads, of every node in `nodes`. */
+const valuesOf = (nodes: UiNode[], field: Field): string[] =>
+  nodes.flatMap((node) => fieldValues(node, field).filter((v): v is string => v !== null));
 
+/**
+ * Each node under `root` that every condition holds of. One walk keeps the nodes every `eq` condition and every `re`
+ * condition on the linear engine holds of; each `re` condition off it then tests, in one worker call
+ * (util/user-regex.ts#UserRegex.matchMap), only the distinct strings of the nodes still kept, and keeps those it holds
+ * of. A node at a time, each a worker round trip, a 1500-node tree took 32–36 ms, and twenty nodes each near the
+ * budget held the server for 1.4 s with no throw; testing every node's string first, an `id:` that leaves one node
+ * still ran the pattern on every other label in the tree (ADR 0048). The calls of one resolution share one
+ * MatchBudget.
+ */
 function findMatching(root: UiNode, conditions: Condition[]): UiNode[] {
-  const found: UiNode[] = [];
+  const holdsOf = (node: UiNode, field: Field, holds: (v: string) => boolean): boolean =>
+    fieldValues(node, field).some((v) => v !== null && holds(v));
+  type InWorker = Extract<Condition, { op: 're' }>;
+  const inWorker = conditions.filter((cond): cond is InWorker => cond.op === 're' && !cond.re.linear);
+  let found: UiNode[] = [];
   const walk = (node: UiNode) => {
-    if (matches(node, conditions)) found.push(node);
+    const matches = conditions.every(
+      (cond) =>
+        inWorker.includes(cond as InWorker) ||
+        holdsOf(node, cond.field, cond.op === 'eq' ? (v) => v === cond.value : (v) => cond.re.test(v)),
+    );
+    if (matches) found.push(node);
     node.children.forEach(walk);
   };
   walk(root);
+  const budget = matchBudget();
+  for (const cond of inWorker) {
+    if (found.length === 0) break;
+    const tested = cond.re.matchMap(valuesOf(found, cond.field), budget);
+    found = found.filter((node) => holdsOf(node, cond.field, (v) => tested.get(v) === true));
+  }
   return found;
 }
 
@@ -219,9 +241,9 @@ export const withArea = (found: readonly UiNode[]): UiNode[] => found.filter(has
 
 /**
  * The id a target names ALONE — one exact `id` and nothing else (`id:"x"`, `{ id: x }`) — or undefined. Only then is
- * "no tree read held a match" a statement about the id (miss.ts's `noIdListed`, `idUnlisted`): the fields AND (`matches`), so
- * `{ id, text }` misses with the id in every read when the text is what never matched; and a regex id (`id~"…"`)
- * names no one id.
+ * "no tree read held a match" a statement about the id (miss.ts's `noIdListed`, `idUnlisted`): the fields AND
+ * (`findMatching`), so `{ id, text }` misses with the id in every read when the text is what never matched; and a
+ * regex id (`id~"…"`) names no one id.
  */
 export function soleIdOf(target: Target): string | undefined {
   const conditions = typeof target === 'string' ? parseSelector(target) : conditionsOf(target);

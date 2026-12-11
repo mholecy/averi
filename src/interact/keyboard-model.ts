@@ -6,6 +6,7 @@ import { tapPoint } from '../ui-tree/selectors.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
 import { errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
+import { UserRegexError } from '../util/user-regex.js';
 import { AmbiguityRefusal, resolveSettled, type Resolved, type ResolvedSettled, type SettleOptions, type Target } from './resolve.js';
 
 /**
@@ -249,16 +250,18 @@ export interface LookedAgain {
  * fails — the target not coming back, or coming back ambiguous — is the
  * caller's error over `failedLookMessage`: the trace must still show what
  * the guard found or did before, or a timeout here reads as a plain slow
- * screen — except a PersistentReadError, which passes through as it came
- * (ADR 0036). No pause of its own: the caller sleeps KEYBOARD_HIDE_DELAY_MS
- * first (`confirmHidden` does for its looks).
+ * screen — except a PersistentReadError (ADR 0036) or a user's pattern that
+ * gave no verdict (util/user-regex.ts#UserRegexError, ADR 0048), which pass
+ * through as they came: neither is a target that did not come back. No
+ * pause of its own: the caller sleeps KEYBOARD_HIDE_DELAY_MS first
+ * (`confirmHidden` does for its looks).
  */
 export async function lookAgain(adapter: KeyboardAdapter, target: Target, opts: GuardOptions, failed: (e: unknown) => KeyboardGuardError): Promise<LookedAgain> {
   let resolved: SeenLook;
   try {
     resolved = seenLook(adapter, await resolveSettled(adapter, target, opts));
   } catch (e) {
-    if (e instanceof PersistentReadError) throw e;
+    if (e instanceof PersistentReadError || e instanceof UserRegexError) throw e;
     throw failed(e);
   }
   const point = tapPoint(resolved.node);

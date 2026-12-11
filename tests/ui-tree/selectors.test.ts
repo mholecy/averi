@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
 import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
+import { MATCH_BUDGET_MS, RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
   role: 'container',
@@ -43,7 +44,7 @@ describe('parseSelector', () => {
   it('parses multiple conditions including regex', () => {
     expect(parseSelector('role:button label~"Pay.*"')).toEqual([
       { field: 'role', op: 'eq', value: 'button' },
-      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
+      { field: 'label', op: 're', value: 'Pay.*', re: userRegex('Pay.*') },
     ]);
   });
 
@@ -67,7 +68,7 @@ describe('parseSelector', () => {
   it('any whitespace separates conditions, as a space does (a tab, a newline)', () => {
     const both = [
       { field: 'role', op: 'eq', value: 'button' },
-      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
+      { field: 'label', op: 're', value: 'Pay.*', re: userRegex('Pay.*') },
     ];
     expect(parseSelector('role:button\tlabel~"Pay.*"')).toEqual(both);
     expect(parseSelector('role:button \n\t label~"Pay.*"')).toEqual(both);
@@ -384,5 +385,91 @@ describe('findBySpec — derived from the selector matcher, pinned against its d
   it('an empty spec matches every node, in pre-order', () => {
     expect(findBySpec(tree, {})).toEqual(expectedBySpec(tree, {}));
     expect(findBySpec(tree, {})[0]).toBe(tree);
+  });
+});
+
+// A195 (ADR 0048): a selector's `~` pattern runs under util/user-regex.ts's bound.
+describe('a selector regex runs under the bound', () => {
+  const slow = node({ role: 'text', label: `${'e'.repeat(30)}!` });
+  const root = node({ role: 'container', children: [node({ role: 'button', label: 'Pay' }), slow] });
+
+  it('an ambiguous pattern the linear engine runs answers at once: Pay matches, the bang fails late', () => {
+    const start = performance.now();
+    expect(findAll(root, String.raw`label~"^(\w+\s?)+$"`).map((n) => n.label)).toEqual(['Pay']);
+    expect(performance.now() - start).toBeLessThan(400);
+  });
+
+  it('one off the linear engine that runs past the bound throws: no "not found" from a stopped match', () => {
+    expect(() => findAll(root, String.raw`label~"^(?=e)(\w+\s?)+$"`)).toThrow(RegexTimeoutError);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // A node at a time, each a worker round trip, a 1500-node tree took 32–36 ms off the linear engine (ADR 0048).
+  it('a resolution off the linear engine tests the distinct strings of the tree in one call per condition', () => {
+    const labels = Array.from({ length: 1_500 }, (_, i) => node({ role: 'text', label: `row ${i % 500}`, value: 'v' }));
+    const big = node({ role: 'container', children: labels });
+    const re = userRegex('^(?!x)row 4\\d\\d$');
+    expect(re.linear).toBe(false);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    const test = vi.spyOn(re, 'test');
+    const found = findAll(big, String.raw`role:text label~"^(?!x)row 4\d\d$"`);
+    expect(found).toHaveLength(300);
+    expect(found.every((n) => /^row 4\d\d$/.test(n.label ?? ''))).toBe(true);
+    expect(test).not.toHaveBeenCalled();
+    expect(matchMap).toHaveBeenCalledTimes(1);
+    expect(new Set(matchMap.mock.calls[0][0])).toEqual(new Set(labels.map((n) => n.label)));
+  });
+
+  // Twenty nodes each a fifth of the budget or more held the server 1.4 s, a node at a time, with no throw.
+  it('slow nodes are stopped at one budget for the whole resolution, though no node alone would reach it', () => {
+    const many = node({
+      role: 'container',
+      children: Array.from({ length: 20 }, (_, i) => node({ role: 'text', label: `${'e'.repeat(22)}${'!'.repeat(i + 1)}` })),
+    });
+    const start = performance.now();
+    expect(() => findAll(many, String.raw`label~"^(?=e)(\w+\s?)+$"`)).toThrow(/on one of 20 inputs/);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+
+  it('regex conditions share the budget: every worker call of a resolution draws on one MatchBudget', () => {
+    const tree = node({
+      role: 'container',
+      children: [1, 2, 3].map((i) => node({ role: 'text', label: `a${i}`, value: `b${i}`, identifier: `c${i}` })),
+    });
+    const re = userRegex(String.raw`^(?=\w)\w\d$`);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    const pattern = String.raw`~"^(?=\w)\w\d$"`;
+    expect(findAll(tree, `label${pattern} value${pattern} id${pattern}`)).toHaveLength(3);
+    expect(matchMap).toHaveBeenCalledTimes(3);
+    const budgets = matchMap.mock.calls.map(([, budget]) => budget);
+    expect(budgets[0]).toBeDefined();
+    expect(budgets.every((b) => b === budgets[0])).toBe(true);
+    expect(budgets[0]!.remainingMs).toBeLessThan(MATCH_BUDGET_MS);
+  });
+
+  it('a worker condition reads only the nodes the other conditions left: an id narrows before a slow label is tried', () => {
+    const tree = node({
+      role: 'container',
+      children: [node({ role: 'text', identifier: 'search', label: 'eee' }), node({ role: 'text', identifier: 'para', label: `${'e'.repeat(30)}!` })],
+    });
+    const found = findAll(tree, String.raw`id:search label~"^(?=e)(\w+\s?)+$"`);
+    expect(found.map((n) => n.identifier)).toEqual(['search']);
+  });
+
+  it('a worker condition reads only the nodes an earlier worker condition left', () => {
+    const tree = node({
+      role: 'container',
+      children: [
+        node({ role: 'text', label: 'eee', value: 'fff' }),
+        node({ role: 'text', label: 'zzz', value: `${'e'.repeat(30)}!` }),
+      ],
+    });
+    const re = userRegex(String.raw`^(?=e)(\w+\s?)+$`);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    findAll(tree, String.raw`label~"^(?=e)(\w+\s?)+$" value~"^(?=e)(\w+\s?)+$"`);
+    expect(matchMap.mock.calls.map(([inputs]) => inputs)).toEqual([['eee', 'zzz'], ['fff']]);
   });
 });

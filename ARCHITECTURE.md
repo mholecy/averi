@@ -366,7 +366,8 @@ one cached adapter per device; **`configPath`** — where the call's averi.yaml 
 Leaves every layer may reach: `duration.ts` (`durationSchema`, the one parser of a timeout, refused at load),
 `count.ts`, `error-message.ts`, `note-line.ts` (`withNoteLine`: a claim note's one `⚠` line, said once),
 `read-failure.ts` (`readFailure`: why a file read failed, one wording for the contract and the project files),
-`regex.ts` (a regex field validated where it is parsed), `sleep.ts` (one owner, so
+`regex.ts` (a regex field validated where it is parsed), `user-regex.ts` (`userRegex`: every pattern a user writes
+compiles and matches there, under a time bound, ADR 0048), `sleep.ts` (one owner, so
 "waits, not sleeps" stays a rule), `version.ts` (the package version, read at runtime).
 
 
@@ -486,7 +487,7 @@ children}` plus the optional source marks `adapters/types.ts#UiNode` documents (
 
 **Selectors** resolve against it on either OS (`ui-tree/selectors.ts`): whitespace-separated conditions, all must match —
 `id:login_pin_field`, `text:"Continue"`, `role:button label~"Pay.*"`. Fields `id`, `text`, `role`, `label`, `value`;
-`:` exact, `~` an unanchored regex; `text` matches label or value.
+`:` exact, `~` an unanchored regex, matched under a time bound (ADR 0048); `text` matches label or value.
 
 ---
 

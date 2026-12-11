@@ -10,6 +10,7 @@ import { readKeyboard, type Covering } from '../../src/ui-tree/keyboard-cover.js
 import { admitted } from '../helpers/android-dumps.js';
 import { FAST, FakeAdapter, node, recorded, screen } from '../helpers/fake.js';
 import { boundReads } from '../helpers/terminal-read.js';
+import { RegexTimeoutError } from '../../src/util/user-regex.js';
 
 // The WINDOW model (interact/keyboard-window.ts: Android, the adapter has the
 // keyboard oracle), through the module's interface — tapElement, fillField,
@@ -311,6 +312,22 @@ describe('tapElement — a target under the Android soft keyboard is not tapped 
       });
     };
     await expect(tapElement(fake, 'id:login_submit', FAST)).rejects.toBe(wedged);
+    expect(fake.keys).toEqual(['back']);
+    expect(fake.taps).toEqual([]);
+  });
+
+  // A195 (ADR 0048): a user's pattern stopped at its bound on the look after back is no verdict, not a target that
+  // did not come back — wrapped in AfterKeyboardDismissal, an enclosing `optional:` would skip it as one.
+  it('a selector pattern stopped at its bound on the look after back: thrown as it came, not wrapped', async () => {
+    const fake = loginFake();
+    submit(fake).label = 'eee';
+    fake.onKey = (key, self) => {
+      if (key !== 'back') return;
+      submit(self).rect.y = SUBMIT_AFTER_RESIZE_Y;
+      self.live().children[0].label = `${'e'.repeat(30)}!`;
+    };
+    const error = await tapElement(fake, String.raw`label~"^(?=e)(\w+\s?)+$"`, FAST).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RegexTimeoutError);
     expect(fake.keys).toEqual(['back']);
     expect(fake.taps).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatLogExcerpt, LOG_MAX_LINES } from '../../src/run/log-excerpt.js';
+import { RegexTimeoutError } from '../../src/util/user-regex.js';
 
 describe('formatLogExcerpt', () => {
   const lines = (n: number, prefix = 'line'): string[] =>
@@ -37,5 +38,13 @@ describe('formatLogExcerpt', () => {
     expect(out).toContain('[truncated: showing last 2 of 3 lines]');
     expect(out).toContain('keep 2');
     expect(out).not.toContain('drop');
+  });
+
+  // A195 (ADR 0048): the grep runs under util/user-regex.ts's bound. Past it there is no count to give, so it throws
+  // rather than say "matched 0".
+  it('a grep stopped at its bound throws, naming the line, never "matched 0"', () => {
+    const slow = `${'e'.repeat(30)}!`;
+    expect(() => formatLogExcerpt(['ok', slow], String.raw`^(\w+\s?)+$`)).toThrow(RegexTimeoutError);
+    expect(() => formatLogExcerpt(['ok', slow], String.raw`^(\w+\s?)+$`)).toThrow(JSON.stringify(slow));
   });
 });
