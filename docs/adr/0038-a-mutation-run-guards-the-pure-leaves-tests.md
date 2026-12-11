@@ -43,6 +43,8 @@ Amended 2026-12-01 (A98: the runner core of scripts/truth/batch/ leaves core for
 mcp/lifecycle.ts and A93's adapters/exec.ts joined the run — see the A98 amendment at the end).
 Amended 2026-12-02 (A110: fill-landing.test.ts's small-alphabet sweep bounded — see the A110 amendment at the end).
 Amended 2026-12-03 (A146: ui-tree/screen-identity.ts joined the core run — see the A146 amendment at the end).
+Amended 2026-12-11 (A172: adapters/wda-runner.ts and adapters/wda.ts joined the run as a sixth group, `wda` — see
+the A172 amendment at the end).
 
 ## Context
 
@@ -2236,3 +2238,39 @@ tests/truth/live-changed.test.ts. tests/interact/motion-ledger.test.ts, which re
 ui-tree/standing.ts and so stays in the `scene` group's run; screen-identity.test.ts asks nodeIdentity, listedOnce and
 sameTreeWithinPixel directly instead. Measured cold and alone (`npm run mutate -- --group core --force --mutate
 src/ui-tree/screen-identity.ts`, 30 s): 88.64 %, 308 mutants, 35 survived, 0 without coverage; floor 86.
+
+## Amendment: the WebDriverAgent adapter joins the run, in a group of its own (2026-12-11, backlog A172)
+
+src/adapters/wda-runner.ts (one runner's spawn, ready look and drain) and src/adapters/wda.ts (the WdaServer over it:
+the single-flight start, the session, the keys and /source calls, the build) join the run. Neither is a pure leaf: both
+reach fetch, spawn and exec, and their tests hand them fakes (tests/helpers/fake-wda.ts), so every mutant is tested
+off-device. wda-runner.ts is tested by tests/adapters/wda-runner.test.ts, wda.test.ts and wda-clock.test.ts; wda.ts by
+wda.test.ts, wda-clock.test.ts and wda-tree-source.test.ts.
+
+**A sixth group, `wda`.** In `core` the two would add about 800 mutants and test files whose drains wait in real time,
+to a group already near its ~480 s line (the A98 amendment). A first try with both in core went past the group's 600 s
+bound, though with two other core runs on the machine, so that time proves nothing either way. On their own they run in
+80 s. GROUPS is core, batch, android, wda, scene, lab (scripts/mutation/group.mjs); `npm run mutate -- --force` and
+docs/release.md's Gate A run all six. wda's tests import core's modules (adapters/exec.ts, ui-tree/selectors.ts,
+adapters/ios-typing.ts) and no test of scene or lab imports a wda module, so the place after android holds
+tests/mutation/group.test.ts's guard.
+
+Measured cold, with no other Stryker's temp dir live in any checkout (`npm run mutate -- --group wda --force`, 80 s,
+load 5 → 9): **wda-runner.ts 88.11 %** (412 mutants, 44 survived, 5 without coverage; 88.35 % after the code review,
+below) and **wda.ts 88.13 %** (379 mutants, 44 survived, 1 without coverage); floor 86 each, two under the score's whole
+number. The cheap survivors of a narrowed first look (wda.ts then 75.46 %) were killed by tests first: a failed session
+forgotten, the session id read at the top level or under `value` and refused when empty or not a string, a refused
+/wda/keys not taken for a lost session, the build's exact command line and its log, isBuilt's filter on the xctestrun,
+and lsof's exact options. Among the rest: words of error messages, the real fetch, spawn and kill defaults, the words of
+the DerivedData default path under ~/Library, resetWdaPortAllocatorForTests's body, the error readers' optional chains,
+`{ cause }` objects, the spawn's detach and fd closes, the deadlines' `<` against `<=`, the drain's end and owner
+guards, the probe budget's clamp, and assertNotStopped's earlier checkpoints, which a later one covers. Of those named,
+three are equivalent, all in wda.ts: the restart's stop() before a drain that kills anyway, `stopEpoch--`, and
+ensureRunning's `if (this.inflight === p)`, since inflight is always p when p settles. The others are untested, not
+equivalent.
+
+The code review found one survivor the fake hid: tests/helpers/fake-wda.ts#fakeSpawn handed a listener of any event but
+'exit' to the error listeners, so `child.once('error', …)` with its event emptied passed. In node that listener would
+never hear a spawn's async ENOENT, which, unheard, throws out of the MCP server. The fake now hears 'exit' and 'error'
+only and throws on any other name, and the mutant is killed: wda-runner.ts 88.35 % (the wda group cold, 77 s, load 4; 43
+survived), floor 86 unchanged.

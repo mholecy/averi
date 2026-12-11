@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
 import { SYSTEM_ALERT_SOURCE_TIMEOUT_MS, type FetchFn } from '../../src/adapters/wda.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
@@ -39,6 +39,24 @@ const WDA_ENVELOPE = {
 const ACTIVE_LAB = { value: { pid: 4242, bundleId: 'dev.averi.lab', name: '', processArguments: {} }, sessionId: null };
 
 /**
+ * Every source a test made, its server stopped after it: each spawn adds a process 'exit' hook until stop() removes it.
+ * Stopped through the private server field, not dispose(): dispose() is shutdown(), which awaits the runner's drain and
+ * would add up to ~1.4 s to every test.
+ */
+const made: WdaTreeSource[] = [];
+
+/** A WdaTreeSource over `opts`, its server stopped after the test (afterEach below). */
+function tracked(opts: ConstructorParameters<typeof WdaTreeSource>[0]): WdaTreeSource {
+  const source = new WdaTreeSource(opts);
+  made.push(source);
+  return source;
+}
+
+afterEach(() => {
+  for (const source of made.splice(0)) (source as unknown as { server: { stop(): void } }).server.stop();
+});
+
+/**
  * A REAL WdaServer behind the fakes that drive its own tests: /status is
  * refused until our fake spawn ran and again once that child was signalled (a later spawn answers)
  * (the port goes quiet the moment xcodebuild's teardown runs, as on the
@@ -61,7 +79,7 @@ async function setup(
     return sourceAnswer();
   });
   const exec = fakeExec();
-  const source = new WdaTreeSource({
+  const source = tracked({
     udid: 'AAAA-1111', exec: exec.fn, fetchFn: wrap(fetcher.fn), spawnFn: spawner.fn,
     derivedDataPath: dd, pollIntervalMs: 5,
   });
@@ -183,7 +201,7 @@ describe('WdaTreeSource.bringUp — WebDriverAgent up without a tree read (treeS
   it('a WebDriverAgent that cannot come up fails it in WdaServer\'s words', async () => {
     const { dd } = await tempDerivedData(true);
     const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await expect(source.bringUp()).rejects.toThrow(/but this session did not start it/);
   });
 
@@ -219,7 +237,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
   it('bounded by WDA\'s ready timeout: a /status that never answers rejects in WDA\'s own words, the child stopped', async () => {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
-    const source = new WdaTreeSource({
+    const source = tracked({
       udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: spawner.fn,
       derivedDataPath: dd, readyTimeoutMs: 40, pollIntervalMs: 5,
     });
@@ -231,7 +249,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
   it('a start that fails rejects saying the launch touched nothing, WDA\'s error quoted and kept as the cause', async () => {
     const { dd } = await tempDerivedData(true);
     const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     const err = (await source.startBeforeLaunch('com.app').catch((e: unknown) => e)) as Error;
     const cause = err.cause as Error;
     expect(cause.message).toMatch(/but this session did not start it/);
@@ -241,7 +259,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
   it('a start that fails rejects with WDA\'s error, and is not kept: the read after it starts again', async () => {
     const { dd } = await tempDerivedData(true);
     const fetcher = fakeFetch(() => ({ status: 200, body: WDA_STATUS })); // answering before we spawned: not ours
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await expect(source.startBeforeLaunch('com.app')).rejects.toThrow(/but this session did not start it/);
     const probes = () => fetcher.urls.filter((u) => u.endsWith('/status')).length;
     const before = probes();
@@ -254,7 +272,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
     const spawner = fakeSpawn();
     const fetcher = fakeFetch(() => 'refused');
     const exec = fakeExec();
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: exec.fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: exec.fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
     await source.startBeforeLaunch('com.app');
     expect(spawner.spawns).toEqual([]);
     expect(fetcher.urls).toEqual([]);
@@ -281,7 +299,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
 
   it('released during the start (select_device mid-launch): the released error as it is, never "did not come up"', async () => {
     const { dd } = await tempDerivedData(true);
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd, pollIntervalMs: 5 });
     const starting = source.startBeforeLaunch('com.app').catch((e: unknown) => e);
     await new Promise((resolve) => setTimeout(resolve, 20));
     await source.dispose();
@@ -300,7 +318,7 @@ describe('WdaTreeSource.startBeforeLaunch — WebDriverAgent brought up before a
   it('buildCached answers whether the WebDriverAgent build is in DerivedData', async () => {
     const built = await tempDerivedData(true);
     const none = await tempDerivedData(false);
-    const at = (dd: string) => new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd });
+    const at = (dd: string) => tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd });
     expect(await at(built.dd).buildCached()).toBe(true);
     expect(await at(none.dd).buildCached()).toBe(false);
   });
@@ -629,13 +647,13 @@ describe('WdaTreeSource.typeWide — WdaServer.keys on the source\'s own server 
       if (url.endsWith('/wda/keys')) return keys();
       return { status: 200, body: WDA_ENVELOPE };
     });
-    const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const source = tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
     const keyBodies = () => fetcher.requests.filter((r) => r.url.endsWith('/wda/keys')).map((r) => (r.body as { value: string[] }).value.join(''));
     return { source, spawner, fetcher, keyBodies };
   }
 
   it('typeable is WDA_TYPEABLE: what /wda/keys types', () => {
-    expect(new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn }).typeable).toBe(WDA_TYPEABLE);
+    expect(tracked({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn }).typeable).toBe(WDA_TYPEABLE);
   });
 
   it('types the text through the one server it owns: a session, then /wda/keys with the text — after a read, no second spawn', async () => {
@@ -696,7 +714,7 @@ describe('WdaTreeSource — a read already in flight when the source is disposed
       sourceRequested = true;
       return new Promise((_, reject) => { fail = reject; });
     };
-    const source = new WdaTreeSource({
+    const source = tracked({
       udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
     });
     return { source, spawner, sourceRequested: () => sourceRequested, fail: (err: Error) => fail(err) };
