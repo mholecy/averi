@@ -291,12 +291,14 @@ function foldClass(
   let i = start + 1;
   const negated = cps[i] === '^';
   if (negated) i++;
-  // The pattern compiles as written (readingMatch), so its class closes.
-  while (cps[i] !== ']') {
+  while (i < cps.length && cps[i] !== ']') {
     const member = classMemberAt(cps, i);
     members.push(member);
     i += member.size;
   }
+  // The pattern compiles as written (readingMatch), so a class read as the
+  // engine reads it closes; one that does not is no class this can fold.
+  if (i >= cps.length) return undefined;
   const text = cps.slice(start, i + 1).join('');
   const lone: string[] = [];
   let exact = true;
