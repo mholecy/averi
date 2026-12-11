@@ -280,9 +280,10 @@ export class WdaServer {
   /**
    * Which start of OUR WebDriverAgent is up now, without asking it — or undefined when none is: a start of ours reached
    * /status and its xcodebuild has neither exited nor been stopped since (stop() and shutdown() stop it, and so does a
-   * stranger answering a look at the port, so no request is sent to that stranger after it, keys()' and source()'s
-   * included, which ask this just before they send; a restart is up again only once its own start reached /status,
-   * under a new number) — wda-runner.ts#WdaRunner.upGeneration. No device call — what the launch's foreground wait asks
+   * stranger answering a look at the port, so no route is sent to that stranger after it — keys()' and source()'s
+   * included, which ask this just before they send — and the next start's claim only asks its /status and refuses the
+   * port; a restart is up again only once its own start reached /status, under a new number) —
+   * wda-runner.ts#WdaRunner.upGeneration. No device call — what the launch's foreground wait asks
    * before activeAppInfo, so a launch never starts WDA; the number lets it remember a failed ask for one child's life.
    * A runner that died inside the simulator while xcodebuild lives on still reads as up, and ensureRunning returns at
    * once on it: activeAppInfo and keys() then fail naming the port and the log, and source() restarts it once.
