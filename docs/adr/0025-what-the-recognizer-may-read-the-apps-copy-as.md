@@ -158,5 +158,5 @@ is named. A unit's ways:
   another way — is bounded by ADR 0048: readingMatch's three attempts compile through src/util/user-regex.ts#userRegex,
   so each of the measured cases above answers in under a millisecond on V8's linear engine. A pattern off that engine
   runs under a 100 ms budget, and one stopped there throws RegexTimeoutError from whichever attempt it was. The folded
-  attempts' catches, which read an attempt the engine cannot run as no match, let that error through: a stopped match
-  is no NO MATCH. Golden Changed 0.
+  attempts' catches, which read an attempt the engine cannot run as no match (RegexEngineError included), let that
+  error through, and a worker that did not start: a stopped match is no NO MATCH. Golden Changed 0.
