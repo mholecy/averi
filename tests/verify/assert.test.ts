@@ -3350,15 +3350,29 @@ describe('a match that gives no verdict', () => {
     const rows = Array.from({ length: 30 }, (_, i) => el({ role: 'text', identifier: 'row', label: `Row ${i}` }));
     const fake = new FakeAdapter({ s: screen(...rows) }, 's');
     const re = userRegex('^(?!x)Row 29$');
-    const matchMap = vi.spyOn(re, 'matchMap');
+    const some = vi.spyOn(re, 'some');
     const test = vi.spyOn(re, 'test');
     try {
       expect(await new Verifier(fake, FAST).assert({ element: { id: 'row' }, match: '^(?!x)Row 29$' })).toMatchObject({ pass: true });
       expect(test).not.toHaveBeenCalled();
-      expect(matchMap).toHaveBeenCalledTimes(1);
-      expect([...matchMap.mock.calls[0][0]]).toHaveLength(30);
+      expect(some).toHaveBeenCalledTimes(1);
+      expect([...some.mock.calls[0][0]]).toHaveLength(30);
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it('a text that matches decides before a later one that would run past the budget, in tree order', async () => {
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        s: screen(
+          el({ role: 'text', identifier: 'row', label: 'eee' }),
+          el({ role: 'text', identifier: 'row', label: `${'e'.repeat(30)}!` }),
+        ),
+      },
+      's',
+    );
+    expect(await new Verifier(fake, FAST).assert({ element: { id: 'row' }, match: SLOW })).toMatchObject({ pass: true });
   });
 });

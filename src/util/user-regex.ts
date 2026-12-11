@@ -17,8 +17,9 @@ import { monotonicNow } from './clock.js';
  *   with `l` is itself the probe — V8 refuses a pattern its linear engine cannot run.
  * - Any other runs in a worker thread, the caller blocked on Atomics.wait for at most MATCH_BUDGET_MS; past it the
  *   worker is terminated and the match throws RegexTimeoutError. A timed-out match has no verdict: never a no-match,
- *   never evidence of absence. A batch (`matchMap`) is one worker call, and the calls that share a MatchBudget (one
- *   selector resolution, one assert's read) draw on one MATCH_BUDGET_MS between them.
+ *   never evidence of absence. A batch (`matchMap`, `some`) is one worker call, and the calls that share a MatchBudget
+ *   (one selector resolution, one assert's read) draw on one MATCH_BUDGET_MS between them. A worker that fails or
+ *   exits answers nothing: the call throws RegexWorkerError at once, and the next starts another worker.
  *
  * Every user pattern compiles here (tests/util/user-regex.test.ts's source scan refuses a `new RegExp` elsewhere that
  * is not on its list of fixed patterns, and a `.match(`, `.search(` or `.matchAll(` given anything but a regex
@@ -114,6 +115,12 @@ export interface UserRegex {
    * UserRegexError (RegexTimeoutError past what is left of the budget).
    */
   matchMap(inputs: Iterable<string>, budget?: MatchBudget): ReadonlyMap<string, boolean>;
+  /**
+   * Whether any input matches, tested in their order and stopped at the first that does, in one worker call on
+   * `budget` (a whole one when none is handed): a match before an input that would run long decides. Throws a
+   * UserRegexError when none matched before the budget ran out.
+   */
+  some(inputs: Iterable<string>, budget?: MatchBudget): boolean;
   /** `test` of each input, in order: `matchMap` of them. */
   filter(inputs: readonly string[]): boolean[];
 }
@@ -170,6 +177,10 @@ function compile(source: string, flags: string): UserRegex {
       test: (input) => linear.test(input),
       exec: (input) => matchOf(linear.exec(input)),
       matchMap,
+      some: (inputs) => {
+        for (const input of inputs) if (linear.test(input)) return true;
+        return false;
+      },
       filter: (inputs) => inputs.map((input) => linear.test(input)),
     };
   }
@@ -209,6 +220,15 @@ function compile(source: string, flags: string): UserRegex {
     test: (input) => run<boolean>('test', [input], matchBudget())[0],
     exec: (input) => run<UserMatch | null>('exec', [input], matchBudget())[0],
     matchMap,
+    // An input kept as timed out is tried last, by not being tried: the others may still match.
+    some: (inputs, budget = matchBudget()) => {
+      const distinct = [...new Set(inputs)];
+      const stopped = stoppedBefore(distinct);
+      const rest = distinct.filter((input) => !timedOut.has(input));
+      if (rest.length > 0 && run<boolean>('some', rest, budget)[0]) return true;
+      if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
+      return false;
+    },
     filter: (inputs) => {
       const tested = matchMap(inputs);
       return inputs.map((input) => tested.get(input) === true);
@@ -224,32 +244,42 @@ const longest = (inputs: readonly string[]): string => inputs.reduce((a, b) => (
 
 const matchOf = (m: RegExpExecArray | null): UserMatch | null => (m === null ? null : { index: m.index, text: m[0] });
 
-type Op = 'test' | 'exec';
+type Op = 'test' | 'exec' | 'some';
 
 const TIMED_OUT = Symbol('timed out');
 
+/** The shared word once the worker is up, before any request: requests count from it. */
+const STARTED = 1;
+
+/** The shared word a worker leaves as it exits, whatever ended it but a terminate: it answers no more. */
+const EXITED = -1;
+
+/** Patterns the worker keeps compiled: one more, and all are dropped. */
+const WORKER_KEPT = 16;
+
 /**
- * The worker: compiles each request's pattern (the last one kept) and answers on the request's own port — the
- * answers and how long they took, or what the engine threw — then flips the shared word the caller waits on.
- * CommonJS source, evaluated: no file to resolve from src/ or dist/.
+ * The worker: compiles each request's pattern (WORKER_KEPT kept) and answers on the request's own port — the
+ * answers and how long they took, or what the engine threw — then sets the shared word the caller waits on to the
+ * request's number. CommonJS source, evaluated: no file to resolve from src/ or dist/.
  */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
 const word = new Int32Array(workerData);
-let kept;
-let keptKey;
-const done = () => { Atomics.store(word, 0, 1); Atomics.notify(word, 0); };
-done();
-parentPort.on('message', ({ port, op, source, flags, inputs }) => {
+const kept = new Map();
+const flip = (value) => { Atomics.store(word, 0, value); Atomics.notify(word, 0); };
+process.on('exit', () => flip(${EXITED}));
+flip(${STARTED});
+parentPort.on('message', ({ port, seq, op, source, flags, inputs }) => {
   const began = performance.now();
   try {
     const key = flags + '/' + source;
-    if (keptKey !== key) {
-      kept = new RegExp(source, flags);
-      keptKey = key;
+    let re = kept.get(key);
+    if (re === undefined) {
+      if (kept.size >= ${WORKER_KEPT}) kept.clear();
+      re = new RegExp(source, flags);
+      kept.set(key, re);
     }
-    const re = kept;
-    const answers = op === 'test' ? inputs.map((s) => re.test(s)) : inputs.map((s) => {
+    const answers = op === 'test' ? inputs.map((s) => re.test(s)) : op === 'some' ? [inputs.some((s) => re.test(s))] : inputs.map((s) => {
       const m = re.exec(s);
       return m === null ? null : { index: m.index, text: m[0] };
     });
@@ -258,25 +288,35 @@ parentPort.on('message', ({ port, op, source, flags, inputs }) => {
     port.postMessage({ error: String(e && e.message), name: String(e && e.name) });
   }
   port.close();
-  done();
+  flip(seq);
 });
 `;
 
 interface Running {
   readonly worker: Worker;
   readonly word: Int32Array;
+  /** The number of the last request sent. */
+  sent: number;
 }
 
 let running: Running | undefined;
 
 /**
- * Wait until the shared word is no longer 0, for at most `ms`: false when it is still 0. Atomics.wait keeps its own
- * time, so a test's fake clock cannot stretch the wait, and it wakes only on the worker's notify, which follows its 1.
+ * Wait until the shared word is `value`, or EXITED, for at most `ms`; the word as the wait ends. A worker's late
+ * number for an earlier request wakes the wait and it waits on. Timed on the process's real clock, as Atomics.wait
+ * is: the suite's faked `performance` (tests/helpers/virtual-time.ts) could neither stretch nor end it.
  */
-const waitFor = (word: Int32Array, ms: number): boolean => {
-  Atomics.wait(word, 0, 0, ms);
-  return Atomics.load(word, 0) !== 0;
+const waitFor = (word: Int32Array, value: number, ms: number): number => {
+  const until = realNow() + ms;
+  for (;;) {
+    const now = Atomics.load(word, 0);
+    const left = until - realNow();
+    if (now === value || now === EXITED || left <= 0) return now;
+    Atomics.wait(word, 0, now, left);
+  }
 };
+
+const realNow = (): number => Number(process.hrtime.bigint()) / 1e6;
 
 function started(): Running {
   if (running !== undefined) return running;
@@ -285,16 +325,18 @@ function started(): Running {
   // waiting on the thread this blocks. V8's own flags are the process's, so the worker's engine is the caller's.
   const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: word.buffer, execArgv: [] });
   worker.unref();
-  // A worker that fails is gone: the next call starts another. Listened to, its error is no uncaught one that would
-  // end the server.
-  worker.on('error', () => {
+  // A worker that fails or exits is gone: the next call starts another. Listened to, its error is no uncaught one that
+  // would end the server.
+  const gone = (): void => {
     if (running?.worker === worker) running = undefined;
-  });
-  if (!waitFor(word, WORKER_START_MS)) {
+  };
+  worker.on('error', gone);
+  worker.on('exit', gone);
+  if (waitFor(word, STARTED, WORKER_START_MS) !== STARTED) {
     void worker.terminate();
     throw new RegexWorkerError(`the pattern worker did not start within ${WORKER_START_MS} ms`);
   }
-  running = { worker, word };
+  running = { worker, word, sent: STARTED };
   return running;
 }
 
@@ -303,7 +345,8 @@ export const runningWorker = (): Worker | undefined => running?.worker;
 
 /**
  * `op` of `source` on each input, in the worker, waiting at most what is left of `budget` and taking from it what the
- * matches took; TIMED_OUT past it (the worker terminated).
+ * matches took; TIMED_OUT past it (the worker terminated). A worker that exits before it answers throws
+ * RegexWorkerError: no timeout, the pattern was not what stopped it.
  */
 function inWorker(
   op: Op,
@@ -312,19 +355,21 @@ function inWorker(
   inputs: readonly string[],
   budget: MatchBudget,
 ): unknown[] | typeof TIMED_OUT {
-  const { worker, word } = started();
+  const now = started();
+  const { worker, word } = now;
+  const seq = (now.sent += 1);
   const { port1, port2 } = new MessageChannel();
-  Atomics.store(word, 0, 0);
-  worker.postMessage({ port: port2, op, source, flags, inputs }, [port2]);
-  // The worker posts its reply before it flips the word: a reply there is an answer, however late the wake.
-  Atomics.wait(word, 0, 0, budget.remainingMs);
+  worker.postMessage({ port: port2, seq, op, source, flags, inputs }, [port2]);
+  // The worker posts its reply before it sets the word: a reply there is an answer, however late the wake.
+  const ended = waitFor(word, seq, budget.remainingMs);
   const reply = receiveMessageOnPort(port1);
   port1.close();
   if (reply === undefined) {
     // Terminated, not awaited: V8 stops a running match at its next interrupt check, and the next call starts anew.
-    budget.remainingMs = 0;
     running = undefined;
     void worker.terminate();
+    if (ended === EXITED) throw new RegexWorkerError('the pattern worker exited before it answered');
+    budget.remainingMs = 0;
     return TIMED_OUT;
   }
   const answer = reply.message as { answers: unknown[]; ms: number } | { error: string; name: string };

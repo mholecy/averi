@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { MessageChannel } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import {
   MATCH_BUDGET_MS,
   RegexEngineError,
   RegexTimeoutError,
+  RegexWorkerError,
   UserRegexError,
   matchBudget,
   runningWorker,
@@ -189,6 +191,96 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
     expect(runningWorker()).toBeUndefined();
     expect(re.test('a')).toBe(true);
     expect(runningWorker()).not.toBe(worker);
+  });
+
+  it('a worker ended from outside, with no error, is replaced on the next call', async () => {
+    const re = userRegex('^(?!x)a');
+    expect(re.test('a')).toBe(true);
+    const worker = runningWorker()!;
+    const exited = new Promise((resolve) => worker.once('exit', resolve));
+    await worker.terminate();
+    await exited;
+    expect(runningWorker()).toBeUndefined();
+    const { value, ms } = timed(() => re.test('a'));
+    expect(value).toBe(true);
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS);
+    expect(runningWorker()).not.toBe(worker);
+  });
+
+  it('a worker that exits while a call waits throws RegexWorkerError at once, and keeps the input as no timeout', async () => {
+    const re = userRegex('^(?!x)e');
+    expect(re.test('e')).toBe(true);
+    const worker = runningWorker()!;
+    const exited = new Promise((resolve) => worker.once('exit', resolve));
+    worker.postMessage(null); // the worker's handler throws on it, before it reads the request below
+    const { error, ms } = timedThrow(() => re.test('eee'));
+    expect(error).toBeInstanceOf(RegexWorkerError);
+    expect((error as Error).message).toBe('the pattern worker exited before it answered');
+    expect((error as Error).name).toBe('RegexWorkerError');
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS);
+    await exited;
+    expect(re.test('eee')).toBe(true);
+  });
+
+  it("a worker's late number for an earlier request does not end the wait: a call waits for its own", () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    // A request sent past userRegex, its number not the next: the worker answers it, and sets the word to it, while
+    // the call below waits. That call's own match takes a few ms too, so a wait ended by the stale number finds no
+    // answer yet.
+    const { port1, port2 } = new MessageChannel();
+    runningWorker()!.postMessage({ port: port2, seq: 1_000, op: 'test', source: SLOW, flags: '', inputs: [slowInput(20)] }, [
+      port2,
+    ]);
+    try {
+      expect(re.test(slowInput(20, '?'))).toBe(false);
+    } finally {
+      port1.close();
+    }
+  });
+});
+
+describe('some: whether any input matches, the first that does deciding (A195)', () => {
+  it('on the linear engine: in order, false for none and for no input', () => {
+    const re = userRegex('^Pay');
+    expect(re.linear).toBe(true);
+    expect(re.some(['Settings', 'Pay'])).toBe(true);
+    expect(re.some(['Settings'])).toBe(false);
+    expect(re.some([])).toBe(false);
+  });
+
+  it('in the worker: a match before an input that would run long decides; after it, the call is stopped', () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    // An input no other test times out on, so none is kept: it would be tried, were it reached.
+    const first = timed(() => re.some(['eee', slowInput(30, '%')]));
+    expect(first.value).toBe(true);
+    expect(first.ms).toBeLessThan(MATCH_BUDGET_MS);
+    expect(() => re.some([slowInput(30, '?'), 'eee'])).toThrow(RegexTimeoutError);
+    expect(re.some(['fff', 'ggg'])).toBe(false);
+    expect(re.some([])).toBe(false);
+  });
+
+  it('draws on the budget it is handed, and a spent one throws at once', () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    const budget = matchBudget();
+    expect(re.some([slowInput(18)], budget)).toBe(false);
+    expect(budget.remainingMs).toBeLessThan(MATCH_BUDGET_MS);
+    budget.remainingMs = 0;
+    expect(() => re.some(['eee'], budget)).toThrow(RegexTimeoutError);
+  });
+
+  it('an input kept as timed out is not tried: another that matches decides, and none that does throws at once', () => {
+    const re = userRegex(SLOW);
+    const kept = slowInput(30, '#');
+    expect(() => re.test(kept)).toThrow(RegexTimeoutError);
+    expect(re.some([kept, 'eee'])).toBe(true);
+    const { error, ms } = timedThrow(() => re.some([kept, 'fff']));
+    expect(error).toBeInstanceOf(RegexTimeoutError);
+    expect((error as Error).message).toContain(JSON.stringify(kept));
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS);
+    expect(() => re.some([kept])).toThrow(RegexTimeoutError);
   });
 });
 

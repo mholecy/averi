@@ -146,38 +146,41 @@ function fieldValues(node: UiNode, field: Field): (string | null)[] {
  */
 export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
 
-/** The strings of `field` that a condition on it reads, of every node under `root`. */
-function valuesUnder(root: UiNode, field: Field): string[] {
-  const out: string[] = [];
-  const walk = (node: UiNode): void => {
-    for (const v of fieldValues(node, field)) if (v !== null) out.push(v);
-    node.children.forEach(walk);
-  };
-  walk(root);
-  return out;
-}
+/** The strings of `field` a condition on it reads, of every node in `nodes`. */
+const valuesOf = (nodes: UiNode[], field: Field): string[] =>
+  nodes.flatMap((node) => fieldValues(node, field).filter((v): v is string => v !== null));
 
 /**
- * Each node under `root` that every condition holds of. A `re` condition off the linear engine tests every distinct
- * string its field holds in the tree in one worker call (util/user-regex.ts#UserRegex.matchMap), the calls of one
- * resolution sharing one MatchBudget: a node at a time, each a worker round trip, a 1500-node tree took 32–36 ms, and
- * twenty nodes each near the budget held the server for 1.4 s with no throw (ADR 0048).
+ * Each node under `root` that every condition holds of. One walk keeps the nodes every `eq` condition and every `re`
+ * condition on the linear engine holds of; each `re` condition off it then tests, in one worker call
+ * (util/user-regex.ts#UserRegex.matchMap), only the distinct strings of the nodes still kept, and keeps those it holds
+ * of. A node at a time, each a worker round trip, a 1500-node tree took 32–36 ms, and twenty nodes each near the
+ * budget held the server for 1.4 s with no throw; testing every node's string first, an `id:` that leaves one node
+ * still ran the pattern on every other label in the tree (ADR 0048). The calls of one resolution share one
+ * MatchBudget.
  */
 function findMatching(root: UiNode, conditions: Condition[]): UiNode[] {
-  const budget = matchBudget();
-  const holds = conditions.map((cond): ((v: string) => boolean) => {
-    if (cond.op === 'eq') return (v) => v === cond.value;
-    if (cond.re.linear) return (v) => cond.re.test(v);
-    const tested = cond.re.matchMap(valuesUnder(root, cond.field), budget);
-    return (v) => tested.get(v) === true;
-  });
-  const found: UiNode[] = [];
+  const holdsOf = (node: UiNode, field: Field, holds: (v: string) => boolean): boolean =>
+    fieldValues(node, field).some((v) => v !== null && holds(v));
+  type InWorker = Extract<Condition, { op: 're' }>;
+  const inWorker = conditions.filter((cond): cond is InWorker => cond.op === 're' && !cond.re.linear);
+  let found: UiNode[] = [];
   const walk = (node: UiNode) => {
-    const matches = conditions.every((cond, i) => fieldValues(node, cond.field).some((v) => v !== null && holds[i](v)));
+    const matches = conditions.every(
+      (cond) =>
+        inWorker.includes(cond as InWorker) ||
+        holdsOf(node, cond.field, cond.op === 'eq' ? (v) => v === cond.value : (v) => cond.re.test(v)),
+    );
     if (matches) found.push(node);
     node.children.forEach(walk);
   };
   walk(root);
+  const budget = matchBudget();
+  for (const cond of inWorker) {
+    if (found.length === 0) break;
+    const tested = cond.re.matchMap(valuesOf(found, cond.field), budget);
+    found = found.filter((node) => holdsOf(node, cond.field, (v) => tested.get(v) === true));
+  }
   return found;
 }
 

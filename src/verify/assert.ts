@@ -445,12 +445,9 @@ export class Verifier {
     const pattern = match === undefined ? undefined : userRegex(match);
     // The node's texts as a selector reads them (ui-tree/selectors.ts#textsOf): a masked reading all bullets, so the
     // assert is no oracle for what the bullets hide (ADR 0043, the A189 amendment). A `match` tests the texts of every
-    // node found in one call, as a selector's `~` does (ADR 0048).
+    // node found in one call, in tree order, the first that matches deciding (ADR 0048).
     const anyContentMatches = (found: readonly UiNode[]): boolean => {
-      if (text === undefined && pattern !== undefined) {
-        const tested = pattern.matchMap(found.flatMap(textsOf));
-        return [...tested.values()].includes(true);
-      }
+      if (text === undefined && pattern !== undefined) return pattern.some(found.flatMap(textsOf));
       if (text !== undefined) return found.some((n) => textsOf(n).includes(text));
       return found.some((n) => error === undefined || n.error === error);
     };

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
 import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
-import { RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
+import { MATCH_BUDGET_MS, RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
   role: 'container',
@@ -434,19 +434,42 @@ describe('a selector regex runs under the bound', () => {
     expect(performance.now() - start).toBeLessThan(500);
   });
 
-  it('regex conditions share the budget: a resolution spends it once', () => {
-    const many = node({
+  it('regex conditions share the budget: every worker call of a resolution draws on one MatchBudget', () => {
+    const tree = node({
       role: 'container',
-      children: Array.from({ length: 4 }, (_, i) =>
-        node({ role: 'text', label: `${'e'.repeat(21)}${'!'.repeat(i + 1)}`, value: `${'e'.repeat(21)}${'?'.repeat(i + 1)}` }),
-      ),
+      children: [1, 2, 3].map((i) => node({ role: 'text', label: `a${i}`, value: `b${i}`, identifier: `c${i}` })),
     });
-    // Each of label and value alone fits the budget (four inputs of about 9 ms); with text (both again) they do not.
-    const slow = String.raw`~"^(?=e)(\w+\s?)+$"`;
-    // V8 interprets a pattern's first match and compiles it after: warmed, the worker's times are the native ones.
-    userRegex(String.raw`^(?=e)(\w+\s?)+$`).test('e');
-    expect(findAll(many, `label${slow}`)).toEqual([]);
-    expect(findAll(many, `value${slow}`)).toEqual([]);
-    expect(() => findAll(many, `label${slow} value${slow} text${slow}`)).toThrow(RegexTimeoutError);
+    const re = userRegex(String.raw`^(?=\w)\w\d$`);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    const pattern = String.raw`~"^(?=\w)\w\d$"`;
+    expect(findAll(tree, `label${pattern} value${pattern} id${pattern}`)).toHaveLength(3);
+    expect(matchMap).toHaveBeenCalledTimes(3);
+    const budgets = matchMap.mock.calls.map(([, budget]) => budget);
+    expect(budgets[0]).toBeDefined();
+    expect(budgets.every((b) => b === budgets[0])).toBe(true);
+    expect(budgets[0]!.remainingMs).toBeLessThan(MATCH_BUDGET_MS);
+  });
+
+  it('a worker condition reads only the nodes the other conditions left: an id narrows before a slow label is tried', () => {
+    const tree = node({
+      role: 'container',
+      children: [node({ role: 'text', identifier: 'search', label: 'eee' }), node({ role: 'text', identifier: 'para', label: `${'e'.repeat(30)}!` })],
+    });
+    const found = findAll(tree, String.raw`id:search label~"^(?=e)(\w+\s?)+$"`);
+    expect(found.map((n) => n.identifier)).toEqual(['search']);
+  });
+
+  it('a worker condition reads only the nodes an earlier worker condition left', () => {
+    const tree = node({
+      role: 'container',
+      children: [
+        node({ role: 'text', label: 'eee', value: 'fff' }),
+        node({ role: 'text', label: 'zzz', value: `${'e'.repeat(30)}!` }),
+      ],
+    });
+    const re = userRegex(String.raw`^(?=e)(\w+\s?)+$`);
+    const matchMap = vi.spyOn(re, 'matchMap');
+    findAll(tree, String.raw`label~"^(?=e)(\w+\s?)+$" value~"^(?=e)(\w+\s?)+$"`);
+    expect(matchMap.mock.calls.map(([inputs]) => inputs)).toEqual([['eee', 'zzz'], ['fff']]);
   });
 });
