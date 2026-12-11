@@ -360,6 +360,7 @@ measured before and after.
 | A197 | From A195 (2026-12-11): RegexWorkerError (the pattern worker did not start within 5 s) has no test; a seam to shorten src/util/user-regex.ts's start bound would pin it | test coverage | open — low |
 | A198 | From A195 (2026-12-11): ADR 0048's linear-engine coverage is measured on Node 22 only; on Node 24 (and 20) re-measure which flags and constructs the `l` probe accepts — if `i` turns linear, get_logs greps leave the worker | measure | open — low |
 | A199 | From A195's round 3 (2026-12-11): a selector node whose `~` field has several values (a matching one and a slow one) is tested as one batch, so the slow value can spend the budget though another value decides the node; stop at the first matching value per node as assert's `some` does, if it pays | correctness | open — low |
+| A200 | From Gate C on d7762d29 (2026-12-11): ADR 0021 residual 1 again — WDA's final approach on the lab's 56-row table rested L at 1945, 25 pt past its window 1172–1920 (rests since round 7: 1590–1945); plan the final cut stroke for the window's middle under the measured carry spread instead of over the largest carry sampled, so no rest lands past it, then strike `carry:sheet-long-list.L` off scripts/truth/live-known.ts after runs that show it | reliability | open — needs live runs (iOS WDA) |
 
 
 ## Notes
