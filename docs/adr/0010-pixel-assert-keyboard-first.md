@@ -1298,10 +1298,11 @@ runs then read them ok. tests/truth/live-rejudge.test.ts rejudges the three reco
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
-**Context.** A178's answer was a ranked list on every dialect: Android's largest clipping scroll view alone, WDA's drawn
-ones, none on cut frames. `interact/scroll-read.ts#mainScrollerOf` then told the dialects apart a second time, by asking
-whether the first view clips. No answer could be misread: a clipping node anywhere in the tree decides the clipping
-answer, so no drawn view clips. But the dialect was decided twice, and a third dialect would have to be taught to both.
+**Context.** A178's answer was a list on every dialect that lists ancestry: Android's largest clipping scroll view
+alone, WDA's drawn ones ranked, none on cut frames; on idb's flat list it was untold.
+`interact/scroll-read.ts#mainScrollerOf` then told the dialects apart a second time, by asking whether the first view
+clips. No answer could be misread: a clipping node anywhere in the tree decides the clipping answer, so no drawn view
+clips. But the dialect was decided twice, and a third dialect would have to be taught to both.
 
 **Decision.** `ui-tree/scroll-clips.ts#Clips.mainScrollViews` answers a told kind (`MainScrollViews`): `clipping` (the
 one view), `none` (cut frames, nothing clipping), `drawn` (WDA's views, ranked) or `untold` (idb). `mainScrollerOf`

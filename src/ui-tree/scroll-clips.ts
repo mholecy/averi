@@ -182,9 +182,9 @@ export interface Clips {
    * - `none`, where none clips on a tree whose frames are cut (`unclipped` false: an Android dump with nothing
    *   scrolling now, its ScrollView or empty RecyclerView marked `scrollable="false"`) — the screen box;
    * - `drawn`, where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`,
-   *   none of the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`: form-picker's
-   *   presenting list under its sheet) and those that list no content — content being a node of some area under the
-   *   scroll view that is neither one of its scroll indicators (placed.ts#isScrollIndicator) nor a wrapper of nothing
+   *   none of the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`:
+   *   form-picker's presenting list under its sheet) and those that list no content — content being a node of some
+   *   area under the scroll view that is neither one of its scroll indicators (placed.ts#isScrollIndicator) nor a wrapper of nothing
    *   (placed.ts#emptyFrame), at any depth: WDA lists an empty table as a wrapper at its frame and its two indicators,
    *   and a stroke over one reads `blank` and proves nothing, where the screen box's two unchanged reads end the call
    *   (ADR 0021's A178 amendment) — ranked by the area of each DRAWN on `screen` —
