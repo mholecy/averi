@@ -19,6 +19,7 @@ describe('the cell catalog', () => {
     const c = await loadCatalog();
     expect(c.cells.map((x) => `${x.family}/${x.id}`)).toEqual([
       'base/open',
+      'base/card-tall',
       'base/open-disabled',
       'presented/sheet-medium',
       'presented/alert-dim',

@@ -14,6 +14,14 @@
       ]
     },
     {
+      "id": "card-tall",
+      "family": "base",
+      "layer": "none",
+      "targets": [
+        { "tag": "T", "color": "#8E24AA", "slot": 0, "declared": "open" }
+      ]
+    },
+    {
       "id": "open-disabled",
       "family": "base",
       "layer": "none",

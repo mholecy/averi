@@ -1,6 +1,7 @@
 import { ANDROID, IOS, type KnownFile } from './known.js';
 
-// The base family's ratchet (fixtures/apps/cells/base.json): the open control — no known mismatch. open-disabled
+// The base family's ratchet (fixtures/apps/cells/base.json): the open control — no known mismatch; card-tall (D89), one
+// tall target in no scroll view — none either (captured on Android; iOS's capture is the owner's). open-disabled
 // (D66): no targets, no row — what each source says of its disabled buttons is pinned in
 // tests/adapters/uiautomator-lab-disabled-spinner.test.ts (uiautomator) and tests/adapters/ios-lab-disabled-spinner.test.ts
 // (idb, WDA).
@@ -10,6 +11,7 @@ export const base: KnownFile = {
   known: {},
   counts: {
     [`${ANDROID}/open.xml`]: 12,
+    [`${ANDROID}/card-tall.xml`]: 3,
     [`${ANDROID}/open-disabled.xml`]: 0,
     [`${IOS}/open.idb.json`]: 12,
     [`${IOS}/open.wda.json`]: 12,

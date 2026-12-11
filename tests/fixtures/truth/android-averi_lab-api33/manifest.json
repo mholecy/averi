@@ -16,6 +16,17 @@
       "truth": "open.truth.json"
     },
     {
+      "file": "card-tall.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "card-tall.png",
+      "truth": "card-tall.truth.json"
+    },
+    {
       "file": "open-disabled.xml",
       "source": "uiautomator",
       "form": "raw",
