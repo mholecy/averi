@@ -96,8 +96,8 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   negated class refuses it too: `[^’]` is `(?:(?!['])[^’])`. It is added
  *   even when the class admits it already, which changes nothing: a range's
  *   `-` (`[a-z–]`) or an escape's digits (`[\xe0é]`) list no character.
- *   Range endpoints and multi-character folds (`[…]`) stay as written — the
- *   class then admits fewer folds, never more;
+ *   Range endpoints and multi-character folds (`[…]`) stay as written — a
+ *   positive class then admits fewer folds, a negated one refuses fewer;
  * - other escapes (`\u2019`, `\d`), group names and backreference names stay
  *   as written;
  * - a pattern with a lookaround is not folded: the lookaround would see the

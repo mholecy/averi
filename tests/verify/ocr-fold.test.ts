@@ -94,6 +94,8 @@ describe('readingMatch', () => {
     expect(readingMatch('^x[^a-z–]y$', 'x–y')).toBeUndefined();
     expect(readingMatch('^[^\\xe0é]$', 'é')).toBeUndefined();
     expect(readingMatch('^[^éé]$', 'é')).toBeUndefined();
+    expect(readingMatch('^[^a-z–]’$', '–’')).toBeUndefined();
+    expect(readingMatch('^[^\\xe0é]’$', 'é’')).toBeUndefined();
     expect(readingMatch('^x[^–-]y$', 'xay')).toEqual({});
   });
 
