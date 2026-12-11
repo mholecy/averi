@@ -365,6 +365,7 @@ measured before and after.
 | A202 | From A165 (2026-12-12): flow engine lines that quote a failure with `errorHeadline` alone drop the read error entirely, so they read like a slow screen: `✗ step: failed — Timed out … to appear`, the `⚠ reach` and `⚠ <label>` lines (src/flow/engine.ts). Say the read error's one-line quote there too, and its advice once per reply as A165's `↳ read error:` line | correctness | open — after A165 merges |
 | A203 | From A165 (2026-12-12): `scroll_until`'s read-failed replies (src/interact/scroll-text.ts, via `unreadWords`) and ios-foreground's launch notes still drop a read error's advice lines; give them A165's once-per-reply `↳ read error:` line | correctness | open — after A165 merges |
 | A204 | From A171 (2026-12-12): the MCP tool descriptions' byte budget is exactly full (31,873 of 31,873, tests/mcp/tool-descriptions.test.ts), so any description change must trim first. Decide a rule: move more of the long tail into skill/references/tools.md, or re-measure what the budget protects and raise it with evidence | maintainability | open — low |
+| A205 | From D90's round-2 fixes (2026-12-12): in landscape no press lane is searched (ADR 0010's D90 residual 7), yet the `clickable` stop still says "no line across the screen keeps a swipe clear of it"; say that no lane is looked for in landscape, so the agent knows rotating to portrait may reach it | correctness | open — low, after D90 merges |
 
 
 ## Notes
