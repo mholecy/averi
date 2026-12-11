@@ -27,6 +27,28 @@
       "truth": "open.truth.json"
     },
     {
+      "file": "card-tall.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "card-tall.png",
+      "truth": "card-tall.truth.json"
+    },
+    {
+      "file": "card-tall.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "card-tall.png",
+      "truth": "card-tall.truth.json"
+    },
+    {
       "file": "open-disabled.wda.json",
       "source": "wda",
       "form": "raw",

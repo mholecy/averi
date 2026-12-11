@@ -1530,3 +1530,22 @@ describe('D89: the pressed group\'s measurement, rejudged', () => {
     expect(code).toBe(1);
   });
 });
+
+describe('D91: the pressed group on iOS, rejudged', () => {
+  // The same group on the averi-lab simulator (ADR 0010's "Measured: iOS"), three runs per source: card-tall's
+  // screen-box strokes, both ways, pressed T on idb and on WDA alike — MISMATCH stroke-pressed, not known, so the run
+  // exits 1; open's stroke down pressed nothing — ok. The pressed group holds no iOS case for path 1.
+  it.each([
+    'ios-idb-pressed-d89-1.json', 'ios-idb-pressed-d89-2.json', 'ios-idb-pressed-d89-3.json',
+    'ios-wda-pressed-d89-1.json', 'ios-wda-pressed-d89-2.json', 'ios-wda-pressed-d89-3.json',
+  ])('%s: card-tall both ways pressed, open did not', { timeout: 60_000 }, async (record) => {
+    const { code, out } = await rejudgeInProcess(record, 'pressed');
+    expect(out).toMatch(/^# Live golden: 3 cases, 1 ok, 0 loud, 2 mismatches \(2 not known\), 0 skipped$/m);
+    expect([...out.matchAll(/^- (\S+)(?: \((\S+)\))? (pressed:\S+) /gm)].map(([, outcome, cls, id]) => `${outcome} ${cls ?? ''} ${id}`)).toEqual([
+      'ok  pressed:open.down',
+      'MISMATCH stroke-pressed pressed:card-tall.down',
+      'MISMATCH stroke-pressed pressed:card-tall.up',
+    ]);
+    expect(code).toBe(1);
+  });
+});

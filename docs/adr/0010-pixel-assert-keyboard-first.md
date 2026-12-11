@@ -1271,13 +1271,20 @@ across view's own card holds the whole stroke (measured: dialog-carousel-cut's 1
 2 where one clickable spans the screen box's 20 %–80 % line (measured: `card-tall`'s T, 222–1998 over 444–1776). The
 reply never says so.
 
-**Unmeasured: iOS.** The lab app's iOS build fails inside the agent's sandbox (xcodebuild's `swift-plugin-server`
-answers no SwiftUI macro), so `card-tall`'s iOS capture and the iOS cases (`open` down, `card-tall` down and up, under
-idb and WDA) are the owner's: build and install the lab app (scripts/truth/batch/lab-build.ts's steps), capture
-`--cells card-tall`, then `live.ts --udid <lab simulator> --groups pressed --record …` under each source. A SwiftUI
-Button is expected to cancel its press once the touch leaves its bounds, so `card-tall` (the stroke inside the card)
-is the case that would press, if any does — an expectation, not a reading. Path 1 on WDA has no lab case: no iOS
-cell is like `dialog-carousel-cut`. Path 3 is measured by none of these.
+**Measured: iOS** (D91; averi-lab iPhone 17 simulator, iOS 27.0, the owner's runs;
+docs/truth/live-records/ios-{idb,wda}-pressed-d89-1.json to -3; capture
+tests/fixtures/truth/ios-iphone17-ios27/card-tall.*). Every case ran the same in the three runs under each source, two
+swipes each, "the last 2 … did not change the screen":
+
+| Case | Path | Stroke touched down at | Target frame (y, pt) | App's log, each stroke | Pressed |
+| --- | --- | --- | --- | --- | --- |
+| `card-tall` down | 2 | 201,699 | T 87–787 | touch, then `tap T` about 1.9 s later | 2 of 2, 3 runs, idb and WDA |
+| `card-tall` up | 2 | 201,175 | T 87–787 | touch, then `tap T` | 2 of 2, 3 runs, idb and WDA |
+| `open` down | 2 | 201,699 | four targets | touch alone | none |
+
+The expectation that a SwiftUI Button cancels its press once the touch moves did not hold: a stroke that stays inside
+the button's bounds presses it on lift-off, as on Android. Path 2 presses on both platforms and both iOS sources. Path
+1 on WDA has no lab case: no iOS cell is like `dialog-carousel-cut`. Path 3 is measured by none of these.
 
 **Recommendation, per path, for the fix row** (not implemented here):
 - Path 1, pressed: refuse `across` before a read on the told axes as after one — the plan's `'any axis'` pass gives no

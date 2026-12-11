@@ -1,0 +1,33 @@
+{
+  "cell": "card-tall",
+  "layer": "none",
+  "device": "averi-lab iPhone 17 simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [
+    {
+      "tag": "T",
+      "id": "lab.card-tall.T",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "height": 699.2,
+        "width": 300,
+        "x": 51,
+        "y": 87.39999999999998
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,437.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#8E24AA"
+    }
+  ]
+}
