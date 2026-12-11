@@ -216,7 +216,7 @@ function compile(source: string, flags: string): UserRegex {
   };
 }
 
-/** Inputs kept per pattern as timed out, past which the oldest go. */
+/** Inputs kept per pattern as timed out: one more, and all are dropped. */
 const TIMED_OUT_KEPT = 64;
 
 /** The longest input of a batch, named when it times out: the likeliest culprit, and a real input. */
@@ -298,7 +298,7 @@ function started(): Running {
   return running;
 }
 
-/** The worker running now, if any: for tests/util/user-regex.test.ts to stop it under a call. */
+/** The worker running now, if any: for tests/util/user-regex.test.ts to see which one answers, and to make one fail. */
 export const runningWorker = (): Worker | undefined => running?.worker;
 
 /**
