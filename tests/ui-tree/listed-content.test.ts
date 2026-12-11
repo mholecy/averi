@@ -4,6 +4,9 @@ import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { iosTrees } from '../helpers/ios-trees.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
+import { keyboardSideNodes } from '../../src/ui-tree/soft-keyboard.js';
 
 /**
  * What a read lists of a scroll view's content toward an edge (ui-tree/scroll-clips.ts#Clips.contentToward,
@@ -86,6 +89,22 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
       }
     }
     expect(read.length).toBeGreaterThan(20);
+    expect(blank).toEqual([]);
+  });
+
+  it('every committed WDA capture\'s main scroller (A178: the scroll view drawn largest, interact/scroll-read.ts#mainScrollerOf) lists content: never blank along either axis — `ends` where the tree shows its content ending, else listed', async () => {
+    const read: string[] = [];
+    const blank: string[] = [];
+    for (const [name, tree] of await iosTrees()) {
+      if (!name.startsWith('wda-') && !name.endsWith('.wda.json')) continue;
+      const keys = keyboardSideNodes(tree);
+      const scene = sceneOf(tree);
+      const main = mainScrollerOf(tree, scene, (n) => keys.has(n));
+      if (main === undefined) continue;
+      read.push(name);
+      for (const edge of ['top', 'bottom', 'left', 'right'] as const) if (scene.clips.contentToward(main, edge)?.kind === 'blank') blank.push(`${name} ${edge}`);
+    }
+    expect(read.length).toBeGreaterThan(30);
     expect(blank).toEqual([]);
   });
 });
