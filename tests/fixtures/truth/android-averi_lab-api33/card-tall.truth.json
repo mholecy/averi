@@ -1,0 +1,36 @@
+{
+  "cell": "card-tall",
+  "layer": "none",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [
+    {
+      "tag": "T",
+      "id": "lab.card-tall.T",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "x": 127,
+        "y": 222,
+        "width": 825,
+        "height": 1776
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "540,1110"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#8E24AA"
+    }
+  ],
+  "navigation": "gesture",
+  "windows": "card-tall.windows.txt",
+  "displays": "card-tall.displays.txt"
+}

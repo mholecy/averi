@@ -284,21 +284,20 @@ npm run truth:lab -- --out <dir outside the checkout> --serial emulator-5554 [--
 
 `scripts/truth/batch/lab-run.ts` checks that the emulator is the `averi_lab` AVD, then builds the lab app from the
 checkout and installs it. It runs the live golden's `chooser` group (launch_app and open_deep_link around Android's
-"Open with" chooser) between a read-only `--check` of the lab's defaults before and a cleanup check after, then the
-live golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, each its own block with its own
-verdict (backlog A22). Every group runs by default; `--groups` names some of them, comma-joined. Each live run is
-bounded: `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s,
-backlog A34; 184 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes
-the larger of the two). It refuses to start
-with no serial, and the lab guard refuses any emulator that is not the lab AVD before anything is built. It also
-refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
-(`scripts/truth/batch/preconditions.ts#checkout`, which every batch shares), because every verdict it gives is main's.
-A branch that adds a live case measures its group's time with that group's own command,
-`node --import tsx scripts/truth/live.ts --serial emulator-5554 --groups <group>`, the branch's lab app built and
-installed first as scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug`
-under JDK 17, then `adb -s emulator-5554 install -r` of its APK), and compares that time with the group's bound
-(`scripts/truth/batch/lab-run.ts#LIVE_SECS`, else `B_LIVE`'s 1800 s). That figure is a timing, never Gate B
-evidence.
+"Open with" chooser) between a read-only `--check` of the lab's defaults before and a cleanup check after, then the live
+golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, each its own block with its own verdict
+(backlog A22). Every group runs by default; `--groups` names some of them, comma-joined. Each live run is bounded:
+`B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s, backlog A34; 184
+since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut, 194 since D89's
+card-tall); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes the
+larger of the two). It refuses to start with no serial, and the lab guard refuses any emulator that is not the lab AVD
+before anything is built. It also refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
+(`scripts/truth/batch/preconditions.ts#checkout`, which every batch shares), because every verdict it gives is main's. A
+branch that adds a live case measures its group's time with that group's own command, `node --import tsx
+scripts/truth/live.ts --serial emulator-5554 --groups <group>`, the branch's lab app built and installed first as
+scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug` under JDK 17, then `adb -s
+emulator-5554 install -r` of its APK), and compares that time with the group's bound
+(`scripts/truth/batch/lab-run.ts#LIVE_SECS`, else `B_LIVE`'s 1800 s). That figure is a timing, never Gate B evidence.
 
 The Android build runs under JDK 17, looked up in this order: JAVA_HOME, then `/usr/libexec/java_home -v 17`, then
 the first `*.jdk` in `/Library/Java/JavaVirtualMachines` and then in `~/Library/Java/JavaVirtualMachines`. A home

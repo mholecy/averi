@@ -13,6 +13,7 @@ const DECLARED: Record<Case['group'], CaseReads | undefined> = {
   visibility: { betweenCalls: true, late: false },
   carousel: { swipes: {}, late: false },
   chooser: { focus: true, late: false },
+  pressed: { betweenCalls: true, late: false, swipes: {} },
 };
 
 const EXCEPTIONS: Record<string, { reads: CaseReads; why: string }> = {

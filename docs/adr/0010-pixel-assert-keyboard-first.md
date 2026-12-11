@@ -2,6 +2,8 @@
 
 Status: accepted, 2026-10-12 (owner). Amended 2026-10-20 (round 14, lab note LE1): the drawn frame on Android (below).
 Amended 2026-12-11 (A178): on WDA the main scroller is the scroll view drawn largest (below); Gate C owed.
+Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read presses what it both touches down and
+lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
 
 ## Context
 
@@ -1154,9 +1156,10 @@ vertically", which idb's tree cannot say). Unchanged too: the fallback before th
 the `fully: true` probe (already never sent across), and `strokedAcross` after strokes that were sent.
 
 **Residuals.** (1) The unread path whose every candidate is across (D59b's page) and the strokes over the screen box
-still go as before, and so does idb's stroke over a region its motion showed. Whether they press what they land on is
-not measured (backlog D89). (2) The stop sends nothing, so a target in a carousel told horizontal and asked for `down`
-now fails at once, where it failed after its swipes before. The reply names the directions that do scroll it.
+still go as before, and so does idb's stroke over a region its motion showed. Whether they press what they land on
+was not measured (backlog D89); on Android it is since ("D89 — the strokes before a read, measured", below). (2) The
+stop sends nothing, so a target in a carousel told horizontal and asked for `down` now fails at once, where it failed
+after its swipes before. The reply names the directions that do scroll it.
 
 **Golden.** Against f4ce88a1: 1791 checks, mismatches 107 as before, Changed 1 —
 android-averi_lab-api33/dialog-carousel-cut.xml C `fully`: 3 swipes, then "content exhausted", became 0 swipes and the
@@ -1230,6 +1233,67 @@ view (an action sheet's long list, the layer drawn over the screen or listed alo
 read: the screen box holds. A WDA list whose rows are bare unnamed `container`s with no content of their own would read
 as empty and be left out: none of the committed captures holds one. Gate C owed: the WDA strokes are unit- and
 golden-pinned only (an empty-state table among them).
+
+## Amendment: D89 — the strokes before a read, measured (2026-12-11)
+
+**Context.** Residual (1) of "No stroke toward a read target over a scroll view told across it" left three paths that
+stroke with no read target: (1) every candidate across the stroke (`src/interact/stroke-plan.ts#planStroke`, D59b's
+`'any axis'` pass in `#strokeRoom`), on Android and, since A178, on WDA; (2) the gesture box whole
+(`src/interact/swipe.ts#screenBox`: no candidate, idb before any motion, the motion ledger's `screenBox`, or a read
+target in no scroll view); (3) idb alone, a read target, the stroke over the region its motion showed
+(`#untoldView`). This section measures (1) and (2) on the lab; (3) is not measured.
+
+**The harness.** `scripts/truth/live-pressed.ts`, live.ts's `pressed` group (in no batch: `--groups pressed`): one
+`scroll_until` for a row the cell does not have (`lab.<cell>.absent`), so no read ever finds the target and every
+stroke is one of the paths above. Its rule `stroke-pressed`: a `tap` or `dismissed` the app logs between the launch and
+the read after the call is a MISMATCH. The case table, `STROKE_PRESSED`: `open` (`up` on Android, `down` on iOS, path
+2), the new cell `card-tall` (`down` and `up` on both platforms, path 2: no scroll view, one target 300 dp/pt wide from
+10 % to 90 % of the screen's height, `Base.kt#TallCard`, `Base.swift#TallCard`), and `dialog-carousel-cut` (`down`,
+Android, path 1: the carousel told horizontal is the only candidate). On Android the record logs each stroke averi drew
+(the SwipeHook) beside the app's touches.
+
+**Measured: Android** (averi_lab AVD, emulator-5554, API 33; this branch's src on main 14d1acaa;
+docs/truth/live-records/android-pressed-d89-1.json to -3). Every case ran the same in the three runs, two swipes each,
+"the last 2 … did not change the screen":
+
+| Case | Path | Strokes drawn | Target frame (y) | App's log, each stroke | Pressed |
+| --- | --- | --- | --- | --- | --- |
+| `dialog-carousel-cut` down | 1 | `540 1246 → 1106`, 300 ms | C 1059–1293 | touch 540,1246, then `tap C` 304–316 ms later | 2 of 2, 3 runs |
+| `card-tall` down | 2 | `540 1776 → 444`, 1334 ms | T 222–1998 | touch 540,1776, then `tap T` 1340–1350 ms later | 2 of 2, 3 runs |
+| `card-tall` up | 2 | `540 444 → 1776`, 1334 ms | T 222–1998 | touch 540,444, then `tap T` 1336–1350 ms later | 2 of 2, 3 runs |
+| `open` up | 2 | `540 444 → 1776`, 1334 ms | A 303–479, D 1788–1964 | touch 540,444 alone | none |
+
+Each tap lands at the stroke's end, its lift-off: a Compose clickable fires on lift-off inside its bounds when no
+scroll container consumed the drag. `open`'s stroke touched down on A but lifted off at y 1776, 12 px above D, on
+nothing: no press. So on Android a stroke presses what it both touches down and lifts off on: path 1 where the
+across view's own card holds the whole stroke (measured: dialog-carousel-cut's 140-px stroke inside C's 234 px), path
+2 where one clickable spans the screen box's 20 %–80 % line (measured: `card-tall`'s T, 222–1998 over 444–1776). The
+reply never says so.
+
+**Unmeasured: iOS.** The lab app's iOS build fails inside the agent's sandbox (xcodebuild's `swift-plugin-server`
+answers no SwiftUI macro), so `card-tall`'s iOS capture and the iOS cases (`open` down, `card-tall` down and up, under
+idb and WDA) are the owner's: build and install the lab app (scripts/truth/batch/lab-build.ts's steps), capture
+`--cells card-tall`, then `live.ts --udid <lab simulator> --groups pressed --record …` under each source. A SwiftUI
+Button is expected to cancel its press once the touch leaves its bounds, so `card-tall` (the stroke inside the card)
+is the case that would press, if any does — an expectation, not a reading. Path 1 on WDA has no lab case: no iOS
+cell is like `dialog-carousel-cut`. Path 3 is measured by none of these.
+
+**Recommendation, per path, for the fix row** (not implemented here):
+- Path 1, pressed: refuse `across` before a read on the told axes as after one — the plan's `'any axis'` pass gives no
+  stroke when every candidate is told across it, and the round stops with the across words (residual (2)'s cost: a
+  target beyond such a carousel asked the wrong way fails at once). That stop needs its own wording, for a target not
+  yet read: `src/interact/scroll-text.ts#acrossStopText`'s `unread` is said of a round whose read failed.
+- Path 2, pressed: move the touch-down off a clickable that contains the whole stroke — the screen box's
+  `clearLane` counterpart over the clickables the tree lists (the stroke's line kept clear of any node that holds both
+  its ends) — or, where the tree tells no scroll view at all (Android's `card-tall` and `open`), stop with a reply that
+  says so rather than stroke. The first keeps a page the tree does not tell as scrolling reachable; the second is
+  simpler and never presses, at a cost: a scroller the tree does not mark — WebView content, a custom gesture
+  scroller, the list `src/interact/scroll-text.ts#acrossText` tells the caller to swipe inside — would no longer
+  be reached by `scroll_until` at all, where today the screen box's strokes reach it.
+- Path 3: unmeasured; the residual stands.
+
+The live cases stay MISMATCH, not known (no residual accepts them): `--groups pressed` exits 1 until the fix, whose
+runs then read them ok. tests/truth/live-rejudge.test.ts rejudges the three records as they are.
 
 ## Bug note
 

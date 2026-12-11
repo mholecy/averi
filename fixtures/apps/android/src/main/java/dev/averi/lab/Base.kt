@@ -5,7 +5,8 @@ package dev.averi.lab
 // The base family (fixtures/apps/cells/base.json): the coloured-target host every coloured-target cell is drawn on —
 // four slots down the screen, each target a solid rectangle of its own colour reporting its frame in screen pixels. The
 // `open` cell is this host alone; a presented cell raises its layer over it (Presented.kt#PresentedLayer, which also
-// marks the state ready). `open-disabled` (backlog D66) is no host: DisabledScreen's buttons, disabled and enabled.
+// marks the state ready). `card-tall` (backlog D89) is the host with its one target drawn tall (TallCard).
+// `open-disabled` (backlog D66) is no host: DisabledScreen's buttons, disabled and enabled.
 
 import android.graphics.Rect
 import androidx.compose.foundation.background
@@ -49,18 +50,18 @@ internal val SLOT_HEIGHT = 64.dp
 internal fun slotTop(slot: Int): Dp = (142 + 180 * slot).dp - SLOT_HEIGHT / 2
 
 /**
- * One target: a solid rectangle of its own colour, no visible text, no ripple (a screenshot taken during a probe tap
- * must still show its own colour), its tap logged. Its frame is reported in SCREEN pixels: the bounds in its composition's
- * root view plus that view's place on the screen — a sheet's content lives in a window of its own, and a Views
- * BottomSheetDialog's ComposeView lies inside its window, not at its origin (round 7: the bounds in the window there
- * read 66 px low).
+ * One target: a solid rectangle of its own colour, `height` tall (a slot's, or TallCard's), no visible text, no ripple
+ * (a screenshot taken during a probe tap must still show its own colour), its tap logged. Its frame is reported in
+ * SCREEN pixels: the bounds in its composition's root view plus that view's place on the screen — a sheet's content
+ * lives in a window of its own, and a Views BottomSheetDialog's ComposeView lies inside its window, not at its origin
+ * (round 7: the bounds in the window there read 66 px low).
  */
 @Composable
-internal fun TargetBox(cell: Cell, t: Target, lab: Lab, modifier: Modifier = Modifier) {
+internal fun TargetBox(cell: Cell, t: Target, lab: Lab, modifier: Modifier = Modifier, height: Dp = SLOT_HEIGHT) {
     val view = LocalView.current
     Box(
         modifier
-            .size(SLOT_WIDTH, SLOT_HEIGHT)
+            .size(SLOT_WIDTH, height)
             .testTag("lab.${cell.id}.${t.tag}")
             .semantics { contentDescription = "Target ${t.tag}" }
             .background(Color(t.color))
@@ -73,16 +74,30 @@ internal fun TargetBox(cell: Cell, t: Target, lab: Lab, modifier: Modifier = Mod
     )
 }
 
+/** The cell TallCard draws. */
+internal const val CARD_TALL = "card-tall"
+
 /**
- * The targets beneath the layer, each at its slot; the cell's layer (none for `open`) raised by PresentedLayer
- * (Presented.kt).
+ * `card-tall`'s one target: SLOT_WIDTH wide, from 10 % of the screen's height to 90 %, centred — no scroll view, so a
+ * stroke over the screen box touches down and lifts off on it.
+ */
+internal object TallCard {
+    const val TOP = 0.1f
+    const val HEIGHT = 0.8f
+}
+
+/**
+ * The targets beneath the layer, each at its slot (`card-tall`'s TallCard), the cell's layer (none for `open`) raised
+ * by PresentedLayer (Presented.kt).
  */
 @Composable
 internal fun CellScreen(cell: Cell, lab: Lab) {
     // testTagsAsResourceId per composition root: the screen, and the sheet's own window below.
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).semantics { testTagsAsResourceId = true }) {
         for (t in cell.targets.filter { !it.onLayer }) {
-            TargetBox(cell, t, lab, Modifier.offset(x = (maxWidth - SLOT_WIDTH) / 2, y = slotTop(t.slot)))
+            val x = (maxWidth - SLOT_WIDTH) / 2
+            if (cell.id == CARD_TALL) TargetBox(cell, t, lab, Modifier.offset(x = x, y = maxHeight * TallCard.TOP), maxHeight * TallCard.HEIGHT)
+            else TargetBox(cell, t, lab, Modifier.offset(x = x, y = slotTop(t.slot)))
         }
     }
     PresentedLayer(cell, lab)
