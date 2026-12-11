@@ -617,10 +617,11 @@ export class IdbTreeSource implements IosTreeSource {
         helper: this.helper,
       }));
     } catch (e) {
-      if (e instanceof ExecError && !e.timedOut && NO_FRONTMOST.test(e.stderr)) {
-        throw new IdbNoFrontmostError(this.udid, { cause: e });
-      }
-      throw e;
+      if (!(e instanceof ExecError)) throw e;
+      if (!e.timedOut && NO_FRONTMOST.test(e.stderr)) throw new IdbNoFrontmostError(this.udid, { cause: e });
+      // Any other failure says what failed first (A166): one-line quotes of a read error take its first line
+      // (ui-tree/miss.ts#unreadWords), and exec's is the argv.
+      throw new Error(e.causeFirst(), { cause: e });
     }
     const elements = idbElements(stdout.toString('utf8'));
     const tree = idbTree(elements);

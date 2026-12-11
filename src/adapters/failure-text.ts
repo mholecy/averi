@@ -208,3 +208,27 @@ export function commandFailureText(failure: CommandFailure, host: HostPaths): st
   const said = stderrForAgent(command, stderr, host);
   return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, host);
 }
+
+/** How a failed command ended, as the first line of causeFirstText says it after the tool's name. */
+const endedAs = ({ timedOut, signal, exitCode }: CommandFailure): string =>
+  timedOut ? 'timed out'
+  : signal ? `was killed by ${signal}`
+  : exitCode === null ? 'failed'
+  : `exited ${exitCode}`;
+
+/**
+ * A failed command's `message` (commandFailureText's, or lastResortText's) with what failed first (A166, ADR 0043's
+ * amendment "What failed first"): `<tool> exited N: <stderr's first line>` — `was killed by SIGNAL`, `timed out`, or
+ * `failed` with no exit — then the message's own lines, its argv first, less that stderr line. A stderr that said nothing
+ * (empty, or node's own `Command failed: <argv>` line in its place) gives how it ended alone. Every word is the message's,
+ * already scrubbed, so what may ride out is what the message lets out. For a failure whose readers quote one line: exec's
+ * first line is the argv, which names the command but not what failed.
+ */
+export function causeFirstText(failure: CommandFailure, message: string): string {
+  const [commandLine, ...below] = message.split('\n');
+  const ended = `${toolOf(failure.command)} ${endedAs(failure)}`;
+  if (failure.timedOut) return [ended, commandLine, ...below].join('\n');
+  const [said = '', ...after] = below;
+  const cause = said.trim() === '' || said.startsWith('Command failed:') ? undefined : said;
+  return [cause === undefined ? ended : `${ended}: ${cause}`, commandLine, ...after].join('\n');
+}

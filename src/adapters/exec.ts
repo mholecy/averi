@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import {
+  causeFirstText,
   commandFailureText,
   lastResortText,
   shownCommand,
@@ -139,6 +140,14 @@ export class ExecError extends Error {
    */
   get didNotAnswer(): boolean {
     return this.timedOut || this.signal !== null;
+  }
+
+  /**
+   * Its message with what failed first (failure-text.ts#causeFirstText): for a reader whose quotes take one line, where
+   * the message's own first line, the argv, names only the command (A166).
+   */
+  causeFirst(): string {
+    return causeFirstText(this, this.message);
   }
 
   /** This failure again with `note` on its message and this error as its `cause` (ExecFailure.cause: why a new one). */
