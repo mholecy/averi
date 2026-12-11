@@ -138,13 +138,34 @@ const PRESENTED_ALONE: Record<ListedAs, string> = {
 };
 
 /**
- * THE decision: why `target` is not in the last read of a miss (`Miss`, in its precedence). `tree` is that read, or
- * `readError` the error that stood in for it; `target` what the miss looked for, when the reader has it; `scrolled` —
+ * THE LAST READ a miss is asked of (`missOf`): the tree it read (`tree`), or the error that stood in for it
+ * (`readError`, which outranks any tree: `unread`), and whether the reader's own verdict on that tree was `unknown`
+ * (`undecided`: read-tree.ts#PollOutcome's `undecidedTree`, which is that tree whenever it is set). A poll's timeout
+ * gives it as `lastReadOf` says.
+ */
+export interface LastRead {
+  readonly tree?: UiNode;
+  readonly readError?: Error;
+  readonly undecided?: boolean;
+}
+
+/**
+ * A timed-out poll's last read (read-tree.ts#PollOutcome) as a miss is asked of it (`LastRead`): its last tree — or
+ * `tree`, that tree as the window manager's word marked it (window-mark.ts#markedForMiss) — its error, and whether
+ * the poll left that tree undecided.
+ */
+export const lastReadOf = (
+  outcome: { readonly readError?: Error; readonly undecidedTree?: UiNode; readonly lastTree?: UiNode },
+  tree: UiNode | undefined = outcome.lastTree,
+): LastRead => ({ tree, readError: outcome.readError, undecided: outcome.undecidedTree !== undefined });
+
+/**
+ * THE decision: why `target` is not in the last read of a miss (`Miss`, in its precedence), asked of that read
+ * (`LastRead`); `target` what the miss looked for, when the reader has it; `scrolled` —
  * the reader stroked the presented window's own scroll view for it already (`scroll_until`), so no `mayLieIn`;
  * `strokes` — the reader strokes a bare tree that holds a node that scrolls rather than hold it (`scroll_until`), so
- * its `bare` miss on one is marked `scroller`;
- * `undecided` — the reader's own verdict on `tree` was `unknown` (read-tree.ts#PollOutcome's `undecidedTree`). Asked
- * after a miss: of a tree that holds a match with area it says only the tree's own facts (`presented`, `activeWindow`).
+ * its `bare` miss on one is marked `scroller`. Asked after a miss: of a tree that holds a match with area it says only
+ * the tree's own facts (`presented`, `activeWindow`).
  */
 export function missOf({
   tree,
@@ -153,13 +174,10 @@ export function missOf({
   scrolled,
   strokes,
   undecided,
-}: {
-  tree?: UiNode;
-  readError?: Error;
-  target?: Target;
-  scrolled?: boolean;
-  strokes?: boolean;
-  undecided?: boolean;
+}: LastRead & {
+  readonly target?: Target;
+  readonly scrolled?: boolean;
+  readonly strokes?: boolean;
 }): Miss {
   if (readError !== undefined || tree === undefined) return { of: 'unread', ...(readError !== undefined && { error: readError }) };
   const matched = target === undefined ? [] : findTarget(tree, target);

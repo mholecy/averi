@@ -23,7 +23,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { carriable, missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type Miss } from '../ui-tree/miss.js';
+import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -1810,7 +1810,7 @@ export class FlowEngine {
     const outcome = await pollTree(this.adapter, fn, { timeoutMs, pollMs: this.pollMs });
     if (!outcome.timedOut) return outcome.value;
     const lastTree = await markedForMiss(this.adapter, outcome, cond === undefined ? undefined : missedElement(cond));
-    throw waitTimeoutError(cond, what, timeoutMs, { tree: lastTree, readError: outcome.readError, undecided: outcome.undecidedTree !== undefined });
+    throw waitTimeoutError(cond, what, timeoutMs, lastReadOf(outcome, lastTree));
   }
 
   /**
@@ -1908,7 +1908,7 @@ const missedElement = (cond: Condition): ElementSpec | undefined => (cond.absent
  */
 export function waitTimeoutHint(
   cond: Condition | undefined,
-  last: { tree?: UiNode; readError?: Error; undecided?: boolean },
+  last: LastRead,
 ): { hint?: string; miss?: Miss } {
   const element = cond === undefined ? undefined : missedElement(cond);
   const miss = missOf({ ...last, target: element });
@@ -1928,7 +1928,7 @@ export function waitTimeoutError(
   cond: Condition | undefined,
   what: string,
   timeoutMs: number,
-  last: { tree?: UiNode; readError?: Error; undecided?: boolean },
+  last: LastRead,
 ): Error {
   const { hint, miss } = waitTimeoutHint(cond, last);
   const message = pollTimeoutMessage(what, timeoutMs, last.readError, hint === undefined ? [] : [hint]);
