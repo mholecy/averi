@@ -5,6 +5,13 @@ import { namePairs, ocrFold, readingDifference, readingMatch } from '../../src/v
 import { MATCH_BUDGET_MS, RegexTimeoutError } from '../../src/util/user-regex.js';
 
 /**
+ * `pattern` as written, and with `x{0,100}` after its `^`, which keeps it off V8's linear engine (ADR 0048): a timing
+ * test of the fold's own rules runs both, since on the linear engine a fold that made a place ambiguous would still be
+ * fast, and off it, it is stopped at the bound and throws.
+ */
+const onBothEngines = (pattern: string): string[] => [pattern, pattern.replace(/^\^/, '^x{0,100}')];
+
+/**
  * The recognizer's fold over strings (src/verify/ocr-fold.ts): what a `match`
  * pattern accepts of a reading (`readingMatch`), and what the recognizer may
  * read the app's copy as (`readingDifference`, ADR 0025). The ocr assert's own
@@ -200,10 +207,12 @@ describe('readingMatch', () => {
   });
 
   it('a folded pattern the engine cannot run is no match, never a throw', () => {
-    // `’` ten thousand times compiles as written; folded, ten thousand `(?:')` groups overflow the stack on their first test.
-    const pattern = '’'.repeat(10_000);
-    expect(() => readingMatch(pattern, 'x')).not.toThrow();
-    expect(readingMatch(pattern, 'x')).toBeUndefined();
+    // `’` ten thousand times compiles as written; folded, ten thousand `(?:')` groups run on the linear engine, and off
+    // it (`x{0,100}`, ADR 0048) overflow the backtracking engine's stack on their first test, in the worker.
+    for (const pattern of ['’'.repeat(10_000), `x{0,100}${'’'.repeat(10_000)}`]) {
+      expect(() => readingMatch(pattern, 'x')).not.toThrow();
+      expect(readingMatch(pattern, 'x')).toBeUndefined();
+    }
   });
 
   it('a pattern the fold could not fold safely is no match on a reading it matches only folded', () => {
@@ -515,9 +524,11 @@ describe('readingMatch — a folded class matches one way only', () => {
       ['^[\\w –-]+$', `${'a-'.repeat(40)}!`],
       ['^[\\s\\S’]+x$', "'".repeat(60)],
     ]) {
-      const { answer, ms } = timed(pattern, read);
-      expect(answer).toBeUndefined();
-      expect(ms).toBeLessThan(100);
+      for (const each of onBothEngines(pattern)) {
+        const { answer, ms } = timed(each, read);
+        expect(answer, each).toBeUndefined();
+        expect(ms, each).toBeLessThan(100);
+      }
     }
   });
 
@@ -594,9 +605,11 @@ describe('readingMatch — a fold inside a repeated group (A194)', () => {
       ["^(?:[’]|'){26}$", `${"'".repeat(26)}!`],
       ["^(?:a(?:’|'))+$", `${"a'".repeat(26)}!`],
     ]) {
-      const { answer, ms } = timed(pattern, read);
-      expect(answer).toBeUndefined();
-      expect(ms).toBeLessThan(100);
+      for (const each of onBothEngines(pattern)) {
+        const { answer, ms } = timed(each, read);
+        expect(answer, each).toBeUndefined();
+        expect(ms, each).toBeLessThan(100);
+      }
     }
   });
 
@@ -635,9 +648,11 @@ describe('readingMatch — a group\'s alternatives the same once folded', () => 
       [`^${'(?:…|\\.\\.\\.)'.repeat(20)}$`, `${'...'.repeat(20)}a`],
       [`^${"(?:\\.’|\\.')".repeat(26)}$`, `${".'".repeat(26)}a`],
     ]) {
-      const start = performance.now();
-      expect(readingMatch(pattern, read)).toBeUndefined();
-      expect(performance.now() - start).toBeLessThan(100);
+      for (const each of onBothEngines(pattern)) {
+        const start = performance.now();
+        expect(readingMatch(each, read), each).toBeUndefined();
+        expect(performance.now() - start, each).toBeLessThan(100);
+      }
     }
   });
 
