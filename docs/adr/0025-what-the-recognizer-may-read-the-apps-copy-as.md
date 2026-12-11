@@ -4,6 +4,7 @@ Status: accepted 2026-10-20 (orchestrator's decision for round 14, lab notes OC1
 truthful results, and no false FAIL that reads as a rendering defect on a banking app's copy). Implemented on
 `bugs/r14-oc` (`3d668f1` prep, `9837ef6` OC1, `cb0b7ac` OC2). Records the fold of 35321b4 (lab note TX1), until now
 recorded only in `src/verify/ocr-fold.ts`'s module doc and the TX1 note, as the base decision.
+Amended 2026-12-11 (A160): a `match` pattern's class folds as a whole.
 
 ## Context
 
@@ -97,3 +98,10 @@ is named. A unit's ways:
   attempt the engine cannot run is no match, never a throw; the ocr assert only words its answer. `ocrFoldPattern`,
   `foldFree`, `readingFolds` and `foldReason` became private to ocr-fold.ts, and tests/verify/ocr-fold.test.ts tests
   the fold over strings. R1 stands.
+- 2026-12-11 (A160, the decision applied, not reopened): a `match` pattern's class folds as a whole. A class listing
+  a fold character admits a reading of that character's fold on the folded reading whether it lists the fold too or
+  not: `^x[–-]y$` passes on a reading `x—y` as `^x[–]y$` does, its note naming `– vs -`. Before, a class whose fold
+  characters' folds were all listed folded nothing, so the pattern had no fold of its own, and naming a fold character
+  it was not run as written on the folded reading either: no attempt was left. A negated class refuses the fold on
+  the folded reading either way (`[^–-]` fails a reading `x-y`); as read, every pattern keeps its own meaning. Range
+  endpoints and a fold of more than one character (`[…]`) stay as written, as `ocrFoldPattern` says.

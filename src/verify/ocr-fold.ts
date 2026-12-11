@@ -88,12 +88,14 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  * - a literal character outside a class — bare or as an identity escape (`\–`)
  *   — becomes its fold as one unit, `(?:…)`, so a quantifier after it still
  *   binds to the whole fold (`…?` is `(?:\.\.\.)?`, never `\.\.\.?`);
- * - in a class, a character listed on its own (not a range endpoint) whose
- *   fold is one character and not already listed adds that fold as a class of
- *   its own beside the class as written — `[’ -]` is `(?:[’ -]|['])`, so no
- *   trailing `-` becomes a range — and a negated class refuses it too:
- *   `[^’]` is `(?:(?!['])[^’])`; range endpoints and multi-character folds
- *   (`[…]`) stay as written;
+ * - a class folds as a whole: a character listed on its own (not a range
+ *   endpoint) whose fold is one character is folded whether or not the class
+ *   lists its fold too, so `[–-]` admits a reading `x—y` folded as `[–]`
+ *   does. A fold not yet listed becomes a class of its own beside the class as
+ *   written — `[’ -]` is `(?:[’ -]|['])`, so no trailing `-` becomes a range
+ *   — and a negated class refuses it too: `[^’]` is `(?:(?!['])[^’])`; a fold
+ *   already listed leaves the class as written (`[^’']` refuses `'` as is).
+ *   Range endpoints and multi-character folds (`[…]`) stay as written;
  * - other escapes (`\u2019`, `\d`), group names and backreference names stay
  *   as written;
  * - a pattern with a lookaround is not folded: the lookaround would see the
@@ -216,9 +218,10 @@ const memberChar = (m: string): string | undefined =>
   m.startsWith('\\') ? (m.length === 2 && !/[A-Za-z0-9]/.test(m[1]) ? m[1] : undefined) : m;
 
 /**
- * The class opening at `cps[start]`, with the fold of each lone member added.
- * Members are read the way the pattern's class syntax reads them: an escape is
- * one member, and `x-y` is a range unless the `-` closes the class.
+ * The class opening at `cps[start]`, with the fold of each lone member added,
+ * and every lone member the fold changes as `added`, its fold listed already
+ * or not. Members are read the way the pattern's class syntax reads them: an
+ * escape is one member, and `x-y` is a range unless the `-` closes the class.
  */
 function foldClass(cps: string[], start: number): { text: string; end: number; added: [string, string][] } {
   const members: string[] = [];
@@ -237,8 +240,9 @@ function foldClass(cps: string[], start: number): { text: string; end: number; a
   const text = cps.slice(start, end + 1).join('');
   if (i >= cps.length) return { text, end, added: [] };
   const added: [string, string][] = [];
-  // Every character the class lists, or a fold already added lists: one set, so each member is asked once.
+  // Every character the class lists, or a fold already added lists: one set, so each fold joins the class once.
   const listed = new Set(members.map(memberChar).filter((c) => c !== undefined));
+  const extra: string[] = [];
   for (let k = 0; k < members.length; k++) {
     if (members[k + 1] === '-' && k + 2 < members.length) {
       k += 2; // a range: both endpoints stay as written
@@ -248,18 +252,20 @@ function foldClass(cps: string[], start: number): { text: string; end: number; a
     const c = m.length > 1 && m.startsWith('\\') ? escapedLiteral(m.slice(1)) : m;
     if (c === undefined) continue;
     const f = foldChar(c);
-    if (f !== c && [...f].length === 1 && !listed.has(f)) {
-      added.push([c, f]);
+    if (f === c || [...f].length !== 1) continue;
+    added.push([c, f]);
+    if (!listed.has(f)) {
+      extra.push(f);
       listed.add(f);
     }
   }
-  if (added.length === 0) return { text, end, added };
-  // The added members form a class of their own beside the class as written —
-  // appended inside it, a member after a trailing `-` would turn that `-` into
-  // a range. A listed character's fold is one more character the class
-  // accepts, or, negated, one more it refuses.
-  const extra = `[${added.map(([, f]) => classMember(f)).join('')}]`;
-  return { text: negated ? `(?:(?!${extra})${text})` : `(?:${text}|${extra})`, end, added };
+  if (extra.length === 0) return { text, end, added };
+  // The folds not yet listed form a class of their own beside the class as
+  // written — appended inside it, a member after a trailing `-` would turn that
+  // `-` into a range. A listed character's fold is one more character the
+  // class accepts, or, negated, one more it refuses.
+  const more = `[${extra.map(classMember).join('')}]`;
+  return { text: negated ? `(?:(?!${more})${text})` : `(?:${text}|${more})`, end, added };
 }
 
 /**
