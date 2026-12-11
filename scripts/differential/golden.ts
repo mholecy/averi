@@ -138,7 +138,8 @@ export interface GoldenResult {
  * ADR 0043's A54 rule) — `<capture> values leak` over the inputs' recorded texts where the tree holds one, and, where it
  * holds any input, `<capture> sentinels leak`: every row asked again over the tree with each input's text a sentinel
  * (sentinelReplay); where it holds a secure input, `<capture> bare sentinels leak` too, its secure sentinels with no
- * bullet in front (ADR 0043's A189 amendment: a secure reading with no bullet is printed masked). `excuses`: what lets a run of a text through (leak.ts#EXCUSES; none for a raw census).
+ * bullet in front (ADR 0043's A189 amendment: a secure reading with no bullet is printed masked). `excuses`: what lets
+ * a run of a text through (leak.ts#EXCUSES; none for a raw census).
  */
 export async function goldenRecording(recording: Recording, side: Side, options: { excuses?: readonly Excuse[] } = {}): Promise<GoldenResult> {
   if (recording.truth === undefined || recording.screenshot === undefined) throw new Error(`golden: ${recording.id} names no truth or screenshot`);
@@ -250,7 +251,7 @@ interface Served {
  * text that is the value, or a selector condition whose whole value it is, names the sentinel, so the call reaches what
  * it reached). The fake device serves the same screenshot: an `ocr` row reads the recorded pixels. Only the leak judge
  * reads these replies — the rows' own judges asked the recorded tree — as `<capture> sentinels leak`, or, its secure
- * sentinels with no bullet in front (`secureMark` `none`, leak.ts#sentinelled), as `<capture> bare sentinels leak`; a
+ * sentinels bare and padded (`secureMark` `none`, leak.ts#sentinelled), as `<capture> bare sentinels leak`; a
  * reply with a harness fault is that check's fault.
  */
 async function sentinelReplay({ recording, side, profile, config }: Served, asked: readonly Asked[], excuses: readonly Excuse[], secureMark: SecureMark): Promise<GoldenCheck> {
@@ -269,7 +270,8 @@ async function sentinelReplay({ recording, side, profile, config }: Served, aske
   } finally {
     await c.close();
   }
-  // Secure where either tree marks the field so (Input.secure): its sentinel carries the bullets in front.
+  // Secure where either tree marks the field so (Input.secure): its sentinel carries the bullets in front, or none
+  // under `secureMark` `none`.
   const secure = new Set([shown, ...(back === undefined ? [] : [back])].flatMap((t) => inputsIn(t.payload, recording.source)).filter((i) => i.secure).map((i) => i.key));
   const sentinels = [...(back ?? shown).sentinels].map(([key, value]) => ({ key, value, secure: secure.has(key) }));
   const check = leakCheck(recording.id, secureMark === 'bullets' ? 'sentinels' : 'bare sentinels', replied, sentinels, excuses);

@@ -90,6 +90,12 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
 };
 
 /**
+ * A filter's selector together with what it matched, so the two cannot disagree (a selector and a separate count would
+ * be a clump).
+ */
+type SnapshotMatch = { readonly selector: string; readonly matched: readonly unknown[] };
+
+/**
  * ui_snapshot's SECOND text block, after the JSON — or nothing. The array
  * itself never changes (existing parsers read the first block);
  * this says what a bare `[]` could not (docs/bugs/2026-10-06-
@@ -124,13 +130,7 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  * had no bullet (ui-tree/masked-value.ts#maskedTree collects them), named by its role, id and rect, never its text —
  * secure, printed as so many bullets, and that an empty field reads its hint so (a classic Android EditText's, A144;
  * idb's placeholder), so the length may be the hint's. Nothing at all: undefined.
- *
- * `match` is the selector together with what it matched, so the two cannot
- * disagree (a selector and a separate count would be a clump).
  */
-/** A filter's selector together with what it matched, so the two cannot disagree. */
-type SnapshotMatch = { readonly selector: string; readonly matched: readonly unknown[] };
-
 export const snapshotNote = (
   tree: UiNode,
   { match, withNoBullet = [] }: { readonly match?: SnapshotMatch; readonly withNoBullet?: readonly UiNode[] } = {},

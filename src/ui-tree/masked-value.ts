@@ -38,15 +38,15 @@ export const hasBullet = (observed: string): boolean => ANY_BULLET.test(observed
  * holds none), on an input (`INPUT_ROLE`) whose source does not say it is plain (types.ts#UiNode.secure true or absent;
  * a node that carries no `secure`, as node-words.ts#QuotedNode, is unknown) — whether the text is the value or a label
  * (an unlabelled Android EditText's label repeats its value). A bullet in any other node (a card row's `Visa ••••
- * 4321`) or in an input said plain is the app's own text. One rule, whether a sentence says the text by its length or
- * the tree prints it as bullets (`allBullets`).
+ * 4321`) or in an input said plain is the app's own text. One half of `isMaskedReading`, the rule every exit that
+ * prints or matches a node's text asks.
  */
 export const isPartlyMaskedReading = (n: Pick<UiNode, 'role'> & { readonly secure?: boolean }, text: string): boolean =>
   n.role === INPUT_ROLE && n.secure !== false && hasBullet(text) && !isMaskedValue(text);
 
 /**
- * `text` with every character that is no bullet a •, a • or ● kept: a reading masked in part as a whole mask, one • per
- * UTF-16 unit, so its `length` — what a fill compares (interact/fill-landing.ts) — is kept.
+ * `text` with every character that is no bullet a •, a • or ● kept: a masked reading (`isMaskedReading`) as a whole
+ * mask, one • per UTF-16 unit, so its `length` — what a fill compares (interact/fill-landing.ts) — is kept.
  */
 export const allBullets = (text: string): string => text.replace(NOT_BULLET, '•');
 
@@ -57,18 +57,25 @@ export const allBullets = (text: string): string => text.replace(NOT_BULLET, '�
 type ReadingNode = Pick<UiNode, 'role'> & Partial<Pick<UiNode, 'value' | 'secure' | 'placeholder'>>;
 
 /**
+ * Whether `text` is `n`'s reading: its value, or the same but for outer space — uiautomator's label is read trimmed
+ * (adapters/android-tree-dialect.ts#trimOuter), its value as dumped, so a padded password (`text="hunter2 "`) reads
+ * label `hunter2` — as node-words.ts's `ownTextOf` reads an input's own text.
+ */
+const isReading = (n: ReadingNode, text: string): boolean => typeof n.value === 'string' && text.trim() === n.value.trim();
+
+/**
  * Whether `text` on `n` is a secure input's reading with no bullet (ADR 0043, the A189 amendment): an input
  * (`INPUT_ROLE`) its source says secure (types.ts#UiNode.secure `true`; unknown is not enough), `text` its reading —
- * its `value`, or a label that repeats it (an Android EditText with no content-desc) — non-empty, holding no bullet (a
- * reading with one is `isPartlyMaskedReading`'s, or a whole mask printed as read), and not its own `placeholder`
- * (WDA's `placeholderValue`, an empty field's). A reading of `*` or `·` alone is one too: a mask or typed text, the
- * dump does not say, and its bullets say the same length. A Material password field hidden reads its plain text so
- * (measured, the A163 amendment), and its hint while empty, which the dump does not tell apart (A144); idb gives an
- * empty secure field's placeholder as its value, named nowhere. A label that is not the reading (iOS's accessibility
- * label) is the app's own words.
+ * its `value`, or a label that repeats it (an Android EditText with no content-desc), outer space aside (`isReading`) —
+ * non-empty, holding no bullet (a reading with one is `isPartlyMaskedReading`'s, or a whole mask printed as read), and
+ * not its own `placeholder` (WDA's `placeholderValue`, an empty field's). A reading of `*` or `·` alone is one too: a
+ * mask or typed text, the dump does not say, and its bullets say the same length. A Material password field hidden
+ * reads its plain text so (measured, the A163 amendment), and its hint while empty, which the dump does not tell apart
+ * (A144); idb gives an empty secure field's placeholder as its value, named nowhere. A label that is not the reading
+ * (iOS's accessibility label, unless it equals the reading) is the app's own words.
  */
 export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boolean =>
-  n.role === INPUT_ROLE && n.secure === true && text === n.value && text !== '' && !hasBullet(text) && text !== n.placeholder;
+  n.role === INPUT_ROLE && n.secure === true && isReading(n, text) && text !== '' && !hasBullet(text) && text !== n.placeholder;
 
 /**
  * Whether averi never prints `text` on `n` as read: an input's reading masked in part (`isPartlyMaskedReading`) or a

@@ -163,7 +163,9 @@ describe('a masked reading is matched as printed (ADR 0043, the A189 amendment, 
   const hidden = node({ role: 'textfield', identifier: 'pw', label: 'Secret42', value: 'Secret42', secure: true });
   const partly = node({ role: 'textfield', identifier: 'pin', label: '•••••t', value: '•••••t', secure: true });
   const plain = node({ role: 'textfield', identifier: 'shown', label: 'Secret42', value: 'Secret42', secure: false });
-  const masked = node({ role: 'container', children: [hidden, partly, plain] });
+  // A padded password: uiautomator's label trimmed, its value as dumped.
+  const padded = node({ role: 'textfield', identifier: 'padded', label: 'hunter2', value: 'hunter2 ', secure: true });
+  const masked = node({ role: 'container', children: [hidden, partly, plain, padded] });
   const ids = (selector: string) => findAll(masked, selector).map((n) => n.identifier);
 
   it.each([
@@ -172,10 +174,14 @@ describe('a masked reading is matched as printed (ADR 0043, the A189 amendment, 
     ['label:"Secret42"', ['shown']],
     ['value~"^S"', ['shown']],
     ['text~"42$"', ['shown']],
-    ['value:"••••••••"', ['pw']],
+    ['value:"••••••••"', ['pw', 'padded']],
     ['label:"••••••••"', ['pw']],
     ['value:"••••••"', ['pin']],
-    ['value~"^•+$"', ['pw', 'pin']],
+    ['value~"^•+$"', ['pw', 'pin', 'padded']],
+    ['label:"hunter2"', []],
+    ['label~"^h"', []],
+    ['text:"hunter2"', []],
+    ['label:"•••••••"', ['padded']],
   ])('%s finds %j', (selector, found) => {
     expect(ids(selector)).toEqual(found);
   });

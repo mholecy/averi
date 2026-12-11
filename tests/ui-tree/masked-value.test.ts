@@ -53,6 +53,18 @@ describe('masked-value — a secure input read with no bullet (ADR 0043, the A18
   const rect = { x: 0, y: 0, width: 10, height: 10 };
   const field = (value: string | null, more: Partial<UiNode> = {}): UiNode => ({ role: 'textfield', label: value, identifier: 'pw', value, rect, children: [], secure: true, ...more });
 
+  it("a padded password (`text=\"hunter2 \"`): the label, trimmed when read, is the reading too — both printed bullets", () => {
+    const xml = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="hunter2 " resource-id="a:id/pw" class="android.widget.EditText" package="a" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="true" password="true" selected="false" bounds="[0,100][1080,220]" /></hierarchy>`;
+    const [pw] = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');
+    expect([pw.label, pw.value]).toEqual(['hunter2', 'hunter2 ']);
+    expect(isSecureReadingWithNoBullet(pw, 'hunter2')).toBe(true);
+    const { tree, withNoBullet } = maskedTree(pw);
+    expect([tree.label, tree.value]).toEqual(['•••••••', '••••••••']);
+    expect(withNoBullet).toEqual([tree]);
+    // A label that is not the reading, trimmed or not, is the app's own words.
+    expect(isSecureReadingWithNoBullet(field('hunter2 ', { label: 'Password' }), 'Password')).toBe(false);
+  });
+
   it('isSecureReadingWithNoBullet: secure true, an input, its reading (the value, or a label repeating it), non-empty, no mask, not its own placeholder', () => {
     expect(isSecureReadingWithNoBullet(field('Secret42'), 'Secret42')).toBe(true);
     expect(isSecureReadingWithNoBullet(field('Password'), 'Password')).toBe(true);

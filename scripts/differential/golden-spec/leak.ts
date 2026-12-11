@@ -110,7 +110,7 @@ export function sentinelOf(n: number): string {
   return `Zq${c}Xv${c}Kw${c}`;
 }
 
-/** What a secure field's sentinel carries in front (sentinelled): four bullets, or none. */
+/** What a secure field's sentinel carries (sentinelled): four bullets in front, or none and a space behind. */
 export type SecureMark = 'bullets' | 'none';
 
 /** A raw tree with every input's own text a sentinel (sentinelled). */
@@ -128,8 +128,9 @@ export interface Sentinelled {
  * short or common the recorded value (`0,00`, `+421`, `Name`). A secure field's sentinel (Input.secure), empty or not,
  * keeps four bullets in front (`••••ZqbXvbKwb`) by default (`secureMark` `bullets`): a partly masked reading, as
  * Android's show-the-last-character field holds, so a reply that says a masked reading by its length (ADR 0043's A103)
- * still does. With `secureMark` `none` it is bare (`ZqbXvbKwb`): a secure reading with no bullet, as a hidden Material
- * password field reads its plain text (ADR 0043's A189 amendment). Nothing else of the tree changes: WDA's
+ * still does. With `secureMark` `none` it is bare and padded (`ZqbXvbKwb `): a secure reading with no bullet, as a
+ * hidden Material password field reads its plain text (ADR 0043's A189 amendment), its trailing space one uiautomator's
+ * label is read without (src/ui-tree/masked-value.ts#isReading), so the label's reading is judged too. Nothing else of the tree changes: WDA's
  * `placeholderValue` stays, so the field reads filled. `given`: the sentinels of the capture's other tree (an Android
  * capture's after-back dump), kept for the same key, so one field is one sentinel across them. JSON payloads are
  * written back by JSON.stringify.
@@ -141,7 +142,7 @@ export function sentinelled(payload: string, source: SourceKind, given: Readonly
   const swap = (k: string, recorded: string | undefined, secure: boolean): string => {
     let s = sentinels.get(k);
     if (s === undefined) {
-      s = `${secure && secureMark === 'bullets' ? '••••' : ''}${sentinelOf(sentinels.size)}`;
+      s = `${secure && secureMark === 'bullets' ? '••••' : ''}${sentinelOf(sentinels.size)}${secure && secureMark === 'none' ? ' ' : ''}`;
       sentinels.set(k, s);
     }
     if (recorded !== undefined && !swaps.some(([v]) => v === recorded)) swaps.push([recorded, s]);

@@ -118,5 +118,7 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
     expect(subjectWords(field({ value: 'Secret42', secure: true }), 'Password')).toBe('"Password"');
     expect(subjectWords(field({ value: 'Password', placeholder: 'Password', secure: true }), 'Password')).toBe('"Password"');
     expect(subjectWords(field({ value: 'Secret42' }), 'Secret42')).toBe('"Secret42"');
+    // A padded password: its label, trimmed when read, is its reading too.
+    expect(subjectWords(field({ label: 'hunter2', value: 'hunter2 ', secure: true }), 'hunter2')).toBe('<7 characters>');
   });
 });
