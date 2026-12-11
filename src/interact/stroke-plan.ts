@@ -767,8 +767,8 @@ function alongOf(facts: Pick<TreeFacts, 'scene' | 'reading'>, way: ScrollAxis, s
  * The scroll views the strokes did not try (`strokedBeside`): `strokedOver`, the one the last stroke sent went over
  * (undefined: the gesture box whole), and `others`, every other scroll view the tree tells scrolls the stroke's way,
  * largest first. Over the gesture box whole, `at`, the last touch-down, and `landed`, the smallest scroll view told
- * along the stroke that holds it, when one does (on WDA under an alert, or over a read whose every scroll view is
- * hidden or lists no content, and on Android where nothing clips, the strokes before the target is read go over the
+ * along the stroke that holds it, when one does (on WDA under a typed layer, drawn over or listed alone, or over a
+ * read whose every scroll view is hidden, lists nothing of any area or lies under a presented screen, and on Android where nothing clips, the strokes before the target is read go over the
  * screen: where the finger landed is what the reader can check).
  */
 export interface StrokedBeside {

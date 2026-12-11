@@ -180,9 +180,10 @@ export interface Clips {
    *   its ScrollView or empty RecyclerView marked `scrollable="false"`): none — the screen box, as before A178;
    * - where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`, none of
    *   the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`: form-picker's
-   *   presenting list under its sheet) and those that list no content of any area (an empty state: a stroke over it
+   *   presenting list under its sheet) and those that list nothing of any area (a stroke over one
    *   reads `blank` and proves nothing, where the screen box's two unchanged reads end the call — ADR 0021's A178
-   *   amendment), ranked by the area of each DRAWN on `screen` —
+   *   amendment; an empty list WDA lists with its scroll indicators or a wrapper at its frame lists something, and still
+   *   ranks), ranked by the area of each DRAWN on `screen` —
    *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
    *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
    *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested
@@ -740,8 +741,7 @@ function largestClipping(tree: UiNode): UiNode | undefined {
  * The rect of the largest node of the tree that clips its descendants (`largestClipping`) — the screen's own scroll
  * view where some node clips, `Clips.mainScrollViews`' answer there. Largest, not first: a carousel above a page's list
  * is the smaller of the two. Undefined when none (every iOS tree: there `Clips.mainScrollViews` ranks the scroll views
- * drawn). One walk. No production code reads it: a test seam, the clipping answer for a test that hands a round its
- * main scroller (tests/interact/stroke-plan.test.ts) without a scene's `Clips`.
+ * drawn). One walk. No production code reads it: a test seam, the clipping answer without a scene's `Clips`.
  */
 export function largestScroller(tree: UiNode): Rect | undefined {
   const best = largestClipping(tree);

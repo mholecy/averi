@@ -63,7 +63,7 @@ export interface Presentation {
   readonly alone: MarkedLayer | undefined;
   /**
    * The TOPMOST presented layer the source marks over the tree's own content, as a sentence names it (`MarkedLayer`):
-   * the last marked layer whose cover lies on the screen (`byMarks`), the root left out — a layer listed `alone` covers
+   * on a tree with ancestry, the last marked layer whose cover lies on the screen (`byMarks`), the root left out — a layer listed `alone` covers
    * nothing of its own tree. Its kind says what a stroke for no target may go over beneath it: a typed one (an alert,
    * an action sheet, a popover, a dialog) takes every touch, its element no list; a `screen` layer (a sheet) holds its
    * own scroll views (interact/scroll-read.ts#mainScrollerOf). Undefined when none: a screen presented by shape alone

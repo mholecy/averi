@@ -1199,7 +1199,7 @@ largest first:
    frames are cut (an Android dump whose ScrollView or empty RecyclerView uiautomator marks `scrollable="false"`),
    none, as before: the screen box. No Android choice changes.
 2. Where none clips on unclipped frames (WDA), the scroll views on the screen (`scrollViewsOn`, the keyboard's own
-   left out) less those the source marks `hidden` and those that list no content of any area (an empty state), ranked
+   left out) less those the source marks `hidden` and those that list nothing of any area, ranked
    by the area each is DRAWN on the screen (its rect cut by its drawn frame, `Clips.drawnIn`, and the screen), ties in
    tree order. Drawn, not listed: a list scrolled 437 pt up (`contacts-open-in-alert`, 0,-437 402x1311) ranks by its
    874 pt on the screen. An empty one left out: a stroke over it reads `blank` and proves nothing, so the call would
@@ -1223,8 +1223,9 @@ before.
 **Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
 drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own
 scroll view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the
-target is read: the screen box holds. An empty WDA scroll view (no content of any area) is no candidate: the screen
-box's two unchanged reads end the call (ADR 0021's A178 amendment). Gate C owed: the WDA strokes are unit- and
+target is read: the screen box holds. A WDA scroll view that lists nothing of any area is no candidate: the screen
+box's two unchanged reads end the call (ADR 0021's A178 amendment). A real empty list WDA lists with its scroll
+indicators or a wrapper still ranks, and its strokes read `blank` to maxSwipes — unproven until Gate C. Gate C owed: the WDA strokes are unit- and
 golden-pinned only.
 
 ## Bug note

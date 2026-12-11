@@ -407,8 +407,8 @@ export function swipesOf(reply: string): number | undefined {
  * last N, swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of
  * those strokes, or undefined. ONE stroke only where the tree proved the end (scroll-text.ts's `ends` sentence:
  * "(swiping <dir> did not change the screen: the tree lists the content of … ending at its <edge>"), never a bare
- * "swiping <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll view's motion
- * leaves where it was.)
+ * "swiping <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll
+ * view's motion leaves where it was.)
  */
 export function screenUnchangedFor(reply: string): number | undefined {
   const m = /the last (\d+), swiping \w+, did not change the screen/.exec(reply);
