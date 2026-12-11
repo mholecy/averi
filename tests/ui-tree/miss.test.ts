@@ -414,4 +414,8 @@ describe('what a miss may carry, and the phrases other replies say beside it', (
     expect(TOP_LAYER_ONLY_HINT.idb).toBe('idb lists only what a presented sheet, alert or cover leaves to accessibility: if the element lies beneath one, close it first');
     expect(KEYBOARD_UNLISTED.idb).toBe('idb lists nothing beneath it');
   });
+
+  it("the active-window hint, as a miss under uiautomator's mark says it", () => {
+    expect(ACTIVE_WINDOW_HINT).toBe('the tree lists only the active window: if a sheet or a dialog is open over the screen, close it first');
+  });
 });
