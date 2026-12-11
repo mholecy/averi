@@ -276,11 +276,12 @@ export const TREE_READ: Excuse = {
  * (`4 digits`) as its AXValue, and a Material TextInputLayout password field is dumped `password="true"` over its hint
  * while empty (`Password`) and over its plain text while hidden (`Secret42`, the screen showing bullets). A revealed
  * password is no secure input — Material's and Compose's are dumped `password="false"` — so its plain text is
- * TREE_READ's. Named apart from the tree read so the count says which.
+ * TREE_READ's. The hidden Material text is no benign reading: it is the typed secret, printed — a declared residual,
+ * excused here so the judge counts it apart, until A189 decides how averi masks it. Named apart from the tree read so the count says which.
  */
 export const UNMASKED_SECURE_TREE_READ: Excuse = {
   name: 'an unmasked secure reading in the tree read',
-  why: "ui_snapshot prints a secure field's reading with no bullet as the source gives it: idb's placeholder of an empty secure field (its AXValue), or a Material password field's hint or hidden text (ADR 0043, A163)",
+  why: "ui_snapshot prints a secure field's reading with no bullet as the source gives it: idb's placeholder of an empty secure field (its AXValue), or a Material password field's hint or hidden text — the hidden one the typed secret, a declared residual until A189 (ADR 0043, A163)",
   excuses: (row, run, input) => input.secure && !MASKED.test(input.value ?? '') && inTreeRead(row, run),
 };
 

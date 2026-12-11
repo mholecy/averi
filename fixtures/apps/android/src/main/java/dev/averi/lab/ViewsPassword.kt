@@ -1,19 +1,21 @@
 package dev.averi.lab
 
-// The views family's password cell (fixtures/apps/cells/views.json, backlog A163): a password field with a show-password
-// toggle in each of three states at once, in each of Android's two widget kinds — a Material TextInputLayout
-// (endIconMode password_toggle over a TextInputEditText, classic Views) and a Compose TextField whose trailing button
-// swaps PasswordVisualTransformation for none. Rows, top to bottom: the View field empty, holding SECRET masked, holding
-// SECRET shown (its end icon clicked, the toggle's own path); then the same three of the Compose field. What it answers:
-// whether a revealed password's node keeps `password="true"` over its plain text — neither kind's does, and Material's
-// hidden one is dumped `password="true"` over its plain text (ADR 0043's A163 amendment, what
-// scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ excuses). All three states are built, none typed:
-// a node's password mark and text are the widget's state, not how the text came — so one launch and one dump read them
-// all, as the capture (scripts/truth/capture-android.ts) does.
+// The views family's password cell (fixtures/apps/cells/views.json, backlog A163): a password field with a
+// show-password toggle in each of three states at once, in each of Android's two widget kinds — a Material
+// TextInputLayout (endIconMode password_toggle over a TextInputEditText, classic Views) and a Compose TextField
+// whose trailing button swaps PasswordVisualTransformation for none. Rows, top to bottom: the View field empty,
+// holding SECRET masked, holding SECRET shown (its end icon clicked, the toggle's own path); then the same three of
+// the Compose field. What it answers: whether a revealed password's node keeps `password="true"` over its plain text
+// — neither kind's does, and Material's hidden one is dumped `password="true"` over its plain text (ADR 0043's A163
+// amendment, what scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ excuses). All three states are
+// built, none typed: for these two kinds a node's password mark and text are the widget's state, not how the text
+// came (Material's delegate reads the text raw, Compose's PasswordVisualTransformation echoes no last character) —
+// so one launch and one dump read them all, as the capture (scripts/truth/capture-android.ts) does.
 //
 // Hosted as every views cell is (MainActivity#host); the Compose rows in a ComposeView inside that run. Each field
-// reports its text to the state's `fields.<tag>` (Lab.kt#field). The View field's node is TextInputLayout's to describe
-// (its own accessibility delegate on the edit text): `identifiedOver` adds the identifier and keeps that delegate.
+// reports its text to the state's `fields.<tag>` (Lab.kt#field) once, at build: nothing edits them after. The View
+// field's node is TextInputLayout's to describe (its own accessibility delegate on the edit text): `identifiedOver`
+// adds the identifier and keeps that delegate.
 
 import android.app.Activity
 import android.graphics.Color
@@ -124,9 +126,9 @@ internal fun passwordScreen(activity: Activity, cell: Cell, lab: Lab): View {
 }
 
 /**
- * Gives `v`'s node the identifier `id` over the accessibility delegate it already has (TextInputLayout's, which writes
- * the edit text's node: its text, hint and password mark), every call passed on to that one — Lab.kt#identifiedAs
- * would replace it, and the node read would be the bare EditText's, not the Material field's.
+ * Gives `v`'s node the identifier `id` over the accessibility delegate it already has (TextInputLayout's, which
+ * writes the edit text's node: its text, hint and password mark), the node calls passed on to that one —
+ * Lab.kt#identifiedAs would replace it, and the node read would be the bare EditText's, not the Material field's.
  */
 private fun identifiedOver(v: View, id: String) {
     val inner = v.accessibilityDelegate ?: View.AccessibilityDelegate()
