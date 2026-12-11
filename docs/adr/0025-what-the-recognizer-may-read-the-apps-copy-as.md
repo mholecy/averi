@@ -106,4 +106,5 @@ is named. A unit's ways:
   the folded reading either way (`[^–-]` fails a reading `x-y`); as read, every pattern keeps its own meaning. The
   fold is added beside the class even when the class admits it already, which changes nothing — the class's members
   cannot tell (a range's `-` in `[a-z–]`, the digits of `\xe0` in `[^\xe0é]` list no character). Range
-  endpoints and a fold of more than one character (`[…]`) stay as written, as `ocrFoldPattern` says.
+  endpoints, members written as an escape (`[\u2013]`) and a fold of more than one character (`[…]`) stay as
+  written, as `ocrFoldPattern` says.

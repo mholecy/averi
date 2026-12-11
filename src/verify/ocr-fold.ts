@@ -96,7 +96,8 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   negated class refuses it too: `[^’]` is `(?:(?!['])[^’])`. It is added
  *   even when the class admits it already, which changes nothing: a range's
  *   `-` (`[a-z–]`) or an escape's digits (`[\xe0é]`) list no character.
- *   Range endpoints and multi-character folds (`[…]`) stay as written — a
+ *   Range endpoints, members written as an escape (`[\u2013]`) and
+ *   multi-character folds (`[…]`) stay as written — a
  *   positive class then admits fewer folds, a negated one refuses fewer;
  * - other escapes (`\u2019`, `\d`), group names and backreference names stay
  *   as written;
@@ -176,8 +177,8 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
  * rest name ASCII or no one character in a pattern without the `u` flag, as
  * `readingMatch` runs every pattern: a shorter octal escape and `\0` stay
  * below `\200`, `\cA` is a control character, `\1` a backreference (or
- * U+0001 in a pattern with no group), `\u{e9}` and `\p{L}` a `u` repeated
- * and a `p`. A doubled backslash before one counts too, erring safe. Such a
+ * U+0001 in a pattern with no group), `\u{e9}` and `\p{L}` the literal
+ * `u{e9}` and `p{L}`. A doubled backslash before one counts too, erring safe. Such a
  * pattern is also tried, as written, on the folded reading, so what it
  * accepts of a typographic or accented character it accepts of that
  * character's ASCII form too: a literal `'` matches a `’` read, and so does a
