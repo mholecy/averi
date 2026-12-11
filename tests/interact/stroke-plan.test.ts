@@ -1270,9 +1270,9 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
   });
 });
 
-// D90 (ADR 0010's D89 and D90 amendments): with no scroll view taken, the stroke over the screen box ran inside the lab's
-// card-tall T (Android's `clickable`, iOS's Button) from touch-down to lift-off and pressed it every time; with one end
-// off the node (`open`), nothing was pressed. The plan keeps the stroke's line off such a node, or refuses it.
+// D90 (ADR 0010's D89 and D90 amendments): with no scroll view taken, the stroke over the screen box ran inside the
+// lab's card-tall T (Android's `clickable`, iOS's Button) from touch-down to lift-off and pressed it every time; with
+// one end off the node (`open`), nothing was pressed. The plan keeps the stroke's line off such a node, or refuses it.
 describe('the press lane — a stroke over the screen box whole keeps off a node that takes a click and would hold both its ends (D90)', () => {
   /** The lab's card-tall T on the Pixel_3a, as uiautomator dumps it: a Compose clickable, 127,222 825x1776. */
   const T: Rect = { x: 127, y: 222, width: 825, height: 1776 };

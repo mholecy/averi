@@ -1552,8 +1552,8 @@ describe('D91: the pressed group on iOS, rejudged', () => {
 
 describe('D90: the pressed group after the fix, rejudged', () => {
   // The same group on the averi_lab AVD after D90 (ADR 0010's D90 amendment), three runs: card-tall's screen-box
-  // strokes run beside T at x 1016 and press nothing, both ways; dialog-carousel-cut sends no stroke across its carousel
-  // before a read (the `across` stop, no swipe); open's stroke up is as before. Every case ok, exit 0.
+  // strokes run beside T at x 1016 and press nothing, both ways; dialog-carousel-cut sends no stroke across its
+  // carousel before a read (the `across` stop, no swipe); open's stroke up is as before. Every case ok, exit 0.
   it.each(['android-pressed-d90-1.json', 'android-pressed-d90-2.json', 'android-pressed-d90-3.json'])('%s: nothing pressed', { timeout: 60_000 }, async (record) => {
     const { code, out } = await rejudgeInProcess(record, 'pressed');
     expect(out).toMatch(/^# Live golden: 4 cases, 4 ok, 0 loud, 0 mismatches \(0 not known\), 0 skipped$/m);

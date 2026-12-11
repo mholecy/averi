@@ -395,7 +395,8 @@ export interface StrokeToSend {
  *   scrolls only ACROSS it (`acrossOnly`, its axis told; `AcrossOnly`) — the stroke is not drawn, and the round stops
  *   before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll view moves nothing of it and lifts
  *   off on what it touched down on: on the lab's dialog-carousel-cut each vertical stroke inside the carousel pressed
- *   the card C, with C read (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md)
+ *   the card C, with C read
+ *   (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md)
  *   and with no target read at all (ADR 0010's D89 amendment, path 1). So before a read has found the target as after
  *   (`AcrossOnly.unfound` says which); never over a scroll view whose axis the strokes' motion showed, not the tree
  *   (`ScrollView.untold`: idb's region).
@@ -1232,7 +1233,10 @@ function clickablesOf(tree: UiNode): QuotedNode[] {
  */
 export const MIN_PRESS_LANE = 2 * TOUCH_SLOP;
 
-/** Where `pressLane` draws a stroke: its `box` and `points` — and `pressed`, the node it would press, when no lane keeps it off one. */
+/**
+ * Where `pressLane` draws a stroke: its `box` and `points` — and `pressed`, the node it would press, when no lane keeps
+ * it off one.
+ */
 interface PressLane {
   readonly box: Rect;
   readonly points: Stroke;

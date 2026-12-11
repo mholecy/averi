@@ -1315,14 +1315,14 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       // reply would read as the named one's — or THE STROKE ACROSS: the target read or not, the stroke would go across
       // the scroll view the plan fell back to, which moves nothing of it and lifts off on what it touched down on
       // (measured: each of dialog-carousel-cut's vertical strokes inside its carousel pressed the card) — or THE
-      // CLICKABLE: the stroke over the gesture box whole would touch down and lift off inside a node that takes a click,
-      // no lane clear of it (measured: card-tall's strokes pressed its card). Stopped, the stroke not sent; judged every
-      // round, for the stroke as drawn — so a keyboard up after a swipe stops the next, and a `fully` turn across the
-      // scroll view is refused too. A bound above wins: no stroke would be sent then either. `noRoom` and `across` are
-      // said before a presented hold, `clickable` after it: no stroke is sent either way. A round whose tree did not read holds
-      // for one read rather than stop on the last read's facts (the keyboard line, the scroll view's rect): a terminal
-      // stop rests on a read that read, as the presented stop's does; with no confirming read left it stops on the last
-      // read that read — never the stroke over the gesture box whole.
+      // CLICKABLE: the stroke over the gesture box whole would touch down and lift off inside a node that takes a
+      // click, no lane clear of it (measured: card-tall's strokes pressed its card). Stopped, the stroke not sent;
+      // judged every round, for the stroke as drawn — so a keyboard up after a swipe stops the next, and a `fully` turn
+      // across the scroll view is refused too. A bound above wins: no stroke would be sent then either. `noRoom` and
+      // `across` are said before a presented hold, `clickable` after it: no stroke is sent either way. A round whose
+      // tree did not read holds for one read rather than stop on the last read's facts (the keyboard line, the scroll
+      // view's rect): a terminal stop rests on a read that read, as the presented stop's does; with no confirming read
+      // left it stops on the last read that read — never the stroke over the gesture box whole.
       if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
       const { refused } = plan;
       // The keyboard is the plan's, its line with its remedy (interact/stroke-plan.ts#NamedNoRoom). The plan names a

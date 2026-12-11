@@ -1233,8 +1233,8 @@ describe('round — a node drawn over the stroke\'s container (docs/bugs/2026-10
  * D59b: the exhausted stop says when its strokes went ACROSS the scroll view they were drawn over (stroke-plan.ts
  * #strokedAcross) — the page told vertical, a sideways scroll, no scroll view the tree shows that may scroll that way.
  * Since D90 a told page is not stroked across before a read either: the `across` stop comes first, with no swipe sent,
- * and the exhausted stop's words are for a scroll view a later read tells. The trees are the derived lab ones (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are
- * tests/fixtures/d59b-b11-strokes.json's.
+ * and the exhausted stop's words are for a scroll view a later read tells. The trees are the derived lab ones
+ * (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are tests/fixtures/d59b-b11-strokes.json's.
  */
 describe('round — strokes drawn across the scroll view they went over (D59b)', () => {
   const RIGHT: Rules = { ...ANDROID, direction: 'right' };

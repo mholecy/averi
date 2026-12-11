@@ -848,9 +848,9 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
  * Why the `clickable` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `clickable`): `a swipe down over the screen
  * whole would touch down and lift off inside <node>, which takes a click, and may press it — no line across the screen
  * keeps a swipe clear of it, and none was sent — if the element lies in content that scrolls there, swipe that content
- * yourself (swipe, with coordinates that start or end off that node), then scroll_until it`. "Over the screen whole": no scroll
- * view of the plan's took the stroke (interact/stroke-plan.ts#pressLane). After swipes, `stoppedWhen` has said no
- * further one was sent.
+ * yourself (swipe, with coordinates that start or end off that node), then scroll_until it`. "Over the screen whole":
+ * no scroll view of the plan's took the stroke (interact/stroke-plan.ts#pressLane). After swipes, `stoppedWhen` has
+ * said no further one was sent.
  */
 function clickableStopText(node: QuotedNode, toward: Direction, swipes: number): string {
   const sent = swipes === 0 ? ', and none was sent' : '';
