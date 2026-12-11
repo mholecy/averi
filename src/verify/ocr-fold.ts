@@ -64,9 +64,6 @@ const charsOf = (s: string): string[] => [...s.normalize('NFC')];
 /** The string as the recognizer could have read it: look-alikes to ASCII, combining marks dropped. */
 export const ocrFold = (s: string): string => charsOf(s).map(foldChar).join('');
 
-/** A character a class can list literally: escaped when the class syntax would read it. */
-const classMember = (c: string): string => (/[\]\\^-]/.test(c) ? `\\${c}` : c);
-
 /**
  * The literal character an escape `\c` stands for when it is a fold candidate:
  * every character the fold changes is outside ASCII, and outside ASCII an
@@ -92,9 +89,9 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  *   (not a range endpoint), written as itself or as an escape (`[\u2013]`,
  *   `[\xe9]`, `[\351]`), is folded whether or not the class admits its fold
  *   too, so `[–-]` and `[\u2013]` admit a reading `x—y` folded as `[–]` does.
- *   The fold stands beside the class as written — `[’ -]` is `(?:[’ -]|['])`,
+ *   The fold stands beside the class as written — `[’ -]` is `(?:[’ -]|')`,
  *   so no trailing `-` becomes a range; `[…]` is `(?:[…]|\.\.\.)` — and a
- *   negated class refuses it too: `[^’]` is `(?:(?!['])[^’])`. Range
+ *   negated class refuses it too: `[^’]` is `(?:(?!')[^’])`. Range
  *   endpoints stay as written: a positive class then admits fewer folds, and
  *   a pattern with a negated class that would refuse fewer (`[^à-ÿ]`,
  *   `[^\W]`) is not folded;
@@ -294,14 +291,13 @@ function foldClass(
   let i = start + 1;
   const negated = cps[i] === '^';
   if (negated) i++;
-  while (i < cps.length && cps[i] !== ']') {
+  // The pattern compiles as written (readingMatch), so its class closes.
+  while (cps[i] !== ']') {
     const member = classMemberAt(cps, i);
     members.push(member);
     i += member.size;
   }
-  const end = Math.min(i, cps.length - 1);
-  const text = cps.slice(start, end + 1).join('');
-  if (i >= cps.length) return { text, end, added: [] };
+  const text = cps.slice(start, i + 1).join('');
   const lone: string[] = [];
   let exact = true;
   for (let k = 0; k < members.length; k++) {
@@ -318,30 +314,17 @@ function foldClass(
       lone.push(from);
     }
   }
-  const added: [string, string][] = [];
-  const single: string[] = [];
-  const longer: string[] = [];
-  for (const c of lone) {
-    const f = foldChar(c);
-    if (f === c) continue;
-    added.push([c, f]);
-    if (f === '') exact = false;
-    const into = [...f].length === 1 ? single : longer;
-    if (!into.includes(f)) into.push(f);
-  }
+  const added: [string, string][] = lone.flatMap((c) => (foldChar(c) === c ? [] : [[c, foldChar(c)]]));
+  if (added.some(([, f]) => f === '')) exact = false;
   if (negated && !exact) return undefined;
-  if (added.length === 0) return { text, end, added };
-  // The folds stand beside the class as written — a class of their own for
-  // the one-character folds (appended inside it, a member after a trailing `-`
-  // would turn that `-` into a range), each longer fold, or a mark's nothing,
-  // an alternative of its own. A listed character's fold is one more the class
-  // accepts where the character stands, or, negated, one more it refuses; one
-  // it accepts or refuses already changes nothing.
-  const folds = [
-    ...(single.length > 0 ? [`[${single.map(classMember).join('')}]`] : []),
-    ...longer.map(escapeRegExp),
-  ].join('|');
-  return { text: negated ? `(?:(?!${folds})${text})` : `(?:${text}|${folds})`, end, added };
+  if (added.length === 0) return { text, end: i, added };
+  // Each fold is an alternative beside the class as written, never a member
+  // appended inside it (after a trailing `-` it would make a range): a
+  // listed character's fold is one more string the class accepts where the
+  // character stands, or, negated, one more it refuses; one it accepts or
+  // refuses already changes nothing.
+  const folds = [...new Set(added.map(([, f]) => escapeRegExp(f)))].join('|');
+  return { text: negated ? `(?:(?!${folds})${text})` : `(?:${text}|${folds})`, end: i, added };
 }
 
 /**
