@@ -114,6 +114,7 @@ describe('the cell catalog', () => {
       'views/views-appcompat-actionmode',
       'views/views-appcompat-toolbar-two',
       'views/views-appcompat-actionmode-two',
+      'views/views-password-reveal',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',
@@ -198,6 +199,10 @@ describe('D77: the native Views twin of rn-banner and rn-banner\'s role sub-case
 
   it('A83b: views-autocomplete, Android only, no targets (no golden row; the forms case ac1 fills it)', async () => {
     expect(await of('views-autocomplete')).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
+  });
+
+  it('A163: views-password-reveal, Android only, no targets (no golden row; built to measure a revealed password\'s node)', async () => {
+    expect(await of('views-password-reveal')).toMatchObject({ family: 'views', layer: 'none', platforms: ['android'], targets: [] });
   });
 
   it('rn-banner-role: rn-banner\'s targets exactly, built on Android alone (rn-banner stays on both)', async () => {
