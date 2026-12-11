@@ -63,6 +63,7 @@ describe('checkFloors — the failure lines of a run', () => {
 
 const groups: Scope = {
   'src/a.ts': { tests: ['tests/a.test.ts'], floor: 90, baseline: '', group: 'core' },
+  'src/verify/o.ts': { tests: ['tests/o.test.ts'], floor: 90, baseline: '', group: 'ocr-fold' },
   'scripts/truth/batch/run-y.ts': { tests: ['tests/y.test.ts'], floor: 90, baseline: '', group: 'batch' },
   'src/adapters/android-w.ts': { tests: ['tests/w.test.ts'], floor: 90, baseline: '', group: 'android' },
   'src/ui-tree/s.ts': { tests: ['tests/s.test.ts'], floor: 90, baseline: '', group: 'scene' },
@@ -76,13 +77,14 @@ function plan(...a: Parameters<typeof planRuns>) {
 }
 
 describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)', () => {
-  it('no --group: core, batch, android, scene then lab, each given the same arguments', () => {
+  it('no --group: core, ocr-fold, batch, android, scene then lab, each given the same arguments', () => {
     expect(plan([], groups)).toEqual({
-      runs: [{ group: 'core', args: [] }, { group: 'batch', args: [] }, { group: 'android', args: [] }, { group: 'scene', args: [] }, { group: 'lab', args: [] }],
+      runs: [{ group: 'core', args: [] }, { group: 'ocr-fold', args: [] }, { group: 'batch', args: [] }, { group: 'android', args: [] }, { group: 'scene', args: [] }, { group: 'lab', args: [] }],
     });
     expect(plan(['--force'], groups)).toEqual({
       runs: [
         { group: 'core', args: ['--force'] },
+        { group: 'ocr-fold', args: ['--force'] },
         { group: 'batch', args: ['--force'] },
         { group: 'android', args: ['--force'] },
         { group: 'scene', args: ['--force'] },
@@ -97,10 +99,10 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
   });
 
   it('an unknown group, a --group without its name, or two of them: a refusal naming it', () => {
-    expect(plan(['--group', 'all'], groups)).toEqual({ refusal: 'npm run mutate: --group all: not a group (core, batch, android, scene or lab)' });
-    expect(plan(['--group=Core'], groups)).toEqual({ refusal: 'npm run mutate: --group Core: not a group (core, batch, android, scene or lab)' });
-    expect(plan(['--group'], groups)).toEqual({ refusal: 'npm run mutate: --group needs a group (core, batch, android, scene or lab)' });
-    expect(plan(['--group', '--force'], groups)).toEqual({ refusal: 'npm run mutate: --group needs a group (core, batch, android, scene or lab)' });
+    expect(plan(['--group', 'all'], groups)).toEqual({ refusal: 'npm run mutate: --group all: not a group (core, ocr-fold, batch, android, scene or lab)' });
+    expect(plan(['--group=Core'], groups)).toEqual({ refusal: 'npm run mutate: --group Core: not a group (core, ocr-fold, batch, android, scene or lab)' });
+    expect(plan(['--group'], groups)).toEqual({ refusal: 'npm run mutate: --group needs a group (core, ocr-fold, batch, android, scene or lab)' });
+    expect(plan(['--group', '--force'], groups)).toEqual({ refusal: 'npm run mutate: --group needs a group (core, ocr-fold, batch, android, scene or lab)' });
     expect(plan(['--group', 'core', '--group', 'lab'], groups)).toEqual({ refusal: 'npm run mutate: --group given twice: give one, or none for all' });
   });
 
@@ -108,6 +110,7 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
     expect(plan(['--force', '--tempDirName', '.stryker-tmp-7'], groups)).toEqual({
       runs: [
         { group: 'core', args: ['--force', '--tempDirName', '.stryker-tmp-7-core'] },
+        { group: 'ocr-fold', args: ['--force', '--tempDirName', '.stryker-tmp-7-ocr-fold'] },
         { group: 'batch', args: ['--force', '--tempDirName', '.stryker-tmp-7-batch'] },
         { group: 'android', args: ['--force', '--tempDirName', '.stryker-tmp-7-android'] },
         { group: 'scene', args: ['--force', '--tempDirName', '.stryker-tmp-7-scene'] },
@@ -122,6 +125,7 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
     expect(plan(['--incrementalFile', 'reports/inc.json'], groups)).toEqual({
       runs: [
         { group: 'core', args: ['--incrementalFile', 'reports/inc-core.json'] },
+        { group: 'ocr-fold', args: ['--incrementalFile', 'reports/inc-ocr-fold.json'] },
         { group: 'batch', args: ['--incrementalFile', 'reports/inc-batch.json'] },
         { group: 'android', args: ['--incrementalFile', 'reports/inc-android.json'] },
         { group: 'scene', args: ['--incrementalFile', 'reports/inc-scene.json'] },
@@ -155,6 +159,7 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
     expect(plan(['--mutate', '**/*.ts,src/a.ts:2-5'], more)).toEqual({
       runs: [
         { group: 'core', args: ['--mutate', 'src/a.ts,src/b.ts,src/a.ts:2-5'] },
+        { group: 'ocr-fold', args: ['--mutate', 'src/verify/o.ts'] },
         { group: 'batch', args: ['--mutate', 'scripts/truth/batch/run-y.ts'] },
         { group: 'android', args: ['--mutate', 'src/adapters/android-w.ts'] },
         { group: 'scene', args: ['--mutate', 'src/ui-tree/s.ts'] },
@@ -215,7 +220,7 @@ describe('planRuns — which groups run, each with its Stryker arguments (T2b-2)
 
 /** Each group's module in `groups`. */
 const moduleOf: Record<string, string> = {
-  core: 'src/a.ts', batch: 'scripts/truth/batch/run-y.ts', android: 'src/adapters/android-w.ts', scene: 'src/ui-tree/s.ts', lab: 'scripts/truth/batch/lab-x.ts',
+  core: 'src/a.ts', 'ocr-fold': 'src/verify/o.ts', batch: 'scripts/truth/batch/run-y.ts', android: 'src/adapters/android-w.ts', scene: 'src/ui-tree/s.ts', lab: 'scripts/truth/batch/lab-x.ts',
 };
 
 /** A file on the fake disk: a report, or what JSON.parse throws on it (a truncated file). */
@@ -243,7 +248,7 @@ function fakeDeps(o: {
     spawn: (args, env, boundMs) => {
       const group = env[GROUP_ENV] ?? '';
       events.push(`spawn ${group} ${args.join(' ')} ${boundMs}`);
-      clock += group === 'core' ? 212_400 : group === 'batch' ? 120_100 : group === 'android' ? 180_300 : group === 'scene' ? 150_200 : 98_600;
+      clock += group === 'core' ? 212_400 : group === 'ocr-fold' ? 60_400 : group === 'batch' ? 120_100 : group === 'android' ? 180_300 : group === 'scene' ? 150_200 : 98_600;
       if (o.disk !== undefined) {
         const at = args.indexOf('--incrementalFile');
         const incremental = at === -1 ? `reports/mutation/stryker-incremental-${group}.json` : args[at + 1];
@@ -263,7 +268,7 @@ function fakeDeps(o: {
       }
       // No incremental file left from an earlier run.
       if (path.includes('stryker-incremental')) return undefined;
-      const group = /mutation-(\w+)\.json$/.exec(path)?.[1] ?? '';
+      const group = /mutation-([\w-]+)\.json$/.exec(path)?.[1] ?? '';
       if (o.reports !== undefined && group in o.reports) return o.reports[group];
       return reportOf(group);
     },
@@ -279,7 +284,7 @@ function fakeDeps(o: {
 }
 
 describe('main — the groups one after the other, the run failing if any fails (T2b-2)', () => {
-  it('no --group: core, batch, android, scene then lab, each its files removed first, its own env and 600 s bound; all pass: 0', async () => {
+  it('no --group: core, ocr-fold, batch, android, scene then lab, each its files removed first, its own env and 600 s bound; all pass: 0', async () => {
     const { deps, events, out } = fakeDeps();
     expect(GROUP_BOUND_MS).toBe(600_000);
     expect(await main(['--force'], deps)).toBe(0);
@@ -288,6 +293,10 @@ describe('main — the groups one after the other, the run failing if any fails 
       'remove reports/mutation/stryker-incremental-core.json',
       'spawn core run --force 600000',
       'read reports/mutation/mutation-core.json',
+      'remove reports/mutation/mutation-ocr-fold.json',
+      'remove reports/mutation/stryker-incremental-ocr-fold.json',
+      'spawn ocr-fold run --force 600000',
+      'read reports/mutation/mutation-ocr-fold.json',
       'remove reports/mutation/mutation-batch.json',
       'remove reports/mutation/stryker-incremental-batch.json',
       'spawn batch run --force 600000',
@@ -307,11 +316,13 @@ describe('main — the groups one after the other, the run failing if any fails 
     ]);
     expect(out).toEqual([
       'src/a.ts: 90.00 % (floor 90 %)',
+      'src/verify/o.ts: 90.00 % (floor 90 %)',
       'scripts/truth/batch/run-y.ts: 90.00 % (floor 90 %)',
       'src/adapters/android-w.ts: 90.00 % (floor 90 %)',
       'src/ui-tree/s.ts: 90.00 % (floor 90 %)',
       'scripts/truth/batch/lab-x.ts: 90.00 % (floor 90 %)',
       'npm run mutate: core passed in 212 s',
+      'npm run mutate: ocr-fold passed in 60 s',
       'npm run mutate: batch passed in 120 s',
       'npm run mutate: android passed in 180 s',
       'npm run mutate: scene passed in 150 s',
@@ -324,18 +335,18 @@ describe('main — the groups one after the other, the run failing if any fails 
     expect(await main(['--group', 'core'], deps)).toBe(0);
   });
 
-  it('core below its floor: batch, android, scene and lab still run, and the run fails (exit 1) naming core', async () => {
+  it('core below its floor: ocr-fold, batch, android, scene and lab still run, and the run fails (exit 1) naming core', async () => {
     const { deps, events, out } = fakeDeps({ reports: { core: { files: { 'src/a.ts': { mutants: mutants({ Killed: 8, Survived: 2 }) } } } } });
     expect(await main([], deps)).toBe(1);
     expect(events).toContain('spawn lab run 600000');
     expect(out).toContain('E \nnpm run mutate (core) failed:\n  src/a.ts: 80.00 % (floor 90 %) — below its floor: a weakened test, or new code no test checks');
-    expect(out.slice(-5)).toEqual(['npm run mutate: core failed (exit 1) in 212 s', 'npm run mutate: batch passed in 120 s', 'npm run mutate: android passed in 180 s', 'npm run mutate: scene passed in 150 s', 'npm run mutate: lab passed in 99 s']);
+    expect(out.slice(-6)).toEqual(['npm run mutate: core failed (exit 1) in 212 s', 'npm run mutate: ocr-fold passed in 60 s', 'npm run mutate: batch passed in 120 s', 'npm run mutate: android passed in 180 s', 'npm run mutate: scene passed in 150 s', 'npm run mutate: lab passed in 99 s']);
   });
 
   it('lab\'s Stryker exits 3: the run exits 3, core\'s pass kept in the summary', async () => {
     const { deps, out } = fakeDeps({ spawned: { lab: { status: 3 } } });
     expect(await main([], deps)).toBe(3);
-    expect(out.slice(-5)).toEqual(['npm run mutate: core passed in 212 s', 'npm run mutate: batch passed in 120 s', 'npm run mutate: android passed in 180 s', 'npm run mutate: scene passed in 150 s', 'npm run mutate: lab failed (exit 3) in 99 s']);
+    expect(out.slice(-6)).toEqual(['npm run mutate: core passed in 212 s', 'npm run mutate: ocr-fold passed in 60 s', 'npm run mutate: batch passed in 120 s', 'npm run mutate: android passed in 180 s', 'npm run mutate: scene passed in 150 s', 'npm run mutate: lab failed (exit 3) in 99 s']);
   });
 
   it('both fail: the first failure\'s exit', async () => {
@@ -356,14 +367,14 @@ describe('main — the groups one after the other, the run failing if any fails 
     expect(await main([], deps)).toBe(130);
     expect(events.filter((e) => e.startsWith('spawn'))).toEqual(['spawn core run 600000']);
     expect(out).toContain('E npm run mutate: core: Stryker did not run to an end: interrupted (SIGINT)');
-    expect(out.slice(-5)).toEqual(['npm run mutate: core failed (exit 130) in 212 s', 'npm run mutate: batch not run: the run was interrupted', 'npm run mutate: android not run: the run was interrupted', 'npm run mutate: scene not run: the run was interrupted', 'npm run mutate: lab not run: the run was interrupted']);
+    expect(out.slice(-6)).toEqual(['npm run mutate: core failed (exit 130) in 212 s', 'npm run mutate: ocr-fold not run: the run was interrupted', 'npm run mutate: batch not run: the run was interrupted', 'npm run mutate: android not run: the run was interrupted', 'npm run mutate: scene not run: the run was interrupted', 'npm run mutate: lab not run: the run was interrupted']);
   });
 
   it('an interrupt Stryker handles itself (it exits, with 130): its exit, and no later group runs', async () => {
     const { deps, events, out } = fakeDeps({ spawned: { core: { status: 130, interrupted: true } } });
     expect(await main([], deps)).toBe(130);
     expect(events.filter((e) => e.startsWith('spawn'))).toEqual(['spawn core run 600000']);
-    expect(out.slice(-5)).toEqual(['npm run mutate: core failed (exit 130) in 212 s', 'npm run mutate: batch not run: the run was interrupted', 'npm run mutate: android not run: the run was interrupted', 'npm run mutate: scene not run: the run was interrupted', 'npm run mutate: lab not run: the run was interrupted']);
+    expect(out.slice(-6)).toEqual(['npm run mutate: core failed (exit 130) in 212 s', 'npm run mutate: ocr-fold not run: the run was interrupted', 'npm run mutate: batch not run: the run was interrupted', 'npm run mutate: android not run: the run was interrupted', 'npm run mutate: scene not run: the run was interrupted', 'npm run mutate: lab not run: the run was interrupted']);
   });
 
   it('Stryker not started, or killed by a signal: a failure saying why', async () => {
@@ -385,13 +396,13 @@ describe('main — the groups one after the other, the run failing if any fails 
     const refused = fakeDeps();
     expect(await main(['--group', 'all'], refused.deps)).toBe(2);
     expect(refused.events).toEqual([]);
-    expect(refused.out).toEqual(['E npm run mutate: --group all: not a group (core, batch, android, scene or lab)']);
+    expect(refused.out).toEqual(['E npm run mutate: --group all: not a group (core, ocr-fold, batch, android, scene or lab)']);
     // scope.json as read: its group not yet checked.
     const unchecked: Scope = JSON.parse(JSON.stringify({ ...groups, 'src/b.ts': { tests: ['tests/b.test.ts'], floor: 90, baseline: '', group: 'x' } }));
     const bad = fakeDeps({ scope: unchecked });
     expect(await main([], bad.deps)).toBe(2);
     expect(bad.events).toEqual([]);
-    expect(bad.out).toEqual(['E npm run mutate: src/b.ts: group "x" in scripts/mutation/scope.json is not core, batch, android, scene or lab']);
+    expect(bad.out).toEqual(['E npm run mutate: src/b.ts: group "x" in scripts/mutation/scope.json is not core, ocr-fold, batch, android, scene or lab']);
   });
 });
 

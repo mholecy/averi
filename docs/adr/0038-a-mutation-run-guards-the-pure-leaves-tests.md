@@ -43,7 +43,8 @@ Amended 2026-12-01 (A98: the runner core of scripts/truth/batch/ leaves core for
 mcp/lifecycle.ts and A93's adapters/exec.ts joined the run — see the A98 amendment at the end).
 Amended 2026-12-02 (A110: fill-landing.test.ts's small-alphabet sweep bounded — see the A110 amendment at the end).
 Amended 2026-12-03 (A146: ui-tree/screen-identity.ts joined the core run — see the A146 amendment at the end).
-Amended 2026-12-11 (A159: verify/ocr-fold.ts joined the core run — see the A159 amendment at the end).
+Amended 2026-12-11 (A159: verify/ocr-fold.ts joined the run in a sixth group, `ocr-fold` — see the A159 amendment at
+the end).
 
 ## Context
 
@@ -2240,16 +2241,19 @@ src/ui-tree/screen-identity.ts`, 30 s): 88.64 %, 308 mutants, 35 survived, 0 wit
 
 ## Amendment: ocr-fold.ts joins the run (2026-12-11, backlog A159)
 
-src/verify/ocr-fold.ts, what the recognizer may read the app's copy as (ADR 0025), is a pure leaf and joins the `core`
-group, held by tests/verify/ocr-fold.test.ts alone: string tests of its own for the fold table, the pattern's fold
-(`ocrFoldPattern`, `foldClass`, `classMemberAt`), the reading's folded characters (`readingFolds`), the alignment behind
-`readingDifference` and `namePairs`, asked through the module's exports. tests/verify/text-parity.test.ts, which reaches
-it through the ocr assert's words, stays out of its list (A159's row measured 79.59 % with it there, before these
-tests). Measured in the whole group (`npm run mutate -- --group core --force`, 511 s at a 1-minute load of 13 to 16,
-15-minute load 30, other agents' runs on the host): 89.90 %, 782 mutants, 76 survived, 3 without coverage, every
-survivor equivalent or near it (named in scope.json's baseline); floor 87. An earlier run of the same group at a
-15-minute load of 32 passed the 600 s bound and was stopped. The 511 s is past the ~480 s line, but not measured on a
-quiet host, so not held against it (as the A21 amendment decided for the lab group's): v1.1.0's cold core run took 353
-s, and the module adds about 80 s (its own slice, `--mutate src/verify/ocr-fold.ts`, 83 s at load). The next release's
-Gate A, cold, measures it; past ~480 s there, the next change that touches core moves a module out of it or adds a
-group, as this ADR's threshold rule asks.
+src/verify/ocr-fold.ts, what the recognizer may read the app's copy as (ADR 0025), is a pure leaf and joins the run in
+**a sixth group, `ocr-fold`**, held by tests/verify/ocr-fold.test.ts alone: string tests of its own for the fold table,
+the pattern's fold (`ocrFoldPattern`, `foldClass`, `classMemberAt`), the reading's folded characters (`readingFolds`),
+the alignment behind `readingDifference` and `namePairs`, asked through the module's exports.
+tests/verify/text-parity.test.ts, which reaches it through the ocr assert's words, stays out of its list (A159's row
+measured 79.59 % with it there, before these tests). GROUPS is core, ocr-fold, batch, android, scene, lab
+(scripts/mutation/group.mjs); `npm run mutate -- --force` and docs/release.md's Gate A run all six, one Stryker process
+each. The group sits right after core: its test imports ocr-fold.ts alone, and no other group's test imports it, so
+tests/mutation/group.test.ts's import guard holds either way.
+
+Why a group and not core: in core it was measured in the whole group (`npm run mutate -- --group core --force`) in 511 s
+(89.90 %), at a 1-minute load of 13 to 16, past this ADR's ~480 s line; an earlier run of that group at a 15-minute load
+of 32 passed the 600 s bound and was stopped. v1.1.0's cold core run took 353 s, and the module adds about 80 s there.
+Alone, against its own test, it takes seconds: measured cold (`npm run mutate -- --group ocr-fold --force`, 10 s at load
+5 to 7), 89.90 %, 782 mutants, 675 killed, 28 timeouts, 76 survived, 3 without coverage, the same as in core; every
+survivor is equivalent or near it (named in scope.json's baseline). Floor 87. Core's scope is as it was before A159.
