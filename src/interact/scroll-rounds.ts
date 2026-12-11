@@ -1185,9 +1185,13 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // What this round's read saw, for a target no round matched (ui-tree/miss.ts — the not-found's note; asked only at a
   // stop that may say "never appeared", so a round that goes on pays no presentation walk). A call that has stroked has
   // searched a presented window's own scroll view (ADR 0018 decision 3: the strokes go there), so its note sends no one
-  // back to it. The round strokes a bare tree that holds a node that scrolls (`strokes`), so the miss of such a tree says
-  // it was not held for a render, not that it had not rendered by a deadline (ui-tree/miss.ts#missOf's `scroller`).
-  const missed = (): Miss | undefined => (s.everFound ? undefined : missOf({ tree: read?.tree, readError, target: s.rules.target, scrolled: s.swipes > 0, strokes: true }));
+  // back to it. The round strokes a bare tree that holds a node that scrolls (`strokes`), so the miss of such a tree
+  // says it was not held for a render, not that it had not rendered by a deadline (ui-tree/miss.ts#missOf's
+  // `scroller`).
+  const missed = (): Miss | undefined =>
+    s.everFound ? undefined : (
+      missOf({ tree: read?.tree, readError, target: s.rules.target, scrolled: s.swipes > 0, strokes: true })
+    );
   const evidence: WaitEvidence = { sighted: s.everFound, treesRead: s.treesRead, readError };
   // A keyboard that leaves nothing above it: nothing but its own UI can be
   // judged, and no stroke can start on the content — fail now, naming it,

@@ -63,9 +63,9 @@ export function scrolls(n: UiNode): boolean {
  * uiautomator's scrollable="true", said only of a node that can scroll now): a screen a stroke can move, whatever the
  * bare rule (bare-tree.ts#isBareTree) reads of it — a rendered Compose lazy grid of tagged cells with no text is an
  * unlabelled container of identified, unlabelled nodes. A lazy list holding only a spinner cannot scroll, so its tree
- * is still bare. Asked for a reader that strokes, and only there: by interact/scroll-rounds.ts#round, of a read it would
- * hold as bare, and by miss.ts#missOf for such a reader's miss (`strokes`), whose words then say the tree was not held
- * for its render. A wait's bare miss strokes nothing, so it keeps the bare rule's reading.
+ * is still bare. Asked for a reader that strokes, and only there: by interact/scroll-rounds.ts#round, of a read it
+ * would hold as bare, and by miss.ts#missOf for such a reader's miss (`strokes`), whose words then say the tree was
+ * not held for its render. A wait's bare miss strokes nothing, so it keeps the bare rule's reading.
  */
 export function showsScroller(tree: UiNode): boolean {
   for (const n of everyNode(tree)) if (scrolls(n)) return true;
