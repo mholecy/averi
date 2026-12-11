@@ -11,7 +11,8 @@ subject's partly masked input reading by its length too, and node-words names th
 `ui_snapshot`'s JSON is the tree, and a secure input's partly masked reading in it is a declared residual. Amended
 2026-12-04 (A157): `ui_snapshot` prints that reading all bullets, and its filter matches what it prints. Amended
 2026-12-11 (A163): a revealed password, measured, is no secure input; a Material password field hidden is one over its
-plain text.
+plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's reading with no bullet is printed all
+bullets too, and every selector and assert matches a masked reading as printed.
 
 ## Context
 
@@ -265,7 +266,8 @@ content-desc) is printed as read, so the JSON can hold the one typed character a
 committed capture holds such a reading; the judge's sentinel replay makes one and counts it under its own excuse, `a
 partly masked reading in the tree read`. Backlog A157 prints it as bullets and removes the excuse. A secure input's
 reading with no bullet is counted under a name of its own too, `an unmasked secure reading in the tree read`: idb gives
-an empty secure field's placeholder (`4 digits`) as its `AXValue`; and a revealed password may stay marked secure
+an empty secure field's placeholder (`4 digits`) as its `AXValue` (printed all bullets since the A189 amendment below,
+which retires that excuse); and a revealed password may stay marked secure
 (Android's `password="true"` over plain text, not measured; measured false, the A163 amendment below), whose plain value
 the JSON prints as an assert's content line quotes it (A103 says only a reading masked in part by its length) — the
 residual above, a revealed password's plain value, whether or not its source still says it secure.
@@ -277,7 +279,8 @@ character that is no bullet a `•`, its length kept in UTF-16 units, so `••
 takes for an assert's subject too, and `ui-tree/masked-value.ts#maskedTree` prints the tree with it. A whole mask, a
 bullet outside an input (`Visa •••• 4321`) and an input said plain print as read. The filter matches the printed tree,
 not the read one: `value:"••••••"` finds the field and `value:"•••••t"` or `value~"t$"` nothing, so no selector probes
-the character the bullets hide, and the note beneath reads the printed tree too. The cost: every other tool (tap,
+the character the bullets hide, and the note beneath reads the printed tree too. The cost (until the A189 amendment
+below, which makes every tool match as printed): every other tool (tap,
 `type_text`, `scroll_until`, `assert`, `verify`, `run_flow`, `ensure_state`) matches the tree as read, so a `value:`
 copied from the snapshot does not select that field there; it is selected by its id, which is what an agent does for a
 field whose text changes with each key. The tool description says it in a clause (`its value bullets, as printed and
@@ -305,15 +308,68 @@ tree read`. The A149 paragraph's guess is wrong for these two kinds, and the exc
 tree read` is kept, not narrowed to idb's placeholder: Material's field is dumped `password="true"` over its hint while
 empty and over its plain text while hidden (INFERRED from Material's source: the node TextInputLayout's accessibility
 delegate describes; a framework EditText without one was not measured), so a secure reading with no bullet is measured
-on Android too, and the excuse's reason names these instead
-(`scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ`). averi's printing is unchanged:
-`ui-tree/masked-value.ts#maskedTree` prints a reading masked in part all bullets and a secure reading with no bullet as
-read, so `ui_snapshot` prints a hidden Material password's plain text, and an assert's content line quotes it (no
-bullet, so not `isPartlyMaskedReading`). A dump does not tell that text from an empty field's hint (the API 33 dump
-names no hint), so printing every such reading as bullets would also print an empty field as holding its hint's length;
-that is left to A189 — until then the hidden text is a declared residual, the typed secret printed.
+on Android too, and the excuse's reason names these instead (the A189 amendment below deletes it). averi's printing
+was unchanged by this one (the A189 amendment below masks it): `ui-tree/masked-value.ts#maskedTree` printed a reading
+masked in part all bullets and a secure reading with no bullet as read, so `ui_snapshot` printed a hidden Material
+password's plain text, and an assert's content line quoted it (no bullet, so not `isPartlyMaskedReading`). A dump does
+not tell that text from an empty field's hint (the API 33 dump names no hint), so printing every such reading as
+bullets would also print an empty field as holding its hint's length; that was left to A189, the hidden text a
+declared residual, the typed secret printed, until then.
 `tests/adapters/android-tree-dialect.test.ts` and `tests/differential/golden-leak.test.ts` read the capture: the fields'
 values and secure marks, and which excuse answers each.
+
+## Amendment: a secure input's reading with no bullet is printed masked, and matched as printed (2026-12-11, backlog A189, A180, A181)
+
+The A163 amendment's declared residual is closed. A hidden Material password field is dumped `password="true"` over its
+plain text, so averi printed the typed secret: in `ui_snapshot`'s JSON (value and the label that repeats it), an
+assert's content line and contains-hint, text parity's tree side, and the traces of `run_flow` and `verify` that carry
+those lines — and a selector (`value~"^S"`) answered whether the secret starts with an `S`. The dump does not tell that
+text from an empty field's hint (backlog A144): the API 33 dump names no hint.
+
+One test decides every printing exit, `ui-tree/masked-value.ts#isMaskedReading`: a reading averi never prints as read.
+It is A157's reading masked in part (`ui-tree/masked-value.ts#isPartlyMaskedReading`, unchanged) or a secure input's
+reading with no bullet (`ui-tree/masked-value.ts#isSecureReadingWithNoBullet`): an input whose source says `secure:
+true` (unknown is not enough: a plain field's text is what the agent reads the screen by), the text its reading — its
+value, or a label that repeats it (an EditText with no content-desc; iOS's accessibility label over a secure field is
+the app's own words and prints as read) — non-empty, holding no `•` or `●`, and not the node's own `placeholder` (WDA's
+empty field reads its `placeholderValue`, which says nothing typed). A reading of `*` or `·` alone is one too: a mask
+or typed text, the dump does not say, and bullets of its length say the same. Such a reading is:
+
+- printed all bullets, one per UTF-16 unit, by `ui_snapshot` (`ui-tree/masked-value.ts#maskedTree`), and the note
+  beneath gains a line per such field shown — its role, id and rect, never its text: secure but read with no bullet, so
+  printed as N bullets, and an empty field reads its hint this way (Android Material; idb its placeholder), so N may be
+  the hint's length rather than a typed one (`mcp/tool-text.ts#snapshotNote`);
+- said by its length in an assert's content line and its contains-hint over its own subject (`ui-tree/node-words.ts`'s
+  `subject` policy), and compared as printed by both hints (`verify/text-hint.ts#textHint`), so no hint tells what the
+  bullets hide: the A147 hint that a masked reading CONTAINS the expected text (`id=card value=<9 characters> at …`
+  for `•••• 4321` and `4321`) no longer appears, A157's reading masked in part included, and a folded hint never
+  quotes one;
+- read as printed by text parity's tree side (`verify/text-parity.ts#renderedTextFromTree`), the bullets the screen
+  shows.
+
+Backlog A180, decided: every selector matches a masked reading — this one and A157's — as printed
+(`ui-tree/selectors.ts`'s `fieldValues`, and an element assert's `text` and `match` through
+`ui-tree/selectors.ts#textsOf`), in tap, `type_text`, `scroll_until`, `assert`, `verify`, `run_flow` (its wait step
+included) and `ensure_state`, as `ui_snapshot`'s filter already did. So a `value:` copied from the snapshot selects the
+field in every tool, and no selector or assert is an oracle for what the bullets hide. The node a selector finds is the
+read one: a fill's landing, its clear and the comparisons of backlog D51, D53 and ADR 0034 read the raw text, and
+`interact/fill-clear.ts` keeps excluding a masked reading from `unchanged`. The cost, said in
+`skill/references/tools.md#ui_snapshot`: an assert of a hidden Material password's text compares its bullets
+(`text: "••••••••"` passes, the typed text fails, said by its length) — on iOS and Compose that field always read
+bullets, so no portable assert depended on it; an empty Material field is not found by its hint (`text:"Password"`),
+nor an empty idb secure field by its placeholder — select a password field by id; and an empty Material or idb secure
+field prints its hint's length as bullets, which the note names.
+
+The leak judge follows: the excuse `an unmasked secure reading in the tree read` is deleted. The idb captures' PIN
+placeholder (`4 digits`) now prints all bullets, and the one place the recorded text still stands in the JSON is the lab
+form-errors PIN's own error, `PIN must have 4 digits`: app copy the field's placeholder repeats, outside every input's
+label and value, excused by name as `the app's copy in the tree read`
+(`scripts/differential/golden-spec/leak.ts#APP_COPY_IN_TREE_READ`). Backlog A181: the judge's Android input is averi's
+(`scripts/differential/golden-spec/leak.ts`'s `androidInput`: an EditText, an AutoCompleteTextView, a Compose text
+input), no longer any node dumped `password="true"`, so it judges the inputs averi masks;
+`tests/differential/golden-leak.test.ts` reads one dump both ways. Golden changes 12 checks on purpose, all on the two
+idb form captures: ten `snapshot` replies (the PIN's `4 digits` printed `••••••••`, and the note's line) and the two
+`values leak` replies (their excuse counts).
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 
