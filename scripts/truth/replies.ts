@@ -405,12 +405,15 @@ export function swipesOf(reply: string): number | undefined {
 /**
  * A scroll_until failure that says its last strokes changed nothing on the screen (src/interact/scroll-text.ts: "the
  * last N, swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of
- * those strokes, or undefined. (Not "did not move it": that is about the target, which another scroll view's motion
+ * those strokes, or undefined. ONE stroke only where the tree proved the end (scroll-text.ts's `ends` sentence:
+ * "(swiping <dir> did not change the screen: the tree lists the content of … ending at its <edge>"), never a bare
+ * "swiping <dir> did not change the screen". (Not "did not move it": that is about the target, which another scroll view's motion
  * leaves where it was.)
  */
 export function screenUnchangedFor(reply: string): number | undefined {
   const m = /the last (\d+), swiping \w+, did not change the screen/.exec(reply);
-  return m === null ? undefined : Number(m[1]);
+  if (m !== null) return Number(m[1]);
+  return /\(swiping \w+ did not change the screen: the tree lists the content of .+ ending at its (?:top|bottom|left|right)\b/.test(reply) ? 1 : undefined;
 }
 
 // --- the live forms and turn judges' words (live-forms.ts, live-visibility.ts) ---

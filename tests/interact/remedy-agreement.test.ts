@@ -632,8 +632,9 @@ describe('a target beneath an alert — the tap, the pixel assert and scroll_unt
 /**
  * A screen beneath a layer the tree source marks `screen` (UiNode.presentation): a list screen whose list fills the
  * screen, and over it a sheet — its nav bar with Cancel, then either a form with no scroll view of its own, or its own
- * list over the lower part of the screen. A stroke for a target not in the tree touches down on the screen's largest
- * scroll view, the list beneath, at (201,699).
+ * list over the lower part of the screen. A stroke for a target not in the tree goes over the screen's own scroll view
+ * (interact/scroll-read.ts#mainScrollerOf): the sheet's own list when it has one; with none, not the list beneath,
+ * which the sheet covers — the screen box, touching down at (201,699) on the sheet.
  */
 describe('a target not in the tree beneath a marked presented screen — scroll_until stops unless it strokes the sheet\'s own list', () => {
   const sheetOver = (own: 'form' | 'list'): UiNode => {

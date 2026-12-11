@@ -598,6 +598,11 @@ describe('the reads\' bounds (T13)', () => {
     expect(screenUnchangedFor('failed after 14 swipes: the last 12, swiping down, did not change the screen')).toBe(12);
   });
 
+  it('one unchanged stroke only where the tree proved the end (scroll-text.ts\'s `ends` sentence), never a bare "swiping down did not change the screen" (A178)', () => {
+    expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: the tree lists the content of scrollable (0,0 402x874) ending at its bottom — content exhausted)')).toBe(1);
+    expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: content exhausted)')).toBeUndefined();
+  });
+
   it('dismissalCover: the role the guard\'s own clause names, in a parenthesis after a selector; none without the clause', () => {
     expect(dismissalCover('ERROR id:"a" was not tapped: none of the configured dismissals is usable on this screen (id:"done" covered by toolbar 0,0 1080x200)')).toBe('toolbar');
     expect(dismissalCover('ERROR id:"a" was not tapped: none of the configured dismissals is usable on this screen (id:"done" covered by scrollable 0,0 1080x200)')).toBe('scrollable');

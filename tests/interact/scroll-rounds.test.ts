@@ -895,7 +895,7 @@ describe('round — a lazy list that drops the target, and a screen strokes no l
   const LIST: Rect = { x: 0, y: 737, width: 1080, height: 1417 };
   const OTHER: Rect = { x: 0, y: 300, width: 1080, height: 300 };
 
-  it('the stroke is drawn over the screen\'s largest clipping container until a read places the target in one, then over the target\'s; a round whose tree did not read keeps the last; none on iOS', () => {
+  it('the stroke is drawn over the screen\'s largest clipping container until a read places the target in one, then over the target\'s; a round whose tree did not read keeps the last; the screen box on a tree that lists no scroll view', () => {
     const played = play({ ...ANDROID, maxSwipes: 4 }, [
       { found: [], mainScroller: LIST },
       { found: [match({ x: 0, y: 2400, width: 1080, height: 198 })], scroller: OTHER, mainScroller: LIST },

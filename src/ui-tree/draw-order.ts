@@ -106,8 +106,8 @@ export interface DrawOrder {
    * Android's clipping scrollers, and WDA's scroll views, which clip nothing in its tree)
    * with that rect outside the keyboard, since the round carries containers as rects (those
    * interact/stroke-plan.ts#seeRead takes from the nodes scroll-clips.ts#Clips.scrollViewsOf gives, and
-   * scroll-clips.ts#largestScroller's). UNDEFINED when this tree has no such container (a rect of another read — the
-   * list has moved since), so the caller can tell "nothing over it" from "not asked of this tree".
+   * interact/scroll-read.ts#TreeFacts.mainScroller's). UNDEFINED when this tree has no such container (a rect of
+   * another read — the list has moved since), so the caller can tell "nothing over it" from "not asked of this tree".
    */
   drawnOver(container: Rect): readonly UiNode[] | undefined;
   /**

@@ -139,7 +139,8 @@ export interface RoundRules {
   /**
    * The scroll view the caller named for the strokes until the target is read (`scroll_until`'s `within`, D78;
    * interact/within.ts): resolved on the scroll's first read that reads, before any swipe is sent, or the scroll stops
-   * there (`within`). Absent: the screen's largest scroller.
+   * there (`within`). Absent: the screen's own scroll view (scroll-read.ts#mainScrollerOf: the largest clipping one on
+   * Android, the one drawn largest on iOS WDA).
    */
   within?: Within;
 }

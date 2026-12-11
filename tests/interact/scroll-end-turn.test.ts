@@ -158,12 +158,28 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', lastStroke: 'down' }, endTurn: { way: 'up', to: 'down' } });
   });
 
-  it('a target not in the tree: no scroll view of its own is known — on WDA no node clips, so no largest scroller either — and a stroke over the screen box proves no end: two unmoved strokes; the stop names `lower`, the listed scroll view along the stroke the swipes did not go over, with its rect as the next call\'s `within` and the generic causes after the else', () => {
-    const played = play(IPHONE, [at(0, 'nope'), at(0, 'nope'), at(0, 'nope')]);
-    expect(strokesToward(played)).toEqual(['up', 'up']);
+  it('a target not in the tree: no scroll view of its own is known, so the strokes go over the screen\'s own — on WDA the scroll view drawn largest, `upper` (A178) — and its read at its top proves the end after ONE stroke up', () => {
+    const played = play(IPHONE, [at(0, 'nope'), at(0, 'nope')]);
+    expect(strokesToward(played)).toEqual(['up']);
     expect(failureOf(played, 'id:"nope"').message).toContain(
-      'failed after 2 swipes (the last 2, swiping up, did not change the screen: the swipes were drawn over the screen whole (aimed at no scroll view), touching down at 201,175 inside the scroll view 0,110 402x220; the tree shows a scroll view that scrolls vertically, which the swipes did not go over: scrollable (0,380 402x180) — if the element lies in it, scroll_until it again with within: {"x":0,"y":380,"width":402,"height":180}; else: content exhausted, still loading, or the swipes were not taken)',
+      'failed after 1 swipe (swiping up did not change the screen: the tree lists the content of scrollable (0,110 402x220) ending at its top — content exhausted)',
     );
+  });
+
+  it('a target not in the tree, asked down: `upper`\'s content runs on below it, so no end proof — two unmoved strokes; the stop names `lower`, the listed scroll view along the stroke the swipes did not go over, with its rect as the next call\'s `within` and the generic causes after the else', () => {
+    const played = play({ ...IPHONE, direction: 'down' }, [at(0, 'nope'), at(0, 'nope'), at(0, 'nope')]);
+    expect(strokesToward(played)).toEqual(['down', 'down']);
+    expect(failureOf(played, 'id:"nope"').message).toContain(
+      'failed after 2 swipes (the last 2, swiping down, did not change the screen: the swipes went over the scroll view 0,110 402x220 only; the tree shows another scroll view that scrolls vertically, which the swipes did not go over: scrollable (0,380 402x180) — if the element lies in it, scroll_until it again with within: {"x":0,"y":380,"width":402,"height":180}; else: content exhausted, still loading, or the swipes were not taken)',
+    );
+  });
+
+  it('a target not in the tree over an EMPTY WDA scroll view (an empty state): its read is `blank`, no proof and no evidence of an unmoved stroke — the strokes run to maxSwipes, saying the motion is unknown (A178: before it the screen box\'s two unchanged strokes ended the call)', () => {
+    const empty = node({ role: 'container', unclippedFrames: true, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'text', label: 'Title', rect: { x: 0, y: 50, width: 402, height: 40 } }), node({ role: 'scrollable', rect: { x: 0, y: 100, width: 402, height: 700 } })] });
+    const row: Row = { tree: empty, found: [] };
+    const played = play({ ...IPHONE, direction: 'down', maxSwipes: 4 }, [row, row, row, row, row]);
+    expect(strokesToward(played)).toEqual(['down', 'down', 'down', 'down']);
+    expect(failureOf(played, 'id:"nope"').message).toMatch(/failed after 4 swipes \(maxSwipes\) — element never appeared in the tree; after the last 4 swipes over the scroll container 0,100 402x700 the tree listed none of its content/);
   });
 
   it('a list still settling proves nothing: a read the stroke left moving (a bounce at its top) is no proof; the next read that finds it still is', () => {

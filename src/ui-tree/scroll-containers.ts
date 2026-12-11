@@ -8,7 +8,8 @@ import { rectArea, sameRect, type Rect, type ScrollAxis, type UiNode } from '../
  * - `clips` — the tree source cut this node's descendants' rects to its own
  *   (`UiNode.clipsDescendants`). A fact about RECT TRUTHFULNESS: it is what
  *   makes a clip chain, a flush edge and a sliver's evidence
- *   (scroll-clips.ts#clipsOf) and the largest scroller (scroll-clips.ts#largestScroller).
+ *   (scroll-clips.ts#clipsOf) and, where some node clips, the screen's own scroll view
+ *   (scroll-clips.ts#Clips.mainScrollViews).
  *   Only Android supplies it; iOS
  *   frames are unclipped, so no iOS node clips and no iOS clip chain is
  *   invented. Not what marks a tree's frames unclipped: the source says

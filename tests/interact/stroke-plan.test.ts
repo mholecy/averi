@@ -8,6 +8,7 @@ import { acrossUnstroked, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke,
 import { shortenStroke, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -43,7 +44,11 @@ const screenOf = (children: UiNode[], extra: Partial<UiNode> = {}): UiNode => no
 const BACK: KeyboardRemedy = { dismissal: 'back' };
 
 /** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its scene and its largest scroller. */
-const factsOf = (tree: UiNode) => ({ tree, scene: sceneOf(tree), mainScroller: largestScroller(tree), reading: { ofKeyboard: (n: UiNode) => keyboardSideNodes(tree).has(n) } });
+const factsOf = (tree: UiNode) => {
+  const scene = sceneOf(tree);
+  const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
+  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, ofKeyboard), reading: { ofKeyboard } };
+};
 
 /**
  * `tree`'s facts on a scene whose every point lies on a presented layer's surface — a sheet over the whole screen, as
@@ -617,12 +622,28 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
     expect(sends(planOn(page(carousel), 'right')).box).toEqual({ ...CAROUSEL, x: 400, width: 614 });
   });
 
-  it('iOS: WDA marks no node clipping, so no largest scroller — the screen box; idb\'s flat list the same', async () => {
+  it('iOS: WDA marks no node clipping, but its largest drawn scroll view is the page (A178) — so a sideways stroke for a card goes inside the carousel nested in it, as on Android; idb\'s flat list tells none: the screen box', async () => {
     const wda = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-lab-carousel-in-list.json', import.meta.url), 'utf8'));
     expect(largestScroller(wda)).toBeUndefined();
-    expect(sends(planOn(wda, 'right', { gesture: PHONE }))).toMatchObject({ box: PHONE, points: swipeVector(PHONE, 'right', 'content') });
+    expect(factsOf(wda).mainScroller).toEqual(PHONE);
+    const carousel: Rect = { x: 24, y: 138, width: 354, height: 85 };
+    expect(sends(planOn(wda, 'right', { gesture: PHONE }))).toMatchObject({ box: carousel, points: swipeVector(carousel, 'right', 'content') });
     const flat = node({ role: 'container', flatList: true, rect: { x: 0, y: 0, width: 0, height: 0 }, children: [node({ role: 'other', rect: { ...PHONE } })] });
     expect(sends(planOn(flat, 'right', { gesture: PHONE }))).toMatchObject({ box: PHONE, points: swipeVector(PHONE, 'right', 'content') });
+  });
+
+  it('iOS WDA tabbar-floating, a target not in the tree (A178): over its list below the 200-pt header — the up stroke touches down at y 335, inside it, not at 175 in the header as over the screen box; the down stroke stays above the floating bar drawn over it', async () => {
+    const tree = parseWdaSource(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/tabbar-floating.wda.json', import.meta.url), 'utf8'));
+    const list: Rect = { x: 0, y: 200, width: 402, height: 674 };
+    const up = sends(planOn(tree, 'up', { gesture: PHONE }));
+    expect(up).toMatchObject({ box: list, points: { from: { x: 201, y: 335 } } });
+    expect(containsPoint(list, up.points.from)).toBe(true);
+    // The screen box's would have touched down in the header.
+    expect(swipeVector(PHONE, 'up', 'content').from).toEqual({ x: 201, y: 175 });
+    const down = sends(planOn(tree, 'down', { gesture: PHONE }));
+    expect(down).toMatchObject({ box: list, coverTop: 755 });
+    expect(down.points.from.y).toBeLessThan(755);
+    expect(down.points.from.y).toBeGreaterThanOrEqual(200);
   });
 
   it('strokedAcross: the page a SENT stroke went over when its told axis is across the stroke; nothing along it, of unknown axis, over the screen box, or not sent', () => {
@@ -732,34 +753,46 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
     expect(strokedBeside(one.memory, factsOf(alone), 'down', BOX)).toBeUndefined();
   });
 
-  it('leaves out the one holding the last touch-down: over the screen box (no list clips: WDA\'s dialect) the list the finger landed in is not named, the other is', () => {
+  /**
+   * `tree`'s facts with no main scroller (scroll-read.ts#mainScrollerOf's undefined: every list beneath a typed layer
+   * or hidden), so a stroke for no target goes over the screen box whatever lists the tree holds.
+   */
+  const boxFactsOf = (tree: UiNode) => ({ ...factsOf(tree), mainScroller: undefined });
+  const planOnBox = (tree: UiNode, toward: Direction) =>
+    planStroke(seeRead(startStrokes(), { facts: boxFactsOf(tree), keyboard: undefined, target: undefined }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts: boxFactsOf(tree), target: undefined } });
+  const sentOnBox = (tree: UiNode, toward: Direction) => {
+    const plan = planOnBox(tree, toward);
+    return { memory: strokeSent(plan.memory), drawn: sends(plan).points };
+  };
+
+  it('leaves out the one holding the last touch-down: over the screen box (no main scroller: a read whose every list lies beneath a typed layer, or hidden) the list the finger landed in is not named, the other is', () => {
     const loose = (rect: Rect, identifier: string): UiNode => node({ role: 'scrollable', identifier, scrollAxis: 'vertical', rect: { ...rect } });
     const tree = screenOf([loose(UPPER, 'upper'), loose({ x: 0, y: 1300, width: 1080, height: 495 }, 'lower')]);
-    const { memory, drawn } = sentOn(tree, 'up');
+    const { memory, drawn } = sentOnBox(tree, 'up');
     expect(drawn !== undefined && containsPoint(UPPER, drawn.from)).toBe(true);
     // Over the screen box the touch-down is said, and the list it lies in.
-    expect(strokedBeside(memory, factsOf(tree), 'up', BOX)).toEqual({ axis: 'vertical', at: drawn?.from, landed: UPPER, others: [{ role: 'scrollable', label: null, identifier: 'lower', rect: { x: 0, y: 1300, width: 1080, height: 495 } }] });
+    expect(strokedBeside(memory, boxFactsOf(tree), 'up', BOX)).toEqual({ axis: 'vertical', at: drawn?.from, landed: UPPER, others: [{ role: 'scrollable', label: null, identifier: 'lower', rect: { x: 0, y: 1300, width: 1080, height: 495 } }] });
     // No stroke sent yet (the plan held): no touch-down to leave out or to say.
-    const held = planOn(tree, 'up').memory;
-    expect(strokedBeside(held, factsOf(tree), 'up', BOX)?.others.map((o) => o.identifier)).toEqual(['upper', 'lower']);
-    expect(strokedBeside(held, factsOf(tree), 'up', BOX)).not.toHaveProperty('at');
+    const held = planOnBox(tree, 'up').memory;
+    expect(strokedBeside(held, boxFactsOf(tree), 'up', BOX)?.others.map((o) => o.identifier)).toEqual(['upper', 'lower']);
+    expect(strokedBeside(held, boxFactsOf(tree), 'up', BOX)).not.toHaveProperty('at');
     // After a turn the touch-down said is the LAST stroke's (the content-down one, low on the screen), each one's list left out.
     const three = screenOf([loose(UPPER, 'upper'), loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'mid'), loose({ x: 0, y: 1850, width: 1080, height: 300 }, 'low')]);
-    const up = sentOn(three, 'up');
-    const turned = planStroke(up.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: factsOf(three), target: undefined } });
+    const up = sentOnBox(three, 'up');
+    const turned = planStroke(up.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts: boxFactsOf(three), target: undefined } });
     expect(sends(turned).points.from).toEqual({ x: 540, y: 1776 });
-    const said = strokedBeside(strokeSent(turned.memory), factsOf(three), 'down', BOX);
+    const said = strokedBeside(strokeSent(turned.memory), boxFactsOf(three), 'down', BOX);
     expect(said).toMatchObject({ at: { x: 540, y: 1776 } });
     expect(said?.others.map((o) => o.identifier)).toEqual(['mid', 'low']);
     // A touch-down in no list: the point alone; of two lists holding it, the inner one.
     const apart = screenOf([loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'a'), loose({ x: 0, y: 1700, width: 1080, height: 300 }, 'b')]);
-    const off = sentOn(apart, 'up');
-    expect(strokedBeside(off.memory, factsOf(apart), 'up', BOX)).toMatchObject({ at: { x: 540, y: 444 }, others: [{ identifier: 'a' }, { identifier: 'b' }] });
-    expect(strokedBeside(off.memory, factsOf(apart), 'up', BOX)).not.toHaveProperty('landed');
+    const off = sentOnBox(apart, 'up');
+    expect(strokedBeside(off.memory, boxFactsOf(apart), 'up', BOX)).toMatchObject({ at: { x: 540, y: 444 }, others: [{ identifier: 'a' }, { identifier: 'b' }] });
+    expect(strokedBeside(off.memory, boxFactsOf(apart), 'up', BOX)).not.toHaveProperty('landed');
     const inner: Rect = { x: 0, y: 400, width: 1080, height: 100 };
     const nested = screenOf([loose(UPPER, 'outer'), loose(inner, 'inner'), loose({ x: 0, y: 1300, width: 1080, height: 300 }, 'a')]);
-    const into = sentOn(nested, 'up');
-    expect(strokedBeside(into.memory, factsOf(nested), 'up', BOX)).toMatchObject({ landed: inner, others: [{ identifier: 'a' }] });
+    const into = sentOnBox(nested, 'up');
+    expect(strokedBeside(into.memory, boxFactsOf(nested), 'up', BOX)).toMatchObject({ landed: inner, others: [{ identifier: 'a' }] });
   });
 
   it('leaves out a list ANY swipe of the call touched down in, not only the last: an earlier swipe inside a nested list, the last over the page holding it', () => {

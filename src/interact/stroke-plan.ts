@@ -41,8 +41,10 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * window of its own.
  *
  * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first
- * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's largest scroller —
- * or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by
+ * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's largest scroller
+ * (interact/scroll-read.ts#TreeFacts.mainScroller: Android's largest clipping one, WDA's drawn largest that no
+ * presented sheet covers, none under an alert) — or the scroll view the caller NAMED in its place (`scroll_until`'s
+ * `within`, D78: `nameScrollView`, resolved by
  * interact/within.ts; a row of a sibling list the largest scroller does not hold is reached only so, ADR 0010's D78
  * amendment) — then the scroll views nested in it,
  * largest first, text inputs left out (`candidatesOf`, D59b: the axis rule below takes a nested one only when the
@@ -765,8 +767,9 @@ function alongOf(facts: Pick<TreeFacts, 'scene' | 'reading'>, way: ScrollAxis, s
  * The scroll views the strokes did not try (`strokedBeside`): `strokedOver`, the one the last stroke sent went over
  * (undefined: the gesture box whole), and `others`, every other scroll view the tree tells scrolls the stroke's way,
  * largest first. Over the gesture box whole, `at`, the last touch-down, and `landed`, the smallest scroll view told
- * along the stroke that holds it, when one does (WDA, which marks no node clipping, strokes the screen before the
- * target is read: where the finger landed is what the reader can check).
+ * along the stroke that holds it, when one does (on WDA under an alert, or over a read whose every scroll view is
+ * hidden, the strokes before the target is read go over the screen: where the finger landed is what the reader can
+ * check).
  */
 export interface StrokedBeside {
   /** The stroke's axis, along which every one of `others` is told to scroll. */
@@ -787,7 +790,7 @@ const toldLargestFirst = (facts: Pick<TreeFacts, 'scene' | 'reading'>, way: Scro
  * `screen` too) that the strokes did not go over — none holding a touch-down of ANY stroke sent this call
  * (`Memory.touchDowns`: an earlier stroke inside a nested list and the last over the page holding it leave out both;
  * the scroll view each stroke went over holds its touch-down, so it is left out with it) — largest first. Before the
- * target is read the plan's candidates hold no sibling of the largest scroller (`candidatesOf`), so the stop's
+ * target is read the plan's candidates hold no sibling of the main scroller (`candidatesOf`), so the stop's
  * sentence names them (scroll-text.ts#boundText) and the remedy is the caller's — `within` naming the one that holds the
  * target (D78, `nameScrollView`); why, and why the plan does not try them in turn: ADR 0010's D76 amendment. Undefined once the target was found (its own scroll views are the
  * candidates), when the last stroke went ACROSS the scroll view it was drawn over (`strokedAcross` says that), and

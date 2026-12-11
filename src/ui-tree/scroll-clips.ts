@@ -5,7 +5,7 @@ import { everyNode, INPUT_ROLE, rectArea, rectIntersection, sameRect, type Rect,
 /**
  * Where a node is drawn under its scrolling ancestors: a tree's `Clips` (`clipsOf`), the frame each node's scroll views
  * draw it in (`Drawn`), the scroll views a stroke can move it in (`ScrollViewsOf`), each dialect's own, the evidenced
- * cuts at a clipping ancestor's edge (`Cut`) and the screen's largest scroller.
+ * cuts at a clipping ancestor's edge (`Cut`) and the screen's own scroll views (`Clips.mainScrollViews`).
  * Which nodes clip and scroll is scroll-containers.ts's; the rect and edge arithmetic read here is geometry.ts's.
  */
 
@@ -171,6 +171,23 @@ export interface Clips {
    * could name for the stroke, the unknown ones too. One walk of the tree a call.
    */
   scrollViewsOn(screen: Rect, ofKeyboard: (node: UiNode) => boolean): readonly ListedScrollView[];
+  /**
+   * The screen's OWN scroll views, ranked as candidates for the one `scroll_until` strokes over while the target's own
+   * is not known (interact/scroll-read.ts#mainScrollerOf, `TreeFacts.mainScroller`), each dialect's answer:
+   * - where some node clips (Android's `scrollable="true"`): the largest of them alone (`largestScroller`), whatever
+   *   `screen` and `ofKeyboard` say — largest, not first: a carousel above a page's list is the smaller of the two;
+   * - where none clips (WDA, and an Android dump with nothing scrolling now): the scroll views `scrollViewsOn` lists
+   *   (meeting `screen`, none of the keyboard's own, no text input), less those the source says are not shown
+   *   (`UiNode.hidden`: form-picker's presenting list under its sheet), ranked by the area of each DRAWN on `screen` —
+   *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
+   *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
+   *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested
+   *   list is drawn no larger than the one around it;
+   * - UNTOLD (`{ told: false }`) on a tree that lists no ancestry: idb's flat list lists no scroll view.
+   * Which of them is drawn beneath a presented layer is draw order's to say, not this answer's. One walk of the tree
+   * a call, and `drawnIn`'s.
+   */
+  mainScrollViews(screen: Rect, ofKeyboard: (node: UiNode) => boolean): ScrollViewsOf;
   /**
    * What this tree lists of the content of the scroll view of rect `scroller` toward its `edge` (`ListedContent`) —
    * the scroll view found as `axesOf` finds its scroll view (scroll-containers.ts#isScrollViewOf, that exact rect — the
@@ -531,7 +548,23 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     scrollViewsOn(screen, ofKeyboard)
       .filter((v) => v.axis === axis)
       .map((v) => v.node);
-  return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward };
+  const mainScrollViews = (screen: Rect, ofKeyboard: (node: UiNode) => boolean): ScrollViewsOf => {
+    if (!ancestry) return { told: false };
+    const clipping = largestClipping(tree);
+    if (clipping !== undefined) return { told: true, views: [clipping] };
+    const drawnOn = (n: UiNode): number => {
+      const drawnRect = drawnPart(n.rect, drawnIn(n));
+      const on = drawnRect === undefined ? undefined : rectIntersection(drawnRect, screen);
+      return on === undefined ? 0 : rectArea(on);
+    };
+    const ranked = scrollViewsOn(screen, ofKeyboard)
+      .filter(({ node }) => node.hidden !== true)
+      .map(({ node }, at) => ({ node, area: drawnOn(node), at }))
+      .filter(({ area }) => area > 0)
+      .sort((a, b) => b.area - a.area || a.at - b.at);
+    return { told: true, views: ranked.map(({ node }) => node) };
+  };
+  return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward, mainScrollViews };
 }
 
 /**
@@ -686,16 +719,24 @@ function evidentCut(node: UiNode, chain: readonly Rect[]): Cut | undefined {
 }
 
 /**
- * The largest node of the tree that clips its descendants
- * (scroll-containers.ts#clips, by area), as its rect — the screen's own scroll
- * view, which `scroll_until` strokes over while the target's own container
- * is not known yet (interact/scroll-read.ts#TreeFacts.mainScroller). Largest, not first: a carousel above a page's list is
- * the smaller of the two. Undefined when none (every iOS tree). One walk.
+ * The largest node of the tree that clips its descendants (scroll-containers.ts#clips, by area) — the first of equals
+ * in tree order; undefined when none (every iOS tree). One walk.
+ */
+function largestClipping(tree: UiNode): UiNode | undefined {
+  let best: UiNode | undefined;
+  for (const n of everyNode(tree)) {
+    if (clips(n) && rectArea(n.rect) > (best === undefined ? 0 : rectArea(best.rect))) best = n;
+  }
+  return best;
+}
+
+/**
+ * The rect of the largest node of the tree that clips its descendants (`largestClipping`) — the screen's own scroll
+ * view where some node clips, `Clips.mainScrollViews`' answer there. Largest, not first: a carousel above a page's list
+ * is the smaller of the two. Undefined when none (every iOS tree: there `Clips.mainScrollViews` ranks the scroll views
+ * drawn). One walk.
  */
 export function largestScroller(tree: UiNode): Rect | undefined {
-  let best: Rect | undefined;
-  for (const n of everyNode(tree)) {
-    if (clips(n) && rectArea(n.rect) > (best === undefined ? 0 : rectArea(best))) best = n.rect;
-  }
-  return best === undefined ? undefined : { ...best };
+  const best = largestClipping(tree);
+  return best === undefined ? undefined : { ...best.rect };
 }
