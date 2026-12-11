@@ -405,17 +405,18 @@ export function swipesOf(reply: string): number | undefined {
   return m === null ? undefined : Number(m[1]);
 }
 
+/** The scroll view the derived patterns below render their sentences over: its name, as they read it, is any text. */
+const STAND_IN = { role: 'scrollable', label: null, identifier: '\u0000', rect: { x: 0, y: 0, width: 0, height: 0 } };
+
 /**
  * The proven end after one unmoved stroke, derived from src's exported builder (src/interact/scroll-text.ts#boundText,
  * its `ends`: "(swiping <dir> did not change the screen: the tree lists the content of <scroll view> ending at its
- * <edge>"), one pattern a way, from its parenthesis to its edge: each rendered over a stand-in scroll view, whose name
- * the pattern takes as any text.
+ * <edge>"), one pattern a way, from its parenthesis to its edge, each rendered over `STAND_IN`.
  */
 const PROVEN_END_ONE = (() => {
-  const standIn = { role: 'scrollable', label: null, identifier: '\u0000', rect: { x: 0, y: 0, width: 0, height: 0 } };
-  const name = nodeText(standIn);
+  const name = nodeText(STAND_IN);
   const ways = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
-    const text = boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: standIn, unmoved: 1 } }, 1);
+    const text = boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: 1 } }, 1);
     const at = text.indexOf(name);
     const after = text.slice(at + name.length);
     const edge = EDGE_TOWARD[way];
@@ -429,25 +430,19 @@ const PROVEN_END_ONE = (() => {
  * src's exported builder (src/interact/scroll-text.ts#boundText: "(the last N, swiping <dir>, did not change the
  * screen: …"): one pattern a way, the words both renderings share after their parenthesis — the plain bound's (its
  * count scroll-rounds.ts#UNMOVED_STROKES_EXHAUST) and a proven end's after a stand-in count — up to their last word,
- * the count taken as any number. Loading fails when the two no longer share those words.
+ * the count taken as any number. Should the two part before the count or the way, the shared words lose them, and
+ * tests/truth/replies.test.ts's reads of both sentences fail.
  */
 const LAST_UNCHANGED = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
   const standInCount = 987654321;
-  const scrollView = { role: 'scrollable', label: null, identifier: null, rect: { x: 0, y: 0, width: 0, height: 0 } };
   const counted = (text: string, count: number): string => {
     const open = text.slice(text.indexOf('(') + 1);
     const at = open.indexOf(String(count));
     return `${open.slice(0, at)}\u0001${open.slice(at + String(count).length)}`;
   };
   const plain = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree' }, 9), UNMOVED_STROKES_EXHAUST);
-  const proven = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView, unmoved: standInCount } }, 9), standInCount);
-  let shared = 0;
-  while (shared < plain.length && plain[shared] === proven[shared]) shared++;
-  const words = plain.slice(0, shared).replace(/\W+$/, '');
-  // Both sentences say the count and the way: shared words short of them are two wordings, not one.
-  if (!words.includes('\u0001') || !words.includes(way)) {
-    throw new Error(`replies.ts#LAST_UNCHANGED: boundText's two exhausted sentences no longer share their words: ${JSON.stringify(words)}`);
-  }
+  const proven = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: standInCount } }, 9), standInCount);
+  const words = plain.slice(0, [...plain].findIndex((c, at) => c !== proven[at])).replace(/\W+$/, '');
   return new RegExp(escapeRegExp(words).replace('\u0001', '(\\d+)'));
 });
 
