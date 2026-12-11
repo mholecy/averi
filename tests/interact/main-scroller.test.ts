@@ -4,7 +4,6 @@ import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { mainScrollerOf } from '../../src/interact/scroll-read.js';
-import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { keyboardSideNodes } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -61,6 +60,22 @@ describe('mainScrollerOf — WDA: the scroll view drawn largest that no presente
     expect(mainOf(wda('../fixtures/wda-capture-contacts-new-contact.json'))).toEqual(r(0, 62, 402, 812));
   });
 
+  it('a TYPED layer the source lists ALONE (its root marked: Presentation.alone) — none: its own list is not '
+    + 'stroked either', () => {
+    const row = node({ role: 'text', label: 'Row', rect: r(0, 500, 402, 44) });
+    const list = node({ role: 'scrollable', rect: r(0, 500, 402, 300), children: [row] });
+    const element = node({ role: 'other', presentationElement: true, label: 'Share', rect: r(0, 400, 402, 474),
+      children: [list] });
+    const sheet = node({ role: 'container', unclippedFrames: true, presentation: 'actionSheet', rect: r(0, 0, 402, 874),
+      children: [element] });
+    expect(sceneOf(sheet).order.presentation.alone?.kind).toBe('actionSheet');
+    expect(mainOf(sheet)).toBeUndefined();
+    // A `screen` layer listed alone (a sheet) holds its own list: that one.
+    const screen = { ...sheet, presentation: 'screen' as const };
+    expect(sceneOf(screen).order.presentation.alone?.kind).toBe('screen');
+    expect(mainOf(screen)).toEqual(r(0, 500, 402, 300));
+  });
+
   it('under a TYPED presented layer — an alert, an action sheet — none: the screen box, and the stroke guard\'s presented stop', () => {
     for (const path of ['../fixtures/wda-capture-contacts-open-in-alert.json', '../fixtures/wda-synthetic-alert-over-form.json', `${IOS_TRUTH}alert-dim.wda.json`, '../fixtures/wda-capture-contacts-discard-popover.json']) {
       const tree = wda(path);
@@ -71,10 +86,18 @@ describe('mainScrollerOf — WDA: the scroll view drawn largest that no presente
 });
 
 describe('mainScrollerOf — the other dialects', () => {
-  it('Android: the largest clipping container, as before (ui-tree/scroll-clips.ts#largestScroller)', () => {
+  it('Android: the largest clipping container, as before', () => {
     const tree = parseDump(read('../fixtures/truth/android-averi_lab-api33/tabbar-floating.xml'));
-    expect(mainOf(tree)).toEqual(largestScroller(tree));
     expect(mainOf(tree)).toEqual(r(0, 550, 1080, 1670));
+  });
+
+  it('Android with nothing clipping: none, as before — the form\'s ScrollView, which uiautomator marks '
+    + '`scrollable="false"`, is not the screen\'s own scroll view', () => {
+    for (const name of ['form-prefilled.xml', 'form-shared-id.xml']) {
+      const tree = parseDump(read(`../fixtures/truth/android-averi_lab-api33/${name}`));
+      expect([...everyNode(tree)].some((n) => n.role === 'scrollable'), name).toBe(true);
+      expect(mainOf(tree), name).toBeUndefined();
+    }
   });
 
   it('a clipping one is taken as it is: no presented layer is asked of it', () => {

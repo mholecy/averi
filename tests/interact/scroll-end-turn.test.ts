@@ -7,6 +7,7 @@ import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import { planStroke, seeRead, startStrokes, strokedContent, strokeSent } from '../../src/interact/stroke-plan.js';
 import { largestScroller } from '../../src/ui-tree/scroll-clips.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
+import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 import { decided, failureOf, play, resultOf, sends, strokesToward, type Row } from '../helpers/rounds.js';
 
@@ -174,12 +175,43 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     );
   });
 
-  it('a target not in the tree over an EMPTY WDA scroll view (an empty state): its read is `blank`, no proof and no evidence of an unmoved stroke — the strokes run to maxSwipes, saying the motion is unknown (A178: before it the screen box\'s two unchanged strokes ended the call)', () => {
-    const empty = node({ role: 'container', unclippedFrames: true, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [node({ role: 'text', label: 'Title', rect: { x: 0, y: 50, width: 402, height: 40 } }), node({ role: 'scrollable', rect: { x: 0, y: 100, width: 402, height: 700 } })] });
+  it('a target not in the tree over an EMPTY WDA scroll view (an empty state, listing nothing of any area): it is '
+    + 'no candidate, so the strokes go over the screen box and two unchanged trees end the call, as before A178',
+  () => {
+    const title = node({ role: 'text', label: 'Title', rect: { x: 0, y: 50, width: 402, height: 40 } });
+    const list = node({ role: 'scrollable', rect: { x: 0, y: 100, width: 402, height: 700 } });
+    const screen = { x: 0, y: 0, width: 402, height: 874 };
+    const empty = node({ role: 'container', unclippedFrames: true, rect: screen, children: [title, list] });
     const row: Row = { tree: empty, found: [] };
-    const played = play({ ...IPHONE, direction: 'down', maxSwipes: 4 }, [row, row, row, row, row]);
-    expect(strokesToward(played)).toEqual(['down', 'down', 'down', 'down']);
-    expect(failureOf(played, 'id:"nope"').message).toMatch(/failed after 4 swipes \(maxSwipes\) — element never appeared in the tree; after the last 4 swipes over the scroll container 0,100 402x700 the tree listed none of its content/);
+    const played = play({ ...IPHONE, direction: 'down', maxSwipes: 4 }, [row, row, row]);
+    expect(strokesToward(played)).toEqual(['down', 'down']);
+    expect(failureOf(played, 'id:"nope"').message).toContain(
+      'failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, '
+        + 'or the swipes were not taken)',
+    );
+  });
+
+  it('Android: a target not in the tree over an empty RecyclerView (uiautomator marks it `scrollable="false"`, so '
+    + 'nothing clips): no main scroller, the screen box, and two unchanged trees end the call — as before A178', () => {
+    const dump = parseDump(`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="dev.averi.lab"
+        scrollable="false" bounds="[0,0][1080,2220]">
+    <node index="0" text="Inbox" resource-id="" class="android.widget.TextView" package="dev.averi.lab"
+          scrollable="false" bounds="[0,100][1080,250]"/>
+    <node index="1" text="" resource-id="dev.averi.lab:id/list" class="androidx.recyclerview.widget.RecyclerView"
+          package="dev.averi.lab" scrollable="false" bounds="[0,250][1080,2220]"/>
+  </node>
+</hierarchy>`);
+    const row: Row = { tree: dump, found: [] };
+    const screen = { width: 1080, height: 2220 };
+    const rules = { direction: 'down', fully: false, maxSwipes: 6, timeoutMs: 15_000, screen } as const;
+    const played = play(rules, [row, row, row]);
+    expect(strokesToward(played)).toEqual(['down', 'down']);
+    expect(failureOf(played, 'id:"nope"').message).toContain(
+      'failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, '
+        + 'or the swipes were not taken)',
+    );
   });
 
   it('a list still settling proves nothing: a read the stroke left moving (a bounce at its top) is no proof; the next read that finds it still is', () => {

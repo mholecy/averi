@@ -100,4 +100,19 @@ describe("scroll_until's read: one look, one walk", () => {
     }
     expect(walked).toEqual([tree]);
   });
+
+  it('its facts\' main scroller is derived once, on first use: asked again, the same answer', () => {
+    const BOX = { x: 0, y: 0, width: 402, height: 874 };
+    const target = node({ role: 'button', identifier: 't', rect: { x: 0, y: 300, width: 402, height: 50 } });
+    const list = node({ role: 'scrollable', rect: BOX, children: [target] });
+    const tree = node({ role: 'container', unclippedFrames: true, rect: BOX, children: [list] });
+    const screen = { box: BOX, boxes: [BOX], oriented: BOX, from: 'device' as const };
+    const remedy = { dismissal: 'none' as const, advice: undefined };
+    const read = { tree, found: [target], ofKeyboard: () => false, remedy };
+    const j = judgeRead(read, screen, false);
+    if ('ask' in j) throw new Error('asked');
+    const first = j.facts.mainScroller;
+    expect(first).toEqual(BOX);
+    expect(j.facts.mainScroller).toBe(first);
+  });
 });

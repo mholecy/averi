@@ -176,9 +176,13 @@ export interface Clips {
    * is not known (interact/scroll-read.ts#mainScrollerOf, `TreeFacts.mainScroller`), each dialect's answer:
    * - where some node clips (Android's `scrollable="true"`): the largest of them alone (`largestScroller`), whatever
    *   `screen` and `ofKeyboard` say — largest, not first: a carousel above a page's list is the smaller of the two;
-   * - where none clips (WDA, and an Android dump with nothing scrolling now): the scroll views `scrollViewsOn` lists
-   *   (meeting `screen`, none of the keyboard's own, no text input), less those the source says are not shown
-   *   (`UiNode.hidden`: form-picker's presenting list under its sheet), ranked by the area of each DRAWN on `screen` —
+   * - where none clips on a tree whose frames are cut (`unclipped` false: an Android dump with nothing scrolling now,
+   *   its ScrollView or empty RecyclerView marked `scrollable="false"`): none — the screen box, as before A178;
+   * - where none clips on unclipped frames (WDA's): the scroll views `scrollViewsOn` lists (meeting `screen`, none of
+   *   the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`: form-picker's
+   *   presenting list under its sheet) and those that list no content of any area (an empty state: a stroke over it
+   *   reads `blank` and proves nothing, where the screen box's two unchanged reads end the call — ADR 0021's A178
+   *   amendment), ranked by the area of each DRAWN on `screen` —
    *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
    *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
    *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested
@@ -552,13 +556,15 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     if (!ancestry) return { told: false };
     const clipping = largestClipping(tree);
     if (clipping !== undefined) return { told: true, views: [clipping] };
+    if (!unclipped) return { told: true, views: [] };
+    const listsContent = (n: UiNode): boolean => [...everyNode(n)].some((d) => d !== n && rectArea(d.rect) > 0);
     const drawnOn = (n: UiNode): number => {
       const drawnRect = drawnPart(n.rect, drawnIn(n));
       const on = drawnRect === undefined ? undefined : rectIntersection(drawnRect, screen);
       return on === undefined ? 0 : rectArea(on);
     };
     const ranked = scrollViewsOn(screen, ofKeyboard)
-      .filter(({ node }) => node.hidden !== true)
+      .filter(({ node }) => node.hidden !== true && listsContent(node))
       .map(({ node }, at) => ({ node, area: drawnOn(node), at }))
       .filter(({ area }) => area > 0)
       .sort((a, b) => b.area - a.area || a.at - b.at);
@@ -734,7 +740,8 @@ function largestClipping(tree: UiNode): UiNode | undefined {
  * The rect of the largest node of the tree that clips its descendants (`largestClipping`) — the screen's own scroll
  * view where some node clips, `Clips.mainScrollViews`' answer there. Largest, not first: a carousel above a page's list
  * is the smaller of the two. Undefined when none (every iOS tree: there `Clips.mainScrollViews` ranks the scroll views
- * drawn). One walk.
+ * drawn). One walk. No production code reads it: a test seam, the clipping answer for a test that hands a round its
+ * main scroller (tests/interact/stroke-plan.test.ts) without a scene's `Clips`.
  */
 export function largestScroller(tree: UiNode): Rect | undefined {
   const best = largestClipping(tree);

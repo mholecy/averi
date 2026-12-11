@@ -330,7 +330,12 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     return views.told ? views.views.map((v) => v.rect) : 'untold';
   };
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
-  const scrollView = (rect: UiNode['rect'], children: UiNode[] = [], extra: Partial<UiNode> = {}): UiNode => fakeNode({ role: 'scrollable', rect, children, ...extra });
+  /** A row of content at the top of `rect`, 40 pt tall: what a scroll view that lists content holds. */
+  const rowAt = (rect: UiNode['rect']): UiNode =>
+    fakeNode({ role: 'text', label: 'Row', rect: { ...rect, height: Math.min(40, rect.height) } });
+  /** A scroll view of `rect`, listing a row (`rowAt`) unless given its `children`. */
+  const scrollView = (rect: UiNode['rect'], children: UiNode[] = [rowAt(rect)], extra: Partial<UiNode> = {}): UiNode =>
+    fakeNode({ role: 'scrollable', rect, children, ...extra });
   const wdaScreen = (children: UiNode[]): UiNode => fakeNode({ role: 'container', unclippedFrames: true, rect: r(0, 0, 402, 874), children });
 
   it('form-picker (WDA): the country sheet\'s list alone — the form\'s own list under the sheet, which WDA reports hidden, is left out', async () => {
@@ -365,7 +370,7 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
   });
 
   it('ties in tree order — the outer before a nested one of its rect; the keyboard\'s own left out', () => {
-    const inner = scrollView(r(0, 100, 402, 500), [], { identifier: 'inner' });
+    const inner = scrollView(r(0, 100, 402, 500), undefined, { identifier: 'inner' });
     const outer = scrollView(r(0, 100, 402, 500), [inner], { identifier: 'outer' });
     const views = clipsFor(wdaScreen([outer])).mainScrollViews(r(0, 0, 402, 874), () => false);
     expect(views.told && views.views.map((v) => v.identifier)).toEqual(['outer', 'inner']);
@@ -380,8 +385,26 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [carousel, loose, list] });
     expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 500), () => false)).toEqual({ told: true, views: [list] });
     expect(largestScroller(tree)).toEqual(list.rect);
-    // An Android dump with nothing clipping: its scroll views ranked as WDA\'s.
-    expect(ranked(fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [loose] }))).toEqual([r(0, 0, 1080, 2220)]);
+  });
+
+  it('an Android dump with nothing clipping: told, none — a `scrollable` node that does not clip (a ScrollView or an '
+    + 'empty RecyclerView uiautomator marks `scrollable="false"`) is not ranked, as before A178', () => {
+    const loose = scrollView(r(0, 0, 1080, 2220));
+    const tree = fakeNode({ role: 'container', rect: r(0, 0, 1080, 2220), children: [loose] });
+    expect(clipsFor(tree).mainScrollViews(r(0, 0, 1080, 2220), () => false)).toEqual({ told: true, views: [] });
+  });
+
+  it('a WDA scroll view that lists no content of any area (an empty state) is left out: nothing under it, or only '
+    + 'nodes of no area', () => {
+    const bare = scrollView(r(0, 100, 402, 700), []);
+    const zero = scrollView(r(0, 100, 402, 700), [fakeNode({ role: 'other', rect: r(0, 100, 402, 0) })]);
+    const listing = scrollView(r(0, 820, 402, 40));
+    expect(ranked(wdaScreen([bare]))).toEqual([]);
+    expect(ranked(wdaScreen([zero, listing]))).toEqual([r(0, 820, 402, 40)]);
+    // Its content a scroll view of its own that lists some: kept, and the nested one after it.
+    const inner = scrollView(r(0, 100, 402, 700));
+    const outer = scrollView(r(0, 100, 402, 700), [inner]);
+    expect(ranked(wdaScreen([outer]))).toEqual([r(0, 100, 402, 700), r(0, 100, 402, 700)]);
   });
 
   it('idb\'s flat list: untold — it lists no scroll view', async () => {
