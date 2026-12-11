@@ -4,7 +4,7 @@ import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type Qu
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
 import { UNLOCATED_KEYBOARD } from '../ui-tree/keyboard-cover.js';
 import { tapPoint } from '../ui-tree/selectors.js';
-import { ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote } from '../ui-tree/miss.js';
+import { bareNote, ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { coverClause, marginBand, type Cover } from '../ui-tree/cover.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
@@ -1331,7 +1331,8 @@ function unseenText({ strokes, within, toward }: UnseenStrokes): string {
 /**
  * What the target was short of at the bound — one switch over the shortfall. A failed tree read (`readFailed`,
  * `neverRead`) is the device's fault, not a reading, quoted by its first line as every one-line reply quotes it
- * (ui-tree/miss.ts#unreadWords).
+ * (ui-tree/miss.ts#unreadWords). A bare last read (`bare`) is said in the words of a wait's bare miss
+ * (ui-tree/miss.ts#bareNote), after the rule that held the swipe.
  */
 function shortText(short: Shortfall): string {
   switch (short.of) {
@@ -1339,6 +1340,8 @@ function shortText(short: Shortfall): string {
       return unreadWords(short.error);
     case 'neverRead':
       return `no UI tree read succeeded, and no swipe is drawn blind (it could land on a sheet, alert or cover over the screen) — ${unreadWords(short.error)}`;
+    case 'bare':
+      return `no swipe is drawn on a bare read — ${bareNote(short.reading)}`;
     case 'clipped': {
       const { judged } = short;
       const { facts } = judged.standing;

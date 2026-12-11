@@ -180,6 +180,18 @@ describe('a probe that revealed more of a match still flush on the same edge pro
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stop']);
     expect(resultOf(played)).toEqual({ swipes: 1, visible: 1, clipped: [] });
   });
+
+  it('a bare read after the probe answers nothing: held for a read that shows the screen, which answers the probe — the reveal of the nominal run', () => {
+    const decor = parseDump(
+      `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="p" content-desc="" bounds="[0,0][1080,2220]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="p" content-desc="" bounds="[0,0][1080,2220]"/></node></hierarchy>`,
+    );
+    const played = play(RULES, [sAt(0), { tree: decor }, sAt(60), sAt(280), sAt(280)]);
+    expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'stroke', 'confirm', 'stop']);
+    // The read after the bare one answers the probe (S moved 60, still flush): the reveal, its travel the nominal
+    // run's.
+    expect(strokes(played).map((s) => s.do === 'stroke' && s.maxTravel)).toEqual([177, 206]);
+    expect(resultOf(played)).toEqual({ swipes: 2, visible: 1, clipped: [] });
+  });
 });
 
 /**

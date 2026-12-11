@@ -144,9 +144,13 @@ export function missOf({ tree, readError, target, scrolled, undecided }: { tree?
   if (readError !== undefined || tree === undefined) return { of: 'unread', ...(readError !== undefined && { error: readError }) };
   const matched = target === undefined ? [] : findTarget(tree, target);
   if (matched.length > 0 && !matched.some(hasArea)) return { of: 'zeroArea', clippedOut: clippedOutOf(matched) };
-  if (undecided === true || (target !== undefined && matched.length === 0 && isBareTreeMemo(tree))) {
-    const reading = bareReadingOf(tree);
+  if (target !== undefined && matched.length === 0) {
     // A layer listed alone with no spinner: to a reader with a target, `presented` below says the same cure.
+    const reading = awaitingRender(tree);
+    if (reading !== undefined) return { of: 'bare', reading };
+  }
+  if (undecided === true) {
+    const reading = bareReadingOf(tree);
     if (reading.cure === 'awaitRender' || target === undefined) return { of: 'bare', reading };
   }
   const dialect = dialectOf(tree);
@@ -164,6 +168,19 @@ export function missOf({ tree, readError, target, scrolled, undecided }: { tree?
   if (id === undefined) return { of: 'none' };
   return listsNoId(tree) ? { of: 'noIdListed', id } : { of: 'idUnlisted', id };
 }
+
+/**
+ * The reading of a read that awaits its render — `missOf`'s `bare` for a target the read holds no match of: the tree is
+ * bare and its cure is `awaitRender` (bare-tree.ts#bareReadingOf: a launch's decor or splash, a screen or a presented
+ * layer holding only a spinner); undefined for any other tree, a presented layer listed alone with nothing in it among
+ * them (its cure is to close it: `presented`). Asked of every read of a reader that acts on the screen between its
+ * reads, before it acts: no swipe on such a read (interact/scroll-rounds.ts#round).
+ */
+export const awaitingRender = (tree: UiNode): BareReading | undefined => {
+  if (!isBareTreeMemo(tree)) return undefined;
+  const reading = bareReadingOf(tree);
+  return reading.cure === 'awaitRender' ? reading : undefined;
+};
 
 /** No element of the read carries an identifier (`noIdListed`): a walk of idb's flat list that stops at the first one. */
 function listsNoId(tree: UiNode): boolean {
@@ -253,7 +270,7 @@ export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHea
  * alike. The ladder's "every UI tree read was bare, the last one …" (flow/engine.ts#describeUnreadCause) is a
  * different fact — a whole probe, not the last round — and keeps its own sentence around the same reading.
  */
-const bareNote = ({ shape, cure, contents }: BareReading): string =>
+export const bareNote = ({ shape, cure, contents }: BareReading): string =>
   `the last UI tree read was bare, ${shape} holding ${contents}, so it could not decide this — ` +
   (cure === 'closeLayer' ?
     'the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'

@@ -9,7 +9,8 @@ import { askedOf, eyesQuestion, pairQuestion, reachesPoint, sameQuestion, type E
 import { seenOrderOf, type OrderSeen } from '../ui-tree/seen-order.js';
 import { hasArea, tapPoint } from '../ui-tree/selectors.js';
 import { dialectOf, type TopLayerOnlySource } from '../ui-tree/dialect.js';
-import { missOf, saysTopLayerOnly, type Miss } from '../ui-tree/miss.js';
+import { awaitingRender, missOf, saysTopLayerOnly, type Miss } from '../ui-tree/miss.js';
+import type { BareReading } from '../ui-tree/bare-tree.js';
 import { noScrollStanding, outsideItsScrollView, type NoScrollStanding } from '../ui-tree/standing.js';
 import { SIDES } from '../ui-tree/sides.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
@@ -138,8 +139,8 @@ export interface RoundRules {
   target?: Target;
   /**
    * The scroll view the caller named for the strokes until the target is read (`scroll_until`'s `within`, D78;
-   * interact/within.ts): resolved on the scroll's first read that reads, before any swipe is sent, or the scroll stops
-   * there (`within`). Absent: the screen's largest scroller.
+   * interact/within.ts): resolved on the scroll's first read that reads a screen (not a bare one), before any swipe is
+   * sent, or the scroll stops there (`within`). Absent: the screen's largest scroller.
    */
   within?: Within;
 }
@@ -430,6 +431,8 @@ export interface ReadTime {
  * - `readFailed`: the last tree read failed — quoted, whatever came before;
  * - `neverRead`: no tree read of the call read — the last one's error quoted, and why no swipe was sent: none is
  *   drawn before a read has read (`round`, the call's evidence `unread`);
+ * - `bare`: the last tree read was bare (ui-tree/miss.ts#awaitingRender), its reading — whatever came before, as a
+ *   failed read's: it decided nothing, and no swipe is drawn on it (`round`);
  * - `clipped`: in the frame but clipped — an edge cut with `fully: true`,
  *   its centre off the screen without (`shortOf`);
  * - `covered`: in the frame, not clipped so, but a node of the
@@ -475,6 +478,7 @@ export interface ReadTime {
 export type Shortfall =
   | { of: 'readFailed'; error: Error }
   | { of: 'neverRead'; error: Error }
+  | { of: 'bare'; reading: BareReading }
   | InFrameShort
   | FlushCut
   | { of: 'absent'; unsearched?: Edge; miss?: Miss; unseen?: UnseenStrokes }
@@ -695,7 +699,7 @@ interface State {
   readonly inTreeAfter: number | undefined;
   /** The top sheet's grabber at the first read that read and at the last (`TreeFacts.detent`); undefined until a read reads. */
   readonly detents: { readonly first: SheetDetent | undefined; readonly last: SheetDetent | undefined } | undefined;
-  /** The last read that read, its tree and the screen's identity — what ui-tree/screen-identity.ts#screenChangedUnder compares the next one with; undefined until a read reads. */
+  /** The last read that read a screen (not a bare one), its tree and the screen's identity — what ui-tree/screen-identity.ts#screenChangedUnder compares the next one with; undefined until a read reads one. */
   readonly screenBefore: IdentifiedRead | undefined;
   /** Where each stroke drawn since that read touched down (`RoundSeen.drawn`'s `from`), in order. */
   readonly touchDowns: readonly Point[];
@@ -895,19 +899,30 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
 
   const read = 'error' in seen.read ? undefined : seen.read;
   const readError = 'error' in seen.read ? seen.read.error : undefined;
+  const found = read?.found ?? [];
+  // A BARE READ (ui-tree/miss.ts#awaitingRender): a tree that read, holds no match, and lists nothing of the app's — a
+  // screen not yet rendered, or one showing only a spinner. It decided nothing, as a wait's bare miss decides nothing
+  // and so taps nothing (interact/resolve.ts#ElementNotFoundError, ADR 0018's A164 amendment): it counts as a tree read
+  // for the absence rule (which a bare miss never meets, ui-tree/miss.ts#missSawScreen), and is otherwise a read that
+  // did not read — no screen identity, no judgement, nothing shown to the ledger but the stroke drawn before it, no
+  // stroke after it (the hold below, with the unread one) — and at the deadline the bound says it (`Shortfall`'s
+  // `bare`).
+  const bare = read === undefined || found.length > 0 ? undefined : awaitingRender(read.tree);
   s.reads = { count: s.reads.count + 1, totalMs: s.reads.totalMs + seen.readMs, lastMs: seen.readMs };
   if (read !== undefined) {
     s.treesRead++;
     if (seen.screen !== undefined) s.frame = seen.screen;
   }
-  const found = read?.found ?? [];
   if (found.length > 0) s.everFound = true;
   const viewport = s.frame.box;
+  // This read is the first that read a screen (`screenBefore`, set just below): where a named scroll view is resolved.
+  const firstShown = s.screenBefore === undefined;
 
   // The screen changed under the strokes since the last read that read (ui-tree/screen-identity.ts#ScreenChange): nothing of this read is judged
   // — a target in it lies on another screen than the one stroked — and nothing more is stroked onto it. Asked before
-  // the judgement, so no witness is asked of a read that is not judged.
-  if (read !== undefined) {
+  // the judgement, so no witness is asked of a read that is not judged. Not of a bare read, which shows no screen to
+  // compare: the strokes' touch-downs are kept for the next read that shows one.
+  if (read !== undefined && bare === undefined) {
     const identity = screenIdentity(read.tree);
     const change = s.screenBefore === undefined ? undefined : screenChangedUnder(s.screenBefore, { tree: read.tree, identity }, s.touchDowns);
     s.screenBefore = { tree: read.tree, identity };
@@ -920,13 +935,13 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // judged and the frames — or the witness to ask first, which changes
   // nothing (the state comes back as it went in). A round whose tree did
   // not read judges nothing.
-  let judged = read === undefined ? undefined : judgeRead(read, s.frame, fully, seen.corroborated);
+  let judged = read === undefined || bare !== undefined ? undefined : judgeRead(read, s.frame, fully, seen.corroborated);
   if (judged !== undefined && 'ask' in judged) return ask(judged.ask);
-  // THE NAMED SCROLL VIEW (`RoundRules.within`, D78): resolved on the scroll's first read that reads — no read before
-  // it strokes anything — so a `within` that names no scroll view stops the scroll there, before any swipe, whatever
-  // the read holds of the target (interact/within.ts); else the plan strokes it until a read finds the target
-  // (stroke-plan.ts#nameScrollView).
-  if (judged !== undefined && s.rules.within !== undefined && s.treesRead === 1) {
+  // THE NAMED SCROLL VIEW (`RoundRules.within`, D78): resolved on the scroll's first read that reads a screen, not a
+  // bare one (`firstShown`) — no read before it strokes anything — so a `within` that names no scroll view stops the
+  // scroll there, before any swipe, whatever the read holds of the target (interact/within.ts); else the plan strokes
+  // it until a read finds the target (stroke-plan.ts#nameScrollView).
+  if (judged !== undefined && s.rules.within !== undefined && firstShown) {
     const named = resolveWithin(judged.facts, s.rules.within, s.rules.direction, clearOfSystemBands(s.frame.box, s.frame));
     if ('refused' in named) return stop(s, { kind: 'within', swipes: 0, within: s.rules.within, refused: named.refused });
     s.strokes = nameScrollView(s.strokes, judged.facts, named.rect);
@@ -1008,9 +1023,9 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // A stop is judged on this read: the match a stop by its standing, not refused again, not held back by its motion.
   const judgesStop = inFrame && stops(best) && !refusedAgain && under === undefined;
   // THE FLUSH CHECK (interact/flush-check.ts) is shown every read that read once — a `fully: true` stop's match, or
-  // none — and answers the probe in flight; a read that did not read keeps it, and is read again below rather than
-  // stroked away from.
-  const flush = read === undefined ? undefined : seeFlush(s.flush, judgesStop && fully ? { judged: best, facts: now.facts, drawn: lastDrawn(s.motion), means: probeMeans(s, seen, cover, offered) } : undefined);
+  // none — and answers the probe in flight; a read that did not read, or read bare, keeps it, and is read again below
+  // rather than stroked away from.
+  const flush = judged === undefined ? undefined : seeFlush(s.flush, judgesStop && fully ? { judged: best, facts: now.facts, drawn: lastDrawn(s.motion), means: probeMeans(s, seen, cover, offered) } : undefined);
   if (flush !== undefined) s.flush = flush.check;
   if (inFrame) {
     if (refusedAgain) unlisted = { ...refused.short, judged: best };
@@ -1137,11 +1152,13 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   }
   // No read of this call has read (`CallEvidence`'s `unread`): no stroke — one drawn with no tree read is a side effect
   // on a screen nothing has shown, and no read before it is there to tell the next one changed (`screenBefore`). Live
-  // (idb, the lab's large sheet): every read of a call failed, and six full strokes drawn blind dismissed the sheet. Read
-  // again after a settle while the budget allows, spending no confirming read (there is no stop to confirm: a target
-  // the first read that reads finds under a presented screen still gets its own); at the deadline the bound below says
-  // no read succeeded (`neverRead`).
-  if (callEvidence(s).of === 'unread' && seen.elapsedMs < s.rules.timeoutMs) return waitOut(s);
+  // (idb, the lab's large sheet): every read of a call failed, and six full strokes drawn blind dismissed the sheet.
+  // Read again after a settle while the budget allows, spending no confirming read (there is no stop to confirm: a
+  // target the first read that reads finds under a presented screen still gets its own); at the deadline the bound
+  // below says no read succeeded (`neverRead`). A BARE READ alike (`bare`, above), at any swipe: a stroke on a screen
+  // not yet rendered lands on whatever renders under it, and no read shows what it moved — read again after a settle,
+  // the same way, until a read shows the screen; at the deadline the bound says the bare read (`Shortfall`'s `bare`).
+  if ((callEvidence(s).of === 'unread' || bare !== undefined) && seen.elapsedMs < s.rules.timeoutMs) return waitOut(s);
   // A rebound that may be under way (UNMOVED_STROKES_EXHAUST's rebound, motion-ledger.ts#Moved `rebounding`): read
   // again after a settle, the stroke's first confirming read (the stroke left none spent) — the settled read answers
   // for the stroke. Only while time is left: at the deadline, the bound. At maxSwipes too: the last stroke is answered.
@@ -1219,7 +1236,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     // The `unlocated` row, asked of the last round's reading whatever came
     // before — a round whose tree did not read has none.
     let unlocated = false;
-    if (read !== undefined) {
+    if (now !== undefined) {
       if (seen.unlocated === undefined) return ask('unlocated');
       unlocated = seen.unlocated;
     }
@@ -1260,7 +1277,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       kind: 'bound',
       swipes: s.swipes,
       by,
-      short: shortfall(s, { readError, found, best, viewport, cover, miss, held: unlisted ?? flushCut ?? under }, by),
+      short: shortfall(s, { readError, bare, found, best, viewport, cover, miss, held: unlisted ?? flushCut ?? under }, by),
       turns: course.turns,
       ...(s.lastCover !== undefined && { keyboard: { cover: s.lastCover, rounds: s.coveredRounds, read: s.treesRead } }),
       unlocated,
@@ -1294,7 +1311,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
         if (within === undefined) throw new Error('scroll round refused a named scroll view with no `within` named');
         return stop(s, { kind: 'within', swipes: s.swipes, within, refused });
       }
-      const short = shortfall(s, { readError, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
+      const short = shortfall(s, { readError, bare, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true });
       const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));
@@ -1459,8 +1476,8 @@ function detentMove({ detents }: State): DetentMove | undefined {
 /**
  * WHAT THE CALL HAS LEARNT ABOUT WHERE ITS STROKES LAND — the one question behind the stroke's kind (`strokeKind`), the
  * unmoved stop's note (BoundBy's `unlisted`), the rule that no stroke is drawn blind (`round`) and a bound's `neverRead`:
- * - `unread`: no tree read of the call has read — nothing shows what the screen is, and nothing is there to tell a
- *   stroke changed it (`screenBefore`): no stroke;
+ * - `unread`: no tree read of the call has read a screen — each failed, or read bare (`round`) — so nothing shows what
+ *   the screen is, and nothing is there to tell a stroke changed it (`screenBefore`): no stroke;
  * - `unfelt`: the last read that read is of a source that lists only the top layer (ui-tree/dialect.ts#TreeDialect's `topLayerOnly`:
  *   idb's flat list, which shows no sign of a large sheet, an alert or a cover over the screen — ADR 0018, "idb's
  *   presented layer"), the target never seen and no stroke of the call has moved the tree (motion-ledger.ts#treeMoved):
@@ -1503,6 +1520,8 @@ function strokeKind(evidence: CallEvidence, toward: Direction): StrokeKind {
 interface BoundRound {
   /** Why this round's tree did not read, if it did not. */
   readonly readError: Error | undefined;
+  /** This round's tree read bare (ui-tree/miss.ts#awaitingRender): its reading. */
+  readonly bare: BareReading | undefined;
   readonly found: readonly UiNode[];
   /** The best of them as judged (scroll-read.ts#judge), if any. */
   readonly best: Judged | undefined;
@@ -1522,8 +1541,9 @@ interface BoundRound {
  * once it scrolled away. Last found beyond the far edge, the side (`Shortfall.past`); never found, the side left unread
  * when the strokes ran to the end of the content without a turn (`Shortfall.absent`'s `unsearched`).
  */
-function shortfall(s: State, { readError, found, best, viewport, cover, miss, held }: BoundRound, by: BoundBy | undefined): Shortfall {
-  if (readError !== undefined) return callEvidence(s).of === 'unread' ? { of: 'neverRead', error: readError } : { of: 'readFailed', error: readError };
+function shortfall(s: State, { readError, bare, found, best, viewport, cover, miss, held }: BoundRound, by: BoundBy | undefined): Shortfall {
+  if (readError !== undefined) return s.treesRead === 0 ? { of: 'neverRead', error: readError } : { of: 'readFailed', error: readError };
+  if (bare !== undefined) return { of: 'bare', reading: bare };
   if (held !== undefined) return held;
   if (best !== undefined && best.standing.facts.visible > 0) return shortOf(best);
   const left = s.inFrameAfter;
