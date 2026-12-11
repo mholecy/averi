@@ -1093,9 +1093,9 @@ describe('parseUiautomatorXml — an AutoCompleteTextView is a text input (A83)'
   // A163: the lab's views-password-reveal (ViewsPassword.kt), captured on the averi_lab AVD (API 33) — a Material
   // TextInputLayout password field and a Compose one, each empty, holding Secret42 hidden and holding it shown. A shown
   // password is dumped `password="false"` over its plain text, either kind: a plain input. Material's hidden one is
-  // dumped `password="true"` over its plain text (INFERRED: TextInputLayout's accessibility delegate sets the edit text's text),
-  // its empty one over its hint; Compose's hidden one over its bullets, its empty one over nothing, read as no value (ADR 0043's A163
-  // amendment).
+  // dumped `password="true"` over its plain text (INFERRED: TextInputLayout's accessibility delegate sets the edit
+  // text's text), its empty one over its hint; Compose's hidden one over its bullets, its empty one over nothing, read
+  // as no value (ADR 0043's A163 amendment).
   it('the lab\'s captured views-password-reveal: a shown password is no secure input; Material\'s hidden one is, over its plain text', () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-password-reveal.xml', import.meta.url), 'utf8');
     const fields = [...everyNode(parseDump(xml))].filter((n) => n.role === 'textfield');

@@ -9,13 +9,14 @@ package dev.averi.lab
 // — neither kind's does, and Material's hidden one is dumped `password="true"` over its plain text (ADR 0043's A163
 // amendment, what scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ excuses). All three states are
 // built, none typed: for these two kinds a node's password mark and text are the widget's state, not how the text
-// came (Material's delegate reads the text raw, Compose's PasswordVisualTransformation echoes no last character) —
-// so one launch and one dump read them all, as the capture (scripts/truth/capture-android.ts) does.
+// came (INFERRED from their sources: Material's delegate reads the text raw, Compose's PasswordVisualTransformation
+// echoes no last character) — so one launch and one dump read them all, as the capture
+// (scripts/truth/capture-android.ts) does.
 //
 // Hosted as every views cell is (MainActivity#host); the Compose rows in a ComposeView inside that run. Each field
-// reports its text to the state's `fields.<tag>` (Lab.kt#field) once, at build: nothing edits them after. The View
-// field's node is TextInputLayout's to describe (its own accessibility delegate on the edit text): `identifiedOver`
-// adds the identifier and keeps that delegate.
+// reports its text to the state's `fields.<tag>` (Lab.kt#field): a View row once, at build; a Compose row on each
+// composition and each edit. The View field's node is TextInputLayout's to describe (its own accessibility delegate
+// on the edit text): `identifiedOver` adds the identifier and keeps that delegate.
 
 import android.app.Activity
 import android.graphics.Color
@@ -55,7 +56,7 @@ import com.google.android.material.textfield.TextInputLayout
 /** The password cell's id. */
 internal const val PASSWORD_CELL = "views-password-reveal"
 
-/** What the filled rows hold. */
+/** What the filled rows hold, and the label every field shows. */
 private const val SECRET = "Secret42"
 private const val HINT = "Password"
 

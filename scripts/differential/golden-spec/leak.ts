@@ -277,7 +277,7 @@ export const TREE_READ: Excuse = {
  * while empty (`Password`) and over its plain text while hidden (`Secret42`, the screen showing bullets). A revealed
  * password is no secure input — Material's and Compose's are dumped `password="false"` — so its plain text is
  * TREE_READ's. The hidden Material text is no benign reading: it is the typed secret, printed — a declared residual,
- * excused here so the judge counts it apart, until A189 decides how averi masks it. Named apart from the tree read so the count says which.
+ * excused here, until A189 decides how averi masks it. Named apart from the tree read so the count says which.
  */
 export const UNMASKED_SECURE_TREE_READ: Excuse = {
   name: 'an unmasked secure reading in the tree read',
