@@ -1710,7 +1710,7 @@ drift, on the stroke's side).
 
 **Decision.** A read that holds no match and whose tree awaits its render (ui-tree/miss.ts#awaitingRender: bare, cure
 `awaitRender` — exactly `missOf`'s `bare` for a target not in it), and holds no node that scrolls
-(interact/scroll-rounds.ts#showsScroller), holds the stroke, at any swipe:
+(ui-tree/scroll-containers.ts#showsScroller), holds the stroke, at any swipe:
 
 1. *No stroke on it.* The round reads again after a settle, spending no confirming read, within the call's own
    `timeoutMs` and `maxSwipes` (no new knob) — the rule "No stroke before a read has read" (above), extended: a bare

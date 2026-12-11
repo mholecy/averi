@@ -1,4 +1,4 @@
-import { rectArea, sameRect, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
+import { everyNode, rectArea, sameRect, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
 
 /**
  * SCROLL CONTAINERS: the one place that says whether a node is one. Two
@@ -55,6 +55,19 @@ const SCROLLING_ROLES: ReadonlySet<string> = new Set(['scrollable', 'webview']);
 
 export function scrolls(n: UiNode): boolean {
   return clips(n) || SCROLLING_ROLES.has(n.role);
+}
+
+/**
+ * `tree` holds a node that scrolls (`scrolls`: a scroll view, a web view, or a node its source cut its content to —
+ * uiautomator's scrollable="true", said only of a node that can scroll now): a screen a stroke can move, whatever the
+ * bare rule (bare-tree.ts#isBareTree) reads of it — a rendered Compose lazy grid of tagged cells with no text is an
+ * unlabelled container of identified, unlabelled nodes. A lazy list holding only a spinner cannot scroll, so its tree
+ * is still bare. Asked by a reader that strokes (interact/scroll-rounds.ts#round, of a read it would hold as bare), and
+ * only there: a wait's bare miss (miss.ts#missOf) strokes nothing, so it keeps the bare rule's reading.
+ */
+export function showsScroller(tree: UiNode): boolean {
+  for (const n of everyNode(tree)) if (scrolls(n)) return true;
+  return false;
 }
 
 /**

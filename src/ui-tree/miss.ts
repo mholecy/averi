@@ -174,7 +174,8 @@ export function missOf({ tree, readError, target, scrolled, undecided }: { tree?
  * bare and its cure is `awaitRender` (bare-tree.ts#bareReadingOf: a launch's decor or splash, a screen or a presented
  * layer holding only a spinner); undefined for any other tree, a presented layer listed alone with nothing in it among
  * them (its cure is to close it: `presented`). Asked of every read of a reader that acts on the screen between its
- * reads, before it acts: no swipe on such a read (interact/scroll-rounds.ts#round).
+ * reads, before it acts: no swipe on such a read (interact/scroll-rounds.ts#round) unless it holds a node that scrolls
+ * (scroll-containers.ts#showsScroller).
  */
 export const awaitingRender = (tree: UiNode): BareReading | undefined => {
   if (!isBareTreeMemo(tree)) return undefined;

@@ -1,4 +1,4 @@
-import { everyNode, type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
+import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
 import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
 import type { ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted } from '../ui-tree/node-words.js';
@@ -11,7 +11,7 @@ import { hasArea, tapPoint } from '../ui-tree/selectors.js';
 import { dialectOf, type TopLayerOnlySource } from '../ui-tree/dialect.js';
 import { awaitingRender, missOf, saysTopLayerOnly, type Miss } from '../ui-tree/miss.js';
 import type { BareReading } from '../ui-tree/bare-tree.js';
-import { scrolls } from '../ui-tree/scroll-containers.js';
+import { showsScroller } from '../ui-tree/scroll-containers.js';
 import { noScrollStanding, outsideItsScrollView, type NoScrollStanding } from '../ui-tree/standing.js';
 import { SIDES } from '../ui-tree/sides.js';
 import type { UsableScreen } from '../ui-tree/usable-screen.js';
@@ -99,8 +99,8 @@ import { resolveWithin, type Within, type WithinRefusal } from './within.js';
  * the flush check's verdict, interact/flush-check.ts#FlushVerdict; then `ask unlocated` on a `fully: true` stop with
  * no cover under it; then `ask eyes` on a stop that would
  * say "fully visible" with a flush neighbour — THE EYES, ui-tree/eyes.ts — whose band under `fully: true` is no stop);
- * stuck; the confirming read, or the
- * read after a probe, that did not read; a rebound's settled read (UNMOVED_STROKES_EXHAUST's rebound); covered (nothing above the band); the end turn (`EndTurn`), which takes an
+ * stuck; a read held as bare (`bare`: no judgement, no motion, no `ask unlocated`; read again to the deadline, or a
+ * presented hold's confirming read); the confirming read, or the read after a probe, that did not read or read bare; a rebound's settled read (UNMOVED_STROKES_EXHAUST's rebound); covered (nothing above the band); the end turn (`EndTurn`), which takes an
  * exhaustion it applies to out of the bound; the bound (exhausted; `movesWith`, a margin text seen drawn over it
  * carried with it; maxSwipes; deadline — and `ask unlocated` of a round that read); the stroke. The witness comes
  * before the deadline is consulted, so a witness that waits out its 2 s counts against the scroll's budget: the driver
@@ -911,7 +911,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // for the absence rule (which a bare miss never meets, ui-tree/miss.ts#missSawScreen), and is otherwise a read that
   // did not read — no screen identity, no judgement, nothing shown to the ledger but the stroke drawn before it, no
   // stroke after it (the hold below, with the unread one) — and at the deadline the bound says it (`Shortfall`'s
-  // `bare`). Not a tree holding a node that scrolls (`showsScroller`): a stroke has a screen to move there.
+  // `bare`). Not a tree holding a node that scrolls (ui-tree/scroll-containers.ts#showsScroller): a stroke has a screen to move there.
   const awaiting = read === undefined || found.length > 0 ? undefined : awaitingRender(read.tree);
   const bare = awaiting !== undefined && read !== undefined && !showsScroller(read.tree) ? awaiting : undefined;
   s.reads = { count: s.reads.count + 1, totalMs: s.reads.totalMs + seen.readMs, lastMs: seen.readMs };
@@ -1173,14 +1173,14 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   if (motion.moved?.rebounding === true && mayConfirm(s, seen.elapsedMs)) return confirm(s);
   // A confirming read that did not read, or read bare (only a presented hold's reaches here before the deadline), or
   // the read after a probe: read again, within the same budget, rather than stroke away from a stop the last read saw.
-  const unread = read === undefined || bare !== undefined;
-  if ((current === 'settle' || afterProbe) && unread && mayConfirm(s, seen.elapsedMs)) return confirm(s);
+  const decidedNothing = read === undefined || bare !== undefined;
+  if ((current === 'settle' || afterProbe) && decidedNothing && mayConfirm(s, seen.elapsedMs)) return confirm(s);
   // A presented stop held for its confirming read (`presentedHold`) and no read left to confirm it with: stop as the
   // last read that read left it — never a stroke drawn blind, which would land on the screen that read saw presented
   // (a read failing three times after the popover's hold had stroked onto its dim). Not a wait to the deadline: the
   // reads are failing, or bare, and the last one that read a screen is the evidence there is — its "close it first"
   // kept, not traded for the bare note at the deadline.
-  if (unread && s.presentedHold !== undefined) return stop(s, s.presentedHold);
+  if (decidedNothing && s.presentedHold !== undefined) return stop(s, s.presentedHold);
   // What this round's read saw, for a target no round matched (ui-tree/miss.ts — the not-found's note; asked only at a
   // stop that may say "never appeared", so a round that goes on pays no presentation walk). A call that has stroked has
   // searched a presented window's own scroll view (ADR 0018 decision 3: the strokes go there), so its note sends no one
@@ -1407,19 +1407,6 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
 }
 
 /**
- * `tree` holds a node that scrolls (ui-tree/scroll-containers.ts#scrolls: a scroll view, a web view, or a node its
- * source cut its content to — uiautomator's scrollable="true", said only of a node that can scroll now): a screen a
- * stroke can move, whatever the bare rule (ui-tree/bare-tree.ts#isBareTree) reads of it — a rendered Compose lazy grid
- * of tagged cells with no text is an unlabelled container of identified, unlabelled nodes. A lazy list holding only a
- * spinner cannot scroll, so its tree is still bare. Asked of a read `round` would hold as bare, and only there: a
- * wait's bare miss (ui-tree/miss.ts#missOf) strokes nothing, so it keeps the bare rule's reading.
- */
-function showsScroller(tree: UiNode): boolean {
-  for (const n of everyNode(tree)) if (scrolls(n)) return true;
-  return false;
-}
-
-/**
  * A `presented` stop (`outcome`) on this read: made at once when this read confirms the last one's hold
  * (`confirming`) or no confirming read is left; else held (`presentedHold`) for one more read with no stroke between.
  */
@@ -1497,7 +1484,8 @@ function detentMove({ detents }: State): DetentMove | undefined {
 
 /**
  * WHAT THE CALL HAS LEARNT ABOUT WHERE ITS STROKES LAND — the one question behind the stroke's kind (`strokeKind`), the
- * unmoved stop's note (BoundBy's `unlisted`), the rule that no stroke is drawn blind (`round`) and a bound's `neverRead`:
+ * unmoved stop's note (BoundBy's `unlisted`) and the rule that no stroke is drawn blind (`round`) — not a bound's
+ * `neverRead`, which counts the reads that succeeded (`State.treesRead`: a bare read is one, yet leaves this `unread`):
  * - `unread`: no tree read of the call has read a screen — each failed, or read bare (`round`) — so nothing shows what
  *   the screen is, and nothing is there to tell a stroke changed it (`screenBefore`): no stroke;
  * - `unfelt`: the last read that read is of a source that lists only the top layer (ui-tree/dialect.ts#TreeDialect's `topLayerOnly`:
