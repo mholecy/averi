@@ -2,8 +2,8 @@
 
 Status: accepted, 2026-10-12 (owner). Amended 2026-10-20 (round 14, lab note LE1): the drawn frame on Android (below).
 Amended 2026-12-11 (A178): on WDA the main scroller is the scroll view drawn largest (below); Gate C owed.
-Amended 2026-12-11 (D89, measurement): the strokes sent before a read press a clickable they lift off on, on Android
-(below); iOS unmeasured.
+Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read presses what it both touches down and
+lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
 
 ## Context
 
@@ -1265,9 +1265,10 @@ docs/truth/live-records/android-pressed-d89-1.json to -3). Every case ran the sa
 
 Each tap lands at the stroke's end, its lift-off: a Compose clickable fires on lift-off inside its bounds when no
 scroll container consumed the drag. `open`'s stroke touched down on A but lifted off at y 1776, 12 px above D, on
-nothing: no press. So on Android a stroke presses what it both touches down and lifts off on: path 1 whenever the
-across view's own card holds the whole stroke (a carousel is short along the stroke: 140 px of 234 here), path 2
-whenever one clickable spans the screen box's 20 %–80 % line. The reply never says so.
+nothing: no press. So on Android a stroke presses what it both touches down and lifts off on: path 1 where the
+across view's own card holds the whole stroke (measured: dialog-carousel-cut's 140-px stroke inside C's 234 px), path
+2 where one clickable spans the screen box's 20 %–80 % line (measured: `card-tall`'s T, 222–1998 over 444–1776). The
+reply never says so.
 
 **Unmeasured: iOS.** The lab app's iOS build fails inside the agent's sandbox (xcodebuild's `swift-plugin-server`
 answers no SwiftUI macro), so `card-tall`'s iOS capture and the iOS cases (`open` down, `card-tall` down and up, under
@@ -1285,7 +1286,9 @@ is the case that would press, if any does — an expectation, not a reading. Pat
   `clearLane` counterpart over the clickables the tree lists (the stroke's line kept clear of any node that holds both
   its ends) — or, where the tree tells no scroll view at all (Android's `card-tall` and `open`), stop with a reply that
   says so rather than stroke. The first keeps a page the tree does not tell as scrolling reachable; the second is
-  safer and simpler on uiautomator, which tells every scroll view it dumps.
+  simpler and never presses, at a cost: a scroller the tree does not mark — WebView content, a custom gesture
+  scroller, the list `src/interact/scroll-text.ts#acrossText` tells the caller to swipe inside — would no longer
+  be reached by `scroll_until` at all, where today the screen box's strokes reach it.
 - Path 3: unmeasured; the residual stands.
 
 The live cases stay MISMATCH, not known (no residual accepts them): `--groups pressed` exits 1 until the fix, whose

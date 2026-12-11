@@ -20,10 +20,11 @@ import { allPassed, claimsTap, isError } from './replies.js';
 import { appOf, labId, labSelector, parseLabApp, type Catalog, type CellTruth, type HeldSpec, type KeypadSpec, type LabApp, type LabState } from './schema.js';
 
 /**
- * The live golden's cases and their judging, no device (run-case.ts runs one on a device, scripts/truth/live.ts is the CLI): the forms
- * cases (the keypad cases among them, live-keypad.ts), the visibility cases built from the cells' static truth, the dismissal cases, the carousel group's
- * (live-carousel.ts), the chooser group's (live-chooser.ts), the pressed group's (live-pressed.ts); `wantsLateRead` and `judged` (a case's reads, the
- * late one included: the one home of that rule); `summarize` (the report and the exit code, against live-known.ts); and `rejudge` — a recorded
+ * The live golden's cases and their judging, no device (run-case.ts runs one on a device, scripts/truth/live.ts is
+ * the CLI): the forms cases (the keypad cases among them, live-keypad.ts), the visibility cases built from the cells'
+ * static truth, the dismissal cases, the carousel group's (live-carousel.ts), the chooser group's (live-chooser.ts),
+ * the pressed group's (live-pressed.ts); `wantsLateRead` and `judged` (a case's reads, the late one included: the one
+ * home of that rule); `summarize` (the report and the exit code, against live-known.ts); and `rejudge` — a recorded
  * run judged again by this checkout's judges, in process: what `live.ts --rejudge <record>` prints, and what
  * tests/truth/live-rejudge.test.ts reads without a node process a record.
  */

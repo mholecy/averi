@@ -7,23 +7,24 @@ import { labSelector, type LabState } from './schema.js';
 import type { Direction } from './truth.js';
 
 /**
- * The live golden's pressed cases (backlog D89; ADR 0010's amendment "No stroke toward a read target over a scroll view
- * told across it", its residual (1)): a `scroll_until` for a row no cell has (lab.<cell>.absent), so the target is never
- * read, on a cell where the strokes averi sends before a read land on a clickable. The 2026-12-03 amendment stops a
- * stroke toward a READ target across a scroll view; these are the strokes still sent:
+ * The live golden's pressed cases (backlog D89; ADR 0010's amendment "No stroke toward a read target over a scroll
+ * view told across it", its residual (1)): a `scroll_until` for a row no cell has (lab.<cell>.absent), so the target
+ * is never read, on a cell where the strokes averi sends before a read land on a clickable. The 2026-12-03 amendment
+ * stops a stroke toward a READ target across a scroll view; these are the strokes still sent:
  *
- * - `unread-across`: before a read, every candidate scrolls across the stroke (stroke-plan.ts#planStroke, D59b's `'any
- *   axis'` pass in stroke-plan.ts#strokeRoom) — dialog-carousel-cut's carousel, told horizontal, asked for `down`;
- * - `screen-box`: no candidate at all, so the stroke goes over the gesture box whole (swipe.ts#screenBox) — `open`'s
- *   four targets in no scroll view, and `card-tall`'s one card covering the screen's middle (Base.kt, Base.swift), so a
- *   stroke over the screen box touches down and lifts off on it.
+ * - `unread-across`: before a read, every candidate scrolls across the stroke (stroke-plan.ts#planStroke, D59b's
+ *   `'any axis'` pass in stroke-plan.ts#strokeRoom) — dialog-carousel-cut's carousel, told horizontal, asked for
+ *   `down`;
+ * - `screen-box`: no candidate at all, so the stroke goes over the gesture box whole (swipe.ts#screenBox) —
+ *   `open`'s four targets in no scroll view, and `card-tall`'s one card covering the screen's middle (Base.kt,
+ *   Base.swift), so a stroke over the screen box touches down and lifts off on it.
  *
- * The oracle is the app's own log (LabState.events): a `tap` or `dismissed` logged between the launch and the state read
- * after the one call is what a stroke pressed. The strokes averi drew are logged too (CaseReads.swipes),
- * so each verdict names where they ran — on Android: the SwipeHook wraps the Android adapter alone
- * (live-factory.ts#liveFactory), so an iOS record's `swipes` is empty and its touches (LabState.events) say where. Not in the default groups: `--groups pressed`, a
- * measurement whose outcome ADR 0010's D89 section records (docs/truth/live-records/*-d89-*.json); pure, pinned without
- * a device (tests/truth/live-pressed.test.ts).
+ * The oracle is the app's own log (LabState.events): a `tap` or `dismissed` logged between the launch and the state
+ * read after the one call is what a stroke pressed. The strokes averi drew are logged too (CaseReads.swipes), so each
+ * verdict names where they ran — on Android: the SwipeHook wraps the Android adapter alone
+ * (live-factory.ts#liveFactory), so an iOS record's `swipes` is empty and its touches (LabState.events) say where.
+ * Not in the default groups: `--groups pressed`, a measurement whose outcome ADR 0010's D89 section records
+ * (docs/truth/live-records/*-d89-*.json); pure, pinned without a device (tests/truth/live-pressed.test.ts).
  */
 
 /** Which path of the strokes sent before a read a case lands on (the header's list). */
