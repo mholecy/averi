@@ -492,3 +492,82 @@ describe('namePairs', () => {
     expect(namePairs([['x\u0300', 'x']])).toBe('x\u0300 vs x');
   });
 });
+
+describe('readingMatch — a folded class matches one way only', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+  /** readingMatch's answer and how long it took, in ms. */
+  const timed = (pattern: string, read: string) => {
+    const start = performance.now();
+    const answer = readingMatch(pattern, read);
+    return { answer, ms: performance.now() - start };
+  };
+
+  it('a long failing run of a character the class admits both as written and as a fold stays fast', () => {
+    // `[.…]` admits `.` itself and, folded, `...`: as two alternatives, a run of dots that fails at its end
+    // would be tried every way it splits into them.
+    for (const [pattern, read] of [
+      ['^[.…]+$', `…${'.'.repeat(60)}!`],
+      ["^[’']+$", `${"'".repeat(60)}!`],
+      ["^[\\w’' ]+$", `${"a'".repeat(40)}!`],
+      ['^[\\w –-]+$', `${'a-'.repeat(40)}!`],
+      ['^[\\s\\S’]+x$', "'".repeat(60)],
+    ]) {
+      const { answer, ms } = timed(pattern, read);
+      expect(answer).toBeUndefined();
+      expect(ms).toBeLessThan(100);
+    }
+  });
+
+  it('still folds: a fold the class admits where the character stands', () => {
+    expect(pairsOf('^[.…]$', '...')).toEqual([['…', '...']]);
+    expect(pairsOf('^x[’]+y$', "x''y")).toEqual([['’', "'"]]);
+    expect(pairsOf("^[’a]+$", "a'a'")).toEqual([['’', "'"]]);
+    // A mark's fold, nothing, guards nothing: the class as written still admits its `a`, beside
+    // another member's fold or alone.
+    expect(pairsOf("^x[a\u0301’]+$", "xa'")).toEqual([
+      ['\u0301', ''],
+      ['’', "'"],
+    ]);
+    expect(pairsOf("^x[a\u0301]+’$", "xa'")).toEqual([
+      ['\u0301', ''],
+      ['’', "'"],
+    ]);
+  });
+});
+
+describe('readingMatch — a `\\c` member, a hex escape and a negated range', () => {
+  const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
+
+  it('a `\\c` before no letter is a backslash: the `’` after it stays a member a negated class refuses', () => {
+    expect(readingMatch('^x[^ab\\c’]’y$', 'x’’y')).toBeUndefined();
+    expect(readingMatch('^x[^\\c’]’y$', 'x’’y')).toBeUndefined();
+  });
+
+  it('a character before `d` is no escape, and a class with no fold of its own gains no alternative', () => {
+    expect(readingMatch('^x[^’d]’$', 'x’’')).toBeUndefined();
+    expect(pairsOf('^[’d]$', "'")).toEqual([['’', "'"]]);
+    // `[ab]` admits one of its letters still, never nothing.
+    expect(readingMatch("^x[ab]’$", "x'")).toBeUndefined();
+  });
+
+  it('`\\x` before a non-hex digit is the `x`: the `é` after it stays a member', () => {
+    expect(readingMatch('^x[^\\xé9]’$', 'xé’')).toBeUndefined();
+    expect(pairsOf('^[\\xé9]$', 'e')).toEqual([['é', 'e']]);
+  });
+
+  it('a negated range reaching past ASCII: no pass on the folded reading either', () => {
+    // `é` is inside `¿-ſ` and `×-÷`; folded, `e` is not, so the pattern as written would admit the folded reading.
+    expect(readingMatch("^x[^¿-ſ]'$", "xé'")).toBeUndefined();
+    expect(readingMatch('^x[^×-÷]y$', 'xéy')).toBeUndefined();
+    expect(readingMatch('^x[^\\xbf-\\u017f]y$', 'xéy')).toBeUndefined();
+    // A negated range within ASCII, its last character included, or a positive one past it: still fold-free.
+    expect(pairsOf("^x[^a-\\x7f]’$", "x1'")).toEqual([['’', "'"]]);
+    expect(pairsOf("^x[^a-z]'$", 'x1’')).toEqual([['’', "'"]]);
+    expect(pairsOf("^[a-z×-÷]+'s$", 'café’s')).toEqual([
+      ['é', 'e'],
+      ['’', "'"],
+    ]);
+    // `[^\W]` is `\w`: a fold-free pattern as before.
+    expect(pairsOf("^x[^\\W]'$", "xé'")).toEqual([['é', 'e']]);
+  });
+});

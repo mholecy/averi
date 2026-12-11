@@ -109,15 +109,21 @@ is named. A unit's ways:
   cannot tell (a range's `-` in `[a-z–]`, the digits of `\xe0` in `[^\xe0é]` list no character). Range
   endpoints, members written as an escape (`[\u2013]`) and a fold of more than one character (`[…]`) stay as
   written, as `ocrFoldPattern` then said — until A182, below.
-- 2026-12-11 (A182, A183, the decision applied, not reopened; on the goal that a false pass is worse than a lost
-  fold): a class member is read as the engine reads it in a pattern without the `u` flag
-  (src/verify/ocr-fold.ts#classMemberAt), a whole escape one member: `[\u2013]`, `[\xe9]` and `[\351]` fold as
-  `[–]` and `[é]` do, and `[\u2013]` admits a reading `x—y`; `\u{e9}` stays the literal `u{e9}` it is. A member whose
-  fold is longer than one character stands beside the class with that fold (`[…]` admits `...`), or, negated,
-  refuses it by a lookahead; a mark's fold, nothing, is an empty alternative. Range endpoints stay as written, never
-  expanded: a positive class admits fewer folds. A negated class must refuse on the folded reading every fold of what
-  it refuses as read; one that cannot name every fold character it refuses — a range reaching past ASCII
-  (`[^à-ÿ]`, `[^\xe0-\xff]`), `\D`, `\W` or `\S` (each holds fold characters, the marks among them), or a mark,
-  whose fold is gone from the folded reading — makes the pattern unfolded: `^x[^à-ÿ]’$` on a reading `xé’` was a pass
-  with `é` read as `e`, and is now no match. Such a NO MATCH carries no note that the fold was not tried, as none
-  does for a lookaround or a word boundary. Golden Changed 0.
+- 2026-12-11 (A182, A183, the decision applied, not reopened; on the goal that a false pass is worse than a lost fold):
+  a class member is read as the engine reads it in a pattern without the `u` flag
+  (src/verify/ocr-fold.ts#classMemberAt), a whole escape one member: `[\u2013]`, `[\xe9]` and `[\351]` fold as `[–]` and
+  `[é]` do, and `[\u2013]` admits a reading `x—y`; `\u{e9}` stays the literal `u{e9}` it is. A member whose fold is
+  longer than one character stands beside the class with that fold (`[…]` admits `...`), or, negated, refuses it by a
+  lookahead; a mark's fold, nothing, is an empty alternative. A positive class too is kept off its folds by a lookahead
+  (`[.…]` is `(?:(?!\.\.\.)[.…]|\.\.\.)`), so a place in the reading matches one way: as two alternatives, a failing run
+  of what the class admits both ways (`^[.…]+$` on `…` and sixty dots, then `!`) was tried every way it splits, over a
+  minute inside the assert. It admits no more than the two alternatives did. Range endpoints stay as written, never
+  expanded: a positive class admits fewer folds. A negated class must refuse on the folded reading every fold of what it
+  refuses as read; one that cannot name every fold character it refuses — a range reaching past ASCII (`[^à-ÿ]`,
+  `[^\xe0-\xff]`), `\D`, `\W` or `\S` (each holds fold characters, the marks among them), or a mark, whose fold is gone
+  from the folded reading — makes the pattern unfolded: `^x[^à-ÿ]’$` on a reading `xé’` was a pass with `é` read as `e`,
+  and is now no match. A pattern with nothing of its own to fold is run as written on the folded reading
+  (src/verify/ocr-fold.ts#foldFree), and there the same holds: a negated class with a range reaching past ASCII
+  (`^x[^¿-ſ]'$` on `xé'`, `^x[^×-÷]y$` on `xéy`) refuses `é` and would admit its `e`, so such a pattern is not run on
+  the folded reading either; `[^\W]`, which is `\w`, still is. Such a NO MATCH carries no note that the fold was not
+  tried, as none does for a lookaround or a word boundary. Golden Changed 0.
