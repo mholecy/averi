@@ -86,8 +86,8 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   const match = (selector: string, ...matched: unknown[]) => ({ selector, matched });
 
   it('says nothing when the selector matched, whatever the tree', () => {
-    expect(snapshotNote(pinScreen(), match('role:button', {}))).toBeUndefined();
-    expect(snapshotNote(emptyTree(), match('role:container', {}))).toBeUndefined();
+    expect(snapshotNote(pinScreen(), { match: match('role:button', {}) })).toBeUndefined();
+    expect(snapshotNote(emptyTree(), { match: match('role:container', {}) })).toBeUndefined();
   });
 
   it('says nothing for an unfiltered tree that carries content', () => {
@@ -95,13 +95,13 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   });
 
   it('no match in a tree with content: the count and the roles present by count then name, no warning sign — "absent" is a legitimate answer', () => {
-    expect(snapshotNote(pinScreen(), match('label~"Welcome"'))).toBe(
+    expect(snapshotNote(pinScreen(), { match: match('label~"Welcome"') })).toBe(
       '0 matches for label~"Welcome" in a tree of 3 nodes (roles: button ×1, container ×1, text ×1)',
     );
   });
 
   it('no match in a bare tree: ⚠, both readings, the screenshot check, "do not read as absent", assert — no promise that a retry helps', () => {
-    expect(snapshotNote(emptyTree(), match('role:button'))).toBe(
+    expect(snapshotNote(emptyTree(), { match: match('role:button') })).toBe(
       `⚠ 0 matches for role:button, and the tree is bare: 2 nodes, nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon). ${BARE_TAIL}`,
     );
   });
@@ -124,7 +124,7 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   const LOADING = (nodes: number) => `⚠ The tree is bare: ${nodes} nodes, nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon). ${BARE_TAIL}`;
 
   it('a bare tree whose root is marked presented (idb\'s empty medium sheet): the layer listed alone, close it — no "still loading", no "stuck", no assert', () => {
-    expect(snapshotNote(emptySheet(), match('label~"Row 7"'))).toBe(`⚠ 0 matches for label~"Row 7", and the tree is bare: 4 nodes, ${PRESENTED_TAIL}`);
+    expect(snapshotNote(emptySheet(), { match: match('label~"Row 7"') })).toBe(`⚠ 0 matches for label~"Row 7", and the tree is bare: 4 nodes, ${PRESENTED_TAIL}`);
     expect(snapshotNote(emptySheet())).toBe(`⚠ The tree is bare: 4 nodes, ${PRESENTED_TAIL}`);
   });
 
@@ -214,22 +214,22 @@ describe("ui_snapshot's note on a secure field read with no bullet (ADR 0043, th
   const printed = (over: Parameters<typeof el>[0] = {}) => el({ role: 'textfield', identifier: 'pw', label: '••••••••', value: '••••••••', secure: true, rect, ...over });
   const LINE = (field: string, n: number) =>
     `${field}: secure but read with no bullet, so printed as ${n} bullet${n === 1 ? '' : 's'} — an empty field reads its hint this way ` +
-    `(Android Material; idb its placeholder), so ${n} may be the hint's length rather than a typed one`;
+    `(a classic Android EditText; idb its placeholder), so ${n} may be the hint's length rather than a typed one`;
 
   it('one line per such field, naming it by its role, id and rect — never its text', () => {
     const pw = printed();
     const pin = printed({ identifier: null, value: '•', label: 'PIN' });
-    expect(snapshotNote(screen(pw, pin), undefined, [pw, pin])).toBe(
+    expect(snapshotNote(screen(pw, pin), { withNoBullet: [pw, pin] })).toBe(
       [LINE('textfield id:pw (0,40 100x10)', 8), LINE('textfield (0,40 100x10)', 1)].join('\n'),
     );
   });
 
   it('beneath the match note, and alone when the filter matched', () => {
     const pw = printed();
-    expect(snapshotNote(screen(pw), { selector: 'id:x', matched: [] }, [pw])).toBe(
+    expect(snapshotNote(screen(pw), { match: { selector: 'id:x', matched: [] }, withNoBullet: [pw] })).toBe(
       `0 matches for id:x in a tree of 2 nodes (roles: container ×1, textfield ×1)\n${LINE('textfield id:pw (0,40 100x10)', 8)}`,
     );
-    expect(snapshotNote(screen(pw), { selector: 'id:pw', matched: [pw] }, [pw])).toBe(LINE('textfield id:pw (0,40 100x10)', 8));
-    expect(snapshotNote(screen(pw), undefined, [])).toBeUndefined();
+    expect(snapshotNote(screen(pw), { match: { selector: 'id:pw', matched: [pw] }, withNoBullet: [pw] })).toBe(LINE('textfield id:pw (0,40 100x10)', 8));
+    expect(snapshotNote(screen(pw), { withNoBullet: [] })).toBeUndefined();
   });
 });

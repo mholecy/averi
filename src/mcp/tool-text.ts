@@ -122,29 +122,37 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  *
  * Beneath it, a line per field of `withNoBullet` (ADR 0043, the A189 amendment): a printed node whose secure reading
  * had no bullet (ui-tree/masked-value.ts#maskedTree collects them), named by its role, id and rect, never its text —
- * secure, printed as so many bullets, and that an empty field reads its hint so (a Material password field's, A144;
+ * secure, printed as so many bullets, and that an empty field reads its hint so (a classic Android EditText's, A144;
  * idb's placeholder), so the length may be the hint's. Nothing at all: undefined.
  *
  * `match` is the selector together with what it matched, so the two cannot
  * disagree (a selector and a separate count would be a clump).
  */
-export const snapshotNote = (tree: UiNode, match?: { selector: string; matched: readonly unknown[] }, withNoBullet: readonly UiNode[] = []): string | undefined => {
+/** A filter's selector together with what it matched, so the two cannot disagree. */
+type SnapshotMatch = { readonly selector: string; readonly matched: readonly unknown[] };
+
+export const snapshotNote = (
+  tree: UiNode,
+  { match, withNoBullet = [] }: { readonly match?: SnapshotMatch; readonly withNoBullet?: readonly UiNode[] } = {},
+): string | undefined => {
   const lines = [treeNote(tree, match), ...withNoBullet.map(secureLine)].filter((l): l is string => l !== undefined);
   return lines.length === 0 ? undefined : lines.join('\n');
 };
 
-/** A printed field whose secure reading had no bullet, as `snapshotNote` says it: no character of it, its length only. */
+/**
+ * A printed field whose secure reading had no bullet, as `snapshotNote` says it: no character of it, its length only.
+ */
 function secureLine(n: UiNode): string {
   const count = (n.value ?? '').length;
   const field = `${n.role}${n.identifier === null ? '' : ` id:${n.identifier}`} (${rectText(n.rect)})`;
   return (
     `${field}: secure but read with no bullet, so printed as ${count} bullet${count === 1 ? '' : 's'} — an empty field reads its hint this way ` +
-    `(Android Material; idb its placeholder), so ${count} may be the hint's length rather than a typed one`
+    `(a classic Android EditText; idb its placeholder), so ${count} may be the hint's length rather than a typed one`
   );
 }
 
 /** `snapshotNote`'s first part: the bare tree's ⚠, or the miss's count, or undefined. */
-function treeNote(tree: UiNode, match?: { selector: string; matched: readonly unknown[] }): string | undefined {
+function treeNote(tree: UiNode, match?: SnapshotMatch): string | undefined {
   if (match !== undefined && match.matched.length > 0) return undefined;
   if (isBareTree(tree)) {
     const lead = `⚠ ${match === undefined ? 'The' : `0 matches for ${match.selector}, and the`} tree is bare: ${nodeCount([...everyNode(tree)])}`;

@@ -425,8 +425,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       // note read it too, so no selector probes what the bullets hide (`value~"t$"`) and a `value:` copied from the
       // JSON matches. `withNoBullet`: the printed fields a secure reading with no bullet was masked on, each a line of
       // the note where the JSON lists it.
-      const withNoBullet: UiNode[] = [];
-      const tree = maskedTree(await adapter.uiTree({ settle: true }), withNoBullet);
+      const { tree, withNoBullet } = maskedTree(await adapter.uiTree({ settle: true }));
       // An empty filter string is no filter.
       const selector = filter || undefined;
       const found = selector === undefined ? undefined : findAll(tree, selector);
@@ -435,7 +434,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       // The JSON first and unchanged; the note (if any) is a second block, as
       // screenshot's unsettledNote is — a parser of the first block sees the
       // JSON alone.
-      const note = snapshotNote(tree, matched === undefined || selector === undefined ? undefined : { selector, matched }, listed);
+      const note = snapshotNote(tree, { ...(matched !== undefined && selector !== undefined && { match: { selector, matched } }), withNoBullet: listed });
       const body = text(snapshotJson(matched ?? tree));
       return note === undefined ? body : { content: [...body.content, ...text(note).content] };
     },

@@ -1082,7 +1082,7 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     };
     const LINE = (id: string) =>
       `textfield id:${id} (0,100 1080x120): secure but read with no bullet, so printed as 8 bullets — an empty field reads its hint this way ` +
-      "(Android Material; idb its placeholder), so 8 may be the hint's length rather than a typed one";
+      "(a classic Android EditText; idb its placeholder), so 8 may be the hint's length rather than a typed one";
 
     it('the hidden text and the empty field\'s hint alike, label and value, each a line of the note; a field said plain as read', async () => {
       const [json, note] = await read();

@@ -35,7 +35,7 @@ describe('masked-value — one owner for the mask characters', () => {
     const rect = { x: 0, y: 0, width: 10, height: 10 };
     const pin: UiNode = { role: 'textfield', label: '•••t', identifier: 'pin', value: '•••t', rect, children: [], secure: true };
     const read: UiNode = { role: 'container', label: '•••t', identifier: null, value: null, rect, children: [{ role: 'container', label: null, identifier: null, value: null, rect, children: [pin] }] };
-    const masked = maskedTree(read);
+    const masked = maskedTree(read).tree;
     expect(masked.label).toBe('•••t');
     expect(masked.children[0].children[0]).toEqual({ ...pin, label: '••••', value: '••••' });
     expect(Object.keys(masked.children[0].children[0])).toEqual(Object.keys(pin));
@@ -45,7 +45,7 @@ describe('masked-value — one owner for the mask characters', () => {
   it('maskedTree: a label masked in part is printed all bullets though it is not the value, a whole mask as read', () => {
     const rect = { x: 0, y: 0, width: 10, height: 10 };
     const pin: UiNode = { role: 'textfield', label: '•ab', identifier: 'pin', value: '••••', rect, children: [] };
-    expect(maskedTree(pin)).toEqual({ ...pin, label: '•••', value: '••••' });
+    expect(maskedTree(pin)).toEqual({ tree: { ...pin, label: '•••', value: '••••' }, withNoBullet: [] });
   });
 });
 
@@ -88,8 +88,7 @@ describe('masked-value — a secure input read with no bullet (ADR 0043, the A18
     const said = field('Secret42', { label: 'Password', identifier: 'ios' });
     const shown = field('Secret42', { secure: false, identifier: 'shown' });
     const read: UiNode = { role: 'container', label: null, identifier: null, value: null, rect, children: [hidden, said, shown] };
-    const collected: UiNode[] = [];
-    const printed = maskedTree(read, collected);
+    const { tree: printed, withNoBullet: collected } = maskedTree(read);
     expect(printed.children.map((n) => [n.label, n.value])).toEqual([
       ['••••••••', '••••••••'],
       ['Password', '••••••••'],
@@ -101,8 +100,8 @@ describe('masked-value — a secure input read with no bullet (ADR 0043, the A18
 
   it("on the lab's captured views-password-reveal: Material's hidden text and empty hint printed all bullets, every other field as read", () => {
     const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-password-reveal.xml', import.meta.url), 'utf8');
-    const collected: UiNode[] = [];
-    const printed = [...everyNode(maskedTree(parseDump(xml), collected))].filter((n) => n.role === 'textfield');
+    const { tree, withNoBullet: collected } = maskedTree(parseDump(xml));
+    const printed = [...everyNode(tree)].filter((n) => n.role === 'textfield');
     expect(printed.map((n) => [n.identifier?.replace('lab.views-password-reveal.', ''), n.label, n.value])).toEqual([
       ['view.empty', '••••••••', '••••••••'],
       ['view.hidden', '••••••••', '••••••••'],

@@ -72,13 +72,15 @@ export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boole
 
 /**
  * Whether averi never prints `text` on `n` as read: an input's reading masked in part (`isPartlyMaskedReading`) or a
- * secure one with no bullet (`isSecureReadingWithNoBullet`). The one test every printing exit asks (ADR 0043, the A189
- * amendment): `ui_snapshot` prints it `allBullets` (`maskedTree`), a selector matches it so (ui-tree/selectors.ts), and
- * a sentence says it by its length (node-words.ts#subjectWords). The read tree keeps it: a fill compares the raw text.
+ * secure one with no bullet (`isSecureReadingWithNoBullet`). The one test (ADR 0043, the A189 amendment): every exit
+ * that prints or matches a node's text asks it, and prints or matches such a reading as `allBullets` of it, or says it
+ * by its length. The read tree keeps the reading as read.
  */
 export const isMaskedReading = (n: ReadingNode, text: string): boolean => isPartlyMaskedReading(n, text) || isSecureReadingWithNoBullet(n, text);
 
-/** `text` on `n` as averi prints it: a masked reading (`isMaskedReading`) `allBullets`, its length kept; else as read. */
+/**
+ * `text` on `n` as averi prints it: a masked reading (`isMaskedReading`) `allBullets`, its length kept; else as read.
+ */
 export function printedText(n: ReadingNode, text: string): string;
 export function printedText(n: ReadingNode, text: string | null): string | null;
 export function printedText(n: ReadingNode, text: string | null): string | null {
@@ -89,11 +91,16 @@ export function printedText(n: ReadingNode, text: string | null): string | null 
  * `tree` as `ui_snapshot` prints it (ADR 0043, the A157 and A189 amendments): every node's label and value
  * `printedText` — an input's reading masked in part (Android's show-the-last-character `•••••t`) and a secure input's
  * reading with no bullet (a hidden Material password, an empty one's hint) all bullets; every other field, and the key
- * order, as read. A copy: the read tree is left as it is. `withNoBullet`, given, collects each printed node a secure
- * reading with no bullet was masked on, for the note that says so (mcp/tool-text.ts#snapshotNote).
+ * order, as read. A copy: the read tree is left as it is. `withNoBullet`: each printed node whose value was a secure
+ * reading with no bullet (a label is one only when it repeats the value), in tree order, for the note that says so
+ * (mcp/tool-text.ts#snapshotNote).
  */
-export function maskedTree(tree: UiNode, withNoBullet?: UiNode[]): UiNode {
-  const printed: UiNode = { ...tree, label: printedText(tree, tree.label), value: printedText(tree, tree.value), children: tree.children.map((c) => maskedTree(c, withNoBullet)) };
-  if (withNoBullet !== undefined && [tree.label, tree.value].some((t) => t !== null && isSecureReadingWithNoBullet(tree, t))) withNoBullet.push(printed);
-  return printed;
+export function maskedTree(read: UiNode): { readonly tree: UiNode; readonly withNoBullet: readonly UiNode[] } {
+  const withNoBullet: UiNode[] = [];
+  const print = (n: UiNode): UiNode => {
+    const printed: UiNode = { ...n, label: printedText(n, n.label), value: printedText(n, n.value), children: [] };
+    if (n.value !== null && isSecureReadingWithNoBullet(n, n.value)) withNoBullet.push(printed);
+    return Object.assign(printed, { children: n.children.map(print) });
+  };
+  return { tree: print(read), withNoBullet };
 }

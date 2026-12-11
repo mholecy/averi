@@ -139,8 +139,8 @@ function fieldValues(node: UiNode, field: Field): (string | null)[] {
 }
 
 /**
- * A node's label and value, those it has, as a `text` condition reads them (`fieldValues`): what an element assert's
- * `text` and `match` compare (verify/assert.ts), so an assert reads a masked reading as a selector does.
+ * A node's label and value, those it has, as a `text` condition reads them (`fieldValues`): a masked reading as printed
+ * (ui-tree/masked-value.ts#printedText), so whatever compares a node's text through it reads what a selector reads.
  */
 export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
 

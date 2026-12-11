@@ -123,6 +123,21 @@ describe('sentinelled: every input holds a sentinel of its own', () => {
     ]);
   });
 
+  it("with no bullet (A189): a secure field's sentinel bare, as a hidden password field reads its plain text; a plain one's as ever", () => {
+    const payload = idb(
+      { type: 'TextField', subrole: 'AXSecureTextField', AXUniqueId: 'pin', AXValue: '4 digits' },
+      { type: 'TextField', AXUniqueId: 'name', AXValue: 'Jan' },
+    );
+    const s = sentinelled(payload, 'idb', new Map(), 'none');
+    expect(inputsIn(s.payload, 'idb')).toEqual([
+      { key: 'pin#0', value: 'ZqaXvaKwa', secure: true },
+      { key: 'name#0', value: 'ZqbXvbKwb', secure: false },
+    ]);
+    expect(s.swaps).toEqual([['4 digits', 'ZqaXvaKwa'], ['Jan', 'ZqbXvbKwb']]);
+    const dumped = sentinelled(dump(node({ class: 'android.widget.EditText', 'resource-id': 'a.pin', password: 'true', text: 'Password' })), 'uiautomator', new Map(), 'none');
+    expect(inputsIn(dumped.payload, 'uiautomator')).toEqual([{ key: 'a.pin#0', value: 'ZqaXvaKwa', secure: true }]);
+  });
+
   it('idb and uiautomator: AXValue, and `text` (added where the dump writes none); a second tree of the capture keeps the first\'s sentinels by key', () => {
     expect(inputsIn(sentinelled(idb({ type: 'TextField', AXUniqueId: 'n', AXValue: '' }, { type: 'TextField', subrole: 'AXSecureTextField', AXUniqueId: 'p', AXValue: '' }), 'idb').payload, 'idb')).toEqual([
       { key: 'n#0', value: 'ZqaXvaKwa', secure: false },

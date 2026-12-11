@@ -110,6 +110,9 @@ export function sentinelOf(n: number): string {
   return `Zq${c}Xv${c}Kw${c}`;
 }
 
+/** What a secure field's sentinel carries in front (sentinelled): four bullets, or none. */
+export type SecureMark = 'bullets' | 'none';
+
 /** A raw tree with every input's own text a sentinel (sentinelled). */
 export interface Sentinelled {
   payload: string;
@@ -123,19 +126,22 @@ export interface Sentinelled {
  * `payload` with every input's own text a sentinel of its own — a recorded value, a placeholder-only field and an empty
  * one alike, so a reply that quotes an input's text quotes something no other string of the replay holds, however
  * short or common the recorded value (`0,00`, `+421`, `Name`). A secure field's sentinel (Input.secure), empty or not,
- * keeps four bullets in front (`••••ZqbXvbKwb`): a partly masked reading, as Android's show-the-last-character field
- * holds, so a reply that says a masked reading by its length (ADR 0043's A103) still does. Nothing else of the tree changes: WDA's `placeholderValue` stays, so the
- * field reads filled. `given`: the sentinels of the capture's other tree (an Android capture's after-back dump), kept
- * for the same key, so one field is one sentinel across them. JSON payloads are written back by JSON.stringify.
+ * keeps four bullets in front (`••••ZqbXvbKwb`) by default (`secureMark` `bullets`): a partly masked reading, as
+ * Android's show-the-last-character field holds, so a reply that says a masked reading by its length (ADR 0043's A103)
+ * still does. With `secureMark` `none` it is bare (`ZqbXvbKwb`): a secure reading with no bullet, as a hidden Material
+ * password field reads its plain text (ADR 0043's A189 amendment). Nothing else of the tree changes: WDA's
+ * `placeholderValue` stays, so the field reads filled. `given`: the sentinels of the capture's other tree (an Android
+ * capture's after-back dump), kept for the same key, so one field is one sentinel across them. JSON payloads are
+ * written back by JSON.stringify.
  */
-export function sentinelled(payload: string, source: SourceKind, given: ReadonlyMap<string, string> = new Map()): Sentinelled {
+export function sentinelled(payload: string, source: SourceKind, given: ReadonlyMap<string, string> = new Map(), secureMark: SecureMark = 'bullets'): Sentinelled {
   const sentinels = new Map(given);
   const swaps: [string, string][] = [];
   const key = keyer();
   const swap = (k: string, recorded: string | undefined, secure: boolean): string => {
     let s = sentinels.get(k);
     if (s === undefined) {
-      s = `${secure ? '••••' : ''}${sentinelOf(sentinels.size)}`;
+      s = `${secure && secureMark === 'bullets' ? '••••' : ''}${sentinelOf(sentinels.size)}`;
       sentinels.set(k, s);
     }
     if (recorded !== undefined && !swaps.some(([v]) => v === recorded)) swaps.push([recorded, s]);
@@ -271,7 +277,9 @@ export const TREE_READ: Excuse = {
   excuses: (row, run, input) => !input.secure && !ALL_MASKED.test(input.value ?? '') && inTreeRead(row, run),
 };
 
-/** Every input's label and value in ui_snapshot's JSON (a node's `role` `textfield`), at any depth: what averi masks. */
+/**
+ * Every input's label and value in ui_snapshot's JSON (a node's `role` `textfield`), at any depth: what averi masks.
+ */
 function inputReadings(json: unknown): string[] {
   if (Array.isArray(json)) return json.flatMap(inputReadings);
   if (json === null || typeof json !== 'object') return [];
