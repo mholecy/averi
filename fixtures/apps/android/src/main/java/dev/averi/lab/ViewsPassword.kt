@@ -5,10 +5,11 @@ package dev.averi.lab
 // (endIconMode password_toggle over a TextInputEditText, classic Views) and a Compose TextField whose trailing button
 // swaps PasswordVisualTransformation for none. Rows, top to bottom: the View field empty, holding SECRET masked, holding
 // SECRET shown (its end icon clicked, the toggle's own path); then the same three of the Compose field. What it answers:
-// whether a revealed password's node keeps `password="true"` over its plain text, which
-// scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ assumes it may (ADR 0043's A149 paragraph). All
-// three states are built, none typed: a node's password mark and text are the widget's state, not how the text came —
-// so one launch and one dump read them all, as the capture (scripts/truth/capture-android.ts) does.
+// whether a revealed password's node keeps `password="true"` over its plain text — neither kind's does, and Material's
+// hidden one is dumped `password="true"` over its plain text (ADR 0043's A163 amendment, what
+// scripts/differential/golden-spec/leak.ts#UNMASKED_SECURE_TREE_READ excuses). All three states are built, none typed:
+// a node's password mark and text are the widget's state, not how the text came — so one launch and one dump read them
+// all, as the capture (scripts/truth/capture-android.ts) does.
 //
 // Hosted as every views cell is (MainActivity#host); the Compose rows in a ComposeView inside that run. Each field
 // reports its text to the state's `fields.<tag>` (Lab.kt#field). The View field's node is TextInputLayout's to describe

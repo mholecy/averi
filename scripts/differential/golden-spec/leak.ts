@@ -271,14 +271,16 @@ export const TREE_READ: Excuse = {
 };
 
 /**
- * A secure input's reading with no bullet in ui_snapshot's JSON: idb gives an empty secure field's placeholder
- * (`4 digits`) as its AXValue, which is no typed character, and a revealed password may stay marked secure (Android's
- * `password="true"` over plain text, not measured), whose plain value is ADR 0043's residual of a revealed password
- * (its A149 paragraph). Named apart from the tree read so the count says which.
+ * A secure input's reading with no bullet in ui_snapshot's JSON, which ui_snapshot prints as the source gives it (ADR
+ * 0043's A163 amendment, measured on the lab's views-password-reveal): idb gives an empty secure field's placeholder
+ * (`4 digits`) as its AXValue, and a Material TextInputLayout password field is dumped `password="true"` over its hint
+ * while empty (`Password`) and over its plain text while hidden (`Secret42`, the screen showing bullets). A revealed
+ * password is no secure input — Material's and Compose's are dumped `password="false"` — so its plain text is
+ * TREE_READ's. Named apart from the tree read so the count says which.
  */
 export const UNMASKED_SECURE_TREE_READ: Excuse = {
   name: 'an unmasked secure reading in the tree read',
-  why: "ui_snapshot prints a secure field's reading with no bullet as the source gives it: idb's placeholder of an empty secure field (its AXValue), or a revealed password still marked secure (ADR 0043, A149)",
+  why: "ui_snapshot prints a secure field's reading with no bullet as the source gives it: idb's placeholder of an empty secure field (its AXValue), or a Material password field's hint or hidden text (ADR 0043, A163)",
   excuses: (row, run, input) => input.secure && !MASKED.test(input.value ?? '') && inTreeRead(row, run),
 };
 

@@ -293,8 +293,9 @@ input's text quotes it, unless a named excuse (`leak.ts#EXCUSES`) lets each such
 call's own selector or expected text holds it, the rule's own exception), **the tree read** (every occurrence lies in
 `ui_snapshot`'s JSON block, which lists each node's value; its note beneath is judged; an input not secure, `Visa ••••
 4321` included), **an unmasked secure reading in the tree read** (the same, for a secure input's text with no bullet:
-idb's placeholder of an empty secure field as its `AXValue`, or a revealed password still marked secure) and **a mask**
-(a run all bullets says a length only, A103). The two tree reads are told apart by the input's secure mark. A secure
+idb's placeholder of an empty secure field as its `AXValue`, or a Material password field's hint while empty and its
+plain text while hidden, both dumped `password="true"`; a revealed password is dumped `password="false"`, the tree
+read's: ADR 0043's A163 amendment) and **a mask** (a run all bullets says a length only, A103). The two tree reads are told apart by the input's secure mark. A secure
 input's text with a bullet that is not all bullets (Android's `•••••t`) has no excuse: `ui_snapshot` prints it all
 bullets (ADR 0043's A157 amendment), so only its runs of bullets, a mask's, may stand in a reply. A capture with a row
 asked gets up to two checks, verb `leak`, no device calls: `<capture> values leak` over the recorded texts, where the
