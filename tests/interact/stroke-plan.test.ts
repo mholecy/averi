@@ -1390,10 +1390,10 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     for (const toward of ['right', 'left'] as const) {
       expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2220, height: 1000 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
     }
-    // A stroke that presses nothing stands, as in portrait; a box as wide as tall is not landscape.
+    // A stroke that presses nothing stands, as in portrait; a box as wide as tall is not portrait either: refused.
     expect(sends(planOn(land([clickable({ x: 0, y: 0, width: 400, height: 1080 })]), 'down', { gesture: wide })).points.from.x).toBe(1110);
     const square: Rect = { x: 0, y: 0, width: 1080, height: 1080 };
-    expect(sends(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square })).points.from.x).toBe(976);
+    expect(refusal(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square }))).toMatchObject({ of: 'clickable', toward: 'down', node: { identifier: 'T' } });
   });
 
   it('a clickable whose descendant under the touch-down takes the drag is not pressed: a clickable root over a WebView is stroked as if it took no click, all four ways', () => {

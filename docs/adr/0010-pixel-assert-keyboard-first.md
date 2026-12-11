@@ -1390,12 +1390,12 @@ reach (lowest line y 811 of 874). (4) A target beyond a carousel told across the
 wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
 neither `clickable` nor a control role on a node that takes a click is not kept off. (6) iOS: a UIControl takes a
 lift-off within about 70 pt outside its bounds as `touchUpInside` once the touch went down inside it. The lane's line
-lies outside every such node that holds both its ends; one holding the touch-down alone is as for a standing stroke: a
+lies outside every such node it would press (both ends in it, its touch-down on no descendant that takes the drag); one holding the touch-down alone is as for a standing stroke: a
 stroke with its touch-down in a control and its lift-off just past its edge (`open`'s shape on a control under 70 pt
 from the lift-off), moved or standing, can fire it, and is not kept off. (7) Landscape (2026-12-12): the system bands
 are read in portrait only (`src/ui-tree/geometry.ts#clearOfSystemBands`), and in landscape Android moves the 3-button
 bar to a side (2220x1080: a lane's line at x 2112) and keeps the gesture handle at the bottom (y 1024). So on a gesture
-box wider than tall no lane is searched: a stroke a node would take is refused with `clickable`, as when no lane fits,
+box not taller than wide (a square one too, which the bands read as not portrait) no lane is searched: a stroke a node would take is refused with `clickable`, as when no lane fits,
 and the stop's words ("no line across the screen keeps a swipe clear of it") then mean none was looked for. Fail closed
 until landscape bands are read; a stroke that presses nothing stands as in portrait.
 

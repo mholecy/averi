@@ -1247,7 +1247,8 @@ const takesClick = (n: UiNode): boolean => rectArea(n.rect) > 0 && n.disabled !=
 /**
  * `n` takes a drag that touches down on it, before a node holding it can take a click: it takes a click itself
  * (`takesClick`), or it scrolls (ui-tree/scroll-containers.ts#scrolls: a scroll view, a web view, a node its source cut
- * its content to) — not `hidden` (a rect of no area holds no touch-down).
+ * its content to) — not `hidden` (WDA's isVisible=0); one of no area needs no test, `containsPoint`
+ * holds no point in it.
  */
 const takesDrag = (n: UiNode): boolean => takesClick(n) || (n.hidden !== true && scrolls(n));
 
@@ -1327,9 +1328,10 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * middle when both sides are bounded, never nearer the screen's edge than it must. Of several lanes the one whose line
  * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
- * the stroke (`StrokeRefusal`'s `clickable`). On a landscape `box` (wider than tall) no lane is searched: the bands are
- * read in portrait only (ui-tree/geometry.ts#clearOfSystemBands), so `usable` is the box whole there, and a lane could
- * lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture handle (y 1024).
+ * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
+ * in portrait only (ui-tree/geometry.ts#clearOfSystemBands, a square box not portrait), so `usable` is the box whole
+ * there, and a lane could lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture
+ * handle (y 1024).
  *
  * Why: measured on the lab's card-tall (averi_lab, API 33; ADR 0010's D89 amendment), the screen box's stroke
  * `540 1776 → 444` ran inside the card T (`127,222 825x1776`, a Compose clickable) and pressed it each time — a Compose
@@ -1352,7 +1354,7 @@ function pressLane({ box, usable, drawn, toward, clickable, coverTop }: LaneAsk)
   const holding = clickable.filter((c) => presses(c, points)).map((c) => c.node);
   if (holding.length === 0) return { box, points };
   const pressed = holding.reduce((a, b) => (rectArea(b.rect) < rectArea(a.rect) ? b : a));
-  if (box.width > box.height) return { box, points, pressed };
+  if (box.height <= box.width) return { box, points, pressed };
   const vertical = axisOf(toward) === 'vertical';
   const along = (r: Rect): Span => (vertical ? { from: r.y, to: r.y + r.height } : { from: r.x, to: r.x + r.width });
   const across = (r: Rect): Span => (vertical ? { from: r.x, to: r.x + r.width } : { from: r.y, to: r.y + r.height });
