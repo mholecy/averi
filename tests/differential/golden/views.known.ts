@@ -27,6 +27,9 @@ import { ANDROID, type KnownFile } from './known.js';
 // The AppCompat-activity pair (backlog A143: views-appcompat-toolbar, views-appcompat-actionmode and their `-two`
 // twins, captured 2026-12-03 on the same emulator): no targets, no row, each count 0, and no live case. Their pairs are
 // read by tests/ui-tree/screen-identity.test.ts, their app-package ids by tests/adapters/android-tree-dialect.test.ts.
+// views-password-reveal (backlog A163, captured 2026-12-11 on the same emulator), six password fields and no targets:
+// no row, its count 0. Its fields are read by tests/adapters/android-tree-dialect.test.ts and
+// tests/differential/golden-leak.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
 /**
@@ -45,5 +48,6 @@ export const views: KnownFile = {
     [DRAWN_OVER]: 10,
     ...Object.fromEntries([...SWAP_DUMPS, ...APP_COMPAT_ACTIVITY_DUMPS].map((dump) => [`${ANDROID}/${dump}.xml`, 0])),
     [`${ANDROID}/views-autocomplete.xml`]: 0,
+    [`${ANDROID}/views-password-reveal.xml`]: 0,
   },
 };
