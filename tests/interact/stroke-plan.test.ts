@@ -26,6 +26,8 @@ import { stackedLayers } from '../helpers/stacked-layers.js';
 
 /** The Pixel_3a's screen, the gesture box the tests stroke in. */
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
+/** BOX clear of the Pixel_3a's system bands: status [0,66), navigation [2154,2220) (card-tall.displays.txt). */
+const BANDED: Rect = { x: 0, y: 66, width: 1080, height: 2088 };
 /** Settings' list, measured: [0,737][1080,2154]. */
 const SETTINGS: Rect = { x: 0, y: 737, width: 1080, height: 1417 };
 /** mp-native Account Detail's transaction list, CLIP, running under the floating tab bar to the screen's bottom. */
@@ -64,8 +66,8 @@ const after = (tree: UiNode, { target, keyboardTop }: { target?: UiNode; keyboar
   seeRead(startStrokes(), { facts: factsOf(tree), keyboard: keyboardTop === undefined ? undefined : { lineY: keyboardTop, remedy: BACK }, target });
 
 /** The plan of one read of `tree` for a stroke `toward`, at `reach`, over `gesture`: its answer (`StrokePlan`). */
-function planOn(tree: UiNode, toward: Direction, opts: { target?: UiNode; keyboardTop?: number; reach?: number; gesture?: Rect } = {}) {
-  return planStroke(after(tree, opts), { kind: 'full', toward, reach: opts.reach ?? 1, gesture: opts.gesture ?? BOX, read: { facts: factsOf(tree), target: opts.target } });
+function planOn(tree: UiNode, toward: Direction, opts: { target?: UiNode; keyboardTop?: number; reach?: number; gesture?: Rect; usable?: Rect } = {}) {
+  return planStroke(after(tree, opts), { kind: 'full', toward, reach: opts.reach ?? 1, gesture: opts.gesture ?? BOX, read: { facts: factsOf(tree), target: opts.target }, ...(opts.usable !== undefined && { usable: opts.usable }) });
 }
 
 /**
@@ -1278,13 +1280,34 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   const T: Rect = { x: 127, y: 222, width: 825, height: 1776 };
   const clickable = (rect: Rect, extra: Partial<UiNode> = {}): UiNode => node({ role: 'other', identifier: 'T', rect: { ...rect }, clickable: true, ...extra });
 
-  it('card-tall, down: the screen box\'s line, 540, runs inside T from 1776 to 444 — drawn instead at the middle of the widest stretch beside it, 952–1080, its ends along unchanged', () => {
+  it('card-tall, down: the screen box\'s line, 540, runs inside T from 1776 to 444 — drawn instead in the stretch beside it, 952–1080, TOUCH_SLOP in from T\'s side (976, off the 82-px right-gesture inset), its ends along unchanged', () => {
     const plain = sends(planOn(screenOf([node({ role: 'other', rect: { ...T } })]), 'down'));
     expect(plain.points).toEqual({ from: { x: 540, y: 1776 }, to: { x: 540, y: 444 } });
-    const stroke = sends(planOn(screenOf([clickable(T)]), 'down'));
-    expect(stroke.points).toEqual({ from: { x: 1016, y: 1776 }, to: { x: 1016, y: 444 } });
-    expect(stroke.box).toEqual({ x: 952, y: 0, width: 128, height: 2220 });
-    expect(sends(planOn(screenOf([clickable(T)]), 'up')).points).toEqual({ from: { x: 1016, y: 444 }, to: { x: 1016, y: 1776 } });
+    const stroke = sends(planOn(screenOf([clickable(T)]), 'down', { usable: BANDED }));
+    expect(stroke.points).toEqual({ from: { x: 976, y: 1776 }, to: { x: 976, y: 444 } });
+    expect(stroke.points.from.x).toBe(T.x + T.width + TOUCH_SLOP);
+    expect(stroke.box).toEqual({ x: 952, y: 0, width: 48, height: 2220 });
+    expect(sends(planOn(screenOf([clickable(T)]), 'up')).points).toEqual({ from: { x: 976, y: 444 }, to: { x: 976, y: 1776 } });
+  });
+
+  it('a lane between a node and the screen\'s edge has its line TOUCH_SLOP in from the node, on either side', () => {
+    const left = clickable({ x: 0, y: 100, width: 700, height: 2000 });
+    expect(sends(planOn(screenOf([left]), 'down')).points.from.x).toBe(700 + TOUCH_SLOP);
+    const right = clickable({ x: 300, y: 100, width: 780, height: 2000 });
+    expect(sends(planOn(screenOf([right]), 'down')).points.from.x).toBe(300 - TOUCH_SLOP);
+  });
+
+  it('two lanes as far from the screen\'s edges: the right one for a vertical stroke (iOS\'s back swipe starts at the left edge), the upper one sideways', () => {
+    const middle = clickable({ x: 100, y: 100, width: 880, height: 2000 });
+    expect(sends(planOn(screenOf([middle]), 'down')).points.from.x).toBe(980 + TOUCH_SLOP);
+    // A band bounds a lane as a node does: [66,600) and [1620,2154), their middles 333 from the top and the bottom.
+    const band = clickable({ x: 0, y: 600, width: 1080, height: 1020 });
+    expect(sends(planOn(screenOf([band]), 'right', { usable: BANDED })).points.from.y).toBe(333);
+  });
+
+  it('the line farthest from the screen\'s edges wins over a wider lane nearer one', () => {
+    const tree = screenOf([clickable({ x: 0, y: 100, width: 200, height: 2000 }), clickable({ x: 260, y: 100, width: 740, height: 2000 })]);
+    expect(sends(planOn(tree, 'down')).points.from.x).toBe(230);
   });
 
   it('open: a clickable that holds the touch-down but not the lift-off is no reason to move — the stroke stands', () => {
@@ -1302,7 +1325,8 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
       expect(t.clickable).toBeUndefined();
       const stroke = sends(planOn(tree, 'down', { gesture: phone }));
       expect(containsPoint(t.rect, stroke.points.from) || containsPoint(t.rect, stroke.points.to)).toBe(false);
-      expect(stroke.points.from.x).toBe(26);
+      expect(stroke.points.from.x).toBe(t.rect.x + t.rect.width + TOUCH_SLOP);
+      expect(stroke.points.from.x).toBe(375);
     }
   });
 
@@ -1329,12 +1353,25 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
 
   it('sideways: the lane is a stretch of y, above the keyboard line', () => {
     const row = clickable({ x: 0, y: 1000, width: 1080, height: 300 });
-    const stroke = sends(planOn(screenOf([row]), 'right'));
+    const stroke = sends(planOn(screenOf([row]), 'right', { usable: BANDED }));
     expect(containsPoint(row.rect, stroke.points.from) && containsPoint(row.rect, stroke.points.to)).toBe(false);
-    expect(stroke.points.from.y).toBe(500);
-    const upper = screenOf([clickable({ x: 0, y: 0, width: 1080, height: 1200 })]);
-    expect(sends(planOn(upper, 'right')).points.from.y).toBe(1710);
-    expect(sends(planOn(upper, 'right', { keyboardTop: 1400 })).points.from.y).toBe(1300);
+    expect(stroke.points.from.y).toBe(533);
+    const upper = screenOf([clickable({ x: 0, y: 66, width: 1080, height: 1134 })]);
+    expect(sends(planOn(upper, 'right', { usable: BANDED })).points.from.y).toBe(1677);
+    expect(sends(planOn(upper, 'right', { usable: BANDED, keyboardTop: 1400 })).points.from.y).toBe(1300);
+  });
+
+  it('a sideways lane is searched clear of the system bands: a clickable over the app area whole, stroked right, is refused — never drawn on the status bar (y 33) or the gesture handle (y 2187)', () => {
+    const app = clickable({ x: 0, y: 66, width: 1080, height: 2088 });
+    for (const toward of ['right', 'left'] as const) {
+      expect(refusal(planOn(screenOf([app]), toward, { usable: BANDED }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
+    }
+  });
+
+  it('a node a user cannot click — `disabled` or `hidden` — is no reason to move', () => {
+    for (const extra of [{ disabled: true }, { hidden: true }] as const) {
+      expect(sends(planOn(screenOf([clickable(T, extra)]), 'down')).points.from.x).toBe(540);
+    }
   });
 
   it('over a scroll view the plan took nothing moves: the scroll view consumes the drag', () => {
@@ -1348,6 +1385,6 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     const first = planOn(tree, 'down');
     if (first.of !== 'send') throw new Error(first.of);
     const unread = planStroke(first.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: undefined });
-    expect(sends(unread).points.from.x).toBe(1016);
+    expect(sends(unread).points.from.x).toBe(976);
   });
 });

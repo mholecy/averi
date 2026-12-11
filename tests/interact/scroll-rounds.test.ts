@@ -1232,9 +1232,10 @@ describe('round — a node drawn over the stroke\'s container (docs/bugs/2026-10
 /**
  * D59b: the exhausted stop says when its strokes went ACROSS the scroll view they were drawn over (stroke-plan.ts
  * #strokedAcross) — the page told vertical, a sideways scroll, no scroll view the tree shows that may scroll that way.
- * Since D90 a told page is not stroked across before a read either: the `across` stop comes first, with no swipe sent,
- * and the exhausted stop's words are for a scroll view a later read tells. The trees are the derived lab ones
- * (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are tests/fixtures/d59b-b11-strokes.json's.
+ * A told page is not stroked across before a read either (D90): the `across` stop comes first, with no swipe sent, and
+ * the exhausted stop's words are for a scroll view a later read tells. The trees are the derived lab ones
+ * (tests/fixtures/uiautomator-lab-carousel-*-launch.xml); batch-11's replies are
+ * tests/fixtures/d59b-b11-strokes.json's.
  */
 describe('round — strokes drawn across the scroll view they went over (D59b)', () => {
   const RIGHT: Rules = { ...ANDROID, direction: 'right' };
@@ -3830,9 +3831,9 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
   const truth = (path: string) => readFileSync(new URL(`../fixtures/truth/${path}`, import.meta.url), 'utf8');
   const ends = (played: Played) => played.steps.flatMap((s) => (s.do === 'stroke' ? [drawnFor(s)] : []));
   const cells = [
-    { name: 'card-tall, Android', rules: ANDROID, tree: () => parseDump(truth('android-averi_lab-api33/card-tall.xml')), x: 1016 },
-    { name: 'card-tall, idb', rules: IPHONE, tree: () => parseIdbDescribeAll(truth('ios-iphone17-ios27/card-tall.idb.json')), x: 26 },
-    { name: 'card-tall, WDA', rules: IPHONE, tree: () => parseWdaSource(truth('ios-iphone17-ios27/card-tall.wda.json')), x: 26 },
+    { name: 'card-tall, Android', rules: ANDROID, tree: () => parseDump(truth('android-averi_lab-api33/card-tall.xml')), x: 976 },
+    { name: 'card-tall, idb', rules: IPHONE, tree: () => parseIdbDescribeAll(truth('ios-iphone17-ios27/card-tall.idb.json')), x: 375 },
+    { name: 'card-tall, WDA', rules: IPHONE, tree: () => parseWdaSource(truth('ios-iphone17-ios27/card-tall.wda.json')), x: 375 },
   ];
   for (const { name, rules, tree: treeAt, x } of cells) {
     for (const direction of ['down', 'up'] as const) {
@@ -3848,6 +3849,17 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
       });
     }
   }
+
+  it('a clickable over the app area whole, stroked sideways: no lane clear of the system bands, so the `clickable` stop — no stroke on the status bar or the gesture handle', () => {
+    const app = node({ role: 'other', identifier: 'app', rect: { x: 0, y: 66, width: 1080, height: 2088 }, clickable: true });
+    const box: Rect = { x: 0, y: 0, ...ANDROID.screen };
+    const screen: UsableScreen = { box, boxes: [box], oriented: box, from: 'device', statusBand: 66, navigationBand: 2154 };
+    for (const direction of ['right', 'left'] as const) {
+      const played = play({ ...ANDROID, direction }, [{ over: [app], screen }]);
+      expect(played.steps.map((s) => s.do)).toEqual(['stop']);
+      expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 0, node: { identifier: 'app' } });
+    }
+  });
 
   it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {
     const tree = parseDump(truth('android-averi_lab-api33/open.xml'));

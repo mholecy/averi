@@ -19,7 +19,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, drawnScrollViews, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokeAsk, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -1235,10 +1235,10 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // needs every match unmoved.
   const movesWith = fully && exhausted === undefined && best !== undefined && now !== undefined ? carriedCover(s.marginKept, best, now.facts) : undefined;
   // The stroke this round would draw, asked of the plan once (interact/stroke-plan.ts#planStroke): toward the course's
-  // direction, at its reach (course.ts#nextStroke), over this round's gesture box, with this read's facts — its scroll
-  // view, box and cover, and its answer: the points the driver sends, the presented surface those points would touch
-  // down on, or why none is sent. A bound quotes a held stroke's surface; else the round does as the plan answered
-  // (below).
+  // direction, at its reach (course.ts#nextStroke), over this round's gesture box (its part clear of the system bands
+  // where a stroke moves off a node that takes a click), with this read's facts — its scroll view, box and cover, and
+  // its answer: the points the driver sends, the presented surface those points would touch down on, or why none is
+  // sent. A bound quotes a held stroke's surface; else the round does as the plan answered (below).
   const next = nextStroke(s.course);
   const { toward, reach, still } = next;
   const learnt = callEvidence(s);
@@ -1246,7 +1246,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   const plan = planStroke(s.strokes, {
     toward,
     reach,
-    gesture,
+    ...strokeBoxes(gesture, s.frame),
     read: now === undefined ? undefined : { facts: now.facts, target: best?.node },
     ...(still !== undefined && { still }),
     ...(!overRegion(s.motion, toward) && { screenBox: true }),
@@ -1415,7 +1415,7 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
   const plan = planStroke(s.strokes, {
     toward: next.toward,
     reach: next.reach,
-    gesture,
+    ...strokeBoxes(gesture, s.frame),
     read: { facts, target: judged.node },
     still,
     ...(!overRegion(s.motion, next.toward) && { screenBox: true }),
@@ -1424,6 +1424,14 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
   if (plan.of !== 'send') return stop(s, visible);
   s.centreStroked = true;
   return send(s, next, plan);
+}
+
+/**
+ * The boxes a stroke is planned in (interact/stroke-plan.ts#StrokeAsk): the round's gesture box, and its part clear of
+ * the system bands of `frame`, where a stroke may move off a node that takes a click.
+ */
+function strokeBoxes(gesture: Rect | undefined, frame: Frame): Pick<StrokeAsk, 'gesture' | 'usable'> {
+  return { gesture, ...(gesture !== undefined && { usable: clearOfSystemBands(gesture, frame) }) };
 }
 
 /**
