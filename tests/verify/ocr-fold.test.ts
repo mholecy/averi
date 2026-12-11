@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { namePairs, ocrFold, readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
 
@@ -677,6 +679,40 @@ describe('readingMatch — a group\'s alternatives the same once folded', () => 
     passes('^!ab(?<n>’)$', "!ab'");
     // A negative lookbehind is a lookaround all the same.
     expect(readingMatch('^’(?<!x)$', "'")).toBeUndefined();
+    // A `>` after a lookaround does not make it a named group.
+    expect(readingMatch("^’(?!x)>$", "'>")).toBeUndefined();
+    expect(readingMatch("^’(?<=')>$", "'>")).toBeUndefined();
+    expect(readingMatch("^’(?<!x)>$", "'>")).toBeUndefined();
+  });
+});
+
+describe('readingMatch — a `(?` other than `(?:`, a lookaround or a named group', () => {
+  // A modifier group (`(?i:…)`) compiles where the engine has modifiers (Node 24; Node 22 behind a flag).
+  const modifiers = (() => {
+    try {
+      new RegExp('(?i:a)');
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+
+  it.runIf(modifiers)('is not folded: what it holds is not read, so a lookbehind after it is still seen', () => {
+    // As written it matches nothing: the lookbehind refuses the `’` just read.
+    expect(readingMatch('^’(?i:)(?<!’)$', "'")).toBeUndefined();
+    expect(readingMatch('^(?i:’)$', "'")).toBeUndefined();
+  });
+
+  it('is not folded, on an engine with modifiers whatever runs the suite', () => {
+    const module = pathToFileURL(fileURLToPath(new URL('../../src/verify/ocr-fold.ts', import.meta.url))).href;
+    const code = `import { readingMatch } from ${JSON.stringify(module)};
+      console.log(JSON.stringify([readingMatch('^’(?i:)(?<!’)$', "'"), readingMatch('^(?i:’)$', "'")]));`;
+    const flags = modifiers ? [] : ['--js-regexp-modifiers'];
+    const run = spawnSync(process.execPath, [...flags, '--import', 'tsx', '--input-type=module', '-e', code], {
+      encoding: 'utf8',
+    });
+    expect(run.stderr).toBe('');
+    expect(JSON.parse(run.stdout)).toEqual([null, null]);
   });
 });
 

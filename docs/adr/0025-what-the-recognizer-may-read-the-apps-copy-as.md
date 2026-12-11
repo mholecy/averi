@@ -6,7 +6,8 @@ truthful results, and no false FAIL that reads as a rendering defect on a bankin
 recorded only in `src/verify/ocr-fold.ts`'s module doc and the TX1 note, as the base decision.
 Amended 2026-12-11 (A160): a `match` pattern's class folds as a whole.
 Amended 2026-12-11 (A182, A183, A194): a class folds every member it names exactly; a negated class it cannot is not
-folded; a fold inside a repeated group is not folded.
+folded; a fold inside a repeated group is not folded; a group's alternative the same as an earlier one once folded is
+dropped.
 
 ## Context
 
@@ -143,8 +144,12 @@ is named. A unit's ways:
   and folds what is left: a group matched once at most, a repeated group with no fold inside, a fold repeated on its own
   (`’+`). It widens nothing; it loses the fold of a repeated group (`^(?:’)+$` on `''`). A group's alternative whose
   folded literal text an earlier alternative of it has is dropped, which matches the same: `(?:’|')` written out
-  twenty-six times took 1.5 s on twenty-six `'` then `a`. It does not close the hazard: a user's loop ambiguous as
-  written can still go exponential on a folded reading, as on any reading — `^(\w+\s?)+ – \d+$` on `Prihlásiť sa do
-  aplikácie teraz hneď – x` took 4.4 s, and the fold-free path's `^(\w+\s?)+$` on thirty `é` then `!` does the same. The
-  trigger is in the reading, so no rule on the pattern can bound it; a time bound on every match does, backlog A195, not
-  here. Golden Changed 0.
+  twenty-six times took 1.5 s on twenty-six `'` then `a`. A group opened by a `(?` other than `(?:`, a lookaround or a
+  named group (a modifier group, `(?i:…)`, which Node 24 compiles) is not folded: what it holds is not read. A194 does
+  not close the hazard: a user's loop ambiguous as written can still go exponential on a folded reading, as on any
+  reading — `^(\w+\s?)+ – \d+$` on `Prihlásiť sa do aplikácie teraz hneď – x` took 4.4 s, and the fold-free path's
+  `^(\w+\s?)+$` on thirty `é` then `!` does the same. The trigger is in the reading, so no rule on the pattern can bound
+  it; a time bound on every match does, backlog A195, not here. Nor does the drop close it: only literal text is
+  compared, so a fold beside an ASCII twin written another way still gives a place two ways — twenty-seven `(?:’|\x27)`
+  on twenty-seven `'` then `a` took 8.7 s, `(?:’|['])` 5.7 s, `(?:’|'b?)` 14.8 s, each matching one way as written; A195
+  bounds that too. Golden Changed 0.

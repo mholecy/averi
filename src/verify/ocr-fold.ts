@@ -122,6 +122,8 @@ interface Group {
  * - a pattern with a lookaround is not folded: the lookaround would see the
  *   characters a folded literal stands for (`’(?<=')` accepts nothing, its
  *   fold `'(?<=')` would accept `'`);
+ * - a pattern with a group opened by any other `(?` than `(?:` or `(?<name>`
+ *   (a modifier group, `(?i:…)`) is not folded: what it holds is not read;
  * - a pattern with a word boundary (`\b`, `\B`) is not folded when the fold
  *   turns a letter into a word character (`é` → `e`), which would move the
  *   boundary; a punctuation fold keeps a non-word character non-word.
@@ -164,24 +166,24 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
         continue;
       } else {
         out += c + (next ?? '');
-        // An escaped ASCII punctuation mark is that mark; any other escape is more than one text.
+        // An escaped ASCII punctuation mark is that mark; any other escape is taken as no literal text (erring safe).
         gain(next !== undefined && /[!-/:-@[-`{-~]/.test(next) ? next : undefined);
       }
       i++;
       continue;
     }
-    if (c === '(' && cps[i + 1] === '?' && (cps[i + 2] === '=' || cps[i + 2] === '!')) return undefined;
-    if (c === '(' && cps[i + 1] === '?' && cps[i + 2] === '<' && (cps[i + 3] === '=' || cps[i + 3] === '!')) {
-      return undefined;
-    }
     if (c === '(') {
       gain(undefined);
-      // `(`, `(?:` or `(?<name>`, written as it is.
-      const stop =
-        cps[i + 1] !== '?' ? i
-        : cps[i + 2] === ':' ? i + 2
-        : cps.indexOf('>', i + 3) === -1 ? cps.length - 1
-        : cps.indexOf('>', i + 3);
+      // `(`, `(?:` or `(?<name>`, written as it is. Any other `(?` is not folded: a lookaround (`(?=`, `(?!`,
+      // `(?<=`, `(?<!`), or a modifier group (`(?i:…)`) where the engine has them, whose flags and what it holds
+      // are not read here.
+      const name = cps[i + 2] === '<' && cps[i + 3] !== '=' && cps[i + 3] !== '!' ? cps.indexOf('>', i + 3) : -1;
+      let stop = i;
+      if (cps[i + 1] === '?') {
+        if (cps[i + 2] === ':') stop = i + 2;
+        else if (name !== -1) stop = name;
+        else return undefined;
+      }
       out += cps.slice(i, stop + 1).join('');
       groups.push({ folds: folded.length, from: out.length, text: '', texts: new Set() });
       i = stop;
@@ -239,9 +241,12 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
  * match one place two ways once folded — `(?:’|')+` is `(?:'|')+` — and a
  * failing reading would be tried every way it splits, which takes exponential
  * time by the fold's own doing. So such a pattern is not folded: the reading as
- * read decides. A loop ambiguous as written (`(\w+\s?)+`) can still take that
- * long on a folded reading, as on any reading; no rule on the pattern bounds
- * that.
+ * read decides. Two cases are left to a time bound on the match (backlog
+ * A195): a loop ambiguous as written (`(\w+\s?)+`), which can take that long on
+ * a folded reading as on any reading; and a fold beside an ASCII twin that is no
+ * literal text, so `ocrFoldPattern` does not drop it (`(?:’|\x27)`,
+ * `(?:’|['])`, `(?:’|'b?)` written out twenty-seven times: seconds on
+ * twenty-seven `'` then `a`).
  */
 function repeats(cps: readonly string[], at: number): boolean {
   const q = cps[at];
