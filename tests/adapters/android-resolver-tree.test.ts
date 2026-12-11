@@ -29,7 +29,7 @@ const oneById = (root: UiNode, id: string): UiNode => {
 };
 
 describe('the chooser\'s real tree (batch-10 E2, API 33): what the uiautomator parser yields today', () => {
-  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below), the `frameworkId` marks (A136, below) and the `clickable` marks (A185, below), which ui_snapshot does not print', () => {
+  it('is averi\'s ui_snapshot reply on the chooser (batch-10 E4a), byte for byte, plus `"disabled": true` after the children of the two buttons (D66), the `readingOrder` marks (D75, below), the `frameworkId` marks (A136, below) and the `clickable` marks (A185, D90, below), which ui_snapshot does not print', () => {
     const reply = readFileSync(new URL('../fixtures/android-ui-snapshot-lab-resolver.json', import.meta.url), 'utf8');
     // The node's own indent, then everything up to its (empty) children: the mark is the node's last key.
     const marked = (id: string) => new RegExp(`^( *)("identifier": "${id}",[\\s\\S]*?"children": \\[\\])`, 'm');
