@@ -117,13 +117,16 @@ interface Served {
  * a flow step picks the first, flow/engine.ts#FLOW_AMBIGUITY) — and the
  * call's dismissals go to the keyboard guard, and the served eyes' order
  * question (which of two controls listed in reading order is drawn on top,
- * ADR 0024) to the tap's judgement. Given once, not spelled out per handler;
+ * ADR 0024) to the tap's judgement. Neither tool takes a timeout, so a wait that
+ * ends on a bare read says what the caller can do instead (`timeoutFixed`,
+ * interact/resolve.ts#SettleOptions). Given once, not spelled out per handler;
  * a fill adds its `clear`.
  */
-const acting = ({ settings, eyes }: Served): Pick<TapOptions, 'ambiguous' | 'dismissals' | 'eyes'> => ({
+const acting = ({ settings, eyes }: Served): Pick<TapOptions, 'ambiguous' | 'dismissals' | 'eyes' | 'timeoutFixed'> => ({
   ambiguous: 'refuse',
   dismissals: settings.dismissals,
   eyes,
+  timeoutFixed: true,
 });
 
 const text = (value: unknown) => ({

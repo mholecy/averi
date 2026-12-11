@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
+import { spinnerDialog } from '../helpers/bare-presented.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbNoFrontmostError } from '../../src/adapters/ios-tree-source.js';
 import type { Device, Platform, UiNode } from '../../src/adapters/types.js';
 import { AdapterRegistry, type AdapterFactory } from '../../src/mcp/registry.js';
@@ -2281,3 +2282,30 @@ describe('tap and type_text settle at the adapter\'s cadence (ADR 0040)', () => 
     expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 400]); // the settle, the focus delay, one value-poll round
   });
 });
+
+// A167: the bare note's "a longer timeout may be all it needs" is a flow step's and an assert's advice, each of which
+// takes a timeout. The MCP tap and type_text take none: theirs says what the caller can do instead — assert the target
+// present with a longer timeout first (ui-tree/miss.ts#bareNote).
+describe('tap and type_text on a bare read: the bare note says what a call without a timeout can do (A167)', () => {
+  beforeEach(() => {
+    useVirtualTime();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const NO_TIMEOUT_TAIL =
+    'the screen had not rendered by the deadline; compare with screenshot, and asserting it present with a longer timeout first may be all it needs)';
+
+  it.each([
+    ['tap', {}],
+    ['type_text', { text: 'abc' }],
+  ])('%s on a dialog holding only a spinner', async (name, rest) => {
+    const fake = new FakeAdapter({ s: spinnerDialog() }, 's');
+    const { call } = await connect({ android: fake, ios: home() });
+    const result = await call(name, { platform: 'android', selector: 'id:login', ...rest, configPath: missing() });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Timed out after \d+ms waiting for element id:login to appear\n {2}\(the last UI tree read was bare, /);
+    expect(result.text.endsWith(NO_TIMEOUT_TAIL)).toBe(true);
+    expect(result.text).not.toContain('a longer timeout may be all it needs');
+  });
+});
+

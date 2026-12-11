@@ -92,7 +92,9 @@ read stops `presented` as a failed one does (see "Amendment: no swipe on a bare 
 that it had not rendered by the deadline (see "Amendment: the bound's words on a bare tree that scrolls" below).
 Amended again 2026-12-11 (backlog A185): two or more clickable leaves of the app's own id and of real area, on a tree
 that shows no spinner, count as content to the bare rule, so the lab's views-drawn-over reads as rendered (see
-"Amendment: clickable identified leaves are content" below).
+"Amendment: clickable identified leaves are content" below). Amended again 2026-12-11 (backlog A167): the bare
+loading note of the MCP tap and type_text, which take no timeout, says to assert the target first with a longer
+timeout (see "Amendment: a bare note for a call that takes no timeout" below).
 
 ## Context
 
@@ -2218,3 +2220,20 @@ docs/bugs/2026-10-14-ios-color-assert-on-a-sliver-beneath-a-presented-sheet-meas
 docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md
 docs/bugs/2026-10-19-lab-android-views-bottom-sheet-dialog-is-no-presented-window-scroll-until-strokes-its-scrim-and-dismisses-it.md
 docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md
+
+## Amendment: a bare note for a call that takes no timeout (2026-12-11, A167)
+
+The bare loading note (ui-tree/miss.ts#bareNote, cure `awaitRender`) ended "compare with screenshot, and a longer
+timeout may be all it needs" for every reader. A flow's `tap:` and `fill:` steps, its `wait:` and every assert take a
+`timeout`; the MCP `tap` and `type_text` take none: their wait is the settle budget. Under those two the note named a
+knob the caller does not have.
+
+**Decision.** A reader whose caller can set no timeout says so (interact/resolve.ts#SettleOptions `timeoutFixed`, set
+by mcp/tools.ts#acting for both tools), `missOf` marks its `bare` miss `timeoutFixed`, and the note ends "compare with
+screenshot, and asserting it present with a longer timeout first may be all it needs": an `assert` waits as long as it
+is told, then the call is repeated. The note of a layer to close (`closeLayer`) and of a bare tree that scrolls
+(`strokedBareNote`) name no timeout and are unchanged, and so is every flow's and assert's wording. The MissedError
+carries the marked miss, so any later quote of its note says the same words.
+
+**What it changes.** Only the two tools' replies on a bare last read. Golden over tests/fixtures/truth: `## Changed: 0`
+(its rows run no MCP tap or type_text).

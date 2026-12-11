@@ -210,6 +210,30 @@ describe('missNote of a bare read — its shape, what it holds, and its cure', (
   });
 });
 
+// A167: the MCP tap and type_text take no timeout, so "a longer timeout may be all it needs" names nothing their
+// caller can set: the miss of a reader whose caller can set none is marked, and its note says the assert first.
+describe('a bare miss for a caller that can set no timeout (A167)', () => {
+  const FIXED_TAIL = 'compare with screenshot, and asserting it present with a longer timeout first may be all it needs';
+
+  it('missOf marks it `timeoutFixed`, on a read awaiting its render and on an undecided one; a flow\'s stays plain', () => {
+    const reading = bareReadingOf(HELD_NO);
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost', timeoutFixed: true })).toEqual({ of: 'bare', reading, timeoutFixed: true });
+    expect(missOf({ tree: HELD_NO, undecided: true, timeoutFixed: true })).toEqual({ of: 'bare', reading, timeoutFixed: true });
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost', timeoutFixed: false })).toEqual({ of: 'bare', reading });
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost' })).toEqual({ of: 'bare', reading });
+  });
+
+  it('its note says the assert first, in the loading note\'s place; a layer to close keeps its own words', () => {
+    expect(missNote({ of: 'bare', reading: bareReadingOf(spinnerDialog()), timeoutFixed: true })).toBe(
+      loading('3 nodes (roles: container ×2, progress ×1)').replace(
+        'compare with screenshot, and a longer timeout may be all it needs',
+        FIXED_TAIL,
+      ),
+    );
+    expect(missNote({ of: 'bare', reading: bareReadingOf(emptySheet()), timeoutFixed: true })).toBe(bareNote(emptySheet()));
+  });
+});
+
 /**
  * A rendered Compose lazy grid as uiautomator dumps it: an unlabelled container its source cut its content to
  * (`scrollable="true"`, clipsDescendants) holding tagged cells with no text — bare by the bare rule, yet a node that
