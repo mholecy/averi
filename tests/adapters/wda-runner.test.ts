@@ -611,6 +611,80 @@ describe('WdaRunner.stop, drain and whenDrained', () => {
   });
 });
 
+// The group kill reaches xcodebuild, not the WebDriverAgentRunner under launchd_sim (measured 2026-09-18): a drain
+// waits for the PORT to go quiet and, failing that, kills the listener on our port itself.
+describe('WdaRunner.drain — the listener our teardown did not take, SIGKILLed by port', () => {
+  /**
+   * A runner up and then stopped, its port answering `port` from then on; its lsof lists `listed` (exit 1 when empty)
+   * or throws it, each lsof recorded with the elapsed clock's reading.
+   */
+  async function stoppedWith(port: Reply, listed: number[] | Error) {
+    const events: string[] = [];
+    const lsof: { line: string; at: number }[] = [];
+    const spawner = fakeSpawn();
+    let reply: Reply = ANSWERS;
+    const fetcher = fakeFetch((): Reply => (spawner.spawns.length === 0 ? 'refused' : reply));
+    const exec: ExecFn = async (cmd, args) => {
+      if (cmd !== 'lsof') return { stdout: Buffer.alloc(0), stderr: '' };
+      lsof.push({ line: [cmd, ...args].join(' '), at: performance.now() });
+      if (listed instanceof Error) throw listed;
+      if (listed.length === 0) throw new ExecError({ command: 'lsof', exitCode: 1, stderr: 'Command failed: lsof\n' });
+      return { stdout: Buffer.from(listed.map((p) => `${p}\n`).join('')), stderr: '' };
+    };
+    const runner = runnerWith({ fetchFn: fetcher.fn, spawnFn: spawner.fn, exec, killProcess: (pid, signal) => { events.push(`${signal} ${pid}`); } });
+    const spawn = await runner.spawnOntoFreePort('x.xctestrun', undefined, go);
+    await runner.awaitReady(spawn, go);
+    reply = port;
+    runner.stop();
+    return { runner, events, lsof };
+  }
+
+  it('a listener that keeps answering past the teardown\'s chance: one lsof of our port\'s listeners, each pid it lists SIGKILLed', async () => {
+    const { runner, events, lsof } = await stoppedWith(ANSWERS, [66260, 66261]);
+    await runner.drain();
+    expect(lsof.map((l) => l.line)).toEqual(['lsof -t -n -P -sTCP:LISTEN -i tcp:8100']);
+    expect(events).toEqual(['SIGKILL 66260', 'SIGKILL 66261']);
+  });
+
+  it('never SIGKILLs its own process, even when lsof lists it (the client end of our own probes)', async () => {
+    const { runner, events } = await stoppedWith(ANSWERS, [process.pid, 66260]);
+    await runner.drain();
+    expect(events).toEqual(['SIGKILL 66260']);
+  });
+
+  it('a WEDGED listener (its look times out) is not quiet: waited out 500 ms, then killed, the whole drain under 1.2 s', async () => {
+    const { runner, events, lsof } = await stoppedWith('timeout', [66260]);
+    const t0 = performance.now();
+    await runner.drain();
+    expect(events).toEqual(['SIGKILL 66260']);
+    expect(lsof[0].at - t0).toBeGreaterThanOrEqual(500);
+    expect(performance.now() - t0).toBeLessThan(1_200);
+  });
+
+  it('a listener that went between the last look and lsof (lsof exits 1) is no error: nothing killed, nothing said', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { runner, events, lsof } = await stoppedWith(ANSWERS, []);
+    await expect(runner.drain()).resolves.toBeUndefined();
+    expect(lsof).toHaveLength(1);
+    expect(events).toEqual([]);
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
+  });
+
+  it.each([
+    ['timed out', new ExecError({ command: 'lsof', exitCode: 1, stderr: '', timedOut: true })],
+    ['exited 2', new ExecError({ command: 'lsof', exitCode: 2, stderr: 'lsof: bad option' })],
+    ['could not run', new Error('spawn lsof ENOENT')],
+  ])('an lsof that %s cannot clear the port: nothing killed, one stderr line naming the port and the cure', async (_what, failure) => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { runner, events } = await stoppedWith(ANSWERS, failure);
+    await expect(runner.drain()).resolves.toBeUndefined();
+    expect(events).toEqual([]);
+    expect(said.mock.calls).toEqual([[expect.stringMatching(/^averi: could not list the listener on port 8100 \(.+\) — a WebDriverAgent may be left behind; `pkill -f WebDriverAgentRunner` before the next iOS call$/)]]);
+    said.mockRestore();
+  });
+});
+
 describe('WdaRunner.drain — real lsof (integration)', () => {
   // No fake can see what lsof lists: averi SIGKILLing itself was invisible
   // to every faked-exec test. Real lsof, a child process that listens, and a

@@ -1005,9 +1005,8 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
 });
 
 describe('WdaServer.shutdown — the process-shutdown form of stop()', () => {
-  // The group kill reaches xcodebuild, not the WebDriverAgentRunner under
-  // launchd_sim (measured 2026-09-18): shutdown() must wait for the PORT to
-  // go quiet and, failing that, kill the listener on our port itself.
+  // shutdown() is stop() and then the runner's drain, awaited: it returns once our port went quiet or what stayed on it
+  // was killed. How the drain waits and kills: tests/adapters/wda-runner.test.ts, its WdaRunner.drain describes.
   async function started(statusAlive: () => boolean, lsofOut: string, killed: number[]) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
@@ -1048,60 +1047,11 @@ describe('WdaServer.shutdown — the process-shutdown form of stop()', () => {
     expect(killed).toEqual([]);
   });
 
-  it('when the runner keeps answering past the budget, shutdown() SIGKILLs whatever listens on our port', async () => {
-    const killed: number[] = [];
-    const { server, execCalls } = await started(() => true, '66260\n66261\n', killed);
-    await server.shutdown();
-    expect(execCalls.filter((c) => c.startsWith('lsof'))).toEqual([`lsof -t -n -P -sTCP:LISTEN -i tcp:${server.port}`]);
-    expect(killed).toEqual([66260, 66261]);
-  }, 5_000);
-
-  it('never SIGKILLs its own process even if lsof lists it (the client end of our own probes)', async () => {
-    const killed: number[] = [];
-    const { server } = await started(() => true, `${process.pid}\n66260\n`, killed);
-    await server.shutdown();
-    expect(killed).toEqual([66260]);
-  }, 5_000);
-
-  it('a WEDGED listener (probe times out) is not "quiet": shutdown() waits, then kills it', async () => {
-    // The state a shutdown mid-/source most often meets; a check that read any
-    // fetch failure as a free port would return in 1 ms.
-    const killed: number[] = [];
-    const { dd } = await tempDerivedData(true);
-    const spawner = fakeSpawn();
-    let wedged = false;
-    const fn: FetchFn = async (url) => {
-      if (url.endsWith('/status')) {
-        if (spawner.spawns.length === 0) throw new Error('ECONNREFUSED');
-        if (wedged) throw new Error('TimeoutError: The operation was aborted due to timeout');
-        return { ok: true, status: 200, json: async () => WDA_STATUS };
-      }
-      return { ok: true, status: 200, json: async () => ({ value: { type: 'Application' } }) };
-    };
-    const execCalls: string[] = [];
-    const exec: ExecFn = async (cmd, args) => {
-      execCalls.push([cmd, ...args].join(' '));
-      return { stdout: Buffer.from(cmd === 'lsof' ? '66260\n' : ''), stderr: '' };
-    };
-    const server = new WdaServer({
-      udid: 'AAAA-1111', exec, fetchFn: fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
-      killProcess: (pid) => { killed.push(pid); },
-    });
-    await server.ensureRunning();
-    wedged = true;
-    const t0 = Date.now();
-    await server.shutdown();
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(500); // it waited for the teardown's chance
-    expect(execCalls.some((c) => c.startsWith('lsof'))).toBe(true);
-    expect(killed).toEqual([66260]);
-  }, 5_000);
-
-  it('the whole escalation fits the lifecycle budget: shutdown() completes well under 1.5 s', async () => {
+  it('when the runner keeps answering past the budget, shutdown() returns once the drain SIGKILLed what listens on our port', async () => {
     const killed: number[] = [];
     const { server } = await started(() => true, '66260\n', killed);
-    const t0 = Date.now();
     await server.shutdown();
-    expect(Date.now() - t0).toBeLessThan(1_200);
+    expect(killed).toEqual([66260]);
   }, 5_000);
 
   it('after shutdown() the server is terminal — ensureRunning refuses instead of respawning', async () => {
@@ -1113,13 +1063,6 @@ describe('WdaServer.shutdown — the process-shutdown form of stop()', () => {
     await expect(server.ensureRunning()).rejects.toThrow(/has been shut down/);
     expect(spawner.spawns).toHaveLength(1);
   });
-
-  it('a listener that vanished between the last probe and lsof (lsof exits 1) is not an error', async () => {
-    const killed: number[] = [];
-    const { server } = await started(() => true, '', killed);
-    await expect(server.shutdown()).resolves.toBeUndefined();
-    expect(killed).toEqual([]);
-  }, 5_000);
 
   it('shutdown() on a server that never started sends nothing and probes nothing', async () => {
     const fetcher = fakeFetch(() => 'refused');
