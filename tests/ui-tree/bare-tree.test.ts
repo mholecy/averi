@@ -249,15 +249,22 @@ const PIN_SCREEN = [
 ];
 
 /**
- * A185: a view of the app's (its own id) its source marks clickable, of real area and no wrapper by size, is something
- * a user acts on — uiautomator's `clickable="true"` (types.ts#UiNode.clickable, Android only). Measured over the truth
- * corpus: of its bare trees only the lab's views-drawn-over (four identified, unlabelled, clickable FrameLayouts — a
- * rendered screen) holds one; no loading capture does (rn-spinner's identified spinner host is not clickable).
+ * A185: two or more leaves of the app's (its own id) its source marks clickable, of real area and no wrapper by size,
+ * on a tree that shows no spinner, are something a user acts on — uiautomator's `clickable="true"`
+ * (types.ts#UiNode.clickable, Android only). Measured over the truth corpus: of its bare trees only the lab's
+ * views-drawn-over (four identified, unlabelled, clickable FrameLayouts — a rendered screen) holds them; no loading
+ * capture does (rn-spinner's identified spinner host is not clickable, and its tree shows a spinner).
  */
-describe('isBareTree: an identified clickable view of real area counts (A185)', () => {
-  const truthDump = (dir: string, cell: string) => parseDump(readFileSync(new URL(`../fixtures/truth/${dir}/${cell}.xml`, import.meta.url), 'utf8'));
-  const view = (attrs: string, bounds = '[127,303][952,479]') =>
-    `<node index="0" text="" class="android.widget.FrameLayout" package="md.bank.app" content-desc="" ${attrs} bounds="${bounds}"/>`;
+describe('isBareTree: two identified clickable leaves of real area, with no spinner, count (A185)', () => {
+  const truthDump = (dir: string, cell: string) =>
+    parseDump(readFileSync(new URL(`../fixtures/truth/${dir}/${cell}.xml`, import.meta.url), 'utf8'));
+  const view = (attrs: string, bounds = '[127,303][952,479]', cls = 'FrameLayout', inner = '') =>
+    `<node index="0" text="" class="android.${cls.includes('.') ? cls : `widget.${cls}`}" package="md.bank.app" ` +
+    `content-desc="" ${attrs} ` +
+    `bounds="${bounds}"${inner === '' ? '/>' : `>${inner}</node>`}`;
+  const id = (name: string) => `resource-id="md.bank.app:id/${name}" clickable="true"`;
+  const SPINNER = view('resource-id="" clickable="false"', '[476,1136][604,1264]', 'ProgressBar');
+  const bare = (...views: string[]) => isBareTree(parseDump(androidXml(views.join(''))));
 
   it('the lab\'s views-drawn-over (four identified, unlabelled, clickable FrameLayouts) is a rendered screen, not bare', () => {
     const tree = truthDump('android-averi_lab-api33', 'views-drawn-over');
@@ -271,18 +278,50 @@ describe('isBareTree: an identified clickable view of real area counts (A185)', 
     expect(isBareTree(truthDump('android-rn-averi_lab-api33', 'rn-spinner'))).toBe(true);
   });
 
-  it('a clickable ImageView with an id and no content-desc (a camera screen\'s control) counts', () => {
-    expect(isBareTree(parseDump(androidXml(view('resource-id="md.bank.app:id/shutter" clickable="true"').replace('FrameLayout', 'ImageView'))))).toBe(false);
+  it('two clickable ImageViews with ids and no content-desc (a camera screen\'s shutter and flip) count', () => {
+    const shutter = view(id('shutter'), '[440,2000][640,2200]', 'ImageView');
+    const flip = view(id('flip'), '[800,2040][920,2160]', 'ImageView');
+    expect(bare(shutter, flip)).toBe(false);
   });
 
   it.each([
     ['identified, not clickable', 'resource-id="md.bank.app:id/card" clickable="false"', undefined],
     ['clickable, no id', 'resource-id="" clickable="true"', undefined],
     ['clickable, a framework\'s id', 'resource-id="android:id/custom" clickable="true"', undefined],
-    ['clickable and identified, but screen-sized (a wrapper)', 'resource-id="md.bank.app:id/root" clickable="true"', '[0,0][1080,2400]'],
-    ['clickable and identified, of no area', 'resource-id="md.bank.app:id/card" clickable="true"', '[127,303][127,303]'],
-  ])('%s: still bare', (_, attrs, bounds) => {
-    expect(isBareTree(parseDump(androidXml(view(attrs, bounds))))).toBe(true);
+    ['clickable and identified, but screen-sized (a wrapper)', id('root'), '[0,0][1080,2400]'],
+    ['clickable and identified, of no area', id('card'), '[127,303][127,303]'],
+  ])('two views %s: still bare', (_, attrs, bounds) => {
+    expect(bare(view(attrs, bounds), view(attrs, bounds))).toBe(true);
+  });
+
+  it('a clickable FrameLayout id/loading_overlay over 84 % of the screen holding a ProgressBar: still bare', () => {
+    const overlay = view(id('loading_overlay'), '[0,128][1080,2144]', 'FrameLayout', SPINNER);
+    expect(bare(overlay)).toBe(true);
+  });
+
+  it('a clickable ImageView id/close (no content-desc) beside a spinner: still bare', () => {
+    expect(bare(view(id('close'), '[960,160][1040,240]', 'ImageView'), SPINNER)).toBe(true);
+  });
+
+  it('two clickable identified leaves beside a spinner: still bare — a tree that shows a spinner is loading', () => {
+    const close = view(id('close'), '[960,160][1040,240]', 'ImageView');
+    const help = view(id('help'), '[40,160][120,240]', 'ImageView');
+    expect(bare(close, help, SPINNER)).toBe(true);
+    expect(bare(close, help)).toBe(false); // the spinner alone holds it bare
+  });
+
+  it('RN skeleton cards — clickable ViewGroups with ids holding plain Views, no spinner: still bare', () => {
+    const placeholder = (y: number) =>
+      `<node index="0" text="" resource-id="" class="android.view.View" package="md.bank.app" content-desc="" ` +
+      `bounds="[160,${y}][900,${y + 40}]"/>`;
+    const card = (name: string, y: number) =>
+      view(id(name), `[127,${y}][952,${y + 176}]`, 'view.ViewGroup', placeholder(y + 20) + placeholder(y + 100));
+    expect(bare(card('card_0', 303), card('card_1', 503))).toBe(true);
+  });
+
+  it('a lone clickable identified leaf: still bare — one is what a loading screen may also hold', () => {
+    expect(bare(view(id('card')))).toBe(true);
+    expect(bare(view(id('card')), view(id('card2'), '[127,503][952,679]'))).toBe(false);
   });
 });
 

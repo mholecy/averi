@@ -670,9 +670,10 @@ export interface UiNode {
   /**
    * Set on a node its source says a user can click: uiautomator's `clickable="true"`
    * (adapters/android-tree-dialect.ts#normalizeNode), Android only — WDA and idb give no such flag. Absent is not
-   * clickable OR unknown. Read by one asker: ui-tree/bare-tree.ts#isBareTree, where a clickable view of the app's own
-   * id and of real area is something a user acts on, labelled or not (ADR 0018's A185 amendment). Not printed by
-   * `ui_snapshot` (mcp/tools.ts#snapshotJson): it would add a line to most nodes of every Android read.
+   * clickable OR unknown. Read by one asker: ui-tree/bare-tree.ts#isBareTree, where two or more clickable leaves of the
+   * app's own ids and of real area, with no spinner, make a screen, labelled or not (ADR 0018's A185 amendment). Not
+   * printed by `ui_snapshot` (mcp/tools.ts#snapshotJson): it says nothing a tap acts on, and would add a line to every
+   * clickable node.
    */
   clickable?: true;
   /**

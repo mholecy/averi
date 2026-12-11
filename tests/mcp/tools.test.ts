@@ -1115,7 +1115,7 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(await read(marked, 'id:content')).not.toContain('frameworkId');
   });
 
-  it("ui_snapshot prints no `clickable` — the bare rule's mark (types.ts#UiNode.clickable), on most nodes of an Android read: the snapshot reads as before it", async () => {
+  it("ui_snapshot prints no `clickable`, the bare rule's mark (types.ts#UiNode.clickable), on any node", async () => {
     const button = node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } });
     const plain = node({ role: 'container', identifier: 'root', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [button] });
     const marked = { ...plain, children: [{ ...button, clickable: true as const }] };
