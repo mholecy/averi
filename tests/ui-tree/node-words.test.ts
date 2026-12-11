@@ -108,8 +108,9 @@ describe("an assert's own subject (`subject`): quoted, but a not-known-plain inp
     expect(listedText(n, text, 'subject')).toBe(JSON.stringify(text));
   });
 
-  it('`null` for no text', () => {
+  it('`null` for no text, a secure input holding a value too', () => {
     expect(subjectWords(field({}), null)).toBe('null');
+    expect(subjectWords(field({ value: 'Secret42', secure: true }), null)).toBe('null');
   });
   it("a secure input's reading with no bullet (A189): by its length, its label repeating it too; its placeholder, or a quoted copy's text, quoted", () => {
     const hidden = field({ label: 'Secret42', value: 'Secret42', secure: true });
@@ -146,6 +147,11 @@ describe('the edges of the own-text rule (ui-tree/node-words.ts#textWords), one 
 
   it('a quoted copy whose label is blank, the flag set: quoted, never `<its text, 0 characters>`', () => {
     expect(labelWords({ role: 'textfield', label: '  ', identifier: null, rect: rect(0, 0, 1, 1), ownText: true })).toBe('"  "');
+  });
+
+  it('an input with no value: its label quoted; one whose value is padded: its own text, the value trimmed', () => {
+    expect(labelWords({ ...input, value: undefined })).toBe('"hunter2!"');
+    expect(labelWords({ ...input, value: '  hunter2!  ' })).toBe('<its text, 8 characters>');
   });
 
   it('under `every-label`, a label is counted trimmed', () => {
