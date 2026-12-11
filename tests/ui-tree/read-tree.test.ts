@@ -5,6 +5,7 @@ vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'))
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { boundReads } from '../helpers/terminal-read.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
+import { RegexTimeoutError } from '../../src/util/user-regex.js';
 import {
   Undecided,
   type HandedRead,
@@ -632,6 +633,19 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
       expect(outcome).toMatchObject({ timedOut: true, treesRead: 1 });
       expect(outcome.timedOut && outcome.undecidedTree).toBeUndefined();
     }
+  });
+
+  // A195 (ADR 0048): a user's pattern stopped at its bound is no verdict a fresh read may overwrite.
+  it('a RegexTimeoutError on the handed tree propagates, with no device read', async () => {
+    const { adapter, reads } = counting();
+    const now = performance.now();
+    const stopped = new RegexTimeoutError('^(?=e)(\\w+\\s?)+$', '', 'eee!');
+    const poll = pollTree(adapter, (_t, round) => {
+      if (round.handedOn) throw stopped;
+      return 'fresh';
+    }, { timeoutMs: 0, pollMs: 5, first: handing({ tree: marked('handed'), startedAt: now, endedAt: now }).first });
+    await expect(poll).rejects.toBe(stopped);
+    expect(reads()).toBe(0);
   });
 
   // A 2300 ms handed read is followed by the floor, less what has passed since it ended.

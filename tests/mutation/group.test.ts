@@ -187,8 +187,9 @@ describe('a group\'s tests: every scoped test that imports a module of a group i
     // geometry, and core's own tests hold core's floors. Android's (A27) sits below scene and lab because their tests
     // read its parsers: scene's tests/ui-tree/keyboard-position.test.ts imports android-wm.ts, lab's
     // tests/truth/batch/lab-emu.test.ts too; android's own tests import core's modules only. Ocr-fold's (A159) sits
-    // right after core: its one test, tests/verify/ocr-fold.test.ts, imports ocr-fold.ts alone, and no other group's
-    // test imports it.
+    // right after core: tests/verify/ocr-fold.test.ts imports ocr-fold.ts and util/user-regex.ts, both its own (A195),
+    // and the one other scoped test that imports user-regex.ts, core's tests/ui-tree/selectors.test.ts, is in
+    // ocr-fold's list too.
     const misplaced: string[] = [];
     for (const test of testFiles.filter((t) => inGroup(t))) {
       const source = readFileSync(join(root, test), 'utf8');
