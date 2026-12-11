@@ -59,7 +59,7 @@ private const val HINT = "Password"
 /** A row: its tag (lab.<cell>.<tag>), what it holds, and whether its toggle has shown it. */
 private data class PasswordRow(val tag: String, val text: String, val shown: Boolean)
 
-private val ROWS = listOf(PasswordRow("empty", "", false), PasswordRow("hidden", SECRET, false), PasswordRow("shown", SECRET, true))
+private val PASSWORD_ROWS = listOf(PasswordRow("empty", "", false), PasswordRow("hidden", SECRET, false), PasswordRow("shown", SECRET, true))
 
 /** Each row's height and the first row's top, in dp; the View rows first, the Compose rows below them. */
 private const val ROW_HEIGHT = 80
@@ -72,7 +72,7 @@ internal fun passwordScreen(activity: Activity, cell: Cell, lab: Lab): View {
     val screen = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
     // TextInputLayout refuses a theme that is not a MaterialComponents one; the app's is the framework's Material.
     val material = ContextThemeWrapper(activity, com.google.android.material.R.style.Theme_MaterialComponents_Light_NoActionBar)
-    ROWS.forEachIndexed { i, row ->
+    PASSWORD_ROWS.forEachIndexed { i, row ->
         val tag = "view.${row.tag}"
         val layout = TextInputLayout(material).apply {
             hint = HINT
@@ -95,7 +95,7 @@ internal fun passwordScreen(activity: Activity, cell: Cell, lab: Lab): View {
     val compose = ComposeView(activity).apply {
         setContent {
             Column(Modifier.background(androidx.compose.ui.graphics.Color.White).semantics { testTagsAsResourceId = true }) {
-                for (row in ROWS) {
+                for (row in PASSWORD_ROWS) {
                     val tag = "compose.${row.tag}"
                     var text by remember { mutableStateOf(row.text) }
                     var shown by remember { mutableStateOf(row.shown) }
@@ -116,7 +116,7 @@ internal fun passwordScreen(activity: Activity, cell: Cell, lab: Lab): View {
     }
     screen.addView(compose, FrameLayout.LayoutParams(px(SLOT_WIDTH), FrameLayout.LayoutParams.WRAP_CONTENT).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        topMargin = px(FIRST_TOP + ROW_HEIGHT * ROWS.size + 20)
+        topMargin = px(FIRST_TOP + ROW_HEIGHT * PASSWORD_ROWS.size + 20)
     })
     settleWhenDrawn(screen, lab)
     return screen
