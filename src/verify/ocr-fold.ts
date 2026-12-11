@@ -88,12 +88,17 @@ const escapedLiteral = (c: string | undefined): string | undefined =>
  * - a literal character outside a class — bare or as an identity escape (`\–`)
  *   — becomes its fold as one unit, `(?:…)`, so a quantifier after it still
  *   binds to the whole fold (`…?` is `(?:\.\.\.)?`, never `\.\.\.?`);
- * - in a class, a character listed on its own (not a range endpoint) whose
- *   fold is one character and not already listed adds that fold as a class of
- *   its own beside the class as written — `[’ -]` is `(?:[’ -]|['])`, so no
- *   trailing `-` becomes a range — and a negated class refuses it too:
- *   `[^’]` is `(?:(?!['])[^’])`; range endpoints and multi-character folds
- *   (`[…]`) stay as written;
+ * - a class folds as a whole: a character listed on its own (not a range
+ *   endpoint) whose fold is one character is folded whether or not the class
+ *   admits its fold too, so `[–-]` admits a reading `x—y` folded as `[–]`
+ *   does. The fold becomes a class of its own beside the class as written —
+ *   `[’ -]` is `(?:[’ -]|['])`, so no trailing `-` becomes a range — and a
+ *   negated class refuses it too: `[^’]` is `(?:(?!['])[^’])`. It is added
+ *   even when the class admits it already, which changes nothing: a range's
+ *   `-` (`[a-z–]`) or an escape's digits (`[\xe0é]`) list no character.
+ *   Range endpoints, members written as an escape (`[\u2013]`) and
+ *   multi-character folds (`[…]`) stay as written — a
+ *   positive class then admits fewer folds, a negated one refuses fewer;
  * - other escapes (`\u2019`, `\d`), group names and backreference names stay
  *   as written;
  * - a pattern with a lookaround is not folded: the lookaround would see the
@@ -165,19 +170,28 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
 
 /**
  * Whether `source` names no character the fold changes — neither literally nor
- * by an escape (`\u2019`, `\xe9`; a doubled backslash before one counts too,
- * erring safe). Such a pattern is also tried, as written, on the folded
- * reading, so what it accepts of a typographic or accented character it
- * accepts of that character's ASCII form too: a literal `'` matches a `’`
- * read, and so does a class or escape that leaves typographic and accented
- * characters out — `^[a-z]+$` passes on `résumé`, `^\w+$` on `café`, with a
- * note. A pattern that names one is written as the screen reads
- * (`ocrFoldPattern` folds it instead): `(?<!’)s$` must still see the `’` a
- * reading has.
+ * by an escape. Every character the fold changes is outside ASCII, so every
+ * escape naming a character outside ASCII counts: `\u2019`, `\xe9`, and an
+ * octal escape from `\200` up (`\351` is `é`; in a pattern with that many
+ * groups it would be a backreference — counted all the same, erring safe). The
+ * rest name ASCII or no one character in a pattern without the `u` flag, as
+ * `readingMatch` runs every pattern: a shorter octal escape and `\0` stay
+ * below `\200`, `\cA` is a control character, `\1` a backreference (or
+ * U+0001 in a pattern with no group), `\u{e9}` and `\p{L}` the literal
+ * `u{e9}` and `p{L}`. A doubled backslash before one counts too, erring safe. Such a
+ * pattern is also tried, as written, on the folded reading, so what it
+ * accepts of a typographic or accented character it accepts of that
+ * character's ASCII form too: a literal `'` matches a `’` read, and so does a
+ * class or escape that leaves typographic and accented characters out —
+ * `^[a-z]+$` passes on `résumé`, `^\w+$` on `café`, with a note. A pattern
+ * that names one is written as the screen reads (`ocrFoldPattern` folds it
+ * instead): `(?<!’)s$` must still see the `’` a reading has.
  */
 function foldFree(source: string): boolean {
   if (ocrFold(source) !== source) return false;
-  for (const m of source.matchAll(/\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2}))/g)) {
+  for (const m of source.matchAll(/\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[23][0-7]{2})/g)) {
+    // No hex digits: an octal escape, `\200` or above.
+    if (m[1] === undefined && m[2] === undefined) return false;
     if (parseInt(m[1] ?? m[2], 16) > 0x7f) return false;
   }
   return true;
@@ -202,14 +216,14 @@ function readingFolds(read: string, start: number, end: number): [string, string
   return pairs;
 }
 
-/** The character a class member lists: `\-` lists `-`; a letter escape (`\d`) lists no one character. */
-const memberChar = (m: string): string | undefined =>
-  m.startsWith('\\') ? (m.length === 2 && !/[A-Za-z0-9]/.test(m[1]) ? m[1] : undefined) : m;
-
 /**
- * The class opening at `cps[start]`, with the fold of each lone member added.
- * Members are read the way the pattern's class syntax reads them: an escape is
- * one member, and `x-y` is a range unless the `-` closes the class.
+ * The class opening at `cps[start]`, with the fold of each lone member added
+ * — whether or not the class admits it already, which the members cannot
+ * tell: a range's `-` or an escape's digits are no listed character — and
+ * every lone member the fold changes as `added`. A member is one character,
+ * or a backslash and the character after it (`\xe0` is three members, `\x`,
+ * `e` and `0`, none a fold character), and `x-y` is a range unless the `-`
+ * closes the class.
  */
 function foldClass(cps: string[], start: number): { text: string; end: number; added: [string, string][] } {
   const members: string[] = [];
@@ -228,8 +242,7 @@ function foldClass(cps: string[], start: number): { text: string; end: number; a
   const text = cps.slice(start, end + 1).join('');
   if (i >= cps.length) return { text, end, added: [] };
   const added: [string, string][] = [];
-  // Every character the class lists, or a fold already added lists: one set, so each member is asked once.
-  const listed = new Set(members.map(memberChar).filter((c) => c !== undefined));
+  const extra: string[] = [];
   for (let k = 0; k < members.length; k++) {
     if (members[k + 1] === '-' && k + 2 < members.length) {
       k += 2; // a range: both endpoints stay as written
@@ -239,18 +252,18 @@ function foldClass(cps: string[], start: number): { text: string; end: number; a
     const c = m.length > 1 && m.startsWith('\\') ? escapedLiteral(m.slice(1)) : m;
     if (c === undefined) continue;
     const f = foldChar(c);
-    if (f !== c && [...f].length === 1 && !listed.has(f)) {
-      added.push([c, f]);
-      listed.add(f);
-    }
+    if (f === c || [...f].length !== 1) continue;
+    added.push([c, f]);
+    if (!extra.includes(f)) extra.push(f);
   }
-  if (added.length === 0) return { text, end, added };
-  // The added members form a class of their own beside the class as written —
+  if (extra.length === 0) return { text, end, added };
+  // The folds form a class of their own beside the class as written —
   // appended inside it, a member after a trailing `-` would turn that `-` into
   // a range. A listed character's fold is one more character the class
-  // accepts, or, negated, one more it refuses.
-  const extra = `[${added.map(([, f]) => classMember(f)).join('')}]`;
-  return { text: negated ? `(?:(?!${extra})${text})` : `(?:${text}|${extra})`, end, added };
+  // accepts, or, negated, one more it refuses; one it accepts or refuses
+  // already changes nothing.
+  const more = `[${extra.map(classMember).join('')}]`;
+  return { text: negated ? `(?:(?!${more})${text})` : `(?:${text}|${more})`, end, added };
 }
 
 /**

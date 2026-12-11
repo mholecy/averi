@@ -66,15 +66,57 @@ describe('readingMatch', () => {
     expect(readingMatch('^at(?= )', 'at\u0300 it’s')?.folded?.pairs).toEqual([['\u0300', '']]);
   });
 
+  it('a class folds as a whole: listing a fold character beside its fold admits a reading of the fold, as alone', () => {
+    const dash = {
+      folded: {
+        of: 'pattern',
+        pairs: [['–', '-']],
+        reason: 'the recognizer does not tell typographic punctuation from its ASCII look-alike',
+      },
+    };
+    expect(readingMatch('^x[–]y$', 'x—y')).toEqual(dash);
+    expect(readingMatch('^x[–-]y$', 'x—y')).toEqual(dash);
+    expect(readingMatch('^x[-–]y$', 'x—y')).toEqual(dash);
+    expect(readingMatch('^x[–\\-a]y$', 'x—y')).toEqual(dash);
+    // Each fold character the class lists is named, the second's fold already listed by the first's.
+    expect(readingMatch('^x[–—]y$', 'x-y')?.folded?.pairs).toEqual([
+      ['–', '-'],
+      ['—', '-'],
+    ]);
+    // A class matches one character: `…` folds to three, so it stays as written, never a class of dots.
+    expect(readingMatch('^a[…]$', 'a.')).toBeUndefined();
+    // Negated, it refuses the fold on the folded reading as well as as read.
+    expect(readingMatch('^x[^–-]y$', 'x-y')).toBeUndefined();
+    // A range's `-` and the digits of `\xe0` list no character: the fold joins the class all the same, and a
+    // negated class refuses it, as it does beside a member listed twice.
+    expect(readingMatch('^x[a-z–]y$', 'x-y')).toEqual(dash);
+    expect(readingMatch('^[\\xe0é]$', 'e')?.folded?.pairs).toEqual([['é', 'e']]);
+    expect(readingMatch('^x[^a-z–]y$', 'x–y')).toBeUndefined();
+    expect(readingMatch('^[^\\xe0é]$', 'é')).toBeUndefined();
+    expect(readingMatch('^[^éé]$', 'é')).toBeUndefined();
+    expect(readingMatch('^[^a-z–]’$', '–’')).toBeUndefined();
+    expect(readingMatch('^[^\\xe0é]’$', 'é’')).toBeUndefined();
+    expect(readingMatch('^x[^–-]y$', 'xay')).toEqual({});
+  });
+
   it('a pattern naming a fold character is never run as written on the folded reading', () => {
-    // `[–-]` already lists `-`: the pattern folds nothing of its own, and names a fold character (`–`).
-    expect(readingMatch('^x[–-]y$', 'x—y')).toBeUndefined();
-    expect(readingMatch('^x[–\\-a]y$', 'x—y')).toBeUndefined();
     // An escape naming one counts, as `’` and `\xe9` do.
     expect(readingMatch('^it\\u2019s$', "it's")).toBeUndefined();
     expect(readingMatch('^caf\\xe9$', 'cafe')).toBeUndefined();
     expect(readingMatch('^it\\u0027s$', 'it’s')?.folded?.of).toBe('reading');
     expect(readingMatch('^caf\\x65$', 'café')?.folded?.of).toBe('reading');
+  });
+
+  it('an octal escape naming a character outside ASCII counts as one naming a fold character; a backreference does not', () => {
+    // `\351` is `é` in a pattern without the `u` flag: run on the folded reading, the lookbehind would never see it.
+    expect(new RegExp('(?<!\\351)s$').test('cafés')).toBe(false);
+    expect(readingMatch('(?<!\\351)s$', 'cafés')).toBeUndefined();
+    // `\100` is `@`, ASCII; `\1` names a group — neither names a fold character.
+    expect(readingMatch('^caf\\100$', 'caf@')).toEqual({});
+    // `\240` is a no-break space: outside ASCII, so counted too, as `\xa0` is — erring safe.
+    expect(readingMatch('^caf\\240?e$', 'café')).toBeUndefined();
+    expect(readingMatch('^ca\\100e$', 'ca@é')?.folded?.of).toBe('reading');
+    expect(readingMatch('^(e)\\1s$', 'eés')?.folded?.of).toBe('reading');
   });
 
   it('a folded pattern the engine cannot run is no match, never a throw', () => {
