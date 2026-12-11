@@ -42,6 +42,7 @@ const EDGE_COLLAPSE = 'residual:ADR 0018 residual 22 — beside it ("Told where 
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
 const CENTRE_A_POINT_OUT = 'bug:2026-10-22-lab-ios-wda-plain-stop-on-a-row-resting-a-fraction-of-a-point-centre-out.md';
+const CARRY_PAST_WINDOW = 'residual:ADR 0021 residual 1 — the final approach\'s carry on a long WDA list can rest a row a few points past its window, and averi says it is clipped';
 // The notes of the forms group's entries (filed by live-forms.ts#holds' class and the kind of the case's last reply).
 const IOS_NON_ASCII = 'bug:2026-10-15-lab-ios-type-text-cannot-type-non-ascii.md';
 const ANDROID_NON_ASCII = 'bug:2026-10-16-lab-android-type-text-types-a-prefix-then-fails-on-non-ascii.md';
@@ -195,7 +196,10 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // in the viewport" — but the stroke carried it past its window: R-direction on `visible`, intermittent (ADR 0021
   // residual 1). Struck off by round 7's final device check (truth/round-7 836e04b1, A1's src in): L at rest
   // at 1635, 1869.3, 1853.3 and 1590 — 51–330 pt inside its window, fully visible after 2 swipes, in four runs of four
-  // (ios-wda-vis-r7final.json, ios-wda-long-list-r7final-1…3.json).
+  // (ios-wda-vis-r7final.json, ios-wda-long-list-r7final-1…3.json). Filed again, intermittent, by Gate C's run of
+  // d7762d29 (2026-12-11, ios-wda-vis-d7762d29.json): both of L's cases at rest at 1945, 25 pt past its window, "CLIPPED
+  // at top, 61% of it is in the viewport" — the residual's bound, which no src since round 7 changed; the run before it
+  // (bd5de0ac) rested L at 1898.7 and 1663.3, inside.
   // carousel-in-list's C: one sideways stroke flings the carousel 447–532 pt, C's centre inside over 177–531 only; at
   // b71cbbb (ios-vis-b71cbbb.json) the stop was claimed on a read still moving, the tap then refused — ok at 11683c3.
   // Its intermittent entry struck off by round 7's A1 (f76be36a, e687fe83, 659fdf00: the unmeasured first stroke cut to
@@ -218,6 +222,7 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // the tap at (201,380) then fired O. A fraction of a point WDA's whole-point frames do not tell; the same stroke and
   // stop at 4ee14f1c (the src before LE2's rest), so not this fix's. Accepted 2026-10-25 as ADR 0021 residual 2.
   ...each('ios wda', ['scroll:scroll-bounded-footer.O'], CENTRE_A_POINT_OUT, 'stop-claim', 'visible', { intermittent: true }),
+  ...each('ios wda', ['carry:sheet-long-list.L'], CARRY_PAST_WINDOW, 'R-direction', 'visible', { intermittent: true }),
   // iOS, both sources
   ...['idb', 'wda'].flatMap((src) => [
     // scroll-sticky's R with `fully: true` struck off by round 14's LE3 fix (40b4856: a heading listed before is drawn
