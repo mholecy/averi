@@ -620,13 +620,13 @@ describe('WdaRunner.drain — the listener our teardown did not take, SIGKILLed 
    */
   async function stoppedWith(port: Reply, listed: number[] | Error) {
     const events: string[] = [];
-    const lsof: { line: string; at: number }[] = [];
+    const lsof: { line: string; at: number; timeoutMs?: number }[] = [];
     const spawner = fakeSpawn();
     let reply: Reply = ANSWERS;
     const fetcher = fakeFetch((): Reply => (spawner.spawns.length === 0 ? 'refused' : reply));
-    const exec: ExecFn = async (cmd, args) => {
+    const exec: ExecFn = async (cmd, args, opts) => {
       if (cmd !== 'lsof') return { stdout: Buffer.alloc(0), stderr: '' };
-      lsof.push({ line: [cmd, ...args].join(' '), at: performance.now() });
+      lsof.push({ line: [cmd, ...args].join(' '), at: performance.now(), ...(opts?.timeoutMs !== undefined && { timeoutMs: opts.timeoutMs }) });
       if (listed instanceof Error) throw listed;
       if (listed.length === 0) throw new ExecError({ command: 'lsof', exitCode: 1, stderr: 'Command failed: lsof\n' });
       return { stdout: Buffer.from(listed.map((p) => `${p}\n`).join('')), stderr: '' };
@@ -642,7 +642,7 @@ describe('WdaRunner.drain — the listener our teardown did not take, SIGKILLed 
   it('a listener that keeps answering past the teardown\'s chance: one lsof of our port\'s listeners, each pid it lists SIGKILLed', async () => {
     const { runner, events, lsof } = await stoppedWith(ANSWERS, [66260, 66261]);
     await runner.drain();
-    expect(lsof.map((l) => l.line)).toEqual(['lsof -t -n -P -sTCP:LISTEN -i tcp:8100']);
+    expect(lsof.map(({ line, timeoutMs }) => ({ line, timeoutMs }))).toEqual([{ line: 'lsof -t -n -P -sTCP:LISTEN -i tcp:8100', timeoutMs: 300 }]);
     expect(events).toEqual(['SIGKILL 66260', 'SIGKILL 66261']);
   });
 

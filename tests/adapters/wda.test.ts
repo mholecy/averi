@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   resetWdaPortAllocatorForTests,
@@ -283,12 +283,52 @@ describe('WdaServer.ensureRunning', () => {
       udid: 'BUILD-FAIL-1', exec, fetchFn: fakeFetch(() => 'refused').fn,
       spawnFn: fakeSpawn().fn, derivedDataPath: dd,
     });
+    await rm(server.logPath, { force: true }); // the log of an earlier run proves nothing
     const err = await server.ensureRunning().then(() => undefined, (e: Error) => e);
-    expect(err?.message).toContain('WDA build failed');
+    expect(err?.message).toMatch(/^WDA build failed \(xcodebuild build-for-testing\) — output: /);
     expect(err?.message).toContain(server.logPath);
+    expect(err?.cause).toBeInstanceOf(ExecError);
     const log = await readFile(server.logPath, 'utf8');
-    expect(log).toContain("cannot find 'FBConfiguration' in scope");
-    expect(log).toContain('** BUILD FAILED **');
+    expect(log).toBe("WebDriverAgent.m:12:8: error: cannot find 'FBConfiguration' in scope\n--- stderr ---\n** BUILD FAILED **");
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['timed out', new ExecError({ command: 'xcodebuild', exitCode: null, signal: 'SIGKILL', timedOut: true, stderr: '', stdout: Buffer.from('compiling') }), ', timed out after 10 min', 'compiling\n--- stderr ---\n'],
+    ['threw no ExecError', new Error('spawn xcodebuild EACCES'), '', '\n--- stderr ---\nError: spawn xcodebuild EACCES'],
+  ])('a build that %s: said so, and the log holds what there was', async (_what, failure, said, logged) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData();
+    const exec: ExecFn = async (cmd, args) => {
+      if (cmd === 'xcodebuild' && args[0] === 'build-for-testing') throw failure;
+      return { stdout: Buffer.alloc(0), stderr: '' };
+    };
+    const server = new WdaServer({ udid: 'BUILD-FAIL-2', exec, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd });
+    await rm(server.logPath, { force: true });
+    const err = await server.ensureRunning().then(() => undefined, (e: Error) => e);
+    expect(err?.message).toContain(`WDA build failed (xcodebuild build-for-testing${said}) — output: ${server.logPath}. `);
+    expect(err?.cause).toBe(failure);
+    const log = await readFile(server.logPath, 'utf8');
+    expect(log.startsWith(logged)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('the build is xcodebuild build-for-testing of the package\'s project, for this simulator, into our DerivedData', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { dd } = await tempDerivedData();
+    const calls: { line: string; opts: unknown }[] = [];
+    const exec: ExecFn = async (cmd, args, opts) => {
+      calls.push({ line: [cmd, ...args].join(' '), opts });
+      return { stdout: Buffer.alloc(0), stderr: '' };
+    };
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd,
+      resolvePackage: () => '/pkg/appium-webdriveragent/package.json',
+    });
+    await server.ensureRunning().catch(() => undefined);
+    const build = calls.find((c) => c.line.startsWith('xcodebuild build-for-testing'));
+    expect(build?.line).toBe(`xcodebuild build-for-testing -project /pkg/appium-webdriveragent/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination id=AAAA-1111 -derivedDataPath ${dd}`);
+    expect(build?.opts).toMatchObject({ timeoutMs: 600_000 });
     vi.restoreAllMocks();
   });
 
@@ -306,13 +346,26 @@ describe('WdaServer.ensureRunning', () => {
       udid: 'BUILD-EMPTY-1', exec, fetchFn: fakeFetch(() => 'refused').fn,
       spawnFn: fakeSpawn().fn, derivedDataPath: dd,
     });
+    await rm(server.logPath, { force: true }); // the log of an earlier run proves nothing
     const err = await server.ensureRunning().then(() => undefined, (e: Error) => e);
-    expect(err?.message).toContain('no WebDriverAgentRunner_iphonesimulator*.xctestrun appeared');
-    expect(err?.message).toContain(server.logPath);
+    expect(err?.message).toBe(
+      `xcodebuild build-for-testing succeeded but no WebDriverAgentRunner_iphonesimulator*.xctestrun appeared under ${join(dd, 'Build', 'Products')} — xcodebuild log: ${server.logPath}`,
+    );
     const log = await readFile(server.logPath, 'utf8');
-    expect(log).toContain('** BUILD SUCCEEDED **');
-    expect(log).toContain('a warning');
+    expect(log).toBe('** BUILD SUCCEEDED ** (but wrote nowhere)\n--- stderr ---\na warning');
     vi.restoreAllMocks();
+  });
+
+  it('isBuilt: only a WebDriverAgentRunner_iphonesimulator*.xctestrun under Build/Products counts as the build', async () => {
+    const { dd, products, xctestrun } = await tempDerivedData();
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fakeFetch(() => 'refused').fn, spawnFn: fakeSpawn().fn, derivedDataPath: dd });
+    expect(await server.isBuilt()).toBe(false); // no Build/Products at all
+    await mkdir(products, { recursive: true });
+    await writeFile(join(products, 'Other_iphonesimulator26.5-arm64.xctestrun'), '');
+    await writeFile(join(products, 'WebDriverAgentRunner_iphonesimulator26.5-arm64.log'), '');
+    expect(await server.isBuilt()).toBe(false);
+    await writeFile(xctestrun, '');
+    expect(await server.isBuilt()).toBe(true);
   });
 
   it('picks the newest xctestrun by mtime when several SDK versions coexist', async () => {
@@ -822,11 +875,66 @@ describe('WdaServer.keys — one session per WDA start, one retry on a lost sess
     ['the value escaped (NSError\'s description)', 'Error Domain=XCTDaemonErrorDomain "Failed to type \\U0160\\U0165astn\\U00fd"'],
     ['a part of the value quoted', 'typing stopped after "Šťas"'],
   ])('a 500 "invalid element state", its message %s: fails with the status and WDA\'s error alone, the port and the log', async (_what, message) => {
-    const { server } = await keysSetup(() => ({ status: 500, body: { value: { error: 'invalid element state', message } } }));
+    const { server, posts } = await keysSetup(() => ({ status: 500, body: { value: { error: 'invalid element state', message } } }));
     const err = await server.keys('Šťastný').then(() => undefined, (e: Error) => e);
+    expect(posts()).toEqual(['/session', '/session/S1/wda/keys']); // refused, not lost: no new session, sent once
     expect(err?.message).toMatch(/^WDA \/wda\/keys failed: HTTP 500 invalid element state on port \d+ \(udid AAAA-1111\) — xcodebuild log: /);
     expect(err?.message).toContain(server.logPath);
     for (const leak of ['Šťas', 'U0160', 'astn', message]) expect(err?.message).not.toContain(leak);
+    server.stop();
+  });
+
+  /** A server up on the fakes whose `POST /session` answers `session(n)` for its n-th making; every typing is typed. */
+  async function sessionSetup(session: (n: number) => Reply) {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let made = 0;
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.spawns.length > 0 ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (url.endsWith('/session') && req.method === 'POST') return session(++made);
+      return { status: 200, body: { value: null } };
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const posts = () => fetcher.requests.filter((r) => r.method === 'POST').map((r) => new URL(r.url).pathname);
+    return { server, posts };
+  }
+
+  it('a session whose making failed is forgotten: the next keys on the same start makes one again', async () => {
+    const { server, posts } = await sessionSetup((n) => (n === 1 ? { status: 500, body: { value: { error: 'session not created' } } } : { status: 200, body: { sessionId: 'S2' } }));
+    await expect(server.keys('a')).rejects.toThrow(/^WDA POST \/session failed: HTTP 500 session not created on port/);
+    await server.keys('b');
+    expect(posts()).toEqual(['/session', '/session', '/session/S2/wda/keys']);
+    server.stop();
+  });
+
+  it('a session id is read at the top of the answer, else under its value', async () => {
+    const top = await sessionSetup(() => ({ status: 200, body: { sessionId: 'TOP', value: { sessionId: 'INNER' } } }));
+    await top.server.keys('a');
+    expect(top.posts()).toEqual(['/session', '/session/TOP/wda/keys']);
+    top.server.stop();
+    const inner = await sessionSetup(() => ({ status: 200, body: { value: { sessionId: 'INNER' } } }));
+    await inner.server.keys('a');
+    expect(inner.posts()).toEqual(['/session', '/session/INNER/wda/keys']);
+    inner.server.stop();
+  });
+
+  it.each([
+    ['no session id', { value: {} }],
+    ['an empty session id', { sessionId: '', value: { sessionId: '' } }],
+    ['a session id that is not a string', { sessionId: 7 }],
+  ])('a 200 /session answer with %s fails naming it, and no typing is sent', async (_what, body) => {
+    const { server, posts } = await sessionSetup(() => ({ status: 200, body }));
+    await expect(server.keys('a')).rejects.toThrow(/^WDA POST \/session failed: HTTP 200 on port \d+ \(udid AAAA-1111\) — xcodebuild log: /);
+    expect(posts()).toEqual(['/session']);
+    server.stop();
+  });
+
+  it('a /session request that does not complete fails naming the port and the log, and no typing is sent', async () => {
+    const { server, posts } = await sessionSetup(() => 'timeout');
+    const err = await server.keys('a').then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(/^WDA POST \/session request failed on port \d+ \(udid AAAA-1111\): .*timeout.* — xcodebuild log: /);
+    expect(err?.cause).toBeInstanceOf(DOMException);
+    expect(posts()).toEqual(['/session']);
     server.stop();
   });
 
