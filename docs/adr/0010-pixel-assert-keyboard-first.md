@@ -1329,41 +1329,59 @@ takes a click when uiautomator dumps it `clickable="true"` (`src/adapters/types.
 only; `ui_snapshot` does not print it) or its role is a control (`src/ui-tree/selectors.ts#isInteractive`), which is
 how idb and WDA say it: card-tall's T is a `button` under both. Both ends, not the touch-down alone, as measured: a
 stroke with one end off every such node stands (`open`), so content the tree does not mark as scrolling (a WebView's,
-a custom gesture scroller's) is still reached. The stroke moves to the middle of the widest lane across it clear of
-every such node whose span along the stroke holds both its ends (a sideways stroke's lane above the keyboard line),
-its ends along it unchanged, when that lane is at least `#MIN_PRESS_LANE` (twice TOUCH_SLOP, 48); else the round
-stops before the stroke (`ScrollOutcome`'s `clickable`, `scroll-text.ts#clickableStopText`), naming the node and the
-way out: a swipe by hand with an end off that node, then `scroll_until`. A round whose tree did not read keeps off the
-last read's nodes. Over a scroll view the plan took nothing moves: the scroll view consumes the drag.
+a custom gesture scroller's) is still reached. A node `disabled` or `hidden` takes no click. The stroke moves into a
+lane across it clear of every such node whose span along the stroke holds both its ends, its ends along it unchanged.
+The lanes are searched inside the gesture box less its system bands (`src/ui-tree/geometry.ts#clearOfSystemBands`,
+`StrokeAsk.usable`) and, sideways, above the keyboard line: a sideways drag on the status bar or the gesture handle is
+the system's. A lane is at least `#MIN_PRESS_LANE` (twice TOUCH_SLOP, 48) wide. Its line lies TOUCH_SLOP in from the
+side a node, a band or the keyboard bounds, or at its middle when both sides are bounded, so it keeps off the screen's
+edge; of several lanes the line farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe
+starts at the left edge) or, sideways, the upper one. With no lane the round stops before the stroke
+(`ScrollOutcome`'s `clickable`, `scroll-text.ts#clickableStopText`), naming the node and the way out: a swipe by hand
+with an end off that node, then `scroll_until`. A round whose tree did not read keeps off the last read's nodes. Over a
+scroll view the plan took nothing moves: the scroll view consumes the drag.
 
 | Cell | Before | After |
 | --- | --- | --- |
-| `card-tall`, Android, down / up | `540 1776 → 444` / `540 444 → 1776`, T pressed | `1016 1776 → 444` / `1016 444 → 1776` (lane 952–1080) |
-| `card-tall`, idb and WDA, down / up | x 201, T pressed | x 26 (lane 0–51) |
+| `card-tall`, Android, down / up | `540 1776 → 444` / `540 444 → 1776`, T pressed | x 976 (lane 952–1080) |
+| `card-tall`, idb and WDA, down / up | x 201, T pressed | x 375 (lane 351–402) |
+| a clickable over the app area whole, sideways | the centre row | no stroke: the `clickable` stop |
 | `open`, either platform | centre line, nothing pressed | unchanged |
-| `dialog-carousel-cut`, Android, down | `540 1246 → 1106` twice, C pressed | no stroke: the `across` stop before any swipe |
+| `dialog-carousel-cut`, Android, down | `540 1246 → 1106` twice, C pressed | no stroke: the `across` stop |
 
 **Measured: Android** (averi_lab AVD, emulator-5554; docs/truth/live-records/android-pressed-d90-1.json to -3, the
 branch's src): `--groups pressed` read 4 cases, 4 ok, exit 0, in each of three runs. card-tall drew
-`1016 1776 → 444` and `1016 444 → 1776`, two swipes each, the app logging touches and no tap; dialog-carousel-cut sent
-no stroke and logged nothing; `open` as before. tests/truth/live-rejudge.test.ts rejudges the three records. Gate B (`npm run truth:lab`, the
-branch's head b3f96210 as main in a scratch clone) passed, exit 0: chooser 5 of 5 ok, forms 64 ok, 2 loud, 1 mismatch
-(0 not known), visibility 186 ok, 7 loud, 1 mismatch (0 not known) of 194, ensure 3 of 3, carousel 11 of 11.
+`976 1776 → 444` and `976 444 → 1776`, two swipes each, the app logging touches and no tap; dialog-carousel-cut sent
+no stroke and logged nothing; `open` as before. tests/truth/live-rejudge.test.ts rejudges the three records. Gate B
+(`npm run truth:lab`, the branch's head 967b81c3 as main in a scratch clone) passed, exit 0: chooser 5 of 5 ok,
+forms 64 ok, 2 loud, 1 mismatch (0 not known), visibility 185 ok, 8 loud, 1 mismatch (0 not known) of 194, ensure 3
+of 3, carousel 11 of 11.
 
 **iOS.** The same lane on both sources, unit- and round-pinned on the lab's captures
 (tests/fixtures/truth/ios-iphone17-ios27/card-tall.*); D89's iOS records stay as measured, before the fix. Gate C owed:
-the owner's `--groups pressed` runs under idb and WDA.
+the owner's `--groups pressed` runs under idb and WDA, card-tall's strokes expected at x 375.
+
+**Sweep.** The plan over the corpus's 1264 trees and directions, with the measured bands (Android 1080x2220: status
+66, navigation from 2154; iOS 402x874: status 62): before the bands and the slop line, 8 moved strokes lay in a band
+or the Android gesture inset (WDA card-tall sideways at y 44; Android card-tall at x 1016); after, none.
 
 **Golden.** Against 10b94c67's base: 0 checks changed of 1854, mismatches 107 as before; the iOS card-tall captures
 are not in that base.
 
 **Residuals.** (1) Path 3 (idb, a read target, the stroke over the region its motion showed) is unmeasured: D91. (2)
-Path 1 on WDA has no lab cell. (3) The lane's middle sits near the screen's edge on card-tall: 64 px from Android's
-right edge, inside the 24 dp (66 px) band where gesture navigation, when on, takes a sideways drag as back, and 26 pt
-from iOS's left. The strokes are vertical, and on Android the app logged each one's touch and the screen did not change;
-no lane keeps a margin from the system's edge bands. (4) A target beyond a carousel told across the stroke, asked the
+Path 1 on WDA has no lab cell. (3) The edge insets: the emulator reports gesture insets of 82 px at either side
+(card-tall.displays.txt, `ITYPE_RIGHT_GESTURES [998,0][1080,2220]`), where gesture navigation takes a sideways drag as
+back. card-tall's line, 976, lies outside it; a lane narrower than TOUCH_SLOP plus the inset at the edge still puts the
+line in it. Vertical strokes there are not refused: the first fix's line at 1016, inside the inset, was delivered, the
+app logging each touch. Sideways lanes are searched clear of the status and navigation bands; iOS reports no band at
+the bottom (no `navigationBand`), so a sideways lane may lie on the home indicator, which the sweep's trees did not
+reach (lowest line y 811 of 874). (4) A target beyond a carousel told across the stroke, asked the
 wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
-neither `clickable` nor a control role on a node that takes a click is not kept off.
+neither `clickable` nor a control role on a node that takes a click is not kept off. (6) iOS: a UIControl takes a
+lift-off within about 70 pt outside its bounds as `touchUpInside` once the touch went down inside it. The lane's line
+touches down outside every such node, so a moved stroke cannot fire it; a stroke that stands with its touch-down in a
+control and its lift-off just past its edge (`open`'s shape on a control under 70 pt from the lift-off) can, and is not
+kept off.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
