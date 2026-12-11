@@ -9,6 +9,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { durationSchema, formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
 import { regexSource } from '../util/regex.js';
+import { userRegex } from '../util/user-regex.js';
 import { elementAssertSchema } from './element-assert.js';
 import {
   type BaselineFrame,
@@ -167,7 +168,7 @@ const ocrAssert = z
     ocr: z
       .object({
         text: z.string().optional(),
-        /** Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `new RegExp(match)`; refused at parse when it does not compile. */
+        /** Unanchored, no flags — ocr-fold.ts#readingMatch compiles it as `userRegex(match)` (util/user-regex.ts); refused at parse when it does not compile. */
         match: regexSource().optional(),
         /** Ink height in % of screen width, e.g. 3.8 — see text-parity.ts. */
         heightPct: z.number().positive().optional(),
@@ -430,8 +431,9 @@ export class Verifier {
       : error !== undefined ? ` with error ${JSON.stringify(error)}`
       : '';
     const description = `element ${describeElementSpec(element)}${wants} exists`;
-    // Compiled once for the whole poll; the schema refused a `match` that does not compile (element-assert.ts).
-    const pattern = match === undefined ? undefined : new RegExp(match);
+    // Compiled once for the whole poll, under util/user-regex.ts's bound; the schema refused a `match` that does not
+    // compile (element-assert.ts).
+    const pattern = match === undefined ? undefined : userRegex(match);
     // The node's texts as a selector reads them (ui-tree/selectors.ts#textsOf): a masked reading all bullets, so the
     // assert is no oracle for what the bullets hide (ADR 0043, the A189 amendment).
     const contentMatches = (n: UiNode): boolean => {

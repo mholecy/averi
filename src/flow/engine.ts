@@ -31,6 +31,7 @@ import { formatSeconds, parseDuration } from '../util/duration.js';
 // FlowError's message is the trace it already carries — repeating it inside itself reads as a second failure.
 import { errorHeadline, errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
+import { RegexTimeoutError } from '../util/user-regex.js';
 import { resultText, Verifier } from '../verify/assert.js';
 import {
   appIdOf,
@@ -294,13 +295,17 @@ const notSkippable = (e: unknown): e is NotSkippable =>
  * idb's wedged accessibility service: not an absent element for `optional:`
  * to skip, and nothing a rung, a re-run or the next rung can cure (a relaunch
  * was measured 0 of 5), so the ladder stops on it, and the final wait's
- * recovery pass does not run on it either.
+ * recovery pass does not run on it either. A RegexTimeoutError too (ADR 0048):
+ * a user's pattern stopped at its bound is no verdict, so not an absent
+ * element for `optional:` to skip, and the same pattern stops again on any
+ * rung.
  */
 const isTerminal = (e: unknown): boolean =>
   e instanceof SetupError ||
   e instanceof UnreadTreeRefusal ||
   e instanceof OptionalNotSkipped ||
-  e instanceof PersistentReadError;
+  e instanceof PersistentReadError ||
+  e instanceof RegexTimeoutError;
 
 /**
  * What one detect probe learned. `unknown` is "every read failed — the probe
@@ -1033,8 +1038,9 @@ export class FlowEngine {
       `${why} — re-running ${rungs.join(', ')} once (a late screen may need clearing)`,
     );
     for (const flow of rungs) {
-      // Nothing in this loop escalates or throws: the ladder is already spent
-      // and the only thing after it is the original timeout, which the caller
+      // Nothing in this loop escalates, and only a user's pattern stopped at
+      // its bound throws (`attempt`): the ladder is already spent and the
+      // only thing after it is the original timeout, which the caller
       // rethrows untouched. A rung that fails again — or an adapter that dies
       // during the re-check — is diagnostics, not a decision, and must not
       // become the error the user sees in place of the real one.
@@ -1058,12 +1064,15 @@ export class FlowEngine {
    * trace line. Once the ladder is spent the error the caller sees is already
    * decided — the original timeout, or the last rung's own throw — and
    * neither a rung that fails again nor an adapter that dies mid-probe may
-   * take its place.
+   * take its place. But a user's pattern stopped at its bound (RegexTimeoutError,
+   * ADR 0048) propagates: swallowed, the detect after it could say the state
+   * reached on a step that had no verdict.
    */
   private async attempt<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
     try {
       return await fn();
     } catch (e) {
+      if (e instanceof RegexTimeoutError) throw e;
       this.log(`⚠ ${label}`, `failed — ${errorHeadline(e)}`);
       return undefined;
     }

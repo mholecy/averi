@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Point, Selector, UiNode } from '../adapters/types.js';
 import { errorMessage } from '../util/error-message.js';
+import { userRegex, type UserRegex } from '../util/user-regex.js';
 import { SELECTOR_FIELDS, type ElementSpec } from './element-spec.js';
 import { rectCentre } from './geometry.js';
 import { printedText } from './masked-value.js';
@@ -24,7 +25,7 @@ type Field = 'id' | 'text' | 'role' | 'label' | 'value';
 /** One condition; a `re` one carries its pattern, compiled once at parse for every node it is tested on. */
 type Condition =
   | { readonly field: Field; readonly op: 'eq'; readonly value: string }
-  | { readonly field: Field; readonly op: 're'; readonly value: string; readonly re: RegExp };
+  | { readonly field: Field; readonly op: 're'; readonly value: string; readonly re: UserRegex };
 
 const CONDITION_RE = /(id|text|role|label|value)([:~])(?:"([^"]*)"|(\S+))/gy;
 
@@ -59,12 +60,13 @@ export function parseSelector(selector: Selector): Condition[] {
 }
 
 /**
- * `value` compiled as the matcher tests it (no flags), or a throw of the engine's diagnosis ("Invalid regular
- * expression: /Pay (/: Unterminated group") naming `written`, the condition as the selector spells it.
+ * `value` compiled as the matcher tests it (no flags, under util/user-regex.ts's bound), or a throw of the engine's
+ * diagnosis ("Invalid regular expression: /Pay (/: Unterminated group") naming `written`, the condition as the selector
+ * spells it.
  */
-function compiled(written: string, value: string): RegExp {
+function compiled(written: string, value: string): UserRegex {
   try {
-    return new RegExp(value);
+    return userRegex(value);
   } catch (e) {
     throw new Error(`${errorMessage(e)} — in the selector's ${written}`);
   }

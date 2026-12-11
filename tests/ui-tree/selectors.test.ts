@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
 import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
+import { RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
   role: 'container',
@@ -43,7 +44,7 @@ describe('parseSelector', () => {
   it('parses multiple conditions including regex', () => {
     expect(parseSelector('role:button label~"Pay.*"')).toEqual([
       { field: 'role', op: 'eq', value: 'button' },
-      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
+      { field: 'label', op: 're', value: 'Pay.*', re: userRegex('Pay.*') },
     ]);
   });
 
@@ -67,7 +68,7 @@ describe('parseSelector', () => {
   it('any whitespace separates conditions, as a space does (a tab, a newline)', () => {
     const both = [
       { field: 'role', op: 'eq', value: 'button' },
-      { field: 'label', op: 're', value: 'Pay.*', re: /Pay.*/ },
+      { field: 'label', op: 're', value: 'Pay.*', re: userRegex('Pay.*') },
     ];
     expect(parseSelector('role:button\tlabel~"Pay.*"')).toEqual(both);
     expect(parseSelector('role:button \n\t label~"Pay.*"')).toEqual(both);
@@ -384,5 +385,21 @@ describe('findBySpec — derived from the selector matcher, pinned against its d
   it('an empty spec matches every node, in pre-order', () => {
     expect(findBySpec(tree, {})).toEqual(expectedBySpec(tree, {}));
     expect(findBySpec(tree, {})[0]).toBe(tree);
+  });
+});
+
+// A195 (ADR 0048): a selector's `~` pattern runs under util/user-regex.ts's bound.
+describe('a selector regex runs under the bound', () => {
+  const slow = node({ role: 'text', label: `${'e'.repeat(30)}!` });
+  const root = node({ role: 'container', children: [node({ role: 'button', label: 'Pay' }), slow] });
+
+  it('an ambiguous pattern the linear engine runs answers at once: Pay matches, the bang fails late', () => {
+    const start = performance.now();
+    expect(findAll(root, String.raw`label~"^(\w+\s?)+$"`).map((n) => n.label)).toEqual(['Pay']);
+    expect(performance.now() - start).toBeLessThan(400);
+  });
+
+  it('one off the linear engine that runs past the bound throws: no "not found" from a stopped match', () => {
+    expect(() => findAll(root, String.raw`label~"^(?=e)(\w+\s?)+$"`)).toThrow(RegexTimeoutError);
   });
 });

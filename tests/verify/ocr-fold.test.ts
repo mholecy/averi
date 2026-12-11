@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { namePairs, ocrFold, readingDifference, readingMatch } from '../../src/verify/ocr-fold.js';
+import { MATCH_BUDGET_MS, RegexTimeoutError } from '../../src/util/user-regex.js';
 
 /**
  * The recognizer's fold over strings (src/verify/ocr-fold.ts): what a `match`
@@ -724,5 +725,42 @@ describe('readingMatch — a `{…}` that matches once at most is no repeat', ()
     expect(pairsOf("^(’){0,1}x$", "'x")).toEqual([['’', "'"]]);
     expect(readingMatch("^(’){1,}$", "''")).toBeUndefined();
     expect(readingMatch("^(’){0,2}$", "''")).toBeUndefined();
+  });
+});
+
+describe("readingMatch — a user's own ambiguous pattern runs under the bound (A195, ADR 0048)", () => {
+  /** readingMatch's answer and how long it took, in ms. */
+  const timed = (pattern: string, read: string) => {
+    const start = performance.now();
+    const answer = readingMatch(pattern, read);
+    return { answer, ms: performance.now() - start };
+  };
+
+  // Each took seconds or more before the bound (ADR 0048's table): the fold, the fold-free path and the reading as read.
+  for (const [name, pattern, read] of [
+    ['through the fold', String.raw`^(\w+\s?)+ – \d+$`, 'Prihlásiť sa do aplikácie teraz hneď – x'],
+    ['on the fold-free path', String.raw`^(\w+\s?)+$`, `${'é'.repeat(30)}!`],
+    ['a fold beside its ASCII twin, 27 times', `^${'(?:’|\\x27)'.repeat(27)}$`, `${"'".repeat(27)}a`],
+    ['seven folds and .* in a row', '’.*’.*’.*’.*’.*’.*’X', "'".repeat(150)],
+  ] as const) {
+    it(`${name}: no match, in well under a second`, () => {
+      const { answer, ms } = timed(pattern, read);
+      expect(answer).toBeUndefined();
+      expect(ms).toBeLessThan(400);
+    });
+  }
+
+  it('a pattern off the linear engine that runs past the budget throws: no NO MATCH from a stopped match', () => {
+    // A lookahead keeps it off the linear engine; the fold changes nothing here, so the reading as read decides.
+    expect(() => readingMatch(String.raw`^(?=e)(\w+\s?)+$`, `${'e'.repeat(30)}!`)).toThrow(RegexTimeoutError);
+  });
+
+  it('a timeout in the folded pattern or on the folded reading throws too, not "no fold match"', () => {
+    // `x{0,100}` keeps each off the linear engine. As read each fails fast; folded, `(?:'|\x27)` gives each quote two
+    // ways (the pattern's fold), and `é` read as `e` makes `(\w+\s?)+` split every way (the reading's fold).
+    const start = performance.now();
+    expect(() => readingMatch(`^x{0,100}${'(?:’|\\x27)'.repeat(27)}$`, `${"'".repeat(27)}a`)).toThrow(RegexTimeoutError);
+    expect(() => readingMatch(String.raw`^x{0,100}(\w+\s?)+$`, `${'é'.repeat(30)}!`)).toThrow(RegexTimeoutError);
+    expect(performance.now() - start).toBeLessThan(MATCH_BUDGET_MS * 2 + 800);
   });
 });

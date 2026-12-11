@@ -842,6 +842,45 @@ const lateInterstitial = () => {
 };
 
 describe('the ladder gets one recovery pass, over the repeatable rungs only', () => {
+
+  // A195 (ADR 0048): a recovery re-run whose `match` stops at util/user-regex.ts's bound is not a failed probe for a
+  // trace line (engine.ts#FlowEngine.attempt): it fails the call saying so. `check` fails plainly on the first screen
+  // (no not_now), escalating to login; after login, not_now's label stops the pattern.
+  it('a recovery re-run whose match stops at its bound fails the call with that, not "waiting for state"', async () => {
+    resetLayout();
+    const fake = new FakeAdapter(
+      {
+        logged_out: screen(el({ role: 'button', identifier: 'login_button' })),
+        interstitial: screen(el({ role: 'button', identifier: 'not_now', label: `${'e'.repeat(30)}!` })),
+      },
+      'logged_out',
+    );
+    const launch = fake.launch.bind(fake);
+    fake.launch = async (appId, opts) => {
+      const launched = await launch(appId, opts);
+      fake.current = 'interstitial';
+      return launched;
+    };
+    const cfg2 = parseConfig(`
+app:
+  android: { package: md.bank.app }
+states:
+  logged_in:
+    detect: { element: { id: dashboard_root } }
+    reach: [check, login]
+flows:
+  check:
+    steps:
+      - assert: [{ element: { id: not_now }, match: '^(?=e)(\\w+\\s?)+$' }]
+  login:
+    steps:
+      - launch: { clearState: true }
+`);
+    const error = (await FlowEngine.run(cfg2, fake, { ...FAST, reachRecheckMs: 20 }, { state: 'logged_in' }).catch((e: unknown) => e)) as Error;
+    expect(error.message.split('\n')[0]).toMatch(/ran past \d+ ms on "e{30}!" and was stopped/);
+    expect(error.message).not.toMatch(/waiting for state/);
+    expect(fake.launches).toHaveLength(1);
+  });
   // The mirror of the escalation finding, measured the same day: `login` ends,
   // the biometrics interstitial arrives a network round-trip later — after
   // login's own `optional:` windows closed — and `dismiss_prompt`, the exact
@@ -2992,6 +3031,24 @@ ${assert}
         'assert PASS: element id:"dashboard_root" exists\nassert FAIL: element text:"No such text" exists — not found within 0 s\n',
       ),
     ]);
+  });
+
+  // A195 (ADR 0048): a `match` stopped at util/user-regex.ts's bound is no verdict, so not an absent element for
+  // `optional:` to skip (engine.ts#isTerminal). A lookahead keeps the pattern off the linear engine.
+  it('a match stopped at its bound inside `optional:` fails the flow saying so, never a skip', async () => {
+    const screens = { slow: screen(el({ identifier: 'slow_label', label: `${'e'.repeat(30)}!` })) };
+    const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - assert: [{ element: { id: slow_label }, match: '^(?=e)(\\w+\\s?)+$' }]
+`);
+    const error = (await FlowEngine.run(flow, new FakeAdapter(screens, 'slow'), FAST, { flow: 'f' }).catch((e: unknown) => e)) as Error;
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toMatch(/ran past \d+ ms on "e{30}!" and was stopped, so there is no verdict either way/);
+    expect((error as FlowError).trace?.some((t) => t.action === 'optional')).toBe(false);
   });
 });
 

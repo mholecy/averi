@@ -302,7 +302,8 @@ export interface ResolvedSettled extends Resolved {
  * target costs nothing but its round, and every wording above (a not-found,
  * a run of one) is about the fresh reads alone.
  * Ambiguity in the handed tree throws nothing: pollTree discards a handed
- * round's throw, and the fresh read refuses for itself.
+ * round's throw (a stopped user pattern's aside), and the fresh read refuses
+ * for itself.
  * docs/bugs/2026-10-09-hold-still-timeout-after-one-read-blames-a-moving-element.md
  */
 export async function resolveSettled(
