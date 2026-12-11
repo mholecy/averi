@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KEYBOARD_ROLE, type KeyboardPanels, type KeyboardWitness, type Rect, type SoftKeyboard, type UiNode } from '../../src/adapters/types.js';
-import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
+import { readKeyboard, UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, admitted } from '../helpers/android-dumps.js';
 import { FakeAdapter, node, recorded, screen, type FakeKeyboard } from '../helpers/fake.js';
 
@@ -36,6 +36,7 @@ describe('readKeyboard — the one switch between the oracle and the tree', () =
     expect(await reading.anywhere()).toBe('shown');
     expect(await reading.over({ x: 106, y: 571 }, submit)).toEqual({ kind: 'covered', frame: BAND, confirmed: true });
     expect((await reading.cover())?.band).toEqual(BAND);
+    expect((await reading.cover())?.rects).toStrictEqual([BAND]);
   });
 
   it('no oracle, no advice on the adapter: advice undefined, the reading unchanged', async () => {
@@ -76,6 +77,10 @@ describe('readKeyboard — the one switch between the oracle and the tree', () =
     expect(await reading.over({ x: 1, y: 1 })).toEqual({ kind: 'unknown' });
     expect(await reading.corroborated()).toBe(false);
     expect(await reading.unlocated()).toBe(false);
+  });
+
+  it('the unlocated keyboard\'s sentence, as a step\'s warning quotes it', () => {
+    expect(UNLOCATED_KEYBOARD).toBe('the input method reports a soft keyboard shown, but the window state gives it no area on screen (one still coming up? not measured), so where it lies is unknown');
   });
 
   it('the in-tree model has no second source: a shown band is corroborated by construction, never unlocated', async () => {
