@@ -1890,6 +1890,33 @@ describe('scroll_until', () => {
   });
 });
 
+// A165's review (M2): scroll_until quotes a failed read on one line in its sentence; the read error's later lines are
+// said once, on a `↳ read error` line beneath it (ui-tree/miss.ts#withReadAdvice).
+describe('scroll_until on reads that fail with advice beneath their first line', () => {
+  it('says the advice once, on a `↳ read error` line after its sentence', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.uiTree = async () => {
+      throw new Error('device offline\nReconnect it: adb reconnect');
+    };
+    const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 20, configPath: missing() });
+    expect(result.isError).toBe(true);
+    const lines = result.text.split('\n');
+    expect(lines[0]).toMatch(/^scroll_until id:never_there failed .* — no UI tree read succeeded, .* — last UI tree read failed: device offline/);
+    expect(lines.filter((l) => l.startsWith('↳ read error'))).toEqual(['↳ read error: Reconnect it: adb reconnect']);
+    expect(result.text.match(/Reconnect it/g)).toHaveLength(1);
+  });
+
+  it('a one-line read error adds no line', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.uiTree = async () => {
+      throw new Error('device offline');
+    };
+    const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 20, configPath: missing() });
+    expect(result.isError).toBe(true);
+    expect(result.text).not.toContain('↳ read error');
+  });
+});
+
 describe('scroll_until within (D78) — a selector or a rect, passed through; a malformed rect refused by the schema', () => {
   it('a selector: resolved on the first read — one that matches nothing stops before any swipe', async () => {
     const { call, fakes } = await connect({ android: renderedHome() });

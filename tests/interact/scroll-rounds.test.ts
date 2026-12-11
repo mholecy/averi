@@ -10,7 +10,7 @@ import { parseDump, zeroAreaView } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
 import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
-import { awaitingRender } from '../../src/ui-tree/miss.js';
+import { awaitingRender, readAdviceCarried } from '../../src/ui-tree/miss.js';
 import { containsPoint } from '../../src/ui-tree/geometry.js';
 import { BACK, coverOver, decided, drawnFor, failureOf, match, NO_BACK, play, resultOf, strokeCovers, strokesToward, treeOf, type Played, type Row } from '../helpers/rounds.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
@@ -155,17 +155,22 @@ describe('round — the judgement and the stop', () => {
     );
   });
 
-  // One line quotes a read error's first line, the cause — never the advice beneath it (ui-tree/miss.ts#unreadWords,
-  // A150). Before A150 the whole message was spliced in, its advice paragraph breaking the one-line reply.
-  it('a failed read\'s error is quoted by its first line, whether no read succeeded or the last one failed', () => {
+  // The sentence quotes a read error's first line, the cause — never the advice beneath it (ui-tree/miss.ts#unreadWords,
+  // A150): that goes once on a `↳ read error` line beneath the sentence, and rides on the error as data (A165).
+  it('a failed read\'s error is quoted by its first line, whether no read succeeded or the last one failed; its advice beneath, carried', () => {
     const empty: Row = { error: 'idb returned an empty accessibility tree (Application)\nThe app may still be rendered: compare with screenshot' };
-    const never = failureOf(play({ ...SCROLLING, direction: 'up' }, [empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button').message;
-    expect(never).toMatch(/— no UI tree read succeeded, and no swipe is drawn blind \(it could land on a sheet, alert or cover over the screen\) — last UI tree read failed: idb returned an empty accessibility tree \(Application\)$/);
-    expect(never).not.toContain('may still be rendered');
-    const failedLast = failureOf(play(SCROLLING, [{ found: [button(50_000)] }, empty, empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button').message;
-    expect(failedLast).toContain('last UI tree read failed: idb returned an empty accessibility tree (Application)');
-    expect(failedLast).not.toContain('\n');
-    expect(failedLast).not.toContain('may still be rendered');
+    const advice = '↳ read error: The app may still be rendered: compare with screenshot';
+    const never = failureOf(play({ ...SCROLLING, direction: 'up' }, [empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button');
+    const [sentence, ...beneath] = never.message.split('\n');
+    expect(sentence).toMatch(/— no UI tree read succeeded, and no swipe is drawn blind \(it could land on a sheet, alert or cover over the screen\) — last UI tree read failed: idb returned an empty accessibility tree \(Application\)$/);
+    expect(beneath).toEqual([advice]);
+    expect(readAdviceCarried(never)).toBe('The app may still be rendered: compare with screenshot');
+    const failedLast = failureOf(play(SCROLLING, [{ found: [button(50_000)] }, empty, empty, empty, { ...empty, elapsedMs: SCROLLING.timeoutMs }]), 'id:submit_button');
+    const [last, ...under] = failedLast.message.split('\n');
+    expect(last).toContain('last UI tree read failed: idb returned an empty accessibility tree (Application)');
+    expect(last).not.toContain('may still be rendered');
+    expect(under).toEqual([advice]);
+    expect(readAdviceCarried(failedLast)).toBe('The app may still be rendered: compare with screenshot');
   });
 
   it('once a read has read, a failed read later in the call strokes on: the read before it is the evidence, and the next read is compared with it', () => {
@@ -2807,13 +2812,17 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
     const carousel = node({ role: 'scrollable', scrollAxis: 'horizontal', rect: { x: 0, y: 640, width: 402, height: 200 }, children: [card] });
     const tree = node({ role: 'container', unclippedFrames: true, rect: { ...IPHONE_BOX }, children: [node({ role: 'scrollable', scrollAxis: 'vertical', rect: { x: 0, y: 100, width: 402, height: 560 }, children: [carousel] })] });
     const band: Rect = { x: 0, y: 650, width: 402, height: 224 };
-    const failed: Row = { error: 'boom', screen: { box: band, boxes: [band], oriented: band, from: 'device' } };
+    const failed: Row = { error: 'boom\nRelaunch it', screen: { box: band, boxes: [band], oriented: band, from: 'device' } };
     const played = play({ ...IPHONE, fully: true, timeoutMs: 15_000 }, [{ tree, found: [card] }, failed, failed, failed, failed]);
     expect(played.steps.map((s) => s.do)).toEqual(['stroke', 'confirm', 'confirm', 'confirm', 'stop']);
     expect(played.outcome).toMatchObject({ kind: 'across', swipes: 1, toward: 'down', unread: true, across: { rect: { x: 0, y: 640, width: 402, height: 200 }, axis: 'horizontal' } });
-    const message = failureOf(played, 'label:"My Account"').message;
+    const failure = failureOf(played, 'label:"My Account"');
+    const [message, ...beneath] = failure.message.split('\n');
     expect(message).toContain('— last UI tree read failed: boom — its scroll view 0,640 402x200 scrolls horizontally, so a swipe down over it would move nothing but may press what it touches down on — scroll_until with direction left or right');
     expect(message).not.toContain('the tree shows');
+    // The read error's later lines, which the sentence's one-line quote leaves out, beneath it once (A165).
+    expect(beneath).toEqual(['↳ read error: Relaunch it']);
+    expect(readAdviceCarried(failure)).toBe('Relaunch it');
   });
 
 });

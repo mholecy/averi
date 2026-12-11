@@ -15,7 +15,6 @@ import {
   pollOnVerdict,
   pollTimeoutMessage,
   pollTree,
-  readErrorAdvice,
   readErrorLine,
   Undecided,
   type FirstSample,
@@ -24,7 +23,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
+import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, readAdviceCarried, timeoutError, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -1625,7 +1624,7 @@ export class FlowEngine {
         // #missNote): on a tree that lists the active window only the interstitial may be beneath a sheet it does not list.
         const reason = e instanceof ElementNotFoundError ? withMissNote('(not present)', e.miss) : `(${skipReason(e)})`;
         this.log('optional', `skipped ${this.optionalSubject(s)} ${reason}`);
-        this.advise(readErrorAdvice(errorMessage(e)));
+        this.advise(readAdviceCarried(e));
       }
     }
   }
@@ -1853,10 +1852,11 @@ export class FlowEngine {
 
   /**
    * A read error's later lines (ui-tree/miss.ts#unreadAdvice) — what a one-line quote of it leaves out: the `optional:`
-   * skip line, the `⚠ detect` line, a failed `assert` line — as one `READ_ADVICE` line right after the first line that
-   * quotes it, and never again in this run (A165). Every later quote of the same error is its first line alone, so a
-   * stuck idb probed ten times says its paragraph of advice once. `guard` drops the line when the error a run fails on
-   * says the same words beneath its headline.
+   * skip line (the words its error carries, ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line
+   * — as one `READ_ADVICE` line after the line, or the assert block, that first quotes it, and never again in this run
+   * (A165). Every later quote of the same error is its first line alone, so a stuck idb probed ten times says its
+   * paragraph of advice once. `guard` drops the line when the error a run fails on carries the same words, which its
+   * message says.
    */
   private advise(advice: string | undefined): void {
     if (advice === undefined || this.advised.has(advice)) return;
@@ -1877,10 +1877,11 @@ export class FlowEngine {
       return await fn();
     } catch (e) {
       const message = this.redact(errorMessage(e));
-      // The error's own read error, whole beneath its headline (read-tree.ts#pollTimeoutMessage), says the advice: the
-      // trace's line for it would be its second saying (`advise`).
-      const said = message.replace(/\s+/g, ' ');
-      const trace = this.trace.filter((t) => t.action !== READ_ADVICE || t.detail === undefined || !said.includes(t.detail));
+      // An error that carries a read error's advice says it in its message (ui-tree/miss.ts#UnreadError): the trace's
+      // line of the same words would be their second saying (`advise`).
+      const carried = readAdviceCarried(e);
+      const said = carried === undefined ? undefined : this.redact(carried);
+      const trace = this.trace.filter((t) => t.action !== READ_ADVICE || t.detail !== said);
       // The environment line alone is not a step — do not dress it up as one.
       const steps = trace.filter((t) => !t.action.startsWith('environment '));
       throw new FlowError(
@@ -1965,7 +1966,8 @@ export function waitTimeoutHint(
  * word): the headline, and beneath it the read error whole or the miss's note (`waitTimeoutHint`). It carries the
  * miss (`WaitMissedError`) only where that note is what the message says beneath the headline — never after a failed
  * read, which the message says whole in the note's place and whose raw error must not ride out on the error
- * (ui-tree/miss.ts#CarriedMiss, which the compiler holds; ADR 0043). Pure.
+ * (ui-tree/miss.ts#CarriedMiss, which the compiler holds; ADR 0043): that one is a ui-tree/miss.ts#UnreadError,
+ * carrying only the words a one-line quote of the read error leaves out. Pure.
  */
 export function waitTimeoutError(
   cond: Condition | undefined,
@@ -1975,7 +1977,7 @@ export function waitTimeoutError(
 ): Error {
   const { hint, miss } = waitTimeoutHint(cond, last);
   const message = pollTimeoutMessage(what, timeoutMs, last.readError, hint === undefined ? [] : [hint]);
-  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : new Error(message);
+  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : timeoutError(message, last.readError);
 }
 
 /**

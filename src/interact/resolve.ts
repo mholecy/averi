@@ -3,7 +3,7 @@ import { describeElementSpec } from '../ui-tree/element-spec.js';
 import { lookOn } from '../ui-tree/look.js';
 import { listedText, type NamingPolicy } from '../ui-tree/node-words.js';
 import { dialectOf } from '../ui-tree/dialect.js';
-import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUndecided, presentedAloneHeadline, type Miss } from '../ui-tree/miss.js';
+import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUndecided, presentedAloneHeadline, timeoutError, type Miss } from '../ui-tree/miss.js';
 import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample } from '../ui-tree/read-tree.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
@@ -146,8 +146,8 @@ export class AmbiguityRefusal extends Error {}
  *   no tree at all nor one that read a few and then lost the device: the
  *   last read's error is the fresher fact (the rule pollTimeoutMessage
  *   applies to its hint, ui-tree/read-tree.ts), and "not present" would be
- *   a claim about a screen nobody could see at the end. That timeout stays
- *   a plain Error with the read error beneath its headline, so a dead
+ *   a claim about a screen nobody could see at the end. That timeout is
+ *   an UnreadError (ui-tree/miss.ts) with the read error beneath its headline, so a dead
  *   device never reads "(not present)" in an optional skip.
  * - Nor one whose last read was BARE (ui-tree/miss.ts's `bare`: a launch's
  *   decor or splash, a layer holding only a spinner) — that read decided
@@ -358,16 +358,17 @@ export async function resolveSettled(
         late.tree === undefined
           ? `${found}, but no second read came within the budget to confirm its position`
           : `${found}; the one read after the budget did not find it again`;
-      throw new Error(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${after})`, timeoutMs, readError));
+      throw timeoutError(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${after})`, timeoutMs, readError), readError);
     }
   }
   if (sighted) {
-    throw new Error(
+    throw timeoutError(
       pollTimeoutMessage(
         `element ${describeTarget(target)} to hold still (found, but never at the same position in two consecutive reads)`,
         timeoutMs,
         readError,
       ),
+      readError,
     );
   }
   throw await notFound(adapter, target, { timeoutMs, timeoutFixed: opts.timeoutFixed }, outcome);
@@ -411,7 +412,8 @@ export function absenceError(message: string, seen: WaitEvidence): Error {
  * The last tree is first marked by the window manager's word on its window, when it may type it (one call, on this
  * miss only: ui-tree/window-mark.ts#markedForMiss).
  * The miss's note goes beneath the headline (pollTimeoutMessage says a failed last
- * read's whole error there instead: `unread`). A `presented` miss says itself in place of the
+ * read's whole error there instead: `unread`, thrown as a ui-tree/miss.ts#UnreadError carrying what a one-line quote
+ * of that error leaves out). A `presented` miss says itself in place of the
  * headline, as a plain Error: beneath a presented window listed alone the target is
  * not known absent — nobody saw the screen beneath (an optional step is skipped with
  * this headline, never "(not present)", as scroll_until's stop there). A `bare` miss
@@ -436,6 +438,7 @@ async function notFound(
   const hints = [keyboard, missNote(miss)].filter((h) => h !== undefined);
   const message = pollTimeoutMessage(`element ${describeTarget(target)} to appear`, timeoutMs, outcome.readError, hints);
   if (miss.of === 'bare') return new MissedError(message, miss);
+  if (outcome.readError !== undefined) return timeoutError(message, outcome.readError);
   return absenceError(message, { sighted: false, ...outcome, miss });
 }
 

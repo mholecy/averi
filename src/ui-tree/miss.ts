@@ -313,21 +313,56 @@ export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHea
  * What `unreadWords` leaves out — a read error's later lines (idb's empty tree's advice, an ExecError's argv and
  * stderr beneath its first line), trimmed and joined as one line — or `undefined` when it has none. A reply that
  * quotes a read error on one line says this once, as a `READ_ADVICE` line (A165): flow/engine.ts#FlowEngine's trace,
- * run/run-reply.ts#legText for the asserts. Like `unreadWords`, the scrubbed `message` alone (ADR 0043).
+ * run/run-reply.ts#legText for the asserts; a thrown error carries it as data (`UnreadError`). Like `unreadWords`, the
+ * scrubbed `message` alone (ADR 0043).
  */
-export const unreadAdvice = (error: Error): string | undefined => adviceOf(error.message.split('\n').slice(1));
-
-/**
- * A read error's later lines as one line, `undefined` when none holds a word — `unreadAdvice`'s, and
- * read-tree.ts#readErrorAdvice's.
- */
-export const adviceOf = (later: readonly string[]): string | undefined => {
-  const said = later.map((line) => line.trim()).filter((line) => line !== '');
+export const unreadAdvice = (error: Error): string | undefined => {
+  const said = error.message.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '');
   return said.length === 0 ? undefined : said.join(' ');
 };
 
 /** The label of the line a reply says a read error's advice on (`unreadAdvice`): `↳ read error: <advice>`. */
 export const READ_ADVICE = '↳ read error';
+
+/** `advice` on its line (`READ_ADVICE`), as a reply's text says it. */
+export const readAdviceLine = (advice: string): string => `${READ_ADVICE}: ${advice}`;
+
+/**
+ * A failure whose message quotes the last read's failed error, carrying what a one-line quote of that error leaves out
+ * (`readAdvice`, `unreadAdvice` of it; `undefined` when it has no later lines) as data, never parsed back out of the
+ * message. Its message says those words itself — the whole error beneath a poll timeout's headline
+ * (read-tree.ts#pollTimeoutMessage), or a one-line quote with its `READ_ADVICE` line last (`withReadAdvice`) — so a
+ * reader that quotes it on one line (flow/engine.ts's `optional:` skip) says the carried words once on their own line,
+ * and one that says the message whole says nothing more. Only the words ride, never the read error (ADR 0043).
+ */
+export class UnreadError extends Error {
+  readonly readAdvice: string | undefined;
+
+  constructor(message: string, readError: Error, options?: ErrorOptions) {
+    super(message, options);
+    this.readAdvice = unreadAdvice(readError);
+  }
+}
+
+/** The advice `e` carries (`UnreadError`), when it is one and its read error had later lines. */
+export const readAdviceCarried = (e: unknown): string | undefined => (e instanceof UnreadError ? e.readAdvice : undefined);
+
+/**
+ * A poll timeout's failure (read-tree.ts#pollTimeoutMessage's `message`): an `UnreadError` when its last read failed
+ * (`readError`), a plain Error otherwise.
+ */
+export const timeoutError = (message: string, readError: Error | undefined): Error =>
+  readError === undefined ? new Error(message) : new UnreadError(message, readError);
+
+/**
+ * A one-line reply that quotes `readError` (`unreadWords`) as an `UnreadError`, with the words that quote leaves out on
+ * a `READ_ADVICE` line beneath it when there are any: `scroll_until`'s failure on a read that failed
+ * (interact/scroll-text.ts#scrollFailure), whose message the MCP tool replies whole and a flow quotes by its first line.
+ */
+export const withReadAdvice = (message: string, readError: Error): UnreadError => {
+  const advice = unreadAdvice(readError);
+  return new UnreadError(advice === undefined ? message : `${message}\n${readAdviceLine(advice)}`, readError);
+};
 
 /** What a caller that can set no timeout can do instead of a longer one (`bareNote`): an assert waits as long as it is told. */
 const TIMED_ASSERT_FIRST = 'asserting it present with a longer timeout first';

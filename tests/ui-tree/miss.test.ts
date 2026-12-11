@@ -27,6 +27,11 @@ import {
   type Miss,
   bareNote as bareNoteOf,
   READ_ADVICE,
+  readAdviceCarried,
+  readAdviceLine,
+  timeoutError,
+  UnreadError,
+  withReadAdvice,
 } from '../../src/ui-tree/miss.js';
 import { bareReadingOf } from '../../src/ui-tree/bare-tree.js';
 import type { Target } from '../../src/ui-tree/selectors.js';
@@ -184,6 +189,38 @@ describe('missNote — the words, once', () => {
     expect(unreadAdvice(new Error('idb gone'))).toBeUndefined();
     expect(unreadAdvice(new Error('idb gone\n  \n'))).toBeUndefined();
     expect(READ_ADVICE).toBe('↳ read error');
+  });
+});
+
+// A165's review (M3): the advice rides on the error as data, never parsed back out of its message.
+describe('UnreadError — a failure quoting a failed read, carrying what a one-line quote of it leaves out', () => {
+  const offline = new Error('device offline\n  Use  adb  reconnect\n');
+
+  it('carries unreadAdvice of the read error, its runs of spaces kept; a one-line read error carries none', () => {
+    const e = new UnreadError('Timed out', offline);
+    expect(e.readAdvice).toBe('Use  adb  reconnect');
+    expect(readAdviceCarried(e)).toBe('Use  adb  reconnect');
+    expect(readAdviceCarried(new UnreadError('Timed out', new Error('device offline')))).toBeUndefined();
+    expect(readAdviceCarried(new Error('Timed out\n  (last UI tree read failed: a\n   b)'))).toBeUndefined();
+  });
+
+  it('timeoutError: an UnreadError only when the last read failed, the message as given', () => {
+    const failed = timeoutError('Timed out\n  (x)', offline);
+    expect(failed).toBeInstanceOf(UnreadError);
+    expect(failed.message).toBe('Timed out\n  (x)');
+    const plain = timeoutError('Timed out', undefined);
+    expect(plain).not.toBeInstanceOf(UnreadError);
+    expect(plain.message).toBe('Timed out');
+  });
+
+  it('withReadAdvice: the advice on its own line beneath the message, once; none for a one-line read error', () => {
+    expect(readAdviceLine('a b')).toBe('↳ read error: a b');
+    const e = withReadAdvice('scroll_until x failed — last UI tree read failed: device offline', offline);
+    expect(e.message).toBe('scroll_until x failed — last UI tree read failed: device offline\n↳ read error: Use  adb  reconnect');
+    expect(e.readAdvice).toBe('Use  adb  reconnect');
+    const one = withReadAdvice('scroll_until x failed', new Error('device offline'));
+    expect(one.message).toBe('scroll_until x failed');
+    expect(one).toBeInstanceOf(UnreadError);
   });
 });
 

@@ -4,7 +4,7 @@ import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type Qu
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
 import { UNLOCATED_KEYBOARD } from '../ui-tree/keyboard-cover.js';
 import { tapPoint } from '../ui-tree/selectors.js';
-import { bareNote, ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote } from '../ui-tree/miss.js';
+import { bareNote, ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote, withReadAdvice } from '../ui-tree/miss.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { coverClause, marginBand, type Cover } from '../ui-tree/cover.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
@@ -577,15 +577,19 @@ const pointText = (p: Point): string => `(${p.x},${p.y})`;
  * alone), so an `optional:` scroll_until to an element not on this screen is
  * skipped "(not present)" like a tap or a fill would be; on a bare read or
  * beneath such a layer it is a plain Error, its note already inside its one
- * line, and the skip says that line. `describe` is the target as
+ * line, and the skip says that line. One whose sentence quotes a failed read (`bound`, `across`: `quotedRead`) is a
+ * ui-tree/miss.ts#UnreadError, the read error's later lines on a `↳ read error` line beneath the sentence: the MCP
+ * reply says them once, and a flow quotes the sentence alone and says the words it carries. `describe` is the target as
  * the caller spelled it (resolve.ts#describeTarget). `within` a within.ts#WithinRefusedError, its refusal's kind on
  * it (D81). `remedy`: how the caller names a scroll view as `within` (`WITHIN_REMEDY`) — its rect (the MCP tool, the
  * default) or an element spec (a flow, D81, which cannot give a rect) — chosen here, once, for every sentence.
  */
 export function scrollFailure(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: string, remedy: WithinRemedyForm = 'rect'): Error {
-  const { message, absence } = failureText(o, describe, WITHIN_REMEDY[remedy]);
+  const { message, absence, unread } = failureText(o, describe, WITHIN_REMEDY[remedy]);
   const full = `${message}${endTurnText(o.endTurn)}${detentText(o.detent)}`;
   if (o.kind === 'within') return new WithinRefusedError(full, o.refused.of);
+  // A last read that failed is never absence (absenceError's own rule): no ElementNotFoundError is lost here.
+  if (unread !== undefined) return withReadAdvice(full, unread);
   return absence === undefined ? new Error(full) : absenceError(full, absence);
 }
 
@@ -596,8 +600,15 @@ const CONTENT_STOPS_SHORT: Record<ScrollViewCut['stopsShort'], string> = {
   both: 'its content stops short of the element at those edges (no room past them — a layout defect)',
 };
 
-/** `scrollFailure`'s sentence, one case per kind, and the evidence of absence for the kinds judged by it (`covered`, `bound`). */
-function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: string, remedy: WithinRemedy): { message: string; absence?: WaitEvidence } {
+/**
+ * `scrollFailure`'s sentence, one case per kind, the evidence of absence for the kinds judged by it (`covered`,
+ * `bound`), and the read error the sentence quotes on one line (`unread`, `quotedRead`).
+ */
+function failureText(
+  o: Exclude<ScrollOutcome, { kind: 'visible' }>,
+  describe: string,
+  remedy: WithinRemedy,
+): { message: string; absence?: WaitEvidence; unread?: Error } {
   switch (o.kind) {
     case 'stuck': {
       const { short, viewport } = o;
@@ -813,7 +824,11 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
         o.presented === undefined
           ? ''
           : `. The next swipe would have touched down at ${landingText(o.presented)} — ${presentedRemedy('touch', o.presented.layer)}`;
-      return { message: `scroll_until ${describe} failed ${boundText(o.by, o.swipes, remedy)} — ${shortText(o.short)}${turned}${shown}${unlocated}${presented}`, absence: o.evidence };
+      return {
+        message: `scroll_until ${describe} failed ${boundText(o.by, o.swipes, remedy)} — ${shortText(o.short)}${turned}${shown}${unlocated}${presented}`,
+        absence: o.evidence,
+        ...quotedRead(o.short),
+      };
     }
     case 'changed':
       return { message: changedText(o, describe) };
@@ -829,7 +844,10 @@ function failureText(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: s
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       // The bound's words quote the last rect themselves.
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
-      return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes, o.unread === true)}${last}` };
+      return {
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes, o.unread === true)}${last}`,
+        ...(judged === undefined || held ? quotedRead(short) : {}),
+      };
     }
   }
 }
@@ -1330,9 +1348,16 @@ function unseenText({ strokes, within, toward }: UnseenStrokes): string {
 }
 
 /**
+ * The read error `shortText` quotes on one line (`readFailed`, `neverRead`), for the failure to carry what that quote
+ * leaves out (ui-tree/miss.ts#withReadAdvice).
+ */
+const quotedRead = (short: Shortfall): { unread?: Error } =>
+  short.of === 'readFailed' || short.of === 'neverRead' ? { unread: short.error } : {};
+
+/**
  * What the target was short of at the bound — one switch over the shortfall. A failed tree read (`readFailed`,
  * `neverRead`) is the device's fault, not a reading, quoted by its first line as every one-line reply quotes it
- * (ui-tree/miss.ts#unreadWords). A bare last read (`bare`) is said in the words of a wait's bare miss
+ * (ui-tree/miss.ts#unreadWords); its later lines go beneath the sentence (`scrollFailure`). A bare last read (`bare`) is said in the words of a wait's bare miss
  * (ui-tree/miss.ts#bareNote), after the rule that held the swipe.
  */
 function shortText(short: Shortfall): string {

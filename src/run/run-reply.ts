@@ -1,5 +1,5 @@
 import type { DeviceAdapter } from '../adapters/types.js';
-import { READ_ADVICE } from '../ui-tree/miss.js';
+import { readAdviceLine } from '../ui-tree/miss.js';
 import { errorHeadline } from '../util/error-message.js';
 import { resultText, type AssertResult } from '../verify/assert.js';
 import { captureFrame, unsettledNote, type Frame } from '../verify/capture.js';
@@ -47,7 +47,7 @@ const frameNote = (final: FinalFrame): string | undefined =>
  * engine's trace says it (flow/engine.ts#FlowEngine): none the trace above already says (A165).
  */
 const formatAsserts = (results: AssertResult[], trace: string): string => {
-  const advice = new Set(results.map((r) => r.readAdvice).filter((a): a is string => a !== undefined).map((a) => `${READ_ADVICE}: ${a}`));
+  const advice = new Set(results.map((r) => r.readAdvice).filter((a): a is string => a !== undefined).map(readAdviceLine));
   const unsaid = [...advice].filter((line) => !trace.split('\n').includes(line));
   return [...results.map((r) => `${r.pass ? 'PASS' : 'FAIL'}  ${resultText(r)}`), ...unsaid].join('\n');
 };

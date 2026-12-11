@@ -12,7 +12,6 @@ import {
   pollTimeoutMessage,
   pollTree,
   SETTLE_FLOOR_MS,
-  readErrorAdvice,
   readErrorLine,
   readTreeOrThrow,
   readTreeOrMiss,
@@ -745,23 +744,5 @@ describe('readErrorLine — a poll timeout\'s read error on one line, read back 
 
   it('a one-line read error followed by a line of something else keeps its own closing parenthesis, nothing added', () => {
     expect(readErrorLine('Timed out\n  (last UI tree read failed: a)\nsomething else')).toBe('(last UI tree read failed: a)');
-  });
-});
-
-describe('readErrorAdvice — what readErrorLine leaves out, the read error\'s later lines, as one line (A165)', () => {
-  it('the later lines of the parenthesis beneath the headline, re-indent and closing parenthesis taken off', () => {
-    const message = pollTimeoutMessage('state s', 300, new Error('idb returned an empty accessibility tree (an empty list)\nCompare with screenshot;\nthen relaunch (terminate_app)'));
-    expect(readErrorAdvice(message)).toBe('Compare with screenshot; then relaunch (terminate_app)');
-  });
-
-  it('a one-line read error, no read error, or one quoted further down has none', () => {
-    expect(readErrorAdvice(pollTimeoutMessage('element id:"x"', 300, new Error('device offline (adb)')))).toBeUndefined();
-    expect(readErrorAdvice(pollTimeoutMessage('element id:"x"', 300, undefined, ['no tree read contained id:"x"']))).toBeUndefined();
-    expect(readErrorAdvice('Flow f failed\n  trace line\n  (last UI tree read failed: a\n   b)')).toBeUndefined();
-  });
-
-  it('stops at the parenthesis: a line after it that is not its own is not advice', () => {
-    expect(readErrorAdvice('Timed out\n  (last UI tree read failed: a\n   b)\nsomething else')).toBe('b');
-    expect(readErrorAdvice('Timed out\n  (last UI tree read failed: a\n   b)\n  (a hint)')).toBe('b');
   });
 });

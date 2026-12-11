@@ -2249,13 +2249,22 @@ line, an assert's detail. The rest of the error — idb's empty-tree advice (ter
 stuck idb told the agent the cause four times and what to do never. A thrown poll timeout says it whole beneath its
 headline (read-tree.ts#pollTimeoutMessage), which stays.
 
-**Decision.** The later lines are said once per reply, as one line `↳ read error: <the later lines joined>` right after
-the first line that quotes the error (ui-tree/miss.ts#unreadAdvice, read-tree.ts#readErrorAdvice for a poll timeout's
-message). In a flow the engine keeps a per-run set (flow/engine.ts#FlowEngine `advise`); a failing run whose error says
-the same words beneath its headline drops the trace's line, so the words are never said twice. The asserts carry
-theirs beside the detail (verify/assert.ts#AssertResult `readAdvice`, only when the detail quotes the read error), and
+**Decision.** The later lines are said once per reply, as one line `↳ read error: <the later lines joined>` after the
+line, or the assert block, that first quotes it (ui-tree/miss.ts#unreadAdvice). They travel as data, never parsed back
+out of a message: a thrown failure whose message quotes a failed read is a ui-tree/miss.ts#UnreadError carrying them
+as `readAdvice` — a poll timeout's (interact/resolve.ts#notFound, resolveSettled's hold-still timeouts,
+flow/engine.ts#waitTimeoutError), which says the error whole beneath its headline, and `scroll_until`'s on a read that
+failed (interact/scroll-text.ts#scrollFailure), whose one-line sentence gets the `↳ read error` line beneath it, so the
+MCP reply says it once. In a flow the engine keeps a per-run set (flow/engine.ts#FlowEngine `advise`), and an
+`optional:` skip advises what its error carries; a failing run drops the trace's line exactly when the error it fails
+on carries the same words, which its message says, so the words are never said twice. The asserts carry theirs beside
+the detail (verify/assert.ts#AssertResult `readAdvice`, only when the detail quotes the read error), and
 run/run-reply.ts#legText says each distinct one once beneath the assert lines, none the trace already says. Every
 one-line quote is unchanged: the advice never enters a parenthesis.
 
-**What it changes.** A trace or assert reply whose read error has more than one line gains one line. Golden over
-tests/fixtures/truth: `## Changed: 0` (its rows read no tree that fails).
+Rejected: reading the advice back out of a poll timeout's message, and dropping the trace's line when the failing
+message holds its words as a substring, whitespace collapsed. An advice holding a run of spaces is then said twice, and
+an advice of one word the failing wait's own headline holds (`home`) is said nowhere.
+
+**What it changes.** A trace, assert reply or `scroll_until` reply whose read error has more than one line gains one
+line. Golden over tests/fixtures/truth: `## Changed: 0` (its rows read no tree that fails).
