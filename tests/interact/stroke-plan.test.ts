@@ -1380,6 +1380,76 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     expect(stroke.points.from.x).toBe(540);
   });
 
+  it('landscape: no lane is searched (the bands are read in portrait only) — a stroke a clickable would take is refused, never drawn on the 3-button bar (x 2112) or the gesture handle (y 1024)', () => {
+    const wide: Rect = { x: 0, y: 0, width: 2220, height: 1080 };
+    const land = (children: UiNode[]) => screenOf(children, { rect: { ...wide } });
+    // Portrait-shaped the same, these would be drawn in the lane beside the node, TOUCH_SLOP off it: x 2112, y 1024.
+    for (const toward of ['down', 'up'] as const) {
+      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2088, height: 1080 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
+    }
+    for (const toward of ['right', 'left'] as const) {
+      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2220, height: 1000 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
+    }
+    // A stroke that presses nothing stands, as in portrait; a box as wide as tall is not landscape.
+    expect(sends(planOn(land([clickable({ x: 0, y: 0, width: 400, height: 1080 })]), 'down', { gesture: wide })).points.from.x).toBe(1110);
+    const square: Rect = { x: 0, y: 0, width: 1080, height: 1080 };
+    expect(sends(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square })).points.from.x).toBe(976);
+  });
+
+  it('a clickable whose descendant under the touch-down takes the drag is not pressed: a clickable root over a WebView is stroked as if it took no click, all four ways', () => {
+    const web = (): UiNode => node({ role: 'webview', rect: { ...BANDED } });
+    const plain = screenOf([node({ role: 'other', rect: { ...BOX }, children: [web()] })]);
+    const root = screenOf([clickable({ ...BOX }, { children: [web()] })]);
+    for (const toward of ['down', 'up', 'left', 'right'] as const) {
+      expect(sends(planOn(root, toward, { usable: BANDED })).points).toEqual(sends(planOn(plain, toward, { usable: BANDED })).points);
+    }
+  });
+
+  it('a clickable card wrapping a WebView: a vertical stroke touching down on the WebView is sent at the centre', () => {
+    const card = clickable({ x: 40, y: 200, width: 1000, height: 1900 }, { children: [node({ role: 'webview', rect: { x: 40, y: 260, width: 1000, height: 1800 } })] });
+    for (const toward of ['down', 'up'] as const) expect(sends(planOn(screenOf([card]), toward, { usable: BANDED })).points.from.x).toBe(540);
+  });
+
+  it('so does one under a descendant that takes a click itself — then that one is the node asked, and a lane may cross the WebView beside it', () => {
+    // A clickable root over a WebView, card-tall's T drawn over it: T is kept off (x 976, over the WebView), the root
+    // is not — the stretch beside T is the WebView's, which takes the drag.
+    const root = clickable({ ...BOX }, { identifier: 'root', children: [node({ role: 'webview', rect: { ...BANDED } }), clickable(T)] });
+    expect(sends(planOn(screenOf([root]), 'down', { usable: BANDED })).points.from.x).toBe(976);
+    // T wrapping a button that takes the touch-down: T is not pressed, the button is the node asked — and pressed.
+    const button = node({ role: 'button', identifier: 'B', rect: { x: 127, y: 222, width: 825, height: 1776 } });
+    expect(refusal(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: [button] })]), 'down'))).toMatchObject({ of: 'clickable', node: { identifier: 'B' } });
+    // `open`'s shape inside a clickable root: A holds the touch-down, not the lift-off, so neither is pressed.
+    const a = clickable({ x: 0, y: 1000, width: 1080, height: 1000 }, { identifier: 'A' });
+    expect(sends(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { identifier: 'root', children: [a] })]), 'down')).points.from.x).toBe(540);
+  });
+
+  it('a lane is searched across a clickable\'s scrollers, never across a descendant that takes a click: the line keeps off a toggle inside a field', () => {
+    // The field holds both ends of the stroke right (864 → 216 on row 1110); its Show toggle lies below that row.
+    const toggle = clickable({ x: 780, y: 1150, width: 200, height: 120 }, { identifier: 'toggle' });
+    const field = clickable({ x: 100, y: 1000, width: 880, height: 300 }, { identifier: 'field', children: [toggle] });
+    const stroke = sends(planOn(screenOf([field]), 'right'));
+    expect(stroke.points.from.y).toBe(1000 - TOUCH_SLOP);
+    expect(containsPoint(toggle.rect, stroke.points.from)).toBe(false);
+    // Only a scroller lying across the touch-down's row frees a lane: a WebView in the card's upper part, above the
+    // touch-down at 1776, does not — the stroke would still touch down and lift off on the card.
+    const card = clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: [node({ role: 'webview', rect: { x: 300, y: 100, width: 480, height: 600 } })] });
+    expect(refusal(planOn(screenOf([card]), 'down'))?.of).toBe('clickable');
+    // A clickable its WebView covers across bounds no lane, and neither does a WebView laid past its parent's side: B,
+    // holding the centre line, leaves the one stretch [0, 440), its line TOUCH_SLOP short of B.
+    const tall = (x: number, width: number): Rect => ({ x, y: 100, width, height: 2000 });
+    const a = clickable(tall(0, 200), { identifier: 'A', children: [node({ role: 'webview', rect: tall(250, 50) }), node({ role: 'webview', rect: tall(0, 200) })] });
+    expect(sends(planOn(screenOf([a, clickable(tall(440, 640), { identifier: 'B' })]), 'down')).points.from.x).toBe(440 - TOUCH_SLOP);
+  });
+
+  it('a clickable holding only plain descendants (text, an image, a WebView no one sees) is pressed as before: moved beside, or refused', () => {
+    const texts = (): UiNode[] => [node({ role: 'text', label: 'Title', rect: { x: 127, y: 300, width: 825, height: 1600 } }), node({ role: 'image', rect: { x: 127, y: 1000, width: 825, height: 900 } })];
+    expect(sends(planOn(screenOf([clickable(T, { children: texts() })]), 'down', { usable: BANDED })).points.from.x).toBe(976);
+    expect(refusal(planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 }, { children: texts() })]), 'down'))?.of).toBe('clickable');
+    // A WebView `hidden` takes no drag.
+    const web = node({ role: 'webview', rect: { ...T }, hidden: true });
+    expect(sends(planOn(screenOf([clickable(T, { children: [web] })]), 'down', { usable: BANDED })).points.from.x).toBe(976);
+  });
+
   it('a round whose tree did not read keeps off the clickables of the last read that read', () => {
     const tree = screenOf([clickable(T)]);
     const first = planOn(tree, 'down');
