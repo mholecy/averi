@@ -77,6 +77,16 @@ describe('readingMatch', () => {
     expect(readingMatch('^caf\\x65$', 'café')?.folded?.of).toBe('reading');
   });
 
+  it('an octal escape naming a character outside ASCII counts as one naming a fold character; a backreference does not', () => {
+    // `\351` is `é` in a pattern without the `u` flag: run on the folded reading, the lookbehind would never see it.
+    expect(new RegExp('(?<!\\351)s$').test('cafés')).toBe(false);
+    expect(readingMatch('(?<!\\351)s$', 'cafés')).toBeUndefined();
+    // `\100` is `@`, ASCII; `\1` names a group — neither names a fold character.
+    expect(readingMatch('^caf\\100$', 'caf@')).toEqual({});
+    expect(readingMatch('^ca\\100e$', 'ca@é')?.folded?.of).toBe('reading');
+    expect(readingMatch('^(e)\\1s$', 'eés')?.folded?.of).toBe('reading');
+  });
+
   it('a folded pattern the engine cannot run is no match, never a throw', () => {
     // `’` ten thousand times compiles as written; folded, ten thousand `(?:')` groups overflow the stack on their first test.
     const pattern = '’'.repeat(10_000);

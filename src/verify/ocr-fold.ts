@@ -165,8 +165,15 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
 
 /**
  * Whether `source` names no character the fold changes — neither literally nor
- * by an escape (`\u2019`, `\xe9`; a doubled backslash before one counts too,
- * erring safe). Such a pattern is also tried, as written, on the folded
+ * by an escape. Every character the fold changes is outside ASCII, so every
+ * escape naming a character outside ASCII counts: `\u2019`, `\xe9`, and an
+ * octal escape from `\200` up (`\351` is `é`; in a pattern with that many
+ * groups it would be a backreference — counted all the same, erring safe). The
+ * rest name ASCII or no one character in a pattern without the `u` flag, as
+ * `readingMatch` runs every pattern: a shorter octal escape and `\0` stay
+ * below `\200`, `\cA` is a control character, `\1` a backreference, `\u{e9}`
+ * and `\p{L}` a `u` repeated and a `p`. A doubled backslash before one counts
+ * too, erring safe. Such a pattern is also tried, as written, on the folded
  * reading, so what it accepts of a typographic or accented character it
  * accepts of that character's ASCII form too: a literal `'` matches a `’`
  * read, and so does a class or escape that leaves typographic and accented
@@ -177,7 +184,9 @@ function ocrFoldPattern(source: string): { source: string; folded: [string, stri
  */
 function foldFree(source: string): boolean {
   if (ocrFold(source) !== source) return false;
-  for (const m of source.matchAll(/\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2}))/g)) {
+  for (const m of source.matchAll(/\\(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[23][0-7]{2})/g)) {
+    // No hex digits: an octal escape, `\200` or above.
+    if (m[1] === undefined && m[2] === undefined) return false;
     if (parseInt(m[1] ?? m[2], 16) > 0x7f) return false;
   }
   return true;
