@@ -14,7 +14,7 @@ import {
   warnedSaid, allPassed, ASSERT_SUMMARY, ASSERTS_FAILED, bareEntry, callReply, claimsDone, claimsVisible, flowDone,
   dismissalCover, failedClosedUnchecked, firstLine, focusTextNotReadSaid, hedgesCut, keyboardUnlistedSaid,
   missedTarget, movedTap, namesKeyboard, notInTree, ownWords, readingOf, readSomething, screenChangedSaid,
-  screenUnchangedFor, scrollAdvice, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
+  screenUnchangedFor, UNCHANGED_PATTERNS, patternOf, scrollAdvice, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
 } from '../../scripts/truth/replies.js';
 import { refusalOf, type Typeable } from '../../src/adapters/typeable.js';
 import { revealText } from '../../src/ui-tree/sides.js';
@@ -602,6 +602,34 @@ describe('the reads\' bounds (T13)', () => {
   it('one unchanged stroke only where the tree proved the end (scroll-text.ts\'s `ends` sentence), never a bare "swiping down did not change the screen" (A178)', () => {
     expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: the tree lists the content of scrollable (0,0 402x874) ending at its bottom — content exhausted)')).toBe(1);
     expect(screenUnchangedFor('failed after 1 swipe (swiping down did not change the screen: content exhausted)')).toBeUndefined();
+  });
+
+  it('patternOf: the stand-ins swapped, the end sought past them; a stand-in or a cut not in the sentence throws', () => {
+    const open = { at: '(', keep: true } as const;
+    expect(patternOf('after 3 (the last 77, swiping up: x)', { at: '(', keep: false }, { at: ':', keep: false }, { count: '77' }))
+      .toBe('the last (\\d+), swiping up');
+    // The name holds the end's cut: the end is the one past it.
+    expect(patternOf('a (of S:1 at top: b)', open, { at: ':', keep: false }, { name: 'S:1' })).toBe('\\(of .+ at top');
+    // A cut at the sentence's first character is found.
+    expect(patternOf('(of S at top)', open, { at: 'top', keep: true }, { name: 'S' })).toBe('\\(of .+ at top');
+    expect(() => patternOf('a (of S at top)', open, { at: ':', keep: false }, { name: 'S' })).toThrow(/":" is not in/);
+    expect(() => patternOf('a (of S at top)', open, { at: 'top', keep: true }, { name: 'T' })).toThrow(/"T" is not in/);
+    expect(() => patternOf('a of S at top', open, { at: 'top', keep: true }, {})).toThrow(/"\(" is not in/);
+  });
+
+  it('the eight patterns screenUnchangedFor derives from boundText, pinned: a rewording in src shows here (A187)', () => {
+    expect(Object.values(UNCHANGED_PATTERNS).flat().map((p) => p.source)).toMatchInlineSnapshot(`
+      [
+        "the last (\\d+), swiping up, did not change the screen",
+        "the last (\\d+), swiping down, did not change the screen",
+        "the last (\\d+), swiping left, did not change the screen",
+        "the last (\\d+), swiping right, did not change the screen",
+        "\\(swiping up did not change the screen: the tree lists the content of .+ ending at its top\\b",
+        "\\(swiping down did not change the screen: the tree lists the content of .+ ending at its bottom\\b",
+        "\\(swiping left did not change the screen: the tree lists the content of .+ ending at its left\\b",
+        "\\(swiping right did not change the screen: the tree lists the content of .+ ending at its right\\b",
+      ]
+    `);
   });
 
   it('screenUnchangedFor reads the exhausted bound as src/interact/scroll-text.ts#boundText writes it — the plain one '

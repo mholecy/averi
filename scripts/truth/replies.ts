@@ -6,7 +6,6 @@ import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
 import { EDGE_TOWARD } from '../../src/interact/swipe.js';
-import { UNMOVED_STROKES_EXHAUST } from '../../src/interact/scroll-rounds.js';
 import { nodeText } from '../../src/ui-tree/node-words.js';
 import { EDGES, rectText } from '../../src/ui-tree/geometry.js';
 import type { Rect } from '../../src/adapters/types.js';
@@ -405,60 +404,70 @@ export function swipesOf(reply: string): number | undefined {
   return m === null ? undefined : Number(m[1]);
 }
 
-/** The scroll view the derived patterns below render their sentences over: its name, as they read it, is any text. */
-const STAND_IN = { role: 'scrollable', label: null, identifier: '\u0000', rect: { x: 0, y: 0, width: 0, height: 0 } };
+/** Where a derived pattern starts or ends in its rendered sentence (`patternOf`): at `at`, itself kept or not. */
+interface PatternCut {
+  readonly at: string;
+  readonly keep: boolean;
+}
 
 /**
- * The proven end after one unmoved stroke, derived from src's exported builder (src/interact/scroll-text.ts#boundText,
- * its `ends`: "(swiping <dir> did not change the screen: the tree lists the content of <scroll view> ending at its
- * <edge>"), one pattern a way, from its parenthesis to its edge, each rendered over `STAND_IN`.
+ * A sentence src rendered over stand-ins (`count`: a number no other part of it says; `name`: a scroll view's), as a
+ * pattern's source: the text from `from` to `to` — `to` sought past both stand-ins — escaped, the count taken as
+ * `(\d+)` and the name as `.+`. Throws, when the module loads, if a stand-in or a cut is not in the sentence: a
+ * rewording in src fails every judge that reads replies, never widens a pattern unseen.
  */
-const PROVEN_END_ONE = (() => {
-  const name = nodeText(STAND_IN);
-  const ways = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
-    const text = boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: 1 } }, 1);
-    const at = text.indexOf(name);
-    const after = text.slice(at + name.length);
-    const edge = EDGE_TOWARD[way];
-    return `${escapeRegExp(text.slice(text.indexOf('('), at))}.+${escapeRegExp(after.slice(0, after.indexOf(edge) + edge.length))}\\b`;
-  });
-  return new RegExp(ways.join('|'));
-})();
-
-/**
- * The last strokes that left the screen unchanged, as the exhausted bound says them in both its sentences, derived from
- * src's exported builder (src/interact/scroll-text.ts#boundText: "(the last N, swiping <dir>, did not change the
- * screen: …"): one pattern a way, the words both renderings share after their parenthesis — the plain bound's (its
- * count scroll-rounds.ts#UNMOVED_STROKES_EXHAUST) and a proven end's after a stand-in count — up to their last word,
- * the count taken as any number. Should the two part before the count or the way, the shared words lose them, and
- * tests/truth/replies.test.ts's reads of both sentences fail.
- */
-const LAST_UNCHANGED = (Object.keys(EDGE_TOWARD) as Direction[]).map((way) => {
-  const standInCount = 987654321;
-  const counted = (text: string, count: number): string => {
-    const open = text.slice(text.indexOf('(') + 1);
-    const at = open.indexOf(String(count));
-    return `${open.slice(0, at)}\u0001${open.slice(at + String(count).length)}`;
+export function patternOf(rendered: string, from: PatternCut, to: PatternCut, stand: { readonly count?: string; readonly name?: string }): string {
+  const found = (what: string, at: number): number => {
+    if (at < 0) throw new Error(`scripts/truth/replies.ts#patternOf: ${JSON.stringify(what)} is not in ${JSON.stringify(rendered)}`);
+    return at;
   };
-  const plain = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree' }, 9), UNMOVED_STROKES_EXHAUST);
-  const proven = counted(boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: standInCount } }, 9), standInCount);
-  const words = plain.slice(0, [...plain].findIndex((c, at) => c !== proven[at])).replace(/\W+$/, '');
-  return new RegExp(escapeRegExp(words).replace('\u0001', '(\\d+)'));
-});
+  const start = found(from.at, rendered.indexOf(from.at)) + (from.keep ? 0 : from.at.length);
+  const placed = [stand.count, stand.name].filter((p) => p !== undefined);
+  const past = Math.max(start, ...placed.map((p) => found(p, rendered.indexOf(p, start)) + p.length));
+  const end = found(to.at, rendered.indexOf(to.at, past)) + (to.keep ? to.at.length : 0);
+  let source = escapeRegExp(rendered.slice(start, end));
+  if (stand.count !== undefined) source = source.replace(escapeRegExp(stand.count), '(\\d+)');
+  if (stand.name !== undefined) source = source.replace(escapeRegExp(stand.name), '.+');
+  return source;
+}
+
+/** The stand-ins the derived patterns render their sentences over: a scroll view, and a count no other part says. */
+const STAND_IN = { role: '\u0000', label: null, identifier: null, rect: { x: 0, y: 0, width: 0, height: 0 } };
+const STAND_IN_COUNT = 987654321;
+const WAYS = Object.keys(EDGE_TOWARD) as Direction[];
 
 /**
- * A scroll_until failure that says its last strokes changed nothing on the screen (`LAST_UNCHANGED`: "the last N,
- * swiping <dir>, did not change the screen") — the whole tree unchanged, the target not in it. The count of those
- * strokes, or undefined. ONE stroke only where the tree proved the end (`PROVEN_END_ONE`), never a bare "swiping <dir>
- * did not change the screen". (Not "did not move it": that is about the target, which another scroll view's motion
- * leaves where it was.)
+ * The patterns screenUnchangedFor reads, derived from src's exported builder (src/interact/scroll-text.ts#boundText),
+ * one a way; exported so that tests/truth/replies.test.ts pins their sources:
+ * - `lastUnchanged`: "the last N, swiping <dir>, did not change the screen", the exhausted bound's clause up to its
+ *   colon, rendered as a proven end's after `STAND_IN_COUNT` strokes (the plain bound's says the same words);
+ * - `provenEndOne`: the proven end after one unmoved stroke, "(swiping <dir> did not change the screen: the tree lists
+ *   the content of <scroll view> ending at its <edge>", from its parenthesis to its edge.
+ */
+export const UNCHANGED_PATTERNS = {
+  lastUnchanged: WAYS.map((way) => new RegExp(patternOf(
+    boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: STAND_IN_COUNT } }, 9),
+    { at: '(', keep: false }, { at: ':', keep: false }, { count: String(STAND_IN_COUNT) },
+  ))),
+  provenEndOne: WAYS.map((way) => new RegExp(`${patternOf(
+    boundText({ of: 'exhausted', lastStroke: way, unchanged: 'tree', ends: { way, scrollView: STAND_IN, unmoved: 1 } }, 1),
+    { at: '(', keep: true }, { at: EDGE_TOWARD[way], keep: true }, { name: nodeText(STAND_IN) },
+  )}\\b`)),
+} as const;
+
+/**
+ * A scroll_until failure that says its last strokes changed nothing on the screen ("the last N, swiping <dir>, did
+ * not change the screen": `UNCHANGED_PATTERNS.lastUnchanged`) — the whole tree unchanged, the target not in it. The
+ * count of those strokes, or undefined. ONE stroke only where the tree proved the end
+ * (`UNCHANGED_PATTERNS.provenEndOne`), never a bare "swiping <dir> did not change the screen". (Not "did not move it":
+ * that is about the target, which another scroll view's motion leaves where it was.)
  */
 export function screenUnchangedFor(reply: string): number | undefined {
-  for (const pattern of LAST_UNCHANGED) {
+  for (const pattern of UNCHANGED_PATTERNS.lastUnchanged) {
     const m = pattern.exec(reply);
     if (m !== null) return Number(m[1]);
   }
-  return PROVEN_END_ONE.test(reply) ? 1 : undefined;
+  return UNCHANGED_PATTERNS.provenEndOne.some((pattern) => pattern.test(reply)) ? 1 : undefined;
 }
 
 // --- the live forms and turn judges' words (live-forms.ts, live-visibility.ts) ---
