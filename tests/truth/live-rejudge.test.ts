@@ -1512,3 +1512,21 @@ describe("T20a: the chooser group's premise, printed from the record", () => {
     expect(forms.exitCode).toBe(0);
   });
 });
+
+describe('D89: the pressed group\'s measurement, rejudged', () => {
+  // The strokes sent before a read (live-pressed.ts; ADR 0010's D89 measurement), on the averi_lab AVD, three runs at
+  // this branch's src: card-tall's screen-box strokes, both ways, and dialog-carousel-cut's strokes across its
+  // carousel each pressed the card they lifted off on — MISMATCH stroke-pressed, not known (an open finding, no
+  // residual accepted), so the run exits 1; open's stroke up touched down on A and lifted off past it — ok.
+  it.each(['android-pressed-d89-1.json', 'android-pressed-d89-2.json', 'android-pressed-d89-3.json'])('%s: card-tall both ways and dialog-carousel-cut pressed, open did not', { timeout: 60_000 }, async (record) => {
+    const { code, out } = await rejudgeInProcess(record, 'pressed');
+    expect(out).toMatch(/^# Live golden: 4 cases, 1 ok, 0 loud, 3 mismatches \(3 not known\), 0 skipped$/m);
+    expect([...out.matchAll(/^- (\S+)(?: \((\S+)\))? (pressed:\S+) /gm)].map(([, outcome, cls, id]) => `${outcome} ${cls ?? ''} ${id}`)).toEqual([
+      'ok  pressed:open.up',
+      'MISMATCH stroke-pressed pressed:card-tall.down',
+      'MISMATCH stroke-pressed pressed:card-tall.up',
+      'MISMATCH stroke-pressed pressed:dialog-carousel-cut.down',
+    ]);
+    expect(code).toBe(1);
+  });
+});
