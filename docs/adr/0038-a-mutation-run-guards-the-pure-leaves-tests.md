@@ -2332,7 +2332,7 @@ in 21 s. GROUPS is core, ocr-fold, batch, android, wda, reading, scene, lab (scr
 mutate -- --force` and docs/release.md's Gate A run all eight. The group sits below scene and lab because their tests
 read its modules (scene's tests/ui-tree/keyboard-position.test.ts imports keyboard-cover.ts, lab's
 tests/truth/replies.test.ts miss.ts, as do scene's two presented-layer adapter tests); its own tests import only modules
-of groups above it.
+of groups below it.
 
 Measured cold (`npm run mutate -- --group reading --force`, 21 s): **miss.ts 99.29 %** (280 mutants, 2 survived),
 **keyboard-cover.ts 98.69 %** (153 mutants, 2 survived) and **node-words.ts 98.06 %** (105 mutants, 2 compile errors, 2

@@ -379,9 +379,9 @@ function listedOnceById(tree: UiNode): Map<string, UiNode | null> {
 /**
  * A touch-down at `point` lay on a node of `tree` (the read before) that PERSISTS in `after` — what the stroke dragged
  * is still there, so it scrolled rather than replaced the screen. The node: not the root, holding the point (so of
- * some area: geometry.ts#containsPoint holds no point in a rect with none), and no screen frame of the tree's screen
- * (`isScreenFrame`: idb's `Application 'AveriLab'`, a window, a dim — the frame every screen of the app has,
- * persisting across any change). It persists when `after` lists:
+ * some area: geometry.ts#containsPoint holds no point in a rect of no width or no height), and no screen frame of the
+ * tree's screen (`isScreenFrame`: idb's `Application 'AveriLab'`, a window, a dim — the frame every screen of the
+ * app has, persisting across any change). It persists when `after` lists:
  * - for a node with a label and no identifier, a node of the same role and label, unidentified too;
  * - for a node that SCROLLS (scroll-containers.ts#scrolls), a scroll view of the very same rect
  *   (scroll-containers.ts#isScrollViewOf) — a list keeps its frame through a fling that recycles every row.

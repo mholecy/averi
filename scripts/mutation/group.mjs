@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 /**
  * The mutation run's groups: each scope.json entry names one (`core`, `ocr-fold`, `batch`, `android`, `wda`, `reading`,
- * `scene` or `lab`), and one Stryker process mutates one group, against that group's tests only, with an incremental file, reports
- * and temp dir of its own. Plain JS, so that stryker.config.mjs (loaded by node, no tsx) reads it as
+ * `scene` or `lab`), and one Stryker process mutates one group, against that group's tests only, with an incremental
+ * file, reports and temp dir of its own. Plain JS, so that stryker.config.mjs (loaded by node, no tsx) reads it as
  * vitest.mutation.config.ts and mutate.ts do. Why the groups and which module is in which:
  * docs/adr/0038-a-mutation-run-guards-the-pure-leaves-tests.md, the T2b-2 part (`scene`: its A25 amendment; `android`:
  * its A27 amendment; `batch`: its A98 amendment; `ocr-fold`: its A159 and A195 amendments; `wda`: its A172 amendment;

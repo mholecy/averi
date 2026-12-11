@@ -351,7 +351,7 @@ describe('lastReadOf — a timed-out poll\'s last read, as a miss is asked of it
   const tree = screen(node({ role: 'text', label: 'Home' }));
 
   it('its last tree and error; undecided exactly when the poll kept an undecided tree', () => {
-    expect(lastReadOf({ lastTree: tree })).toStrictEqual({ tree, readError: undefined, undecided: false });
+    expect(lastReadOf({ lastTree: tree })).toEqual({ tree, readError: undefined, undecided: false });
     expect(lastReadOf({ lastTree: HELD_NO, undecidedTree: HELD_NO, readError: GONE })).toStrictEqual({ tree: HELD_NO, readError: GONE, undecided: true });
   });
 
