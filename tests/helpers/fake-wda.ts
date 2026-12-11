@@ -93,8 +93,11 @@ export function fakeSpawn(opts: { spawnError?: Error } = {}) {
         return true;
       },
       once: ((event: 'exit' | 'error', listener: (...args: never[]) => void) => {
+        // Only the two events a ChildProcess emits for the runner: a listener under any other name would never hear
+        // node's async ENOENT 'error', which, unheard, throws out of the process.
         if (event === 'exit') listeners.exit.push(listener as () => void);
-        else listeners.error.push(listener as (err: Error) => void);
+        else if (event === 'error') listeners.error.push(listener as (err: Error) => void);
+        else throw new Error(`fakeSpawn: a listener for '${String(event)}', which this child never emits`);
         return undefined;
       }) as WdaChild['once'],
       unref: () => undefined,

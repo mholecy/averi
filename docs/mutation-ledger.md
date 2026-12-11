@@ -153,7 +153,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/wda-runner.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 88.11 % on 2026-12-11 (A172, the first run: `npm run mutate -- --group wda --force`, cold, 80 s at load 5 → 9): 412 mutants, 359 killed, 4 timed out, 44 survived, 5 without coverage — error words, the spawn's detach and its fd closes, the deadlines' `<` against `<=`, the drain's end and owner guards, the probe budget's clamp, the process-group kill a fake pid never reaches. Floor 86, two under the score's whole number
 
 ## src/adapters/wda.ts
 
