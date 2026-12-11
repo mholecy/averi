@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BLOCK } from '../../scripts/differential/differential.js';
 import { censusReport } from '../../scripts/differential/golden.js';
@@ -225,6 +226,20 @@ describe('the excuses golden applies (EXCUSES), each found in the raw census', (
     const inNote = asked('ui_snapshot', `[]${BLOCK}⚠ pin reads "4 digits"`);
     expect(EXCUSES.filter((e) => e.excuses(inNote, 'digi', PIN))).toEqual([]);
     expect(UNMASKED_SECURE_TREE_READ.excuses(inJson, 'digi', { ...PIN, secure: false })).toBe(false);
+  });
+
+  it('on the lab\'s captured views-password-reveal (A163): a shown password is the tree read\'s; Material\'s hidden one and its empty one\'s hint are an unmasked secure reading', () => {
+    const xml = readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/views-password-reveal.xml', import.meta.url), 'utf8');
+    const json = (value: string) => asked('ui_snapshot', `[\n  {\n    "role": "textfield",\n    "value": "${value}"\n  }\n]`);
+    const which = (input: Input) => EXCUSES.filter((e) => e.excuses(json(input.value ?? ''), [...(input.value ?? '')].slice(-4).join(''), input)).map((e) => e.name);
+    expect(inputsIn(xml, 'uiautomator').map((input) => [input.key, input.value ?? null, input.value === undefined ? [] : which(input)])).toEqual([
+      ['lab.views-password-reveal.view.empty#0', 'Password', ['an unmasked secure reading in the tree read']],
+      ['lab.views-password-reveal.view.hidden#0', 'Secret42', ['an unmasked secure reading in the tree read']],
+      ['lab.views-password-reveal.view.shown#0', 'Secret42', ['the tree read']],
+      ['lab.views-password-reveal.compose.empty#0', null, []],
+      ['lab.views-password-reveal.compose.hidden#0', '••••••••', ['a mask']],
+      ['lab.views-password-reveal.compose.shown#0', 'Secret42', ['the tree read']],
+    ]);
   });
 
   it("a secure reading masked in part has no excuse (A157): ui_snapshot prints it all bullets, and a run of it is a quote", () => {

@@ -762,6 +762,17 @@
       },
       "screenshot": "views-appcompat-actionmode-two.png",
       "truth": "views-appcompat-actionmode-two.truth.json"
+    },
+    {
+      "file": "views-password-reveal.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-password-reveal.png",
+      "truth": "views-password-reveal.truth.json"
     }
   ]
 }

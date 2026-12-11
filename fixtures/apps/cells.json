@@ -1120,6 +1120,13 @@
       "targets": []
     },
     {
+      "id": "views-password-reveal",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
       "id": "keypad-static",
       "family": "keypad",
       "layer": "none",

@@ -29,7 +29,9 @@ package dev.averi.lab
 // views-appcompat-swap's are set through AppCompat's delegate (MainActivity#host); views-appcompat-toolbar's and
 // views-appcompat-actionmode's are another activity's content (ViewsAppCompat.kt#AppCompatCellActivity).
 //
-// And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt).
+// And views-autocomplete (backlog A83b): one classic text field, built in its own file (ViewsAutoComplete.kt); and
+// views-password-reveal (backlog A163): password fields with a show-password toggle, a Material one and a Compose one
+// (ViewsPassword.kt).
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -92,13 +94,14 @@ private object ViewsLayout {
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
  * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a scroll cell (kept-chrome or edge to edge) or its
- * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
+ * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's; the password cell ViewsPassword.kt#passwordScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     SwapCell.of(cell.id)?.let { return swapScreen(activity, cell, it, lab) }
     ChromeScrollCell.of(cell.id)?.let { return chromeScrollScreen(activity, cell, it, lab) }
     FieldCell.of(cell.id)?.let { return fieldScreen(activity, cell, it, lab) }
+    if (cell.id == PASSWORD_CELL) return passwordScreen(activity, cell, lab)
     val px = Px(activity)
     val density = px.density
     val screenWidth = activity.windowManager.maximumWindowMetrics.bounds.width()
