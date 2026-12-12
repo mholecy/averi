@@ -178,6 +178,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/wda.ts
 
+- 89.10 % on 2026-12-12 (A191: each start opens its session, ownAnswer refuses an answer without it for /source, quickSourceIfUp and activeAppInfo, the session POST asked once more; `npm run mutate -- --group wda --force`, cold, 84 s, on main e3cd2c2d); the review's survivors (the first start's POST window, the drain's guard, the 64-character cut) killed by tests
 - 88.13 % on 2026-12-11 (A172, the first run: `npm run mutate -- --group wda --force`, cold, 80 s at load 5 → 9): 379 mutants, 332 killed, 2 timed out, 44 survived, 1 without coverage. Among the rest: the real fetch, spawn and kill defaults, the DerivedData default path's words, resetWdaPortAllocatorForTests's body, the error-text readers' optional chains, `{ cause }` objects, assertNotStopped's earlier checkpoints, the poll interval's default; and three equivalent — the restart's stop() before a drain that kills anyway, `stopEpoch--`, and ensureRunning's `if (this.inflight === p)` (inflight is always p when p settles). Floor 86, two under the score's whole number
 
 ## src/util/regex.ts
