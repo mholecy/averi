@@ -10,7 +10,7 @@ skill/references/tools.md only: no tool behaves differently and no reply changes
   (~18.4k to ~7.4k tokens): shared rules said once in the instructions, each description its tool's contract and the
   rules an agent must not break, the rest in skill/references/tools.md, which no session loads unasked.
   tests/mcp/tool-surface-budget.test.ts held the total to 31,000 bytes.
-- The budget was then raised four times, each by the bytes one change needed: 31,500 for scroll_until's `within`
+- The budget was then raised five times, each by the bytes one change needed: 31,500 for scroll_until's `within`
   (D78, ADR 0010), 31,750 for launch_app's WebDriverAgent sentence (A41d), 31,786 for ui_snapshot's third bare reading
   (A124), 31,845 and 31,873 for launch_app.intent's and swipe.durationMs's schema words (A130, A134). A171 then met the
   budget by trimming. By A204 the surface was 31,873 bytes of 31,873: any change to a description had to trim first,
@@ -28,22 +28,22 @@ What moves: detail an agent needs only once a reply has told it something went w
 mechanics. A fact moves only to where tools.md already says it, or tools.md gains it in the same change; none is
 dropped. The headroom under the budget is for a change in flight, not a target to fill.**
 
-The long tail moved under this rule, 3,077 bytes (9.65 %, ≈770 tokens a session), from 31,873 to 28,796 bytes. The
-budget is now 29,660: the new total plus 864 bytes (3.0 %). Each fact below was already in its tool's tools.md
+The long tail moved under this rule, 2,704 bytes (8.48 %, ≈680 tokens a session), from 31,873 to 29,169 bytes. The
+budget is now 30,045: the new total plus 876 bytes (3.0 %). Each fact below was already in its tool's tools.md
 section, but for one, which tools.md gained:
 
 - launch_app: the ⚠ clearState line counting the session's wipes (a reply line).
 - ui_snapshot: idb's stuck tree failing the call; the one re-read of an unreadable first read; which ids idb drops
-  (React Native, SwiftUI `.contain`, UIKit), shortened to "drops container ids"; the meaning of `readingOrder`,
-  `clipsDescendants`, `clippedOut`, `cutBounds`, `scrollAxis` and of the root's dialect marks (`unclippedFrames`,
+  (React Native, SwiftUI `.contain`, UIKit), shortened to "drops some ids (RN text, containers)"; the meaning of
+  `clipsDescendants`, `clippedOut`, `scrollAxis` and of the root's dialect marks (`unclippedFrames`,
   `flatList`, `activeWindowOnly`, `boundsCutAtScreen`, `presentationsJudged`), each now named with the pointer. What
   `presentationsJudged` says of a layer with no `presentation` mark is the one fact tools.md gained.
 - tap: the refusal's case list, the covered target tapped on its uncovered part, and the reading-order screenshot
   judgement, folded into one sentence; the active-window hint's quoted words (the reply quotes them); which
-  keyboardDismiss entry is tapped first; idb tapping past a scroll view's clip.
+  keyboardDismiss entry is tapped first.
 - type_text: the dropped clear-fill retried once; the ⚠ naming the nearest input.
 - scroll_until: the reading-order screenshot judgement.
-- assert: the recognizer's fold passing with a note; the cover list, shortened; idb's colour region read as the screen
+- assert: the cover list, shortened; idb's colour region read as the screen
   beside it; the appAlive health line; a never-measurable assert failing after one read.
 - verify: `asserts` now says it takes assert's specs (the same schema, listed once in full under assert); `contract`
   lost the aspect-off reason, `tolerance_aspect_pct`'s default, the anchors without bg and the OCR fallback, which its
@@ -52,6 +52,11 @@ section, but for one, which tools.md gained:
 tests/mcp/tool-surface-budget.test.ts states the rule beside `BUDGET_BYTES`. The three description pins that held
 moved wording (ui_snapshot's dialect marks, its `activeWindowOnly`, tap's active-window hint) now pin the names in the
 description and the meaning in tools.md, where the tests already held it.
+
+What stays, though tools.md says it too: a fact no reply tells the agent. A tap past idb's scroll-view clip succeeds on
+whatever lies there, and an ocr reading folded for typographic punctuation or diacritics passes; both stay in their
+descriptions, pinned in `KEPT`. ui_snapshot keeps what `readingOrder` and `cutBounds` mean, since an agent reads them
+straight off the tree it asked for (review round 1).
 
 ## Consequences
 

@@ -709,6 +709,9 @@ describe('every description keeps the rules an agent must not break', () => {
     ['assert', 'it fails closed naming what and where'],
     ['assert', 'is refused before any device is touched'],
     ['assert', 'pass timeout to shorten it'],
+    // A204 review: no reply says either — a tap past idb's clip succeeds, a folded ocr reading passes.
+    ['tap', 'iOS idb lists no scroll view: a target past its clip may be tapped on what lies there'],
+    ['assert', 'typographic punctuation and diacritics are folded (PASS with a note)'],
     // A171: a presented layer holding only a spinner is a bare read, not a layer to close.
     ['tap', 'one holding only a spinner: "… to appear" with the bare note'],
     ['assert', '(the bare note if it holds only a spinner)'],

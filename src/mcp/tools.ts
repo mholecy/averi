@@ -412,13 +412,13 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       description:
         'Normalized accessibility tree as JSON — cheap text-based verification. filter (a selector) returns only the matching nodes, without their children. Rects are in tree units (px on Android, pt on iOS). ' +
         `A filter that matches nothing returns [] plus a second text block: the tree's size and roles, or a ⚠ that the tree is bare (${BARE_TREE_CONTENTS}) — still loading, stuck on a rendered screen, or a presented layer listed alone (close it): compare with screenshot, and never read the element as absent from a bare tree. ` +
-        `Does not wait; to wait for an element, assert polls (${ASSERT_BUDGET} by default; set "timeout" in the spec). ` +
-        'iOS: an id: that finds nothing is often idb, which drops container ids — set app.ios.treeSource: wda and retry, or ask by text:/label:. ' +
+        `Does not wait (but for one re-read); to wait for an element, assert polls (${ASSERT_BUDGET} by default; set "timeout" in the spec). ` +
+        'iOS: an id: that finds nothing is often idb, which drops some ids (RN text, containers) — set app.ios.treeSource: wda and retry, or ask by text:/label:. ' +
         'An EMPTY textfield\'s "value" is often its placeholder; a node whose "placeholder" equals its value is an empty field. ' +
         'Marks: "presentation" ("alert", "actionSheet", "popover", "screen", "backdrop"; on an Android root "dialog"/"screen") — a layer presented over the screen, covering everything beneath it: targets there are refused until it is closed; ' +
         '"hidden": true (iOS wda) — listed but not shown (a tab bar a pushed screen hides), no cover; role "keyboard" (iOS wda) — the band where a tap is refused, while "ofKeyboard": true nodes are the keyboard\'s own, tappable UI; ' +
-        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and matched. ' +
-        'The other marks ("readingOrder", "clipsDescendants", "clippedOut", "cutBounds", "scrollAxis") and the root\'s, which name the tree source\'s dialect ("unclippedFrames", "flatList", "activeWindowOnly", "boundsCutAtScreen", "presentationsJudged"), and each mark in full: references/tools.md#ui_snapshot.',
+        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and matched; "readingOrder": true — children listed by location, not draw order; "cutBounds" (Android) — the rect as dumped, cut by a node drawn after it ("rect" is what averi judges). ' +
+        'The other marks ("clipsDescendants", "clippedOut", "scrollAxis") and the root\'s, which name the tree source\'s dialect ("unclippedFrames", "flatList", "activeWindowOnly", "boundsCutAtScreen", "presentationsJudged"), and each mark in full: references/tools.md#ui_snapshot.',
       inputSchema: {
         platform,
         filter: selectorString({ orEmpty: true }).optional().describe('Selector to filter nodes (quote values with spaces)'),
@@ -457,6 +457,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         `Under a screen presented over the target the refusal says '${presentedRemedy('touch')}' instead, whatever else is wrong. ` +
         `On Android the tree lists the active window only: a target beneath a dialog or sheet is not in it, and the wait ends "… is not in the tree, which lists only the window presented on top …", or "… to appear" with the active-window hint when the window manager does not confirm the app\'s screen alone; one holding only a spinner: "… to appear" with the bare note. ` +
         'A selector target under the soft keyboard: Android hides it (back) first; iOS wda tries averi.yaml app.ios.keyboardDismiss, then averi\'s own drag — never the return key (it submits) — else REFUSES: hide it yourself (tap a neutral element such as a title), then tap again; iOS idb marks no keyboard and refuses a centre below the keyboard\'s top line likewise. The keyboard\'s own keys and toolbar are tappable. ' +
+        'iOS idb lists no scroll view: a target past its clip may be tapped on what lies there (treeSource: wda judges it). ' +
         'Every case in full: references/tools.md#tap.',
       inputSchema: {
         platform,
@@ -662,7 +663,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       description:
         'Run declarative checks against the current screen (forms: see asserts): element present (default) / absent / text exact / match regex; ' +
         'rect geometry vs Figma-frame values (deltas in % of screen width; y is measured but never fails); color fill vs an expected hex (CIEDE2000; hex only); ' +
-        'ocr — the text the element RENDERS, read off the screenshot, which the tree often lacks: exact with whitespace runs folded and case kept; heightPct = ink height in % of screen width, single-line only; macOS-only, fails closed elsewhere; ' +
+        'ocr — the text the element RENDERS, read off the screenshot, which the tree often lacks: exact with whitespace runs folded and case kept; typographic punctuation and diacritics are folded (PASS with a note); heightPct = ink height in % of screen width, single-line only; macOS-only, fails closed elsewhere; ' +
         'screenshot pixel-diff vs a stored baseline (created on first use under .averi/baselines/; on iOS the status band (top safe area) is left out of a baseline diff). Prefer element asserts over screenshots. ' +
         'A color/ocr assert never measures what covers its element: under the soft keyboard, a system bar or another element of the app, off the screen or outside its scroll view, it fails closed naming what and where, and the poll goes on — scroll_until it with fully: true first; ' +
         `under a screen presented over the element it says '${presentedRemedy('pixel')}'. ` +

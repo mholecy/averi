@@ -17,7 +17,7 @@ import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js'
  * coordinates, type_text.text, press_key.key — stay undescribed and unlisted: their tools' descriptions and names say
  * them.
  */
-const BUDGET_BYTES = 29_660;
+const BUDGET_BYTES = 30_045;
 
 /**
  * Claude Code cuts an MCP server's instructions and each tool description past CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH
