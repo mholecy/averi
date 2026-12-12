@@ -11,7 +11,8 @@ touches down and lifts off on a node that takes a click, on Android and iOS (bel
 2026-12-12 (A201): on iOS no stroke averi plans touches down in the home indicator's zone, which the adapter now tells
 (below). Amended 2026-12-12 (A221, A223): a `within` wholly in that zone is refused before any swipe, and a lane the
 zone's line ends holds its line with more than TOUCH_SLOP above it (below). Amended 2026-12-12 (A220): Android's side
-gesture insets are not kept out of a stroke's touch-down; none in the corpus lies there (below).
+gesture insets are not kept out of a stroke's touch-down; none in the corpus lies there (below). Amended 2026-12-12
+(A227, measurement): an injected inward drag from a side inset is taken as back; still no side guard (below).
 
 ## Context
 
@@ -1598,15 +1599,71 @@ sideways scroll view under 410 px wide flush with a screen edge, which neither t
 Keeping it out as A201 does iOS's zone would add an Android adapter fact (the insets, from `dumpsys window`), a side
 line through `src/interact/stroke-plan.ts#planStroke` beside `#aboveGestureLine`'s, its refusal for a target's scroll
 view with no room inside the insets and its words — a second geometry for a case not seen, while the back gesture's take
-of an injected drag is itself unmeasured. A201's machinery is a line across the screen (`#coverLine`,
+of an injected drag is itself unmeasured (measured by A227, below: taken as back). A201's machinery is a line across
+the screen (`#coverLine`,
 `StrokeAsk.gestureTop`); the insets are lines down it, and reuse would mean generalising every box cut along y to x.
 
 **Residuals.** (1) A sideways scroll view under 410 px wide flush with a side, stroked inward, touches down in the back
 gesture's inset; if the system takes it, the app goes back — a silent wrong action. Reopen when a tree shows such a
 view, or a device measurement shows the drag taken as back (the drag above, sent by `adb shell input swipe 80 1150 320
-1150` on the lab app with gesture navigation on). (2) An app's gesture exclusion rects (Android's
+1150` on the lab app with gesture navigation on). A227 (below) measured the drag taken as back and kept this decision:
+no tree shows such a view. (2) An app's gesture exclusion rects (Android's
 `setSystemGestureExclusionRects`) hand part of an inset back to the app; averi does not read them either. (3) A raw
 `swipe` starting in an inset gets no ⚠ line, unlike iOS's zone (`src/mcp/tool-text.ts#gestureZoneNote`).
+
+## Amendment: A227 — an injected inward drag from a side inset is taken as back; still no side guard (2026-12-12)
+
+**Context.** A220's residual (1): whether Android takes an injected sideways drag that starts in a side gesture inset as
+the back gesture was unmeasured, and A220 kept no stroke out of the insets on that ground and on the corpus having no
+tree whose plans touch down there.
+
+**Measured** (emulator-5554, averi_lab AVD, API 33, 1080x2220, 2026-12-12; navigation mode 2, `dumpsys window`'s
+ITYPE_LEFT_GESTURES [0,0][82,2220] and ITYPE_RIGHT_GESTURES [998,0][1080,2220]). The lab app on cell `open`, opened by
+its deep link: MainActivity has no back handler, so a back moves the lab's task behind the launcher. Each drag 300 ms,
+the speed `src/adapters/android.ts#AndroidAdapter` swipes at, sent two ways: by the T3 device tool's agent-device
+(`gesture pan`, its on-device helper injecting 21 events) and by averi's own path, a one-off script that built the
+adapter for emulator-5554 and called its `swipe` (`input swipe … 300`). Read before and after each: the top resumed
+activity (`dumpsys activity activities`), the lab's touch log (the activity's ACTION_DOWNs), logcat's back preview
+("onGestureFinished() mTriggerBack == true", then ActivityTaskManager "moveTaskToBack"), and a screenshot after the
+first.
+
+| Drag | agent-device | `AndroidAdapter.swipe` |
+| --- | --- | --- |
+| (80,1150) → (320,1150) | back: launcher in front | back: launcher in front |
+| (40,1150) → (320,1150) | back | back |
+| (10,1150) → (320,1150) | back | back |
+| (1000,1150) → (760,1150) | back | back |
+| (1040,1150) → (760,1150) | back | back |
+| (1070,1150) → (760,1150) | back | back |
+| (100,1150) → (320,1150), control | the lab stays, the touch logged | the same |
+| (980,1150) → (760,1150), control | the lab stays, the touch logged | the same |
+| (40,1400) → (40,900), vertical, in the inset | the lab stays, the touch logged | the same; a back preview cancelled |
+
+Both paths agree on every row. In each back the app's window logged the ACTION_DOWN too: the touch reaches the app
+first and the system takes the rest of it, so the app's log does not tell a back from a stroke. A220's residual (1) is
+measured: a planned sideways stroke that starts in an inset and moves inward is the back gesture, a silent wrong
+action. A vertical one is not; D90's residual (3) measured its line at 1016 delivered, and this confirms it at x 40.
+
+**Where averi would send one.** Only where A220 put it: a sideways stroke over a scroll view under 410 px wide flush
+with a side of the screen (its touch-down at 0.2 or 0.8 of its box), and a raw `swipe` an agent starts there. The
+corpus has no such scroll view: the 99 uiautomator dumps under tests/fixtures (A220's 80 corpus trees and 19 others)
+hold 17 distinct scrollable rects, the narrowest 682 px ([199,1059][881,1293], clear of both insets); those that
+reach an inset ([66,380][1014,614], 948 wide) are stroked sideways at x 256 and 824. A220's sweep, 0 touch-downs in an inset
+of 17064 plans, stands.
+
+**Decision: no side guard now.** The build needed both the back take and a real tree with a narrow scroller flush
+with a side; the first holds, the second does not. The guard is the insets read beside the bands
+(`src/adapters/android-wm.ts`, which already parses the same `dumpsys window` dump), a second line along x through
+`src/interact/stroke-plan.ts#planStroke` and its refusal — A220's cost for a shape no tree has shown. Kept as A220
+left it, its reopening condition now one fact short: a tree with a sideways scroll view under 410 px wide flush with
+a side.
+
+**Residuals.** (1) As A220's (1), its premise now measured: such a scroll view, stroked inward, goes back. (2) A raw
+`swipe` from inside an inset moving inward goes back, as the table shows, and gets no ⚠ line
+(`src/mcp/tool-text.ts#gestureZoneNote` is iOS's): an agent that asks for one may mean it, but is not told. The note
+needs the same adapter fact as the guard, and is the cheaper half of it. (3) Measured on one AVD (API 33, 82-px
+insets, back_gesture_inset_scale_left and _right unset, the default); a device with a wider inset (a higher "back sensitivity" setting) moves the
+410-px bound up, and an app's gesture exclusion rects (A220's (2)) hand part of an inset back.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
