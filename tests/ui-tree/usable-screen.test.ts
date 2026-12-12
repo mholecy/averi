@@ -198,6 +198,12 @@ describe('usableScreen — the system bands, the device\'s only', () => {
     expect(got).toMatchObject({ statusBand: 66, navigationBand: 2154 });
   });
 
+  it('carries the device\'s gesture band (iOS\'s home indicator zone) beside its status band', async () => {
+    const got = await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62, gestureBand: 840 }), { tree: undefined });
+    expect(got).toMatchObject({ from: 'device', statusBand: 62, gestureBand: 840 });
+    expect(await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62 }), { tree: undefined })).not.toHaveProperty('gestureBand');
+  });
+
   it('none when the size could not be read and the tree\'s window stands in', async () => {
     const window = node({ role: 'container', rect: box(402, 874), children: [node({ role: 'other', rect: box(402, 874) })] });
     const got = await usableScreen(device(window, new Error('idb describe returned no screen_dimensions')), { tree: window });

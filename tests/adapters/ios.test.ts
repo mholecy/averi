@@ -8,6 +8,7 @@ import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
+import { IOS_GESTURE_BAND_INSET, iosGestureBand } from '../../src/adapters/ios-status-band.js';
 import { FIRST_KEY_ALONE_MS, IDB_EMPTY_RETRY_MS, IosAdapter, PGREP_TIMEOUT_MS } from '../../src/adapters/ios.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbTreeSource, parseIdbDescribeAll, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
@@ -182,8 +183,8 @@ describe('IosAdapter interactions', () => {
       }),
     });
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62 });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(1);
   });
 
@@ -196,8 +197,8 @@ describe('IosAdapter interactions', () => {
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
     await expect(adapter.viewport()).rejects.toThrow(/no screen_dimensions/);
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 402, height_points: 874 } });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62 });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
   });
 
@@ -207,11 +208,16 @@ describe('IosAdapter interactions', () => {
     };
     const { fn, calls } = fakeExec(responses);
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 820, height_points: 1180 } });
-    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20 });
-    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20 });
+    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1146 });
+    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1146 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
+  });
+
+  it('viewport tells no gesture band on a home-button iPhone (no home indicator), its status band as before', async () => {
+    const { fn } = fakeExec({ 'idb describe --json': JSON.stringify({ screen_dimensions: { width_points: 375, height_points: 667 } }) });
+    expect(await new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).viewport()).toEqual({ width: 375, height: 667, statusBand: 20 });
   });
 
   it('clearText sends backspaces then forward-deletes (position-independent)', async () => {
@@ -1465,5 +1471,23 @@ describe('IosAdapter.logs — the last N seconds as a `log show --start`', () =>
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('iosGestureBand — the top line of the home indicator\'s zone, the portrait height less the bottom safe-area inset', () => {
+  it('34 pt on an iPhone without a home button, either way up: 840 on the measured 402x874', () => {
+    expect(iosGestureBand({ width: 402, height: 874 })).toBe(840);
+    expect(iosGestureBand({ width: 874, height: 402 })).toBe(840);
+    expect([iosGestureBand({ width: 393, height: 852 }), iosGestureBand({ width: 375, height: 812 }), iosGestureBand({ width: 440, height: 956 })]).toEqual([818, 778, 922]);
+  });
+
+  it('none on a home-button iPhone: 375x667, 414x736, 320x568', () => {
+    for (const size of [{ width: 375, height: 667 }, { width: 414, height: 736 }, { width: 568, height: 320 }]) expect(iosGestureBand(size)).toBeUndefined();
+  });
+
+  it('a size the table does not hold (an iPad, the iPhone Air): IOS_GESTURE_BAND_INSET, 34, the largest inset — never no band', () => {
+    expect(IOS_GESTURE_BAND_INSET).toBe(34);
+    expect(iosGestureBand({ width: 820, height: 1180 })).toBe(1180 - IOS_GESTURE_BAND_INSET);
+    expect(iosGestureBand({ width: 912, height: 420 })).toBe(912 - IOS_GESTURE_BAND_INSET);
   });
 });

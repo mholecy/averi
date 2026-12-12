@@ -7,7 +7,8 @@ Amended 2026-12-11 (D89, measurement): on Android a stroke sent before a read pr
 lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasured.
 Amended 2026-12-11 (D90): no stroke across a told scroll view before a read, and none over the screen box that both
 touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed. Amended 2026-12-12
-(D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below).
+(D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below). Amended
+2026-12-12 (A201): on iOS no press lane lies in the home indicator's zone, which the adapter now tells (below).
 
 ## Context
 
@@ -1386,7 +1387,7 @@ back. card-tall's line, 976, lies outside it; a lane narrower than TOUCH_SLOP pl
 line in it. Vertical strokes there are not refused: the first fix's line at 1016, inside the inset, was delivered, the
 app logging each touch. Sideways lanes are searched clear of the status and navigation bands; iOS reports no band at
 the bottom (no `navigationBand`), so a sideways lane may lie on the home indicator, which the sweep's trees did not
-reach (lowest line y 811 of 874). (4) A target beyond a carousel told across the stroke, asked the
+reach (lowest line y 811 of 874). Closed by A201 (below): the iOS adapter tells the zone, and no lane lies in it. (4) A target beyond a carousel told across the stroke, asked the
 wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
 neither `clickable` nor a control role on a node that takes a click is not kept off. (6) iOS: a UIControl takes a
 lift-off within about 70 pt outside its bounds as `touchUpInside` once the touch went down inside it. The lane's line
@@ -1401,6 +1402,54 @@ and the stop says so (A205): "a line clear of it is looked for only on a screen 
 says the box's shape, not an orientation: a square box, or a portrait screen whose tree reads sideways
 (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs), is refused the same. Fail closed until landscape bands are
 read; a stroke that presses nothing stands as in portrait.
+
+## Amendment: A201 — no press lane in iOS's home indicator zone (2026-12-12)
+
+**Context.** D90's residual 3: iOS told no band at the bottom, so `src/interact/stroke-plan.ts#pressLane` searched a
+sideways lane down to the screen's bottom. A full-width control 760 pt tall ending between y 816 and 826 on the
+402x874 iPhone 17 (its top under the 62-pt status band, so no lane above it) left the lane below it, its line TOUCH_SLOP
+under the control: y 840 to 850, inside the bottom 34 pt. A drag that starts there goes home or switches apps — a
+silent wrong action, the reply reporting a stroke the app never saw.
+
+**Decision.** The zone is a fact of the iOS device, told by the adapter as its status band is: `DeviceScreen.gestureBand`
+(`src/adapters/types.ts#DeviceScreen`), the TOP line of the band at the bottom of the portrait screen where a drag is
+the system's, `src/adapters/ios-status-band.ts#iosGestureBand` by the screen's size: the portrait height less the bottom
+safe-area inset, 34 pt on every iPhone without a home button (840 on the 402x874, the lab simulator's safe area as
+docs/truth/band-probes-2026-10-16.md records it), none on a home-button iPhone (375x667, 414x736, 320x568); a size the
+table does not hold (the iPhone Air, every iPad) gets `IOS_GESTURE_BAND_INSET`, 34, the largest inset, so no stroke
+starts in an indicator it was not told of. It is not `navigationBand`: that band takes taps, and every judgement of a
+point reads it (`src/ui-tree/standing.ts#Scene`), while the home indicator's zone passes every tap to the app (the
+same probes: taps at y 857 reached it). So it is carried beside the system bands
+(`src/ui-tree/usable-screen.ts#DeviceUsableScreen`) and read by the stroke alone:
+`src/ui-tree/geometry.ts#clearForStrokes`, the box less both system bands and the gesture band, is the round's
+`StrokeAsk.usable` (`src/interact/scroll-rounds.ts#strokeBoxes`); the tap, the stop and the pixel assert keep
+`clearOfSystemBands`. One mechanism on both platforms: the lane search is unchanged and bounded by whichever band lies
+higher — Android's gesture handle is its `navigationBand`, and Android tells no `gestureBand`. A lane the band bounds
+has its line at its middle when a node bounds its other side, as one the navigation band bounds on Android.
+
+| Cell | Before | After |
+| --- | --- | --- |
+| iOS 402x874, a Button `0,56..66 402x760` ending at 816–826, sideways | y 840–850, in the zone | no stroke: the `clickable` stop |
+| iOS, the same Button ending at 792 (`840 − MIN_PRESS_LANE`) | y 816 | y 816, the lane 792–840's middle |
+| Android, any | as D90 | unchanged (no `gestureBand`) |
+
+Landscape is not tabled (its bottom inset is 21 pt): the bands are read in portrait only, and on a box not taller than
+wide no lane is searched (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts, the round in
+tests/interact/scroll-rounds.test.ts, the table in tests/adapters/ios.test.ts.
+
+**Sweep.** The plan over the corpus's 108 iOS trees and four directions (432 plans), status 62 with and without the
+gesture band from 840: none in the zone either way; 10 sideways strokes moved, every one in a lane the band now bounds,
+its line at the lane's middle: card-tall 810/811 → 813/814, text-sample 800 → 808, and idb's dim-cover 493 → 234 —
+its lane below Target S (`51,405 300x64`), bounded at 840, has its middle at 655, nearer the bottom edge than the lane
+above's line, 234, which is then taken. The lowest sideways line is 814.
+
+**Golden.** Against 10b94c67's base: 0 checks changed of 1854, mismatches 107 as before.
+
+**Residuals.** (1) The insets other than the 402x874's are Apple's published ones, not measured here. (2) On an iPad
+with a home button, which has no indicator, the bottom 34 pt hold no lane. (3) The zone is not measured as a drag's:
+where in the bottom 34 pt a sideways drag starts to go home is not probed; the whole inset is kept out. (4) A stroke
+over a scroll view (`#clearLane`, the target's row) is not moved off the zone: its line lies on the scroll view's or the
+row's middle, inside the app's content. Gate C owed with D90's.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 

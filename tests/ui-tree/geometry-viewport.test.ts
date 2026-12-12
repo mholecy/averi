@@ -3,6 +3,7 @@ import type { DeviceScreen, Rect } from '../../src/adapters/types.js';
 import {
   aboveNavigationBand,
   belowStatusBand,
+  clearForStrokes,
   clearOfSystemBands,
   clippedEdges,
   collectRects,
@@ -210,6 +211,30 @@ describe('clearOfSystemBands — a portrait box less both system bands', () => {
     expect(clearOfSystemBands(wide, { statusBand: 66, navigationBand: 1000 })).toEqual(wide);
     // `shape` says portrait for a box cut from the screen (above a keyboard), as for each band's own helper.
     expect(clearOfSystemBands({ x: 0, y: 0, width: 1080, height: 900 }, { statusBand: 66, navigationBand: 850 }, box)).toEqual({ x: 0, y: 66, width: 1080, height: 784 });
+  });
+});
+
+describe('clearForStrokes — a portrait box less both system bands and the gesture band, where a stroke may lie', () => {
+  const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
+  it('iOS: the home indicator zone off its bottom (the band\'s top line, 840 on the 402x874), the status band off its top; clearOfSystemBands keeps the zone, a tap\'s', () => {
+    const bands = { statusBand: 62, gestureBand: 840 };
+    expect(clearForStrokes(phone, bands)).toEqual({ x: 0, y: 62, width: 402, height: 778 });
+    expect(clearOfSystemBands(phone, bands)).toEqual({ x: 0, y: 62, width: 402, height: 812 });
+    expect(clearForStrokes(phone, { gestureBand: 840 })).toEqual({ x: 0, y: 0, width: 402, height: 840 });
+  });
+
+  it('Android unchanged: no gesture band, so clearOfSystemBands\' box; the higher of a navigation and a gesture band bounds it', () => {
+    const box: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
+    for (const bands of [{ statusBand: 66, navigationBand: 2154 }, { statusBand: 66 }, undefined]) expect(clearForStrokes(box, bands)).toEqual(clearOfSystemBands(box, bands));
+    expect(clearForStrokes(box, { navigationBand: 2154, gestureBand: 2100 })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
+    expect(clearForStrokes(box, { navigationBand: 2100, gestureBand: 2154 })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
+  });
+
+  it('portrait only, `shape` as clearOfSystemBands: a landscape box keeps the zone; a box cut from the portrait screen is cut by it', () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    expect(clearForStrokes(wide, { statusBand: 62, gestureBand: 380 })).toEqual(wide);
+    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 }, phone)).toEqual({ x: 0, y: 500, width: 402, height: 340 });
+    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 })).toEqual({ x: 0, y: 500, width: 402, height: 374 });
   });
 });
 

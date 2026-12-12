@@ -282,8 +282,8 @@ export interface StrokeAsk {
   /** The kind of stroke the round asks for (`StrokeKind`). */
   readonly kind: StrokeKind;
   /**
-   * The gesture box less the system bands (ui-tree/geometry.ts#clearOfSystemBands): where `pressLane` may move a
-   * stroke's line. Absent: the gesture box whole.
+   * The gesture box less the system and gesture bands (ui-tree/geometry.ts#clearForStrokes): where `pressLane` may
+   * move a stroke's line. Absent: the gesture box whole.
    */
   readonly usable?: Rect;
 }
@@ -1337,7 +1337,7 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
  * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
- * in portrait only (ui-tree/geometry.ts#clearOfSystemBands, a square box not portrait), so `usable` is the box whole
+ * in portrait only (ui-tree/geometry.ts#clearForStrokes, a square box not portrait), so `usable` is the box whole
  * there, and a lane could lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture
  * handle (y 1024).
  *
@@ -1352,8 +1352,9 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * Content a tree marks neither way (a custom gesture scroller) inside a node pressed is not reached by it. Over a
  * scroll view the plan took, nothing moves: the scroll view consumes the drag. On iOS a control's role stands for its
  * click (`clickablesOf`); there too card-tall's T, a Button, was pressed by that stroke, under idb and WDA (ADR 0010's
- * "Measured: iOS"). Clear of the bands: a sideways stroke on the status bar or on the gesture handle is a system
- * gesture (the handle's switches apps). The line off the screen's edge: card-tall's lane on the Pixel_3a, 952–1080, has
+ * "Measured: iOS"). Clear of the bands: a sideways stroke on the status bar, on the gesture handle or on iOS's home
+ * indicator is a system gesture (the handle's and the indicator's go home or switch apps; iOS tells the indicator's
+ * zone as `gestureBand`, adapters/types.ts#DeviceScreen, ADR 0010's A201 amendment). The line off the screen's edge: card-tall's lane on the Pixel_3a, 952–1080, has
  * its middle, 1016, in the 82-px right-gesture inset the emulator reports (ADR 0010's D90 amendment); TOUCH_SLOP in
  * from T, 976, it lies outside.
  */

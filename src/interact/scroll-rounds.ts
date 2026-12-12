@@ -1,5 +1,5 @@
 import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
-import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
+import { belowStatusBand, clearForStrokes, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
 import type { ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import type { MarkedLayer } from '../ui-tree/presentation.js';
@@ -1429,10 +1429,11 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
 
 /**
  * The boxes a stroke is planned in (interact/stroke-plan.ts#StrokeAsk): the round's gesture box, and its part clear of
- * the system bands of `frame`, where a stroke may move off a node that takes a click.
+ * the system and gesture bands of `frame` (ui-tree/geometry.ts#clearForStrokes), where a stroke may move off a node
+ * that takes a click.
  */
 function strokeBoxes(gesture: Rect | undefined, frame: Frame): Pick<StrokeAsk, 'gesture' | 'usable'> {
-  return { gesture, ...(gesture !== undefined && { usable: clearOfSystemBands(gesture, frame) }) };
+  return { gesture, ...(gesture !== undefined && { usable: clearForStrokes(gesture, frame) }) };
 }
 
 /**

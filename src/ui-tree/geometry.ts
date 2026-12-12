@@ -586,6 +586,16 @@ export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; nav
 }
 
 /**
+ * `box` less both system bands and the gesture band (`DeviceScreen.gestureBand`, iOS's home indicator zone, its TOP
+ * line) — `clearOfSystemBands`, then the gesture band cut as `aboveNavigationBand` cuts its band, `shape` as there:
+ * where a stroke may touch down and lift off without the system taking the drag. A stroke's alone: a tap in the
+ * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`.
+ */
+export function clearForStrokes(box: Rect, screen: { statusBand?: number; navigationBand?: number; gestureBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
+  return aboveNavigationBand(clearOfSystemBands(box, screen, shape), { navigationBand: screen?.gestureBand }, shape);
+}
+
+/**
  * `box` less the screen's navigation band (`DeviceScreen.navigationBand`,
  * the band's TOP line, carried as ui-tree/usable-screen.ts#UsableScreen's) at its
  * bottom when `box` is portrait — `belowStatusBand`'s twin at the other

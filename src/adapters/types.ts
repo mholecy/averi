@@ -75,6 +75,19 @@ export interface DeviceScreen {
    * it (ui-tree/standing.ts#Scene).
    */
   navigationBand?: number;
+  /**
+   * The TOP edge of the band at the bottom of the screen held upright where
+   * a DRAG that starts is the system's, though a tap there is the app's — in
+   * the tree's units. iOS only: the home indicator's zone, the bottom
+   * safe-area inset (ios-status-band.ts#iosGestureBand; 840 on the 402x874
+   * iPhone 17), where a swipe goes home or switches apps. A tap is not
+   * judged by it: the home-indicator band passes every tap to the app
+   * (docs/truth/band-probes-2026-10-16.md). Only a stroke keeps out of it
+   * (ui-tree/geometry.ts#clearForStrokes). Android's bottom band is
+   * `navigationBand`, which takes both, and every judgement reads.
+   * Carried to ui-tree/usable-screen.ts#UsableScreen.
+   */
+  gestureBand?: number;
 }
 
 /**

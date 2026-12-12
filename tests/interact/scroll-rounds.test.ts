@@ -3895,6 +3895,20 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     }
   });
 
+  it('iOS, a Button over all but the bottom 58 pt stroked sideways: the round plans in the frame less the home indicator\'s zone (A201) — the `clickable` stop, no stroke at y 840, the zone\'s top line, where a drag goes home', () => {
+    const button = node({ role: 'button', identifier: 'app', rect: { x: 0, y: 56, width: 402, height: 760 } });
+    const box: Rect = { x: 0, y: 0, ...IPHONE.screen };
+    const told: UsableScreen = { box, boxes: [box], oriented: box, from: 'device', statusBand: 62, gestureBand: 840 };
+    for (const direction of ['right', 'left'] as const) {
+      const played = play({ ...IPHONE, direction }, [{ over: [button], screen: told }]);
+      expect(played.steps.map((s) => s.do)).toEqual(['stop']);
+      expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 0, node: { identifier: 'app' } });
+      // Untold, the lane under the Button holds the line TOUCH_SLOP (24) below it: y 840, in the zone.
+      const untold = play({ ...IPHONE, direction }, [{ over: [button], screen: { box, boxes: [box], oriented: box, from: 'device', statusBand: 62 } }, { over: [button] }]);
+      expect(ends(untold)[0]?.from.y).toBe(840);
+    }
+  });
+
   it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {
     const tree = parseDump(truth('android-averi_lab-api33/open.xml'));
     const played = play({ ...ANDROID, direction: 'down' }, [{ tree }, { tree }, { tree }]);

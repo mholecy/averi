@@ -16,6 +16,10 @@
  * ios.ts#viewport) and interact/ only reads it — the one source of truth.
  * Android reports its own, read off the device rather than a table
  * (android-wm.ts#parseStatusBand).
+ *
+ * And its GESTURE BAND at the bottom (`iosGestureBand`), by the same kind of
+ * table: the home indicator's zone, which a stroke keeps out of and a tap
+ * does not (types.ts#DeviceScreen.gestureBand).
  */
 
 /**
@@ -75,7 +79,57 @@ export const IOS_MIN_STATUS_BAND = 20;
  * player or game) has tap targets in the band refused — the safe direction.
  */
 export function iosStatusBand(screen: { width: number; height: number }): number {
-  const width = Math.min(screen.width, screen.height);
-  const height = Math.max(screen.width, screen.height);
-  return IOS_SAFE_AREA_TOPS[`${width}x${height}`] ?? IOS_MIN_STATUS_BAND;
+  return IOS_SAFE_AREA_TOPS[portraitKey(screen)] ?? IOS_MIN_STATUS_BAND;
+}
+
+/** The size held upright, width by height with the shorter side first (402x874): the tables' key. */
+const portraitKey = (screen: { width: number; height: number }): string => `${Math.min(screen.width, screen.height)}x${Math.max(screen.width, screen.height)}`;
+
+/**
+ * iOS's bottom safe-area inset of a PORTRAIT screen, in points, by its size:
+ * the home indicator's zone, where a drag that starts goes home or switches
+ * apps (types.ts#DeviceScreen.gestureBand). 34 on every iPhone without a home
+ * button; 0 on those with one, which have no home indicator. The 402x874
+ * iPhone 17's 34 was read off the lab simulator (docs/truth/band-probes-2026-10-16.md:
+ * safe area top 62, bottom 34); the others are Apple's published insets, NOT
+ * measured here. A size the table does not hold gets `IOS_GESTURE_BAND_INSET`.
+ */
+const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
+  '402x874': 34,
+  '440x956': 34,
+  '393x852': 34,
+  '430x932': 34,
+  '390x844': 34,
+  '428x926': 34,
+  '375x812': 34,
+  '414x896': 34,
+  '375x667': 0,
+  '414x736': 0,
+  '320x568': 0,
+};
+
+/**
+ * The home-indicator inset for a portrait screen of a size the table does
+ * not hold (the iPhone Air, every iPad): 34 pt, the largest any iOS device
+ * has in portrait (an iPad's is 20), so a stroke never starts in a home
+ * indicator it was not told of. The band costs a stroke only a lane: a
+ * sideways stroke that has no other is refused (interact/stroke-plan.ts#pressLane), where
+ * one in the zone would go home — a silent wrong action. Residual, stated:
+ * on an iPad with a home button, which has no indicator, the bottom 34 pt
+ * hold no lane.
+ */
+export const IOS_GESTURE_BAND_INSET = 34;
+
+/**
+ * The gesture band of a screen of this size held upright: the TOP line of
+ * its home indicator's zone, the portrait height less `IOS_SAFE_AREA_BOTTOMS`
+ * (else `IOS_GESTURE_BAND_INSET`); undefined for a home-button iPhone, which
+ * has none. A portrait line: a landscape box reads no band
+ * (ui-tree/geometry.ts#clearOfSystemBands), and no press lane is searched
+ * there (interact/stroke-plan.ts#pressLane), so landscape's 21-pt inset is
+ * not tabled.
+ */
+export function iosGestureBand(screen: { width: number; height: number }): number | undefined {
+  const inset = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)] ?? IOS_GESTURE_BAND_INSET;
+  return inset > 0 ? Math.max(screen.width, screen.height) - inset : undefined;
 }
