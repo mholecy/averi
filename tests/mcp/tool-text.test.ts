@@ -57,43 +57,38 @@ describe('swipe response line', () => {
   });
 
   describe('sideGestureNote: a start in an Android side gesture inset moving mainly inward — the back gesture\'s shape (A228)', () => {
-    const pixel = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154, leftGestureInset: 82, rightGestureInset: 998 };
+    const insets = { left: 82, right: 998 };
     const drag = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
 
-    it('inward from the left and from the right: A227\'s measured backs', () => {
-      expect(sideGestureNote(drag(40, 1150, 320, 1150), pixel)).toBe(
+    it('inward from the left and from the right: the measured backs, x 81 at the left and 998 at the right', () => {
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), insets)).toBe(
         "the start (40,1150) lies in Android's left side gesture inset (x < 82) and the drag moves inward, which Android takes as the back gesture",
       );
-      expect(sideGestureNote(drag(1040, 1150, 760, 1150), pixel)).toBe(
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), insets)).toBe(
         "the start (1040,1150) lies in Android's right side gesture inset (x ≥ 998) and the drag moves inward, which Android takes as the back gesture",
       );
-      expect(sideGestureNote(drag(81, 1150, 320, 1150), pixel)).toBeDefined();
-      expect(sideGestureNote(drag(998, 1150, 760, 1150), pixel)).toBeDefined();
-      expect(sideGestureNote(drag(0, 1150, 1, 1150), pixel)).toBeDefined();
-      expect(sideGestureNote(drag(40, 1150, 320, 1000), pixel)).toBeDefined(); // diagonal, mainly sideways
+      expect(sideGestureNote(drag(81, 1150, 320, 1150), insets)).toBeDefined();
+      expect(sideGestureNote(drag(998, 1150, 760, 1150), insets)).toBeDefined();
+      expect(sideGestureNote(drag(0, 1150, 1, 1150), insets)).toBeDefined();
+      expect(sideGestureNote(drag(40, 1150, 320, 1000), insets)).toBeDefined(); // diagonal, mainly sideways
     });
 
-    it('none outside the insets (A227\'s controls), outward, vertical or exactly diagonal, nor in place', () => {
-      expect(sideGestureNote(drag(82, 1150, 320, 1150), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(100, 1150, 320, 1150), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(997, 1150, 760, 1150), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(980, 1150, 760, 1150), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(40, 1150, 0, 1150), pixel)).toBeUndefined(); // outward from the left
-      expect(sideGestureNote(drag(1040, 1150, 1080, 1150), pixel)).toBeUndefined(); // outward from the right
-      expect(sideGestureNote(drag(40, 1400, 40, 900), pixel)).toBeUndefined(); // vertical in the inset: the app's
-      expect(sideGestureNote(drag(40, 1400, 60, 900), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(40, 1400, 240, 1200), pixel)).toBeUndefined(); // 45°: not mainly sideways
-      expect(sideGestureNote(drag(40, 1150, 40, 1150), pixel)).toBeUndefined();
-      expect(sideGestureNote(drag(1040, 1150, 1040, 1150), pixel)).toBeUndefined();
+    it('none at the measured stays (x 82, 997), outside, outward, vertical or exactly diagonal, nor in place', () => {
+      expect(sideGestureNote(drag(82, 1150, 320, 1150), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(997, 1150, 760, 1150), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(100, 1150, 320, 1150), insets)).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1150, 0, 1150), insets)).toBeUndefined(); // outward from the left
+      expect(sideGestureNote(drag(1040, 1150, 1080, 1150), insets)).toBeUndefined(); // outward from the right
+      expect(sideGestureNote(drag(40, 1400, 40, 900), insets)).toBeUndefined(); // vertical in the inset: the app's
+      expect(sideGestureNote(drag(40, 1400, 240, 1200), insets)).toBeUndefined(); // 45°: not mainly sideways
+      expect(sideGestureNote(drag(40, 1150, 40, 1150), insets)).toBeUndefined();
     });
 
-    it('none with no inset told (3-button navigation, a dump that did not say, iOS), on one side only, or in landscape', () => {
-      expect(sideGestureNote(drag(40, 1150, 320, 1150), { width: 1080, height: 2220 })).toBeUndefined();
-      expect(sideGestureNote(drag(40, 1150, 320, 1150), { width: 1080, height: 2220, rightGestureInset: 998 })).toBeUndefined();
-      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { width: 1080, height: 2220, leftGestureInset: 82 })).toBeUndefined();
-      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { width: 1080, height: 2220, rightGestureInset: 998 })).toBeDefined();
-      expect(sideGestureNote(drag(40, 500, 320, 500), { ...pixel, width: 2220, height: 1080 })).toBeUndefined();
-      expect(sideGestureNote(drag(40, 500, 320, 500), { ...pixel, width: 1080, height: 1080 })).toBeUndefined();
+    it('none with no inset read (3-button navigation, a turned display), or from the side with none', () => {
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), {})).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), { right: 998 })).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { left: 82 })).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { right: 998 })).toBeDefined();
     });
   });
 });

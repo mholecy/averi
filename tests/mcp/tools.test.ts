@@ -1997,20 +1997,25 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
 
   it('coordinates moving inward from an Android side gesture inset are sent as given, with a ⚠ line (A228); vertical there, none', async () => {
     const { call, fakes } = await connect();
-    fakes.android!.viewportSize = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154, leftGestureInset: 82, rightGestureInset: 998 };
+    const asked: unknown[] = [];
+    fakes.android!.sideGestureInsets = async (stroke) => {
+      asked.push(stroke);
+      return { left: 82, right: 998 };
+    };
     const back = await call('swipe', { platform: 'android', fromX: 1040, fromY: 1150, toX: 760, toY: 1150 });
     expect(fakes.android!.swipes).toEqual([{ from: { x: 1040, y: 1150 }, to: { x: 760, y: 1150 }, durationMs: undefined }]);
+    expect(asked).toEqual([{ from: { x: 1040, y: 1150 }, to: { x: 760, y: 1150 } }]);
     expect(back.text).toBe(
       "Swiped (1040,1150) → (760,1150)\n⚠ the start (1040,1150) lies in Android's right side gesture inset (x ≥ 998) and the drag moves inward, which Android takes as the back gesture",
     );
     expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1400, toX: 40, toY: 900 })).text).toBe('Swiped (40,1400) → (40,900)');
-    fakes.android!.viewportSize = { width: 1080, height: 2220 }; // 3-button navigation: no inset told
+    fakes.android!.sideGestureInsets = async () => undefined; // no candidate, or a turned display / 3-button navigation
     expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1150, toX: 320, toY: 1150 })).text).toBe('Swiped (40,1150) → (320,1150)');
   });
 
-  it('a screen that cannot be read after the stroke costs the note, never the reply', async () => {
+  it('insets that cannot be read after the stroke cost the note, never the reply', async () => {
     const { call, fakes } = await connect();
-    fakes.android!.viewport = async () => {
+    fakes.android!.sideGestureInsets = async () => {
       throw new Error('Cannot parse wm size output: nope');
     };
     const result = await call('swipe', { platform: 'android', fromX: 40, fromY: 1150, toX: 320, toY: 1150 });

@@ -5,13 +5,13 @@ import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
-import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseSideGestureInsets, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
+import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, mayBeBackGesture, parseNavigationBand, parseSideGestureInsets, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
 import { sleep } from '../util/sleep.js';
 import { formatSeconds } from '../util/duration.js';
-import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SoftKeyboard, type UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SideGestureInsets, type SoftKeyboard, type Stroke, type UiNode } from './types.js';
 
 const KEYCODES: Record<Key, string> = { back: '4', home: '3', enter: '66' };
 
@@ -193,11 +193,8 @@ function launchRefused(refused: StartRefused, launch: LaunchTarget): Error {
   );
 }
 
-/**
- * The bands `dumpsys window displays` gives the screen (types.ts#DeviceScreen): the status bar's height, the navigation
- * bar's top, and the side gesture insets' inner edges.
- */
-type SystemBands = Pick<DeviceScreen, 'statusBand' | 'navigationBand' | 'leftGestureInset' | 'rightGestureInset'>;
+/** The bands `dumpsys window displays` gives the screen (types.ts#DeviceScreen): the status bar's height, the navigation bar's top. */
+type SystemBands = Pick<DeviceScreen, 'statusBand' | 'navigationBand'>;
 
 export class AndroidAdapter implements DeviceAdapter {
   readonly platform = 'android' as const;
@@ -794,7 +791,7 @@ export class AndroidAdapter implements DeviceAdapter {
    * would change one of the two: the band's lifetime stated above, or the
    * size's on iOS and Android.
    */
-  #band: { band: SystemBands; timedOut?: true } | undefined;
+  #band: { band: SystemBands; sideGestures?: SideGestureInsets; timedOut?: true } | undefined;
   /** The band read in flight, shared by concurrent `viewport()` calls. */
   #bandRead: Promise<SystemBands> | undefined;
   /** How many band reads have started: each read's own number is the count once it starts. */
@@ -821,8 +818,9 @@ export class AndroidAdapter implements DeviceAdapter {
    * size's own failure is still the screen's.
    *
    * The navigation bar's band (types.ts#DeviceScreen.navigationBand) and the
-   * side gesture insets (`leftGestureInset`, `rightGestureInset`) come out of
-   * the same dump, android-wm.ts#parseNavigationBand and
+   * side gesture insets (types.ts#SideGestureInsets, kept for
+   * `sideGestureInsets` alone, never in the screen) come out of the same
+   * dump, android-wm.ts#parseNavigationBand and
    * android-wm.ts#parseSideGestureInsets, and are kept with the status band:
    * one call, one lifetime.
    */
@@ -832,7 +830,7 @@ export class AndroidAdapter implements DeviceAdapter {
     // A fresh read is the later look: once it has kept an answer, a read started before it keeps nothing when it
     // lands. The last answer stays kept until this read lands (`#band`).
     const seq = ++this.#bandReads;
-    const keep = (kept: { band: SystemBands; timedOut?: true }): void => {
+    const keep = (kept: { band: SystemBands; sideGestures?: SideGestureInsets; timedOut?: true }): void => {
       if (seq <= this.#bandFloor) return;
       this.#band = kept;
       this.#bandFloor = seq;
@@ -842,12 +840,8 @@ export class AndroidAdapter implements DeviceAdapter {
         const dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
         const status = parseStatusBand(dump);
         const navigation = parseNavigationBand(dump);
-        const band: SystemBands = {
-          ...(status !== undefined && { statusBand: status }),
-          ...(navigation !== undefined && { navigationBand: navigation }),
-          ...parseSideGestureInsets(dump),
-        };
-        keep({ band });
+        const band: SystemBands = { ...(status !== undefined && { statusBand: status }), ...(navigation !== undefined && { navigationBand: navigation }) };
+        keep({ band, sideGestures: parseSideGestureInsets(dump) });
         return band;
       } catch (e) {
         // A timeout is kept as no band until a launch, a link or a fresh read (`#band`); any other failure keeps nothing.
@@ -863,14 +857,29 @@ export class AndroidAdapter implements DeviceAdapter {
 
   /**
    * Screen size in device pixels — the units uiautomator bounds use — and
-   * the system bands (the status bar's, the navigation bar's, the side
-   * gesture insets). The size is
+   * the system bands (the status bar's, the navigation bar's). The size is
    * memoized (types.ts#viewport); the bands are read after it, kept as
    * `#band` says. `fresh` reads both again.
    */
   async viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen> {
     const size = await this.viewportMemo.get(opts);
     return { ...size, ...(await this.systemBands(opts?.fresh === true)) };
+  }
+
+  /**
+   * types.ts#DeviceAdapter.sideGestureInsets: the size's memo (`wm size`, read once per adapter) and the insets the last
+   * band read kept decide, with no adb call, whether the swipe may be the back gesture (android-wm.ts#mayBeBackGesture);
+   * only then one `dumpsys window displays` under the bands' 2 s budget, its insets read by
+   * android-wm.ts#parseSideGestureInsets — none on a turned display or with 3-button navigation — and NOT kept: a raw
+   * swipe's note never changes the bands every judgement reads (`#band`). A failed read is undefined: no note.
+   */
+  async sideGestureInsets(stroke: Stroke): Promise<SideGestureInsets | undefined> {
+    if (!mayBeBackGesture(stroke, await this.viewportMemo.get(), this.#band?.sideGestures)) return undefined;
+    try {
+      return parseSideGestureInsets((await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8'));
+    } catch {
+      return undefined;
+    }
   }
 
   async longPress(x: number, y: number, durationMs = 800): Promise<void> {

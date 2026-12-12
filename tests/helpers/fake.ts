@@ -1,4 +1,4 @@
-import { KEYBOARD_ROLE, type AppHolder, type DeviceAdapter, type DeviceScreen, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type DeepLinkOptions, type LaunchOptions, type Point, type Rect, type SoftKeyboard, type Stroke, type TypingDelivery, type UiNode } from '../../src/adapters/types.js';
+import { KEYBOARD_ROLE, type AppHolder, type DeviceAdapter, type DeviceScreen, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type DeepLinkOptions, type LaunchOptions, type Point, type Rect, type SideGestureInsets, type SoftKeyboard, type Stroke, type TypingDelivery, type UiNode } from '../../src/adapters/types.js';
 import type { RgbaImage } from '../../src/verify/capture.js';
 import { NOT_PRINTABLE_ASCII, type Typeable } from '../../src/adapters/typeable.js';
 import { NO_EYES } from './eyes.js';
@@ -166,6 +166,8 @@ export class FakeAdapter implements DeviceAdapter {
   readonly logReads: number[] = [];
   /** Assignable: the window manager's word (types.ts#DeviceAdapter.focusedWindow) — absent, as on iOS, unless a test sets it. */
   focusedWindow?: () => Promise<FocusedWindow>;
+  /** Assignable: Android's side gesture insets for a raw swipe (types.ts#DeviceAdapter.sideGestureInsets) — absent, as on iOS, unless a test sets it. */
+  sideGestureInsets?: (stroke: Stroke) => Promise<SideGestureInsets | undefined>;
 
   constructor(
     private screens: Record<string, UiNode>,

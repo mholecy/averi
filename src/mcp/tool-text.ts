@@ -11,7 +11,7 @@
  * with — the flow engine may not import this layer.
  */
 
-import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type Stroke, type UiNode } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
 import { rectText } from '../ui-tree/geometry.js';
@@ -78,21 +78,17 @@ export function gestureZoneNote(from: Point, screen: DeviceScreen): string | und
 }
 
 /**
- * A raw swipe's note when its start lies in one of Android's side gesture insets (types.ts#DeviceScreen.leftGestureInset,
- * `rightGestureInset`, portrait) and it moves mainly sideways, inward: the back gesture's shape, which Android took as
- * back for averi's own `input swipe` (ADR 0010's A227 amendment). The swipe is sent as asked. Undefined for a start
- * outside both insets, a drag outward or mainly vertical (measured the app's), and on a screen with no inset told.
+ * A raw swipe's note when it starts in one of Android's side gesture insets and moves inward, mainly sideways
+ * (adapters/types.ts#inwardFromSideInset): the back gesture's shape, which Android took as back for averi's own
+ * `input swipe` on API 33 (ADR 0010's A227 and A228 amendments). `insets` are the fresh read
+ * adapters/android.ts#AndroidAdapter.sideGestureInsets gives — none on a turned display or with 3-button navigation.
+ * The swipe is sent as asked. Undefined for any other stroke.
  */
-export function sideGestureNote({ from, to }: Stroke, screen: DeviceScreen): string | undefined {
-  if (screen.height <= screen.width) return undefined;
-  const dx = to.x - from.x;
-  if (Math.abs(dx) <= Math.abs(to.y - from.y)) return undefined;
-  const { leftGestureInset: left, rightGestureInset: right } = screen;
-  const side =
-    left !== undefined && from.x < left && dx > 0 ? `left side gesture inset (x < ${left})` :
-    right !== undefined && from.x >= right && dx < 0 ? `right side gesture inset (x ≥ ${right})` :
-    undefined;
-  return side === undefined ? undefined : `the start (${from.x},${from.y}) lies in Android's ${side} and the drag moves inward, which Android takes as the back gesture`;
+export function sideGestureNote(stroke: Stroke, insets: SideGestureInsets): string | undefined {
+  const side = inwardFromSideInset(stroke, insets);
+  if (side === undefined) return undefined;
+  const where = side === 'left' ? `left side gesture inset (x < ${insets.left})` : `right side gesture inset (x ≥ ${insets.right})`;
+  return `the start (${stroke.from.x},${stroke.from.y}) lies in Android's ${where} and the drag moves inward, which Android takes as the back gesture`;
 }
 
 /**
