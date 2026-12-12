@@ -1396,8 +1396,9 @@ from the lift-off), moved or standing, can fire it, and is not kept off. (7) Lan
 are read in portrait only (`src/ui-tree/geometry.ts#clearOfSystemBands`), and in landscape Android moves the 3-button
 bar to a side (2220x1080: a lane's line at x 2112) and keeps the gesture handle at the bottom (y 1024). So on a gesture
 box not taller than wide (a square one too, which the bands read as not portrait) no lane is searched: a stroke a node would take is refused with `clickable`, as when no lane fits,
-and the stop's words ("no line across the screen keeps a swipe clear of it") then mean none was looked for. Fail closed
-until landscape bands are read; a stroke that presses nothing stands as in portrait.
+and the stop says so (A205): "no line across the screen clear of it is looked for in landscape", its way out ending
+"; in portrait one may be found" (`ClickableUnder.unsearched`). Fail closed until landscape bands are read; a stroke
+that presses nothing stands as in portrait.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 

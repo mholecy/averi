@@ -858,7 +858,7 @@ function failureText(
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
       return {
-        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes)}${last}`,
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes, o.unsearched === true)}${last}`,
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
@@ -871,14 +871,17 @@ function failureText(
  * keeps a swipe clear of it, and none was sent — if the element lies in content that scrolls there, swipe that content
  * yourself (swipe, with coordinates that start or end off that node), then scroll_until it`. "Over the screen whole":
  * no scroll view of the plan's took the stroke (interact/stroke-plan.ts#pressLane). After swipes, `stoppedWhen` has
- * said no further one was sent.
+ * said no further one was sent. `unsearched` (the screen not portrait, where no line is looked for): `no line across
+ * the screen clear of it is looked for in landscape`, and the way out ends `; in portrait one may be found` — an
+ * agent that can turn the device has a second way.
  */
-function clickableStopText(node: QuotedNode, toward: Direction, swipes: number): string {
+function clickableStopText(node: QuotedNode, toward: Direction, swipes: number, unsearched: boolean): string {
   const sent = swipes === 0 ? ', and none was sent' : '';
+  const line = unsearched ? 'no line across the screen clear of it is looked for in landscape' : 'no line across the screen keeps a swipe clear of it';
   return (
     `a swipe ${toward} over the screen whole would touch down and lift off inside ${nodeText(node)}, which takes a click, and may press it — ` +
-    `no line across the screen keeps a swipe clear of it${sent} — if the element lies in content that scrolls there, swipe that content ` +
-    'yourself (swipe, with coordinates that start or end off that node), then scroll_until it'
+    `${line}${sent} — if the element lies in content that scrolls there, swipe that content ` +
+    `yourself (swipe, with coordinates that start or end off that node), then scroll_until it${unsearched ? '; in portrait one may be found' : ''}`
   );
 }
 

@@ -361,9 +361,10 @@ export type ScrollOutcome = (
   /**
    * The round's stroke over the gesture box whole would have touched down and lifted off inside `node`, which takes a
    * click, with no lane across the box clear of it (interact/stroke-plan.ts#StrokeRefusal's `clickable`) — so it is
-   * not sent: on Android it would press it. `judged` and `short` as `across`'s.
+   * not sent: on Android it would press it. `judged` and `short` as `across`'s; `unsearched`: the box is not portrait,
+   * so no lane was looked for (`ClickableUnder.unsearched`).
    */
-  | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall }
+  | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall; unsearched?: true }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
 
 /**
@@ -1340,7 +1341,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       }
       const short = shortfall(s, { readError, bare, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
-      if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short });
+      if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short, ...(refused.unsearched && { unsearched: true }) });
       const unfound = refused.unfound === true && { unfound: true as const };
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true, ...unfound });
       const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));

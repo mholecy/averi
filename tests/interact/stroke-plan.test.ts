@@ -1333,6 +1333,7 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   it('a clickable as wide as the screen leaves no lane: the plan refuses the stroke, naming the node (`clickable`)', () => {
     const plan = planOn(screenOf([clickable({ x: 0, y: 100, width: 1080, height: 2000 })]), 'down');
     expect(refusal(plan)).toMatchObject({ of: 'clickable', toward: 'down', node: { identifier: 'T' } });
+    expect(refusal(plan)).not.toHaveProperty('unsearched');
   });
 
   it('the narrowest lane is MIN_PRESS_LANE (twice TOUCH_SLOP) — one point less is none', () => {
@@ -1385,15 +1386,15 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     const land = (children: UiNode[]) => screenOf(children, { rect: { ...wide } });
     // Portrait-shaped the same, these would be drawn in the lane beside the node, TOUCH_SLOP off it: x 2112, y 1024.
     for (const toward of ['down', 'up'] as const) {
-      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2088, height: 1080 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
+      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2088, height: 1080 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' }, unsearched: true });
     }
     for (const toward of ['right', 'left'] as const) {
-      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2220, height: 1000 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
+      expect(refusal(planOn(land([clickable({ x: 0, y: 0, width: 2220, height: 1000 })]), toward, { gesture: wide }))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' }, unsearched: true });
     }
     // A stroke that presses nothing stands, as in portrait; a box as wide as tall is not portrait either: refused.
     expect(sends(planOn(land([clickable({ x: 0, y: 0, width: 400, height: 1080 })]), 'down', { gesture: wide })).points.from.x).toBe(1110);
     const square: Rect = { x: 0, y: 0, width: 1080, height: 1080 };
-    expect(refusal(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square }))).toMatchObject({ of: 'clickable', toward: 'down', node: { identifier: 'T' } });
+    expect(refusal(planOn(screenOf([clickable({ x: 0, y: 0, width: 952, height: 1080 })], { rect: { ...square } }), 'down', { gesture: square }))).toMatchObject({ of: 'clickable', toward: 'down', node: { identifier: 'T' }, unsearched: true });
   });
 
   it('a clickable whose descendant under the touch-down takes the drag is not pressed: a clickable root over a WebView is stroked as if it took no click, all four ways', () => {
