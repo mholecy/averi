@@ -4,7 +4,6 @@ import type { AdapterRegistry } from './registry.js';
 import { BARE_TREE_CONTENTS } from '../ui-tree/bare-tree.js';
 import { maskedTree } from '../ui-tree/masked-value.js';
 import { findAll, selectorString } from '../ui-tree/selectors.js';
-import { ACTIVE_WINDOW_HINT } from '../ui-tree/miss.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
 import { fillField } from '../interact/fill.js';
 import { fillReply } from '../interact/fill-text.js';
@@ -334,7 +333,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     'launch_app',
     {
       description:
-        'Launch an app by package name / bundle id. clearState wipes its data first (forces a fresh login); the reply then carries a ⚠ clearState line counting this session\'s wipes, flow launches included. ' +
+        'Launch an app by package name / bundle id. clearState wipes its data first (forces a fresh login). ' +
         'Android: without activity (or app.android.activity in averi.yaml) the launcher activity is picked arbitrarily — LeakCanary instead of the app on debug builds that bundle it; ' +
         'intent reaches non-launcher entry points (share/SEND) within the app\'s package and fails if no activity there handles it. ' +
         `iOS: returns once the tree source names the launched app (idb: the tree's Application label; WebDriverAgent: its active app, once WDA is running), waiting at most ${FOREGROUND_BUDGET}; a ⚠ line means it never saw the app — read again before trusting a read (the screenshot switches before the tree). ` +
@@ -413,14 +412,13 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       description:
         'Normalized accessibility tree as JSON — cheap text-based verification. filter (a selector) returns only the matching nodes, without their children. Rects are in tree units (px on Android, pt on iOS). ' +
         `A filter that matches nothing returns [] plus a second text block: the tree's size and roles, or a ⚠ that the tree is bare (${BARE_TREE_CONTENTS}) — still loading, stuck on a rendered screen, or a presented layer listed alone (close it): compare with screenshot, and never read the element as absent from a bare tree. ` +
-        `iOS idb's stuck tree (a 0×0 Application) fails the call instead. Does not wait, but for one re-read of an unreadable first read; to wait for an element, assert polls (${ASSERT_BUDGET} by default; set "timeout" in the spec). ` +
-        'iOS: an id: that finds nothing on screen is often idb (pinned, or auto without WDA), which drops React Native static text and containers, SwiftUI .contain containers, some UIKit ids — set app.ios.treeSource: wda and retry, or ask by text:/label:. ' +
+        `Does not wait; to wait for an element, assert polls (${ASSERT_BUDGET} by default; set "timeout" in the spec). ` +
+        'iOS: an id: that finds nothing is often idb, which drops container ids — set app.ios.treeSource: wda and retry, or ask by text:/label:. ' +
         'An EMPTY textfield\'s "value" is often its placeholder; a node whose "placeholder" equals its value is an empty field. ' +
         'Marks: "presentation" ("alert", "actionSheet", "popover", "screen", "backdrop"; on an Android root "dialog"/"screen") — a layer presented over the screen, covering everything beneath it: targets there are refused until it is closed; ' +
         '"hidden": true (iOS wda) — listed but not shown (a tab bar a pushed screen hides), no cover; role "keyboard" (iOS wda) — the band where a tap is refused, while "ofKeyboard": true nodes are the keyboard\'s own, tappable UI; ' +
-        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and matched; "readingOrder": true — its children are listed by location, not in draw order; "clipsDescendants", "clippedOut", "cutBounds" (Android) — a rect cut by its scroll container or by something drawn after it; "scrollAxis". ' +
-        'Root marks name the tree source\'s dialect: "unclippedFrames" (iOS wda: frames as laid out, past their scroll view\'s), "flatList" (iOS idb: no nesting), "activeWindowOnly" (Android: only the active window is listed), "boundsCutAtScreen" (Android: a rect on the screen\'s edge may run on past it), "presentationsJudged": true (iOS wda: a layer with no "presentation" mark was not seen presented). ' +
-        'Each mark in full: references/tools.md#ui_snapshot.',
+        '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and matched. ' +
+        'The other marks ("readingOrder", "clipsDescendants", "clippedOut", "cutBounds", "scrollAxis") and the root\'s, which name the tree source\'s dialect ("unclippedFrames", "flatList", "activeWindowOnly", "boundsCutAtScreen", "presentationsJudged"), and each mark in full: references/tools.md#ui_snapshot.',
       inputSchema: {
         platform,
         filter: selectorString({ orEmpty: true }).optional().describe('Selector to filter nodes (quote values with spaces)'),
@@ -455,13 +453,10 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'Tap an element by selector (preferred: \'id:login_button\', \'text:"Continue"\', \'role:button label~"Pay.*"\') or at x/y coordinates (sent as given, unguarded). ' +
         `With a selector, waits up to ${SETTLE_BUDGET} for the element to appear and hold still — a selector matching nothing is a wait, then "Timed out … to appear" (or "… to hold still" if it keeps moving); zero-area nodes are ignored. ` +
         'When several match it taps the only interactive one and says so; several interactive matches are REFUSED with the list — narrow the selector. ' +
-        'A refusal taps nothing and names its cause and remedy: a centre off the screen, under the status bar, outside its scroll view (iOS wda), or a target cut to a strip too thin to tap → "scroll_until it first" (the refusal says when no scroll moves it); ' +
-        'a centre under another element of the app drawn over it (a pinned button bar, a floating tab bar) → tapped on an uncovered part when enough shows (the reply says where), else REFUSED naming the cover; ' +
-        'two controls iOS lists in reading order → one screenshot tells which is on top, and a refusal advises no scroll (close the menu or popover; if the target is on top, tap it by coordinates). ' +
+        'A target off the screen, under the status bar or another element of the app, or cut too thin to tap is refused (often "scroll_until it first") or, covered with enough showing, tapped on its uncovered part (the reply says where). ' +
         `Under a screen presented over the target the refusal says '${presentedRemedy('touch')}' instead, whatever else is wrong. ` +
-        `On Android the tree lists the active window only: a target beneath a dialog or sheet is not in it, and the wait ends "… is not in the tree, which lists only the window presented on top …", or, when the window manager does not confirm the app\'s screen alone, "… to appear" with "(${ACTIVE_WINDOW_HINT})"; one holding only a spinner: "… to appear" with the bare note. ` +
-        'A selector target under the soft keyboard: Android hides it (back) first; iOS wda taps the first on-screen entry of averi.yaml app.ios.keyboardDismiss, then tries averi\'s own drag — never the return key (it submits) — and when nothing hides it REFUSES: hide it yourself (tap a neutral element such as a title), then tap again; iOS idb marks no keyboard and refuses a centre below the keyboard\'s top line likewise. The keyboard\'s own keys and toolbar are tappable. ' +
-        'iOS idb lists no scroll view, so a target past its scroll view\'s clip may be tapped on what lies there — set app.ios.treeSource: wda to have scroll views judged. ' +
+        `On Android the tree lists the active window only: a target beneath a dialog or sheet is not in it, and the wait ends "… is not in the tree, which lists only the window presented on top …", or "… to appear" with the active-window hint when the window manager does not confirm the app\'s screen alone; one holding only a spinner: "… to appear" with the bare note. ` +
+        'A selector target under the soft keyboard: Android hides it (back) first; iOS wda tries averi.yaml app.ios.keyboardDismiss, then averi\'s own drag — never the return key (it submits) — else REFUSES: hide it yourself (tap a neutral element such as a title), then tap again; iOS idb marks no keyboard and refuses a centre below the keyboard\'s top line likewise. The keyboard\'s own keys and toolbar are tappable. ' +
         'Every case in full: references/tools.md#tap.',
       inputSchema: {
         platform,
@@ -538,7 +533,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       description:
         'Type text. Without selector: into whatever is focused, nothing read back. ' +
         `With selector: the field is resolved and focused like a tap (up to ${SETTLE_BUDGET} to appear; several interactive matches REFUSED with the list; off screen, covered or under a keyboard averi cannot hide → refused like tap, nothing typed), ` +
-        'typed — APPENDING to pre-filled content unless clear: true deletes it first — then read back. "Filled …" only when the field shows the text (a dropped clear-fill is retried once); otherwise "Typed … — NOT verified" (or "Cleared …"/"Focused … — NOT verified") with the reason; a match that is not a textfield gets a ⚠ naming the nearest input. ' +
+        'typed — APPENDING to pre-filled content unless clear: true deletes it first — then read back. "Filled …" only when the field shows the text; otherwise "Typed … — NOT verified" (or "Cleared …"/"Focused … — NOT verified") with the reason. ' +
         'A text the app transforms (auto-capitalisation, autocorrect, a mask; separators it only adds pass) FAILS the read-back, saying whether only letter case differs — never the text. If the tree cannot be re-read after typing, the call FAILS. ' +
         'A placeholder the tree reports as the value is not content. The keyboard is NOT dismissed afterwards (a flow\'s fill: has dismissKeyboard). ' +
         'Types printable ASCII, and under WDA (`wda`, or `auto` once up) also Latin, Greek, Cyrillic and Han letters, punctuation and symbols; anything else is refused before anything is sent (ADR 0037). ' +
@@ -574,7 +569,6 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         'It fails, naming the cause, when swiping no longer moves the element out (the cover, the status bar, the cut), when content is exhausted, or at maxSwipes / timeoutMs (checked once a round, so a call can run past it by one swipe and one more read). ' +
         `It never swipes on a screen presented over the target — a swipe there could dismiss it — and fails "… ${presentedStop()}". ` +
         'Where no tree shows such a layer (iOS idb), a swipe that CHANGES THE SCREEN stops the call. ' +
-        'Two controls iOS lists in reading order are judged on one screenshot, as for tap; with the target not seen on top it stops before any swipe. ' +
         'A top bar the tree lists before the scroll view (iOS\'s navigation bar under wda) is not seen: check a stop near the top with a screenshot. ' +
         'With the soft keyboard up the viewport is the screen above it; nothing is pressed to hide it (press_key back first on Android to use the whole screen). ' +
         'Every case in full: references/tools.md#scroll_until.',
@@ -668,13 +662,13 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       description:
         'Run declarative checks against the current screen (forms: see asserts): element present (default) / absent / text exact / match regex; ' +
         'rect geometry vs Figma-frame values (deltas in % of screen width; y is measured but never fails); color fill vs an expected hex (CIEDE2000; hex only); ' +
-        'ocr — the text the element RENDERS, read off the screenshot, which the tree often lacks: exact with whitespace runs folded and case kept, a reading differing only in what the recognizer cannot tell apart (typographic punctuation, diacritics) passes with a note; heightPct = ink height in % of screen width, single-line only; macOS-only, fails closed elsewhere; ' +
+        'ocr — the text the element RENDERS, read off the screenshot, which the tree often lacks: exact with whitespace runs folded and case kept; heightPct = ink height in % of screen width, single-line only; macOS-only, fails closed elsewhere; ' +
         'screenshot pixel-diff vs a stored baseline (created on first use under .averi/baselines/; on iOS the status band (top safe area) is left out of a baseline diff). Prefer element asserts over screenshots. ' +
-        'A color/ocr assert never measures what covers its element: under the soft keyboard, the status bar or the Android navigation bar, another element of the app drawn over it, off the screen, or outside its scroll view (iOS wda), it fails closed naming what and where, and the poll goes on — scroll_until it with fully: true first, or assert something clear of it; ' +
-        `under a screen presented over the element it says '${presentedRemedy('pixel')}'. Under iOS idb, which lists no scroll view, a color region reading as the screen beside it fails closed — measure under treeSource: wda. ` +
+        'A color/ocr assert never measures what covers its element: under the soft keyboard, a system bar or another element of the app, off the screen or outside its scroll view, it fails closed naming what and where, and the poll goes on — scroll_until it with fully: true first; ' +
+        `under a screen presented over the element it says '${presentedRemedy('pixel')}'. ` +
         'On Android an element not in the tree may lie beneath a dialog or sheet (only the active window is listed): the "not found within …" says so (the bare note if it holds only a spinner). ' +
-        'A match (element or ocr) that is not a valid JavaScript regex is refused before any device is touched. With averi.yaml naming the app, an appAlive health line follows the results. ' +
-        `Budgets: an assert without its own timeout waits up to ${ASSERT_BUDGET} (tree asserts) or ${PIXEL_ASSERT_BUDGET} (color/ocr); a pass returns at once, a failing color/ocr assert polls out its whole budget — pass timeout to shorten it — and one that can never be measured (a refused screenshot, no usable recognizer) fails after one read. ` +
+        'A match (element or ocr) that is not a valid JavaScript regex is refused before any device is touched. ' +
+        `Budgets: an assert without its own timeout waits up to ${ASSERT_BUDGET} (tree asserts) or ${PIXEL_ASSERT_BUDGET} (color/ocr); a pass returns at once, a failing color/ocr assert polls out its whole budget — pass timeout to shorten it. ` +
         'Every case in full: references/tools.md#assert.',
       inputSchema: { platform, asserts: assertsInput, configPath },
     },
@@ -705,15 +699,15 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
           .describe('Platforms to verify (default: both); duplicates collapse'),
         state: z.string().optional().describe('State to ensure first (from averi.yaml)'),
         flow: z.string().optional().describe('Flow to run (from averi.yaml)'),
-        asserts: assertsInput.optional(),
+        asserts: assertsInput.describe("Assert specs, as assert's asserts").optional(),
         contract: z
           .string()
           .optional()
           .describe(
             'Path to a layout-contract JSON ({screen, tolerance_pct, tolerance_aspect_pct, figma_frame_width, anchors:[{id,x?,y?,w?,h?,aspect?,bg?,bg_dark?,sample?,text?,text_dynamic?}]}, Figma-frame units). ' +
-              'Appends "## rect parity": geometry per anchor in % of screen width, plus an android-vs-ios aspect row (set aspect: false on an anchor whose height the platforms derive differently, with the reason beside it; tolerance_aspect_pct defaults to tolerance_pct). ' +
-              'Anchors with bg (hex) get "## color parity" sampled from the legs\' screenshots (android-vs-ios dE primary at tolerance_de, default ' + DEFAULT_TOLERANCE_DE + '; vs-contract at ' + CONTRACT_TOL_FACTOR + 'x; anchors without bg android-vs-ios only); always the LIGHT axis — bg_dark is not checked. ' +
-              'Anchors with text (the exact rendered string) or text_dynamic: true (amounts, dates) get "## text parity": the copy read by OCR, compared android-vs-ios and vs the contract, plus ink height (tolerance_size_pct, default ' + DEFAULT_SIZE_TOLERANCE_PCT + '%); OCR is macOS-only, elsewhere the table falls back to the tree and says so. ' +
+              'Appends "## rect parity": geometry per anchor in % of screen width, plus an android-vs-ios aspect row (aspect: false on an anchor turns it off). ' +
+              'Anchors with bg (hex) get "## color parity" sampled from the legs\' screenshots (android-vs-ios dE primary at tolerance_de, default ' + DEFAULT_TOLERANCE_DE + '; vs-contract at ' + CONTRACT_TOL_FACTOR + 'x); always the LIGHT axis — bg_dark is not checked. ' +
+              'Anchors with text (the exact rendered string) or text_dynamic: true (amounts, dates) get "## text parity": the copy read by OCR, compared android-vs-ios and vs the contract, plus ink height (tolerance_size_pct, default ' + DEFAULT_SIZE_TOLERANCE_PCT + '%). ' +
               'More: references/tools.md#verify.',
           ),
         configPath,

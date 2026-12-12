@@ -155,10 +155,11 @@ describe('tool descriptions quote each operation default from its owner', () => 
     for (const tool of ['ui_snapshot', 'scroll_until']) expect(description(tool)).not.toContain('an alert is presented over');
   });
 
-  it('ui_snapshot: says what the root\'s dialect marks mean — WDA\'s `"unclippedFrames": true` (adapters/types.ts#UiNode.unclippedFrames) and idb\'s `"flatList": true`', () => {
-    expect(description('ui_snapshot')).toContain('"unclippedFrames" (iOS wda: frames as laid out, past their scroll view\'s), "flatList" (iOS idb: no nesting)');
+  it('ui_snapshot: names the root\'s dialect marks, and the reference says what they mean — WDA\'s `"unclippedFrames": true` (adapters/types.ts#UiNode.unclippedFrames) and idb\'s `"flatList": true`', () => {
+    expect(description('ui_snapshot')).toContain('which name the tree source\'s dialect ("unclippedFrames", "flatList", "activeWindowOnly", "boundsCutAtScreen", "presentationsJudged"), and each mark in full: references/tools.md#ui_snapshot');
     expect(full('ui_snapshot')).toContain('"unclippedFrames": true under iOS wda');
     expect(full('ui_snapshot')).toContain('"flatList": true under iOS idb');
+    expect(full('ui_snapshot')).toContain('"presentationsJudged": true whenever the payload has visibility flags — then a layer with no "presentation" mark was not seen presented');
   });
 
   it('ui_snapshot: a hidden subtree\'s root is any element but a structural wrapper — a scroll view and a toolbar too, as adapters/wda-source.ts#hiddenRoots asks (STRUCTURAL_ROLES), not only a control, an image or a text', () => {
@@ -440,7 +441,7 @@ describe('tool descriptions on a screen presented over the target', () => {
     expect(full('ui_snapshot')).toContain('the screen beneath is not in the tree at all — tap, fill and scroll_until say');
     expect(full('tap')).toContain('and the wait for it (this tap\'s, and fill\'s) ends');
     expect(description('tap')).toContain('On Android the tree lists the active window only: a target beneath a dialog or sheet is not in it, and the wait ends "… is not in the tree, which lists only the window presented on top …"');
-    expect(description('ui_snapshot')).toContain('"activeWindowOnly" (Android: only the active window is listed)');
+    expect(description('ui_snapshot')).toContain('"activeWindowOnly"');
     expect(TROUBLESHOOTING).toContain(`is not in the tree, which lists only the window presented on top (the tree source lists the active window alone) — ${presentedRemedy('touch', { kind: 'dialog' })}\`** (tap, fill; Android)`);
     expect(TROUBLESHOOTING).toContain(`— ${presentedStop({ kind: 'dialog' })}, so none was sent\``);
   });
@@ -453,7 +454,7 @@ describe('tool descriptions on a screen presented over the target', () => {
     expect(full('tap')).toContain(
       'as scroll_until\'s "element never appeared in the tree" carries it (its stop under a keyboard over the whole screen too), and so do a flow\'s tap, fill and scroll_until steps (the same waits), a flow\'s wait: on an element (beneath its "Timed out …"), every assert\'s "not found within …" (after it) and a skipped optional step\'s line ("(not present) (…)", or a skipped wait:\'s "Timed out … (…)"): every reply that says a target is not in such a tree, once.',
     );
-    expect(description('tap')).toContain(`"… to appear" with "(${ACTIVE_WINDOW_HINT})"`);
+    expect(description('tap')).toContain('"… to appear" with the active-window hint when the window manager does not confirm the app\'s screen alone');
     expect(full('assert')).toContain(`On Android an assert whose element is not in the tree fails "not found within … (${ACTIVE_WINDOW_HINT})" when the window manager does not say the window is the app's screen alone`);
     expect(TROUBLESHOOTING).toContain(
       `\`element never appeared in the tree\` (its stop under a keyboard over the whole screen too), every assert's \`not found within …\`, a flow's \`wait:\` on an element and an optional step's \`(not present)\` (a skipped \`wait:\`'s headline too) carry \`(${ACTIVE_WINDOW_HINT})\``,

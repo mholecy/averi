@@ -354,7 +354,8 @@ Thin: tool schemas, descriptions and one-line delegations. No logic.
 
 A number a description quotes as a default is built from the constant that owns it, never restated as a literal;
 `tests/mcp/tool-descriptions.test.ts` pins each. Their size is held to the budget
-`tests/mcp/tool-surface-budget.test.ts` pins.
+`tests/mcp/tool-surface-budget.test.ts` pins, which is not raised: a description grows only by trimming or by moving
+detail to `skill/references/tools.md` (ADR 0049).
 
 Vocabulary: **tool** — one MCP entry, its schema, description and handler; **handler** — the one call to `serve` and
 one delegation; **policy** — what a tool reads of averi.yaml (`none`, `optional`, `required`, §5); **composition
