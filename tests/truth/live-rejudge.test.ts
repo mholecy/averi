@@ -1573,3 +1573,15 @@ describe('ADR 0021 residual 1 again: Gate C\'s WDA visibility run of d7762d29, r
     expect(code).toBe(0);
   });
 });
+
+describe('ADR 0021 residual 2 at an edge: Gate C\'s WDA visibility run of dc073553, rejudged', () => {
+  // scroll-bounded's S asked `fully`, at rest 0.3 pt above the clip's top and read at it — "fully visible", known as
+  // intermittent (scripts/truth/live-known.ts#EDGE_A_POINT_OUT); the six blur-menu cases known as before. Nothing not
+  // known: exit 0.
+  it('ios-wda-vis-dc073553.json: 7 mismatches, every one known', { timeout: 60_000 }, async () => {
+    const { code, out } = await rejudgeInProcess('ios-wda-vis-dc073553.json', 'visibility');
+    expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(0 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- MISMATCH \(stop-claim\) scroll:scroll-bounded\.S\.fully .*\[known/m);
+    expect(code).toBe(0);
+  });
+});

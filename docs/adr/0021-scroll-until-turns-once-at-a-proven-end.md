@@ -394,7 +394,10 @@ Under WDA at truth/round-6's src (11683c3), four runs of each case:
    which hit-tests inside, and fires the row. Rejected: another stroke when the centre lies within a point of the clip
    (on this cell it flings O out of the clip's top and ends in a turn or a LOUD failure, for a stop that worked); a
    tolerance in the truth harness (it would bend ADR 0020's contract for one wording). The live KNOWN entry stays,
-   intermittent (`ios wda scroll:scroll-bounded-footer.O`, stop-claim on `visible`).
+   intermittent (`ios wda scroll:scroll-bounded-footer.O`, stop-claim on `visible`). The same rounding at an edge (2026-12-12, Gate C's
+   run of dc073553, docs/truth/live-records/ios-wda-vis-dc073553.json): scroll-bounded's S, asked `fully`, rested at
+   379.7 against the clip's top 380 and read at 380 — "fully visible", a third of a point clipped; filed as intermittent
+   too (`ios wda scroll:scroll-bounded.S.fully`).
 3. **A `fully: true` target with a little more room than its scroll view gives it can still be swung to the bound**
    (accepted 2026-11-02 with D52's amendment, below, by the orchestrator under the owner's mandate). The `unfit` stop
    fires only within FIT_ROOM_PX (1 unit) of the scroll view's size. A target with more room than that, but under about
