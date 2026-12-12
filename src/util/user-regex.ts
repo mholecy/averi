@@ -55,7 +55,10 @@ export class UserRegexError extends Error {}
 
 /** A match of a user's pattern stopped at MATCH_BUDGET_MS: no verdict either way. */
 export class RegexTimeoutError extends UserRegexError {
-  /** `inputs` is how many the stopped call carried; `input` the one named — the longest of several. */
+  /**
+   * `inputs` is how many the stopped call carried; `input` the one named — of several, the longest sent, which the
+   * match may have stopped before trying.
+   */
   constructor(source: string, flags: string, input: string, inputs = 1) {
     const on = inputs === 1 ? preview(input) : `one of ${inputs} inputs (the longest: ${preview(input)})`;
     super(
@@ -150,6 +153,17 @@ try {
 } catch {
   // Every pattern runs in the worker.
 }
+// V8 interprets a pattern's first match and compiles it to machine code only after this many, by default one, and an
+// interpreted match that backtracks runs about ten times slower (ADR 0048, the A196 amendment): a pattern new to the
+// worker would spend on its first input the budget a compiled match decides it in a tenth of. At 0 a pattern compiles
+// on its first match, in the worker (whose engine takes the process's flags) and on the main thread, where a pattern
+// matched once costs about 2 µs more. Not `--no-regexp-tier-up`: set at runtime, it crashed the server under tsx
+// (tests/mcp/server.test.ts). Where a Node refuses the flag, a first match is only slower.
+try {
+  setFlagsFromString('--regexp-tier-up-ticks=0');
+} catch {
+  // First matches run interpreted.
+}
 
 /**
  * `source` compiled under `flags` (no `g` or `y`: a match carries no state from one input to the next). Throws the
@@ -215,12 +229,12 @@ function compile(source: string, flags: string): UserRegex {
     expire();
     return inputs.find((input) => timedOut.has(input));
   };
-  // `inputs` are the distinct strings the call may test; `sent` what the worker is handed, `inputs` unless grouped.
-  const run = <T>(op: Op, inputs: readonly string[], budget: MatchBudget, sent: unknown = inputs): T[] => {
+  // `inputs` are the distinct strings the call may test; `request` what the worker is handed.
+  const run = <T>(request: Request, inputs: readonly string[], budget: MatchBudget): T[] => {
     const stopped = stoppedBefore(inputs);
     if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
     const whole = budget.remainingMs >= MATCH_BUDGET_MS;
-    const answer = budget.remainingMs > 0 ? inWorker(op, source, flags, sent, budget) : TIMED_OUT;
+    const answer = budget.remainingMs > 0 ? inWorker(request, source, flags, budget) : TIMED_OUT;
     if (answer !== TIMED_OUT) return answer as T[];
     if (inputs.length === 1 && whole) {
       if (timedOut.size >= TIMED_OUT_KEPT) timedOut.clear();
@@ -232,7 +246,7 @@ function compile(source: string, flags: string): UserRegex {
     const distinct = [...new Set(inputs)];
     const out = new Map<string, boolean>();
     if (distinct.length === 0) return out;
-    const answers = run<boolean>('test', distinct, budget);
+    const answers = run<boolean>({ op: 'test', inputs: distinct }, distinct, budget);
     distinct.forEach((input, i) => out.set(input, answers[i]));
     return out;
   };
@@ -240,25 +254,31 @@ function compile(source: string, flags: string): UserRegex {
     source,
     flags,
     linear: false,
-    test: (input) => run<boolean>('test', [input], matchBudget())[0],
-    exec: (input) => run<UserMatch | null>('exec', [input], matchBudget())[0],
+    test: (input) => run<boolean>({ op: 'test', inputs: [input] }, [input], matchBudget())[0],
+    exec: (input) => run<UserMatch | null>({ op: 'exec', inputs: [input] }, [input], matchBudget())[0],
     matchMap,
     // An input kept as timed out is tried last, by not being tried: the others may still match.
     some: (inputs, budget = matchBudget()) => {
       const distinct = [...new Set(inputs)];
       const stopped = stoppedBefore(distinct);
       const rest = distinct.filter((input) => !timedOut.has(input));
-      if (rest.length > 0 && run<boolean>('some', rest, budget)[0]) return true;
+      if (rest.length > 0 && run<boolean>({ op: 'some', inputs: rest }, rest, budget)[0]) return true;
       if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
       return false;
     },
-    // As `some`, per group: a group's input kept as timed out is not tried, and throws only when no other decides it.
+    // As `some`, per group: a group's input kept as timed out is not tried, and throws only when no other decides it;
+    // a group left with no other input throws before the worker is called.
     someEach: (groups, budget = matchBudget()) => {
       const all = [...groups];
       expire();
       const rest = all.map((group) => group.filter((input) => !timedOut.has(input)));
+      all.forEach((group, i) => {
+        const stopped = rest[i].length === 0 ? group.find((input) => timedOut.has(input)) : undefined;
+        if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
+      });
       const distinct = [...new Set(rest.flat())];
-      const answers = distinct.length > 0 ? run<boolean>('someEach', distinct, budget, rest) : rest.map(() => false);
+      const request: Request = { op: 'someEach', inputs: rest };
+      const answers = distinct.length > 0 ? run<boolean>(request, distinct, budget) : rest.map(() => false);
       all.forEach((group, i) => {
         const stopped = answers[i] ? undefined : group.find((input) => timedOut.has(input));
         if (stopped !== undefined) throw new RegexTimeoutError(source, flags, stopped);
@@ -280,7 +300,10 @@ const longest = (inputs: readonly string[]): string => inputs.reduce((a, b) => (
 
 const matchOf = (m: RegExpExecArray | null): UserMatch | null => (m === null ? null : { index: m.index, text: m[0] });
 
-type Op = 'test' | 'exec' | 'some' | 'someEach';
+/** What the worker is handed to match: groups of strings for `someEach`, strings for the rest. */
+type Request =
+  | { op: 'someEach'; inputs: readonly (readonly string[])[] }
+  | { op: 'test' | 'exec' | 'some'; inputs: readonly string[] };
 
 const TIMED_OUT = Symbol('timed out');
 
@@ -297,11 +320,6 @@ const WORKER_KEPT = 16;
  * The worker: compiles each request's pattern (WORKER_KEPT kept) and answers on the request's own port — the
  * answers and how long they took, or what the engine threw — then sets the shared word the caller waits on to the
  * request's number. CommonJS source, evaluated: no file to resolve from src/ or dist/.
- *
- * A pattern it compiles is run once on '' before the request's inputs: V8 interprets a pattern's first match and
- * compiles it to machine code only for the next, and an interpreted match that backtracks ran about ten times slower
- * (ADR 0048, the A196 amendment: 173 ms against 18 ms), so the request's first input would spend the budget
- * that a compiled match decides in a fifth of it.
  */
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
@@ -318,7 +336,6 @@ parentPort.on('message', ({ port, seq, op, source, flags, inputs }) => {
     if (re === undefined) {
       if (kept.size >= ${WORKER_KEPT}) kept.clear();
       re = new RegExp(source, flags);
-      re.test('');
       kept.set(key, re);
     }
     const seen = new Map();
@@ -392,15 +409,14 @@ function started(): Running {
 export const runningWorker = (): Worker | undefined => running?.worker;
 
 /**
- * `op` of `source` on `inputs` (strings, or groups of them for `someEach`), in the worker, waiting at most what is
- * left of `budget` and taking from it what the matches took; TIMED_OUT past it (the worker terminated). A worker that
- * exits before it answers throws RegexWorkerError: no timeout, the pattern was not what stopped it.
+ * `request` of `source`, in the worker, waiting at most what is left of `budget` and taking from it what the matches
+ * took; TIMED_OUT past it (the worker terminated). A worker that exits before it answers throws RegexWorkerError: no
+ * timeout, the pattern was not what stopped it.
  */
 function inWorker(
-  op: Op,
+  { op, inputs }: Request,
   source: string,
   flags: string,
-  inputs: unknown,
   budget: MatchBudget,
 ): unknown[] | typeof TIMED_OUT {
   const now = started();

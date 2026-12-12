@@ -153,8 +153,8 @@ const valuesOf = (node: UiNode, field: Field): string[] =>
 /**
  * Each node under `root` that every condition holds of. One walk keeps the nodes every `eq` condition and every `re`
  * condition on the linear engine holds of; each `re` condition off it then tests, in one worker call
- * (util/user-regex.ts#UserRegex.someEach), the strings of the nodes still kept, each distinct string once, and keeps
- * those it holds of. A node's strings are tested in order and the first that matches decides it, so a `text`
+ * (util/user-regex.ts#UserRegex.someEach), the strings of the nodes still kept, each distinct string at most once, and
+ * keeps those it holds of. A node's strings are tested in order and the first that matches decides it, so a `text`
  * condition never runs the pattern on a value after a label that matched. A node at a time, each a worker round trip,
  * a 1500-node tree took 32–36 ms, and twenty nodes each near the budget held the server for 1.4 s with no throw;
  * testing every node's string first, an `id:` that leaves one node still ran the pattern on every other label in the
