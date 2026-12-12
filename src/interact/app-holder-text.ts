@@ -2,8 +2,8 @@ import type { AppHolder, ChooserButton, ChooserSheet, LinkAlert, LinkChooser, Po
 
 /**
  * What averi says about what holds or may hold the app after a launch or a deep link (A10; ADR 0041's and ADR 0032's A10
- * amendments): `appHolderText` says it and `holdsTheApp` says whether a holder is named, over the adapters' closed answer
- * (adapters/types.ts#AppHolder). The detectors decide the facts, per platform (adapters/ios-foreground.ts,
+ * amendments): `appHolderText` says it, `holdsTheApp` says whether a holder is named, and `heldReadAdvice` gives the
+ * advice an unchecked wait's failed read carries, over the adapters' closed answer (adapters/types.ts#AppHolder). The detectors decide the facts, per platform (adapters/ios-foreground.ts,
  * adapters/ios-system-alert.ts, adapters/android-chooser.ts). The holder's kind decides the wording, an alert's or a
  * chooser's, and no platform is asked: "iOS has not" belongs to an alert and "Android has not" to a chooser, because those
  * are the facts each platform reports.
