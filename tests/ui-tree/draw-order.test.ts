@@ -5,7 +5,7 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, type UiNode } from '../../src/adapters/types.js';
 import { coverAtPoint } from '../../src/ui-tree/cover.js';
 import { drawOrder, labelOverhang, minTapPiece } from '../../src/ui-tree/draw-order.js';
-import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
+import { seenOrderOf, type SeenOrder } from '../../src/ui-tree/seen-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { rectCentre, rectWithin } from '../../src/ui-tree/geometry.js';
 import { isInteractive } from '../../src/ui-tree/selectors.js';
@@ -700,6 +700,14 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
       }
       // Not interactive: a text row of the same shape is no tab bar.
       expect(coverNodes(with_([37, 119, 201, 283].map((x) => uiNode({ role: 'text', label: `t${x}`, rect: rect(x, 755, 82, 64) }))).covers)).toEqual([]);
+    });
+
+    it('three items are the fewest that make a bar; a third of no width is no item, so two and it are none (A193)', () => {
+      const row = row3();
+      const with_ = (items: UiNode[]) => drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', rect: IPHONE }), ...items, title(), row] })).exposure(row, IPHONE);
+      const item = (x: number, w: number) => uiNode({ role: 'button', label: `i${x}`, rect: rect(x, 755, w, 64) });
+      expect(coverNodes(with_([item(37, 109), item(146, 109), item(255, 109)]).covers)).toHaveLength(3);
+      expect(with_([item(37, 160), item(201, 160), item(390, 0)])).toMatchObject({ covers: [], tapAt: { moved: false } });
     });
 
     it('a nested tree\'s order is its draw order: a WDA action sheet listed after the bar is drawn over it — its Cancel and Delete account are tapped at their centres; tabs listed before a row there cover nothing of it, while idb\'s, listed first, do', () => {
@@ -2193,5 +2201,86 @@ describe('minTapPiece: the least piece a tap may be aimed at, one formula for av
   it('is what the draw order\'s exposure answers as its minPiece', () => {
     const target = uiNode({ role: 'button', identifier: 't', rect: rect(0, 0, 100, 100) });
     expect(drawOrder(uiNode({ role: 'container', rect: rect(0, 0, 1080, 2220), children: [target] })).exposure(target, rect(0, 0, 1080, 2220)).minPiece).toBe(65);
+  });
+});
+
+/**
+ * `exposure`'s own edges (ui-tree/draw-order.ts#drawOrder), each asked directly on a synthetic 400x800 screen
+ * (`minTapPiece` 24): a node the tree does not hold, a node of no area, a piece exactly a fingertip wide or high, and
+ * the `seenClear` row's list (A193: these were killed only by the interact group's tests).
+ */
+describe('exposure — a stranger, no area, a piece of exactly minPiece, what the eyes saw clear (A193)', () => {
+  const SCREEN_400 = rect(0, 0, 400, 800);
+  const target = uiNode({ role: 'button', label: 'Wide', rect: rect(0, 100, 400, 100) });
+
+  it('a node the tree does not hold: nothing meets it, nothing is seen clear, no centre cover is named', () => {
+    const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target] });
+    const stranger = uiNode({ role: 'button', label: 'Elsewhere', rect: rect(0, 300, 400, 100) });
+    const seen = drawOrder(tree).exposure(stranger, SCREEN_400);
+    expect(seen).toMatchObject({ covers: [], centreExcused: [], seenClear: [], shows: 1, tapAt: { point: { x: 200, y: 350 }, moved: false } });
+    expect(Object.hasOwn(seen, 'centreCover')).toBe(false);
+    // The same in idb's flat list, where what is listed before a target is read up to its place: a stranger has none.
+    const flat = uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', label: 'app', rect: SCREEN_400 }), target] });
+    expect(drawOrder(flat).exposure(stranger, SCREEN_400)).toMatchObject({ covers: [], seenClear: [], shows: 1 });
+  });
+
+  it('a node of no area shows 0, not 0/0; a node outside the box has no tap point, not one set to undefined', () => {
+    const flat = uiNode({ role: 'button', label: 'Flat', rect: rect(0, 300, 400, 0) });
+    const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target, flat] });
+    expect(drawOrder(tree).exposure(flat, SCREEN_400).shows).toBe(0);
+    const outside = drawOrder(tree).exposure(target, rect(0, 400, 400, 400));
+    expect(outside.shows).toBe(0);
+    expect(Object.hasOwn(outside, 'tapAt')).toBe(false);
+    expect(Object.hasOwn(outside, 'centreCover')).toBe(false);
+  });
+
+  it('a piece exactly minPiece wide, or exactly minPiece high, is a fingertip\'s piece: the tap moves there', () => {
+    const right = uiNode({ role: 'button', label: 'badge', rect: rect(24, 80, 376, 140) }); // leaves 0,100 24x100
+    const wide = drawOrder(uiNode({ role: 'container', rect: SCREEN_400, children: [target, right] })).exposure(target, SCREEN_400);
+    expect(wide.minPiece).toBe(24);
+    expect(wide.tapAt).toEqual({ point: { x: 12, y: 150 }, moved: true, piece: rect(0, 100, 24, 100) });
+    const low = uiNode({ role: 'button', label: 'badge', rect: rect(0, 124, 400, 100) }); // leaves 0,100 400x24
+    const high = drawOrder(uiNode({ role: 'container', rect: SCREEN_400, children: [target, low] })).exposure(target, SCREEN_400);
+    expect(high.tapAt).toEqual({ point: { x: 200, y: 112 }, moved: true, piece: rect(0, 100, 400, 24) });
+  });
+
+  it('a node listed twice: what lies in either of its places is its own, no cover of it — its child under the second place included', () => {
+    const inner = uiNode({ role: 'button', label: 'Inner', rect: rect(100, 120, 200, 60) });
+    const twice = uiNode({ role: 'button', label: 'Wide', rect: rect(0, 100, 400, 100), children: [inner] });
+    const seen = drawOrder(uiNode({ role: 'container', rect: SCREEN_400, children: [twice, twice] })).exposure(twice, SCREEN_400);
+    expect(coverNodes(seen.covers)).toEqual([]);
+  });
+
+  it('what is listed before it and drawn over it comes in listing order: a peer listed before the tab items, before them', () => {
+    const tabs = ['home', 'transactions', 'cards', 'more'].map((id, i) => uiNode({ role: 'button', label: id, identifier: `nav.tab_${id}`, rect: rect(37 + 82 * i, 755, 82, 64) }));
+    const row = uiNode({ role: 'button', identifier: 'transactions.list.row_3', rect: rect(24, 721, 354, 52) });
+    const peer = uiNode({ role: 'button', identifier: 'peer', rect: rect(100, 715, 200, 40) }); // holds the row's centre (201,747)
+    const tree = { ...uiNode({ role: 'container', rect: rect(0, 0, 0, 0), flatList: true, children: [uiNode({ role: 'other', label: 'mp-native', rect: IPHONE_BOX }), peer, ...tabs, row] }), readingOrder: true as const };
+    const seen = drawOrder(tree).exposure(row, IPHONE_BOX);
+    expect(seen.covers.map((c) => [c.node.identifier, c.order.kind])).toEqual([
+      ['peer', 'untold'],
+      ['nav.tab_home', 'drawn'],
+      ['nav.tab_transactions', 'drawn'],
+      ['nav.tab_cards', 'drawn'],
+      ['nav.tab_more', 'drawn'],
+    ]);
+  });
+
+  it('seenClear lists what the eyes saw clear of the target — not a cover, not a node excused by another row', () => {
+    const cover = uiNode({ role: 'button', label: 'Cover', rect: rect(300, 100, 100, 40) });
+    const clear = uiNode({ role: 'button', label: 'Clear', rect: rect(0, 160, 100, 40) });
+    const words = uiNode({ role: 'text', label: 'Wide', rect: rect(150, 130, 100, 40) }); // its own words, at its centre
+    const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target, words, cover, clear] });
+    const eyes: SeenOrder = {
+      between: (a, b) => (a === target && b === clear ? { seen: 'clear', overlap: '#1E88E5', beside: '#E53935' } : undefined),
+    };
+    const seen = drawOrder(tree, eyes).exposure(target, SCREEN_400);
+    expect(coverNodes(seen.covers)).toEqual([cover]);
+    expect(seen.seenClear).toEqual([clear]);
+    expect(seen.centreExcused).toEqual([words]);
+    // Without the eyes the same node is a cover, and nothing is seen clear.
+    const unseen = drawOrder(tree).exposure(target, SCREEN_400);
+    expect(coverNodes(unseen.covers)).toEqual([cover, clear]);
+    expect(unseen.seenClear).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { SELECTOR_FIELDS, type ElementSpec } from '../../src/ui-tree/element-spec.js';
-import { findAll, findBySpec, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, tapPoint, textsOf } from '../../src/ui-tree/selectors.js';
+import { findAll, findBySpec, findTarget, hasArea, INTERACTIVE_ROLES, isInteractive, preferInteractive, parseSelector, selectorString, soleIdOf, tapPoint, textsOf, withArea } from '../../src/ui-tree/selectors.js';
 import { MATCH_BUDGET_MS, RegexTimeoutError, userRegex } from '../../src/util/user-regex.js';
 
 const node = (partial: Partial<UiNode>): UiNode => ({
@@ -497,5 +497,46 @@ describe('a selector regex runs under the bound', () => {
       children: [node({ role: 'textfield', label: 'eee', value: 'fff' }), node({ role: 'text', label: `${'e'.repeat(30)}?` })],
     });
     expect(() => findAll(tree, String.raw`text~"^(?=e)(\w+\s?)+$"`)).toThrow(RegexTimeoutError);
+  });
+});
+
+describe('findTarget and withArea — a target as a selector string or a spec, and the matches with area (A193)', () => {
+  it('a selector string is looked up as a selector, a spec as a spec: the same login button either way', () => {
+    const login = tree.children[1];
+    expect(findTarget(tree, 'id:login_button')).toEqual([login]);
+    expect(findTarget(tree, { id: 'login_button' })).toEqual([login]);
+    expect(findTarget(tree, 'label:"Pay now"')).toEqual([tree.children[2].children[0]]);
+    expect(findTarget(tree, 'id:nowhere')).toEqual([]);
+  });
+
+  it('withArea keeps the matches with area and drops a zero-width or zero-height one, in order', () => {
+    const wide = node({ label: 'a' });
+    const flat = node({ label: 'b', rect: { x: 0, y: 0, width: 100, height: 0 } });
+    const thin = node({ label: 'c', rect: { x: 0, y: 0, width: 0, height: 50 } });
+    const last = node({ label: 'd', rect: { x: 5, y: 5, width: 1, height: 1 } });
+    expect(withArea([wide, flat, thin, last])).toEqual([wide, last]);
+    expect([wide, flat, thin, last].map(hasArea)).toEqual([true, false, false, true]);
+    expect(withArea([])).toEqual([]);
+  });
+});
+
+describe('soleIdOf — the id a target names alone, or none (A193)', () => {
+  it('one exact id, as a selector or a spec: that id', () => {
+    expect(soleIdOf('id:login_button')).toBe('login_button');
+    expect(soleIdOf('id:"a b"')).toBe('a b');
+    expect(soleIdOf({ id: 'login_button' })).toBe('login_button');
+  });
+
+  it('a regex id, another field, or an id with more: none', () => {
+    expect(soleIdOf('id~login')).toBeUndefined();
+    expect(soleIdOf('label:login_button')).toBeUndefined();
+    expect(soleIdOf({ text: 'login_button' })).toBeUndefined();
+    expect(soleIdOf('id:login_button text:Log')).toBeUndefined();
+    expect(soleIdOf('text:Log id:login_button')).toBeUndefined();
+    expect(soleIdOf({ id: 'login_button', text: 'Log in' })).toBeUndefined();
+  });
+
+  it('a spec with no condition: none, and no throw', () => {
+    expect(soleIdOf({})).toBeUndefined();
   });
 });

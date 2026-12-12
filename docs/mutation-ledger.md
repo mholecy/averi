@@ -84,6 +84,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/draw-order.ts
 
+- 90.16 % on 2026-12-01 (A98, draw-order.ts as A27, A38a, A45, A67 and A75 and the comment rows since D84 left it, its baseline not refreshed by their runs; the same A98 core run as ios-liveness.ts's): 925 mutants, 805 killed, 29 timeouts (counted killed — 89.84 % without them), 91 survived, 0 without coverage. 991537b4's cold core run had 2 of these survivors killed, PEER_ROWS' filter emptied and made false (static mutants, run against every test of the group): only by tests/interact/fill-landing.test.ts's small-alphabet sweep passing vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment). The floor stays 84, as D45 and D84 left it: its timeouts move with the host's load
 - 89.56 % on 2026-11-11 (D84: draw-order.ts unchanged, its behaviour moved through reading-order.ts#peersOf; tests/verify/eyes-views-drawn-over.test.ts joins its tests; `npm run mutate -- --group core --force --mutate src/ui-tree/draw-order.ts`, cold): 948 mutants, 818 killed, 31 timeouts (counted killed — they inflate it: 86.29 % without them), 96 survived (as many as before the new test file joined), 3 without coverage; the floor stays
 - 86.60 % on 2026-11-09 (D75, comments only; `npm run mutate -- --group core --force` at 0a52f450, cold): 948 mutants, 821 killed, 124 survived, 3 without coverage
 - 86.60 % on 2026-11-02 (D45, direct tests of paintsOver, drawnOverAt, drawnOverStrip, ofKeyboardBand): 948 mutants, 124 survived, 3 without coverage
@@ -108,6 +109,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/scroll-clips.ts
 
+- 93.14 % on 2026-12-04 (A156 review round 1, Clips.scrollViewsOf from drawnIn's walk, `nearestOf` beside it, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 525 mutants, 489 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf or nearestOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. The floor stays
 - 93.13 % on 2026-12-04 (A156, Clips.scrollViewsOf from drawnIn's walk, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 47 s): 524 mutants, 488 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. Its counts corrected here from the record's "488 mutants, 452 killed" (A156 review round 1: 93.13 % is 488 of 524)
 - 92.90 % on 2026-11-17 (A75, split from geometry.ts with its tests; the same run as geometry.ts's): 507 mutants, 36 survived, 0 timeouts, 0 without coverage — under geometry.ts's old floor of 93, which the two shared until the split
 

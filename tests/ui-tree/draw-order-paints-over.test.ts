@@ -166,4 +166,18 @@ describe("ofKeyboardBand — idb's keyboard's own nodes", () => {
     const flat = idb([['Application', 'app', null, 0, 0, 402, 874], ['Button', 'Continue', null, 24, 780, 354, 44]]);
     expect(drawOrder(flat).ofKeyboardBand(flat.children[0])).toBe(false);
   });
+
+  it('an app row listed right before the keys, wholly inside the band and alone on its row, is not the keyboard\'s; its keys, tiling a row, and its background are (A193)', () => {
+    const tree = idb([
+      ['Application', 'App', null, 0, 0, 402, 874],
+      ['Button', 'Sign in', 'signin', 20, 700, 362, 50],
+      ...['Q', 'W', 'E', 'R'].map((k, i): [string, string, null, number, number, number, number] => ['Button', k, null, 2 + 40 * i, 780, 38, 46]),
+      ['Other', null, null, 0, 590, 402, 284],
+    ]);
+    const order = drawOrder(tree);
+    expect(order.keyboardBandTop).toBe(590);
+    expect(tree.children.map((n) => [n.label ?? n.role, order.ofKeyboardBand(n)])).toEqual([
+      ['App', false], ['Sign in', false], ['Q', true], ['W', true], ['E', true], ['R', true], ['container', true],
+    ]);
+  });
 });

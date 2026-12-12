@@ -5,17 +5,20 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { monotonicNow } from '../../src/util/clock.js';
 import { isMain } from '../is-main.js';
+import { acquireLock, LOCK_FILE, lockRoot, releaseOnExit, type Lock } from './lock.js';
 import {
   filesOf, GROUP_ENV, GROUP_WORDS, GROUPS, groupScope, isGroup, readScopeFile, scopeErrors, type Group, type Scope,
 } from './group.mjs';
 
 /**
- * `npm run mutate`: Stryker over the modules scope.json names, one group at a time (core, ocr-fold, batch, android,
- * wda, reading, scene, then lab: one Stryker process each, bounded at GROUP_BOUND_MS), then each module's score held to
- * its own floor there. Fails if any group fails. Why, when, the groups and the floor rule:
+ * `npm run mutate`: Stryker over the modules scope.json names, one group at a time (core, draw-order, interact,
+ * adapters, ocr-fold, batch, android, wda, reading, scene, then lab: one Stryker process each, bounded at
+ * GROUP_BOUND_MS), then each module's score held to its own floor there. Fails if any group fails. One run at a time on
+ * the repository: a second refuses while the first's lock beats (lock.ts). Why, when, the groups and the floor rule:
  * docs/adr/0038-a-mutation-run-guards-the-pure-leaves-tests.md.
  *
- *   node --import tsx scripts/mutation/mutate.ts [--group core|ocr-fold|batch|android|wda|reading|scene|lab]
+ *   node --import tsx scripts/mutation/mutate.ts
+ *     [--group core|draw-order|interact|adapters|ocr-fold|batch|android|wda|reading|scene|lab]
  *     [<stryker run argument> …]
  *   (npm run mutate -- --force: every group, cold; npm run mutate -- --group lab --force: lab alone, cold)
  *
@@ -241,7 +244,17 @@ export interface MutateDeps {
   now(): number;
   log(line: string): void;
   error(line: string): void;
+  /** The repository's one mutation lock for a run of `groups` (lock.ts), or why another run holds it. */
+  lock(groups: readonly Group[]): { lock: Lock } | { refusal: string };
 }
+
+const textOrNone = (path: string): string | undefined => {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return undefined;
+  }
+};
 
 const realDeps: MutateDeps = {
   readScope,
@@ -258,6 +271,27 @@ const realDeps: MutateDeps = {
   now: monotonicNow,
   log: (line) => console.log(line),
   error: (line) => console.error(line),
+  lock: (groups) => {
+    const held = acquireLock(join(lockRoot(resolve(ROOT), textOrNone), LOCK_FILE), { checkout: resolve(ROOT), groups }, {
+      // The heartbeat is a date another process reads: the wall clock, the one two processes share (lock.ts).
+      wallNow: () => Date.now(),
+      pid: process.pid,
+      every: (ms, beat) => {
+        // A throw here would end the process with a Stryker group still running detached: warned, and beaten again.
+        const timer = setInterval(() => {
+          try {
+            beat();
+          } catch (e) {
+            console.error(`npm run mutate: the lock's heartbeat failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }, ms);
+        timer.unref();
+        return () => clearInterval(timer);
+      },
+      warn: (line) => console.error(line),
+    });
+    return 'refusal' in held ? held : { lock: releaseOnExit(held.lock, process) };
+  },
 };
 
 /** Why a plain run cannot use its incremental file: unreadable, or naming a module outside the group; none: it can. */
@@ -305,10 +339,15 @@ async function runGroup(run: GroupRun, scope: Scope, deps: MutateDeps): Promise<
 }
 
 /**
- * The run: scope.json's groups checked (an error: exit 2, nothing started), the plan (a refusal: exit 2), then each
- * group in turn — the next one runs whatever the last one's result, unless an interrupt stopped it — and one summary
- * line per group. Its exit: 0 when every group passed, else the first failure's.
+ * The run: scope.json's groups checked (an error: exit 2, nothing started), the plan (a refusal: exit 2), the lock
+ * (held by another run, or not writable: exit 2, nothing started; released when the run ends), then each group in
+ * turn — the next one runs whatever the last one's result, unless an interrupt stopped it, or this run's lock was
+ * found taken over (`Lock.lost`, at a heartbeat or as the next group starts: exit 3, no further group started) — and
+ * one summary line per group. Its exit: 0 when every group passed, 3 when the lock was lost, else the first failure's.
  */
+/** main's exit when this run's lock was taken over or removed while it ran. */
+export const LOCK_LOST = 3;
+
 export async function main(args: readonly string[], deps: MutateDeps = realDeps): Promise<number> {
   const scope = deps.readScope();
   const errors = scopeErrors(scope);
@@ -321,20 +360,37 @@ export async function main(args: readonly string[], deps: MutateDeps = realDeps)
     deps.error(plan.refusal);
     return 2;
   }
+  const held = deps.lock(plan.runs.map((run) => run.group));
+  if ('refusal' in held) {
+    deps.error(held.refusal);
+    return 2;
+  }
   const summary: string[] = [];
   let exit = 0;
   let stopped = false;
-  for (const run of plan.runs) {
-    if (stopped) {
-      summary.push(`npm run mutate: ${run.group} not run: the run was interrupted`);
-      continue;
+  try {
+    for (const run of plan.runs) {
+      if (stopped) {
+        summary.push(`npm run mutate: ${run.group} not run: the run was interrupted`);
+        continue;
+      }
+      if (held.lock.lost() === undefined) held.lock.update(run.group);
+      const lost = held.lock.lost();
+      if (lost !== undefined) {
+        if (exit !== LOCK_LOST) deps.error(`${lost}: the groups left are not run, as another run now measures this host`);
+        summary.push(`npm run mutate: ${run.group} not run: the lock was lost`);
+        exit = LOCK_LOST;
+        continue;
+      }
+      const started = deps.now();
+      const { code, interrupted } = await runGroup(run, scope, deps);
+      const secs = Math.round((deps.now() - started) / 1000);
+      summary.push(`npm run mutate: ${run.group} ${code === 0 ? 'passed' : `failed (exit ${code})`} in ${secs} s`);
+      if (exit === 0) exit = code;
+      stopped = interrupted;
     }
-    const started = deps.now();
-    const { code, interrupted } = await runGroup(run, scope, deps);
-    const secs = Math.round((deps.now() - started) / 1000);
-    summary.push(`npm run mutate: ${run.group} ${code === 0 ? 'passed' : `failed (exit ${code})`} in ${secs} s`);
-    if (exit === 0) exit = code;
-    stopped = interrupted;
+  } finally {
+    held.lock.release();
   }
   for (const line of summary) deps.log(line);
   return exit;
