@@ -74,8 +74,8 @@
   "src/ui-tree/draw-order.ts": {
     "group": "draw-order",
     "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts"],
-    "floor": 84,
-    "baseline": "90.16 % on 2026-12-01 (A98, draw-order.ts as A27, A38a, A45, A67 and A75 and the comment rows since D84 left it, its baseline not refreshed by their runs; the same A98 core run as ios-liveness.ts's): 925 mutants, 805 killed, 29 timeouts (counted killed — 89.84 % without them), 91 survived, 0 without coverage. 991537b4's cold core run had 2 of these survivors killed, PEER_ROWS' filter emptied and made false (static mutants, run against every test of the group): only by tests/interact/fill-landing.test.ts's small-alphabet sweep passing vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment). The floor stays 84, as D45 and D84 left it: its timeouts move with the host's load"
+    "floor": 89,
+    "baseline": "91.78 % on 2026-12-12 (A193: the group of its own after core's split; direct tests in its own files kill what only tests now in other groups killed — keyboardOf's own rows and sharesRow (tests/ui-tree/draw-order-paints-over.test.ts), and in tests/ui-tree/draw-order.test.ts the tab bar's three-item least and an item of no width, a node listed twice, a peer listed before the tab items ordered before them, `exposure` of a node the tree does not hold (nested and flat), of a node of no area, a piece exactly minPiece wide or high, and its `seenClear` list against a fake SeenOrder; `npm run mutate -- --group draw-order --force`, cold, 46 s at load 15, on fix/a193): 925 mutants, 846 killed, 3 timeouts (counted killed — 91.46 % without them), 76 survived, 0 without coverage. Of the mutants that were timeouts under the loaded core run and survived the split's first run, three are equivalent: targets' memo check emptied to true (asTarget builds the same facts again: cost only), bottomChrome's `keyboard?.keys ?? []` filled with a string (a timeout here; the set is only asked `has` of a Placed, never iterated) and seenClear's `about === undefined` made false (with no target `met` is empty, so the filter never runs). Floor 84 → 89, two under the score's whole number"
   },
   "src/ui-tree/dialect.ts": {
     "group": "core",
@@ -92,14 +92,14 @@
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/scroll-clips*.test.ts"],
-    "floor": 90,
-    "baseline": "93.14 % on 2026-12-04 (A156 review round 1, Clips.scrollViewsOf from drawnIn's walk, `nearestOf` beside it, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 525 mutants, 489 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf or nearestOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. The floor stays"
+    "floor": 91,
+    "baseline": "93.84 % on 2026-12-12 (A193: core split into core, draw-order, interact and adapters; the A178 and A186 mainScrollViews code since the 93.14 % entry, 525 → 584 mutants; `npm run mutate -- --group core --force`, cold, 91 s at load 15–24, on fix/a193): 584 mutants, 548 killed, 36 survived, 0 timeouts, 0 without coverage. Six were timeouts under the loaded single core run and survive now, all equivalent: clipsOf's walk storing a chain only when it is not empty (`chain.length > 0` made true or `>= 0`: cutChain reads an absent chain as `[]`, the same as an empty one stored) and a parent only when the clipping chain below is not empty (`below.length > 0` made true or `>= 0`: a node with an empty chain has no flush edge, so judged returns before the parent loop, and that loop stops at an ancestor whose chain is empty, which one stored parent more does not reach), and withinOf's memo (`drawn === undefined` made true: the same walk redone per call, cost only; `within !== undefined` made true: an undefined stored is read back as undefined) — as the two equivalents of the walk scrollViewsOf shares with drawnIn the 93.14 % entry names. Floor 90 → 91, two under the score's whole number"
   },
   "src/ui-tree/selectors.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/selectors.test.ts"],
-    "floor": 85,
-    "baseline": "87.55 % on 2026-12-12 (A199: findMatching asks UserRegex.someEach per condition; `npm run mutate -- --group core --force`, cold, 427 s, on main 997c021f): 241 mutants, 206 killed, 5 timeouts (counted killed), 11 survived, 19 without coverage. Floor 84 → 85, two under the score's whole number"
+    "floor": 95,
+    "baseline": "97.51 % on 2026-12-12 (A193: tests/ui-tree/selectors.test.ts asks findTarget (a string and a spec), withArea and hasArea (no height, no width) and soleIdOf (an `id:` alone, quoted, a spec of an id alone; a pattern, another field, two conditions either order, an empty spec) directly — killed before only by tests now in the interact group; `npm run mutate -- --group core --force`, cold, 91 s at load 15–24, on fix/a193): 241 mutants, 230 killed, 5 timeouts (counted killed), 6 survived, 0 without coverage. Floor 85 → 95, two under the score's whole number"
   },
   "src/ui-tree/screen-identity.ts": {
     "group": "core",

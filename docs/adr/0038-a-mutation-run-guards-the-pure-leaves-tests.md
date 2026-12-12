@@ -2399,6 +2399,12 @@ screen-identity.ts's line 170, and draw-order.ts's lines 1391 and 1410. As this 
 only lower a score; the floors hold, and those mutants are a row of their own (direct tests), not a reason to widen the
 lists.
 
+Those direct tests, in each module's own group's files, came with the split: the ten are killed again, and of the
+former timeouts every one is killed by a test or recorded in its module's baseline as equivalent (scroll-clips.ts's
+six, draw-order.ts's three). Cold, on fix/a193: draw-order.ts 91.78 % (floor 84 → 89), selectors.ts 97.51 % (85 → 95),
+scroll-clips.ts 93.84 % (90 → 91), screen-identity.ts back to its 99.31 % baseline; the entries replaced are in
+docs/mutation-ledger.md.
+
 **The lock.** Two Stryker runs on one host share the CPU and time each other's load as their own, and in one checkout
 they share reports/; the agents' sandbox hides other processes (no pgrep), so a run could not tell another was going.
 scripts/mutation/lock.ts#acquireLock now takes `reports/mutation/.lock` in the repository's main checkout

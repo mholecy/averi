@@ -283,6 +283,11 @@ describe('sameScreen — every id of the one is the other\'s, and back', () => {
     expect(sameScreen(ids('a'), ids('a', 'error'))).toBe(false);
     expect(sameScreen(ids('a', 'error'), ids('a'))).toBe(false);
   });
+
+  it('as many ids on each side, one of them another: another screen — every id is asked, not some (A193)', () => {
+    expect(sameScreen(ids('a', 'b'), ids('a', 'c'))).toBe(false);
+    expect(sameScreen(ids('a'), ids('b'))).toBe(false);
+  });
 });
 
 // A136 (ADR 0018, the amendment "a framework id names no screen"; residual 22): the screen-change cells
