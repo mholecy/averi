@@ -1,5 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { MessageChannel } from 'node:worker_threads';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
@@ -334,6 +337,69 @@ describe("a pattern's first match in the worker runs compiled (A196)", () => {
     expect(re.linear).toBe(false);
     expect(re.test('Sign in')).toBe(true);
     expect(re.test('Sign in')).toBe(true);
+  });
+});
+
+describe('its V8 flags, set after the process has run regexps (A206)', () => {
+  const moduleFile = join(import.meta.dirname, '../../src/util/user-regex.ts');
+
+  it('are the two ADR 0048 judged safe to set so, and no other file sets one', () => {
+    // A flag that turns a tier off crashes on a pattern V8 marked before it (the A206 amendment): a new flag is
+    // measured there first. A module Stryker instrumented (scripts/mutation/mutate.ts) is read by the run below.
+    const text = readFileSync(moduleFile, 'utf8');
+    if (!text.includes('stryMutAct_')) {
+      const list = /const V8_FLAGS = (\[[^\]]*\])/.exec(text)?.[1];
+      expect(list === undefined ? undefined : (JSON.parse(list.replaceAll("'", '"')) as string[])).toEqual([
+        '--enable-experimental-regexp-engine',
+        '--regexp-tier-up-ticks=0',
+      ]);
+    }
+    const src = join(import.meta.dirname, '../../src');
+    const setting = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((path) => path.endsWith('.ts') && readFileSync(join(src, path), 'utf8').includes('setFlagsFromString'))
+      .map((path) => path.split('\\').join('/'));
+    expect(setting).toEqual(['util/user-regex.ts']);
+  });
+
+  it('a pattern V8 marked for compiling before they are set matches after, as does each engine, with no crash', () => {
+    // Under tsx, as the server's tests run it: tsx turns source maps on, so each `new Function` runs Node's own
+    // sourceURL pattern — the one `--no-regexp-tier-up` crashed on. Matched once, a pattern is marked for compiling.
+    const script = `
+      process.setSourceMapsEnabled(true);
+      new Function('return 1');
+      const marked = /a(b|c)+d/g;
+      marked.exec('xabcd' + Math.random());
+      const { userRegex } = await import(${JSON.stringify(pathToFileURL(moduleFile).href)});
+      new Function('return 2');
+      marked.lastIndex = 0;
+      const linear = userRegex('ab+c');
+      const worker = userRegex('a(?=b)');
+      // The ticks at 0: a new pattern's first match costs about what the next does, not ten times (the A196 amendment).
+      const slow = new RegExp(${JSON.stringify(SLOW)} + '(?:)');
+      const cost = () => {
+        const t = performance.now();
+        slow.test('e'.repeat(20) + '#');
+        return performance.now() - t;
+      };
+      const first = cost();
+      console.log(JSON.stringify([marked.exec('xabcd' + Math.random()) !== null, linear.linear, linear.test('xabbc'),
+        worker.linear, worker.test('ab'), first < 3 * cost()]));
+    `;
+    const tsx = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
+    // A mutation run's active mutant, handed on: the module evaluates in the child, and its flags, set once in this
+    // process, would hide a mutant here (scripts/mutation/mutate.ts).
+    const mutant = (globalThis as { __stryker__?: { activeMutant?: string } }).__stryker__?.activeMutant;
+    const run = spawnSync(process.execPath, ['--import', tsx, '--input-type=module', '-e', script], {
+      encoding: 'utf8',
+      timeout: 20_000,
+      env: mutant === undefined ? process.env : { ...process.env, __STRYKER_ACTIVE_MUTANT__: mutant },
+    });
+    expect({ status: run.status, signal: run.signal, stdout: run.stdout.trim(), stderr: run.stderr }).toEqual({
+      status: 0,
+      signal: null,
+      stdout: '[true,true,true,false,true,true]',
+      stderr: '',
+    });
   });
 });
 
