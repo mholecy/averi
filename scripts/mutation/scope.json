@@ -63,13 +63,13 @@
     "group": "core",
     "tests": ["tests/interact/flush-check.test.ts"],
     "floor": 94,
-    "baseline": "96.56 % on 2026-12-12 (A201: the probe drawn above the gesture band's line, stroke-plan.ts#aboveGestureLine; `npm run mutate -- --group core --force`, cold, 427 s, on main 0c952856): 349 mutants, 337 killed, 12 survived, 0 without coverage — the 96.79 % entry's 11, and one more, not yet triaged"
+    "baseline": "96.79 % on 2026-12-12 (A223: the probe's gestureTop passed as it is, `gestureTop: means.gestureTop`, its equivalent spread guard gone; `npm run mutate -- --group core --force`, cold, 509 s, on main 0221ee29): 343 mutants, 332 killed, 11 survived, 0 without coverage — the 96.79 % entry of 2026-12-04's 11, all equivalent"
   },
   "src/interact/within.ts": {
     "group": "core",
     "tests": ["tests/interact/within.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-12-04 (A156 review round 1: the named scroll view the nearest of scroll-clips.ts#Clips.scrollViewsOf (`nearestOf`), a scroll view of no area passed over; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 111 mutants, 111 killed, 0 survived"
+    "baseline": "100.00 % on 2026-12-12 (A221: resolveWithin's `zone` refusal, a top at or below the gesture band's line and above the gesture box's bottom; `npm run mutate -- --group core --force`, cold, 509 s, on main 0221ee29): 127 mutants, 127 killed"
   },
   "src/ui-tree/draw-order.ts": {
     "group": "core",
@@ -87,7 +87,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/geometry*.test.ts"],
     "floor": 95,
-    "baseline": "97.36 % on 2026-12-12 (A201: clearForStrokes and gestureLine, the gesture band cut for strokes alone; `npm run mutate -- --group core --force`, cold, 427 s, on main 0c952856): 683 mutants, 660 killed, 5 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and one in gestureLine's guard (a ConditionalExpression → false of one of its four conditions), not yet triaged"
+    "baseline": "97.36 % on 2026-12-12 (A221's triage of A201's survivor; `npm run mutate -- --group core --force`, cold, 509 s, on main 0221ee29): 683 mutants, 661 killed, 4 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and gestureLine's `top === undefined` made false, equivalent (an undefined top fails both comparisons after it and is returned as it is; the guard narrows the type)"
   },
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
