@@ -517,7 +517,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/node-words.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 98.06 % on 2026-12-11 (A162: tests/ui-tree/node-words.test.ts asks the own-text rule's edges — no text, an empty or blank own text, an input with no value and one with a padded value, a quoted copy's flag for its own label alone, `every-label` trimmed — the `subject` policy's no text on a secure input holding a value, and layerLabelWords; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 105 mutants, 103 valid (2 compile errors), 101 killed, 2 survived, 0 without coverage, both equivalent — labelWords' and listedText's `'own-text'` emptied (textWords reads any policy but `every-label` and `subject` as own-text). Floor 96, two under the score's whole number
 
 ## src/util/error-message.ts
 

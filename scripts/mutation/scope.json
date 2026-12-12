@@ -483,7 +483,7 @@
     "group": "reading",
     "tests": ["tests/ui-tree/node-words.test.ts"],
     "floor": 96,
-    "baseline": "98.06 % on 2026-12-11 (A162: tests/ui-tree/node-words.test.ts asks the own-text rule's edges — no text, an empty or blank own text, an input with no value and one with a padded value, a quoted copy's flag for its own label alone, `every-label` trimmed — the `subject` policy's no text on a secure input holding a value, and layerLabelWords; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 105 mutants, 103 valid (2 compile errors), 101 killed, 2 survived, 0 without coverage, both equivalent — labelWords' and listedText's `'own-text'` emptied (textWords reads any policy but `every-label` and `subject` as own-text). Floor 96, two under the score's whole number"
+    "baseline": "98.06 % on 2026-12-12 (A211: A162's tests unchanged, the words refreshed; `npm run mutate -- --group reading --force`, cold, on main 462a43dd at A207's merge): 105 mutants, 101 killed, 2 survived, 0 without coverage, 2 runtime errors — the block at line 77 emptied and the arrow at line 119 emptied break the module when it loads, so no test runs and Stryker leaves them out of the score (A162's run called them compile errors). The two survivors are A162's, both equivalent: labelWords' and listedText's `'own-text'` emptied (textWords reads any policy but `every-label` and `subject` as own-text). The floor stays at 96"
   },
   "src/util/error-message.ts": {
     "group": "reading",
