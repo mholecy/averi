@@ -715,10 +715,9 @@ What changes (adapters/wda.ts#WdaServer):
   `ensureRunning`'s fast path waits for it, and `quickSourceIfUp` asks nothing of it.
 - **An answer is taken only if it carries that start's session** (`WdaServer.ownAnswer`), for `source()`,
   `quickSourceIfUp()`, `activeAppInfo()` and a typing's success. `activeAppInfo()` asked while no start has its
-  session open (a start's session still being opened) was taken as before, until the A217 amendment below; a refusal
-  reaches `WdaTreeSource`'s
-  failed ask like any other failure. Any other answer is refused: another id, null, no `sessionId`, or a body
-  that is not an envelope. The refusal says the answer did not come from the WebDriverAgent this session started on
+  session open (a start's session still being opened) was taken as before, until the A217 amendment below; a
+  refusal reaches `WdaTreeSource`'s failed ask like any other failure. Any other answer is refused: another id, null,
+  no `sessionId`, or a body that is not an envelope. The refusal says the answer did not come from the WebDriverAgent this session started on
   the port, names what it carried (the id, quoted and cut to 64 characters, or "no session id"), and says the read was
   not used (or that averi's WebDriverAgent typed nothing). The start is given up: `WdaRunner.disown`, now public, kills
   our xcodebuild and moves to `none` without draining the port, because what listens there may belong to someone else.
@@ -812,7 +811,9 @@ candidates, judged:
   not keep its session (it cannot be opened, the start is stopped, or a stranger's look gives it up) fails the ask as
   not up (`notUp`, "/wda/activeAppInfo was not sent"), nothing sent: `WdaTreeSource` remembers it for that start, and
   the launch's note says it could not check. The next read waits for the same opening (`ensureRunning` joins it), so
-  the wait costs a launch nothing a read after it would not pay.
+  the wait costs a launch nothing a read after it would not pay. Its worst case is accepted: two hung `POST
+  /session`s and the drain keep the ask about 21.5 s (2×`SESSION_TIMEOUT_MS` plus a drain of about 1.4 s), which can
+  run past `FOREGROUND_WAIT_MS`. It is rare, since the POST normally takes 2–3 ms.
 - **Decline, as a not-up WDA does.** The wait would then end `declined`, which is silent: the launch's check switched
   off with nothing to say so, D48's bug, for every launch that lands in the moment.
 - **Wait in `startBeforeLaunch` instead.** It covers only the first case above, not a read that starts WDA after the
@@ -827,15 +828,25 @@ What does not change:
   read, so the reply falls back to its note. Its read is an aid at the wait's bound, never a check, and waiting there
   would add the opening to a reply that is already at its bound.
 
+Accepted, with no code for them:
+
+- **A stop during the wait** still waits out the `POST /session` in flight (at most `SESSION_TIMEOUT_MS`, 10 s): the
+  stopped attempt settles only once its `POST` returns, and the ask then fails as not up.
+- **A restart during the wait** ends the ask as not up rather than waiting for the next start: the wait is for the
+  opening it found, and a later start's is another's to ask.
+
 Golden Changed 0 (no recording runs WdaServer). No device run: the wait is the opening the next read already waits for.
 
 Tests:
 - tests/adapters/wda.test.ts: `activeAppInfo` asked while the first start opens its session, and while a restart does
   (start 1's session open, start 2's not yet): nothing is asked until the session is open, and a stranger's answer
   then is refused and the start given up, never returned. Our runner's answer on the session is taken. A session that
-  cannot be opened, or a stop during the opening, fails the ask as not up with nothing asked.
+  cannot be opened (on the first start, and on a restart with start 1's session still held), or a stop during the
+  opening, fails the ask as not up with nothing asked.
 - tests/adapters/wda-tree-source.test.ts: `applicationLabel` asked during the opening asks only once it is open; a
   stranger's answer throws, never a bundle, and our runner's names the app.
 
 Each guard was hand-mutated and killed: the old unchecked fallback restored; the wait dropped; the not-up early ask
-dropped; the not-up failure made an unchecked ask; the wait's catch dropped; the answer no longer checked.
+dropped; the not-up failure made an unchecked ask; the wait's catch dropped; the answer no longer checked; the
+post-wait re-check (`ownStart`) made `own` (a restart whose session cannot be opened: start 1's session would be
+asked).

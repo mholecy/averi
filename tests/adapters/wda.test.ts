@@ -826,11 +826,13 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
     server.stop();
   });
 
+  // The restart's case: start 1's session is still `own`, so only the re-check after the wait (ownStart) refuses it.
   it.each([
-    ['its session cannot be opened (the POST fails twice)', (s: { release: (how?: 'fail') => void; server: WdaServer }) => s.release('fail')],
-    ['it is stopped', (s: { release: (how?: 'fail') => void; server: WdaServer }) => { s.server.stop(); s.release(); }],
-  ])('activeAppInfo while the start opens its session, and %s: it fails as not up, nothing asked', async (_what, end) => {
-    const s = await windowSetup(1, () => ({ status: 200, body: stranger }));
+    ['its session cannot be opened (the POST fails twice)', 1, (s: { release: (how?: 'fail') => void; server: WdaServer }) => s.release('fail')],
+    ['it is stopped', 1, (s: { release: (how?: 'fail') => void; server: WdaServer }) => { s.server.stop(); s.release(); }],
+    ['(restart) its session cannot be opened', 2, (s: { release: (how?: 'fail') => void; server: WdaServer }) => s.release('fail')],
+  ])('activeAppInfo while the start opens its session, and %s: it fails as not up, nothing asked', async (_what, held, end) => {
+    const s = await windowSetup(held, () => ({ status: 200, body: stranger }));
     const { starting } = await s.toWindow();
     const ask = s.server.activeAppInfo().then(() => undefined, (e: Error) => e);
     await settle();
