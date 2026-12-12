@@ -13,6 +13,7 @@ touches down and lifts off on a node that takes a click, on Android and iOS (bel
 zone's line ends holds its line with more than TOUCH_SLOP above it (below). Amended 2026-12-12 (A220): Android's side
 gesture insets are not kept out of a stroke's touch-down; none in the corpus lies there (below). Amended 2026-12-12
 (A227, measurement): an injected inward drag from a side inset is taken as back; still no side guard (below).
+Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zone left the app; A201's keep-out stays (below).
 
 ## Context
 
@@ -1500,12 +1501,12 @@ that touched down in the zone — every one sideways, none vertical, no probe, n
 **Residuals.** (1) The insets other than the 402x874's are Apple's published ones, not measured here; 1024x1366 is also
 the 12.9-inch iPad Pro of the 1st and 2nd generation, with a home button, whose bottom 20 pt then hold no touch-down. (2)
 On a size the table does not hold with a home button, or an inset under 34, the bottom 34 pt hold no touch-down. (3)
-The zone is not measured as a drag's: where in the bottom 34 pt a drag starts to go home is not probed; the whole inset
-is kept out. (4) A lane under MIN_PRESS_LANE between a node and the band holds no line, though one TOUCH_SLOP under the node
+The whole inset is kept out. The zone as a drag's was measured on the lab simulator by A218 (below): no injected drag
+there was taken by the system. (4) A lane under MIN_PRESS_LANE between a node and the band holds no line, though one TOUCH_SLOP under the node
 would lie clear of the zone: the Button ending at 793–815 had its line at 817–839 and is now refused (`clickable`) — a
 lane is MIN_PRESS_LANE wide on every side. None in the sweep. Closed by A223 (below). (5) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
 off inside it (a finger moving down over a list flush with the bottom), which iOS is not known to take as a system
-gesture — the go-home drag starts in the zone; not probed. A `within` naming a scroll view wholly in the zone is
+gesture — the go-home drag starts in the zone; on the lab simulator three such lift-offs reached the app (A218, below). A `within` naming a scroll view wholly in the zone is
 resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line is drawn; a stroke on a landscape iPhone may
 still touch down in its 21-pt zone. Gate C owed with D90's.
 
@@ -1664,6 +1665,59 @@ a side.
 needs the same adapter fact as the guard, and is the cheaper half of it. (3) Measured on one AVD (API 33, 82-px
 insets, back_gesture_inset_scale_left and _right unset, the default); a device with a wider inset (a higher "back sensitivity" setting) moves the
 410-px bound up, and an app's gesture exclusion rects (A220's (2)) hand part of an inset back.
+
+## Amendment: A218 — the zone as an injected drag's, on the lab simulator (2026-12-12)
+
+**Context.** A201 keeps every planned stroke's touch-down out of the bottom 34 pt, on the belief that a drag starting
+there goes home or switches apps. Its residual (3): where in that band a drag starts to be the system's was not probed.
+
+**Measured** (the lab simulator, averi-lab iPhone 17, 402x874, iOS 27.0, idb and WebDriverAgent 16.1.7;
+scripts/truth/a216-probe.ts, run by the owner on 2026-12-12, exit 0, everything put back). The lab app was on its `open`
+cell. 21 drags, each sent by both of averi's iOS drivers: `idb ui swipe … --duration 0.3` (averi's swipe) and a W3C
+touch action on WDA's session (`pointerDown`, a 300 ms `pointerMove`, `pointerUp`). After each, a 1.5 s settle, then
+the frontmost app (`/wda/activeAppInfo`) and the lab's own touch log were read:
+
+| Drags (each by idb and by WDA) | Touch-down y | Frontmost after | The app's touch log |
+| --- | --- | --- | --- |
+| Up 80 pt from x 201 (the go-home's short flick) | 820, 830, 836, 840, 845, 860 | the lab app, 12/12 | a touch at the touch-down, 12/12 |
+| Up 250 pt in 300 ms from x 201 (the long swipe up, the app switcher's) | the same six | the lab app, 12/12 | the same, 12/12 |
+| Sideways, 322 → 80 (the app-switch swipe along the bottom) | the same six | the lab app, 12/12 | the same, 12/12 |
+| Down from above into the zone: 790 → 855, 820 → 870; diagonal (80,830) → (322,860) | 790, 820, 830 | the lab app, 6/6 | the same, 6/6 |
+
+**0 of 42 drags left the app.** Every one reached the app as a touch beginning at its exact touch-down, 840, 845 and 860
+included, so on this simulator the zone is the app's for an injected drag, as it is for a tap (A201's probes: taps at
+y 857 reached it). No screenshot was taken, since none departed.
+
+**Why the simulator says little about a finger.** The home indicator's gestures are SpringBoard's system gesture
+recognizers on the screen's bottom edge. A real touch there comes from the digitizer with the edge it started on. Both
+of averi's drivers inject synthesized events: idb through the simulator's HID, WDA through XCTest's event synthesis,
+which delivers into the app under test. Why neither reached SpringBoard's recognizer is not known: the events may lack
+the edge flags, or be routed to the app first. A different runtime, Simulator, idb or WDA build could change it, and
+nothing averi reads would say so. On a real device the gesture is live for a finger, and an XCUITest drag there is not
+measured. averi drives simulators and emulators only, but the runtime is the user's. So a simulator's "no" is one
+measurement of one runtime (iOS 27.0), one size and one build of each driver. It is not a mechanism averi can rely on.
+
+**Decision: A201's keep-out stays, unchanged.** Relaxing it, letting a plan touch down at 840–874 again, would trade a
+cost that is small and measured for a risk that is unmeasured off this simulator:
+- **Its cost.** 156 of 39240 corpus plans moved above the line, every one still delivered (A201's sweep). The `zone`
+  stop refuses only a target's own scroll view lying wholly in the bottom 34 pt, and the corpus has none. A raw
+  `swipe` there is still sent; its ⚠ line (`src/mcp/tool-text.ts#gestureZoneNote`) is a note, not a refusal.
+- **What it guards against.** If a runtime does take the drag, the app goes home: a wrong action the reply reports as
+  done, and every later read on the wrong screen.
+
+The comments that said a drag there goes home now say it of a finger's drag, or that it may, naming this amendment where
+they speak of the simulator (`src/adapters/types.ts#DeviceScreen`,
+`src/adapters/ios-screen-bands.ts#IOS_SAFE_AREA_BOTTOMS`, `#IOS_GESTURE_BAND_INSET`, `src/interact/stroke-plan.ts`,
+`src/interact/keyboard-dismissal.ts#blankPoint`). The lift-off rows confirm A201's rule reads touch-downs only: a stroke
+lifting off in the zone reached the app.
+
+**Residuals.** (1) The zone for a drag on a real device, and on another runtime, is not measured. The probe's A218 part
+reruns as is on any simulator. (2) Reopen relaxing the line if the `zone` stop or the ⚠ note is met on a real app's
+tree. The relaxed rule would be a touch-down allowed down to the screen's bottom, `StrokeAsk.gestureTop` unset; it
+would need the same drags to stay in the app on every runtime averi supports, and a check before each stroke. A rule
+that depends on the runtime would be a second fact per device, for one stop not yet seen.
+
+Golden Changed 0 (no code changed).
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 

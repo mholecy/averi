@@ -39,13 +39,15 @@ export async function iosTrees(): Promise<[string, UiNode][]> {
 }
 
 /**
- * The WDA fixtures that are no `/source` tree (T4): the `/wda/activeAppInfo` envelopes, the `/wda/keys` 404 body and
+ * The WDA fixtures that are no `/source` tree (T4): the `/wda/activeAppInfo` envelopes, the `/status` one A216 recorded, the `/wda/keys` 404 body and
  * the D43 gate's corpus.
  */
 const NOT_TREES: readonly string[] = [
   'wda-activeappinfo-lab-b4.json',
+  'wda-activeappinfo-lab-session-a216.json',
   'wda-activeappinfo-mobilesafari-b4.json',
   'wda-activeappinfo-springboard-b5.json',
   'wda-keys-404-invalid-session-b10.json',
   'wda-keys-gate-b10-g2.json',
+  'wda-status-session-a216.json',
 ];

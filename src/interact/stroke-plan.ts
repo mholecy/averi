@@ -309,7 +309,7 @@ const touchDownOf = (plan: StrokePlan | ProbePlan): Point | undefined => (plan.o
 
 /**
  * The plan `plan(undefined)` — drawn above the keyboard alone — unless its touch-down lies at or below the gesture
- * band's top line `gestureTop` (iOS's home indicator zone, where a drag that starts goes home or switches apps): then
+ * band's top line `gestureTop` (iOS's home indicator zone, where a finger's drag that starts goes home or switches apps): then
  * `plan(gestureTop)`, drawn above that line as above a keyboard (`coverLine`) — the same scroll view above it, or, when
  * it has no room there, a refusal: `zone` for a target's scroll view, `noRoom` for a named one, the probe's `room`;
  * with neither, another scroll view or the screen box. Only then: the zone covers nothing of

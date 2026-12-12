@@ -86,7 +86,7 @@ const OCR: Reads = (r: Rect): Rect => r; // the ocr assert reads the whole rect
 describe('Scene.standing for the pixel assert over every fixture node', () => {
   it('the ocr reader (the whole rect): the covers named are chrome only — nothing that takes a touch and hides no pixel', async () => {
     const { judged, misses } = await sweep(undefined, OCR);
-    expect(judged).toBe(1846);
+    expect(judged).toBe(1855);
     // Not Contacts' top bar ("Create contact") over the staged form's "First name" field `132,100 816x175`, dumped 142 px
     // above its scroll view's top (242): only its drawn strip below 242 is read, which nothing covers (lab note LE1).
     expect(coversNamed(misses)).toEqual({
@@ -113,8 +113,8 @@ describe('Scene.standing for the pixel assert over every fixture node', () => {
       // login ScrollView, laid out above the keyboard (0,0 402x539 / 402x566, 2FA's 402x518), the drawn frame's.
       offScreen: 143,
     });
-    // Every iOS window and screen-sized root reaches into the band: an ocr crop of it would read the clock (the RN lab app's ten among them).
-    expect(misses.filter((m) => m.endsWith(' — the status bar'))).toHaveLength(200);
+    // Every iOS window and screen-sized root reaches into the band: an ocr crop of it would read the clock (the RN lab app's ten among them, the A216 open cell's five).
+    expect(misses.filter((m) => m.endsWith(' — the status bar'))).toHaveLength(205);
   });
 
   it('the colour reader (the part of the rect on the screen, inset 12 % a side): the same chrome, and a screen-sized root under the content listed over it', async () => {

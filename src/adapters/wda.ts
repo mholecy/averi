@@ -59,7 +59,8 @@ const SOURCE_TIMEOUT_MS = 30_000;
 export const SYSTEM_ALERT_SOURCE_TIMEOUT_MS = 2_000;
 /**
  * `POST /session`'s budget (D43): no app is launched (no bundleId), so WDA only resets its settings — 2–3 ms measured
- * (batch-10's G3 and G4); 10 s is a wedged runner, not a slow one.
+ * (batch-10's G3 and G4), 2–3 ms on each of 7 starts that opened one (ADR 0046's A216 amendment); 10 s is a wedged
+ * runner, not a slow one.
  */
 const SESSION_TIMEOUT_MS = 10_000;
 /**
@@ -72,7 +73,8 @@ export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * charac
  * The session each start opens (OwnStart) and a typing is sent on (D43): no software keyboard forced into view, so
  * averi's keyboard readings (the WDA keyboard band, `keyboardDismiss`) are not changed by it — batch-10's G4: the
  * keyboard prefs, the three simulator domains and the sessionless /source unchanged, and `/wda/keys` types with no
- * keyboard shown.
+ * keyboard shown; on a start that opened it with nothing typed, the keyboard band read off /source is the app's own
+ * keyboard frame, and live.ts's k1, k2 and dismissal cases pass on such starts (ADR 0046's A216 amendment).
  */
 export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 /** types.ts#WDA_READY_TIMEOUT_MS: post-build, the first app-install on the simulator dominates this. */

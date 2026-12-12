@@ -328,7 +328,7 @@ interface BlankPoint {
  * BLANK_MARGIN square around it. Sought only when the target's own tap standing is `reachable` (nothing but the
  * keyboard over it: under WDA the band's line is witnessed, and the standing refuses nothing for it), in the part of the
  * scroll view on the screen, below the status band, above the keyboard's top and iOS's home indicator zone (the drag
- * would go home: ui-tree/geometry.ts#gestureLine) and SCREEN_EDGE in from its sides, row by
+ * may go home: ui-tree/geometry.ts#gestureLine) and SCREEN_EDGE in from its sides, row by
  * row from the bottom (room above it for the drag) and, in a row, from the middle outward.
  *
  * A node in the square lets the point be when it is the scroll view or one of its ancestors (they hold the point), a

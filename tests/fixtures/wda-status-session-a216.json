@@ -1,0 +1,24 @@
+{
+  "value" : {
+    "build" : {
+      "version" : "16.1.7",
+      "time" : "Dec 11 2026 20:21:59",
+      "productBundleIdentifier" : "com.facebook.WebDriverAgentRunner"
+    },
+    "os" : {
+      "testmanagerdVersion" : 65535,
+      "name" : "iOS",
+      "sdkVersion" : "27.2",
+      "version" : "27.0"
+    },
+    "device" : "iphone",
+    "ios" : {
+      "simulatorVersion" : "27.0",
+      "ip" : "192.168.50.10"
+    },
+    "message" : "WebDriverAgent is ready to accept commands",
+    "state" : "success",
+    "ready" : true
+  },
+  "sessionId" : "A205445E-868A-4D08-8F43-443338638745"
+}

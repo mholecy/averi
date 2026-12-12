@@ -13,7 +13,8 @@ subject's partly masked input reading by its length too, and node-words names th
 2026-12-11 (A163): a revealed password, measured, is no secure input; a Material password field hidden is one over its
 plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's reading with no bullet is printed all
 bullets too, and every selector and assert matches a masked reading as printed. Amended 2026-12-11 (A166): an idb tree
-read that failed says what failed first.
+read that failed says what failed first. Amended 2026-12-12 (A214): appinfo's failing stderr recorded on a device, the
+shape A208 assumed.
 
 ## Context
 
@@ -484,3 +485,45 @@ that only holds the header's words, and every other first line read as before. T
 scrubbed, laid out in another order: nothing rides out that the message did not let out. Every causeFirst reader gains:
 idb's read never prints the header, so its text is unchanged. Why appinfo's later lines then go on no line of their own
 is in ADR 0018's A208 amendment: the cause now rides on the one line.
+
+## Amendment: appinfo's failing stderr recorded on a device (2026-12-12, backlog A214)
+
+A208 built `SIM_HEADER` on the shape batch-13 recorded for `simctl openurl` and assumed it for `simctl appinfo`. One
+device batch recorded appinfo's own (scripts/truth/a216-probe.ts, run by the owner on 2026-12-12 on Xcode's simctl,
+macOS 27.2).
+
+- **A simulator that is not booted.** The batch created a throwaway iPhone 17 simulator, never booted, and asked
+  `xcrun simctl appinfo <udid> dev.averi.lab` four times, raw and through averi's `xcode-env.ts#simctl`. Then it
+  deleted the simulator. All 4 exited **149** in 86–89 ms, stdout empty, stderr byte for byte:
+
+  ```
+  An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+  Unable to lookup in current state: Shutdown
+  ```
+
+  averi's `ExecError.causeFirst` of it, as the agent reads it:
+  `simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)`, then
+  `Command failed (exit 149): xcrun simctl appinfo <udid> dev.averi.lab`. `timedOut` was false. The 10 s timeout
+  was not provoked (nothing here runs near it).
+- **A booted simulator and a bundle not installed** (the lab simulator, `dev.averi.not-installed`). It exited **3** in
+  85 ms, and its stderr has five lines under the header:
+
+  ```
+  An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):
+  Simulator device failed to lookup application properties for dev.averi.not-installed.
+  No application record found for that bundle identifier
+  Underlying error (domain=NSPOSIXErrorDomain, code=3):
+  	Application not found
+  	No application record found for that bundle identifier
+  ```
+
+  causeFirst puts `simctl exited 3: Simulator device failed to lookup application properties for
+  dev.averi.not-installed. (NSPOSIXErrorDomain, code 3)` first, then the argv line, then the lines from `No application
+  record found …` down. ADR 0018's A208 amendment carries that first line on the foreground note.
+
+**Decision: nothing changes.** Both are the shape `SIM_HEADER` matches: the header whole, ending at its colon, and the
+cause on the next line. A208's text holds as decided, now on recorded bytes, not assumed ones.
+
+Golden Changed 0. Tests: tests/adapters/failure-text.test.ts, A208's describe, pins both stderrs as recorded and the
+text averi makes of them.
+
