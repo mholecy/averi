@@ -4,7 +4,8 @@ Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
 match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
 the test it allows; A199: a selector's node decided by its first value that matches; A196: V8 compiles a pattern on
-its first match) — their sections.
+its first match; A206: why `--no-regexp-tier-up` crashed, and the flags in use judged safe set at runtime) — their
+sections.
 
 ## Context
 
@@ -198,7 +199,7 @@ twenty-two `e` reading, which a compiled match decides in a fifth of the budget,
   Taken instead: util/user-regex.ts sets V8's `--regexp-tier-up-ticks=0` beside `--enable-experimental-regexp-engine`,
   so a pattern compiles on its first match. `--no-regexp-tier-up` measured the same in a worker, but set at runtime it
   crashed the server started under tsx on its first request (exit 138 or 139, three runs of three, and
-  tests/mcp/server.test.ts failed; not traced, and a small script that sets it after running patterns does not crash).
+  tests/mcp/server.test.ts failed; traced in the A206 amendment).
   The ticks keep V8 on its own tier-up path: a pattern at 0 is one already marked to compile on its next match. The
   ticks set at runtime ran the server five runs of five. V8's flags are the process's, so the worker, started after, has it; set
   before or after the experimental engine's flag, the `l` probe answers as it did.
@@ -217,3 +218,54 @@ Tests: tests/util/user-regex.test.ts (a pattern no other test compiles costs the
 `test('Sign in')` true, twice, with no timeout). Hand mutants killed: the flag removed (the first call cost 43 ms
 against 13 ms, three times the second), the run on '' put back (the probe throws RegexTimeoutError). With
 `--no-regexp-tier-up` instead, tests/mcp/server.test.ts's two process tests fail on the crash.
+
+## Amendment: A206 — V8's flags, set after the process has run regexps (2026-12-12)
+
+From A196 (backlog row A206). util/user-regex.ts sets its two V8 flags with `v8.setFlagsFromString` as it loads, after
+Node and any loader have compiled and run regexps; Node does not support setting a flag after start in general, and
+`--no-regexp-tier-up` set so had crashed the server under tsx. Measured on Node 22.24 (V8 12.4), the one Node on the
+host.
+
+- The cause. V8 marks a regexp for compiling to machine code once its interpreted matches reach the tier-up count (one,
+  by default): its next match compiles it. A regexp marked while tier-up was on and matched again once it is off kills
+  the process. Read from V8's source, not stepped through (the sandbox refuses a debugger): whether a marked regexp
+  compiles is asked of the tier-up flag at that match (`JSRegExp::MarkedForTierUp`), so it is no longer compiled, and
+  the match runs it as if it were. A script with no loader shows it: a `/g` regexp matched once on a fresh string, the
+  flag set, matched again on another, died by SIGBUS or SIGSEGV five runs of five; matched twice before (already
+  compiled) or never, it ran. Under tsx the regexp is Node's own: tsx turns source maps on, so each `new Function` runs
+  Node's sourceURL regexp (`maybeCacheGeneratedSourceMap`, seen last in a `--trace` of the crash), and zod's first parse
+  of an object schema (the MCP SDK's JSON-RPC message, on any request: `ping` died too) compiles one. With source maps
+  on, one `new Function`, the flag, a second `new Function`: died; with two before, ran. Under dist source maps are off
+  and the sourceURL regexp does not run, so the server ran five runs of five. Not a race: one thread, every run.
+- The two flags in use enter no such state. `--enable-experimental-regexp-engine` only lets the `l` flag parse, and
+  `--print-flag-values` shows it and the ticks imply no other flag. V8 reads `--regexp-tier-up-ticks` only as it creates
+  a regexp's data (`--trace-regexp-tier-up`: a regexp made before the flag set to 0 ran its first match interpreted
+  after it, one made after compiled at once), so a regexp made before keeps its count, and one made after starts at 0:
+  marked, which V8 reaches for every regexp after its first match.
+- The stress, a script with source maps on: 7,920 regexps (720 sources × 11 sets of flags), each matched 0 to 4 times
+  before by `exec`, `test`, `replace`, `split` and `match`/`matchAll` on one-byte, two-byte and 1,200-character
+  readings, a worker matching new patterns all the while; then the flags set, a `new Function`, every regexp five rounds
+  more, 2,000 new patterns and 2,000 with `l`. Answers equal to the ones before, no crash: with the two flags set by the
+  script, under plain node and under tsx, and set by importing src/util/user-regex.ts under tsx and the built module
+  under plain node, ten runs of ten each. With `--no-regexp-tier-up` in their place it crashed ten runs of ten, plain
+  and under tsx.
+- Options. Set at launch instead: Node refuses either flag in NODE_OPTIONS ("is not allowed in NODE_OPTIONS") and in a
+  worker's `execArgv` (ERR_WORKER_INVALID_EXEC_ARGV: V8's flags are the process's), so only the command line could carry
+  them. A shebang (`env -S node …`) is bypassed by every client started as `node dist/mcp/server.js`, and by tsx; a bin
+  that starts the server again with the flags costs another Node start (about 30 ms; the server starts and exits on an
+  empty stdin in about 150 ms) and a process between the client and the server for every signal and EOF. Compiling `l`
+  patterns only in the worker drops the flag from the main thread but makes every linear match a worker call (17–27 µs
+  against under 1 µs). Taken: keep the runtime set, the flags in one list (`V8_FLAGS`), with the reason each is safe
+  beside it. `setFlagsFromString` does not throw for a flag this V8 lacks (it prints "unrecognized flag" on stderr), so
+  the try/catch around each set, which could not catch, is gone; a Node without a flag goes on as before.
+
+No reply changes; golden Changed 0. Tests: tests/util/user-regex.test.ts (the list is the two flags, and no other file
+in src/ sets one; a child under tsx with source maps on runs Node's sourceURL regexp once and matches a `/g` regexp
+once, imports util/user-regex.ts, compiles a `new Function`, matches the marked regexp again and a pattern on each
+engine, times a new backtracking pattern's first match against its second, and exits 0 with their answers; a mutation
+run hands the child its active mutant, since the flags this process set once would hide one), tests/mcp/server.test.ts
+(a get_logs grep that does not compile is refused by the server process, which answers on). Hand mutants killed:
+`--no-regexp-tier-up` in the list (the child dies by SIGBUS; the list test fails), either flag dropped, a flag set in
+another file. `npm run mutate -- --group ocr-fold --force`: user-regex.ts 92.94 % (270 mutants, 244 killed, 6 timeouts,
+18 survived; 91.45 % before), the four mutants of the flags' list among the killed: without the child's run they
+survived (on this branch's first run, 22 survived).

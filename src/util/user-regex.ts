@@ -146,24 +146,27 @@ export interface UserRegex {
   filter(inputs: readonly string[]): boolean[];
 }
 
-// The `l` flag parses only with this flag set. Set at runtime, process-wide; it only lets a pattern ask for the
-// linear engine. Where a Node refuses it, `l` stays an invalid flag and every pattern goes to the worker (`linearOf`).
-try {
-  setFlagsFromString('--enable-experimental-regexp-engine');
-} catch {
-  // Every pattern runs in the worker.
-}
-// V8 interprets a pattern's first match and compiles it to machine code only after this many, by default one, and an
-// interpreted match that backtracks runs about ten times slower (ADR 0048, the A196 amendment): a pattern new to the
-// worker would spend on its first input the budget a compiled match decides it in a tenth of. At 0 a pattern compiles
-// on its first match, in the worker (whose engine takes the process's flags) and on the main thread, where a pattern
-// matched once costs about 2 µs more. Not `--no-regexp-tier-up`: set at runtime, it crashed the server under tsx
-// (tests/mcp/server.test.ts). Where a Node refuses the flag, a first match is only slower.
-try {
-  setFlagsFromString('--regexp-tier-up-ticks=0');
-} catch {
-  // First matches run interpreted.
-}
+/**
+ * The V8 flags this module sets as it loads: process-wide, so the worker, started after, has them too.
+ * - `--enable-experimental-regexp-engine`: the `l` flag parses only with it. It only lets a pattern ask for the linear
+ *   engine.
+ * - `--regexp-tier-up-ticks=0`: V8 interprets a pattern's first match and compiles it to machine code only after this
+ *   many, by default one, and an interpreted match that backtracks runs about ten times slower (ADR 0048, the A196
+ *   amendment): a pattern new to the worker would spend on its first input the budget a compiled match decides it in a
+ *   tenth of. At 0 a pattern compiles on its first match, in the worker and on the main thread, where a pattern matched
+ *   once costs about 2 µs more.
+ *
+ * Set after the process has compiled and run regexps (Node's own, a loader's), which Node does not support in general.
+ * These two are safe so (ADR 0048, the A206 amendment): the first gates a flag's parse, and V8 reads the second only
+ * as it creates a pattern, so a pattern made before keeps its count. A flag that turns a tier off is not:
+ * `--no-regexp-tier-up` left a pattern V8 had marked for compiling (one matched once) to a match that crashed the
+ * process. tests/util/user-regex.test.ts pins this list and runs it after such a pattern.
+ *
+ * A Node without a flag prints so on stderr and goes on: `l` stays an invalid flag and every pattern goes to the
+ * worker (`linearOf`), or a first match runs interpreted, only slower.
+ */
+const V8_FLAGS = ['--enable-experimental-regexp-engine', '--regexp-tier-up-ticks=0'];
+for (const flag of V8_FLAGS) setFlagsFromString(flag);
 
 /**
  * `source` compiled under `flags` (no `g` or `y`: a match carries no state from one input to the next). Throws the

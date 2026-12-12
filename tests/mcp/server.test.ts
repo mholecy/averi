@@ -12,7 +12,8 @@ import { TOOL_NAMES } from '../helpers/tool-names.js';
  * way to test it is the way a client uses it: as a process. Two spawns pin
  * what the entry alone decides — which version it hands the server, that the
  * tools are on the server it connects, and that a signal and the client's
- * stdin EOF each meet the shutdown handlers. Everything a handler does is
+ * stdin EOF each meet the shutdown handlers — and that a user's pattern
+ * compiles in the process. Everything a handler does is
  * tests/mcp/tools.test.ts's, in memory; the shutdown policy is
  * tests/mcp/lifecycle.test.ts's.
  *
@@ -30,7 +31,7 @@ const KEEP_ALIVE = 'data:text/javascript,setInterval(()=>{},1e3)';
 
 describe('the stdio entry (src/mcp/server.ts), as a process', () => {
   // ~0.5 s on an idle machine; the budget is for a loaded one.
-  it('reports package.json\'s version, serves the 18 tools, and exits 0 on SIGTERM', { timeout: 30_000 }, async () => {
+  it('reports package.json\'s version, serves the 18 tools, compiles a pattern, and exits 0 on SIGTERM', { timeout: 30_000 }, async () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--import', tsxLoader, repoFile('src/mcp/server.ts')],
@@ -44,6 +45,15 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
       // The regression (a87161c): a literal here reported 0.0.1 for every release.
       expect(client.getServerVersion()).toMatchObject({ name: 'averi', version: pkg.version });
       expect((await client.listTools()).tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
+      // A user's pattern compiles in this process (util/user-regex.ts, which sets V8 flags as it loads: ADR 0048's
+      // A206 amendment), refused here before any device is touched, and the server answers on.
+      const refused = await client.callTool({
+        name: 'get_logs',
+        arguments: { platform: 'android', grep: 'tpm(', maxLines: 0 },
+      });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain('not a valid regular expression');
+      expect((await client.listTools()).tools).toHaveLength(TOOL_NAMES.length);
 
       // Deliberate private reach (a rename is caught only at runtime): the
       // transport exposes the pid but not the exit, and the exit is the
