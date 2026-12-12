@@ -153,7 +153,7 @@
     "group": "core",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.35 % on 2026-12-02 (round w2a at close: A111's FOLDER_END shared by the own home and the own tmp; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts,src/adapters/ios-liveness.ts,src/interact/fill-landing.ts,src/ui-tree/draw-order.ts`, cold, 146 s): 243 mutants, 238 killed, 4 survived, 1 runtime error — the same survivors and the same runtime error as before. The floor stays"
+    "baseline": "98.71 % on 2026-12-12 (A208: causeFirstText says simctl's cause under its CoreSimulator header, SIM_HEADER and withoutSimHeader, held by tests/adapters/failure-text.test.ts; `npm run mutate -- --group core --force`, cold, 402 s, on main 199a5f26 at A208's merge, reproducing the branch's run): 312 mutants, 307 killed, 4 survived, 1 runtime error — none in the new code; the survivors and the runtime error are those of the 98.35 % entry. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "core",

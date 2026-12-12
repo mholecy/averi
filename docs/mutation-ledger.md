@@ -156,6 +156,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/failure-text.ts
 
+- 98.35 % on 2026-12-02 (round w2a at close: A111's FOLDER_END shared by the own home and the own tmp; `npm run mutate -- --group core --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts,src/adapters/ios-liveness.ts,src/interact/fill-landing.ts,src/ui-tree/draw-order.ts`, cold, 146 s): 243 mutants, 238 killed, 4 survived, 1 runtime error — the same survivors and the same runtime error as before. The floor stays
 - 98.34 % on 2026-12-02 (round w1b at close, A94's code-review follow-up merged; `npm run mutate -- --group core --force`, cold, 355 s): 242 mutants, 237 killed, 4 survived, 1 runtime error. The floor stays
 - 98.43 % on 2026-12-01 (A94: the host's own temporary folder scrubbed to `<tmp>` before home; the same A98 core run): 256 mutants, 251 killed, 4 survived, 1 runtime error. The floor stays
 - 98.98 % on 2026-11-11 (T22, the private `escaped` gone, the module importing util/regex.ts#escapeRegExp; `npm run mutate -- --group core --force --mutate src/adapters/failure-text.ts`, cold, 19 s): 197 mutants, 194 killed, the same 2 equivalent survivors and the same 1 runtime error as the narrowed run below — the 3 mutants fewer were the private escape's, whose class is pinned now in tests/util/regex.test.ts with src/util/regex.ts in the run
