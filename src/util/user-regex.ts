@@ -157,8 +157,9 @@ export interface UserRegex {
  *   once costs about 2 µs more.
  *
  * Set after the process has compiled and run regexps (Node's own, a loader's), which Node does not support in general.
- * These two are safe so (ADR 0048, the A206 amendment): the first gates a flag's parse, and V8 reads the second only
- * as it creates a pattern, so a pattern made before keeps its count. A flag that turns a tier off is not:
+ * These two are safe so (ADR 0048, the A206 amendment): the first gates a flag's parse, and V8 11–13 (Node 20–24) read
+ * the second only as they create a pattern, so a pattern made before keeps its count (V8 14 also reads it at tier-up,
+ * where 0 only picks the compile from source). A flag that turns a tier off is not:
  * `--no-regexp-tier-up` left a pattern V8 had marked for compiling (one matched once) to a match that crashed the
  * process. tests/util/user-regex.test.ts pins this list and runs it after such a pattern.
  *

@@ -361,7 +361,7 @@ describe('its V8 flags, set after the process has run regexps (A206)', () => {
     expect(setting).toEqual(['util/user-regex.ts']);
   });
 
-  it('a pattern V8 marked for compiling before they are set matches after, as does each engine, with no crash', () => {
+  it('a pattern V8 marked for compiling before they are set matches after, as does each engine, with no crash', { timeout: 30_000 }, () => {
     // Under tsx, as the server's tests run it: tsx turns source maps on, so each `new Function` runs Node's own
     // sourceURL pattern — the one `--no-regexp-tier-up` crashed on. Matched once, a pattern is marked for compiling.
     const script = `

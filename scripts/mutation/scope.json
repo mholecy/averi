@@ -110,8 +110,8 @@
   "src/util/user-regex.ts": {
     "group": "ocr-fold",
     "tests": ["tests/util/user-regex.test.ts", "tests/ui-tree/selectors.test.ts"],
-    "floor": 89,
-    "baseline": "91.45 % on 2026-12-12 (A199 and A196, joined: someEach, a selector's groups in one worker call, and the pattern compiled on its first match (--regexp-tier-up-ticks=0) in place of the warm-up; tests/util/user-regex.test.ts adds someEach's groups with no input (false, no worker call) and an input kept as timed out tried again once its seconds have passed; `npm run mutate -- --group ocr-fold --force`, cold, 30 s, on main 997c021f with those tests): 270 mutants, 241 killed, 5 timeouts (counted killed), 22 survived, 1 without coverage, 1 runtime error. Before the two tests the same code scored 89.59 %. The uncovered is the cap of 64 inputs kept as timed out, which no test waits out. The survivors read as equivalent, as at 91.48 %, and three more: someEach's and some's `rest.length > 0` and someEach's `distinct.length > 0` as true or `>= 0` (the worker answers no input false, one call more); the linear someEach as a whole `() => undefined`, which Stryker's per-test coverage counts covered only by the tests that compile it, not by the one that calls it (its inner mutants are killed). Floor 89, two under the score's whole number"
+    "floor": 90,
+    "baseline": "92.94 % on 2026-12-12 (A206: the flags in one list, V8_FLAGS, and a child under tsx runs them after a regexp V8 marked for compiling, handed a mutation run's active mutant; held by tests/util/user-regex.test.ts and tests/ui-tree/selectors.test.ts; `npm run mutate -- --group ocr-fold --force`, cold, on fix/a206 ba4fdf0d, reproduced by its review): 270 mutants, 244 killed, 6 timeouts (counted killed), 18 survived, 1 without coverage, 1 runtime error. The flags' list's four mutants are killed now; the survivors read as at 91.45 %. Floor 89 → 90, two under the score's whole number"
   },
   "src/verify/ocr-fold.ts": {
     "group": "ocr-fold",

@@ -241,7 +241,10 @@ host.
   `--print-flag-values` shows it and the ticks imply no other flag. V8 reads `--regexp-tier-up-ticks` only as it creates
   a regexp's data (`--trace-regexp-tier-up`: a regexp made before the flag set to 0 ran its first match interpreted
   after it, one made after compiled at once), so a regexp made before keeps its count, and one made after starts at 0:
-  marked, which V8 reaches for every regexp after its first match.
+  marked, which V8 reaches for every regexp after its first match. That read only at creation holds in V8 11.3, 12.4
+  and 13.6 (Node 20, 22, 24; the review read their factory.cc); V8 14.1 (Node 25) also reads the ticks at tier-up,
+  where 0 picks compiling from source over from bytecode, both correct, and runs its experimental engine's
+  `CanBeHandled` on every regexp compile with the first flag set: a cost, not a crash.
 - The stress, a script with source maps on: 7,920 regexps (720 sources × 11 sets of flags), each matched 0 to 4 times
   before by `exec`, `test`, `replace`, `split` and `match`/`matchAll` on one-byte, two-byte and 1,200-character
   readings, a worker matching new patterns all the while; then the flags set, a `new Function`, every regexp five rounds
@@ -256,7 +259,11 @@ host.
   empty stdin in about 150 ms) and a process between the client and the server for every signal and EOF. Compiling `l`
   patterns only in the worker drops the flag from the main thread but makes every linear match a worker call (17–27 µs
   against under 1 µs). Taken: keep the runtime set, the flags in one list (`V8_FLAGS`), with the reason each is safe
-  beside it. `setFlagsFromString` does not throw for a flag this V8 lacks (it prints "unrecognized flag" on stderr), so
+  beside it. What the runtime set costs (the review's measure, Node 22): a worker starts in 22–28 ms with a flag set
+  so, against 12–14 ms with none or with the same flags on the command line — any value not the default, likely the
+  worker's bootstrap code cache refused on a changed flag hash — paid at the first match that needs the worker and
+  after each timeout's restart, which has already spent a 100 ms budget. Against the bin's 30 ms on every start and
+  its process between, it stands. `setFlagsFromString` does not throw for a flag this V8 lacks (it prints "unrecognized flag" on stderr), so
   the try/catch around each set, which could not catch, is gone; a Node without a flag goes on as before.
 
 No reply changes; golden Changed 0. Tests: tests/util/user-regex.test.ts (the list is the two flags, and no other file
@@ -267,5 +274,5 @@ run hands the child its active mutant, since the flags this process set once wou
 (a get_logs grep that does not compile is refused by the server process, which answers on). Hand mutants killed:
 `--no-regexp-tier-up` in the list (the child dies by SIGBUS; the list test fails), either flag dropped, a flag set in
 another file. `npm run mutate -- --group ocr-fold --force`: user-regex.ts 92.94 % (270 mutants, 244 killed, 6 timeouts,
-18 survived; 91.45 % before), the four mutants of the flags' list among the killed: without the child's run they
+18 survived, 1 without coverage, 1 runtime error; 91.45 % before), the four mutants of the flags' list among the killed: without the child's run they
 survived (on this branch's first run, 22 survived).

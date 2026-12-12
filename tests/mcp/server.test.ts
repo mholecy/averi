@@ -45,8 +45,8 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
       // The regression (a87161c): a literal here reported 0.0.1 for every release.
       expect(client.getServerVersion()).toMatchObject({ name: 'averi', version: pkg.version });
       expect((await client.listTools()).tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
-      // A user's pattern compiles in this process (util/user-regex.ts, which sets V8 flags as it loads: ADR 0048's
-      // A206 amendment), refused here before any device is touched, and the server answers on.
+      // A user's pattern that does not compile is refused in the server process (util/user-regex.ts) before any device
+      // is touched, and the server answers on.
       const refused = await client.callTool({
         name: 'get_logs',
         arguments: { platform: 'android', grep: 'tpm(', maxLines: 0 },
