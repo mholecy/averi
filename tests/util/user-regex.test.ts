@@ -398,6 +398,30 @@ describe('someEach: some of each group, in one call (A199)', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('groups with no input answer false without a worker call', () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    const post = vi.spyOn(runningWorker()!, 'postMessage');
+    post.mockClear(); // the worker may be the one an earlier test spied on, and its spy kept
+    expect(re.someEach([[], []])).toEqual([false, false]);
+    expect(re.someEach([])).toEqual([]);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('an input kept as timed out is tried again once its few seconds have passed', () => {
+    useVirtualTime();
+    const re = userRegex(SLOW);
+    const kept = slowInput(30, '^');
+    expect(() => re.test(kept)).toThrow(RegexTimeoutError);
+    // The worker to watch, started before the time passes: any call after it drops the expired entry itself.
+    expect(re.test('e')).toBe(true);
+    const post = vi.spyOn(runningWorker()!, 'postMessage');
+    post.mockClear();
+    vi.advanceTimersByTime(5_000);
+    expect(() => re.someEach([[kept]])).toThrow(RegexTimeoutError);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
   it('answers as RegExp does, on either engine', () => {
     const groups = [['Pay', 'Settings'], ['Settings'], ['Payee', 'Pay'], [], ['x', 'Pay']];
     for (const re of [userRegex('^Pay'), userRegex('^(?!x)Pay')]) {
