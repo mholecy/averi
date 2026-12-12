@@ -125,14 +125,19 @@ describe('the built stdio entry (package.json\'s bin), as a client starts it (A2
     pkg = JSON.parse(await readFile(repoFile('package.json'), 'utf8')) as typeof pkg;
     await copyFile(repoFile('package.json'), join(packageDir, 'package.json'));
     await symlink(nodeModules, join(packageDir, 'node_modules'), 'dir');
-    await promisify(execFile)(process.execPath, [join(nodeModules, 'typescript', 'bin', 'tsc'), '-p', repoFile('tsconfig.json'), '--outDir', join(packageDir, 'dist')]);
+    // tsc says its diagnostics on stdout, which execFile's rejection leaves out of its message.
+    await promisify(execFile)(process.execPath, [join(nodeModules, 'typescript', 'bin', 'tsc'), '-p', repoFile('tsconfig.json'), '--outDir', join(packageDir, 'dist')]).catch(
+      (e: { stdout?: string; stderr?: string }) => {
+        throw new Error(`tsc failed:\n${e.stdout ?? ''}${e.stderr ?? ''}`, { cause: e });
+      },
+    );
   }, 120_000);
 
   afterAll(async () => {
     if (packageDir !== '') await rm(packageDir, { recursive: true, force: true });
   });
 
-  it('answers initialize and tools/list, refuses a grep that does not compile and answers on, and exits 0 on stdin\'s end', { timeout: 30_000 }, async () => {
+  it('answers initialize and tools/list, refuses a grep that does not compile and answers on, and exits 0 when the client closes', { timeout: 30_000 }, async () => {
     const bin = Object.values(pkg.bin);
     expect(bin).toEqual(['dist/mcp/server.js']);
     const transport = new StdioClientTransport({ command: process.execPath, args: [join(packageDir, bin[0])], cwd: packageDir, stderr: 'pipe' });
@@ -140,21 +145,27 @@ describe('the built stdio entry (package.json\'s bin), as a client starts it (A2
     transport.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
     const client = new Client({ name: 'server-test-built', version: '0' });
     let exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }> | undefined;
+    // Bounded under the test's timeout, so a server that never answers is closed here, not left past its folder.
+    let timer: NodeJS.Timeout | undefined;
+    const bound = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('the built server did not answer within 20 s')), 20_000);
+    });
     try {
-      await client.connect(transport);
+      await Promise.race([client.connect(transport), bound]);
       const child = (transport as unknown as { _process: ChildProcess })._process;
       expect(child, 'StdioClientTransport._process renamed?').toBeDefined();
       exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
 
       expect(client.getServerVersion()).toMatchObject({ name: 'averi', version: pkg.version });
-      expect((await client.listTools()).tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
-      const refused = await client.callTool({ name: 'get_logs', arguments: { platform: 'android', grep: 'tpm(', maxLines: 0 } });
+      expect((await Promise.race([client.listTools(), bound])).tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
+      const refused = await Promise.race([client.callTool({ name: 'get_logs', arguments: { platform: 'android', grep: 'tpm(', maxLines: 0 } }), bound]);
       expect(refused.isError).toBe(true);
       expect(JSON.stringify(refused.content)).toContain('not a valid regular expression');
-      expect((await client.listTools()).tools).toHaveLength(TOOL_NAMES.length);
+      expect((await Promise.race([client.listTools(), bound])).tools).toHaveLength(TOOL_NAMES.length);
     } catch (e) {
       throw new Error(`${e instanceof Error ? e.message : String(e)} — the built server's stderr: ${stderr}`, { cause: e });
     } finally {
+      clearTimeout(timer);
       await client.close();
     }
     // An idle server ends on stdin's end, handled or not: the exit code is what this asks, never a crash's signal.
