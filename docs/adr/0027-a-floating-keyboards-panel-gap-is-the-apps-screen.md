@@ -185,3 +185,16 @@ stale round and up to 13 after it). On the way up, a read can say `mInputShown=t
 `no-band-rect`, and the cover would have been the band alone, not whole. That fails closed.
 
 No code changed. Docked mode breaks no assumption of the A169 amendment.
+
+## Amendment: the rounds' sampler is kept (2026-12-12, backlog A225)
+
+The loops behind the A169 and A215 rounds were not kept. Their method is now `scripts/perf/keyboard-rounds.ts`: the
+same three calls in the reading's order, through `execFile`, with the adapter's own commands and budgets imported
+(`src/adapters/android-wm.ts#DISPLAYS_ARGV`, `#TOUCHABLE_COMMAND`, `#INPUT_SHOWN_COMMAND`). One leg per run (`idle`, or
+`live` beside a live golden run), bounded by `--seconds` or `--rounds`, written into `--out` in the A215 fixture's
+shape (A169's keeps its band as the string "x,y wxh", not `[x, y, width, height]`), and every adb call bound to
+`--serial`. It prints the A215 table's rows for the leg it took. `tests/perf/keyboard-rounds.test.ts` computes the
+A215 table back from its fixture, exactly, and samples a stretch of its rounds back through a replayed adb. A169's
+printed table does not come back from its own fixture: `legTable` gives the band-up TOUCHABLE_COMMAND median as 24.6
+(printed 24.5) and the live keyboard-down one as 26.7 / 34.1 (printed 26.5 / 34), off by 0.1–0.2 ms; its ad hoc loop's
+arithmetic was not kept either. The two fixtures themselves are unchanged and remain the ad hoc loops' output.

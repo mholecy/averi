@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
+import { DISPLAYS_ARGV, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import type { Point } from '../../src/adapters/types.js';
 import { WdaServer } from '../../src/adapters/wda.js';
 import type { Platform, SourceKind } from '../differential/corpus.js';
@@ -101,6 +101,11 @@ export interface LabDevice {
    * withMeasuredPanel; LabState.imeTouchable, D69). Leaves the keyboard up. Absent on iOS.
    */
   imeTouchable?(): Promise<string>;
+  /**
+   * Android: Gboard's keyboard mode lines now, raw (GBOARD_MODE_COMMAND), read before a kf case's launch
+   * (run-case.ts, Case.floatingGboard; live-forms.ts#dockedGboard). Absent on iOS.
+   */
+  gboardMode?(): Promise<string>;
   /**
    * Android: `dumpsys window displays` now — the dump averi's Android adapter reads its system bands from (the status
    * bar's height, the navigation bar's top: src/adapters/android.ts#systemBands) and its keyboard. Absent on iOS.
@@ -343,6 +348,12 @@ export const FOCUS_WINDOW_COMMAND = "dumpsys window displays | grep -E 'mCurrent
 export const ACTIVITIES_COMMAND = "dumpsys activity activities | grep -E 'Hist +#'";
 /** The HOME activity the device resolves (read-only): the launcher a start from it must find in front. */
 export const HOME_COMMAND = 'cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN';
+/**
+ * Gboard's keyboard mode (read-only): its input method service's dump, filtered on the device to the lines naming
+ * `keyboard_mode: ` (the dump is about 950 KB; the filtered read about 50 ms on emulator-5554), read by
+ * live-forms.ts#gboardKeyboardMode. grep finding none exits 1, a failed call: the mode unread.
+ */
+export const GBOARD_MODE_COMMAND = "dumpsys activity service com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME | grep -F 'keyboard_mode: '";
 /** How long a key (HOME, BACK) is given to take effect before the next read. */
 const KEY_SETTLE_MS = 1_000;
 /**
@@ -512,8 +523,9 @@ export class AndroidLab implements LabDevice {
   }
 
   /**
-   * averi's own queries, imported (src/adapters/android-wm.ts#INPUT_SHOWN_COMMAND, #TOUCHABLE_COMMAND): the capture
-   * asks the device what averi asks it, shown and again after a back hid the keyboard.
+   * averi's own queries, imported (src/adapters/android-wm.ts#INPUT_SHOWN_COMMAND, #TOUCHABLE_COMMAND, and
+   * #DISPLAYS_ARGV for the shown displays dump): the capture asks the device what averi asks it, shown and again after
+   * a back hid the keyboard.
    */
   async ime(): Promise<ImeCapture> {
     await this.guard();
@@ -521,7 +533,7 @@ export class AndroidLab implements LabDevice {
       inputShown: (await this.adb('shell', INPUT_SHOWN_COMMAND).catch(() => ({ stdout: '' }))).stdout,
       touchable: (await this.adb('shell', TOUCHABLE_COMMAND)).stdout,
     });
-    const shown = { displays: (await this.adb('shell', 'dumpsys', 'window', 'displays')).stdout, ...(await witness()) };
+    const shown = { displays: (await this.adb('shell', ...DISPLAYS_ARGV)).stdout, ...(await witness()) };
     await this.hideKeyboard();
     return { shown, hidden: await witness() };
   }
@@ -531,9 +543,14 @@ export class AndroidLab implements LabDevice {
     return (await this.adb('shell', TOUCHABLE_COMMAND)).stdout;
   }
 
+  async gboardMode(): Promise<string> {
+    await this.guard();
+    return (await this.adb('shell', GBOARD_MODE_COMMAND)).stdout;
+  }
+
   async displays(): Promise<string> {
     await this.guard();
-    return (await this.adb('shell', 'dumpsys', 'window', 'displays')).stdout;
+    return (await this.adb('shell', ...DISPLAYS_ARGV)).stdout;
   }
 
   async windows(): Promise<string> {

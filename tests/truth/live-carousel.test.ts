@@ -18,8 +18,9 @@ import type { LabState } from '../../scripts/truth/schema.js';
 
 const FIXTURE = 'tests/fixtures/live-android-carousel-d68-d59-synthetic.json';
 const RECORD = JSON.parse(readFileSync(new URL(`../../${FIXTURE}`, import.meta.url), 'utf8')) as RunRecord;
-type Recorded = RunRecord['results'][number];
-const recorded = (id: string): Recorded => structuredClone(RECORD.results.find((r) => r.id === id)!);
+/** A recorded case that was launched (every carousel record: none SKIPped before its launch). */
+type Recorded = RunRecord['results'][number] & { launched: LabState };
+const recorded = (id: string): Recorded => structuredClone(RECORD.results.find((r) => r.id === id)!) as Recorded;
 const B10 = JSON.parse(readFileSync(new URL('../fixtures/d68-b10-recycler-convergence.json', import.meta.url), 'utf8')) as { runs: { reply: string }[] };
 const B11 = JSON.parse(readFileSync(new URL('../fixtures/d59b-b11-strokes.json', import.meta.url), 'utf8')) as {
   records: { leg: string; cell: string; swipes: { from: Point; to: Point; durationMs: number }[]; reply: string }[];

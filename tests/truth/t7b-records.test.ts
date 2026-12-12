@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { judged, rejudgedResults, selectCases, type Case, type CaseRecord, type RunRecord } from '../../scripts/truth/live-cases.js';
+import type { LabState } from '../../scripts/truth/schema.js';
 
 /**
  * T7b's evidence (docs/truth/live-records/t7b-chooser, the backlog's T7 row, ADR 0044's T7b amendment): the chooser
@@ -68,7 +69,7 @@ async function withReplies(id: string, replies: (recorded: readonly string[]) =>
   const cases = await selectCases({ platform: 'android', app: 'native', groups: ['chooser'] });
   const c = cases.find((x) => x.id === id) as Case;
   return RUNS.map((f) => {
-    const r = read(f).results.find((x) => x.id === id) as CaseRecord;
+    const r = read(f).results.find((x) => x.id === id) as CaseRecord & { launched: LabState };
     return judged(c, { ...r, replies: replies(r.replies), state: r.state! }).outcome;
   });
 }
