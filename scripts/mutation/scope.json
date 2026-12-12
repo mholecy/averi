@@ -63,7 +63,7 @@
     "group": "core",
     "tests": ["tests/interact/flush-check.test.ts"],
     "floor": 94,
-    "baseline": "96.79 % on 2026-12-04 (A155, the probe answered once, stroke-plan.ts#ProbePlan; `npm run mutate -- --group core --force --mutate src/interact/flush-check.ts`, cold, alone, 25 s): 343 mutants, 332 killed, 11 survived, 0 without coverage, all equivalent — T13's survivors but one, aimed's `points === undefined`, whose check is gone with the code (planProbe's `send` always carries its points); the floor stays. The eleven: `measured: []` seeded with a string (filtered out by its edge before the aim floor reads it); Came's 'moved' and 'doubted' emptied (verdictOf tells only 'held' and 'tap'); heldBefore's `probed !== undefined` true (reached only when the probe held, so sent); flushWith's empty-chain `[]` seeded (a one-edge nearest is no fill either); the fills' `e.pinned !== undefined` true (a node pins at top or left only, which EDGES sorts first); `under`/`flushed.pinned !== undefined` true three times (a `pinned: undefined` key, and every reader asks `pinned === undefined`); 'fills' emptied twice in revealedBy and stillProven (a fill has no edge, so the edge test rejects it all the same). Its own tests only, as T13 found best"
+    "baseline": "96.56 % on 2026-12-12 (A201: the probe drawn above the gesture band's line, stroke-plan.ts#aboveGestureLine; `npm run mutate -- --group core --force`, cold, 427 s, on main 0c952856): 349 mutants, 337 killed, 12 survived, 0 without coverage — the 96.79 % entry's 11, and one more, not yet triaged"
   },
   "src/interact/within.ts": {
     "group": "core",
@@ -87,7 +87,7 @@
     "group": "core",
     "tests": ["tests/ui-tree/geometry*.test.ts"],
     "floor": 95,
-    "baseline": "97.42 % on 2026-12-04 (round R2's code review: A151 moved rectText to adapters/types.ts, re-exported here, 661 → 659 mutants; `npm run mutate -- --group core --force --mutate src/ui-tree/geometry.ts`, cold, 69 s, on round/2026-12-04-r2): 659 mutants, 636 killed, 6 timeouts counted killed, 17 survived — the same 17 as before. The floor stays"
+    "baseline": "97.36 % on 2026-12-12 (A201: clearForStrokes and gestureLine, the gesture band cut for strokes alone; `npm run mutate -- --group core --force`, cold, 427 s, on main 0c952856): 683 mutants, 660 killed, 5 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and one in gestureLine's guard (a ConditionalExpression → false of one of its four conditions), not yet triaged"
   },
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
