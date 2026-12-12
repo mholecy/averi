@@ -375,12 +375,19 @@ export class IosAdapter implements DeviceAdapter {
    * The bundle's `simctl appinfo`, cached per appInfoCache's rule; throws when the call fails. 10 s, not simctl's
    * 30 s default: the lookup is an aid to the launch (and to the liveness check, which falls back without it), not
    * part of it, and a simulator that cannot answer it in 10 s fails the reads that follow anyway (the same reasoning
-   * as the defaults writes below).
+   * as the defaults writes below). A failed call throws what failed first (exec.ts#ExecError.causeFirst, the
+   * ExecError its `cause`; ADR 0043's A208 amendment): its readers quote one line — the launch's and a link's
+   * foreground note, the link's schemes line — and exec's first line is the argv.
    */
   private async appInfo(bundleId: string): Promise<AppInfo> {
     const cached = this.appInfoCache.get(bundleId);
     if (cached !== undefined) return cached;
-    const { stdout } = await this.simctl(['appinfo', this.udid, bundleId], 10_000);
+    let stdout: Buffer;
+    try {
+      ({ stdout } = await this.simctl(['appinfo', this.udid, bundleId], 10_000));
+    } catch (e) {
+      throw e instanceof ExecError ? new Error(e.causeFirst(), { cause: e }) : e;
+    }
     const text = stdout.toString('utf8');
     const info: AppInfo = { names: appInfoNames(text), ...appInfoBundle(text) };
     if (info.names.length > 0 || info.path !== undefined) this.appInfoCache.set(bundleId, info);
@@ -390,7 +397,7 @@ export class IosAdapter implements DeviceAdapter {
   /**
    * The bundle's display names, from `simctl appinfo` — THROWS when the
    * call fails or lists neither name, and the foreground wait then says it
-   * could not check, quoting the first line (appinfo's format is unmeasured,
+   * could not check, quoting the first line alone (appinfo's format is unmeasured,
    * and a drift must not switch the check off unseen). Through appInfo's
    * cache rule: a failed lookup, or one with neither a name nor a Path, is
    * asked again on the next launch.

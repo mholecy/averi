@@ -220,9 +220,28 @@ const endedAs = ({ timedOut, signal, exitCode }: CommandFailure): string =>
   : `exited ${exitCode}`;
 
 /**
+ * simctl's header on a failure's first stderr line (CoreSimulator's, measured on `simctl openurl`, ADR 0043): the domain
+ * and the code, and the cause on the next line. Matched whole, so a line that only mentions it is no header.
+ */
+const SIM_HEADER = /^An error was encountered processing the command \(domain=([^\s,()]+), code=(-?\d+)\):$/;
+
+/**
+ * The stderr line causeFirstText puts first, and the lines that stay beneath: under simctl's header (`SIM_HEADER`),
+ * the next line with text, the domain and code after it in short form (`<cause> (<domain>, code N)`), header and cause
+ * line out of the lines beneath (ADR 0043's A208 amendment); a header with no line after it, or any other line, as it is.
+ */
+function withoutSimHeader(header: string, rest: readonly string[]): { said: string; after: readonly string[] } {
+  const sim = SIM_HEADER.exec(header);
+  const at = rest.findIndex((line) => line.trim() !== '');
+  if (sim === null || at === -1) return { said: header, after: rest };
+  return { said: `${rest[at].trim()} (${sim[1]}, code ${sim[2]})`, after: rest.slice(at + 1) };
+}
+
+/**
  * A failed command's `message` (commandFailureText's, or lastResortText's) with what failed first (A166, ADR 0043's
  * amendment "What failed first"): `<tool> exited N: <stderr's first line>` — `was killed by SIGNAL`, `timed out`, or
- * `failed` with no exit — then the message's own lines, its argv first, less that stderr line. A stderr that said nothing
+ * `failed` with no exit — then the message's own lines, its argv first, less that stderr line. Under simctl's header, the
+ * line after it is that line, with the header's domain and code (`withoutSimHeader`). A stderr that said nothing
  * (empty, or node's own `Command failed: <argv>` line in its place) gives how it ended alone. A stderr line that opens
  * with the tool's name and a space or a colon (`idb crashed: …`, `adb: device offline`) names the tool itself: the line
  * is `exited N: <stderr's first line>`, the stderr whole and the name said once. Every word but the tool's name is the
@@ -235,7 +254,8 @@ export function causeFirstText(failure: CommandFailure, message: string): string
   const tool = toolNameOf(failure.command);
   const ended = `${tool} ${endedAs(failure)}`;
   if (failure.timedOut) return [ended, commandLine, ...below].join('\n');
-  const [said = '', ...after] = below;
+  const [header = '', ...rest] = below;
+  const { said, after } = withoutSimHeader(header, rest);
   const cause = said.trim() === '' || said.startsWith('Command failed:') ? undefined : said;
   const first =
     cause === undefined ? ended

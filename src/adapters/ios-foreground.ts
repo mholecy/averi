@@ -208,7 +208,8 @@ export interface ForegroundCheck {
   /**
    * The bundle's names (simctl-appinfo.ts's appInfoNames), never empty;
    * THROWS when they could not be read — the error's first line is what the
-   * note quotes. Called at most once per wait.
+   * note quotes, its later lines left out (ADR 0018's A208 amendment).
+   * Called at most once per wait.
    */
   names(): Promise<readonly string[]>;
   /**
@@ -319,7 +320,9 @@ async function poll(check: ForegroundCheck): Promise<WaitEnd> {
           try {
             names = await check.names();
           } catch (e) {
-            // D54: an alert whose title needs no names (the English "Open in “…”?") is named all the same.
+            // D54: an alert whose title needs no names (the English "Open in “…”?") is named all the same. No
+            // `readAdvice`: appinfo is no tree read, and what its later lines hold (the argv, the rest of stderr) changes
+            // nothing the note advises (ADR 0018's A208 amendment).
             const alert = idbAlert(read, []);
             return alert === undefined ? unchecked(check, errorHeadline(e)) : { kind: 'alert', alert, names: [] };
           }

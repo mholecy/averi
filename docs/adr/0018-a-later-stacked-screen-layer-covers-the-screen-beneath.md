@@ -2318,3 +2318,34 @@ none. A failure with no read error, and a note with no later lines, read as befo
 
 **What it changes.** A flow's `✗`, `⚠ reach` and `⚠ <label>` lines on a failed read gain the parenthesis; an iOS
 launch or link stopped by a multi-line read error gains one line. Golden over tests/fixtures/truth: `## Changed: 0`.
+
+## Amendment: an appinfo failure's later lines go on no line (2026-12-12, A208)
+
+A203 left a failed `simctl appinfo` in iOS's foreground wait (adapters/ios-foreground.ts) quoted by its first line, its
+later lines said nowhere: it is no tree read, so A165's `↳ read error` line does not fit it. The question was whether
+they need a line of their own. Read first what that first line was: appinfo's failure was exec's ExecError as thrown,
+whose first line is its argv, so the note read `could not check that <app> is in front (Command failed (exit 149):
+xcrun simctl appinfo <udid> <app>) — …`, or `(Command timed out: xcrun simctl appinfo …)`. The command, not what
+failed; what failed (stderr) was in the later lines. And simctl's stderr opens with CoreSimulator's header, `An error
+was encountered processing the command (domain=…, code=N):`, whose cause is on the line after it.
+
+**Decision.** The cause rides on the one line, so the later lines need none. IosAdapter's appinfo throws A166's
+`exec.ts#ExecError.causeFirst`, which under simctl's header takes the line after it, the header's domain and code
+behind it in short form (ADR 0043's A208 amendment). The note now quotes `simctl exited 149: Unable to lookup in
+current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)`, or `simctl timed out`. What is left beneath, the
+argv and any stderr after the cause, goes on no line: no second `↳` kind, nothing added to AppHolder's answer. What
+would the agent act on there? Nothing a line would change. The launch's wait asks appinfo only after `simctl launch`
+answered, so the app is installed and the simulator was up a moment ago. A link's wait in practice meets no failed
+appinfo exec: its scheme lookup asked appinfo first, and either cached the names the wait then reads, or failed or
+found no Path and so opened the link without a wait (adapters/ios.ts#IosAdapter.openDeepLink). Only the launch's wait
+sees one. What is left is a slow or failing simctl, or a simulator that went down since, and the cause on the note's
+line says which. For the first the advice is the note's own: read again before trusting a read. For the second the
+reads after the launch fail in their own words, and their advice is A165's line. The argv is averi's own command,
+which the agent did not choose and cannot change. A tree read's later lines are different: they are advice (idb's
+restart, adb's reconnect), which the agent acts on.
+
+**What it changes.** An iOS launch whose appinfo exec failed quotes `simctl exited N: <cause> (<domain>, code N)`
+under simctl's header, `simctl exited N: <stderr's first line>` otherwise, `simctl was killed by SIGNAL` or `simctl
+timed out` in its note's parenthesis, not the argv. A link whose scheme lookup's appinfo failed says the same on its
+stderr line (`could not read <app>'s URL schemes (…)`). launch_app's and open_deep_link's replies and a flow's `⚠
+launch` line gain no line. Golden over tests/fixtures/truth: `## Changed: 0`.
