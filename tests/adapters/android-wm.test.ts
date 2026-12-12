@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
+import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseSideGestureInsets, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
 import type { KeyboardWitness, Rect } from '../../src/adapters/types.js';
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
@@ -612,6 +612,70 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
 
   it('the API 36 fixture (a Pixel_4 AVD, 1080x2280) lists no navigation bar: no band', async () => {
     expect(parseNavigationBand(await dumpsys('api36-no-ime-source'))).toBeUndefined();
+  });
+});
+
+describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dumpsys window displays` (A228)', () => {
+  const SIDE = (side: 'LEFT' | 'RIGHT', frame: string, visible = 'true') =>
+    `        InsetsSource type=ITYPE_${side}_GESTURES frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
+  const LEFT = SIDE('LEFT', '[0,0][82,2220]');
+  const RIGHT = SIDE('RIGHT', '[998,0][1080,2220]');
+  const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
+  const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
+  const lines = (...l: string[]) => display(FRAMES(), ...l);
+  const BOTH = { leftGestureInset: 82, rightGestureInset: 998 };
+
+  it('every captured gesture-navigation dump reads 82 and 998; the 3-button capture\'s empty frames and the API 36 dump read none', () => {
+    const read = new Map(DISPLAYS.map(([name, dump]) => [name, parseSideGestureInsets(dump)]));
+    const none = [...read].filter(([, insets]) => Object.keys(insets).length === 0).map(([name]) => name);
+    expect(none.sort()).toEqual(['android-averi_lab-api33/bands-three-button.displays.txt', 'dumpsys-window-displays-api36-no-ime-source.txt']);
+    for (const [name, insets] of read) if (!none.includes(name)) expect(insets, name).toStrictEqual(BOTH);
+    expect(read.size).toBeGreaterThan(60);
+  });
+
+  it('the real dumps by name: API 33 hidden and shown keyboard, the 3-button capture, API 36', async () => {
+    expect(parseSideGestureInsets(await dumpsys('api33-keyboard-hidden'))).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(await dumpsys('api33-keyboard-shown'))).toStrictEqual(BOTH);
+    const threeButton = readFileSync(new URL('android-averi_lab-api33/bands-three-button.displays.txt', truth), 'utf8');
+    expect(threeButton).toContain('type=ITYPE_LEFT_GESTURES frame=[0,0][0,2220] visible=true');
+    expect(parseSideGestureInsets(threeButton)).toStrictEqual({});
+    expect(parseSideGestureInsets(await dumpsys('api36-no-ime-source'))).toStrictEqual({});
+  });
+
+  it('each side on its own: a wider inset reads its own edge; one side unread leaves the other; the `mSource=` copy is no second entry', () => {
+    expect(parseSideGestureInsets(lines(SIDE('LEFT', '[0,0][150,2220]'), SIDE('RIGHT', '[930,0][1080,2220]')))).toStrictEqual({ leftGestureInset: 150, rightGestureInset: 930 });
+    expect(parseSideGestureInsets(lines(LEFT))).toStrictEqual({ leftGestureInset: 82 });
+    expect(parseSideGestureInsets(lines(RIGHT))).toStrictEqual({ rightGestureInset: 998 });
+    expect(parseSideGestureInsets(lines(LEFT, SIDE('RIGHT', '[998,0][1080,2220]', 'false')))).toStrictEqual({ leftGestureInset: 82 });
+    expect(parseSideGestureInsets(`${lines(LEFT, RIGHT)}        mSource=InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][300,2220] visible=true\n`)).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(lines(LEFT, RIGHT) + lines(LEFT, RIGHT))).toStrictEqual(BOTH); // two that agree, no display header
+    expect(parseSideGestureInsets(display(FRAMES(1080, 2280), SIDE('LEFT', '[0,0][82,2280]')))).toStrictEqual({ leftGestureInset: 82 }); // the display's own height
+  });
+
+  it.each([
+    ['the 3-button capture\'s empty frames', lines(SIDE('LEFT', '[0,0][0,2220]'), SIDE('RIGHT', '[1080,0][1080,2220]'))],
+    ['hidden insets (visible=false)', lines(SIDE('LEFT', '[0,0][82,2220]', 'false'), SIDE('RIGHT', '[998,0][1080,2220]', 'false'))],
+    ['no side entry at all', lines('        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true')],
+    ['an empty dump', ''],
+    ['entries that do not read fully (no visible=)', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220]', '        InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220]')],
+    ['a malformed frame', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82] visible=true')],
+    ['each side\'s frame at the other side', lines(SIDE('LEFT', '[998,0][1080,2220]'), SIDE('RIGHT', '[0,0][82,2220]'))],
+    ['frames off their edges by a pixel', lines(SIDE('LEFT', '[1,0][82,2220]'), SIDE('RIGHT', '[998,0][1079,2220]'))],
+    ['frames short of the display\'s top', lines(SIDE('LEFT', '[0,1][82,2220]'), SIDE('RIGHT', '[998,1][1080,2220]'))],
+    ['frames short of the display\'s bottom', lines(SIDE('LEFT', '[0,0][82,2219]'), SIDE('RIGHT', '[998,0][1080,2219]'))],
+    ['frames half the display wide', lines(SIDE('LEFT', '[0,0][540,2220]'), SIDE('RIGHT', '[540,0][1080,2220]'))],
+    ['no DisplayFrames line', `    mInsetsState:\n${LEFT}\n${RIGHT}\n`],
+    ['a turned display (r=1)', display(FRAMES(2220, 1080, 1), SIDE('LEFT', '[0,0][82,1080]'), SIDE('RIGHT', '[2138,0][2220,1080]'))],
+    ['a natural-landscape tablet (w > h at r=0)', display(FRAMES(2560, 1600), SIDE('LEFT', '[0,0][82,1600]'), SIDE('RIGHT', '[2478,0][2560,1600]'))],
+    ['no display header, sides that disagree (82 and 150; 998 and hidden)', lines(LEFT, RIGHT) + lines(SIDE('LEFT', '[0,0][150,2220]'), SIDE('RIGHT', '[998,0][1080,2220]', 'false'))],
+    ['API 34+\'s `systemGestures`, its sides unmeasured', lines('        InsetsSource id=ab460007 type=systemGestures frame=[0,0][82,2220] visible=true flags= sideHint=LEFT boundingRects=null')],
+  ])('no inset on %s', (_name, dump) => {
+    expect(parseSideGestureInsets(dump)).toStrictEqual({});
+  });
+
+  it('a side frame half the display wide less a pixel reads; the display\'s width shared with the other side is not checked', () => {
+    expect(parseSideGestureInsets(lines(SIDE('LEFT', '[0,0][539,2220]')))).toStrictEqual({ leftGestureInset: 539 });
+    expect(parseSideGestureInsets(lines(SIDE('RIGHT', '[541,0][1080,2220]')))).toStrictEqual({ rightGestureInset: 541 });
   });
 });
 

@@ -96,6 +96,18 @@ export interface DeviceScreen {
    * Carried to ui-tree/usable-screen.ts#UsableScreen.
    */
   gestureBand?: number;
+  /**
+   * Android's side gesture insets, held upright, in the tree's units: with gesture navigation a drag that starts at x
+   * below `leftGestureInset` (the left inset's right edge, 82 on the measured 1080x2220 emulator) or at or beyond
+   * `rightGestureInset` (the right inset's left edge, 998) and moves inward is the back gesture — measured taken so,
+   * by averi's own `input swipe` too (ADR 0010's A227 amendment); a vertical drag there is the app's. Read out of the
+   * same `dumpsys window displays` as `statusBand` (android-wm.ts#parseSideGestureInsets) and kept with it; unset on a
+   * side with no inset (3-button navigation's empty frames), a turned display, or a dump that does not say. Only a raw
+   * `swipe`'s ⚠ note reads them (mcp/tool-text.ts#sideGestureNote): no stroke averi plans touches down there over the
+   * corpus, and none is kept out (A220, A227).
+   */
+  leftGestureInset?: number;
+  rightGestureInset?: number;
 }
 
 /**

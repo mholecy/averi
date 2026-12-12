@@ -5,7 +5,7 @@ import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
-import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
+import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseSideGestureInsets, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
@@ -193,8 +193,11 @@ function launchRefused(refused: StartRefused, launch: LaunchTarget): Error {
   );
 }
 
-/** The bands `dumpsys window displays` gives the screen (types.ts#DeviceScreen): the status bar's height, the navigation bar's top. */
-type SystemBands = Pick<DeviceScreen, 'statusBand' | 'navigationBand'>;
+/**
+ * The bands `dumpsys window displays` gives the screen (types.ts#DeviceScreen): the status bar's height, the navigation
+ * bar's top, and the side gesture insets' inner edges.
+ */
+type SystemBands = Pick<DeviceScreen, 'statusBand' | 'navigationBand' | 'leftGestureInset' | 'rightGestureInset'>;
 
 export class AndroidAdapter implements DeviceAdapter {
   readonly platform = 'android' as const;
@@ -817,9 +820,11 @@ export class AndroidAdapter implements DeviceAdapter {
    * say one visible bar, is no band. Kept or not as `#band` says. The
    * size's own failure is still the screen's.
    *
-   * The navigation bar's band (types.ts#DeviceScreen.navigationBand) comes
-   * out of the same dump, android-wm.ts#parseNavigationBand, and is kept with the
-   * status band: one call, one lifetime.
+   * The navigation bar's band (types.ts#DeviceScreen.navigationBand) and the
+   * side gesture insets (`leftGestureInset`, `rightGestureInset`) come out of
+   * the same dump, android-wm.ts#parseNavigationBand and
+   * android-wm.ts#parseSideGestureInsets, and are kept with the status band:
+   * one call, one lifetime.
    */
   private systemBands(fresh: boolean): Promise<SystemBands> {
     if (!fresh && this.#band !== undefined) return Promise.resolve(this.#band.band);
@@ -837,7 +842,11 @@ export class AndroidAdapter implements DeviceAdapter {
         const dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
         const status = parseStatusBand(dump);
         const navigation = parseNavigationBand(dump);
-        const band: SystemBands = { ...(status !== undefined && { statusBand: status }), ...(navigation !== undefined && { navigationBand: navigation }) };
+        const band: SystemBands = {
+          ...(status !== undefined && { statusBand: status }),
+          ...(navigation !== undefined && { navigationBand: navigation }),
+          ...parseSideGestureInsets(dump),
+        };
         keep({ band });
         return band;
       } catch (e) {
@@ -854,7 +863,8 @@ export class AndroidAdapter implements DeviceAdapter {
 
   /**
    * Screen size in device pixels — the units uiautomator bounds use — and
-   * the system bands (the status bar's, the navigation bar's). The size is
+   * the system bands (the status bar's, the navigation bar's, the side
+   * gesture insets). The size is
    * memoized (types.ts#viewport); the bands are read after it, kept as
    * `#band` says. `fresh` reads both again.
    */

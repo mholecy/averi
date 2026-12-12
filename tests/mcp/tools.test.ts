@@ -1984,7 +1984,7 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
     expect(blank.swipes).toEqual([]);
   });
 
-  it('coordinates starting in iOS\'s home-indicator zone are sent as given, with a ⚠ line (A201); Android\'s never get one', async () => {
+  it('coordinates starting in iOS\'s home-indicator zone are sent as given, with a ⚠ line (A201); Android has no such zone', async () => {
     const { call, fakes } = await connect();
     fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
     const zone = await call('swipe', { platform: 'ios', fromX: 201, fromY: 860, toX: 201, toY: 400 });
@@ -1993,6 +1993,29 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
     expect((await call('swipe', { platform: 'ios', fromX: 201, fromY: 800, toX: 201, toY: 400 })).text).toBe('Swiped (201,800) → (201,400)');
     fakes.android!.viewportSize = { width: 402, height: 874, gestureBand: 840 };
     expect((await call('swipe', { platform: 'android', fromX: 201, fromY: 860, toX: 201, toY: 400 })).text).toBe('Swiped (201,860) → (201,400)');
+  });
+
+  it('coordinates moving inward from an Android side gesture inset are sent as given, with a ⚠ line (A228); vertical there, none', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.viewportSize = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154, leftGestureInset: 82, rightGestureInset: 998 };
+    const back = await call('swipe', { platform: 'android', fromX: 1040, fromY: 1150, toX: 760, toY: 1150 });
+    expect(fakes.android!.swipes).toEqual([{ from: { x: 1040, y: 1150 }, to: { x: 760, y: 1150 }, durationMs: undefined }]);
+    expect(back.text).toBe(
+      "Swiped (1040,1150) → (760,1150)\n⚠ the start (1040,1150) lies in Android's right side gesture inset (x ≥ 998) and the drag moves inward, which Android takes as the back gesture",
+    );
+    expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1400, toX: 40, toY: 900 })).text).toBe('Swiped (40,1400) → (40,900)');
+    fakes.android!.viewportSize = { width: 1080, height: 2220 }; // 3-button navigation: no inset told
+    expect((await call('swipe', { platform: 'android', fromX: 40, fromY: 1150, toX: 320, toY: 1150 })).text).toBe('Swiped (40,1150) → (320,1150)');
+  });
+
+  it('a screen that cannot be read after the stroke costs the note, never the reply', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.viewport = async () => {
+      throw new Error('Cannot parse wm size output: nope');
+    };
+    const result = await call('swipe', { platform: 'android', fromX: 40, fromY: 1150, toX: 320, toY: 1150 });
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe('Swiped (40,1150) → (320,1150)');
   });
 
   it('coordinates are sent as given', async () => {

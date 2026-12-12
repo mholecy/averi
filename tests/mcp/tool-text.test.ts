@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deepLinkText, gestureZoneNote, launchText, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
+import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
 
@@ -54,6 +54,47 @@ describe('swipe response line', () => {
     expect(gestureZoneNote({ x: 201, y: 839 }, iphone)).toBeUndefined();
     expect(gestureZoneNote({ x: 201, y: 850 }, { width: 402, height: 874 })).toBeUndefined();
     expect(gestureZoneNote({ x: 201, y: 850 }, { width: 874, height: 402, gestureBand: 840 })).toBeUndefined();
+  });
+
+  describe('sideGestureNote: a start in an Android side gesture inset moving mainly inward — the back gesture\'s shape (A228)', () => {
+    const pixel = { width: 1080, height: 2220, statusBand: 66, navigationBand: 2154, leftGestureInset: 82, rightGestureInset: 998 };
+    const drag = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
+
+    it('inward from the left and from the right: A227\'s measured backs', () => {
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), pixel)).toBe(
+        "the start (40,1150) lies in Android's left side gesture inset (x < 82) and the drag moves inward, which Android takes as the back gesture",
+      );
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), pixel)).toBe(
+        "the start (1040,1150) lies in Android's right side gesture inset (x ≥ 998) and the drag moves inward, which Android takes as the back gesture",
+      );
+      expect(sideGestureNote(drag(81, 1150, 320, 1150), pixel)).toBeDefined();
+      expect(sideGestureNote(drag(998, 1150, 760, 1150), pixel)).toBeDefined();
+      expect(sideGestureNote(drag(0, 1150, 1, 1150), pixel)).toBeDefined();
+      expect(sideGestureNote(drag(40, 1150, 320, 1000), pixel)).toBeDefined(); // diagonal, mainly sideways
+    });
+
+    it('none outside the insets (A227\'s controls), outward, vertical or exactly diagonal, nor in place', () => {
+      expect(sideGestureNote(drag(82, 1150, 320, 1150), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(100, 1150, 320, 1150), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(997, 1150, 760, 1150), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(980, 1150, 760, 1150), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1150, 0, 1150), pixel)).toBeUndefined(); // outward from the left
+      expect(sideGestureNote(drag(1040, 1150, 1080, 1150), pixel)).toBeUndefined(); // outward from the right
+      expect(sideGestureNote(drag(40, 1400, 40, 900), pixel)).toBeUndefined(); // vertical in the inset: the app's
+      expect(sideGestureNote(drag(40, 1400, 60, 900), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1400, 240, 1200), pixel)).toBeUndefined(); // 45°: not mainly sideways
+      expect(sideGestureNote(drag(40, 1150, 40, 1150), pixel)).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 1040, 1150), pixel)).toBeUndefined();
+    });
+
+    it('none with no inset told (3-button navigation, a dump that did not say, iOS), on one side only, or in landscape', () => {
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), { width: 1080, height: 2220 })).toBeUndefined();
+      expect(sideGestureNote(drag(40, 1150, 320, 1150), { width: 1080, height: 2220, rightGestureInset: 998 })).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { width: 1080, height: 2220, leftGestureInset: 82 })).toBeUndefined();
+      expect(sideGestureNote(drag(1040, 1150, 760, 1150), { width: 1080, height: 2220, rightGestureInset: 998 })).toBeDefined();
+      expect(sideGestureNote(drag(40, 500, 320, 500), { ...pixel, width: 2220, height: 1080 })).toBeUndefined();
+      expect(sideGestureNote(drag(40, 500, 320, 500), { ...pixel, width: 1080, height: 1080 })).toBeUndefined();
+    });
   });
 });
 

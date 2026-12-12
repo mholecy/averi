@@ -58,7 +58,8 @@ export const typedText = (length: number): string => `Typed ${charactersText(len
  * direction and for raw coordinates alike — and on its own line below,
  * `⚠ <note>` when the direction's screen box was not witnessed as the screen
  * (interact/swipe.ts#ScreenBox's note), or when raw coordinates start in
- * iOS's home-indicator zone (`gestureZoneNote`).
+ * iOS's home-indicator zone (`gestureZoneNote`) or move inward from one of
+ * Android's side gesture insets (`sideGestureNote`).
  */
 export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string }): string =>
   `Swiped ${swipe.direction !== undefined ? `${swipe.direction} ` : ''}` +
@@ -74,6 +75,24 @@ export function gestureZoneNote(from: Point, screen: DeviceScreen): string | und
   const top = screen.gestureBand;
   if (top === undefined || screen.height <= screen.width || from.y < top) return undefined;
   return `the start (${from.x},${from.y}) lies in iOS's home-indicator zone (y ≥ ${top}), where iOS may take the drag as a system gesture`;
+}
+
+/**
+ * A raw swipe's note when its start lies in one of Android's side gesture insets (types.ts#DeviceScreen.leftGestureInset,
+ * `rightGestureInset`, portrait) and it moves mainly sideways, inward: the back gesture's shape, which Android took as
+ * back for averi's own `input swipe` (ADR 0010's A227 amendment). The swipe is sent as asked. Undefined for a start
+ * outside both insets, a drag outward or mainly vertical (measured the app's), and on a screen with no inset told.
+ */
+export function sideGestureNote({ from, to }: Stroke, screen: DeviceScreen): string | undefined {
+  if (screen.height <= screen.width) return undefined;
+  const dx = to.x - from.x;
+  if (Math.abs(dx) <= Math.abs(to.y - from.y)) return undefined;
+  const { leftGestureInset: left, rightGestureInset: right } = screen;
+  const side =
+    left !== undefined && from.x < left && dx > 0 ? `left side gesture inset (x < ${left})` :
+    right !== undefined && from.x >= right && dx < 0 ? `right side gesture inset (x ≥ ${right})` :
+    undefined;
+  return side === undefined ? undefined : `the start (${from.x},${from.y}) lies in Android's ${side} and the drag moves inward, which Android takes as the back gesture`;
 }
 
 /**

@@ -1201,7 +1201,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     `        InsetsSource id=ab460000 type=statusBars frame=${frame} visible=${visible} flags= sideHint=TOP boundingRects=null`;
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
 
-  it('viewport reads wm size, then `dumpsys window displays` with a 2 s budget, and reports the band with the screen — both memoized', async () => {
+  it('viewport reads wm size, then `dumpsys window displays` with a 2 s budget, and reports the bands and side gesture insets with the screen — both memoized', async () => {
     const dump = await dumpsys('api33-keyboard-hidden');
     const calls: { full: string; timeoutMs?: number }[] = [];
     const fn: ExecFn = async (cmd, args, opts) => {
@@ -1210,7 +1210,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
       return { stdout: Buffer.from(full.endsWith('wm size') ? 'Physical size: 1080x2220\n' : dump), stderr: '' };
     };
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
-    const screen = { width: 1080, height: 2220, windowsBesideSystemBars: true, statusBand: 66, navigationBand: 2154 };
+    const screen = { width: 1080, height: 2220, windowsBesideSystemBars: true, statusBand: 66, navigationBand: 2154, leftGestureInset: 82, rightGestureInset: 998 };
     expect(await adapter.viewport()).toEqual(screen);
     expect(await adapter.viewport()).toEqual(screen);
     expect(calls.map((c) => c.full)).toEqual(['adb -s emulator-5554 shell wm size', 'adb -s emulator-5554 shell dumpsys window displays']);
