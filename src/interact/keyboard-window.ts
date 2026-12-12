@@ -48,8 +48,9 @@ import { resolveSettled, type RefusedOnPresentElement } from './resolve.js';
  * method already said not shown. Three seconds covers that; half a second
  * is the settle poll's cadence (resolve.ts), so a stale state is noticed
  * clearing within one round. Six rounds at most (500 ms to 3000 ms); what a
- * round asks — 3 queries while the point stays covered, 18 at worst — is
- * counted on ui-tree/keyboard-cover.ts (WHAT A READING ASKS).
+ * round asks — 2 queries while the point stays covered (3 when the panels
+ * call carries no input-method word), 12 at worst (18) — is counted on
+ * ui-tree/keyboard-cover.ts (WHAT A READING ASKS).
  */
 export const KEYBOARD_DISAGREEMENT_POLL_MS = 500;
 export const KEYBOARD_DISAGREEMENT_BUDGET_MS = 3_000;

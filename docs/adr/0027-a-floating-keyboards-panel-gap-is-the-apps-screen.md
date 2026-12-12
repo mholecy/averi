@@ -66,3 +66,48 @@ admitted beside the band and whether nothing of the region was refused. On Andro
 rules, their measurements and every reply are the same: "a region admitted whole" above is now `whole`, and a region
 `panelsBeyond` dropped a rect of is `whole: false`, so it still opens no gap. The adb call, its moment and its order are
 unchanged, so the recorded captures replay as before.
+
+## Amendment: the panels call's `mInputShown` is the reading's witness (2026-12-12, backlog A169)
+
+`KeyboardPanels` carries an optional `witness`: the input method's word read in the panels call itself. On Android that
+is the `mInputShown` TOUCHABLE_COMMAND already read to admit a panel (`src/adapters/android.ts#AndroidAdapter.keyboardPanels`
+hands up the read's own word, whatever was admitted). `src/ui-tree/keyboard-cover.ts#readKeyboard` takes it as the
+reading's witness when it says `shown` or `hidden`, so `over` on a covered point and `corroborated` after `cover` make
+two adb calls, not three. `unknown` or absent leaves `witness()` to be asked, and a witness asked before `panels` stays
+the reading's. `witnessDenies` is still the one decider. No caller changed.
+
+**Measured first** (emulator-5554, averi_lab AVD, API 33, 1080x2220, main a2d71238; raw rounds in
+`tests/fixtures/touchable-witness-api33-a169.json`). A loop ran the reading's three calls in its order (state,
+TOUCHABLE_COMMAND, INPUT_SHOWN_COMMAND), each one adb call through `execFile` as the adapter makes it. It ran 8 s on
+the launcher with the keyboard down (133 rounds), then through a live golden run of k1, k4, k6, k7 and kf1–kf3 (7 ok,
+1314 rounds), where the keyboard went up, floating, and down under the cases' own calls:
+
+| | rounds | TOUCHABLE_COMMAND median / p90 | INPUT_SHOWN_COMMAND median / p90 |
+|---|---|---|---|
+| band up (state shown) | 1084 | 24.5 / 29.3 ms | 18.4 / 20.7 ms |
+| keyboard down (live run) | 230 | 26.5 / 34 ms | 19.3 / 23.9 ms |
+| keyboard down (idle) | 133 | 23.3 ms | 18.1 ms |
+
+No call failed. The one command's `mInputShown` read `true` in every round the input method said shown and `false` in
+every round it said hidden. The docked keyboard's read is the recorded capture
+`tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json`, which this AVD's floated Gboard did not repeat.
+The saving is one `INPUT_SHOWN_COMMAND`, about 18 ms, per covered `over` and per `scroll_until` round whose band asks
+`corroborated`. A veto's re-check is 12 calls at worst, not 18.
+
+**Where the two words disagreed**, 5 rounds in 1314, each at a transition:
+
+- 3 rounds read the window state shown while the input method said hidden. That is the stale band the veto exists
+  for. In all 3, the panels call's own word already said hidden, so the seeded reading vetoes as the separate call did.
+  The input method leads the window state; by the time `state()` has read a stale band, the panels call one call
+  later reads the input method's hidden.
+- 2 rounds read the band shown and the panels call shown, then the separate call 20–30 ms later read hidden. The next
+  round read hidden on all three: the keyboard was leaving. The run's own `back` presses may have done it, since the
+  loop ran beside them. A seeded reading says covered (or corroborated) where the separate call would have said
+  denied. That is the race `src/interact/keyboard-window.ts#AfterKeyboardDismissal` already names: between any reading
+  and its `back`, a keyboard may go, and the race can only be reported. The separate call narrowed it by one call's
+  length; it never closed it.
+- 3 rounds read the window hidden while the input method was coming up. `panels` is not asked of a hidden reading, so
+  nothing changes there (`unlocated` asks the separate call as before).
+
+The replayed captures are unchanged: they serve both commands, and a reading that no longer asks the second one
+replies the same.

@@ -207,6 +207,74 @@ describe('over — the input method\'s word over a covered point: the veto (witn
   });
 });
 
+describe('the panels call\'s own word is the reading\'s witness (A169) — the third call saved, the veto unchanged', () => {
+  // On Android `panels` reads `mInputShown` in its own call (src/adapters/android-wm.ts#TOUCHABLE_COMMAND) and hands it
+  // up as KeyboardPanels.witness; measured beside the separate witness call in
+  // tests/fixtures/touchable-witness-api33-a169.json (ADR 0027's A169 amendment).
+  const AT = { x: 540, y: 1586 }; // under the floating panel
+  const shownWith = (said: KeyboardWitness | undefined, separate: KeyboardWitness = 'unknown') => {
+    const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP }, separate);
+    oracle.panelsAnswers.current = { panels: [GBOARD_PANEL], whole: true, ...(said !== undefined && { witness: said }) };
+    return { reading: readKeyboard(fake, screen()), oracle };
+  };
+
+  it('over a covered point, the panels call saying shown: covered, confirmed — state, panels, no witness call (2, not 3)', async () => {
+    const { reading, oracle } = shownWith('shown', 'hidden');
+    expect(await reading.over(AT)).toEqual({ kind: 'covered', frame: GBOARD_PANEL, confirmed: true });
+    expect(calls(oracle)).toEqual([1, 1, 0]);
+  });
+
+  it('the panels call saying hidden: the veto still vetoes — over denied, corroborated false, and no witness call', async () => {
+    const { reading, oracle } = shownWith('hidden', 'shown');
+    expect(await reading.over(AT)).toEqual({ kind: 'denied', frame: GBOARD_PANEL });
+    expect(await reading.corroborated()).toBe(false);
+    expect(calls(oracle)).toEqual([1, 1, 0]);
+  });
+
+  it('scroll_until\'s round — cover, then corroborated — takes the panels call\'s word: 2 calls, the veto by it', async () => {
+    for (const [said, stands] of [['shown', true], ['hidden', false]] as const) {
+      const { reading, oracle } = shownWith(said, said === 'shown' ? 'hidden' : 'shown');
+      expect((await reading.cover())?.rects).toEqual([GBOARD_STRIP, GBOARD_PANEL]);
+      expect(await reading.corroborated()).toBe(stands);
+      expect(calls(oracle)).toEqual([1, 1, 0]);
+    }
+  });
+
+  it.each([
+    ['unknown (a failed call, or no mInputShown in it)', 'unknown'],
+    ['absent (a platform that reads none there)', undefined],
+  ] as const)('the panels call\'s word %s: the witness is asked, and its hidden still denies (3 calls)', async (_name, said) => {
+    const { reading, oracle } = shownWith(said, 'hidden');
+    expect(await reading.over(AT)).toEqual({ kind: 'denied', frame: GBOARD_PANEL });
+    expect(calls(oracle)).toEqual([1, 1, 1]);
+  });
+
+  it('a witness asked BEFORE the panels stays the reading\'s: one answer per reading, the later word does not replace it', async () => {
+    const { reading, oracle } = shownWith('shown', 'hidden');
+    expect(await reading.corroborated()).toBe(false);
+    expect(await reading.over(AT)).toEqual({ kind: 'denied', frame: GBOARD_PANEL });
+    expect(await reading.corroborated()).toBe(false);
+    expect(calls(oracle)).toEqual([1, 1, 1]);
+  });
+
+  it('a question that never reaches the panels asks the witness as before: corroborated alone (1 + 1), and a hidden reading\'s unlocated', async () => {
+    const { reading, oracle } = shownWith('hidden', 'shown');
+    expect(await reading.corroborated()).toBe(true);
+    expect(calls(oracle)).toEqual([1, 0, 1]);
+  });
+
+  it('a fresh reading takes its own panels call\'s word — never the last reading\'s', async () => {
+    const { fake, oracle } = withOracle({ state: 'shown', frame: GBOARD_STRIP });
+    oracle.panelsAnswers.queue = [
+      { panels: [GBOARD_PANEL], whole: true, witness: 'hidden' },
+      { panels: [GBOARD_PANEL], whole: true, witness: 'shown' },
+    ];
+    expect((await readKeyboard(fake).over(AT)).kind).toBe('denied');
+    expect(await readKeyboard(fake).over(AT)).toEqual({ kind: 'covered', frame: GBOARD_PANEL, confirmed: true });
+    expect(calls(oracle)).toEqual([2, 2, 0]);
+  });
+});
+
 describe('anywhere / corroborated / unlocated — the questions with no point: the state, and the witness only where it can change the answer', () => {
   const FRAME = { x: 0, y: 1285, width: 1080, height: 935 };
 

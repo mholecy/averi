@@ -807,17 +807,21 @@ describe('tapElement — a target under a FLOATING keyboard\'s panel, above its 
     return fake;
   }
 
-  it('a target inside the panel: the region read, the witness, back once, one look, then the tap — not a key press', async () => {
+  it('a target inside the panel: the region read (the input method\'s word in it, A169), back once, one look, then the tap — not a key press', async () => {
     const fake = sepaFake();
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:message_for_payee_input', FAST);
-    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'witness?', 'key:back', 'read', 'read', 'keyboard?', 'tap:540,1586']);
+    expect(events).toEqual(['read', 'read', 'keyboard?', 'panels?', 'key:back', 'read', 'read', 'keyboard?', 'tap:540,1586']);
     expect(fake.keys).toEqual(['back']);
     expect(result.keyboardHidden).toBe('the soft keyboard covered id:message_for_payee_input; hidden before tapping');
   });
 
   it('a witness VETO on a point under the panel: the re-check reads the panel too — it waits, and backs once the input method confirms, never taps a key', async () => {
     const fake = sepaFake();
+    // A panels answer that carries no input-method word, so the separate witness decides (A169: Android's carries one,
+    // and an admitted panel's is always `shown`).
+    const { panels, whole } = admitted(STRIP, FLOATING_READ);
+    fake.attachedKeyboard.panelsAnswers.current = { panels, whole };
     fake.attachedKeyboard.witnessAnswers.queue = ['hidden', 'shown'];
     const events = recorded(fake);
     const result = await tapElement(fake, 'id:message_for_payee_input', FAST);

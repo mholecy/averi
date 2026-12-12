@@ -168,7 +168,7 @@ describe('the fake device records what a tool would have sent', () => {
     const android = recordedAdapter(side, recording({ platform: 'android', source: 'uiautomator', form: 'raw', payload: COMPOSE.signIn }), { platform: 'android', screen: PIXEL, frame: PIXEL, keyboard: 'floating' });
     expect(await android.keyboard!.state()).toEqual({ state: 'shown', frame: { x: 0, y: 2088, width: 1080, height: 132 } });
     // The region [panel, strip] read and admitted beside the strip (src/adapters/android-wm.ts#panelsBeyond): the panel.
-    expect(await android.keyboard!.panels({ x: 0, y: 2088, width: 1080, height: 132 })).toStrictEqual({ panels: [{ x: 359, y: 1269, width: 681, height: 643 }], whole: true });
+    expect(await android.keyboard!.panels({ x: 0, y: 2088, width: 1080, height: 132 })).toStrictEqual({ panels: [{ x: 359, y: 1269, width: 681, height: 643 }], whole: true, witness: 'shown' });
   });
 
   it('Android: a shown keyboard is the docked Gboard\'s band until `back` hides it', async () => {
@@ -191,10 +191,10 @@ describe('the fake device records what a tool would have sent', () => {
     expect(await android.keyboard!.state()).toEqual({ state: 'shown', frame: { x: 0, y: 1300, width: 1080, height: 920 } });
     // The capture's region is its band, 0,1300 1080x920: nothing beyond it; beside the stock dump's docked band it holds
     // no rect of that band — refused, so the region served is the capture's, not the stock one.
-    expect(await android.keyboard!.panels({ x: 0, y: 1300, width: 1080, height: 920 })).toStrictEqual({ panels: [], whole: true });
+    expect(await android.keyboard!.panels({ x: 0, y: 1300, width: 1080, height: 920 })).toStrictEqual({ panels: [], whole: true, witness: 'shown' });
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(await android.keyboard!.panels({ x: 0, y: 1398, width: 1080, height: 822 })).toStrictEqual({ panels: [], whole: false });
+      expect(await android.keyboard!.panels({ x: 0, y: 1398, width: 1080, height: 822 })).toStrictEqual({ panels: [], whole: false, witness: 'shown' });
       expect(said.mock.calls[0]?.[0]).toContain('touchable region 0,1300 1080x920 beside its band 0,1398 1080x822 — no rect of it is the band');
     } finally {
       said.mockRestore();
