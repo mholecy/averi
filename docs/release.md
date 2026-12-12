@@ -77,8 +77,10 @@ them in the background.
    Inside the agent's sandbox the macOS Vision recognizer does not run, so the first line ends `, K skipped (no OCR on
    this host: …)`. That is expected there; say it in the record. On the owner's Mac nothing is skipped.
 
-6. **Mutation, cold:** `npm run mutate -- --force` (every group: core, ocr-fold, batch, android, wda, reading,
-   scene, then lab, each bounded at 600 s), exit 0. Each group's floors are met
+6. **Mutation, cold:** `npm run mutate -- --force` (every group: core, draw-order, interact, adapters, ocr-fold,
+   batch, android, wda, reading, scene, then lab, each bounded at 600 s), exit 0. No other mutation run may share the
+   host: one in any worktree of the repository holds its lock, and this one then refuses (exit 2) naming it; wait for
+   it to end rather than time this gate against its load. Each group's floors are met
    (`scripts/mutation/mutate.ts#checkFloors`). Keep the per-module score lines and the last lines, and record each
    group's time (`npm run mutate: <group> passed in N s`); a group over ~480 s on a quiet host means the next change to
    it moves a module out or adds a group (ADR 0038's threshold rule and its A21 amendment).
@@ -236,7 +238,7 @@ Only after A, B and C passed, on the commit they tested:
 | A build | exit 0 | vX.Y.Z/build.log.txt |
 | A golden | N checks, M mismatches (M known, 0 new), 0 broken; K skipped (no OCR) | vX.Y.Z/golden.log.txt |
 | A golden diff | Strike 0, COUNTS 0, Re-pin 0 | vX.Y.Z/golden-against.log.txt |
-| A mutation | core PASS, ocr-fold PASS, batch PASS, android PASS, wda PASS, reading PASS, scene PASS, lab PASS (cold) | vX.Y.Z/mutate.log.txt |
+| A mutation | core PASS, draw-order PASS, interact PASS, adapters PASS, ocr-fold PASS, batch PASS, android PASS, wda PASS, reading PASS, scene PASS, lab PASS (cold) | vX.Y.Z/mutate.log.txt |
 | A package | release smoke: PASS (N files, 18 tools) | vX.Y.Z/release-smoke.log.txt |
 | B truth:lab | exit 0: lab, chooser, forms, visibility, ensure, carousel PASS | vX.Y.Z/android-truth-lab.log.txt |
 | B carousel label | Device: <label> | vX.Y.Z/android-carousel.rejudge.log.txt (from `android-carousel.rejudge.txt`) |

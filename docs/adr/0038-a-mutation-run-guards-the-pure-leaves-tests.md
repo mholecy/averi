@@ -2361,3 +2361,52 @@ Measured cold (`npm run mutate -- --group reading --force`, 20 s): **error-messa
 floor 98. The same run found readAdviceCarried's bound (`depth < 16` as `<= 16`, from A165, after A168's baseline)
 surviving in miss.ts; a test now asks it (an UnreadError 15 wrappers deep found, 16 deep not), and miss.ts scores
 99.37 % (318 mutants, 2 survived, the equivalents named at A168), floor 97 as before.
+
+## Amendment: core splits into core, draw-order, interact and adapters; one run at a time (2026-12-12, backlog A193)
+
+**The split.** The cold core group (`npm run mutate -- --group core --force`) took 402 s and 427 s on a fairly quiet
+host and 509 s under other agents' builds, past this ADR's ~480 s line; a full `--force` run with other agents' runs
+beside it passed the 600 s bound twice (A189). Core is now four groups, by folder and family, each module's floor and
+baseline text unchanged:
+
+- **`core`**: the ui-tree leaves (geometry.ts, scroll-clips.ts, selectors.ts, screen-identity.ts, dialect.ts,
+  verdict.ts), flow/wipes-ahead.ts, util/regex.ts and mcp/lifecycle.ts.
+- **`draw-order`**: src/ui-tree/draw-order.ts alone, the largest module of the run (925 mutants), held by its
+  draw-order*.test.ts family and tests/verify/eyes-views-drawn-over.test.ts.
+- **`interact`**: every src/interact/ module that was in core (the fill-* modules, unfit-axis.ts, aim-floor.ts,
+  flush-check.ts, within.ts, app-holder-text.ts).
+- **`adapters`**: every src/adapters/ module that was in core (failure-text.ts, exec.ts, the ios-* leaves,
+  android-accessibility-order.ts, typeable.ts).
+
+GROUPS is core, draw-order, interact, adapters, ocr-fold, batch, android, wda, reading, scene, lab
+(scripts/mutation/group.mjs); `npm run mutate -- --force` and docs/release.md's Gate A run all eleven. The three new
+groups sit right after core: interact's tests import core's geometry and screen identity, and the adapters' tests that
+import draw-order.ts (the Android reading order's) are in its list too, so tests/mutation/group.test.ts's import guard
+holds with no list grown.
+
+Measured cold, one after the other, at 1-minute loads of 15 to 24 (other agents' builds running), on fix/a193 cut from
+b3a34b62: **core 91 s, draw-order 42 s, interact 30 s, adapters 14 s**, every floor met. The four together take 177 s
+where core alone took over 400: with coverageAnalysis `perTest`, each mutant runs every test of the group that covers
+it, and the interact and adapters tests (fill-landing.test.ts's sweeps among them) no longer run against draw-order's
+and geometry's mutants. A first split that left draw-order.ts in core measured core at 240 s, of which draw-order.ts,
+measured alone in that group (`--mutate src/ui-tree/draw-order.ts`), took 108 s.
+
+What the narrower includes cost, against a cold core run on main the same day: draw-order.ts 90.16 % → 87.78 % (floor
+84), selectors.ts 86.72 % → 85.89 % (floor 85); every other module's score is unchanged. Of the mutants no longer
+detected, most were timeouts in the loaded single run (scroll-clips.ts's four, draw-order.ts's tab-bar and peer guards);
+ten, killed there, survive now, their killing tests in another group: on selectors.ts's lines 235 and 241,
+screen-identity.ts's line 170, and draw-order.ts's lines 1391 and 1410. As this ADR's T2b-2 part says, narrowing can
+only lower a score; the floors hold, and those mutants are a row of their own (direct tests), not a reason to widen the
+lists.
+
+**The lock.** Two Stryker runs on one host share the CPU and time each other's load as their own, and in one checkout
+they share reports/; the agents' sandbox hides other processes (no pgrep), so a run could not tell another was going.
+scripts/mutation/lock.ts#acquireLock now takes `reports/mutation/.lock` in the repository's main checkout
+(scripts/mutation/lock.ts#lockRoot follows a worktree's `.git` file and its commondir, so every worktree shares one
+lock), before any file is touched: the holder's pid, a token, its checkout, its groups and the one running now, its
+start and a heartbeat, rewritten every 10 s. A second run refuses with exit 2, naming the holder. A heartbeat more than
+60 s from now is a dead holder's (SIGKILL, a closed terminal): the next run takes the lock over and says so. The lock is
+created with O_EXCL and taken over by a whole-file rename read back, so of two runs starting together one holds it. It
+is released when the run ends, after a failing group or an interrupt, and on SIGINT or SIGTERM between groups
+(scripts/mutation/lock.ts#releaseOnExit). The heartbeat is a wall-clock date, the one clock two processes share: a wall
+clock stepped by more than 60 s makes a live holder look stale until its next beat.

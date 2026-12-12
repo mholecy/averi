@@ -32,6 +32,7 @@ const WALL_CLOCK_READERS: Readonly<Record<string, string>> = {
   'scripts/differential/clock.ts': 'driveBothClocks replaces Date.now with the virtual time and puts the real one back; it reads no time off it',
   'scripts/differential/run.ts': "the default out dir's name is stamped with the date",
   'scripts/truth/run-case.ts': "readAt is compared with the device's log epoch, and the date names a kept screenshot",
+  'scripts/mutation/mutate.ts': "the mutation lock's heartbeat is a date another process reads (scripts/mutation/lock.ts)",
   'scripts/truth/device-state.ts': 'a device read is dated (its ISO `t`); its strokes are timed on the elapsed clock',
 };
 
