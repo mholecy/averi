@@ -509,12 +509,16 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/miss.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 99.29 % on 2026-12-11 (A168: tests/ui-tree/miss.test.ts asks missOf's precedence pair by pair, lastReadOf, every note builder, the carried miss and the hints' words; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 280 mutants, 278 killed, 2 survived, 0 without coverage, both equivalent — missNote's `case 'none':` label, emptied or dropped: the switch then ends with no arm taken and returns undefined all the same. Floor 97, two under the score's whole number
 
 ## src/ui-tree/keyboard-cover.ts
 
 No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/node-words.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
+## src/util/error-message.ts
 
 No earlier baseline: the latest, in scope.json, is its first.

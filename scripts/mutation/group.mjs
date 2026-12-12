@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
  * vitest.mutation.config.ts and mutate.ts do. Why the groups and which module is in which:
  * docs/adr/0038-a-mutation-run-guards-the-pure-leaves-tests.md, the T2b-2 part (`scene`: its A25 amendment; `android`:
  * its A27 amendment; `batch`: its A98 amendment; `ocr-fold`: its A159 and A195 amendments; `wda`: its A172 amendment;
- * `reading`: its A168 amendment).
+ * `reading`: its A168 and A207 amendments).
  */
 
 /** The groups, in the order a run without `--group` runs them. */
