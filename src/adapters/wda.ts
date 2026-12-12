@@ -31,10 +31,11 @@ export type { FetchFn, SpawnFn, WdaChild } from './wda-runner.js';
  * - readiness = `GET /status` 200 with
  *   value.build.productBundleIdentifier === com.facebook.WebDriverAgentRunner.
  *
- * The tree read lives here, and the typing of what idb cannot type (keys(): one WebDriver session per WDA start, the
- * one session averi holds — docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md, the
- * D43 amendment); taps, every other typing and install stay on idb/simctl (plan, decision 4). The runner's life and the
- * port's claim are wda-runner.ts#WdaRunner's (ADR 0046's A154 amendment).
+ * The tree read lives here, and the typing of what idb cannot type (keys(), on the one WebDriver session averi holds —
+ * docs/adr/0037-a-value-the-adapter-cannot-type-is-refused-before-any-device-call.md, the D43 amendment); taps, every
+ * other typing and install stay on idb/simctl (plan, decision 4). The runner's life and the port's claim are
+ * wda-runner.ts#WdaRunner's (ADR 0046's A154 amendment). Each start opens that session as soon as it answers /status,
+ * and only an answer that carries its id is our runner's (OwnStart, ADR 0046's A191 amendment).
  */
 
 const BUILD_TIMEOUT_MS = 600_000;
@@ -68,9 +69,10 @@ const SESSION_TIMEOUT_MS = 10_000;
  */
 export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * characters;
 /**
- * The session a typing is sent on (D43): no software keyboard forced into view, so averi's keyboard readings (the WDA
- * keyboard band, `keyboardDismiss`) are not changed by the first non-ASCII fill — batch-10's G4: the keyboard prefs,
- * the three simulator domains and the sessionless /source unchanged, and `/wda/keys` types with no keyboard shown.
+ * The session each start opens (OwnStart) and a typing is sent on (D43): no software keyboard forced into view, so
+ * averi's keyboard readings (the WDA keyboard band, `keyboardDismiss`) are not changed by it — batch-10's G4: the
+ * keyboard prefs, the three simulator domains and the sessionless /source unchanged, and `/wda/keys` types with no
+ * keyboard shown.
  */
 export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 /** types.ts#WDA_READY_TIMEOUT_MS: post-build, the first app-install on the simulator dominates this. */
@@ -102,10 +104,17 @@ function describeWdaError(status: number, { error, message }: WdaError): string 
   return `HTTP ${status}${error === undefined ? '' : ` ${error}`}${message === undefined || message === '' ? '' : `: ${message.slice(0, 200)}`}`;
 }
 
-/** A WebDriver session for keys() (WdaServer.session): made on the WDA start numbered `generation` (upGeneration). */
-interface KeysSession {
+/**
+ * A start of ours and the WebDriver session it opened (KEYS_SESSION) as soon as it answered /status, while the port was
+ * the one it was spawned onto free (wda-runner.ts#WdaRunner.claimFree): `generation` is its number (upGeneration),
+ * `sessionId` the id WDA gave the session. WDA stamps the active session's id on every answer, sessionless routes
+ * included (FBResponsePayload.m's FBResponseWithStatus: `[FBSession activeSession].identifier`), and a UUID another
+ * runner never holds: an answer that carries it came from the runner this start opened it on, whatever number is up by
+ * the time it arrives (OwnAnswer).
+ */
+interface OwnStart {
   readonly generation: number;
-  readonly id: Promise<string>;
+  readonly sessionId: string;
 }
 
 const defaultSpawn: SpawnFn = (cmd, args, opts) => nodeSpawn(cmd, args, opts);
@@ -207,10 +216,10 @@ export class WdaServer {
    */
   private stopEpoch = 0;
   /**
-   * keys()' WebDriver session and the WDA start (upGeneration) it was made on — or the making of it, in flight. It dies
-   * with that runner, so a start under another number makes a new one; stop() and shutdown() forget it.
+   * The last start of ours to open its session (OwnStart). Kept after that start is no longer up: start numbers never
+   * repeat, so ownStart never answers it again.
    */
-  private session: KeysSession | undefined;
+  private own: OwnStart | undefined;
 
   constructor(opts: WdaServerOptions) {
     this.udid = opts.udid;
@@ -237,16 +246,16 @@ export class WdaServer {
 
   /**
    * Idempotent, single-flight: concurrent callers share one attempt, cleared on settle so a failure may be retried.
-   * While a start of ours is up (upGeneration) it returns at once and asks nothing: WDA serves every route on its main
-   * queue (FBWebServer.m), so a /status sent behind a request averi gave up on can miss on a healthy server, and a miss
-   * here would start a second xcodebuild. Whether that server died is judged by source() alone (sourceAttempt: two
-   * probes, one restart).
+   * While a start of ours is up with its session open (ownStart) it returns at once and asks nothing: WDA serves every
+   * route on its main queue (FBWebServer.m), so a /status sent behind a request averi gave up on can miss on a healthy
+   * server, and a miss here would start a second xcodebuild. Whether that server died is judged by source() alone
+   * (sourceAttempt: two probes, one restart). A start up whose session is still being opened is the attempt in flight.
    */
   ensureRunning(): Promise<void> {
     if (this.shutDown) {
       return Promise.reject(new Error(`WdaServer for ${this.udid} has been shut down — the process is exiting`));
     }
-    if (this.upGeneration() !== undefined) return Promise.resolve();
+    if (this.ownStart() !== undefined) return Promise.resolve();
     if (!this.inflight) {
       const p = this.doEnsureRunning();
       const clear = () => {
@@ -270,8 +279,8 @@ export class WdaServer {
    * GET /source?format=json (sessionless — no WebDriver session needed).
    * Returns the raw WDA envelope `{ value: <root element>, sessionId }`;
    * wda-source.ts#parseWdaSourceValue unwraps it, so callers pass it as-is. Sent only while a start of ours is up
-   * (upGeneration), else it fails (notUp) with nothing sent; an answer that comes after a look met a stranger is
-   * taken as it is.
+   * (ownStart), else it fails (notUp) with nothing sent; an answer that does not carry that start's session id is not
+   * our runner's and is refused (ownAnswer), whenever it arrives.
    */
   async source(): Promise<unknown> {
     return this.sourceAttempt(false);
@@ -279,10 +288,11 @@ export class WdaServer {
 
   /**
    * Which start of OUR WebDriverAgent is up now, without asking it — or undefined when none is: a start of ours reached
-   * /status and its xcodebuild has neither exited nor been stopped since (stop() and shutdown() stop it, and so does a
-   * stranger answering a look at the port, so no route is sent to that stranger after it — keys()' and source()'s
-   * included, which ask this just before they send — and the next start's claim only asks its /status and refuses the
-   * port; a restart is up again only once its own start reached /status, under a new number) —
+   * /status and its xcodebuild has neither exited nor been stopped since (stop() and shutdown() stop it, and so do a
+   * stranger answering a look at the port and an answer without the session the start opened, ownAnswer, so no route
+   * is sent there after it — keys()' and source()'s included, which ask this through ownStart just before they send —
+   * and the next start's claim only asks its /status and refuses the port; a restart is up again only once its own
+   * start reached /status, under a new number, a moment before its session is open: openSession) —
    * wda-runner.ts#WdaRunner.upGeneration. No device call — what the launch's foreground wait asks
    * before activeAppInfo, so a launch never starts WDA; the number lets it remember a failed ask for one child's life.
    * A runner that died inside the simulator while xcodebuild lives on still reads as up, and ensureRunning returns at
@@ -309,28 +319,31 @@ export class WdaServer {
 
   /**
    * GET /source?format=json ONCE, under the short SYSTEM_ALERT_SOURCE_TIMEOUT_MS, and only from a WDA of ours that is
-   * up (upGeneration) — undefined, with no call, when none is (D54: the read of a deep link's wait at its bound).
+   * up with its session open (ownStart) — undefined, with no call, when none is (D54: the read of a deep link's wait at
+   * its bound); an answer that does not carry that session's id is refused (ownAnswer).
    * Unlike source(), it NEVER starts WDA (no ensureRunning), never probes /status and never restarts it: the read is
    * an aid to a reply, and a WDA that cannot answer it in time is left as it is — a refusal, a timeout or an HTTP
    * error fails naming the port and the log, as activeAppInfo's do.
    */
   async quickSourceIfUp(): Promise<unknown> {
-    if (this.upGeneration() === undefined) return undefined;
-    return this.askOnce('/source?format=json', SYSTEM_ALERT_SOURCE_TIMEOUT_MS, '/source');
+    const start = this.ownStart();
+    if (start === undefined) return undefined;
+    return this.ownAnswer(start, '/source', await this.askOnce('/source?format=json', SYSTEM_ALERT_SOURCE_TIMEOUT_MS, '/source'));
   }
 
   /**
    * Types `text` into whatever holds keyboard focus: `POST /session/:id/wda/keys` (D43, WDA 16.1.7's FBTypeText — no
    * element, no focus check, like `idb ui text`; it returns once the events are delivered, batch-10's G1: 20/20 whole on
-   * the read right after). Starts WDA when it is not up (ensureRunning), then sends on this start's session, made once
-   * (KEYS_SESSION).
-   * - Each POST (the session's, the typing's) is sent only while the start it is for is still up (upGeneration);
-   *   otherwise it fails saying nothing was typed (notUp): a stranger answered a look meanwhile, or the start was
-   *   stopped or its xcodebuild exited. Nothing looks at the port before a POST, so this narrows that window and does
-   *   not close it: a stranger that takes the port after the last look still gets what is sent (ADR 0046's A179
-   *   amendment).
-   * - A lost session — HTTP 404 or "invalid session id", what a restarted runner answers with nothing typed (G4) — is
-   *   made again once and the text sent once more; a second loss fails.
+   * the read right after). Starts WDA when it is not up (ensureRunning), then sends on the session that start opened.
+   * - It is sent only while that start is still up (ownStart); otherwise it fails saying nothing was typed (notUp): a
+   *   stranger answered a look meanwhile, or the start was stopped or its xcodebuild exited. Nothing looks at the port
+   *   before the POST, so this narrows that window and does not close it (ADR 0046's A179 amendment); what answers then
+   *   is told by the session (below).
+   * - A lost session — HTTP 404 or "invalid session id": what answers the port does not hold the session the start
+   *   opened, so it is not our runner, or another client replaced the session there. Nothing was typed; the start is
+   *   given up (disown) and it fails saying so. It is not made again: a session made on whatever answers would tie
+   *   nothing to our runner (ADR 0046's A191 amendment).
+   * - A success that does not carry the session's id is not our runner's (ownAnswer): refused the same way.
    * - A request that did not complete (its budget, keysTimeoutMs, ran out, or the connection went) is NEVER sent again:
    *   it may have typed part of the text, and a retry could type it twice. It fails saying so.
    * - A refused connection sent nothing: it fails saying nothing was typed and that WebDriverAgent does not answer.
@@ -340,60 +353,12 @@ export class WdaServer {
    */
   async keys(text: string): Promise<void> {
     await this.ensureRunning();
-    const session = this.keysSession();
-    let answer = await this.postKeys(session, text);
-    if (answer.kind === 'lost') {
-      // Only the session this typing was sent on: a typing beside it may already have made the next one.
-      if (this.session === session) this.session = undefined;
-      answer = await this.postKeys(this.keysSession(), text);
-    }
-    if (answer.kind === 'typed') return;
-    throw new Error(`WDA /wda/keys failed: ${describeWdaError(answer.status, { error: answer.error })} ${this.where()}`);
-  }
-
-  /**
-   * The up WDA start's session for keys(): the one made on it, or a new one (KEYS_SESSION), single-flight. No start up
-   * → notUp, and no `POST /session` is sent: what answers the port then may be a stranger's.
-   */
-  private keysSession(): KeysSession {
-    const generation = this.upGeneration();
-    if (generation === undefined) throw this.notUp('/wda/keys was not sent — nothing was typed');
-    if (this.session?.generation !== generation) {
-      const id = this.newSession();
-      const session = { generation, id };
-      this.session = session;
-      id.catch(() => {
-        if (this.session === session) this.session = undefined;
-      });
-    }
-    return this.session;
-  }
-
-  private async newSession(): Promise<string> {
+    // Nothing async between this and the POST: a look, a stop or an exit may land after ensureRunning answered.
+    const start = this.ownStart();
+    if (start === undefined) throw this.notUp('/wda/keys was not sent — nothing was typed');
     let res: Awaited<ReturnType<FetchFn>>;
     try {
-      res = await this.post('/session', KEYS_SESSION, SESSION_TIMEOUT_MS);
-    } catch (err) {
-      throw new Error(`WDA POST /session request failed on port ${this.port} (udid ${this.udid}): ${errorMessage(err)} — xcodebuild log: ${this.logPath}`, { cause: err });
-    }
-    const body = (await res.json().catch(() => undefined)) as { sessionId?: unknown; value?: { sessionId?: unknown } } | undefined;
-    const id = body?.sessionId ?? body?.value?.sessionId;
-    if (!res.ok || typeof id !== 'string' || id === '') throw new Error(`WDA POST /session failed: ${describeWdaError(res.status, wdaErrorOf(body))} ${this.where()}`);
-    return id;
-  }
-
-  /**
-   * One `/wda/keys` on `session`, never sent again here: `typed`; `lost` — the session is gone (HTTP 404 or "invalid
-   * session id"), nothing typed; `refused` — any other error answer. A request that did not complete throws, and so
-   * does a session whose start is no longer the one up once it is made (notUp), with nothing sent.
-   */
-  private async postKeys(session: KeysSession, text: string): Promise<{ kind: 'typed' } | { kind: 'lost' | 'refused'; status: number; error?: string }> {
-    const id = await session.id;
-    // Nothing async between this and the POST: the start may have changed while the session was made.
-    if (this.upGeneration() !== session.generation) throw this.notUp('/wda/keys was not sent — nothing was typed');
-    let res: Awaited<ReturnType<FetchFn>>;
-    try {
-      res = await this.post(`/session/${id}/wda/keys`, { value: [...text] }, keysTimeoutMs([...text].length));
+      res = await this.post(`/session/${start.sessionId}/wda/keys`, { value: [...text] }, keysTimeoutMs([...text].length));
     } catch (err) {
       if (refusedConnection(err)) {
         throw new Error(
@@ -410,9 +375,100 @@ export class WdaServer {
       );
     }
     const body = await res.json().catch(() => undefined); // read on success too: an unread body holds the connection
-    if (res.ok) return { kind: 'typed' };
+    if (res.ok) {
+      this.ownAnswer(start, '/wda/keys', body);
+      return;
+    }
     const { error } = wdaErrorOf(body);
-    return { kind: res.status === 404 || error === 'invalid session id' ? 'lost' : 'refused', status: res.status, ...(error !== undefined && { error }) };
+    if (res.status === 404 || error === 'invalid session id') {
+      this.disown(start);
+      throw new Error(
+        `WDA /wda/keys typed nothing: ${describeWdaError(res.status, { error })} — what answers on port ${this.port} ` +
+          `(udid ${this.udid}) does not hold the session averi opened on its start of WebDriverAgent: another ` +
+          `WebDriverAgent or another server holds the port now, or another client replaced that session. ${this.givenUp()}`,
+      );
+    }
+    throw new Error(`WDA /wda/keys failed: ${describeWdaError(res.status, { error })} ${this.where()}`);
+  }
+
+  /**
+   * The start of ours that is up with its session open, or undefined: up (upGeneration) and the last start to open its
+   * session (own). Undefined while an up start's session is still being opened.
+   */
+  private ownStart(): OwnStart | undefined {
+    const generation = this.upGeneration();
+    return generation !== undefined && this.own?.generation === generation ? this.own : undefined;
+  }
+
+  /**
+   * Opens the session of the start that just came up (OwnStart), before ensureRunning resolves: KEYS_SESSION, one
+   * `POST /session`. A session that cannot be opened fails the start, stopped and its port drained (it is ours: it
+   * answered /status a moment ago), so no start is up without one. A stop meanwhile fails it as stopped
+   * (`checkpoint`); a start given up meanwhile (a stranger's look) fails it as no longer up.
+   */
+  private async openSession(checkpoint: () => void): Promise<void> {
+    const generation = this.upGeneration();
+    let sessionId: string;
+    try {
+      sessionId = await this.newSession();
+    } catch (err) {
+      if (this.upGeneration() === generation) {
+        this.stop();
+        await this.runner.drain();
+      }
+      throw new Error(`WebDriverAgent came up but did not open a session, so it was stopped: ${errorMessage(err)}`, { cause: err });
+    }
+    checkpoint();
+    if (generation === undefined || this.upGeneration() !== generation) throw this.notUp('session was opened but not kept');
+    this.own = { generation, sessionId };
+  }
+
+  private async newSession(): Promise<string> {
+    let res: Awaited<ReturnType<FetchFn>>;
+    try {
+      res = await this.post('/session', KEYS_SESSION, SESSION_TIMEOUT_MS);
+    } catch (err) {
+      throw new Error(`WDA POST /session request failed on port ${this.port} (udid ${this.udid}): ${errorMessage(err)} — xcodebuild log: ${this.logPath}`, { cause: err });
+    }
+    const body = (await res.json().catch(() => undefined)) as { sessionId?: unknown; value?: { sessionId?: unknown } } | undefined;
+    const id = body?.sessionId ?? body?.value?.sessionId;
+    if (!res.ok || typeof id !== 'string' || id === '') throw new Error(`WDA POST /session failed: ${describeWdaError(res.status, wdaErrorOf(body))} ${this.where()}`);
+    return id;
+  }
+
+  /**
+   * `body`, an answer to `route` sent on `start`, when it carries that start's session id (OwnStart): our runner's.
+   * Any other — another session's id, none (another WebDriverAgent with no session, a server that is not
+   * WebDriverAgent), or not an envelope — is not, and is refused: that start is given up (disown) and nothing of it is
+   * used.
+   */
+  private ownAnswer(start: OwnStart, route: string, body: unknown): unknown {
+    const carried = (body as { sessionId?: unknown } | null | undefined)?.sessionId;
+    if (carried === start.sessionId) return body;
+    this.disown(start);
+    const what = typeof carried === 'string' ? `session ${JSON.stringify(carried.slice(0, 64))}` : 'no session id';
+    throw new Error(
+      `WDA ${route} was answered, but not by the WebDriverAgent this session started on port ${this.port} (udid ` +
+        `${this.udid}): the answer carries ${what}, not the session averi opened on that start — another ` +
+        `WebDriverAgent or another server holds the port now, or another client replaced that session; ` +
+        `${route === '/wda/keys' ? 'averi\'s WebDriverAgent typed nothing' : 'the read was not used'}. ${this.givenUp()}`,
+    );
+  }
+
+  /**
+   * Gives `start` up while it is still the one up: what answers its port is not its runner. Our xcodebuild is killed
+   * and the port is not drained (wda-runner.ts#WdaRunner.disown): what listens there may be another's.
+   */
+  private disown(start: OwnStart): void {
+    if (this.ownStart() === start) this.runner.disown();
+  }
+
+  /** The tail of a refusal that gave a start up (ownAnswer, keys()' lost session). */
+  private givenUp(): string {
+    return (
+      'That start of WebDriverAgent is given up; the next call starts one, or names what holds the port. ' +
+      `xcodebuild log: ${this.logPath}`
+    );
   }
 
   /** A JSON POST of `route` under `timeoutMs`; a request that did not complete throws as fetch threw it. */
@@ -465,7 +521,8 @@ export class WdaServer {
   private async sourceAttempt(restarted: boolean): Promise<unknown> {
     await this.ensureRunning();
     // A look that met a stranger, a stop or an exit may land after ensureRunning answered; nothing async follows.
-    if (this.upGeneration() === undefined) throw this.notUp('/source was not sent');
+    const start = this.ownStart();
+    if (start === undefined) throw this.notUp('/source was not sent');
     let res: Awaited<ReturnType<FetchFn>>;
     try {
       res = await this.request('/source?format=json', SOURCE_TIMEOUT_MS);
@@ -520,7 +577,7 @@ export class WdaServer {
         { cause: err },
       );
     }
-    return this.body('/source', res);
+    return this.ownAnswer(start, '/source', await this.body('/source', res));
   }
 
   /**
@@ -541,21 +598,20 @@ export class WdaServer {
    */
   stop(): void {
     this.stopEpoch++;
-    this.session = undefined; // it dies with the runner
     this.inflight = undefined;
     this.runner.stop();
   }
 
   /**
-   * A request not sent because the start it was for is no longer up (keys(), source()): `lead` says what was not sent.
-   * Its causes are the ones wda-runner.ts#WdaRunner.awaitReady names for a start given up.
+   * A request not sent, or a session not kept (openSession), because the start it was for is no longer up: `lead` says
+   * what. Its causes are the ones wda-runner.ts#WdaRunner.awaitReady names for a start given up, and ownAnswer's.
    */
   private notUp(lead: string): Error {
     return new Error(
       `WDA ${lead}: the start of WebDriverAgent it was meant for is no longer up on port ${this.port} (udid ` +
-        `${this.udid}) — a server that is not WebDriverAgent answered there, or the start was stopped or its ` +
-        `xcodebuild exited; the next call uses the start of ours that is up, starts one, or names what holds the ` +
-        `port. xcodebuild log: ${this.logPath}`,
+        `${this.udid}) — a server that is not WebDriverAgent answered there, an answer did not carry the session the ` +
+        `start opened, or the start was stopped or its xcodebuild exited; the next call uses the start of ours that ` +
+        `is up, starts one, or names what holds the port. xcodebuild log: ${this.logPath}`,
     );
   }
 
@@ -612,6 +668,7 @@ export class WdaServer {
     // checkpoint before it — nothing async in between.
     const spawn = await this.runner.spawnOntoFreePort(xctestrun, env, assertNotStopped);
     await this.runner.awaitReady(spawn, assertNotStopped);
+    await this.openSession(assertNotStopped);
   }
 
   /** Newest by mtime when several SDK versions coexist in DerivedData. */

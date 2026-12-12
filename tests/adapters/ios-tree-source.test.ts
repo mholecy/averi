@@ -669,7 +669,7 @@ describe('createIosTreeSource — which backend a kind gets, pinned by what the 
     const spawner = fakeSpawn();
     const fetcher = fakeFetch((url) => {
       if (url.endsWith('/status')) return spawner.spawns.length === 0 ? 'refused' : { status: 200, body: WDA_STATUS };
-      return { status: 200, body: { value: { type: 'Application', label: 'FromWDA', children: [] } } };
+      return { status: 200, body: { value: { type: 'Application', label: 'FromWDA', children: [] }, sessionId: null } };
     });
     const exec = fakeExec({ 'idb ui describe-all': describeAll });
     return {

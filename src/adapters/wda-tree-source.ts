@@ -180,7 +180,8 @@ export class WdaTreeSource implements IosTreeSource {
 
   /**
    * Types `text` into whatever holds keyboard focus through WebDriverAgent (D43, ADR 0037's D43 amendment):
-   * WdaServer.keys — a session per WDA start, one retry on a lost session, none after a request that did not complete.
+   * WdaServer.keys — on the session its WDA start opened, never sent again (a lost session gives that start up; a request
+   * that did not complete may have typed part of the text).
    * Starts WDA when it is not up, as read() does. Released → the released error, nothing sent; a failure after dispose
    * is the release, as `guarded`.
    */

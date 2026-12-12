@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WdaServer } from '../../src/adapters/wda.js';
 import type { ExecFn } from '../../src/adapters/exec.js';
-import { fakeFetch, fakeSpawn, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
+import { fakeFetch, fakeSpawn, opensSession, SESSION_OPENED, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
@@ -31,7 +31,8 @@ describe('WdaServer.ensureRunning — the ready deadline is on the elapsed clock
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     let probes = 0;
-    const fetcher = fakeFetch((url) => {
+    const fetcher = fakeFetch((url, req) => {
+      if (opensSession(url, req)) return SESSION_OPENED;
       if (!url.endsWith('/status') || spawner.spawns.length === 0) return 'refused';
       onProbe(++probes);
       return probes >= answersFrom ? { status: 200, body: WDA_STATUS } : 'refused';
@@ -75,7 +76,8 @@ describe('WdaServer.shutdown — the drain\'s deadlines are on the elapsed clock
     let draining = false;
     let killed = false;
     let probes = 0;
-    const fetcher = fakeFetch((url) => {
+    const fetcher = fakeFetch((url, req) => {
+      if (opensSession(url, req)) return SESSION_OPENED;
       if (!url.endsWith('/status') || spawner.spawns.length === 0) return 'refused';
       if (draining && onProbe(++probes, killed) === 'refused') return 'refused';
       return { status: 200, body: WDA_STATUS };
