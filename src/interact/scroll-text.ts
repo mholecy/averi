@@ -850,6 +850,19 @@ function failureText(
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
+    case 'zone': {
+      // The stroke inside the target's scroll view would have started in iOS's home indicator zone
+      // (scroll-rounds.ts#ScrollOutcome's `zone`): what the read judged of the target, as `across` says it, then why
+      // no swipe was sent.
+      const { judged, viewport, short } = o;
+      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
+      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
+      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      return {
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${zoneStopText(o.rect, o.toward, o.line, o.swipes)}${last}`,
+        ...(judged === undefined || held ? quotedRead(short) : {}),
+      };
+    }
     case 'clickable': {
       // The stroke over the screen whole would have pressed what it runs inside (scroll-rounds.ts#ScrollOutcome's
       // `clickable`): what the read judged of the target, as `across` says it, then why no swipe was sent.
@@ -863,6 +876,22 @@ function failureText(
       };
     }
   }
+}
+
+/**
+ * Why the `zone` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `zone`, A201): `a swipe down inside the
+ * element's scroll view 0,780 402x94 would start in iOS's home-indicator zone, from y 840, where iOS may take it as
+ * going home or switching apps, and too little of that scroll view lies above y 840 for one, and none was sent — bring
+ * more of it above y 840, or swipe inside it yourself starting above that line (swipe, its coordinates), then
+ * scroll_until it`. No swipe over other content is offered: it would move what does not hold the element.
+ */
+function zoneStopText(rect: Rect, toward: Direction, line: number, swipes: number): string {
+  const sent = swipes === 0 ? ', and none was sent' : '';
+  return (
+    `a swipe ${toward} inside the element's scroll view ${rectText(rect)} would start in iOS's home-indicator zone, from y ${line}, ` +
+    `where iOS may take it as going home or switching apps, and too little of that scroll view lies above y ${line} for one${sent} — ` +
+    `bring more of it above y ${line}, or swipe inside it yourself starting above that line (swipe, its coordinates), then scroll_until it`
+  );
 }
 
 /**

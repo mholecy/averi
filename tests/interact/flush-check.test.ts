@@ -44,11 +44,13 @@ interface StopShown {
   cover?: AppliedKeyboard;
   /** An outer clipping scroller of this rect, scrolling vertically, the list nested in it (a carousel in a page). */
   within?: Rect;
+  /** The gesture band's line on the gesture box (`ProbeMeans.gestureTop`); none by default. */
+  gestureTop?: number;
 }
 
 /** The stop the round shows the check: the match at `rect` in a clipping list at `list`, judged `fully`. */
 function stopAt(rect: Rect, shown: StopShown = {}): FlushStop {
-  const { list = LIST, axis, after = [], budget = true, gesture = SCREEN_BOX, offered, corroborated, cover, within } = shown;
+  const { list = LIST, axis, after = [], budget = true, gesture = SCREEN_BOX, offered, corroborated, cover, within, gestureTop } = shown;
   // `drawn: undefined` given is no stroke handed back; left out, the default swipe.
   const drawn = 'drawn' in shown ? shown.drawn : SWIPE;
   const row = node({ role: 'button', identifier: 'S', rect: { ...rect } });
@@ -61,7 +63,7 @@ function stopAt(rect: Rect, shown: StopShown = {}): FlushStop {
     judged: judged.best,
     facts: judged.facts,
     drawn,
-    means: { screen: SCREEN_BOX, gesture, strokes: startStrokes(), cover, offered, corroborated, budget },
+    means: { screen: SCREEN_BOX, gesture, ...(gestureTop !== undefined && { gestureTop }), strokes: startStrokes(), cover, offered, corroborated, budget },
   };
 }
 
@@ -101,6 +103,17 @@ const HELD = (revealed: number) => ({ of: 'flush', flush: { edge: 'bottom', cont
 const ALONG: Record<Edge, Direction> = { bottom: 'down', top: 'up', right: 'right', left: 'left' };
 
 describe('the flush check', () => {
+  it('the probe touches down above the gesture band\'s line its means carry (A201), and only where it would touch down below it', () => {
+    const touchDown = (gestureTop?: number) => {
+      const { verdict } = seeFlush(startFlush('down'), stopAt(flushOn('bottom', 22), gestureTop === undefined ? {} : { gestureTop }));
+      if (verdict.of !== 'probe') throw new Error(verdict.of);
+      return verdict.stroke.points.from.y;
+    };
+    expect(touchDown()).toBe(1443);
+    expect(touchDown(1450)).toBe(1443);
+    expect(touchDown(1400)).toBe(1329);
+  });
+
   it('a stop flush on no edge of its list, or no stop shown: nothing to say', () => {
     const seen = seeFlush(startFlush('down'), stopAt({ x: 128, y: 1200, width: 825, height: 100 }));
     expect(said(seen)).toEqual({ of: 'none' });

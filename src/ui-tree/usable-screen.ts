@@ -40,11 +40,13 @@ import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, typ
  *   whatever box the gesture uses.
  * - `box` — the first of `boxes`, the box a reply quotes: the panel as
  *   built, not `oriented`, when the turn is no evidence.
- * - `statusBand`, `navigationBand` — the device's system bands
+ * - `statusBand`, `navigationBand`, `gestureBand` — the device's system bands
  *   (adapters/types.ts#DeviceScreen), carried only when the device's size
  *   is the screen (`from: 'device'`): with the tree's window standing in, no band (the
  *   judgements fail open, as the rest of that path does). The tap, the
- *   stop and the pixel assert judge both (standing.ts#Scene).
+ *   stop and the pixel assert judge the first two (standing.ts#Scene); only
+ *   a planned stroke reads the gesture band (geometry.ts#clearForStrokes,
+ *   geometry.ts#gestureLine).
  *
  * Residuals:
  * - A landscape tree with NO window at all (idb with no Application node)
@@ -79,6 +81,8 @@ export interface DeviceUsableScreen extends ScreenBoxes {
   readonly statusBand?: number;
   /** adapters/types.ts#DeviceScreen.navigationBand (the band's TOP line). */
   readonly navigationBand?: number;
+  /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP line): a stroke's alone. */
+  readonly gestureBand?: number;
 }
 
 /** A window the tree vouches for stands in for the device's size: no band. */
@@ -86,6 +90,7 @@ export interface WindowUsableScreen extends ScreenBoxes {
   readonly from: 'window';
   readonly statusBand?: undefined;
   readonly navigationBand?: undefined;
+  readonly gestureBand?: undefined;
 }
 
 /** THE "no device screen" (`treeScreen`): the tree's own screen, no band, and whether a judgement fails open on it. */
@@ -99,6 +104,7 @@ export interface TreeUsableScreen extends ScreenBoxes {
   readonly failsOpen: boolean;
   readonly statusBand?: undefined;
   readonly navigationBand?: undefined;
+  readonly gestureBand?: undefined;
 }
 
 /**
@@ -147,6 +153,7 @@ export function usableScreenOf(device: DeviceScreen | undefined, size: ScreenSiz
       from: 'device',
       ...(device.statusBand !== undefined && { statusBand: device.statusBand }),
       ...(device.navigationBand !== undefined && { navigationBand: device.navigationBand }),
+      ...(device.gestureBand !== undefined && { gestureBand: device.gestureBand }),
     };
   }
   if (size !== undefined && size.reliable && size.trustworthyHeight && usableSize(size)) {

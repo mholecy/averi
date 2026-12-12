@@ -11,7 +11,7 @@
  * with — the flow engine may not import this layer.
  */
 
-import { everyNode, type AppHolder, type Platform, type Stroke, type UiNode } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type Stroke, type UiNode } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
 import { rectText } from '../ui-tree/geometry.js';
@@ -57,12 +57,24 @@ export const typedText = (length: number): string => `Typed ${charactersText(len
  * `Swiped[ <direction>] (x,y) → (x,y)` — the stroke actually sent, for a
  * direction and for raw coordinates alike — and on its own line below,
  * `⚠ <note>` when the direction's screen box was not witnessed as the screen
- * (interact/swipe.ts#ScreenBox's note).
+ * (interact/swipe.ts#ScreenBox's note), or when raw coordinates start in
+ * iOS's home-indicator zone (`gestureZoneNote`).
  */
 export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string }): string =>
   `Swiped ${swipe.direction !== undefined ? `${swipe.direction} ` : ''}` +
   `(${swipe.from.x},${swipe.from.y}) → (${swipe.to.x},${swipe.to.y})` +
   warnLine(swipe.note);
+
+/**
+ * A raw swipe's note when its start lies in iOS's home-indicator zone (types.ts#DeviceScreen.gestureBand, a portrait
+ * line): the swipe is sent as asked, but iOS may take it as going home or switching apps. Undefined elsewhere, and on
+ * a screen with no band told.
+ */
+export function gestureZoneNote(from: Point, screen: DeviceScreen): string | undefined {
+  const top = screen.gestureBand;
+  if (top === undefined || screen.height <= screen.width || from.y < top) return undefined;
+  return `the start (${from.x},${from.y}) lies in iOS's home-indicator zone (y ≥ ${top}), where iOS may take the drag as a system gesture`;
+}
 
 /**
  * `Launched <appId>[/<Activity>] on <platform>[ (state cleared)]` — after

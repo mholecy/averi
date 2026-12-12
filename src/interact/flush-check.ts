@@ -293,6 +293,8 @@ export interface ProbeMeans {
   readonly screen: Rect;
   /** The round's gesture box (`RoundSeen.screen`'s `oriented`), the probe drawn inside it; undefined when there is none. */
   readonly gesture: Rect | undefined;
+  /** The gesture band's top line on it (stroke-plan.ts#ProbeAsk's `gestureTop`), when it cuts it. */
+  readonly gestureTop?: number;
   /** The stroke plan's memory (interact/stroke-plan.ts#StrokeMemory), which plans the probe. */
   readonly strokes: StrokeMemory;
   /** The keyboard cover the read applied, and the one it offered the witness (scroll-read.ts#ReadJudgement). */
@@ -517,7 +519,7 @@ function verdictOf(after: Memory, { judged, facts, means }: FlushStop, { chain, 
   // The plan's answer (interact/stroke-plan.ts#ProbePlan), first as if no keyboard were up (`keyboardless`): refused
   // for every scroll view's axis (`axis`, whatever the keyboard) before their room; no room even over the whole screen
   // is `room` with no witness asked.
-  const probeOver = (keyboardTop: number | undefined) => planProbe(means.strokes, { ...way, gesture: means.gesture, facts, scrollViews, keyboardTop });
+  const probeOver = (keyboardTop: number | undefined) => planProbe(means.strokes, { ...way, gesture: means.gesture, facts, scrollViews, keyboardTop, ...(means.gestureTop !== undefined && { gestureTop: means.gestureTop }) });
   const keyboardless = probeOver(undefined);
   if (keyboardless.of === 'refuse') return unchecked(keyboardless.why);
   // THE AIM FLOOR (D68, interact/aim-floor.ts): on a proven cut, the room left on the match's uncut side under what a

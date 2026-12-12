@@ -8,6 +8,7 @@ import { scrollAxis } from '../ui-tree/scroll-containers.js';
 import { isInteractive, tapPoint } from '../ui-tree/selectors.js';
 import { accessoryDismissButton } from '../ui-tree/soft-keyboard.js';
 import { presentedRemedy } from '../ui-tree/remedy-text.js';
+import { gestureLine } from '../ui-tree/geometry.js';
 import { outsideItsScrollView, type TapStanding } from '../ui-tree/standing.js';
 import { judgedScreen, type UsableScreen } from '../ui-tree/usable-screen.js';
 import type { KeyboardDismissal } from './keyboard-model.js';
@@ -326,7 +327,8 @@ interface BlankPoint {
  * target's own layer: never a scrim, a sheet's backdrop or a bar — where nothing but bare wrappers lie in the
  * BLANK_MARGIN square around it. Sought only when the target's own tap standing is `reachable` (nothing but the
  * keyboard over it: under WDA the band's line is witnessed, and the standing refuses nothing for it), in the part of the
- * scroll view on the screen, below the status band, above the keyboard's top and SCREEN_EDGE in from its sides, row by
+ * scroll view on the screen, below the status band, above the keyboard's top and iOS's home indicator zone (the drag
+ * would go home: ui-tree/geometry.ts#gestureLine) and SCREEN_EDGE in from its sides, row by
  * row from the bottom (room above it for the drag) and, in a row, from the middle outward.
  *
  * A node in the square lets the point be when it is the scroll view or one of its ancestors (they hold the point), a
@@ -359,7 +361,7 @@ async function blankPoint({ look, screen, target }: DismissalGround): Promise<Bl
     x: box.x + SCREEN_EDGE,
     y: top,
     width: box.width - 2 * SCREEN_EDGE,
-    height: Math.min(box.y + box.height, cover?.top.y ?? Infinity) - top,
+    height: Math.min(box.y + box.height, cover?.top.y ?? Infinity, gestureLine(box, judged) ?? Infinity) - top,
   });
   if (area === undefined) return { skipped: 'none of the target\'s scroll view lies above the keyboard' };
   const holds = new Set(path);
