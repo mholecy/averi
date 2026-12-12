@@ -153,7 +153,7 @@ function screenWith(content: UiNode[], after: UiNode[] = [], band: Rect = BAND):
   return { tree, target };
 }
 /** Averi's own strategies on `tree`: the drag's from/to, or every skip line. */
-async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
+async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 & { gestureBand?: number } = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
   const fake = new FakeAdapter({ s: tree }, 's');
   fake.keyboard = undefined;
   fake.viewportSize = viewport;
@@ -193,6 +193,13 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
     // A keyboard (with an accessory bar) up to y 200: the target's centre 621 asks a lift of 621 − 190 + 16 = 447 pt.
     const { tree, target } = screenWith([], [], { x: 0, y: 200, width: 402, height: 674 });
     expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 190 }, to: { x: 201, y: 62 } });
+  });
+
+  it('never in iOS\'s home indicator zone (A201): with only a 14-pt bar up (0,860), the lowest row ends above the gesture band\'s line 840 the viewport tells — y 830, not 846, where the drag would go home', async () => {
+    const { tree, target } = screenWith([], [], { x: 0, y: 860, width: 402, height: 14 });
+    target.rect = { x: 20, y: 862, width: 362, height: 10 };
+    expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 846 }, to: { x: 201, y: 726 } });
+    expect(await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: 840 })).toEqual({ from: { x: 201, y: 830 }, to: { x: 201, y: 710 } });
   });
 
   it('a screen full of controls above the keyboard: no point, and the skip line says so', async () => {

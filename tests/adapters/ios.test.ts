@@ -210,8 +210,8 @@ describe('IosAdapter interactions', () => {
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
     expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 820, height_points: 1180 } });
-    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1146 });
-    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1146 });
+    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160 });
+    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
   });
 
@@ -1485,9 +1485,19 @@ describe('iosGestureBand — the top line of the home indicator\'s zone, the por
     for (const size of [{ width: 375, height: 667 }, { width: 414, height: 736 }, { width: 568, height: 320 }]) expect(iosGestureBand(size)).toBeUndefined();
   });
 
-  it('a size the table does not hold (an iPad, the iPhone Air): IOS_GESTURE_BAND_INSET, 34, the largest inset — never no band', () => {
+  it('20 pt on an iPad without a home button, either way up: 1160 on the 820x1180 iPad Air', () => {
+    const sizes = [[744, 1133], [820, 1180], [834, 1194], [834, 1210], [1024, 1366], [1032, 1376]] as const;
+    expect(sizes.map(([width, height]) => iosGestureBand({ width, height }))).toEqual([1113, 1160, 1174, 1190, 1346, 1356]);
+    expect(iosGestureBand({ width: 1180, height: 820 })).toBe(1160);
+  });
+
+  it('none on a home-button iPad: 768x1024, 810x1080, 834x1112', () => {
+    for (const size of [{ width: 768, height: 1024 }, { width: 810, height: 1080 }, { width: 1112, height: 834 }]) expect(iosGestureBand(size)).toBeUndefined();
+  });
+
+  it('a size the table does not hold (the iPhone Air, 420x912): IOS_GESTURE_BAND_INSET, 34, the largest inset — never no band', () => {
     expect(IOS_GESTURE_BAND_INSET).toBe(34);
-    expect(iosGestureBand({ width: 820, height: 1180 })).toBe(1180 - IOS_GESTURE_BAND_INSET);
+    expect(iosGestureBand({ width: 420, height: 912 })).toBe(912 - IOS_GESTURE_BAND_INSET);
     expect(iosGestureBand({ width: 912, height: 420 })).toBe(912 - IOS_GESTURE_BAND_INSET);
   });
 });

@@ -45,7 +45,8 @@ import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, typ
  *   is the screen (`from: 'device'`): with the tree's window standing in, no band (the
  *   judgements fail open, as the rest of that path does). The tap, the
  *   stop and the pixel assert judge the first two (standing.ts#Scene); only
- *   a stroke reads the gesture band (geometry.ts#clearForStrokes).
+ *   a planned stroke reads the gesture band (geometry.ts#clearForStrokes,
+ *   geometry.ts#gestureLine).
  *
  * Residuals:
  * - A landscape tree with NO window at all (idb with no Application node)

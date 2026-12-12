@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deepLinkText, launchText, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
+import { deepLinkText, gestureZoneNote, launchText, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
 
@@ -45,6 +45,15 @@ describe('swipe response line', () => {
     expect(swipeText({ ...stroke, direction: 'left', note: 'the UI tree could not be read; swiped over the device screen as built, 1080x2400' })).toBe(
       'Swiped left (540,1920) → (540,480)\n⚠ the UI tree could not be read; swiped over the device screen as built, 1080x2400',
     );
+  });
+
+  it('gestureZoneNote: a start at or below iOS\'s gesture band, in portrait — none above it, with no band, or in landscape (A201)', () => {
+    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
+    expect(gestureZoneNote({ x: 201, y: 850 }, iphone)).toBe("the start (201,850) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
+    expect(gestureZoneNote({ x: 201, y: 840 }, iphone)).toBeDefined();
+    expect(gestureZoneNote({ x: 201, y: 839 }, iphone)).toBeUndefined();
+    expect(gestureZoneNote({ x: 201, y: 850 }, { width: 402, height: 874 })).toBeUndefined();
+    expect(gestureZoneNote({ x: 201, y: 850 }, { width: 874, height: 402, gestureBand: 840 })).toBeUndefined();
   });
 });
 

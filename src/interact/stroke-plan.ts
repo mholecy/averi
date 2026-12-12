@@ -286,6 +286,39 @@ export interface StrokeAsk {
    * move a stroke's line. Absent: the gesture box whole.
    */
   readonly usable?: Rect;
+  /**
+   * The gesture band's top line on the gesture box (ui-tree/geometry.ts#gestureLine: iOS's home indicator zone), when
+   * it cuts the box: no stroke touches down at or below it (`aboveGestureLine`).
+   */
+  readonly gestureTop?: number;
+}
+
+/**
+ * The line a stroke is drawn above: the higher of the keyboard's top and the gesture band's top line
+ * (`StrokeAsk.gestureTop`), either when only one is told; undefined with neither. The keyboard's rule
+ * (`strokeRoom`, `rowOf`, swipe.ts#swipeVectorAbove), so a box, its room, the target's row and the touch-down are
+ * judged above the line.
+ */
+const coverLine = (keyboardTop: number | undefined, gestureTop: number | undefined): number | undefined =>
+  keyboardTop === undefined ? gestureTop : gestureTop === undefined ? keyboardTop : Math.min(keyboardTop, gestureTop);
+
+/**
+ * A plan's touch-down, where it has one: the stroke it sends, or the one it holds back for a presented surface.
+ */
+const touchDownOf = (plan: StrokePlan | ProbePlan): Point | undefined => (plan.of === 'send' ? plan.stroke.points.from : plan.of === 'hold' ? plan.presented.touchDown : undefined);
+
+/**
+ * The plan `plan(undefined)` — drawn above the keyboard alone — unless its touch-down lies at or below the gesture
+ * band's top line `gestureTop` (iOS's home indicator zone, where a drag that starts goes home or switches apps): then
+ * `plan(gestureTop)`, drawn above that line as above a keyboard (`coverLine`) — another scroll view, the screen box, or
+ * a refusal (`noRoom`, `across`, the probe's `room`) when none has room above it. Only then: the zone covers nothing of
+ * the app, so a stroke touching down clear of it — the screen box's 0.8 at y 712 on the 402x874 — is drawn as it was;
+ * a cover line on every stroke would shorten them all (712 → 684) for no drag the system takes.
+ */
+function aboveGestureLine<Plan extends StrokePlan | ProbePlan>(gestureTop: number | undefined, plan: (line: number | undefined) => Plan): Plan {
+  const plain = plan(undefined);
+  const at = touchDownOf(plain);
+  return gestureTop === undefined || at === undefined || at.y < gestureTop ? plain : plan(gestureTop);
 }
 
 /**
@@ -501,12 +534,18 @@ export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction } & 
  * (ui-tree/standing.ts#Scene.presentedAt): on behalf of `read.target`, a surface of a screen presented over the
  * target's own; with no target, the cover of a layer the tree marks as presented, off that layer's own scroll views —
  * one there holds the stroke. Only the touch-down is asked: it is where the gesture is recognised. Not asked when this
- * round did not read; else the stroke is sent.
+ * round did not read; else the stroke is sent. A plan whose touch-down lies in iOS's home indicator zone is drawn again
+ * above the zone's top line, as above a keyboard (`aboveGestureLine`).
  */
-export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind, usable }: StrokeAsk): StrokePlan {
+export function planStroke(memory: StrokeMemory, ask: StrokeAsk): StrokePlan {
+  return aboveGestureLine(ask.gestureTop, (line) => planAbove(memory, ask, line));
+}
+
+/** `planStroke`'s plan drawn above the keyboard and, when set, the gesture band's line `gestureTop` (`aboveGestureLine`). */
+function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind, usable }: StrokeAsk, gestureTop: number | undefined): StrokePlan {
   const m = open(memory);
   const candidates = candidatesOf(m, read?.facts, toward);
-  const kept = m.keyboard?.lineY;
+  const kept = coverLine(m.keyboard?.lineY, gestureTop);
   // On a tree that tells no scroll view, only a stroke carrying content back over where it was seen moving goes over
   // that region; one moving it the way it was first seen moving keeps the screen box (`screenBox`).
   // A sideways stroke there with no room among them (none before its motion is seen) goes over the target's own row.
@@ -533,7 +572,7 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   }
   // D80: no room in the named scroll view nor any nested in it — the gesture box whole is no stroke of the one named.
   if (room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined) {
-    return refuse({ of: 'noRoom', ...roomOfNamed(m.named.rect, gesture, toward, m.keyboard) });
+    return refuse({ of: 'noRoom', ...roomOfNamed(m.named.rect, gestureTop === undefined ? gesture : { ...gesture, height: gestureTop - gesture.y }, toward, m.keyboard) });
   }
   const box = room?.box ?? gesture;
   // No gesture box (and so no room, which is judged on it): nothing to draw a stroke in.
@@ -586,7 +625,8 @@ function innerAlong(facts: Pick<TreeFacts, 'scene'> | undefined, rect: Rect, tow
  * wherever the screen's middle is. Only where the stroke lands: nothing is drawn over it, nothing nested (the tree
  * tells neither), its axis the stroke's own, and every claim is still judged from the reads.
  *
- * Above the keyboard line `keyboardTop` (the plan's kept line, `Memory.keyboard`'s), as every stroke, by the sideways
+ * Above the cover line `keyboardTop` (the plan's kept line: `Memory.keyboard`'s, or the gesture band's when that is
+ * higher, `coverLine`), as every stroke, by the sideways
  * rule (`sidewaysHeight`): a row at or below it is none — the screen box above the keyboard strokes — one it cuts or
  * touches is cut at it, and what the cut leaves under TOUCH_SLOP is none either. A row no keyboard cuts is kept however
  * thin: the target's centre line lies inside the scroller holding it.
@@ -680,6 +720,8 @@ export interface ProbeAsk {
   readonly scrollViews: readonly Rect[];
   /** The top edge of the keyboard the probe keeps clear of, when one is up. */
   readonly keyboardTop: number | undefined;
+  /** The gesture band's top line on the gesture box, when it cuts it (`StrokeAsk.gestureTop`): no probe touches down at or below it (`aboveGestureLine`). */
+  readonly gestureTop?: number;
 }
 
 /**
@@ -698,13 +740,18 @@ export type ProbePlan = StrokeToSend | { readonly of: 'refuse'; readonly why: 'a
  * when none has room (`room`: a stop reported unchecked, not probed; over the screen it would touch down off the scroll
  * view and move nothing whatever is cut).
  */
-export function planProbe(memory: StrokeMemory, { toward, reach, maxTravel, gesture, facts, scrollViews, keyboardTop }: ProbeAsk): ProbePlan {
+export function planProbe(memory: StrokeMemory, ask: ProbeAsk): ProbePlan {
+  return aboveGestureLine(ask.gestureTop, (line) => probeAbove(memory, ask, line));
+}
+
+/** `planProbe`'s plan drawn above the keyboard and, when set, the gesture band's line `gestureTop` (`aboveGestureLine`). */
+function probeAbove(memory: StrokeMemory, { toward, reach, maxTravel, gesture, facts, scrollViews, keyboardTop }: ProbeAsk, gestureTop: number | undefined): ProbePlan {
   if (probeAcrossOnly({ toward, facts, scrollViews })) return { of: 'refuse', why: 'axis' };
   const room = strokeRoom(
     gesture,
     scrollViews.map((rect) => scrollViewOn(facts, rect)),
     toward,
-    keyboardTop,
+    coverLine(keyboardTop, gestureTop),
     'none',
   );
   if (room === undefined) return { of: 'refuse', why: 'room' };

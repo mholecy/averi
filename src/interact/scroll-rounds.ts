@@ -1,5 +1,5 @@
 import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
-import { belowStatusBand, clearForStrokes, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
+import { belowStatusBand, clearForStrokes, clearOfSystemBands, gestureLine, type Edge } from '../ui-tree/geometry.js';
 import type { ListedContent } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import type { MarkedLayer } from '../ui-tree/presentation.js';
@@ -889,7 +889,9 @@ function ledgerRead(s: State, current: Since, afterProbe: boolean, facts: TreeFa
  */
 function probeMeans(s: State, seen: RoundSeen, cover: AppliedKeyboard | undefined, offered: AppliedKeyboard | undefined): ProbeMeans {
   const budget = s.swipes < s.rules.maxSwipes && seen.elapsedMs < s.rules.timeoutMs;
-  return { screen: s.frame.box, gesture: seen.screen?.oriented, strokes: s.strokes, cover, offered, corroborated: seen.corroborated, budget };
+  const gesture = seen.screen?.oriented;
+  const gestureTop = gesture === undefined ? undefined : gestureLine(gesture, s.frame);
+  return { screen: s.frame.box, gesture, ...(gestureTop !== undefined && { gestureTop }), strokes: s.strokes, cover, offered, corroborated: seen.corroborated, budget };
 }
 
 const mayConfirm = (s: State, elapsedMs: number): boolean => s.confirmReads < SETTLE_CONFIRM_READS && elapsedMs < s.rules.timeoutMs;
@@ -1268,7 +1270,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
     }
     const touched = exhausted === undefined || now === undefined ? undefined : touchedOn(s.strokes, now.facts, lastDrawn(s.motion));
     const course = courseFacts(s.course);
-    const usable = clearOfSystemBands(s.frame.box, s.frame);
+    const usable = clearForStrokes(s.frame.box, s.frame);
     const across = exhausted === undefined || now === undefined ? undefined : strokedAcross(s.strokes, now.facts, course.lastStroke, usable);
     // D76: the scroll views along the stroke the strokes never went over, while no read has found the target (none when
     // the strokes went across their scroll view: `across` says that) — at every bound (`movesWith` has found a match,
@@ -1344,7 +1346,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short, ...(refused.unsearched && { unsearched: refused.unsearched }) });
       const unfound = refused.unfound === true && { unfound: true as const };
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true, ...unfound });
-      const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));
+      const across = acrossUnstroked(refused, now.facts, clearForStrokes(s.frame.box, s.frame));
       return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short, ...unfound });
     }
     case 'hold':
@@ -1428,12 +1430,14 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
 }
 
 /**
- * The boxes a stroke is planned in (interact/stroke-plan.ts#StrokeAsk): the round's gesture box, and its part clear of
- * the system and gesture bands of `frame` (ui-tree/geometry.ts#clearForStrokes), where a stroke may move off a node
- * that takes a click.
+ * The boxes a stroke is planned in (interact/stroke-plan.ts#StrokeAsk): the round's gesture box, its part clear of the
+ * system and gesture bands of `frame` (ui-tree/geometry.ts#clearForStrokes), where a stroke may move off a node that
+ * takes a click, and the gesture band's line on it, which every stroke touches down above (ui-tree/geometry.ts#gestureLine).
  */
-function strokeBoxes(gesture: Rect | undefined, frame: Frame): Pick<StrokeAsk, 'gesture' | 'usable'> {
-  return { gesture, ...(gesture !== undefined && { usable: clearForStrokes(gesture, frame) }) };
+function strokeBoxes(gesture: Rect | undefined, frame: Frame): Pick<StrokeAsk, 'gesture' | 'usable' | 'gestureTop'> {
+  if (gesture === undefined) return { gesture };
+  const gestureTop = gestureLine(gesture, frame);
+  return { gesture, usable: clearForStrokes(gesture, frame), ...(gestureTop !== undefined && { gestureTop }) };
 }
 
 /**

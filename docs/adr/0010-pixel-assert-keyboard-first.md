@@ -8,7 +8,8 @@ lifts off on — touched down on alone, nothing was pressed (below); iOS unmeasu
 Amended 2026-12-11 (D90): no stroke across a told scroll view before a read, and none over the screen box that both
 touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed. Amended 2026-12-12
 (D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below). Amended
-2026-12-12 (A201): on iOS no press lane lies in the home indicator's zone, which the adapter now tells (below).
+2026-12-12 (A201): on iOS no stroke averi plans touches down in the home indicator's zone, which the adapter now tells
+(below).
 
 ## Context
 
@@ -1387,7 +1388,8 @@ back. card-tall's line, 976, lies outside it; a lane narrower than TOUCH_SLOP pl
 line in it. Vertical strokes there are not refused: the first fix's line at 1016, inside the inset, was delivered, the
 app logging each touch. Sideways lanes are searched clear of the status and navigation bands; iOS reports no band at
 the bottom (no `navigationBand`), so a sideways lane may lie on the home indicator, which the sweep's trees did not
-reach (lowest line y 811 of 874). Closed by A201 (below): the iOS adapter tells the zone, and no lane lies in it. (4) A target beyond a carousel told across the stroke, asked the
+reach (lowest line y 811 of 874). Closed by A201 (below): the iOS adapter tells the zone, and no planned stroke touches
+down in it. (4) A target beyond a carousel told across the stroke, asked the
 wrong way, stops at once (D89's recommendation, accepted): the reply says which way to ask. (5) A tree that marks
 neither `clickable` nor a control role on a node that takes a click is not kept off. (6) iOS: a UIControl takes a
 lift-off within about 70 pt outside its bounds as `touchUpInside` once the touch went down inside it. The lane's line
@@ -1403,53 +1405,99 @@ says the box's shape, not an orientation: a square box, or a portrait screen who
 (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs), is refused the same. Fail closed until landscape bands are
 read; a stroke that presses nothing stands as in portrait.
 
-## Amendment: A201 — no press lane in iOS's home indicator zone (2026-12-12)
+## Amendment: A201 — no stroke touches down in iOS's home indicator zone (2026-12-12)
 
 **Context.** D90's residual 3: iOS told no band at the bottom, so `src/interact/stroke-plan.ts#pressLane` searched a
-sideways lane down to the screen's bottom. A full-width control 760 pt tall ending between y 816 and 826 on the
-402x874 iPhone 17 (its top under the 62-pt status band, so no lane above it) left the lane below it, its line TOUCH_SLOP
-under the control: y 840 to 850, inside the bottom 34 pt. A drag that starts there goes home or switches apps — a
-silent wrong action, the reply reporting a stroke the app never saw.
+sideways lane down to the screen's bottom. A full-width control 760 pt tall on the 402x874 iPhone 17, its top under the
+62-pt status band (so no lane above it), left the lane below it, its line TOUCH_SLOP under the control's bottom edge:
+for a bottom edge of 816–826, y 840–850, inside the bottom 34 pt. A drag that starts there goes home or switches apps —
+a silent wrong action, the reply reporting a stroke the app never saw. The review of the first fix found the same of
+every other stroke: one over a scroll view lying at the bottom (`#clearLane`, the target's row) touched down on the
+scroll view's or the row's middle, and a vertical one 0.2 of its box from the lower edge — a horizontal strip
+`0,820 402x54` stroked at y 847, a list `0,740 402x134` stroked down from (201,847) upward, the go-home gesture itself,
+and so every list flush with the bottom 80 to 170 pt tall; the flush check's probe (`#planProbe`) the same.
 
 **Decision.** The zone is a fact of the iOS device, told by the adapter as its status band is: `DeviceScreen.gestureBand`
 (`src/adapters/types.ts#DeviceScreen`), the TOP line of the band at the bottom of the portrait screen where a drag is
 the system's, `src/adapters/ios-status-band.ts#iosGestureBand` by the screen's size: the portrait height less the bottom
-safe-area inset, 34 pt on every iPhone without a home button (840 on the 402x874, the lab simulator's safe area as
-docs/truth/band-probes-2026-10-16.md records it), none on a home-button iPhone (375x667, 414x736, 320x568); a size the
-table does not hold (the iPhone Air, every iPad) gets `IOS_GESTURE_BAND_INSET`, 34, the largest inset, so no stroke
-starts in an indicator it was not told of. It is not `navigationBand`: that band takes taps, and every judgement of a
-point reads it (`src/ui-tree/standing.ts#Scene`), while the home indicator's zone passes every tap to the app (the
-same probes: taps at y 857 reached it). So it is carried beside the system bands
-(`src/ui-tree/usable-screen.ts#DeviceUsableScreen`) and read by the stroke alone:
-`src/ui-tree/geometry.ts#clearForStrokes`, the box less both system bands and the gesture band, is the round's
-`StrokeAsk.usable` (`src/interact/scroll-rounds.ts#strokeBoxes`); the tap, the stop and the pixel assert keep
-`clearOfSystemBands`. One mechanism on both platforms: the lane search is unchanged and bounded by whichever band lies
-higher — Android's gesture handle is its `navigationBand`, and Android tells no `gestureBand`. A lane the band bounds
-has its line at its middle when a node bounds its other side, as one the navigation band bounds on Android.
+safe-area inset — 34 pt on every iPhone without a home button (840 on the 402x874, the lab simulator's safe area as
+docs/truth/band-probes-2026-10-16.md records it), 20 on every iPad without one (744x1133, 820x1180, 834x1194,
+834x1210, 1024x1366, 1032x1376), none with one (375x667, 414x736, 320x568; 768x1024, 810x1080, 834x1112). A size the
+table does not hold (the iPhone Air) gets `IOS_GESTURE_BAND_INSET`, 34, the largest inset, so no stroke starts in an
+indicator it was not told of. It is not `navigationBand`: that band takes taps, and every judgement of a point reads it
+(`src/ui-tree/standing.ts#Scene`), while the home indicator's zone passes every tap to the app (the same probes: taps
+at y 857 reached it). So it is carried beside the system bands (`src/ui-tree/usable-screen.ts#DeviceUsableScreen`) and
+read by the strokes alone; the tap, the stop and the pixel assert keep `clearOfSystemBands`.
 
-| Cell | Before | After |
+- **A cover line for the touch-down**, as the keyboard's top already is: `src/ui-tree/geometry.ts#gestureLine` (in
+  portrait, where it cuts the gesture box) is the round's `StrokeAsk.gestureTop` and the probe's `ProbeAsk.gestureTop`
+  (`src/interact/scroll-rounds.ts#strokeBoxes`, `#probeMeans`). The plan takes the higher of it and the keyboard's line
+  (`#coverLine`) into `strokeRoom`, `rowOf`'s height and `swipeVectorAbove`, so every kind — over a scroll view, over
+  the target's row, over the screen box, the probe — is drawn above it; a box with no room above it falls to another
+  candidate, the screen box, or the refusals already there (`noRoom` for a named scroll view, measured above the line;
+  `across`; the probe's `room`).
+- **Only where the plain plan touches down in the zone** (`src/interact/stroke-plan.ts#aboveGestureLine`): the plan is
+  drawn without the line first, and again with it when that touch-down lies at or below it. The zone covers none of the
+  app, so a stroke clear of it is drawn as it was. Taken as the line on every plan, the review's rule as written, it
+  moved 6093 of 13080 `full` plans of the sweep below for no drag the system takes: every screen-box vertical stroke touched down at 684
+  instead of 712, every sideways one at 451 instead of 468.
+- **The press lane**: `src/ui-tree/geometry.ts#clearForStrokes`, the box less both system bands and the gesture band, is
+  the round's `StrokeAsk.usable`; the lane search is unchanged and bounded by whichever band lies higher — Android's
+  gesture handle is its `navigationBand`, and Android tells no `gestureBand`. A lane the band bounds has its line at its
+  middle when a node bounds its other side, as one the navigation band bounds on Android. The bound's naming of scroll
+  views beside or across the strokes reads the same box (`#strokedAcross`, `#strokedBeside`, `#acrossUnstroked`), so it
+  names none lying wholly in the zone.
+- **The keyboard-dismissal drag** touches down above the line too (`src/interact/keyboard-dismissal.ts#blankPoint`).
+- **A raw `swipe`** is sent as asked; when its start lies in the zone its reply says so on a ⚠ line
+  (`src/mcp/tool-text.ts#gestureZoneNote`). The tool's description is unchanged (ADR 0049).
+
+| Cell (402x874, status 62, band 840) | Before | After |
 | --- | --- | --- |
-| iOS 402x874, a Button `0,56..66 402x760` ending at 816–826, sideways | y 840–850, in the zone | no stroke: the `clickable` stop |
-| iOS, the same Button ending at 792 (`840 − MIN_PRESS_LANE`) | y 816 | y 816, the lane 792–840's middle |
+| A Button `0,56..66 402x760` ending at 793–826, sideways | a lane below it: line 817–850 (840–850 in the zone) | no lane: the `clickable` stop |
+| The same Button ending at 792 (`840 − MIN_PRESS_LANE`) | y 816 | y 816, the lane 792–840's middle |
+| A horizontal strip `0,820 402x54`, stroked right | (322,847) → (80,847) on the strip | the screen box: (322,437) → (80,437) |
+| A list `0,740 402x134`, stroked down | (201,847) → (201,767) | (201,820) → (201,760) on the list |
+| A list flush with the bottom, 80–170 pt tall, stroked down | touch-down at y ≥ 840 | above 840: on the list when 80 pt of it lie above, else the screen box |
+| The probe over that list, down | from (201,847) | from (201,820) |
+| A named scroll view `0,780 402x94`, down | from y 855 | `noRoom`, room 60 above the line |
+| The keyboard-dismissal drag under a 14-pt bar at 860 | from y 846 | from y 830 |
 | Android, any | as D90 | unchanged (no `gestureBand`) |
 
 Landscape is not tabled (its bottom inset is 21 pt): the bands are read in portrait only, and on a box not taller than
-wide no lane is searched (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts, the round in
-tests/interact/scroll-rounds.test.ts, the table in tests/adapters/ios.test.ts.
+wide no line is drawn (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts (its gesture band describe),
+tests/interact/flush-check.test.ts, tests/interact/keyboard-dismissal.test.ts and tests/mcp/tool-text.test.ts; the
+rounds in tests/interact/scroll-rounds.test.ts, the reply in tests/mcp/tools.test.ts, the table in
+tests/adapters/ios.test.ts.
 
-**Sweep.** The plan over the corpus's 108 iOS trees and four directions (432 plans), status 62 with and without the
-gesture band from 840: none in the zone either way; 10 sideways strokes moved, every one in a lane the band now bounds,
-its line at the lane's middle: card-tall 810/811 → 813/814, text-sample 800 → 808, and idb's dim-cover 493 → 234 —
-its lane below Target S (`51,405 300x64`), bounded at 840, has its middle at 655, nearer the bottom edge than the lane
-above's line, 234, which is then taken. The lowest sideways line is 814.
+**Sweep.** Every stroke kind (`full`, `paced`, `feeler`) over the corpus's 108 iOS trees — each leaf as the target and
+none, four directions, over the candidates and over the screen box: 39240 plans — and the probe over each of their 116
+scroll views four ways, the gesture box below the status band (62..874), before (no band) and after (band 840).
+Touch-downs in the zone: 156 before, 0 after; the probes, 0 either way. Every line that moved is a sideways one, none
+vertical, no probe:
+
+| Tree | Before | After | Why |
+| --- | --- | --- | --- |
+| bands.idb, tabbar-dense.idb | y 857 | 625, 276 | the lane was in the zone |
+| chooser-over-list.idb, sheet-long-list.idb, form-picker.idb | y 843, 852, 867 | 373, 468, 108 | the lane was in the zone |
+| form-keyboard.idb, toolbar-dismiss(-short, -bar).idb | y 840 | 823 | the lane was in the zone |
+| form-keyboard.idb, toolbar-dismiss(-short, -bar).idb | y 588 | 702 | the lane now bounded by the band: its middle |
+| form-basic, form-format, form-prefilled | idb 584, wda 585 | 700, 701 | the same |
+| form-shared-id | idb 514, wda 515 | 665, 666 | the same |
+| card-tall | idb 810, wda 811 | 813, 814 | the same |
+| text-sample (idb, wda) | y 800 | 808 | the same |
+| dim-cover.idb | y 493 | 381 | its lane below Target S (`51,405 300x64`), bounded at 840, has its middle at 655, nearer the bottom edge than the lane above's line, 381, which is then taken |
 
 **Golden.** Against 10b94c67's base: 0 checks changed of 1854, mismatches 107 as before.
 
-**Residuals.** (1) The insets other than the 402x874's are Apple's published ones, not measured here. (2) On an iPad
-with a home button, which has no indicator, the bottom 34 pt hold no lane. (3) The zone is not measured as a drag's:
-where in the bottom 34 pt a sideways drag starts to go home is not probed; the whole inset is kept out. (4) A stroke
-over a scroll view (`#clearLane`, the target's row) is not moved off the zone: its line lies on the scroll view's or the
-row's middle, inside the app's content. Gate C owed with D90's.
+**Residuals.** (1) The insets other than the 402x874's are Apple's published ones, not measured here; 1024x1366 is also
+the 12.9-inch iPad Pro of the 1st and 2nd generation, with a home button, whose bottom 20 pt then hold no touch-down. (2)
+On a size the table does not hold with a home button, or an inset under 34, the bottom 34 pt hold no touch-down. (3)
+The zone is not measured as a drag's: where in the bottom 34 pt a drag starts to go home is not probed; the whole inset
+is kept out. (4) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
+off inside it (a finger moving down over a list flush with the bottom), which iOS is not known to take as a system
+gesture — the go-home drag starts in the zone; not probed. A `within` naming a scroll view wholly in the zone is
+resolved, and then refused `noRoom` by the plan. (5) Landscape: no line is drawn; a stroke on a landscape iPhone may
+still touch down in its 21-pt zone. Gate C owed with D90's.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 

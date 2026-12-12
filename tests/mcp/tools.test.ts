@@ -1984,6 +1984,17 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
     expect(blank.swipes).toEqual([]);
   });
 
+  it('coordinates starting in iOS\'s home-indicator zone are sent as given, with a ⚠ line (A201); Android\'s never get one', async () => {
+    const { call, fakes } = await connect();
+    fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
+    const zone = await call('swipe', { platform: 'ios', fromX: 201, fromY: 860, toX: 201, toY: 400 });
+    expect(fakes.ios!.swipes).toEqual([{ from: { x: 201, y: 860 }, to: { x: 201, y: 400 } }]);
+    expect(zone.text).toBe("Swiped (201,860) → (201,400)\n⚠ the start (201,860) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
+    expect((await call('swipe', { platform: 'ios', fromX: 201, fromY: 800, toX: 201, toY: 400 })).text).toBe('Swiped (201,800) → (201,400)');
+    fakes.android!.viewportSize = { width: 402, height: 874, gestureBand: 840 };
+    expect((await call('swipe', { platform: 'android', fromX: 201, fromY: 860, toX: 201, toY: 400 })).text).toBe('Swiped (201,860) → (201,400)');
+  });
+
   it('coordinates are sent as given', async () => {
     const { call, fakes } = await connect();
     const result = await call('swipe', { platform: 'android', fromX: 10, fromY: 900, toX: 10, toY: 100 });

@@ -588,11 +588,23 @@ export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; nav
 /**
  * `box` less both system bands and the gesture band (`DeviceScreen.gestureBand`, iOS's home indicator zone, its TOP
  * line) — `clearOfSystemBands`, then the gesture band cut as `aboveNavigationBand` cuts its band, `shape` as there:
- * where a stroke may touch down and lift off without the system taking the drag. A stroke's alone: a tap in the
+ * where a press lane may lie (interact/stroke-plan.ts#pressLane) and the bound names scroll views. A stroke's alone: a tap in the
  * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`.
  */
 export function clearForStrokes(box: Rect, screen: { statusBand?: number; navigationBand?: number; gestureBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
   return aboveNavigationBand(clearOfSystemBands(box, screen, shape), { navigationBand: screen?.gestureBand }, shape);
+}
+
+/**
+ * The gesture band's top line (`DeviceScreen.gestureBand`) where it cuts `box`: a stroke over `box` touches down above
+ * it (interact/stroke-plan.ts#planStroke's cover line, the keyboard's rule). Undefined, as `aboveNavigationBand` leaves
+ * its band uncut, when no band is told, `shape` is not portrait, or the line lies at or above the box's top or at or
+ * below its bottom.
+ */
+export function gestureLine(box: Rect, screen: { gestureBand?: number } | undefined, shape: { width: number; height: number } = box): number | undefined {
+  const top = screen?.gestureBand;
+  if (top === undefined || top <= box.y || top >= box.y + box.height || shape.height <= shape.width) return undefined;
+  return top;
 }
 
 /**

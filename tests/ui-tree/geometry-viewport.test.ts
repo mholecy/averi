@@ -4,6 +4,7 @@ import {
   aboveNavigationBand,
   belowStatusBand,
   clearForStrokes,
+  gestureLine,
   clearOfSystemBands,
   clippedEdges,
   collectRects,
@@ -235,6 +236,23 @@ describe('clearForStrokes — a portrait box less both system bands and the gest
     expect(clearForStrokes(wide, { statusBand: 62, gestureBand: 380 })).toEqual(wide);
     expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 }, phone)).toEqual({ x: 0, y: 500, width: 402, height: 340 });
     expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 })).toEqual({ x: 0, y: 500, width: 402, height: 374 });
+  });
+});
+
+describe('gestureLine — the gesture band\'s top line where it cuts a portrait box, the cover line of a planned stroke (A201)', () => {
+  const box: Rect = { x: 0, y: 62, width: 402, height: 812 };
+  it('the line strictly inside the box: 840 on the iPhone 17\'s box below its status band; none on the box\'s edges, outside it, or with no band', () => {
+    expect(gestureLine(box, { gestureBand: 840 })).toBe(840);
+    expect([gestureLine(box, { gestureBand: 63 }), gestureLine(box, { gestureBand: 873 })]).toEqual([63, 873]);
+    expect([gestureLine(box, { gestureBand: 62 }), gestureLine(box, { gestureBand: 874 }), gestureLine(box, { gestureBand: 900 }), gestureLine(box, {}), gestureLine(box, undefined)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('portrait only, by `shape`: a landscape box draws no line; a wide box cut from the portrait screen does', () => {
+    expect(gestureLine({ x: 0, y: 0, width: 874, height: 402 }, { gestureBand: 380 })).toBeUndefined();
+    const strip: Rect = { x: 0, y: 740, width: 402, height: 134 };
+    expect(gestureLine(strip, { gestureBand: 840 })).toBeUndefined();
+    expect(gestureLine(strip, { gestureBand: 840 }, { width: 402, height: 874 })).toBe(840);
+    expect(gestureLine({ x: 0, y: 0, width: 402, height: 402 }, { gestureBand: 380 })).toBeUndefined();
   });
 });
 

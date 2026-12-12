@@ -66,8 +66,8 @@ const after = (tree: UiNode, { target, keyboardTop }: { target?: UiNode; keyboar
   seeRead(startStrokes(), { facts: factsOf(tree), keyboard: keyboardTop === undefined ? undefined : { lineY: keyboardTop, remedy: BACK }, target });
 
 /** The plan of one read of `tree` for a stroke `toward`, at `reach`, over `gesture`: its answer (`StrokePlan`). */
-function planOn(tree: UiNode, toward: Direction, opts: { target?: UiNode; keyboardTop?: number; reach?: number; gesture?: Rect; usable?: Rect } = {}) {
-  return planStroke(after(tree, opts), { kind: 'full', toward, reach: opts.reach ?? 1, gesture: opts.gesture ?? BOX, read: { facts: factsOf(tree), target: opts.target }, ...(opts.usable !== undefined && { usable: opts.usable }) });
+function planOn(tree: UiNode, toward: Direction, opts: { target?: UiNode; keyboardTop?: number; reach?: number; gesture?: Rect; usable?: Rect; gestureTop?: number } = {}) {
+  return planStroke(after(tree, opts), { kind: 'full', toward, reach: opts.reach ?? 1, gesture: opts.gesture ?? BOX, read: { facts: factsOf(tree), target: opts.target }, ...(opts.usable !== undefined && { usable: opts.usable }), ...(opts.gestureTop !== undefined && { gestureTop: opts.gestureTop }) });
 }
 
 /**
@@ -1482,5 +1482,98 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     if (first.of !== 'send') throw new Error(first.of);
     const unread = planStroke(first.memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: undefined });
     expect(sends(unread).points.from.x).toBe(976);
+  });
+});
+
+describe('the gesture band (A201) — no stroke touches down in iOS\'s home indicator zone: drawn above its line as above a keyboard, only where it would touch down in it', () => {
+  /** The iPhone 17 (402x874), its home indicator zone from y 840 (adapters/ios-status-band.ts#iosGestureBand). */
+  const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
+  const LINE = 840;
+  const on = (children: UiNode[]): UiNode => screenOf(children, { rect: { ...PHONE } });
+  const plan = (tree: UiNode, toward: Direction, opts: { target?: UiNode; gestureTop?: number; keyboardTop?: number } = {}) => planOn(tree, toward, { gesture: PHONE, usable: clearForStrokes(PHONE, { gestureBand: LINE }), ...opts });
+
+  it('a horizontal scroll view 0,820 402x54, stroked right: sent at y 847 untold; told, 20 pt above the line is under TOUCH_SLOP — no room in it, so the screen box\'s centre row, 437', () => {
+    const strip: Rect = { x: 0, y: 820, width: 402, height: 54 };
+    const tree = on([scroller(strip)]);
+    expect(sends(plan(tree, 'right')).points).toEqual({ from: { x: 322, y: 847 }, to: { x: 80, y: 847 } });
+    const told = sends(plan(tree, 'right', { gestureTop: LINE }));
+    expect(told.points).toEqual({ from: { x: 322, y: 437 }, to: { x: 80, y: 437 } });
+    expect(told.box).toEqual(PHONE);
+  });
+
+  it('a vertical scroll view 0,740 402x134, stroked down: untold it touches down at (201,847) going up — the go-home gesture; told, over its 100 pt above the line, from (201,820)', () => {
+    const list: Rect = { x: 0, y: 740, width: 402, height: 134 };
+    const tree = on([scroller(list)]);
+    expect(sends(plan(tree, 'down')).points).toEqual({ from: { x: 201, y: 847 }, to: { x: 201, y: 767 } });
+    const told = sends(plan(tree, 'down', { gestureTop: LINE }));
+    expect(told.points).toEqual({ from: { x: 201, y: 820 }, to: { x: 201, y: 760 } });
+    expect(told).toMatchObject({ box: list, coverTop: LINE });
+    // A keyboard line below the band's (870, set for the test): drawn above the keyboard alone the stroke touches down
+    // at 844, in the zone; so drawn again above the higher of the two lines, the band's.
+    expect(sends(plan(tree, 'down', { keyboardTop: 870 }))).toMatchObject({ coverTop: 870, points: { from: { x: 201, y: 844 } } });
+    expect(sends(plan(tree, 'down', { gestureTop: LINE, keyboardTop: 870 }))).toMatchObject({ box: list, coverTop: LINE, points: { from: { x: 201, y: 820 } } });
+  });
+
+  it('a list flush with the bottom, 80–170 pt tall: untold every one touches down at or below 840; told, none — above the line while 80 pt of it lie there, else the screen box', () => {
+    for (let height = 80; height <= 170; height += 5) {
+      const list: Rect = { x: 0, y: 874 - height, width: 402, height };
+      const tree = on([scroller(list)]);
+      expect(sends(plan(tree, 'down')).points.from.y).toBeGreaterThanOrEqual(LINE);
+      const told = sends(plan(tree, 'down', { gestureTop: LINE }));
+      expect(told.points.from.y).toBeLessThan(LINE);
+      expect(told.box).toEqual(LINE - list.y >= MIN_STROKE_BOX ? list : PHONE);
+    }
+  });
+
+  it('only where the touch-down would lie in the zone: the screen box\'s stroke (0.8 at y 699) and a list ending above the line are drawn as untold', () => {
+    for (const toward of ['down', 'up', 'left', 'right'] as const) {
+      expect(sends(plan(on([]), toward, { gestureTop: LINE }))).toEqual(sends(plan(on([]), toward)));
+      const high = on([scroller({ x: 0, y: 100, width: 402, height: 700 })]);
+      expect(sends(plan(high, toward, { gestureTop: LINE }))).toEqual(sends(plan(high, toward)));
+    }
+    expect(sends(plan(on([]), 'down')).points.from.y).toBe(699);
+  });
+
+  it('the target\'s row in the zone is no stroke box: the lab\'s bands under idb (a flat list, no scroll view told), N at y 847 stroked sideways — its row\'s middle, 857, untold; told, over the screen box, in a press lane at 264 clear of the zone', () => {
+    const tree = parseIdbDescribeAll(readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/bands.idb.json', import.meta.url), 'utf8'));
+    const n = [...everyNode(tree)].find((x) => x.identifier === 'lab.bands.N')!;
+    expect(n.rect).toMatchObject({ y: 847, height: 20 });
+    for (const toward of ['right', 'left'] as const) {
+      expect(sends(plan(tree, toward, { target: n })).points.from.y).toBe(857);
+      const told = sends(plan(tree, toward, { target: n, gestureTop: LINE }));
+      expect(told.points.from.y).toBe(264);
+      expect(told.points.from.y).toBeLessThan(LINE);
+    }
+  });
+
+  it('a held-back stroke is judged by its touch-down too: Contacts\' popover, the hold at (201,712) — under a line at 700 (a line set for the test) the plan is drawn again above it', async () => {
+    const tree = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-contacts-discard-popover.json', import.meta.url), 'utf8'));
+    const cell = [...everyNode(tree)].find((x) => x.role === 'container' && x.label === 'add instant message')!;
+    expect(plan(tree, 'down', { target: cell })).toMatchObject({ of: 'hold', presented: { touchDown: { x: 201, y: 712 } } });
+    const told = plan(tree, 'down', { target: cell, gestureTop: 700 });
+    const at = told.of === 'send' ? told.stroke.points.from : told.of === 'hold' ? told.presented.touchDown : undefined;
+    expect(at?.y).toBeLessThan(700);
+  });
+
+  it('the probe as well: over the list 0,740 402x134 toward the bottom edge, from (201,820) — and refused for room over a strip the line leaves under MIN_STROKE_BOX of', () => {
+    const list: Rect = { x: 0, y: 740, width: 402, height: 134 };
+    const probe = (rect: Rect, gestureTop?: number) =>
+      planProbe(startStrokes(), { toward: 'down', reach: 1, maxTravel: 437, gesture: PHONE, facts: factsOf(on([scroller(rect)])), scrollViews: [rect], keyboardTop: undefined, ...(gestureTop !== undefined && { gestureTop }) });
+    const untold = probe(list);
+    const told = probe(list, LINE);
+    if (untold.of !== 'send' || told.of !== 'send') throw new Error('a probe was refused');
+    expect(untold.stroke.points.from).toEqual({ x: 201, y: 847 });
+    expect(told.stroke.points.from).toEqual({ x: 201, y: 820 });
+    expect(probe({ x: 0, y: 794, width: 402, height: 80 }, LINE)).toEqual({ of: 'refuse', why: 'room' });
+  });
+
+  it('a named scroll view the line leaves under MIN_STROKE_BOX of has no room — measured on the gesture box above the line (`noRoom`, 60 of its height)', () => {
+    const strip: Rect = { x: 0, y: 780, width: 402, height: 94 };
+    const tree = on([scroller(strip)]);
+    const named = (gestureTop?: number) =>
+      planStroke(nameScrollView(after(tree), factsOf(tree), strip), { kind: 'full', toward: 'down', reach: 1, gesture: PHONE, read: { facts: factsOf(tree), target: undefined }, ...(gestureTop !== undefined && { gestureTop }) });
+    // Untold, its 94 pt hold the stroke, touching down at 855; told, the 60 above the line are under MIN_STROKE_BOX.
+    expect(sends(named()).points.from.y).toBe(855);
+    expect(refusal(named(LINE))).toEqual({ of: 'noRoom', rect: strip, toward: 'down', side: 'height', room: 60, floor: MIN_STROKE_BOX });
   });
 });
