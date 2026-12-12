@@ -17,7 +17,7 @@ import { absenceError, describeTarget, type WaitEvidence } from './resolve.js';
 import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, type Judged, type Unfit } from './scroll-read.js';
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
-import type { PresentedTouchDown, RoomSide, StrokedAcross, StrokedBeside, TouchedOn } from './stroke-plan.js';
+import type { ClickableUnder, PresentedTouchDown, RoomSide, StrokedAcross, StrokedBeside, TouchedOn } from './stroke-plan.js';
 import { EDGE_TOWARD, OPPOSITE, OTHER_AXIS, type Direction } from './swipe.js';
 import { isRect, WithinRefusedError, type Within, type WithinRefusal } from './within.js';
 import { cutSliverText, hideClause, hideKeyboardBriefly, hideKeyboardHow, hideKeyboardInFlow, pastSideText, ridingKeyboard, underKeyboardText, untriedSideText, type KeyboardUp } from './target-text.js';
@@ -858,7 +858,7 @@ function failureText(
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
       return {
-        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes)}${last}`,
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes, o.unsearched)}${last}`,
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
@@ -871,14 +871,23 @@ function failureText(
  * keeps a swipe clear of it, and none was sent — if the element lies in content that scrolls there, swipe that content
  * yourself (swipe, with coordinates that start or end off that node), then scroll_until it`. "Over the screen whole":
  * no scroll view of the plan's took the stroke (interact/stroke-plan.ts#pressLane). After swipes, `stoppedWhen` has
- * said no further one was sent.
+ * said no further one was sent. `unsearched` (a screen box not taller than wide, where no line is looked for): `a
+ * line clear of it is looked for only on a screen taller than wide, and this one reads 2220x1080`, and the way out
+ * ends `— or, if the device is held sideways, turn it upright, where such a line is looked for`. The box's shape is
+ * said, not an orientation: a portrait screen whose tree reads sideways, or a square one, gives it too
+ * (stroke-plan.ts#ClickableUnder).
  */
-function clickableStopText(node: QuotedNode, toward: Direction, swipes: number): string {
+function clickableStopText(node: QuotedNode, toward: Direction, swipes: number, unsearched: ClickableUnder['unsearched']): string {
   const sent = swipes === 0 ? ', and none was sent' : '';
+  const line =
+    unsearched === undefined
+      ? 'no line across the screen keeps a swipe clear of it'
+      : `a line clear of it is looked for only on a screen taller than wide, and this one reads ${unsearched.width}x${unsearched.height}`;
+  const upright = unsearched === undefined ? '' : ' — or, if the device is held sideways, turn it upright, where such a line is looked for';
   return (
     `a swipe ${toward} over the screen whole would touch down and lift off inside ${nodeText(node)}, which takes a click, and may press it — ` +
-    `no line across the screen keeps a swipe clear of it${sent} — if the element lies in content that scrolls there, swipe that content ` +
-    'yourself (swipe, with coordinates that start or end off that node), then scroll_until it'
+    `${line}${sent} — if the element lies in content that scrolls there, swipe that content ` +
+    `yourself (swipe, with coordinates that start or end off that node), then scroll_until it${upright}`
   );
 }
 

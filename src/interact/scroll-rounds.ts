@@ -19,7 +19,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, drawnScrollViews, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokeAsk, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type ClickableUnder, type PlannedStroke, type PresentedTouchDown, type StrokeAsk, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -278,8 +278,8 @@ export type RoundStep =
  *   (`unfound`) — that stroke not sent, the turn of a `fully: true` call's course among them; what the target was short
  *   of (`short`) and that scroll view said.
  * - `clickable`: the round's stroke over the gesture box whole would touch down and lift off inside a node that takes
- *   a click, with no lane clear of it (the plan's refusal) — that stroke not sent; what the target was short of and
- *   that node said.
+ *   a click, with no lane clear of it, or none looked for on a box not taller than wide (the plan's refusal) — that
+ *   stroke not sent; what the target was short of and that node said.
  * - `changed`: the screen changed under the strokes (ui-tree/screen-identity.ts#ScreenChange) — the
  *   first read after them is another screen than the read before them; no
  *   stop is judged on it and no further stroke sent, whether the target is
@@ -361,9 +361,10 @@ export type ScrollOutcome = (
   /**
    * The round's stroke over the gesture box whole would have touched down and lifted off inside `node`, which takes a
    * click, with no lane across the box clear of it (interact/stroke-plan.ts#StrokeRefusal's `clickable`) — so it is
-   * not sent: on Android it would press it. `judged` and `short` as `across`'s.
+   * not sent: on Android it would press it. `judged` and `short` as `across`'s; `unsearched`: the box's size, not
+   * taller than wide, so no lane was looked for (`ClickableUnder.unsearched`).
    */
-  | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall }
+  | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall; unsearched?: ClickableUnder['unsearched'] }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
 
 /**
@@ -1340,7 +1341,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       }
       const short = shortfall(s, { readError, bare, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
-      if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short });
+      if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short, ...(refused.unsearched && { unsearched: refused.unsearched }) });
       const unfound = refused.unfound === true && { unfound: true as const };
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true, ...unfound });
       const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));
