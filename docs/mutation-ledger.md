@@ -514,7 +514,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/keyboard-cover.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 98.69 % on 2026-12-11 (A170: tests/ui-tree/keyboard-cover.test.ts asks the `whole` gate on the oracle's raw answer — a gap only from a region admitted whole, none otherwise, the band alone with no panel — the in-tree model's cover rects and UNLOCATED_KEYBOARD's words; withPanels' early return and gap spread folded into one `whole ?`, and corroborated's and unlocated's `oracle === undefined` arms dropped, the in-tree witness being `unknown`, golden Changed 0; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 153 mutants, 151 killed, 2 survived, 0 without coverage, both equivalent — the in-tree witness emptied (`''` is no denial and no `shown`, as `unknown` is) and covering's `subject !== undefined` made true (ofKeyboard holds no undefined node). Floor 96, two under the score's whole number
 
 ## src/ui-tree/node-words.ts
 
