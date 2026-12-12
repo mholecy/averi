@@ -311,6 +311,101 @@ describe('some: whether any input matches, the first that does deciding (A195)',
   });
 });
 
+describe("a pattern's first match in the worker runs compiled (A196)", () => {
+  // V8 interprets a pattern's first match and compiles it only for the next unless its tier-up ticks are 0: SLOW on 20
+  // e's took about 45 ms the first time and 4.5 ms after (ADR 0048, the A196 amendment).
+  it("a pattern's first call costs the worker about what the same call costs again", () => {
+    // A pattern no other test compiles: V8 shares a compiled pattern between RegExps of one source and flags.
+    const re = userRegex(`${SLOW}(?:)(?:)(?:)(?:)`);
+    expect(re.linear).toBe(false);
+    const cost = (): number => {
+      const budget = matchBudget();
+      expect(re.matchMap([slowInput(20, '#')], budget).get(slowInput(20, '#'))).toBe(false);
+      return MATCH_BUDGET_MS - budget.remainingMs;
+    };
+    const first = cost();
+    const again = cost();
+    expect(first).toBeLessThan(3 * again);
+  });
+
+  it("a pattern whose match on '' would run long answers a reading it decides at once", () => {
+    // `(?:a?|b?){26}` backtracks 2^26 ways on '' before the lookahead fails, and matches 'Sign in' at its first place.
+    const re = userRegex('(?:a?|b?){26}(?=.)');
+    expect(re.linear).toBe(false);
+    expect(re.test('Sign in')).toBe(true);
+    expect(re.test('Sign in')).toBe(true);
+  });
+});
+
+describe('someEach: some of each group, in one call (A199)', () => {
+  it('on the linear engine: each group in order, false for an empty group and none for no group', () => {
+    const re = userRegex('^Pay');
+    expect(re.linear).toBe(true);
+    expect(re.someEach([['Settings', 'Pay'], ['Settings'], [], ['Payee']])).toEqual([true, false, false, true]);
+    expect(re.someEach([])).toEqual([]);
+  });
+
+  it("in the worker: a group's match decides it before its input that would run long; a group with none is stopped", () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    const slow = slowInput(30, '&');
+    const first = timed(() => re.someEach([['eee', slow], ['fff'], [], ['ggg', 'eee']]));
+    expect(first.value).toEqual([true, false, false, true]);
+    expect(first.ms).toBeLessThan(MATCH_BUDGET_MS);
+    expect(() => re.someEach([['eee', slow], [slow, 'eee']])).toThrow(RegexTimeoutError);
+    expect(() => re.someEach([['eee'], ['fff', slowInput(30, '=')]])).toThrow(/on one of 3 inputs/);
+  });
+
+  it('is one worker call, drawing on the budget it is handed; a spent one throws at once', () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    const post = vi.spyOn(runningWorker()!, 'postMessage');
+    const budget = matchBudget();
+    expect(re.someEach([[slowInput(18)], ['eee'], [slowInput(18), 'fff']], budget)).toEqual([false, true, false]);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(budget.remainingMs).toBeLessThan(MATCH_BUDGET_MS);
+    budget.remainingMs = 0;
+    expect(() => re.someEach([['eee']], budget)).toThrow(RegexTimeoutError);
+  });
+
+  it('an input in several groups is tested once: thirty nodes reading one slow text spend its time once', () => {
+    const re = userRegex(SLOW);
+    expect(re.test('e')).toBe(true);
+    // About 8 ms at 21 on the worker (SLOW's note): thirty times would be past the budget.
+    const groups = Array.from({ length: 30 }, (_, i) => [`f${i}`, slowInput(21)]);
+    expect(re.someEach(groups)).toEqual(groups.map(() => false));
+  });
+
+  it('an input kept as timed out is not tried: another in its group decides, and a group with none throws at once', () => {
+    const re = userRegex(SLOW);
+    const kept = slowInput(30, '+');
+    expect(() => re.test(kept)).toThrow(RegexTimeoutError);
+    expect(re.someEach([[kept, 'eee'], ['fff']])).toEqual([true, false]);
+    const { error, ms } = timedThrow(() => re.someEach([['eee'], [kept, 'fff']]));
+    expect(error).toBeInstanceOf(RegexTimeoutError);
+    expect((error as Error).message).toContain(JSON.stringify(kept));
+    expect(ms).toBeLessThan(MATCH_BUDGET_MS);
+    expect(() => re.someEach([[kept]])).toThrow(RegexTimeoutError);
+  });
+
+  it('a group whose every input is kept as timed out throws before any worker call', () => {
+    const re = userRegex(SLOW);
+    const kept = slowInput(30, '~');
+    expect(() => re.test(kept)).toThrow(RegexTimeoutError);
+    expect(re.test('e')).toBe(true);
+    const post = vi.spyOn(runningWorker()!, 'postMessage');
+    expect(() => re.someEach([['eee'], [kept, kept]])).toThrow(JSON.stringify(kept));
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('answers as RegExp does, on either engine', () => {
+    const groups = [['Pay', 'Settings'], ['Settings'], ['Payee', 'Pay'], [], ['x', 'Pay']];
+    for (const re of [userRegex('^Pay'), userRegex('^(?!x)Pay')]) {
+      expect(re.someEach(groups)).toEqual(groups.map((g) => g.some((s) => /^Pay/.test(s))));
+    }
+  });
+});
+
 describe('userRegex answers as RegExp does (A195)', () => {
   const patterns: [string, string][] = [
     ['Sign in', ''],

@@ -3,7 +3,8 @@
 Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance-backlog.md; the owner's test: one
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
 match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
-the test it allows) — its section.
+the test it allows; A199: a selector's node decided by its first value that matches; A196: V8 compiles a pattern on
+its first match) — their sections.
 
 ## Context
 
@@ -57,17 +58,19 @@ sends every pattern to the worker.
 
 - Every pattern a user writes compiles in src/util/user-regex.ts#userRegex, the one module, and matches through the
   object it returns: `test`, `exec`, `matchMap` (each distinct input of a batch, one call), `some` (whether any input
-  of a batch matches, the first that does deciding, one call) and `filter`. regexSource's
+  of a batch matches, the first that does deciding, one call), `someEach` (`some` of each group of a batch, one call)
+  and `filter`. regexSource's
   parse-time check compiles through it as well (util/regex.ts).
   - A pattern the linear engine runs is compiled with `l` and matched in-process: exact and linear.
   - Any other pattern runs in the worker under MATCH_BUDGET_MS (100 ms). A batch is one worker call. A selector
     resolution (ui-tree/selectors.ts#findMatching) first keeps, in one walk, the nodes its other conditions hold of,
-    then tests a `~` condition off the linear engine on the distinct strings of the nodes still kept, one call per
-    such condition. An `id:` that leaves one node so never runs the pattern on the rest of the tree, as a node-by-node
-    match did not. An element assert's `match` tests the texts of every node found with `some`, in tree order, so a
-    text that matches decides before a later one that would run long, as the node-by-node match did. The calls of one
-    resolution share one budget (MatchBudget), each taking what its matches took in the worker. So one resolution
-    never blocks the server much past the budget, however many nodes or conditions it has.
+    then tests a `~` condition off the linear engine on the strings of the nodes still kept with `someEach`, one call
+    per such condition: each distinct string at most once, and a node's strings in order, the first that matches
+    deciding the node. An `id:` that leaves one node so never runs the pattern on the rest of the tree, as a
+    node-by-node match did not. An element assert's `match` tests the texts of every node found with `some`, in tree
+    order, so a text that matches decides before a later one that would run long, as the node-by-node match did. The
+    calls of one resolution share one budget (MatchBudget), each taking what its matches took in the worker. So one
+    resolution never blocks the server much past the budget, however many nodes or conditions it has.
   - The worker sets a shared word to each request's number once it has answered, and the caller waits for its own
     number: a late number for an earlier request does not end the wait. A worker that exits sets the word to say so,
     and the caller throws RegexWorkerError at once rather than wait out the budget. The worker keeps up to 16 patterns
@@ -110,7 +113,8 @@ sends every pattern to the worker.
   worker bounds the same patterns written with a lookahead.
 - A pattern off the linear engine costs a worker call per batch: a selector resolution on a 1,500-node tree takes
   0.3–0.4 ms, as on the linear engine, and a single match (an ocr assert's reading) 17–27 µs instead of under 1 µs.
-  V8 interprets a pattern's first match in a new worker before compiling it, so a worker's first call is slower.
+  V8 compiles a pattern to machine code on its first match (`--regexp-tier-up-ticks=0`), so a request's first input meets
+  a compiled match (the A196 amendment).
   Every log grep is case-insensitive, so each one runs in the worker.
 - A pattern that is slow but legitimate, past 100 ms off the linear engine on one reading or on a whole resolution's
   readings, now fails with the timeout's words where it used to pass slowly. No recorded case comes near: a selector
@@ -133,3 +137,83 @@ Tests: tests/util/user-regex.test.ts (with no worker running and a bound of 0 ms
 pattern worker did not start within 0 ms" at once; the worker that did not start is not kept, the input is not kept as
 timed out, and the next call starts a fresh worker and answers). Hand mutants killed: the worker kept before the start
 check, the start check removed, the wait held to WORKER_START_MS instead of the bound in force.
+
+## Amendment: A199 — a selector's node decided by its first value that matches (2026-12-12)
+
+From A195's review (backlog row A199). A `text` condition reads a node's label and value. Tested with `matchMap`, every
+distinct string of the nodes kept ran in the worker, so a value that would run long spent the resolution's budget
+though the node's label had already matched: `text~"^(?=e)(\w+\s?)+$"` on a node labelled `eee` with a value of
+thirty `e` and a `!` threw RegexTimeoutError. util/user-regex.ts#UserRegex.someEach takes one group of strings per
+node and answers, per group, whether any matches. The worker tests a group's strings in order, stops at the first that
+matches, and tests a string in several groups once. ui-tree/selectors.ts#findMatching tests each `~` condition off the
+linear engine with it, still in one worker call per condition, on the budget of the resolution. As `some` does, an
+input kept as timed out is not tried, and throws only for a group no other input of which matched.
+
+- Options. Putting first the value the linear engine can decide does not apply: a condition has one pattern, so
+  either every value of a node runs on the linear engine or none does. Answering per node in the worker is the one
+  that decides by the first match.
+- What it does not do: a node whose value that would run long comes before the one that matches (a label that would
+  run long, a value that matches) is still stopped, as `some` is for an earlier input. Nor does a node with no value
+  that matches get a verdict when one of its values would run long.
+- Cost, measured on Node 22.24 with 1,500 nodes (label `row i % 500`, value `v`), 300 runs: 0.36 ms median (0.47 ms
+  p95) a call with `someEach`, against 0.08 ms (0.10 ms) with `matchMap` on the 501 distinct strings; 0.08 ms of the
+  budget against 0.007 ms. Most of the difference is cloning 1,500 small arrays (0.145 ms against 0.009 ms for the
+  distinct strings). Sending the distinct strings with an index array would clone in 0.039 ms. Not taken: it saves
+  about 0.1 ms a resolution.
+
+No reply changes for a selector that resolved before; golden Changed 0. Tests: tests/ui-tree/selectors.test.ts (a node
+whose label matches and whose value would run long is found, under the budget; a node with only a value that would run
+long still throws; the spies of the one-call tests are on `someEach`), tests/util/user-regex.test.ts (`someEach` on
+either engine answers as RegExp's `some` of each group; in the worker a group's match decides before its input that
+would run long; one worker call on the handed budget; an input in thirty groups spends its time once; an input kept
+as timed out). Hand mutants killed: the worker testing every string of a group before `some`, its per-call cache
+removed, kept inputs not left out, a kept input in an undecided group not thrown, the linear `some` made `every`.
+
+## Amendment: A196 — a pattern's first match in the worker runs compiled (2026-12-12)
+
+From A195 (backlog row A196). By default V8 runs a regular expression's first match in its bytecode interpreter and
+compiles it to machine code only for the next. A match that backtracks a lot runs about ten times slower interpreted.
+This holds for any pattern new to a worker: a fresh worker after a timeout, and can be for a pattern past the 16 the
+worker keeps (V8 shares a pattern's compiled code between RegExps of one source and flags in one isolate).
+
+Measured on Node 22.24, a copy of the worker's protocol, 60 runs each, V8's default (in-worker ms, median and p95; a
+fresh worker's first call, the same call again, a pattern new to a worker that has already matched):
+
+| pattern | inputs | first | again | new pattern |
+|---|---|---|---|---|
+| `^(?=e)(\w+\s?)+$` | twenty `e`, `!` | 44.2 / 46.0 | 4.6 / 4.8 | 44.5 / 46.8 |
+| `^(?=e)(\w+\s?)+$` | twenty-two `e`, `!` | 172.5 / 182.8 | 18.1 / 18.7 | 172.6 / 183.1 |
+| `^(?!x)Pay.*$` | four labels | 0.021 / 0.025 | 0.002 / 0.002 | 0.014 / 0.022 |
+| `^(?!x)row 4\d\d$` | 500 labels | 0.032 / 0.033 | 0.013 / 0.014 | 0.027 / 0.029 |
+| `(\w+) \1` | one sentence | 0.020 / 0.022 | 0.013 / 0.014 | 0.011 / 0.018 |
+| `activitymanager.*proc 19\d\d\d ` `i` | 20,000 log lines | 1.11 / 1.18 | 1.02 / 1.05 | 1.00 / 1.03 |
+
+The cost belongs to a pattern new to the worker, not to a new worker: the third column matches the first. The
+twenty-two `e` reading, which a compiled match decides in a fifth of the budget, timed out the first time.
+
+- Options. Running each pattern the worker compiles once on '' first, inside the timed request, was tried and
+  dropped: the match on '' can itself be the one that runs long. `(?:a?|b?){26}(?=.)` backtracks through its 26
+  repeats on '' before the lookahead fails, so `test('Sign in')`, true in 21 ms without it, threw RegexTimeoutError
+  naming `Sign in`, kept the input as timed out, and every new worker did it again: the pattern could never answer.
+  Taken instead: util/user-regex.ts sets V8's `--regexp-tier-up-ticks=0` beside `--enable-experimental-regexp-engine`,
+  so a pattern compiles on its first match. `--no-regexp-tier-up` measured the same in a worker, but set at runtime it
+  crashed the server started under tsx on its first request (exit 138 or 139, three runs of three, and
+  tests/mcp/server.test.ts failed; not traced, and a small script that sets it after running patterns does not crash).
+  The ticks keep V8 on its own tier-up path: a pattern at 0 is one already marked to compile on its next match. The
+  ticks set at runtime ran the server five runs of five. V8's flags are the process's, so the worker, started after, has it; set
+  before or after the experimental engine's flag, the `l` probe answers as it did.
+- Measured with the flag, through util/user-regex.ts on Node 22.24, a pattern new to the worker each time, 30 runs
+  (ms of the budget, median / p95; first call against the same call again): twenty `e` and a `!` 4.30 / 4.41 against
+  4.26 / 4.40; twenty-two `e` 17.06 / 17.75 against 16.95 / 17.70, where the default timed out. 60 runs, a first call:
+  `^(?!x)Pay.*$` on four labels 0.008 / 0.015 against 0.013 / 0.024 by default; `^(?!x)row 4\d\d$` on 500 labels
+  0.016 against 0.020; the `i` log grep on 20,000 lines 0.87 against 0.90: the common path unchanged within 0.01 ms.
+  The probe above answers true in 0.1 ms.
+- The flag is process-wide, so the main thread's patterns compile on their first match too: a pattern matched once
+  costs about 2 µs more (2,000 distinct one-shot patterns: 6.1 µs each against 4.3 µs), and a backtracking one is
+  spared the interpreter there as well. Where a Node refuses the flag, a first match is only slower.
+
+Tests: tests/util/user-regex.test.ts (a pattern no other test compiles costs the worker, on its first call on twenty
+`e` and a late failure, less than three times what the same call costs again; `(?:a?|b?){26}(?=.)` answers
+`test('Sign in')` true, twice, with no timeout). Hand mutants killed: the flag removed (the first call cost 43 ms
+against 13 ms, three times the second), the run on '' put back (the probe throws RegexTimeoutError). With
+`--no-regexp-tier-up` instead, tests/mcp/server.test.ts's two process tests fail on the crash.
