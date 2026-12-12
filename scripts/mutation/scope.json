@@ -231,7 +231,7 @@
     "group": "core",
     "tests": ["tests/interact/app-holder-text.test.ts"],
     "floor": 95,
-    "baseline": "96.80 % on 2026-11-06 (A10 code review, the unknown arm split, holdsTheApp; `npm run mutate -- --force` at f90086a8, cold): 125 mutants, 0 survived, 4 without coverage: the two never defaults, unreachable while the types hold"
+    "baseline": "97.04 % on 2026-12-12 (A203: heldReadAdvice gives the advice an unchecked wait's failed read carries, tests/interact/app-holder-text.test.ts asks it, a cast holder of another kind included; `npm run mutate -- --group core --force`, cold, 408 s, on main 59ba761c): 135 mutants, 131 killed, 0 survived, 4 without coverage — the `never` defaults of the closed switches, as before. Floor 95, two under the score's whole number"
   },
   "src/adapters/typeable.ts": {
     "group": "core",

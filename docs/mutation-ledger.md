@@ -239,6 +239,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/app-holder-text.ts
 
+- 97.04 % on 2026-12-12 (A203: heldReadAdvice gives the advice an unchecked wait's failed read carries, tests/interact/app-holder-text.test.ts asks it, a cast holder of another kind included; `npm run mutate -- --group core --force`, cold, 408 s, on main 59ba761c): 135 mutants, 131 killed, 0 survived, 4 without coverage — the `never` defaults of the closed switches, as before. Floor 95, two under the score's whole number
 - 96.88 % on 2026-11-06 (A10 review round 1, the never defaults, holdsIt's table, the link leads moved here; cold): 128 mutants, 0 survived, 4 without coverage: the two never defaults, unreachable while the types hold
 - 97.70 % on 2026-11-06 (A10, every word about what holds the app, moved here from android-chooser.ts, ios-system-alert.ts, ios-foreground.ts and mcp/tool-text.ts; cold): 87 mutants, 2 survived, 0 without coverage: both on appHolderText's `case 'none'` (the condition and the emptied string), equivalent, as a switch that falls off its end returns undefined too
 
