@@ -11,13 +11,17 @@ import { listedSurface, type ListToolsResult } from '../helpers/listed-tools.js'
  * clause or by moving detail to skill/references/tools.md — what an agent needs only once a reply has told it something
  * went wrong, edge-case wording, per-platform mechanics — while each description keeps what an agent needs to choose
  * the tool and call it right the first time, and the rules tests/mcp/tool-descriptions.test.ts pins. The room left
- * under this number, about 3 % when it was set, is for a change in flight, not a target to fill.
+ * under this number, about 3 % when it was set, is for a change in flight, not a target to fill. A trim that leaves
+ * more than HEADROOM_MAX of it fails until this number comes down with it, so room freed is not room to spend later.
  *
  * The arguments no schema describes — launch_app.clearState, terminate_app.appId, open_deep_link.url, swipe's
  * coordinates, type_text.text, press_key.key — stay undescribed and unlisted: their tools' descriptions and names say
  * them.
  */
 const BUDGET_BYTES = 30_045;
+
+/** The most room a trim may leave under BUDGET_BYTES before the number must come down: 5 %. */
+const HEADROOM_MAX = 0.05;
 
 /**
  * Claude Code cuts an MCP server's instructions and each tool description past CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH
@@ -39,6 +43,11 @@ describe('the tool surface an agent loads every session', () => {
   it(`instructions + tools/list stay within ${BUDGET_BYTES} bytes`, () => {
     const bytes = Buffer.byteLength(listed.instructions) + Buffer.byteLength(JSON.stringify(listed.tools));
     expect(bytes).toBeLessThanOrEqual(BUDGET_BYTES);
+  });
+
+  it(`BUDGET_BYTES leaves no more than ${HEADROOM_MAX * 100} % room: a trim lowers it`, () => {
+    const bytes = Buffer.byteLength(listed.instructions) + Buffer.byteLength(JSON.stringify(listed.tools));
+    expect(bytes, `lower BUDGET_BYTES to about ${Math.ceil(bytes * 1.03)} (ADR 0049)`).toBeGreaterThanOrEqual(Math.floor(BUDGET_BYTES * (1 - HEADROOM_MAX)));
   });
 
   it(`the instructions and every description fit Claude Code's default cut (${CLIENT_CUT_CHARS} characters)`, () => {

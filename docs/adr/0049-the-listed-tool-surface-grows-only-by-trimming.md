@@ -66,3 +66,10 @@ straight off the tree it asked for (review round 1).
   description points there. The instructions already send an agent to tools.md (their last line).
 - tools.md is the only place that holds some facts now. Its pins in tests/mcp/tool-descriptions.test.ts and
   tests/docs/tools-arguments.test.ts keep it in step with the code.
+
+## Amendment: room freed comes off the budget (A212, 2026-12-12)
+
+A raise is a one-line edit, and a trim that leaves its room under the budget leaves it for the next change to spend.
+tests/mcp/tool-surface-budget.test.ts now fails when the surface sits more than 5 % (`HEADROOM_MAX`) under
+`BUDGET_BYTES`, and its message names the number to lower it to (the surface plus about 3 %). A trim therefore lowers
+the budget in the same diff, and the budget only goes down unless an amendment here raises it.
