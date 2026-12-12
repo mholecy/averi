@@ -2514,19 +2514,18 @@ describe('round — `fully: true` on a row as tall as its list (D52, WDA)', () =
     );
   });
 
-  it('the `clickable` stop in landscape says no line was looked for, and that in portrait one may be found (A205)', () => {
-    const played = play(FULLY, [tallRow(-10, 900, null)]);
-    const stopped = played.outcome as Extract<NonNullable<Played['outcome']>, { kind: 'clickable' }>;
-    expect(stopped).not.toHaveProperty('unsearched');
+  it('the `clickable` stop on a box not taller than wide says no line was looked for, the box read, and the way upright (A205)', () => {
+    const portrait = play(FULLY, [tallRow(-10, 900, null)]);
+    expect(portrait.outcome).not.toHaveProperty('unsearched');
     const TURNED: Rect = { x: 0, y: 0, width: 2220, height: 1080 };
     const wideRow = node({ role: 'button', identifier: 'row', rect: { x: 24, y: -10, width: 2172, height: 1100 } });
     const turned = play(FULLY, [{ tree: wda([wideRow]), found: [wideRow], screen: { box: TURNED, boxes: [TURNED], oriented: TURNED, from: 'device' } }]);
-    expect(turned.outcome).toMatchObject({ kind: 'clickable', swipes: 0, node: { identifier: 'row' }, unsearched: true });
-    expect(scrollFailure({ ...stopped, unsearched: true }, 'id:row').message).toBe(
-      'scroll_until id:row stopped before any swipe — element is in the viewport but CLIPPED at top/bottom, 97% of it is in the viewport — ' +
-        'a swipe down over the screen whole would touch down and lift off inside button id:row (24,-10 354x900), which takes a click, and may press it — ' +
-        'no line across the screen clear of it is looked for in landscape, and none was sent — if the element lies in content that scrolls there, swipe that content yourself ' +
-        '(swipe, with coordinates that start or end off that node), then scroll_until it; in portrait one may be found. Last rect {"x":24,"y":-10,"width":354,"height":900} in a 402x874 viewport',
+    expect(turned.outcome).toMatchObject({ kind: 'clickable', swipes: 0, node: { identifier: 'row' }, unsearched: { width: 2220, height: 1080 } });
+    expect(failureOf(turned, 'id:row').message).toContain(
+      'a swipe down over the screen whole would touch down and lift off inside button id:row (24,-10 2172x1100), which takes a click, and may press it — ' +
+        'a line clear of it is looked for only on a screen taller than wide, and this one reads 2220x1080, and none was sent — if the element lies in content that scrolls there, ' +
+        'swipe that content yourself (swipe, with coordinates that start or end off that node), then scroll_until it — or, if the device is held sideways, turn it upright, ' +
+        'where such a line is looked for. Last rect',
     );
   });
 

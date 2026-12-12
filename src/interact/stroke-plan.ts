@@ -419,13 +419,15 @@ export type StrokeRefusal = ({ readonly of: 'noRoom' } & NamedNoRoom) | ({ reado
 
 /**
  * The node a stroke over the gesture box whole would press (`StrokeRefusal`'s `clickable`): `node`, the smallest of
- * those taking a click that it would press (`pressLane`), and the stroke's `toward`. `unsearched`: the box is not
- * portrait, so no lane clear of the node was looked for, not none found.
+ * those taking a click that it would press (`pressLane`), and the stroke's `toward`. `unsearched`: the box's size,
+ * when it is not taller than wide, so no lane clear of the node was looked for, not none found. The box's shape, not
+ * how the device is held: a portrait screen whose tree reads sideways (ui-tree/geometry.ts#windowTurnsScreen's known
+ * costs) or a square one gives it too.
  */
 export interface ClickableUnder {
   readonly node: QuotedNode;
   readonly toward: Direction;
-  readonly unsearched?: true;
+  readonly unsearched?: { readonly width: number; readonly height: number };
 }
 
 /**
@@ -546,7 +548,10 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: { ...points.from }, roomless: room?.roomless ?? [] });
   const press = read?.facts.scene.presentedAt(points.from, read.target);
   if (press !== undefined) return { of: 'hold', presented: { ...press, touchDown: points.from }, memory: remembered };
-  if (lane.pressed !== undefined) return refuse({ of: 'clickable', node: quoted(lane.pressed), toward, ...(lane.unsearched && { unsearched: true }) });
+  if (lane.pressed !== undefined) {
+    const unsearched = lane.unsearched && { width: lane.box.width, height: lane.box.height };
+    return refuse({ of: 'clickable', node: quoted(lane.pressed), toward, ...(unsearched && { unsearched }) });
+  }
   const stroke: PlannedStroke = {
     toward,
     reach,
