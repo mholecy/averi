@@ -108,7 +108,11 @@ import { sleep } from '../util/sleep.js';
  * from it), plus the read in flight when it ends: no read is STARTED at or
  * after the deadline, but one already started is idb's, under its own 15 s
  * budget (ios-tree-source.ts) — so a launch on a hung idb takes up to
- * 15 s before its "could not check" note. And nothing is cached about a
+ * 15 s before its "could not check" note. On WDA, an ask that lands while a
+ * start's session is being opened waits for that opening first: about 21.5 s
+ * past the bound at worst (two hung `POST /session`s of 10 s, then a drain of
+ * about 1.4 s), rare, since the POST takes 2–3 ms (ADR 0046's A217
+ * amendment). And nothing is cached about a
  * never-matching app: a localized display name costs the full window and a
  * note on EVERY launch — N windows for an ensure_state ladder with N launch
  * rungs.
@@ -128,7 +132,9 @@ import { sleep } from '../util/sleep.js';
  * amendment), so even a project's first launch waits on WDA's answer.
  * Cost there: one `/wda/activeAppInfo` per ask (unmeasured, estimated tens of
  * ms; D48's device check) — an ask in flight at the bound is under
- * WdaServer's ACTIVE_APP_TIMEOUT_MS.
+ * WdaServer's ACTIVE_APP_TIMEOUT_MS, after the opening of a session in flight
+ * (WdaServer.activeAppInfo; up to 2×SESSION_TIMEOUT_MS plus a drain when the
+ * POST hangs).
  *
  * After `openDeepLink` only for the project's own scheme (ADR 0032's D49a
  * amendment). A link may legitimately bring ANOTHER app forward (a universal

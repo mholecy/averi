@@ -140,7 +140,11 @@ export class WdaTreeSource implements IosTreeSource {
    *   starts a WDA whose build is cached before `simctl launch`,
    *   startBeforeLaunch).
    * - up → `bundle` with the payload's `value.bundleId`, `unlabelled` when it
-   *   is not a non-empty string; WDA's error (port, log) when the ask fails —
+   *   is not a non-empty string (a start up whose session is still being
+   *   opened is asked once it is open, WdaServer.activeAppInfo — only an
+   *   answer carrying that session is read; a start that does not keep its
+   *   session throws notUp, remembered for that generation like any failed
+   *   ask); WDA's error (port, log) when the ask fails —
    *   asked once per WDA child until it proves it answers: after a failed
    *   ask the same child is not asked again — the remembered error is thrown
    *   at once, so every later launch still carries its "could not check"

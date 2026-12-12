@@ -311,13 +311,20 @@ export class WdaServer {
    * NEVER starts WDA (no ensureRunning) and never restarts it: one request
    * under ACTIVE_APP_TIMEOUT_MS; a refusal, a timeout or an HTTP error
    * fails naming the port and the log, like source(). Callers ask
-   * upGeneration() first. Asked of a start up with its session open
-   * (ownStart), an answer that does not carry that session's id is refused
-   * and the start given up (ownAnswer), as source()'s is.
+   * upGeneration() first; asked of no start up, it asks as it is, unchecked.
+   * Asked of a start up, the answer must carry the session that start opened
+   * (ownStart), or it is refused and the start given up (ownAnswer), as
+   * source()'s is. A start up whose session is still being opened is waited
+   * for (the attempt in flight, openSession's own budget) and asked once it is
+   * open — never asked before, when no answer could be told ours (ADR 0046's
+   * A217 amendment); a start that does not keep it fails (notUp), nothing sent.
    */
   async activeAppInfo(): Promise<unknown> {
+    if (this.upGeneration() === undefined) return this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS);
+    if (this.ownStart() === undefined) await this.inflight?.catch(() => undefined);
+    // Nothing async between this and the GET: a look, a stop or an exit may land while the session opens.
     const start = this.ownStart();
-    if (start === undefined) return this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS);
+    if (start === undefined) throw this.notUp('/wda/activeAppInfo was not sent');
     return this.ownAnswer(start, '/wda/activeAppInfo', await this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS));
   }
 
