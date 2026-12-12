@@ -1156,10 +1156,12 @@ export class AndroidAdapter implements DeviceAdapter {
    * emulator-5554 (2026-12-12, A169; tests/fixtures/touchable-witness-api33-a169.json):
    * median 24.5 ms, 90th percentile 29.3 ms over 1084 reads with the band up,
    * 23.3 ms keyboard down — against 18.4 ms for keyboardWitness's own call
-   * beside it. Its `mInputShown` read true in every read the input method
-   * said shown and false in every one it said hidden, docked (the recorded
-   * capture tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json)
-   * and floating, so keyboardPanels hands it up as the reading's witness. Asked
+   * beside it. Its `mInputShown` agreed with that call's, read one call
+   * later, in all but 5 of 1447 reads, each a keyboard coming up or going
+   * (ADR 0027's A169 amendment); docked, the recorded capture
+   * tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json reads
+   * it right shown and hidden. keyboardPanels hands it up as the reading's
+   * witness. Asked
    * per keyboard READ that finds the band up (the tap guard's looks, a pixel
    * poll round, a scroll_until round), never while the keyboard reads hidden
    * or unknown. `; true` ends the line so a grep that matched nothing does not

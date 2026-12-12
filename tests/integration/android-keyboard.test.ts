@@ -92,8 +92,9 @@ describe('the keyboard guard through AndroidAdapter and adb', () => {
       return out('');
     };
     const { note } = await tapElement(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), 'id:home_tile', { eyes: NO_EYES, ambiguous: 'refuse', pollMs: 1 });
-    // The veto by the region call's own `mInputShown=false` (A169): each stale round is the band and that one call.
-    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, query, touchable, query, dump, dump, 'adb -s emulator-5554 shell input tap 249 1466']);
+    // The veto by the region call's own `mInputShown=false` (A169): each stale round is the band and that one call; the
+    // clearing round's target, once settled, is judged on a fresh reading (one more band read).
+    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, query, touchable, query, dump, dump, query, 'adb -s emulator-5554 shell input tap 249 1466']);
     expect(note).toBe('the window state reported a soft keyboard over id:home_tile that the input method denied; waited 1000ms for it to clear');
   });
 

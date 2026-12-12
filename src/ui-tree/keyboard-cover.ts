@@ -87,10 +87,17 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  * first look's `over`; 3 without the panels call's word), `back`, then the
  * look after it — 1 more when the keyboard went, 2 when it still reads
  * shown; a witness veto adds, per re-check round (`over` on a fresh
- * reading), 2 while the point stays covered (3 without the word) or shown
- * but elsewhere (state, panels), or 1 once it reads hidden or unknown, at
- * most six rounds (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 12
- * at worst, 18 when no panels call carries the word. A
+ * reading), 2 while the point stays covered (3 without the word); once the
+ * old point reads clear — 1 hidden or unknown, 2 shown elsewhere (state,
+ * panels) — the target is settled again and judged on ANOTHER fresh
+ * reading, never the round's first (its frame and word are from before the
+ * settle's reads, A169): 1 more hidden or unknown, 2 shown (clear, or
+ * covered on the panels call's word), 3 covered without it. A round is
+ * thus 1 to 4 calls (5 without the word), at most six rounds
+ * (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 24 at worst, 30
+ * when no panels call carries the word; the common cases, a point that
+ * stays covered (12 over six rounds) and a keyboard that goes (2 in the
+ * clearing round), stay far below. A
  * `scroll_until` confirming read (scroll-rounds.ts#SETTLE_CONFIRM_READS, up
  * to 3 after a stroke, besides a slowing fling's reads, bounded by the
  * deadline) is a round like any other and pays the same; how many rounds
@@ -100,6 +107,7 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  * tests/interact/scroll-rounds.test.ts.
  *
  * A reading is of ONE moment: build one per look, per round, per tree, and
+ * a fresh one for any question asked after a wait (a settle's reads), and
  * never hold one across them — it remembers what the oracle answered, and a
  * witness kept past its round is a hazard (a stale window on one round can
  * be followed by a real keyboard; a confirmed one can be hidden by the
