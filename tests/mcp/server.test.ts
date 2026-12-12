@@ -1,10 +1,13 @@
-import type { ChildProcess } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { execFile, type ChildProcess } from 'node:child_process';
+import { copyFile, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TOOL_NAMES } from '../helpers/tool-names.js';
 
 /**
@@ -17,11 +20,13 @@ import { TOOL_NAMES } from '../helpers/tool-names.js';
  * tests/mcp/tools.test.ts's, in memory; the shutdown policy is
  * tests/mcp/lifecycle.test.ts's.
  *
- * Run from source through the LOCAL tsx loader (a devDependency, resolved
- * from node_modules — no dist, no npx, no network): `node --import tsx` is
- * one process, so the SIGTERM below reaches the server itself rather than a
- * CLI wrapper. The SDK transport gives the child a minimal environment, so
- * vitest's NODE_OPTIONS are not inherited.
+ * Those two run from source through the LOCAL tsx loader (a devDependency,
+ * resolved from node_modules — no dist, no npx, no network): `node --import
+ * tsx` is one process, so the SIGTERM below reaches the server itself rather
+ * than a CLI wrapper. A third spawn starts the entry as a client does, built
+ * and under plain node (A209, its describe below). The SDK transport gives
+ * each child a minimal environment, so vitest's NODE_OPTIONS are not
+ * inherited.
  */
 
 const repoFile = (path: string) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
@@ -94,5 +99,65 @@ describe('the stdio entry (src/mcp/server.ts), as a process', () => {
     await client.close();
     expect(await exited).toEqual({ code: 0, signal: null });
     expect(Date.now() - t0, 'exited on the SIGTERM, not the EOF').toBeLessThan(1_500);
+  });
+});
+
+/**
+ * A209: the tests above run the source under tsx, source maps on; a client runs `node dist/mcp/server.js`, source maps
+ * off. What differs between the two shows only there: a module named by its `.ts` file, a file read beside the source,
+ * the V8 flags util/user-regex.ts#V8_FLAGS sets at runtime (ADR 0048) in another process. So the built entry is started
+ * too, built fresh here rather than read from dist/, which may be stale or missing: the project's own
+ * tsconfig.json compiled into a package folder of the run's temporary root (tests/setup/temp-root.ts), package.json
+ * copied beside it (util/version.ts reads `../../package.json`), the checkout's node_modules linked in, as
+ * scripts/release/pack-smoke.ts lays out the packed one. tsc takes about 1.5 s on an idle machine.
+ */
+describe('the built stdio entry (package.json\'s bin), as a client starts it (A209)', () => {
+  // The node_modules this test resolves from: a worktree may borrow its parent checkout's.
+  const nodeModules = (() => {
+    const typescript = createRequire(import.meta.url).resolve('typescript');
+    return typescript.slice(0, typescript.lastIndexOf(`${sep}node_modules${sep}`) + `${sep}node_modules`.length);
+  })();
+  let packageDir = '';
+  let pkg: { version: string; bin: Record<string, string> };
+
+  beforeAll(async () => {
+    packageDir = await mkdtemp(join(tmpdir(), 'averi-built-server-'));
+    pkg = JSON.parse(await readFile(repoFile('package.json'), 'utf8')) as typeof pkg;
+    await copyFile(repoFile('package.json'), join(packageDir, 'package.json'));
+    await symlink(nodeModules, join(packageDir, 'node_modules'), 'dir');
+    await promisify(execFile)(process.execPath, [join(nodeModules, 'typescript', 'bin', 'tsc'), '-p', repoFile('tsconfig.json'), '--outDir', join(packageDir, 'dist')]);
+  }, 120_000);
+
+  afterAll(async () => {
+    if (packageDir !== '') await rm(packageDir, { recursive: true, force: true });
+  });
+
+  it('answers initialize and tools/list, refuses a grep that does not compile and answers on, and exits 0 on stdin\'s end', { timeout: 30_000 }, async () => {
+    const bin = Object.values(pkg.bin);
+    expect(bin).toEqual(['dist/mcp/server.js']);
+    const transport = new StdioClientTransport({ command: process.execPath, args: [join(packageDir, bin[0])], cwd: packageDir, stderr: 'pipe' });
+    let stderr = '';
+    transport.stderr?.on('data', (chunk: Buffer) => (stderr += chunk.toString('utf8')));
+    const client = new Client({ name: 'server-test-built', version: '0' });
+    let exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }> | undefined;
+    try {
+      await client.connect(transport);
+      const child = (transport as unknown as { _process: ChildProcess })._process;
+      expect(child, 'StdioClientTransport._process renamed?').toBeDefined();
+      exited = new Promise((resolve) => child.once('exit', (code, signal) => resolve({ code, signal })));
+
+      expect(client.getServerVersion()).toMatchObject({ name: 'averi', version: pkg.version });
+      expect((await client.listTools()).tools.map((t) => t.name)).toEqual([...TOOL_NAMES]);
+      const refused = await client.callTool({ name: 'get_logs', arguments: { platform: 'android', grep: 'tpm(', maxLines: 0 } });
+      expect(refused.isError).toBe(true);
+      expect(JSON.stringify(refused.content)).toContain('not a valid regular expression');
+      expect((await client.listTools()).tools).toHaveLength(TOOL_NAMES.length);
+    } catch (e) {
+      throw new Error(`${e instanceof Error ? e.message : String(e)} — the built server's stderr: ${stderr}`, { cause: e });
+    } finally {
+      await client.close();
+    }
+    // An idle server ends on stdin's end, handled or not: the exit code is what this asks, never a crash's signal.
+    expect(await exited, `the built server's stderr: ${stderr}`).toEqual({ code: 0, signal: null });
   });
 });
