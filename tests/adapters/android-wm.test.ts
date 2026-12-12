@@ -203,6 +203,7 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
     expect(parseImeInsets(one)).toEqual({ state: 'unknown' });
     expect(parseStatusBand(one)).toBeUndefined();
     expect(parseNavigationBand(one)).toBeUndefined();
+    expect(parseSideGestureInsets(one + '        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220] visible=true\n')).toStrictEqual({});
   });
 
   it('display 0\'s block: the chooser on display 1 is not display 0\'s focus, whichever display the dump lists first', () => {
@@ -649,6 +650,7 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     expect(parseSideGestureInsets(lines(LEFT, SIDE('RIGHT', '[998,0][1080,2220]', 'false')))).toStrictEqual({ leftGestureInset: 82 });
     expect(parseSideGestureInsets(`${lines(LEFT, RIGHT)}        mSource=InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][300,2220] visible=true\n`)).toStrictEqual(BOTH);
     expect(parseSideGestureInsets(lines(LEFT, RIGHT) + lines(LEFT, RIGHT))).toStrictEqual(BOTH); // two that agree, no display header
+    expect(parseSideGestureInsets(lines('        InsetsSource frame=[0,0][300,2220] visible=true', LEFT, RIGHT))).toStrictEqual(BOTH); // an untyped entry is skipped
     expect(parseSideGestureInsets(display(FRAMES(1080, 2280), SIDE('LEFT', '[0,0][82,2280]')))).toStrictEqual({ leftGestureInset: 82 }); // the display's own height
   });
 
@@ -658,7 +660,9 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     ['no side entry at all', lines('        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true')],
     ['an empty dump', ''],
     ['entries that do not read fully (no visible=)', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220]', '        InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220]')],
+    ['entries with no frame', lines('        InsetsSource type=ITYPE_LEFT_GESTURES visible=true', '        InsetsSource type=ITYPE_RIGHT_GESTURES visible=true')],
     ['a malformed frame', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82] visible=true')],
+    ['frames a pixel below the display\'s top, as tall as it', lines(SIDE('LEFT', '[0,1][82,2221]'), SIDE('RIGHT', '[998,1][1080,2221]'))],
     ['each side\'s frame at the other side', lines(SIDE('LEFT', '[998,0][1080,2220]'), SIDE('RIGHT', '[0,0][82,2220]'))],
     ['frames off their edges by a pixel', lines(SIDE('LEFT', '[1,0][82,2220]'), SIDE('RIGHT', '[998,0][1079,2220]'))],
     ['frames short of the display\'s top', lines(SIDE('LEFT', '[0,1][82,2220]'), SIDE('RIGHT', '[998,1][1080,2220]'))],

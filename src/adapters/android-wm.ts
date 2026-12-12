@@ -607,8 +607,9 @@ export function parseStatusBand(dump: string): number | undefined {
  */
 export function parseNavigationBand(dump: string): number | undefined {
   const block = defaultDisplayBlock(dump);
-  const size = block === undefined ? undefined : uprightDisplaySize(block);
-  if (block === undefined || size === undefined) return undefined;
+  if (block === undefined) return undefined;
+  const size = uprightDisplaySize(block);
+  if (size === undefined) return undefined;
   const { w, h } = size;
   /** What each navigation-bar entry says: its top, or 'none' (hidden, unread, or not a bar across the display's bottom). */
   const entries = new Set<number | 'none'>();
@@ -658,8 +659,9 @@ function uprightDisplaySize(block: string): { w: number; h: number } | undefined
  */
 export function parseSideGestureInsets(dump: string): { leftGestureInset?: number; rightGestureInset?: number } {
   const block = defaultDisplayBlock(dump);
-  const size = block === undefined ? undefined : uprightDisplaySize(block);
-  if (block === undefined || size === undefined) return {};
+  if (block === undefined) return {};
+  const size = uprightDisplaySize(block);
+  if (size === undefined) return {};
   const { w, h } = size;
   /** What each side's entries say: its inset's inner edge, or 'none'. */
   const left = new Set<number | 'none'>();
@@ -668,12 +670,11 @@ export function parseSideGestureInsets(dump: string): { leftGestureInset?: numbe
     const type = body.match(INSETS_TYPE_RE)?.[1];
     const side = type === LEFT_GESTURES_INSETS_TYPE ? left : type === RIGHT_GESTURES_INSETS_TYPE ? right : undefined;
     if (side === undefined) continue;
-    const frame = body.match(INSETS_FRAME_RE)?.[1];
+    const rect = parseBounds(body.match(INSETS_FRAME_RE)?.[1]); // no frame: an empty rect, no inset
     const visible = body.match(INSETS_VISIBLE_RE)?.[1];
-    const rect = frame === undefined ? undefined : parseBounds(frame);
-    const shaped = rect !== undefined && rect.y === 0 && rect.height === h && rect.width > 0 && 2 * rect.width < w;
-    const flush = side === left ? rect?.x === 0 : rect !== undefined && rect.x + rect.width === w;
-    side.add(!shaped || !flush || visible !== 'true' ? 'none' : side === left ? rect.width : rect.x);
+    const shaped = rect.y === 0 && rect.height === h && rect.width > 0 && 2 * rect.width < w;
+    const flush = side === left ? rect.x === 0 : rect.x + rect.width === w;
+    side.add(shaped && flush && visible === 'true' ? (side === left ? rect.width : rect.x) : 'none');
   }
   const edge = (entries: Set<number | 'none'>): number | undefined => {
     const [inset] = entries;

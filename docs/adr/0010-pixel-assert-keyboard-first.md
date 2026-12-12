@@ -1769,7 +1769,8 @@ tool's description is unchanged.
 
 **What does not change.** No planned stroke: the insets reach no judgement and no plan
 (`src/ui-tree/usable-screen.ts#UsableScreen` does not carry them), so A220's and A227's no side guard stands. Golden:
-Changed 0.
+Changed 0. Mutation (`npm run mutate -- --group android --force`): android-wm.ts 97.43 %, 817 mutants, 796 killed, every
+mutant of the new parser among them.
 
 **Residuals.** (1) API 34+ names the type `systemGestures` with a `sideHint`; no fixture holds a side entry of it, so
 none is read there (no note). (2) |dx| > |dy| is this note's line for "mainly sideways"; where between that and A227's
