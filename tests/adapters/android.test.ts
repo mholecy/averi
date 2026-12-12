@@ -1201,7 +1201,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
     `        InsetsSource id=ab460000 type=statusBars frame=${frame} visible=${visible} flags= sideHint=TOP boundingRects=null`;
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
 
-  it('viewport reads wm size, then `dumpsys window displays` with a 2 s budget, and reports the band with the screen — both memoized', async () => {
+  it('viewport reads wm size, then `dumpsys window displays` with a 2 s budget, and reports the bands with the screen — both memoized', async () => {
     const dump = await dumpsys('api33-keyboard-hidden');
     const calls: { full: string; timeoutMs?: number }[] = [];
     const fn: ExecFn = async (cmd, args, opts) => {
@@ -1918,5 +1918,75 @@ describe('AndroidAdapter.logs — the last N seconds by the device clock', () =>
       await expect(new AndroidAdapter({ drawnOverStrip, serial: 'e', exec: fn }).logs(bad)).rejects.toThrow(RangeError);
       expect(argvs).toEqual([]);
     }
+  });
+});
+
+describe('AndroidAdapter.sideGestureInsets — a raw swipe\'s back-gesture note: the kept read decides, a fresh peek confirms, nothing kept (A228)', () => {
+  const threeButton = () => readFile(new URL('../fixtures/truth/android-averi_lab-api33/bands-three-button.displays.txt', import.meta.url), 'utf8');
+  const turned = (dump: string) => dump.replace('DisplayFrames w=1080 h=2220 r=0', 'DisplayFrames w=2220 h=1080 r=1');
+  const drag = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
+
+  /** An adapter whose `dumpsys window displays` answers each call with the next of `dumps` (the last one repeated). */
+  const adapterOf = (dumps: string[]) => {
+    const calls: { full: string; timeoutMs?: number }[] = [];
+    let at = 0;
+    const fn: ExecFn = async (cmd, args, opts) => {
+      const full = [cmd, ...args].join(' ');
+      calls.push({ full, timeoutMs: opts?.timeoutMs });
+      if (full.endsWith('wm size')) return { stdout: Buffer.from('Physical size: 1080x2220\n'), stderr: '' };
+      const dump = dumps[Math.min(at++, dumps.length - 1)];
+      return { stdout: Buffer.from(dump), stderr: '' };
+    };
+    return { adapter: new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), calls: () => calls.map((c) => c.full.replace('adb -s emulator-5554 shell ', '')), timeouts: () => calls.map((c) => c.timeoutMs) };
+  };
+
+  it('kept portrait bands, then a landscape peek: no inset, and the kept bands are untouched', async () => {
+    const portrait = await dumpsys('api33-keyboard-hidden');
+    const { adapter, calls } = adapterOf([portrait, turned(portrait)]);
+    const before = await adapter.viewport();
+    expect(await adapter.sideGestureInsets(drag(40, 500, 320, 500))).toStrictEqual({});
+    expect(calls()).toEqual(['wm size', 'dumpsys window displays', 'dumpsys window displays']);
+    expect(await adapter.viewport()).toEqual(before);
+    expect(calls()).toHaveLength(3);
+  });
+
+  it('kept gesture insets, then a 3-button peek: no inset', async () => {
+    const { adapter, calls } = adapterOf([await dumpsys('api33-keyboard-hidden'), await threeButton()]);
+    await adapter.viewport();
+    expect(await adapter.sideGestureInsets(drag(1040, 1150, 760, 1150))).toStrictEqual({});
+    expect(calls()).toHaveLength(3);
+  });
+
+  it('no band kept and a sideways drag from the outer eighth: one peek under the 2 s budget, its insets — not kept', async () => {
+    const { adapter, calls, timeouts } = adapterOf([await dumpsys('api33-keyboard-hidden')]);
+    expect(await adapter.sideGestureInsets(drag(40, 1150, 320, 1150))).toStrictEqual({ left: 82, right: 998 });
+    expect(calls()).toEqual(['wm size', 'dumpsys window displays']);
+    expect(timeouts()[1]).toBe(2_000);
+    await adapter.viewport(); // the bands' own read: the peek was not kept as one
+    expect(calls()).toEqual(['wm size', 'dumpsys window displays', 'dumpsys window displays']);
+  });
+
+  it('a mid-screen swipe, or one from beside a kept inset: no adb call after the stroke', async () => {
+    const { adapter, calls } = adapterOf([await dumpsys('api33-keyboard-hidden')]);
+    await adapter.viewport();
+    const n = calls().length;
+    expect(await adapter.sideGestureInsets(drag(540, 1900, 540, 400))).toBeUndefined();
+    expect(await adapter.sideGestureInsets(drag(100, 1150, 400, 1150))).toBeUndefined();
+    expect(await adapter.sideGestureInsets(drag(1600, 540, 600, 540))).toBeUndefined(); // a landscape pager swipe: off the portrait box
+    expect(calls()).toHaveLength(n);
+  });
+
+  it('a failed peek is no inset (no note), and keeps nothing', async () => {
+    let failing = true;
+    const fn: ExecFn = async (cmd, args) => {
+      const full = [cmd, ...args].join(' ');
+      if (full.endsWith('wm size')) return { stdout: Buffer.from('Physical size: 1080x2220\n'), stderr: '' };
+      if (failing) throw new Error('adb: device offline');
+      return { stdout: Buffer.from(await dumpsys('api33-keyboard-hidden')), stderr: '' };
+    };
+    const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
+    expect(await adapter.sideGestureInsets(drag(40, 1150, 320, 1150))).toBeUndefined();
+    failing = false;
+    expect(await adapter.viewport()).toMatchObject({ statusBand: 66, navigationBand: 2154 });
   });
 });

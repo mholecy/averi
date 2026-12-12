@@ -1,5 +1,5 @@
 import { BOUNDS_PATTERN, parseBounds } from './android-bounds.js';
-import { rectArea, rectIntersection, rectText, sameRect, type FocusedWindow, type KeyboardWitness, type Rect, type SoftKeyboard } from './types.js';
+import { rectArea, rectIntersection, rectText, sameRect, type FocusedWindow, type KeyboardWitness, type Rect, type SideGestureInsets, type SoftKeyboard, type Stroke, inwardFromSideInset } from './types.js';
 
 /**
  * The window manager's and the input method's dumps (`dumpsys window …`, `dumpsys input_method`) as the adapter reads
@@ -410,6 +410,11 @@ const IME_INSETS_TYPES = new Set(['ITYPE_IME', 'ime']);
 const STATUS_BAR_INSETS_TYPES = new Set(['ITYPE_STATUS_BAR', 'statusBars']);
 /** The navigation bar's insets type: `ITYPE_NAVIGATION_BAR` up to Android 13 (in the real dumps, tests/fixtures), `navigationBars` from 14. */
 const NAVIGATION_BAR_INSETS_TYPES = new Set(['ITYPE_NAVIGATION_BAR', 'navigationBars']);
+/** The side gesture insets' types, `ITYPE_LEFT_GESTURES` and `ITYPE_RIGHT_GESTURES` up to Android 13 (in the real dumps, tests/fixtures). */
+const LEFT_GESTURES_INSETS_TYPE = 'ITYPE_LEFT_GESTURES';
+const RIGHT_GESTURES_INSETS_TYPE = 'ITYPE_RIGHT_GESTURES';
+/** The system gestures' type from Android 14 (WindowInsets.Type.toString), its side told by its frame alone: no fixture holds one. */
+const SYSTEM_GESTURES_INSETS_TYPE = 'systemGestures';
 /** A display's size and rotation as `dumpsys window displays` lists it, one line a display: `DisplayFrames w=1080 h=2220 r=0` (API 33 and 36 alike, tests/fixtures). */
 const DISPLAY_FRAMES_RE = /^[ \t]*DisplayFrames w=(\d+) h=(\d+) r=(\d+)[ \t]*$/gm;
 /**
@@ -605,10 +610,9 @@ export function parseStatusBand(dump: string): number | undefined {
 export function parseNavigationBand(dump: string): number | undefined {
   const block = defaultDisplayBlock(dump);
   if (block === undefined) return undefined;
-  const frames = [...block.matchAll(DISPLAY_FRAMES_RE)];
-  if (new Set(frames.map(([line]) => line.trim())).size !== 1) return undefined; // none, or several that differ
-  const [, w, h, r] = frames[0].map(Number);
-  if (r !== 0 || w > h) return undefined;
+  const size = uprightDisplaySize(block);
+  if (size === undefined) return undefined;
+  const { w, h } = size;
   /** What each navigation-bar entry says: its top, or 'none' (hidden, unread, or not a bar across the display's bottom). */
   const entries = new Set<number | 'none'>();
   for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
@@ -622,6 +626,86 @@ export function parseNavigationBand(dump: string): number | undefined {
   }
   const [band] = entries;
   return entries.size === 1 && band !== 'none' ? band : undefined;
+}
+
+/**
+ * The display's size out of its one `DisplayFrames w=… h=… r=…` line, when it is held upright: in its natural rotation
+ * (`r=0`) and itself portrait (`w <= h`). Undefined on no such line, several that do not all say the same, a turned
+ * display or a natural-landscape one — parseNavigationBand's reasons, which parseSideGestureInsets shares.
+ */
+function uprightDisplaySize(block: string): { w: number; h: number } | undefined {
+  const frames = [...block.matchAll(DISPLAY_FRAMES_RE)];
+  if (new Set(frames.map(([line]) => line.trim())).size !== 1) return undefined; // none, or several that differ
+  const [, w, h, r] = frames[0].map(Number);
+  return r !== 0 || w > h ? undefined : { w, h };
+}
+
+/**
+ * Android's side gesture insets out of `dumpsys window displays` (types.ts#SideGestureInsets): with gesture navigation, a
+ * drag that starts in one and moves inward is the back gesture (ADR 0010's A227 and A228 amendments, measured on API
+ * 33). The lines it reads are the display's InsetsState entries beside the bars' (parseNavigationBand: the same
+ * anchored tokens, the same display in its natural portrait rotation):
+ *
+ *   API 33 (tests/fixtures/dumpsys-window-displays-api33-*.txt, emulator Pixel_3a, 1080x2220, gesture navigation):
+ *     InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220] visible=true insetsRoundedCornerFrame=false
+ *     InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220] visible=true insetsRoundedCornerFrame=false
+ *   API 33, 3-button navigation (tests/fixtures/truth/android-averi_lab-api33/bands-three-button.displays.txt): the
+ *     same entries with empty frames, `[0,0][0,2220]` and `[1080,0][1080,2220]` — no inset;
+ *   API 34+: `type=systemGestures`, from AOSP's InsetsSource.dump, not captured with gesture navigation (the API 36
+ *     fixture is a keyguard capture and lists none, which says nothing of an unlocked screen): a `systemGestures`
+ *     entry of a side inset's shape is read as that side's, any other is skipped.
+ *
+ * The left inset is the frame's RIGHT edge (82), the right inset its LEFT edge (998), of a frame that runs down the
+ * whole display (y 0 to `h`) from that side's edge, is not empty and is narrower than half the display. Never guesses,
+ * side by side — no inset on that side on: no entry; an ITYPE entry that does not read fully (type, frame, visible), a
+ * hidden one or one of any other shape; several entries that do not all say the same. No display in its natural
+ * portrait rotation (a turned one, a natural-landscape one, no DisplayFrames line), neither side.
+ */
+export function parseSideGestureInsets(dump: string): SideGestureInsets {
+  const block = defaultDisplayBlock(dump);
+  if (block === undefined) return {};
+  const size = uprightDisplaySize(block);
+  if (size === undefined) return {};
+  const { w, h } = size;
+  /** What each side's entries say: its inset's inner edge, or 'none'. */
+  const left = new Set<number | 'none'>();
+  const right = new Set<number | 'none'>();
+  for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
+    const type = body.match(INSETS_TYPE_RE)?.[1];
+    const rect = parseBounds(body.match(INSETS_FRAME_RE)?.[1]); // no frame: an empty rect, no inset
+    const shown = body.match(INSETS_VISIBLE_RE)?.[1] === 'true' && rect.y === 0 && rect.height === h && rect.width > 0 && 2 * rect.width < w;
+    const atLeft = shown && rect.x === 0;
+    const atRight = shown && rect.x + rect.width === w;
+    if (type === LEFT_GESTURES_INSETS_TYPE) left.add(atLeft ? rect.width : 'none');
+    else if (type === RIGHT_GESTURES_INSETS_TYPE) right.add(atRight ? rect.x : 'none');
+    else if (type === SYSTEM_GESTURES_INSETS_TYPE && atLeft) left.add(rect.width);
+    else if (type === SYSTEM_GESTURES_INSETS_TYPE && atRight) right.add(rect.x);
+  }
+  const edge = (entries: Set<number | 'none'>): number | undefined => {
+    const [inset] = entries;
+    return entries.size === 1 && inset !== 'none' ? inset : undefined;
+  };
+  const l = edge(left);
+  const r = edge(right);
+  return { ...(l !== undefined && { left: l }), ...(r !== undefined && { right: r }) };
+}
+
+/** The share of the screen's width at each side a swipe may start in to be weighed with no inset kept (`mayBeBackGesture`). */
+const OUTER_SHARE = 8;
+
+/**
+ * Whether a raw swipe already sent may be the back gesture, asked with no adb call (AndroidAdapter.sideGestureInsets
+ * then reads the insets afresh only when it may). `screen` is `wm size`'s box, the display in its natural rotation,
+ * which never turns with it: any coordinate outside it, or a box wider than tall, is no candidate. Weighed against the
+ * insets the last band read kept, when it kept one; with none, against the outer eighth of the width on either side
+ * (135 px of 1080, past the 82-px inset).
+ */
+export function mayBeBackGesture(stroke: Stroke, screen: { width: number; height: number }, kept: SideGestureInsets | undefined): boolean {
+  const { width, height } = screen;
+  const inside = ({ x, y }: { x: number; y: number }): boolean => x >= 0 && x < width && y >= 0 && y < height;
+  if (height <= width || !inside(stroke.from) || !inside(stroke.to)) return false;
+  const insets = kept !== undefined && (kept.left !== undefined || kept.right !== undefined) ? kept : { left: width / OUTER_SHARE, right: width - width / OUTER_SHARE };
+  return inwardFromSideInset(stroke, insets) !== undefined;
 }
 
 /**

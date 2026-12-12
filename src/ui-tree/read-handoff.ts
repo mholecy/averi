@@ -188,6 +188,7 @@ export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'reads' | 'ac
   fallback: 'fact',
   noteDroppedTail: 'reads',
   focusedWindow: 'reads',
+  sideGestureInsets: 'reads',
   logs: 'reads',
   isAppRunning: 'reads',
   dispose: 'acts',

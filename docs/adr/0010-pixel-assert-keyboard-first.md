@@ -14,6 +14,7 @@ zone's line ends holds its line with more than TOUCH_SLOP above it (below). Amen
 gesture insets are not kept out of a stroke's touch-down; none in the corpus lies there (below). Amended 2026-12-12
 (A227, measurement): an injected inward drag from a side inset is taken as back; still no side guard (below).
 Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zone left the app; A201's keep-out stays (below).
+Amended 2026-12-12 (A228): a raw `swipe` moving inward from Android's side gesture insets gets the ⚠ note iOS's zone gets (below).
 
 ## Context
 
@@ -1610,7 +1611,8 @@ view, or a device measurement shows the drag taken as back (the drag above, sent
 1150` on the lab app with gesture navigation on). A227 (below) measured the drag taken as back and kept this decision:
 no tree shows such a view. (2) An app's gesture exclusion rects (Android's
 `setSystemGestureExclusionRects`) hand part of an inset back to the app; averi does not read them either. (3) A raw
-`swipe` starting in an inset gets no ⚠ line, unlike iOS's zone (`src/mcp/tool-text.ts#gestureZoneNote`).
+`swipe` starting in an inset gets no ⚠ line, unlike iOS's zone (`src/mcp/tool-text.ts#gestureZoneNote`); A228 (below)
+gives one to a raw `swipe` that starts in an inset and moves inward (`src/mcp/tool-text.ts#sideGestureNote`).
 
 ## Amendment: A227 — an injected inward drag from a side inset is taken as back; still no side guard (2026-12-12)
 
@@ -1660,9 +1662,8 @@ left it, its reopening condition now one fact short: a tree with a sideways scro
 a side.
 
 **Residuals.** (1) As A220's (1), its premise now measured: such a scroll view, stroked inward, goes back. (2) A raw
-`swipe` from inside an inset moving inward goes back, as the table shows, and gets no ⚠ line
-(`src/mcp/tool-text.ts#gestureZoneNote` is iOS's): an agent that asks for one may mean it, but is not told. The note
-needs the same adapter fact as the guard, and is the cheaper half of it. (3) Measured on one AVD (API 33, 82-px
+`swipe` from inside an inset moving inward goes back, as the table shows; an agent that asks for one may mean it, and
+is told so by a ⚠ line (A228, below: `src/mcp/tool-text.ts#sideGestureNote`). (3) Measured on one AVD (API 33, 82-px
 insets, back_gesture_inset_scale_left and _right unset, the default); a device with a wider inset (a higher "back sensitivity" setting) moves the
 410-px bound up, and an app's gesture exclusion rects (A220's (2)) hand part of an inset back.
 
@@ -1735,3 +1736,70 @@ scroller. No choice changes (golden Changed 0).
 ## Bug note
 
 docs/bugs/2026-10-06-pixel-assert-measures-the-keyboard-over-its-element.md
+
+## Amendment: A228 — a raw `swipe` inward from a side gesture inset gets a ⚠ note (2026-12-12)
+
+**Context.** A227's residual (2): a raw `swipe` an agent starts inside Android's side gesture inset and moves inward is
+taken as back (A227's table, by averi's own `input swipe` too), and the reply said nothing; iOS's home indicator zone
+has had its note since A201 (`src/mcp/tool-text.ts#gestureZoneNote`).
+
+**The fact.** `src/adapters/android-wm.ts#parseSideGestureInsets` reads the insets out of `dumpsys window displays`,
+the dump averi already takes for the bands: the default display's `InsetsSource type=ITYPE_LEFT_GESTURES` and
+`type=ITYPE_RIGHT_GESTURES` entries (API 33), and from API 34 `type=systemGestures` entries whose frame has a side
+inset's shape. A side's inset is read only when its frame is visible, runs down the whole display from that side's
+edge, is not empty and is narrower than half the display, and only on a display in its natural portrait rotation
+(`DisplayFrames … r=0`, `w <= h`: parseNavigationBand's rule, now shared as `uprightDisplaySize`). The left inset is
+carried as its right edge, the right inset as its left edge (`src/adapters/types.ts#SideGestureInsets`), never in
+`DeviceScreen`. Over the committed fixtures 65 of the 67 `dumpsys window displays` captures read 82 and 998 (pinned
+in tests/adapters/android-wm.test.ts). The 3-button capture (bands-three-button.displays.txt) lists both entries with
+empty frames, `[0,0][0,2220]` and `[1080,0][1080,2220]`, and reads none: the dump tells 3-button navigation by that.
+The API 36 dump lists no side entry, but it is a keyguard capture, so it is no evidence of what an unlocked API 36
+screen lists. The `systemGestures` reading is AOSP's type name on synthetic dumps, unmeasured. The read is measured
+on API 33 with gesture navigation only. On another API, or a dump in a shape not known, no ⚠ does not mean the drag
+is not back.
+
+**The edges, measured** (emulator-5554, averi_lab AVD, API 33, 1080x2220, gesture navigation, 2026-12-12). The lab
+app was opened before each drag by its deep link (`am start -W … averilab://cell/open dev.averi.lab`). Each drag was
+sent by averi's own path, `AndroidAdapter.swipe(…, 300)` built by `src/mcp/registry.ts#defaultFactory`, then
+`topResumedActivity` was read before and 1.5 s after. Two rounds each:
+
+| Drag | Both rounds |
+| --- | --- |
+| (81,1150) → (320,1150) | back: the launcher in front |
+| (82,1150) → (320,1150) | the lab stays |
+| (83,1150) → (320,1150) | the lab stays |
+| (997,1150) → (760,1150) | the lab stays |
+| (998,1150) → (760,1150) | back: the launcher in front |
+
+So the left inset is `x < 82` and the right `x ≥ 998`: the frames' own edges, which the note uses. Left after: the
+lab in front, the keyboard down.
+
+**The note.** `src/mcp/tool-text.ts#sideGestureNote` gives `⚠ the start (x,y) lies in Android's left side gesture
+inset (x < 82) and the drag moves inward, which Android takes as the back gesture`, or the right one's (`x ≥ 998`),
+for a stroke whose touch-down lies in an inset and that moves inward and more sideways than vertical (|dx| > |dy|,
+`src/adapters/types.ts#inwardFromSideInset`). A drag outward, a vertical one (A227's control at x 40, the app's),
+one at 45°, or a start outside the insets gets none. The swipe is sent as asked, and the note is read after it.
+
+**When the device is asked** (`src/adapters/android.ts#AndroidAdapter.sideGestureInsets`). A raw swipe reads no band
+into the kept ones. `wm size` gives the size, the natural rotation's, which does not turn with the screen. A stroke
+with any coordinate outside that portrait box (a landscape pager swipe from (1600,540)), or a box wider than tall,
+gets no note and no read. Otherwise `src/adapters/android-wm.ts#mayBeBackGesture` weighs the stroke against the insets
+the last band read kept. With none kept, it is weighed against the outer eighth of the width on either side (x < 135
+or ≥ 945 of 1080). Only a stroke that may be back is checked by one fresh `dumpsys window displays`. Its rotation, its
+insets and so its navigation mode give the note: none on a turned display, none with 3-button navigation, none on a
+failed read. That answer is not kept: a raw swipe never changes the bands every judgement reads, so a transient
+read cannot linger either. A swipe that is no candidate costs no adb call after the stroke, past the
+size's memo. Its worst case is the peek's 2 s bound (the bands' own), plus, on an adapter's first-ever call, `wm
+size` under exec's default timeout (`src/adapters/exec.ts#DEFAULT_TIMEOUT_MS`, 30 s). That call is the memo every
+size reader shares, so it is not given a bound of its own here. A failed size costs the note, never the reply
+(`src/mcp/tools.ts`). The tool's description is unchanged.
+
+**What does not change.** No planned stroke: the insets reach no judgement and no plan, so A220's and A227's
+decision, no side guard, stands. Golden: Changed 0. Mutation (`npm run mutate -- --group android --force`):
+android-wm.ts 97.59 %, 873 mutants, 852 killed, none of the 21 survivors in the A228 code.
+
+**Residuals.** (1) API 34+'s `systemGestures` is read by AOSP's name, not from a capture. (2) |dx| > |dy| is this
+note's line for "mainly sideways". Where between it and A227's vertical control the system stops taking the drag as
+back is not measured. (3) An app's gesture exclusion rects (A220's (2)) hand part of an inset back. The note does not
+read them, and may then warn of a back that does not come. (4) A kept inset narrower than the device's present one
+(the back sensitivity raised since the read) misses a start between the two: no peek, no note.

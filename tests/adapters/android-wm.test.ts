@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, parseNavigationBand, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
-import type { KeyboardWitness, Rect } from '../../src/adapters/types.js';
+import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, mayBeBackGesture, parseNavigationBand, parseSideGestureInsets, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
+import { inwardFromSideInset, type KeyboardWitness, type Rect } from '../../src/adapters/types.js';
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
 import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
 
@@ -203,6 +203,7 @@ describe('the one rule on synthetic two-display dumps (what the capture did not 
     expect(parseImeInsets(one)).toEqual({ state: 'unknown' });
     expect(parseStatusBand(one)).toBeUndefined();
     expect(parseNavigationBand(one)).toBeUndefined();
+    expect(parseSideGestureInsets(one + '        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220] visible=true\n')).toStrictEqual({});
   });
 
   it('display 0\'s block: the chooser on display 1 is not display 0\'s focus, whichever display the dump lists first', () => {
@@ -612,6 +613,141 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
 
   it('the API 36 fixture (a Pixel_4 AVD, 1080x2280) lists no navigation bar: no band', async () => {
     expect(parseNavigationBand(await dumpsys('api36-no-ime-source'))).toBeUndefined();
+  });
+});
+
+describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dumpsys window displays` (A228)', () => {
+  const SIDE = (side: 'LEFT' | 'RIGHT', frame: string, visible = 'true') =>
+    `        InsetsSource type=ITYPE_${side}_GESTURES frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
+  const LEFT = SIDE('LEFT', '[0,0][82,2220]');
+  const RIGHT = SIDE('RIGHT', '[998,0][1080,2220]');
+  const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
+  const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
+  const lines = (...l: string[]) => display(FRAMES(), ...l);
+  const BOTH = { left: 82, right: 998 };
+  const SYS = (frame: string, visible = 'true') => `        InsetsSource id=ab460007 type=systemGestures frame=${frame} visible=${visible} flags= sideHint=NONE boundingRects=null`;
+
+  it('every captured gesture-navigation dump reads 82 and 998; the 3-button capture\'s empty frames and the API 36 dump read none', () => {
+    const read = new Map(DISPLAYS.map(([name, dump]) => [name, parseSideGestureInsets(dump)]));
+    const none = [...read].filter(([, insets]) => Object.keys(insets).length === 0).map(([name]) => name);
+    expect(none.sort()).toEqual(['android-averi_lab-api33/bands-three-button.displays.txt', 'dumpsys-window-displays-api36-no-ime-source.txt']);
+    for (const [name, insets] of read) if (!none.includes(name)) expect(insets, name).toStrictEqual(BOTH);
+    expect(read.size).toBe(64); // with the three two-display captures (below): 65 of 67 read 82 and 998
+  });
+
+  it('the two-display captures read display 0\'s, 82 and 998', () => {
+    const twoDisplay = readdirSync(fixtures).filter((f) => f.startsWith('dumpsys-window-displays-') && f.includes(TWO_DISPLAY));
+    expect(twoDisplay).toHaveLength(3);
+    for (const f of twoDisplay) expect(parseSideGestureInsets(readFileSync(new URL(f, fixtures), 'utf8')), f).toStrictEqual(BOTH);
+  });
+
+  it('the real dumps by name: API 33 hidden and shown keyboard, the 3-button capture, API 36 (a keyguard capture: no evidence either way)', async () => {
+    expect(parseSideGestureInsets(await dumpsys('api33-keyboard-hidden'))).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(await dumpsys('api33-keyboard-shown'))).toStrictEqual(BOTH);
+    const threeButton = readFileSync(new URL('android-averi_lab-api33/bands-three-button.displays.txt', truth), 'utf8');
+    expect(threeButton).toContain('type=ITYPE_LEFT_GESTURES frame=[0,0][0,2220] visible=true');
+    expect(parseSideGestureInsets(threeButton)).toStrictEqual({});
+    expect(parseSideGestureInsets(await dumpsys('api36-no-ime-source'))).toStrictEqual({});
+  });
+
+  it('each side on its own: a wider inset reads its own edge; one side unread leaves the other; the `mSource=` copy is no second entry', () => {
+    expect(parseSideGestureInsets(lines(SIDE('LEFT', '[0,0][150,2220]'), SIDE('RIGHT', '[930,0][1080,2220]')))).toStrictEqual({ left: 150, right: 930 });
+    expect(parseSideGestureInsets(lines(LEFT))).toStrictEqual({ left: 82 });
+    expect(parseSideGestureInsets(lines(RIGHT))).toStrictEqual({ right: 998 });
+    expect(parseSideGestureInsets(lines(LEFT, SIDE('RIGHT', '[998,0][1080,2220]', 'false')))).toStrictEqual({ left: 82 });
+    expect(parseSideGestureInsets(`${lines(LEFT, RIGHT)}        mSource=InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][300,2220] visible=true\n`)).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(lines(LEFT, RIGHT) + lines(LEFT, RIGHT))).toStrictEqual(BOTH); // two that agree, no display header
+    expect(parseSideGestureInsets(lines('        InsetsSource frame=[0,0][300,2220] visible=true', LEFT, RIGHT))).toStrictEqual(BOTH); // an untyped entry is skipped
+    expect(parseSideGestureInsets(display(FRAMES(1080, 2280), SIDE('LEFT', '[0,0][82,2280]')))).toStrictEqual({ left: 82 }); // the display's own height
+  });
+
+  it.each([
+    ['the 3-button capture\'s empty frames', lines(SIDE('LEFT', '[0,0][0,2220]'), SIDE('RIGHT', '[1080,0][1080,2220]'))],
+    ['hidden insets (visible=false)', lines(SIDE('LEFT', '[0,0][82,2220]', 'false'), SIDE('RIGHT', '[998,0][1080,2220]', 'false'))],
+    ['no side entry at all', lines('        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true')],
+    ['an empty dump', ''],
+    ['entries that do not read fully (no visible=)', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220]', '        InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220]')],
+    ['entries with no frame', lines('        InsetsSource type=ITYPE_LEFT_GESTURES visible=true', '        InsetsSource type=ITYPE_RIGHT_GESTURES visible=true')],
+    ['a malformed frame', lines('        InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82] visible=true')],
+    ['frames a pixel below the display\'s top, as tall as it', lines(SIDE('LEFT', '[0,1][82,2221]'), SIDE('RIGHT', '[998,1][1080,2221]'))],
+    ['each side\'s frame at the other side', lines(SIDE('LEFT', '[998,0][1080,2220]'), SIDE('RIGHT', '[0,0][82,2220]'))],
+    ['frames off their edges by a pixel', lines(SIDE('LEFT', '[1,0][82,2220]'), SIDE('RIGHT', '[998,0][1079,2220]'))],
+    ['frames short of the display\'s top', lines(SIDE('LEFT', '[0,1][82,2220]'), SIDE('RIGHT', '[998,1][1080,2220]'))],
+    ['frames short of the display\'s bottom', lines(SIDE('LEFT', '[0,0][82,2219]'), SIDE('RIGHT', '[998,0][1080,2219]'))],
+    ['frames half the display wide', lines(SIDE('LEFT', '[0,0][540,2220]'), SIDE('RIGHT', '[540,0][1080,2220]'))],
+    ['no DisplayFrames line', `    mInsetsState:\n${LEFT}\n${RIGHT}\n`],
+    ['a turned display (r=1)', display(FRAMES(2220, 1080, 1), SIDE('LEFT', '[0,0][82,1080]'), SIDE('RIGHT', '[2138,0][2220,1080]'))],
+    ['a natural-landscape tablet (w > h at r=0)', display(FRAMES(2560, 1600), SIDE('LEFT', '[0,0][82,1600]'), SIDE('RIGHT', '[2478,0][2560,1600]'))],
+    ['no display header, sides that disagree (82 and 150; 998 and hidden)', lines(LEFT, RIGHT) + lines(SIDE('LEFT', '[0,0][150,2220]'), SIDE('RIGHT', '[998,0][1080,2220]', 'false'))],
+    ['API 34+\'s `systemGestures` hidden, or of no side inset\'s shape (a bottom band, the full width)', lines(SYS('[0,0][82,2220]', 'false'), SYS('[0,2154][1080,2220]'), SYS('[0,0][1080,2220]'))],
+  ])('no inset on %s', (_name, dump) => {
+    expect(parseSideGestureInsets(dump)).toStrictEqual({});
+  });
+
+  it('API 34+\'s `systemGestures` entries of a side inset\'s shape read as that side\'s (synthetic: no capture holds one); others beside them are skipped', () => {
+    expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[998,0][1080,2220]')))).toStrictEqual(BOTH);
+    expect(parseSideGestureInsets(lines(SYS('[0,2154][1080,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({ left: 90 });
+    expect(parseSideGestureInsets(lines(SYS('[990,0][1080,2220]')))).toStrictEqual({ right: 990 });
+    expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({}); // two that disagree
+    const other = (frame: string) => `        InsetsSource id=ab460006 type=tappableElement frame=${frame} visible=true flags= sideHint=NONE boundingRects=null`;
+    expect(parseSideGestureInsets(lines(other('[0,0][82,2220]'), other('[998,0][1080,2220]')))).toStrictEqual({}); // another type of a side's shape
+  });
+
+  it('a side frame half the display wide less a pixel reads; the display\'s width shared with the other side is not checked', () => {
+    expect(parseSideGestureInsets(lines(SIDE('LEFT', '[0,0][539,2220]')))).toStrictEqual({ left: 539 });
+    expect(parseSideGestureInsets(lines(SIDE('RIGHT', '[541,0][1080,2220]')))).toStrictEqual({ right: 541 });
+  });
+});
+
+describe('inwardFromSideInset and mayBeBackGesture — whether a raw swipe may be the back gesture (A228)', () => {
+  const drag = (fx: number, fy: number, tx: number, ty: number) => ({ from: { x: fx, y: fy }, to: { x: tx, y: ty } });
+  const INSETS = { left: 82, right: 998 };
+  const PORTRAIT = { width: 1080, height: 2220 };
+
+  it('inwardFromSideInset: the side, by the measured edges (81 and 998 back, 82 and 997 not); none outward, at 45° or steeper', () => {
+    expect(inwardFromSideInset(drag(81, 1150, 320, 1150), INSETS)).toBe('left');
+    expect(inwardFromSideInset(drag(82, 1150, 320, 1150), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(998, 1150, 760, 1150), INSETS)).toBe('right');
+    expect(inwardFromSideInset(drag(997, 1150, 760, 1150), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(40, 1150, 0, 1150), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(1040, 1150, 1079, 1150), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(40, 1150, 240, 950), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(40, 1150, 241, 950), INSETS)).toBe('left');
+    expect(inwardFromSideInset(drag(1040, 1150, 1040, 1150), INSETS)).toBeUndefined();
+    expect(inwardFromSideInset(drag(40, 1150, 320, 1150), {})).toBeUndefined();
+  });
+
+  it('mayBeBackGesture: from a kept inset when one is kept — 100 is no candidate beside a kept 82, though in the outer eighth', () => {
+    expect(mayBeBackGesture(drag(40, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(true);
+    expect(mayBeBackGesture(drag(100, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(1040, 1150, 760, 1150), PORTRAIT, { right: 998 })).toBe(true);
+    expect(mayBeBackGesture(drag(40, 1150, 320, 1150), PORTRAIT, { right: 998 })).toBe(false);
+    expect(mayBeBackGesture(drag(100, 1150, 320, 1150), PORTRAIT, { left: 82 })).toBe(false); // one side kept is kept insets
+    expect(mayBeBackGesture(drag(0, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(true); // the box's own edges are inside it
+    expect(mayBeBackGesture(drag(40, 0, 320, 0), PORTRAIT, INSETS)).toBe(true);
+  });
+
+  it('mayBeBackGesture: with none kept (no band read, or one that read no inset), the outer eighth on either side — x < 135 or ≥ 945 of 1080', () => {
+    for (const kept of [undefined, {}]) {
+      expect(mayBeBackGesture(drag(134, 1150, 400, 1150), PORTRAIT, kept)).toBe(true);
+      expect(mayBeBackGesture(drag(135, 1150, 400, 1150), PORTRAIT, kept)).toBe(false);
+      expect(mayBeBackGesture(drag(945, 1150, 700, 1150), PORTRAIT, kept)).toBe(true);
+      expect(mayBeBackGesture(drag(944, 1150, 700, 1150), PORTRAIT, kept)).toBe(false);
+      expect(mayBeBackGesture(drag(540, 1900, 540, 400), PORTRAIT, kept)).toBe(false); // mid-screen
+    }
+  });
+
+  it('mayBeBackGesture: any coordinate outside the portrait `wm size` box, or a box wider than tall, is no candidate', () => {
+    expect(mayBeBackGesture(drag(1600, 540, 600, 540), PORTRAIT, INSETS)).toBe(false); // a landscape pager swipe
+    expect(mayBeBackGesture(drag(40, 1150, 1080, 1150), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, 1150, 1079, 1150), PORTRAIT, INSETS)).toBe(true);
+    expect(mayBeBackGesture(drag(-1, 1150, 320, 1150), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, -1, 320, 0), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, 2220, 320, 2219), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, 2219, 320, 2220), PORTRAIT, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, 0, 320, 2219), { width: 1080, height: 2220 }, INSETS)).toBe(false); // steep
+    expect(mayBeBackGesture(drag(40, 500, 320, 500), { width: 2220, height: 1080 }, INSETS)).toBe(false);
+    expect(mayBeBackGesture(drag(40, 500, 320, 500), { width: 1080, height: 1080 }, INSETS)).toBe(false);
   });
 });
 

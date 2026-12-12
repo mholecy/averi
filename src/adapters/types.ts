@@ -99,6 +99,33 @@ export interface DeviceScreen {
 }
 
 /**
+ * Android's side gesture insets, in screen pixels: with gesture navigation a drag that starts at x below `left` (the
+ * left inset's right edge, 82 on the measured 1080x2220 emulator) or at or beyond `right` (the right inset's left edge,
+ * 998) and moves inward is the back gesture — measured taken so by averi's own `input swipe`, x 81 and 998 back, 82
+ * and 997 not (ADR 0010's A227 and A228 amendments). Read out of `dumpsys window displays`
+ * (android-wm.ts#parseSideGestureInsets); a side the dump shows no inset on is unset. Only a raw `swipe`'s ⚠ note reads
+ * them (`DeviceAdapter.sideGestureInsets`, mcp/tool-text.ts#sideGestureNote): no stroke averi plans is kept out of
+ * them (A220, A227).
+ */
+export interface SideGestureInsets {
+  left?: number;
+  right?: number;
+}
+
+/**
+ * Which side's inset `stroke` starts in and moves inward from, mainly sideways (|dx| > |dy|): the back gesture's shape
+ * (ADR 0010's A227 amendment; x 81 back and 82 not at the left, 998 back and 997 not at the right, A228). Undefined
+ * for a start outside both, a drag outward, one at 45° or steeper (a vertical drag in the inset is the app's).
+ */
+export function inwardFromSideInset({ from, to }: Stroke, insets: SideGestureInsets): 'left' | 'right' | undefined {
+  const dx = to.x - from.x;
+  if (Math.abs(dx) <= Math.abs(to.y - from.y)) return undefined;
+  if (insets.left !== undefined && from.x < insets.left && dx > 0) return 'left';
+  if (insets.right !== undefined && from.x >= insets.right && dx < 0) return 'right';
+  return undefined;
+}
+
+/**
  * A screen size that can be divided by, or swiped in: finite and positive on
  * both axes. The one spelling of "this size is usable".
  */
@@ -1432,6 +1459,17 @@ export interface DeviceAdapter {
    * `unknown`. Asked on a miss only (ui-tree/window-mark.ts), never per poll.
    */
   focusedWindow?(): Promise<FocusedWindow>;
+
+  /**
+   * Android's side gesture insets for a raw swipe already sent (`SideGestureInsets`), read for its ⚠ note alone (ADR
+   * 0010's A228 amendment). Undefined, with no adb call beyond the size's memo, unless the stroke may be the back
+   * gesture: mainly sideways and inward, every coordinate inside the `wm size` box (portrait), from an inset the last
+   * band read kept — or, with none kept, from the outer eighth of that width. Only then one fresh `dumpsys window
+   * displays` (2 s), whose answer is not kept: its insets when its display is in its natural portrait rotation, none
+   * when turned or with 3-button navigation; undefined on a failed read. Absent on iOS (its zone is
+   * `DeviceScreen.gestureBand`).
+   */
+  sideGestureInsets?(stroke: Stroke): Promise<SideGestureInsets | undefined>;
 
   /**
    * logcat / os_log excerpt for crash detection: the last `lastSeconds` seconds, counted back on the DEVICE's clock — a

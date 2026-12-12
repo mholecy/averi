@@ -11,7 +11,7 @@
  * with — the flow engine may not import this layer.
  */
 
-import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type Stroke, type UiNode } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
 import { rectText } from '../ui-tree/geometry.js';
@@ -58,7 +58,8 @@ export const typedText = (length: number): string => `Typed ${charactersText(len
  * direction and for raw coordinates alike — and on its own line below,
  * `⚠ <note>` when the direction's screen box was not witnessed as the screen
  * (interact/swipe.ts#ScreenBox's note), or when raw coordinates start in
- * iOS's home-indicator zone (`gestureZoneNote`).
+ * iOS's home-indicator zone (`gestureZoneNote`) or move inward from one of
+ * Android's side gesture insets (`sideGestureNote`).
  */
 export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string }): string =>
   `Swiped ${swipe.direction !== undefined ? `${swipe.direction} ` : ''}` +
@@ -74,6 +75,20 @@ export function gestureZoneNote(from: Point, screen: DeviceScreen): string | und
   const top = screen.gestureBand;
   if (top === undefined || screen.height <= screen.width || from.y < top) return undefined;
   return `the start (${from.x},${from.y}) lies in iOS's home-indicator zone (y ≥ ${top}), where iOS may take the drag as a system gesture`;
+}
+
+/**
+ * A raw swipe's note when it starts in one of Android's side gesture insets and moves inward, mainly sideways
+ * (adapters/types.ts#inwardFromSideInset): the back gesture's shape, which Android took as back for averi's own
+ * `input swipe` on API 33 (ADR 0010's A227 and A228 amendments). `insets` are the fresh read
+ * adapters/android.ts#AndroidAdapter.sideGestureInsets gives — none on a turned display or with 3-button navigation.
+ * The swipe is sent as asked. Undefined for any other stroke.
+ */
+export function sideGestureNote(stroke: Stroke, insets: SideGestureInsets): string | undefined {
+  const side = inwardFromSideInset(stroke, insets);
+  if (side === undefined) return undefined;
+  const where = side === 'left' ? `left side gesture inset (x < ${insets.left})` : `right side gesture inset (x ≥ ${insets.right})`;
+  return `the start (${stroke.from.x},${stroke.from.y}) lies in Android's ${where} and the drag moves inward, which Android takes as the back gesture`;
 }
 
 /**

@@ -14,7 +14,7 @@ import { DEFAULT_MAX_SWIPES, DEFAULT_SCROLL_TIMEOUT_MS, describeScrollResult, HE
 import { eyesOn } from '../verify/eyes.js';
 import { MIN_DRAG_MS, SWIPE_REACH_FRACTION, swipeScreen } from '../interact/swipe.js';
 import { tapElement } from '../interact/tap.js';
-import { deepLinkText, gestureZoneNote, launchText, snapshotNote, swipeText, tapText, typedText } from './tool-text.js';
+import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from './tool-text.js';
 import { EngineSession, launchApp } from '../flow/launch.js';
 import { appBuildPath } from '../flow/load.js';
 import { iosToolSettings, loadForCall, type ConfigPolicy, type IosToolSettings } from '../flow/tool-config.js';
@@ -524,10 +524,14 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       const { adapter } = await serve(p, TOOL_CONFIG.swipe(p), cp);
       const stroke = { from: { x: fromX, y: fromY }, to: { x: toX, y: toY } };
       await adapter.swipe(stroke.from, stroke.to, durationMs);
-      // iOS's size, read after the stroke (the adapter's memo) for the home-indicator note alone: a size slow to read
-      // never delays the swipe asked for, and one that cannot be read costs the note, never the reply.
-      const screen = adapter.platform === 'ios' ? await adapter.viewport().catch(() => undefined) : undefined;
-      const note = screen === undefined ? undefined : gestureZoneNote(stroke.from, screen);
+      // Read after the stroke for its note alone, so a slow read never delays the swipe asked for, and a failed one
+      // costs the note, never the reply: iOS's size (the adapter's memo) for the home-indicator zone; Android's side
+      // gesture insets, asked of the device only for a stroke that may be the back gesture (DeviceAdapter.sideGestureInsets).
+      const note = adapter.sideGestureInsets !== undefined
+        ? await adapter.sideGestureInsets(stroke).then((insets) => insets && sideGestureNote(stroke, insets), () => undefined)
+        : adapter.platform === 'ios'
+          ? await adapter.viewport().then((screen) => gestureZoneNote(stroke.from, screen), () => undefined)
+          : undefined;
       return text(swipeText({ ...stroke, ...(note !== undefined && { note }) }));
     },
   );
