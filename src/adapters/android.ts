@@ -1158,10 +1158,12 @@ export class AndroidAdapter implements DeviceAdapter {
    * 23.3 ms keyboard down — against 18.4 ms for keyboardWitness's own call
    * beside it. Its `mInputShown` agreed with that call's, read one call
    * later, in all but 5 of 1447 reads, each a keyboard coming up or going
-   * (ADR 0027's A169 amendment); docked, the recorded capture
-   * tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json reads
-   * it right shown and hidden. keyboardPanels hands it up as the reading's
-   * witness. Asked
+   * (ADR 0027's A169 amendment). Docked, the same (2026-12-12, A215;
+   * tests/fixtures/touchable-witness-api33-docked-a215.json): median 25.7 ms
+   * over 1377 reads with the band up, the region one rect equal to the band,
+   * the two words agreeing in all but 8 of 1875 reads, each a keyboard coming
+   * up or going (ADR 0027's A215 amendment). keyboardPanels hands it up as
+   * the reading's witness. Asked
    * per keyboard READ that finds the band up (the tap guard's looks, a pixel
    * poll round, a scroll_until round), never while the keyboard reads hidden
    * or unknown. `; true` ends the line so a grep that matched nothing does not

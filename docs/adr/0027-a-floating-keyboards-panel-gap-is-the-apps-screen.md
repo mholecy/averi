@@ -137,3 +137,51 @@ call's later word was of a moment the round's tree was not.
 
 The replayed captures are unchanged: they serve both commands, and a reading that no longer asks the second one
 replies the same.
+
+## Amendment: the A169 rounds repeated with Gboard docked (2026-12-12, backlog A215)
+
+A169's rounds were the AVD's floating Gboard only. The same three calls, in the same order and through `execFile`, ran
+with Gboard docked (emulator-5554, averi_lab AVD, API 33, 1080x2220, main cbc7e4ef; raw rounds in
+`tests/fixtures/touchable-witness-api33-docked-a215.json`, replayed through the real adapter and `readKeyboard` by
+`tests/integration/android-keyboard-docked.test.ts`). Gboard was docked by its own menu (the Floating toggle), and
+floated back after the run the same way. Its floating mode and position prefs and the panel's rect
+`(359,1269,1040,1912)` were as before, and k1, k4, k6, k7 and kf1–kf3 ran 7 ok after it. The sampler ran 8 s on the
+launcher with the keyboard down (110 rounds). Then it ran through a live golden run of k1, k3, k4, k5, k6, k7, k7f and
+kf1–kf3 (7 ok; the kf cases SKIP with the keyboard docked), 1765 rounds:
+
+| | rounds | TOUCHABLE_COMMAND median / p90 | INPUT_SHOWN_COMMAND median / p90 |
+|---|---|---|---|
+| band up (state shown) | 1377 | 25.7 / 32.2 ms | 19.3 / 24.2 ms |
+| keyboard down (live run) | 388 | 27.2 / 35.7 ms | 20.3 / 25.1 ms |
+| keyboard down (idle) | 110 | 26.3 / 40 ms | 18.8 / 30.7 ms |
+
+No call failed. The timing is A169's within a millisecond or two, so the saving holds docked: one
+`INPUT_SHOWN_COMMAND`, about 19 ms, per covered `over` and per `scroll_until` round that asks `corroborated`.
+
+**The cover.** Every band-up round read the docked band `[0,1398][1080,2220]`, 822 px. Its region in the same call was
+one rect equal to it (`SkRegion((0,1398,1080,2220))`). `panelsBeyond` admitted no panel and refused nothing, so the
+cover is the band alone, whole, with no gap. That is what the recorded capture `form-keyboard.ime.json` reads, and the
+replay holds it for all 1377 rounds.
+
+**The words.** The panels call's `mInputShown` agreed with the separate call's in 1757 of the 1765 live rounds and all
+110 idle ones. The 8 that did not are A169's two kinds of transition:
+
+- 3 coming up (rounds 219, 1026, 1545): the window read hidden, the panels call `false`, the separate call `true`.
+  `panels` is not asked of a hidden reading, so nothing changes.
+- 5 leaving (rounds 807, 936, 975, 1227, 1535): the band and the panels call read shown, the separate call 20–40 ms later
+  read hidden, and the next round read hidden on all three. This is A169's widened race, and its cost is the one named
+  above.
+
+**The stale band.** In 4 rounds (127, 209, 437, 616) the window read shown while both words said hidden. Each was one
+round, between a round shown on all three and one hidden on all three. Docked, the region in those rounds is still the
+docked band beside `mInputShown=false`. A floating keyboard's region there names its panel. `panelsBeyond` has no rect
+beyond the band to refuse, so the region is admitted whole. The panels call's `hidden` still vetoes: `over` is denied
+and `corroborated` false, on two calls, as the separate call did on three. The replay holds this for all 4.
+
+Docked, the IME window keeps that region, with `mInputShown=false`, for 0.65–0.9 s after the keyboard leaves (the
+stale round and up to 13 after it). On the way up, a read can say `mInputShown=true` beside the hidden strip
+`SkRegion((0,2088,1080,2220))` (rounds 335 and 703). Both lagged regions came only with the window reading hidden, and
+`panels` is not asked then. Had the second come with the band up, `panelsBeyond` would have refused it for
+`no-band-rect`, and the cover would have been the band alone, not whole. That fails closed.
+
+No code changed. Docked mode breaks no assumption of the A169 amendment.
