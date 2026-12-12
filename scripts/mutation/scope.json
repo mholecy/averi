@@ -213,7 +213,7 @@
     "group": "android",
     "tests": ["tests/adapters/android-wm.test.ts", "tests/adapters/android-focused-window.test.ts", "tests/adapters/android-chooser.test.ts"],
     "floor": 95,
-    "baseline": "97.12 % on 2026-12-04 (round R2's code review: touchableRead, TOUCHABLE_COMMAND's output read as one TouchableRead, shared by the adapter, the live harness and the tests' helper; `npm run mutate -- --group android --force --mutate src/adapters/android-wm.ts --tempDirName reports/mutation/stryker-tmp-r2`, cold, 13 s): 728 mutants, 707 killed, 21 survived — the same 21 as A151's run. The floor stays"
+    "baseline": "97.59 % on 2026-12-12 (A228: parseSideGestureInsets, mayBeBackGesture and the shared uprightDisplaySize; `npm run mutate -- --group android --force` on main c96b11d8, 39 s): 873 mutants, 852 killed, 21 survived — the same 21 as before, none in A228's code. The floor stays"
   },
   "src/adapters/android-tree-dialect.ts": {
     "group": "android",
