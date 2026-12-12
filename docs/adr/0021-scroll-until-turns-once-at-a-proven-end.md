@@ -93,7 +93,8 @@ strokes go over a scroll view, so the proof applies to absent targets there; imp
    scroll view the stroke went over: a carry measured over one is never applied to a stroke over another (the plan
    falling back to an outer scroll view), and a sample over another replaces it (round 6's code review, P5). Once the
    target lies short of its window and a stroke at the turns' reach would carry it further than the window lets it
-   travel whole, the stroke's travel is cut to what brings it to the window's middle over that carry. Any window one
+   travel whole, the stroke's travel is cut to what brings it to the window's middle over that carry (since A200, under
+   the carry's spread from that sample to UNMEASURED_CARRY: the A200 amendment below). Any window one
    stroke can skip, not only a short scroll view's: on a long WDA list the final approach is cut too (a carry of ≈ 2.4
    × a 420-pt stroke, ~1000 pt, is more than a ~650-pt slack); only a window wider than one stroke's carry keeps the
    full stroke. That final-approach cut on a long list is inferred, not measured (LV5 measured `lower`, 180 pt): the
@@ -381,7 +382,11 @@ Under WDA at truth/round-6's src (11683c3), four runs of each case:
    which of A1's changes moved it is not measured). Filed again, intermittent, on 2026-12-11: Gate C's run of d7762d29
    rested L at 1945, 25 pt past its window, in both of its cases ("CLIPPED at top, 61%"), the run before it (bd5de0ac)
    at 1898.7 and 1663.3 (docs/truth/live-records/ios-wda-vis-d7762d29.json). The rests recorded here since round 7
-   span 1590–1945: the final stroke's carry varies run to run by about a fifth of it.
+   span 1590–1945: the final stroke's carry varies run to run by about a fifth of it. Since A200 (2026-12-12, the
+   amendment below) the cut stroke is planned for the window's middle under the carry's spread, not over the sample
+   alone: 20 runs of 20 rested L at 1524–1733, inside its window, and the entry is struck off again. The residual stays
+   as the bound of a spread measured on this table only: a fling carrying more than UNMEASURED_CARRY a point of the cut
+   stroke's travel, plus the slack's half, would still pass the window.
 2. **A plain stop under WDA may claim a row whose true centre rests within a point outside its scroll view's clip**
    (accepted 2026-10-25 by the owner, round 9;
    docs/bugs/2026-10-22-lab-ios-wda-plain-stop-on-a-row-resting-a-fraction-of-a-point-centre-out.md). WDA rounds each
@@ -841,3 +846,40 @@ screen's own scroll view, the one drawn largest (`scroll-read.ts#mainScrollerOf`
 **Golden.** 1 check of 1842 changed (ADR 0010's A178 amendment: form-picker's sheet strokes); no golden row holds an
 absent target under WDA. Gate C owed: `wda-visibility` (`absent:scroll-top-edge-end` now one swipe), `wda-forms`
 (form-picker's sheet cells), and an empty-state table on WDA (two unchanged screen-box swipes).
+
+## Amendment: the final approach planned under the carry's spread (2026-12-12, performance backlog A200)
+
+**Context.** Residual 1 came back at Gate C on d7762d29 (L at 1945, 25 pt past its window 1172–1920). Traced live on
+the lab simulator (2026-12-12, averi's plan and every read of each call logged; 60 calls,
+docs/truth/live-records/a200-carry/ios-wda-carry-a200.json): the full first stroke (488 pt) is sampled at the read
+right after it, about 2.4 s on, while its fling still runs — 1.67–1.90 a point (L 810–925 pt on). The cut second stroke, planned
+over that sample alone, then carried L 2.39–3.08 a point of its own travel to rest, the first fling's tail with it;
+its read too came mid-fling, 90–200 pt short of where L came to rest. So a stroke planned for the window's middle came
+to rest 250–400 pt past it. Where the first read had changed L's height by a point (64 → 65) no sample was kept, the
+stroke was planned over UNMEASURED_CARRY (2.8) and L rested near the middle (1524–1642).
+
+**Decision** (`stroke-plan.ts#carryReach`). A measured stroke is planned for the window's middle at the middle of
+the carry's spread — from the largest sample (a read mid-fling: the least the stroke carries) to the most any WDA fling
+was measured to carry (UNMEASURED_CARRY, or the needs' own `unmeasured` carry; the sample when larger) — and cut
+further if the spread's top would carry the target past the window's far edge. Whether one stroke can skip the window
+is judged at the spread's top too. Nothing changes before a sample (the first stroke's cut over UNMEASURED_CARRY,
+the carousel's), nor on Android (no tree there offers a sample).
+
+**Measured** (sheet-long-list, `scroll:` and `carry:sheet-long-list.L`, WDA; base c0dbfcc8 with the trace only,
+head this change; batch 2 interleaved base and head round by round):
+
+| | calls | L at rest (offset) | past 1920 | with a sample: travel of the cut stroke | with a sample: rest |
+| --- | --- | --- | --- | --- | --- |
+| base, batch 1 | 20 | 1550–1947 | 2 | 367–422 pt | 1796–1947 (16 calls) |
+| base, batch 2 | 20 | 1446–1947 | 3 | 328–428 pt | 1446–1947 (10 calls; one overshot, turned, 3 swipes) |
+| head, batch 2 | 20 | 1524–1733 | 0 | 293–328 pt | 1632–1733 (11 calls) |
+
+Every head call stopped on L after 2 swipes, no turn, both judges ok, `carry:sheet-long-list.L` ok 10 of 10 (base: 3
+of 10 R-direction in batch 2). idb, the control (no scroll view listed, so no carry model): `scroll:sheet-long-list.L`
+failed at maxSwipes, not found, in 7 calls of 7, base and head alike (its KNOWN entry stands). The entry
+`ios wda carry:sheet-long-list.L` is struck off scripts/truth/live-known.ts.
+
+**Cost.** Where a sample was measured, the cut stroke is shorter than before: on `lower` (LV5's cell) the fourth stroke
+travels ~58 pt where it travelled ~63, F still landing in its window at every carry 226–263 pt a stroke
+(tests/interact/scroll-short-view.test.ts). A target whose window is narrower than the spread lands short of its middle
+and may need one more stroke — a stroke rather than a turn, decision 4's rule. **Golden**: 0 checks of 1854 changed.

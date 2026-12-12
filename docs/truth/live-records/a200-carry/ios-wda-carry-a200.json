@@ -1,0 +1,2676 @@
+{
+ "what": "A200: sheet-long-list's L under WDA (scroll:sheet-long-list.L and carry:sheet-long-list.L) on the lab simulator, 2026-12-12; base = c0dbfcc8, head = fix/a200 (stroke-plan.ts#carryReach planned under the carry's spread). L is whole over the table offsets 1172-1920 (middle 1546). Per call: the strokes' plans (needs to the window's middle in pt, the carry sample in pt a point of travel or null while none was measured, the stroke's travel in pt), L's y on each read (swipes, y), and the table's offset at rest.",
+ "batches": [
+  {
+   "batch": "1 (base only)",
+   "runs": [
+    {
+     "run": "wda-base-1",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       664,
+       1.807,
+       367.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1100
+      ],
+      [
+       2,
+       278
+      ],
+      [
+       2,
+       129
+      ],
+      [
+       2,
+       128
+      ]
+     ],
+     "rest": 1853.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,192 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-1",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       699.5,
+       1.736,
+       403.0
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1135
+      ],
+      [
+       2,
+       239
+      ],
+      [
+       2,
+       59
+      ],
+      [
+       2,
+       59
+      ]
+     ],
+     "rest": 1923,
+     "inWindow": false,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 CLIPPED at top, 95% of it is in the viewport. A rect assert or screenshot on this element will measure the CLIPPED box"
+    },
+    {
+     "run": "wda-base-2",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       680,
+       1.775,
+       383.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1116
+      ],
+      [
+       2,
+       335
+      ],
+      [
+       2,
+       196
+      ],
+      [
+       2,
+       186
+      ],
+      [
+       2,
+       186
+      ]
+     ],
+     "rest": 1795.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,250 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-2",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       713,
+       1.707,
+       417.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1149
+      ],
+      [
+       2,
+       305
+      ],
+      [
+       2,
+       162
+      ],
+      [
+       2,
+       149
+      ],
+      [
+       2,
+       149
+      ]
+     ],
+     "rest": 1832.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,213 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-3",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       712,
+       1.709,
+       416.6
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1148
+      ],
+      [
+       2,
+       317
+      ],
+      [
+       2,
+       154
+      ],
+      [
+       2,
+       145
+      ],
+      [
+       2,
+       145
+      ]
+     ],
+     "rest": 1836.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,209 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-3",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       693.5,
+       null,
+       247.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1129
+      ],
+      [
+       2,
+       528
+      ],
+      [
+       2,
+       434
+      ],
+      [
+       2,
+       431
+      ],
+      [
+       2,
+       431
+      ]
+     ],
+     "rest": 1550.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,495 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-4",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       681.5,
+       null,
+       243.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1117
+      ],
+      [
+       2,
+       487
+      ],
+      [
+       2,
+       368
+      ],
+      [
+       2,
+       368
+      ]
+     ],
+     "rest": 1614,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-4",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       678,
+       1.779,
+       381.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1114
+      ],
+      [
+       2,
+       314
+      ],
+      [
+       2,
+       164
+      ],
+      [
+       2,
+       152
+      ],
+      [
+       2,
+       152
+      ]
+     ],
+     "rest": 1829.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,216 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-5",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       696.5,
+       null,
+       248.8
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1132
+      ],
+      [
+       2,
+       500
+      ],
+      [
+       2,
+       388
+      ],
+      [
+       2,
+       388
+      ]
+     ],
+     "rest": 1593.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,452 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-5",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       705.5,
+       1.723,
+       409.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1141
+      ],
+      [
+       2,
+       230
+      ],
+      [
+       2,
+       72
+      ],
+      [
+       2,
+       72
+      ]
+     ],
+     "rest": 1910,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-6",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       706.5,
+       1.721,
+       410.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1142
+      ],
+      [
+       2,
+       233
+      ],
+      [
+       2,
+       37
+      ],
+      [
+       2,
+       34
+      ],
+      [
+       2,
+       34
+      ]
+     ],
+     "rest": 1947.3,
+     "inWindow": false,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 CLIPPED at top, 57% of it is in the viewport; PARTLY UNDER text \"Row 31\" (0,98 402x65), drawn over it \u2014 55% of it shows, its centre clear. A rect assert or screenshot on this element will measure the CLIPPED box"
+    },
+    {
+     "run": "wda-base-6",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       692.5,
+       1.75,
+       395.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1128
+      ],
+      [
+       2,
+       273
+      ],
+      [
+       2,
+       108
+      ],
+      [
+       2,
+       96
+      ],
+      [
+       2,
+       96
+      ]
+     ],
+     "rest": 1885.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,160 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-7",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       659.5,
+       null,
+       235.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1095
+      ],
+      [
+       2,
+       523
+      ],
+      [
+       2,
+       433
+      ],
+      [
+       2,
+       431
+      ],
+      [
+       2,
+       431
+      ]
+     ],
+     "rest": 1550.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,495 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-7",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       714,
+       1.705,
+       418.8
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1150
+      ],
+      [
+       2,
+       290
+      ],
+      [
+       2,
+       134
+      ],
+      [
+       2,
+       121
+      ],
+      [
+       2,
+       121
+      ]
+     ],
+     "rest": 1860.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,185 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-8",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       692,
+       1.75,
+       395.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1128
+      ],
+      [
+       2,
+       315
+      ],
+      [
+       2,
+       158
+      ],
+      [
+       2,
+       145
+      ],
+      [
+       2,
+       145
+      ]
+     ],
+     "rest": 1836.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,209 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-8",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       697,
+       1.74,
+       400.6
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1133
+      ],
+      [
+       2,
+       270
+      ],
+      [
+       2,
+       116
+      ],
+      [
+       2,
+       103
+      ],
+      [
+       2,
+       103
+      ]
+     ],
+     "rest": 1878.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,167 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-9",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       717.5,
+       1.699,
+       422.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1153
+      ],
+      [
+       2,
+       276
+      ],
+      [
+       2,
+       126
+      ],
+      [
+       2,
+       113
+      ],
+      [
+       2,
+       113
+      ]
+     ],
+     "rest": 1868.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,177 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-9",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       705,
+       1.723,
+       409.1
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1141
+      ],
+      [
+       2,
+       281
+      ],
+      [
+       2,
+       123
+      ],
+      [
+       2,
+       109
+      ],
+      [
+       2,
+       109
+      ]
+     ],
+     "rest": 1872.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,173 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-10",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       679.5,
+       1.777,
+       382.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1115
+      ],
+      [
+       2,
+       272
+      ],
+      [
+       2,
+       132
+      ],
+      [
+       2,
+       121
+      ],
+      [
+       2,
+       121
+      ]
+     ],
+     "rest": 1861,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-10",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       702,
+       1.73,
+       405.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1138
+      ],
+      [
+       2,
+       280
+      ],
+      [
+       2,
+       122
+      ],
+      [
+       2,
+       108
+      ],
+      [
+       2,
+       108
+      ]
+     ],
+     "rest": 1873.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,172 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    }
+   ]
+  },
+  {
+   "batch": "2 (head and base interleaved)",
+   "runs": [
+    {
+     "run": "wda-base-1",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       676.5,
+       null,
+       241.6
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1112
+      ],
+      [
+       2,
+       522
+      ],
+      [
+       2,
+       428
+      ],
+      [
+       2,
+       422
+      ],
+      [
+       2,
+       422
+      ]
+     ],
+     "rest": 1560,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-1",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       682.5,
+       null,
+       243.8
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1118
+      ],
+      [
+       2,
+       550
+      ],
+      [
+       2,
+       458
+      ],
+      [
+       2,
+       454
+      ],
+      [
+       2,
+       454
+      ]
+     ],
+     "rest": 1527.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,518 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-2",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       687.5,
+       null,
+       245.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1123
+      ],
+      [
+       2,
+       522
+      ],
+      [
+       2,
+       417
+      ],
+      [
+       2,
+       410
+      ],
+      [
+       2,
+       410
+      ]
+     ],
+     "rest": 1571.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,474 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-2",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       718.5,
+       null,
+       256.6
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1154
+      ],
+      [
+       2,
+       526
+      ],
+      [
+       2,
+       426
+      ],
+      [
+       2,
+       419
+      ],
+      [
+       2,
+       419
+      ]
+     ],
+     "rest": 1563,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-3",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       698.5,
+       null,
+       249.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1134
+      ],
+      [
+       2,
+       538
+      ],
+      [
+       2,
+       434
+      ],
+      [
+       2,
+       427
+      ],
+      [
+       2,
+       427
+      ]
+     ],
+     "rest": 1555,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-3",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       674.5,
+       null,
+       240.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1110
+      ],
+      [
+       2,
+       528
+      ],
+      [
+       2,
+       439
+      ],
+      [
+       2,
+       434
+      ],
+      [
+       2,
+       434
+      ]
+     ],
+     "rest": 1548,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-4",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       721.5,
+       null,
+       257.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1157
+      ],
+      [
+       2,
+       554
+      ],
+      [
+       2,
+       440
+      ],
+      [
+       2,
+       435
+      ],
+      [
+       2,
+       435
+      ]
+     ],
+     "rest": 1546.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,499 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-4",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       713,
+       1.707,
+       417.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1149
+      ],
+      [
+       2,
+       280
+      ],
+      [
+       2,
+       109
+      ],
+      [
+       2,
+       108
+      ]
+     ],
+     "rest": 1873.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,172 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-5",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       621.5,
+       1.895,
+       327.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1057
+      ],
+      [
+       2,
+       254
+      ],
+      [
+       2,
+       107
+      ],
+      [
+       2,
+       107
+      ]
+     ],
+     "rest": 1875,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-5",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       670.5,
+       1.795,
+       373.5
+      ],
+      [
+       457.5,
+       2.457,
+       244.0
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1106
+      ],
+      [
+       2,
+       187
+      ],
+      [
+       2,
+       -22
+      ],
+      [
+       3,
+       425
+      ],
+      [
+       3,
+       536
+      ],
+      [
+       3,
+       536
+      ]
+     ],
+     "rest": 1445.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 3 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,600 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-6",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       658.5,
+       null,
+       235.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1094
+      ],
+      [
+       2,
+       503
+      ],
+      [
+       2,
+       403
+      ],
+      [
+       2,
+       396
+      ],
+      [
+       2,
+       396
+      ]
+     ],
+     "rest": 1585.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,460 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-6",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       715,
+       1.703,
+       419.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1151
+      ],
+      [
+       2,
+       229
+      ],
+      [
+       2,
+       42
+      ],
+      [
+       2,
+       41
+      ]
+     ],
+     "rest": 1940.7,
+     "inWindow": false,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 CLIPPED at top, 68% of it is in the viewport; PARTLY UNDER text \"Row 31\" (0,105 402x65), drawn over it \u2014 66% of it shows, its centre clear. A rect assert or screenshot on this element will measure the CLIPPED box"
+    },
+    {
+     "run": "wda-base-7",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       713,
+       1.707,
+       417.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1149
+      ],
+      [
+       2,
+       318
+      ],
+      [
+       2,
+       167
+      ],
+      [
+       2,
+       153
+      ],
+      [
+       2,
+       153
+      ]
+     ],
+     "rest": 1828.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,217 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-7",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       711,
+       1.711,
+       415.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1147
+      ],
+      [
+       2,
+       288
+      ],
+      [
+       2,
+       141
+      ],
+      [
+       2,
+       132
+      ],
+      [
+       2,
+       132
+      ]
+     ],
+     "rest": 1849.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,196 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-8",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       677,
+       1.781,
+       380.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1113
+      ],
+      [
+       2,
+       208
+      ],
+      [
+       2,
+       36
+      ],
+      [
+       2,
+       35
+      ]
+     ],
+     "rest": 1946.7,
+     "inWindow": false,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 CLIPPED at top, 58% of it is in the viewport; PARTLY UNDER text \"Row 31\" (0,99 402x65), drawn over it \u2014 57% of it shows, its centre clear. A rect assert or screenshot on this element will measure the CLIPPED box"
+    },
+    {
+     "run": "wda-base-8",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       646.5,
+       null,
+       230.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1082
+      ],
+      [
+       2,
+       446
+      ],
+      [
+       2,
+       339
+      ],
+      [
+       2,
+       339
+      ]
+     ],
+     "rest": 1642.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,403 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-9",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       678.5,
+       null,
+       242.3
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1114
+      ],
+      [
+       2,
+       519
+      ],
+      [
+       2,
+       424
+      ],
+      [
+       2,
+       420
+      ],
+      [
+       2,
+       420
+      ]
+     ],
+     "rest": 1562,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-base-9",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       722.5,
+       1.689,
+       427.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1158
+      ],
+      [
+       2,
+       244
+      ],
+      [
+       2,
+       70
+      ],
+      [
+       2,
+       55
+      ],
+      [
+       2,
+       55
+      ]
+     ],
+     "rest": 1926.3,
+     "inWindow": false,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 CLIPPED at top, 89% of it is in the viewport; PARTLY UNDER text \"Row 31\" (0,119 402x65), drawn over it \u2014 88% of it shows, its centre clear. A rect assert or screenshot on this element will measure the CLIPPED box"
+    },
+    {
+     "run": "wda-base-10",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       664.5,
+       1.807,
+       367.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1100
+      ],
+      [
+       2,
+       287
+      ],
+      [
+       2,
+       160
+      ],
+      [
+       2,
+       150
+      ],
+      [
+       2,
+       150
+      ]
+     ],
+     "rest": 1831.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,214 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-base-10",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       661,
+       1.814,
+       364.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1097
+      ],
+      [
+       2,
+       312
+      ],
+      [
+       2,
+       182
+      ],
+      [
+       2,
+       174
+      ],
+      [
+       2,
+       174
+      ]
+     ],
+     "rest": 1807.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,238 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-1",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       623.5,
+       null,
+       222.7
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1059
+      ],
+      [
+       2,
+       478
+      ],
+      [
+       2,
+       387
+      ],
+      [
+       2,
+       381
+      ],
+      [
+       2,
+       381
+      ]
+     ],
+     "rest": 1600.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,445 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-1",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       709.5,
+       null,
+       253.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1145
+      ],
+      [
+       2,
+       520
+      ],
+      [
+       2,
+       422
+      ],
+      [
+       2,
+       416
+      ],
+      [
+       2,
+       416
+      ]
+     ],
+     "rest": 1565.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,480 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-2",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       678.5,
+       1.779,
+       296.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1114
+      ],
+      [
+       2,
+       467
+      ],
+      [
+       2,
+       357
+      ],
+      [
+       2,
+       349
+      ],
+      [
+       2,
+       349
+      ]
+     ],
+     "rest": 1632.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,413 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-2",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       689.5,
+       null,
+       246.3
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1125
+      ],
+      [
+       2,
+       549
+      ],
+      [
+       2,
+       459
+      ],
+      [
+       2,
+       454
+      ],
+      [
+       2,
+       454
+      ]
+     ],
+     "rest": 1528,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-head-3",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       631.5,
+       null,
+       225.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1067
+      ],
+      [
+       2,
+       516
+      ],
+      [
+       2,
+       423
+      ],
+      [
+       2,
+       418
+      ],
+      [
+       2,
+       418
+      ]
+     ],
+     "rest": 1564,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-head-3",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       722.5,
+       1.689,
+       321.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1158
+      ],
+      [
+       2,
+       461
+      ],
+      [
+       2,
+       338
+      ],
+      [
+       2,
+       331
+      ],
+      [
+       2,
+       331
+      ]
+     ],
+     "rest": 1650.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,395 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-4",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       650.5,
+       null,
+       232.3
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1086
+      ],
+      [
+       2,
+       456
+      ],
+      [
+       2,
+       346
+      ],
+      [
+       2,
+       346
+      ]
+     ],
+     "rest": 1635.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,410 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-4",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       714.5,
+       1.705,
+       317.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1150
+      ],
+      [
+       2,
+       435
+      ],
+      [
+       2,
+       310
+      ],
+      [
+       2,
+       300
+      ],
+      [
+       2,
+       300
+      ]
+     ],
+     "rest": 1681.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,364 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-5",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       720.5,
+       null,
+       257.3
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1156
+      ],
+      [
+       2,
+       531
+      ],
+      [
+       2,
+       424
+      ],
+      [
+       2,
+       418
+      ],
+      [
+       2,
+       418
+      ]
+     ],
+     "rest": 1563.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,482 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-5",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       716,
+       1.701,
+       318.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1152
+      ],
+      [
+       2,
+       474
+      ],
+      [
+       2,
+       356
+      ],
+      [
+       2,
+       350
+      ],
+      [
+       2,
+       350
+      ]
+     ],
+     "rest": 1632,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-head-6",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       673.5,
+       null,
+       240.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1109
+      ],
+      [
+       2,
+       536
+      ],
+      [
+       2,
+       434
+      ],
+      [
+       2,
+       428
+      ],
+      [
+       2,
+       428
+      ]
+     ],
+     "rest": 1553.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,492 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-6",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       716.5,
+       1.701,
+       318.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1152
+      ],
+      [
+       2,
+       401
+      ],
+      [
+       2,
+       249
+      ],
+      [
+       2,
+       249
+      ]
+     ],
+     "rest": 1733,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-head-7",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       699.5,
+       1.736,
+       308.4
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1135
+      ],
+      [
+       2,
+       435
+      ],
+      [
+       2,
+       301
+      ],
+      [
+       2,
+       292
+      ],
+      [
+       2,
+       292
+      ]
+     ],
+     "rest": 1689.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,356 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-7",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       734.5,
+       null,
+       262.3
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1170
+      ],
+      [
+       2,
+       566
+      ],
+      [
+       2,
+       464
+      ],
+      [
+       2,
+       458
+      ],
+      [
+       2,
+       458
+      ]
+     ],
+     "rest": 1523.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,522 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-8",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       678,
+       1.779,
+       296.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1114
+      ],
+      [
+       2,
+       435
+      ],
+      [
+       2,
+       330
+      ],
+      [
+       2,
+       323
+      ],
+      [
+       2,
+       323
+      ]
+     ],
+     "rest": 1658.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,387 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-8",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       732.5,
+       1.668,
+       327.9
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1168
+      ],
+      [
+       2,
+       455
+      ],
+      [
+       2,
+       331
+      ],
+      [
+       2,
+       323
+      ],
+      [
+       2,
+       323
+      ]
+     ],
+     "rest": 1658.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,387 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-9",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       692,
+       1.75,
+       304.2
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1128
+      ],
+      [
+       2,
+       431
+      ],
+      [
+       2,
+       305
+      ],
+      [
+       2,
+       297
+      ],
+      [
+       2,
+       297
+      ]
+     ],
+     "rest": 1684.7,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,361 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-9",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       694.5,
+       1.746,
+       305.5
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1130
+      ],
+      [
+       2,
+       399
+      ],
+      [
+       2,
+       265
+      ],
+      [
+       2,
+       254
+      ],
+      [
+       2,
+       254
+      ]
+     ],
+     "rest": 1728,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" fully visible after 2 swipes"
+    },
+    {
+     "run": "wda-head-10",
+     "case": "scroll:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       736.5,
+       null,
+       263.0
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1172
+      ],
+      [
+       2,
+       551
+      ],
+      [
+       2,
+       439
+      ],
+      [
+       2,
+       433
+      ],
+      [
+       2,
+       433
+      ]
+     ],
+     "rest": 1548.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,497 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    },
+    {
+     "run": "wda-head-10",
+     "case": "carry:sheet-long-list.L",
+     "plans": [
+      [
+       1546,
+       null,
+       488
+      ],
+      [
+       672.5,
+       1.791,
+       293.0
+      ]
+     ],
+     "reads": [
+      [
+       0,
+       1982
+      ],
+      [
+       1,
+       1108
+      ],
+      [
+       2,
+       404
+      ],
+      [
+       2,
+       274
+      ],
+      [
+       2,
+       263
+      ],
+      [
+       2,
+       263
+      ]
+     ],
+     "rest": 1718.3,
+     "inWindow": true,
+     "reply": "Element id:\"lab.sheet-long-list.L\" visible after 2 swipes \u2014 PARTLY UNDER text \"Row 31\" (0,327 402x65), drawn over it \u2014 98% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too"
+    }
+   ]
+  }
+ ]
+}

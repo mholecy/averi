@@ -124,23 +124,32 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     const { points } = sends(planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f }, still: { needs, slack } }));
     return points.from.y - points.to.y;
   };
+  /**
+   * The travel `carryReach` plans once `sample` a point was measured: to the window's middle at the middle of the
+   * spread from the sample to UNMEASURED_CARRY (or the sample, when larger), cut so the spread's top keeps the target
+   * short of the window's far edge (A200).
+   */
+  const spreadTravel = (sample: number, needs: number, slack = 116): number => {
+    const top = Math.max(sample, UNMEASURED_CARRY);
+    return Math.min(needs / ((sample + top) / 2), (needs + slack / 2) / top);
+  };
 
-  it(`nothing measured: the stroke at UNMEASURED_CARRY (${UNMEASURED_CARRY}) a point, never under UNMEASURED_MIN_DRAG (${UNMEASURED_MIN_DRAG}) — 153 pt needed over \`lower\`'s 108-pt full stroke is the full stroke (55 pt would carry it 0.9 a point, measured); measured 2.44 a point: ~63 pt`, () => {
+  it(`nothing measured: the stroke at UNMEASURED_CARRY (${UNMEASURED_CARRY}) a point, never under UNMEASURED_MIN_DRAG (${UNMEASURED_MIN_DRAG}) — 153 pt needed over \`lower\`'s 108-pt full stroke is the full stroke (55 pt would carry it 0.9 a point, measured); measured 2.44 a point: ~58 pt, planned over the spread 2.44–2.8`, () => {
     expect(travelFor(seen, 153)).toBe(UNMEASURED_MIN_DRAG);
     expect(travelFor(seen, 30)).toBe(UNMEASURED_MIN_DRAG);
-    expect(travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153)).toBeCloseTo(153 / (263 / 108), 0);
+    expect(travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153)).toBeCloseTo(spreadTravel(263 / 108, 153), 0);
   });
 
   it('the LARGEST sample, whichever came last — not the last, not the smallest', () => {
     const high = 263 / 108;
     const bigFirst = carried(carried(seen, { moved: 263, drawn: drag(108) }), { moved: 194, drawn: drag(108) });
     const bigLast = carried(carried(seen, { moved: 194, drawn: drag(108) }), { moved: 263, drawn: drag(108) });
-    expect(travelFor(bigFirst, 153)).toBeCloseTo(153 / high, 0);
-    expect(travelFor(bigLast, 153)).toBeCloseTo(153 / high, 0);
+    expect(travelFor(bigFirst, 153)).toBeCloseTo(spreadTravel(high, 153), 0);
+    expect(travelFor(bigLast, 153)).toBeCloseTo(spreadTravel(high, 153), 0);
   });
 
   it('per point of ACTUAL travel: a stroke drawn at the 48-pt floor that carried 115 pt is 2.4 a point, not 115 per reach factor', () => {
-    expect(travelFor(carried(seen, { moved: 115, drawn: drag(48) }), 120)).toBeCloseTo(120 / (115 / 48), 0);
+    expect(travelFor(carried(seen, { moved: 115, drawn: drag(48) }), 130)).toBeCloseTo(spreadTravel(115 / 48, 130), 0);
   });
 
   it(`a sample past CARRY_CEILING (${CARRY_CEILING}) × the travel, one the wrong way, or one of a tap, is no stroke's: dropped — the stroke is the unmeasured one`, () => {
@@ -150,8 +159,8 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     expect(travelFor(carried(seen, { moved: 30, drawn: drag(20) }), 153)).toBe(unmeasured);
   });
 
-  it('the first measured sample replaces UNMEASURED_CARRY and its floor, smaller or not: 2.1 a point measured, 153 pt needed: ~73 pt', () => {
-    expect(travelFor(carried(seen, { moved: 227, drawn: drag(108) }), 153)).toBeCloseTo(153 / (227 / 108), 0);
+  it('the first measured sample replaces UNMEASURED_CARRY and its floor, smaller or not: 2.1 a point measured, 153 pt needed: ~62 pt over the spread 2.1–2.8', () => {
+    expect(travelFor(carried(seen, { moved: 227, drawn: drag(108) }), 153)).toBeCloseTo(spreadTravel(227 / 108, 153), 0);
   });
 
   it('kept for the scroll view the stroke went over: one measured over another (here the gesture box whole) is not applied over `lower`, and a sample over `lower` replaces it', () => {
@@ -160,12 +169,28 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     expect(travelFor(overBox, 153)).toBe(108);
     // Then a stroke over `lower`, which carried less: its own sample, not the larger one measured over the box.
     const thenLower = carried(strokeSent(planStroke(overBox, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f } }).memory), { moved: 194, drawn: drag(108) });
-    expect(travelFor(thenLower, 153)).toBeCloseTo(153 / (194 / 108), 0);
+    expect(travelFor(thenLower, 153)).toBeCloseTo(spreadTravel(194 / 108, 153), 0);
   });
 
-  it('only where one stroke could skip the window: a window that lets the target travel further than a full stroke carries it keeps the full stroke', () => {
+  it('only where one stroke could skip the window: a window that lets the target travel further than a full stroke carries it at the spread\'s top keeps the full stroke', () => {
     const measured = carried(seen, { moved: 263, drawn: drag(108) });
-    expect(travelFor(measured, 153, 300)).toBe(108);
+    // 108 × 2.8 = 302.4: a 310-pt window keeps the full stroke; a 300-pt one, past the sample's 263 but not the top's, cuts it.
+    expect(travelFor(measured, 153, 310)).toBe(108);
+    expect(travelFor(measured, 153, 300)).toBeLessThan(108);
+  });
+
+  it('A200: the long list\'s final approach is planned for the window\'s middle under the spread, and rests inside the window at every carry measured to rest', () => {
+    // The lab's 56-row table, as `lower` stands in for it here: the full stroke 488 pt, the sample after it 1.73 a point
+    // (read mid-fling), 700 pt still needed to the middle of a window 748 pt of slack wide. The cut stroke then carried L
+    // 2.39–3.08 a point to rest (before: planned over 1.73, 405 pt, it rested 268–546 pt past the middle — past the
+    // window's 374 twice in 15 runs).
+    const longList = (sample: number, needs: number, slack: number): number => Math.min(needs / ((sample + UNMEASURED_CARRY) / 2), (needs + slack / 2) / UNMEASURED_CARRY);
+    const travel = longList(1.73, 700, 748);
+    expect(travel).toBeCloseTo(309, 0);
+    for (const carry of [2.39, 2.6, 2.8, 3.08]) expect(Math.abs(travel * carry - 700)).toBeLessThanOrEqual(748 / 2);
+    // The top's cut: a window narrow for the spread — 200 pt needed, 20 pt of slack, 1.76 measured — the travel brings
+    // the target to the window's far edge at the spread's top, not to its middle at the spread's middle (~88 pt).
+    expect(travelFor(carried(seen, { moved: 190, drawn: drag(108) }), 200, 20)).toBeCloseTo((200 + 10) / UNMEASURED_CARRY, 0);
   });
 
   it('the rounds offer a sample only of the same node at the same size: a judged match that switched nodes between reads measures nothing', () => {
