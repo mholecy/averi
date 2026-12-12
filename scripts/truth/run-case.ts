@@ -2,15 +2,15 @@ import { type FocusRead, type HomeRead, type LabDevice, pause as realPause, with
 import { type PreDragged, type PreDragLab, preDragOrSkip, type SwipeEntry, type SwipeHook } from './live-carousel.js';
 import { type Call, type Case, type CaseRecord, judged, LATE_READ_MS, noFirstState, wantsLateRead } from './live-cases.js';
 import { chooserInFront, type FocusReads } from './live-chooser.js';
-import type { Source } from './live-forms.js';
+import { dockedGboard, type Source } from './live-forms.js';
 import type { LiveVerdict } from './live-visibility.js';
 import { isError } from './replies.js';
 import { labSelector, type LabState } from './schema.js';
 
 /**
  * One live case on one tree source: case + lab + tool call → one record and its verdict (backlog A11, docs/adr/0044).
- * The cycle, in the order the device sees it: the warm-up, the launch, the
- * pre-drag, the launcher start, the keyboard's SKIP, the panel's first read, the focus's first read, the calls with the
+ * The cycle, in the order the device sees it: Gboard's mode (a docked one SKIPs the case unlaunched), the warm-up, the
+ * launch, the pre-drag, the launcher start, the keyboard's SKIP, the panel's first read, the focus's first read, the calls with the
  * reads the case declares between them, the pause, the state, the panel's second read, the focus's last read, the late
  * read (live-cases.ts#wantsLateRead), the verdict, a screenshot when it is not ok, and the BACK that drops a chooser
  * left in front (the teardown, read again). What a case reads is its declaration (Case.reads and the fields beside it), never its group; a new read is a
@@ -24,8 +24,8 @@ import { labSelector, type LabState } from './schema.js';
  * by no judge, and fails the run (T10, live-cases.ts#noFirstState); the run goes on to the next case.
  */
 
-/** A lab a case runs on: Android's adds the raw stroke and the IME region; its `platform` tells them apart. */
-export type CaseLab = (LabDevice & { readonly platform: 'ios' }) | (LabDevice & PreDragLab & FocusLab & { readonly platform: 'android'; guard(): Promise<unknown>; imeTouchable(): Promise<string> });
+/** A lab a case runs on: Android's adds the raw stroke, the IME region and Gboard's mode; its `platform` tells them apart. */
+export type CaseLab = (LabDevice & { readonly platform: 'ios' }) | (LabDevice & PreDragLab & FocusLab & { readonly platform: 'android'; guard(): Promise<unknown>; imeTouchable(): Promise<string>; gboardMode(): Promise<string> });
 
 /** What the chooser group asks of the Android lab (lab-device.ts#AndroidLab): the focus read, the launcher start, one BACK. */
 export interface FocusLab {
@@ -68,7 +68,7 @@ function caseRecord(source: Source, c: Case, reads: Omit<CaseRecord, 'source' | 
     id: c.id,
     ...(skip !== undefined && { skip }),
     replies,
-    launched,
+    ...(launched !== undefined && { launched }),
     after,
     state,
     ...(late !== undefined && { late }),
@@ -81,6 +81,14 @@ function caseRecord(source: Source, c: Case, reads: Omit<CaseRecord, 'source' | 
 
 export async function runCase(c: Case, source: Source, rig: CaseRig): Promise<CaseRun> {
   const { lab, pause = realPause, now = Date.now, note = () => undefined } = rig;
+  // Case.floatingGboard, on the Android lab: Gboard's own mode read before anything else, a docked one the case's SKIP
+  // with nothing launched (live-forms.ts#dockedGboard). A read that fails is said and the case runs as before: fail open.
+  if (c.floatingGboard === true && lab.platform === 'android') {
+    const read = await lab.gboardMode().catch((e: unknown) => ({ error: e instanceof Error ? e.message : String(e) }));
+    if (typeof read !== 'string') note(`${source} ${c.id}: Gboard's mode not read (${read.error.split('\n')[0]}), the case run as before`);
+    const docked = dockedGboard(read);
+    if (docked !== undefined) return { verdict: docked, record: caseRecord(source, c, { skip: docked.why, replies: [], after: [], state: undefined }) };
+  }
   // Case.warmUp: the tree source bound first, by one read under the case's own config, its reply discarded, so an entry
   // probe timed from the launch reads the bare screen rather than a Welcome the binding outran. A warm-up that failed is
   // kept in the record.

@@ -5,7 +5,7 @@ import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
-import { CHOOSER_FOCUS_COMMAND, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
+import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, parseNavigationBand, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
@@ -74,9 +74,9 @@ const GET_STATE_TIMEOUT_MS = 5_000;
  * answer is `unknown` — a tap must not wait 30 s (exec's default) on a
  * question whose only job is to make the tap safer.
  */
-const KEYBOARD_QUERY_TIMEOUT_MS = 2_000;
+export const KEYBOARD_QUERY_TIMEOUT_MS = 2_000;
 /** The same reasoning for the independent witness (keyboardWitness): past it, `unknown`. */
-const KEYBOARD_WITNESS_TIMEOUT_MS = 2_000;
+export const KEYBOARD_WITNESS_TIMEOUT_MS = 2_000;
 /** The same reasoning for the status band beside the screen size (statusBand): past it, no band. */
 const STATUS_BAND_QUERY_TIMEOUT_MS = 2_000;
 /** The same reasoning for the window manager's word on a miss (focusedWindow): past it, `unknown` — the active-window hint. */
@@ -834,7 +834,7 @@ export class AndroidAdapter implements DeviceAdapter {
     };
     const read = (async () => {
       try {
-        const dump = (await this.shell(['dumpsys', 'window', 'displays'], { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
+        const dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
         const status = parseStatusBand(dump);
         const navigation = parseNavigationBand(dump);
         const band: SystemBands = { ...(status !== undefined && { statusBand: status }), ...(navigation !== undefined && { navigationBand: navigation }) };
@@ -1062,7 +1062,7 @@ export class AndroidAdapter implements DeviceAdapter {
   private async keyboardState(): Promise<SoftKeyboard> {
     let dump: string;
     try {
-      dump = (await this.shell(['dumpsys', 'window', 'displays'], { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
+      dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
     } catch {
       return { state: 'unknown' };
     }

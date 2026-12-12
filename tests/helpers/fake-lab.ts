@@ -6,7 +6,7 @@ import type { LabApp, LabState } from '../../scripts/truth/schema.js';
 /**
  * A lab device with no device (scripts/truth/lab-device.ts#LabDevice), for the live golden's cycle
  * (scripts/truth/run-case.ts): what it answers is scripted, and everything asked of it lands in `log`. `FakeLab` is the iOS shape; `FakeAndroidLab` adds
- * what run-case.ts asks only of the Android lab (the raw swipe, the guard before a panel read, the IME's touchable region,
+ * what run-case.ts asks only of the Android lab (the raw swipe, the guard before a panel read, the IME's touchable region, Gboard's mode,
  * the focus read, the launcher start and the BACK of the chooser group). Capture's own fakes
  * (tests/truth/truth.test.ts, geometry.test.ts) script a screen and a tap's outcome; this one scripts a case's reads.
  */
@@ -84,6 +84,8 @@ export interface FakeAndroidLabScript extends FakeLabScript {
   focus?: readonly FocusRead[];
   /** What `toLauncher()` answers: the HOME activity's read. */
   home?: HomeRead;
+  /** What `gboardMode()` answers (Gboard's keyboard_mode lines); an Error is thrown. Unset: a floating Gboard's line. */
+  gboard?: string | Error;
 }
 
 export class FakeAndroidLab extends ScriptedLab {
@@ -95,6 +97,7 @@ export class FakeAndroidLab extends ScriptedLab {
   private readonly focusReads: readonly FocusRead[];
   private focusRead = 0;
   private readonly home: HomeRead;
+  private readonly gboard: string | Error;
 
   constructor(script: FakeAndroidLabScript) {
     super(script);
@@ -103,6 +106,13 @@ export class FakeAndroidLab extends ScriptedLab {
     this.guardFails = script.guardFails;
     this.focusReads = script.focus ?? [{ error: 'no focus scripted' }];
     this.home = script.home ?? { error: 'no home scripted' };
+    this.gboard = script.gboard ?? '      keyboard_mode: "3"\n';
+  }
+
+  async gboardMode(): Promise<string> {
+    this.log.push('gboardMode');
+    if (this.gboard instanceof Error) throw this.gboard;
+    return this.gboard;
   }
 
   async focus(): Promise<FocusRead> {

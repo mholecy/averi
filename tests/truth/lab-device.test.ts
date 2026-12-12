@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { capture } from '../../scripts/truth/capture-run.js';
-import { ACTIVITIES_COMMAND, AndroidLab, DEVICE_CHECK_SIMULATOR, FOCUS_WINDOW_COMMAND, HOME_COMMAND, windowInTransition, IosLab, withMeasuredPanel, type Exec } from '../../scripts/truth/lab-device.js';
+import { ACTIVITIES_COMMAND, AndroidLab, DEVICE_CHECK_SIMULATOR, FOCUS_WINDOW_COMMAND, GBOARD_MODE_COMMAND, HOME_COMMAND, windowInTransition, IosLab, withMeasuredPanel, type Exec } from '../../scripts/truth/lab-device.js';
 import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import { parseLabApp, type CatalogCell, type LabState } from '../../scripts/truth/schema.js';
 
@@ -188,6 +188,14 @@ describe('AndroidLab: the averi_lab AVD or nothing', () => {
     expect(calls).toEqual(['adb -s emulator-5556 emu avd name', `adb -s emulator-5556 shell ${TOUCHABLE_COMMAND}`]);
     const refused = fakeExec('Pixel_7_API_34\r\nOK');
     await expect(new AndroidLab('emulator-5554', { exec: refused.exec }).imeTouchable()).rejects.toThrow(/refused/);
+  });
+  it('gboardMode(): Gboard\'s keyboard_mode lines, filtered on the device, raw, only of the lab AVD (A226, before a kf launch)', async () => {
+    const { exec, calls } = fakeExec();
+    const answering: Exec = async (file, args) => (args.includes(GBOARD_MODE_COMMAND) ? (calls.push(`${file} ${args.join(' ')}`), { stdout: '      keyboard_mode: "3"\n' }) : exec(file, args));
+    expect(await new AndroidLab('emulator-5556', { exec: answering }).gboardMode()).toBe('      keyboard_mode: "3"\n');
+    expect(calls).toEqual(['adb -s emulator-5556 emu avd name', `adb -s emulator-5556 shell ${GBOARD_MODE_COMMAND}`]);
+    const refused = fakeExec('Pixel_7_API_34\r\nOK');
+    await expect(new AndroidLab('emulator-5554', { exec: refused.exec }).gboardMode()).rejects.toThrow(/refused/);
   });
   it('ime(): the capture asks averi\'s own INPUT_SHOWN_COMMAND and TOUCHABLE_COMMAND, shown and again hidden (D69: one command, no copy)', async () => {
     const { exec, calls } = fakeExec();

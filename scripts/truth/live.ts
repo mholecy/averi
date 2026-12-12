@@ -70,7 +70,8 @@ import { parseLabApp, type LabApp } from './schema.js';
  *  - MISMATCH: averi claimed what did not happen ("Filled", "Tapped" with the model unchanged), or failed what did;
  *  - SKIP: a keyboard case whose launch shows no soft keyboard — the simulator hides it once it has seen HID typing
  *    (idb ui text); IosLab.launch writes the simulator's keyboard preferences back before every launch, and the
- *    keyboard's cases run first besides.
+ *    keyboard's cases run first besides; a kf case whose Gboard reads docked before its launch (Case.floatingGboard,
+ *    live-forms.ts#dockedGboard), or came up docked;
  * Not a vitest test: it needs the simulator.
  *
  * Groups (`--groups`, `forms` by default — the earlier summaries' reproduce lines): `forms` the cases above;

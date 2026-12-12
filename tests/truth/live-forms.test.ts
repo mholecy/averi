@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { judged, lateWithPanel, selectCases } from '../../scripts/truth/live-cases.js';
-import { FOCUS_UNREAD_HEDGE, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneScroll, judgeUnderSheet, refusedHolding, refusedKept, refusedOnFocus } from '../../scripts/truth/live-forms.js';
+import { dockedGboard, FOCUS_UNREAD_HEDGE, GBOARD_DOCKED, gboardKeyboardMode, holds, holdsShown, judgeFloatingGap, judgeMissUnderSheet, judgeNoteFill, judgePhoneScroll, judgeUnderSheet, refusedHolding, refusedKept, refusedOnFocus } from '../../scripts/truth/live-forms.js';
 import { knownEntry, knownLive } from '../../scripts/truth/live-known.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 import { landingOf, readingOf, type Expectation } from '../../src/interact/fill-landing.js';
@@ -1187,5 +1187,41 @@ describe('ac1 (A83b): a fill into a classic AutoCompleteTextView, Android only',
   it('not on iOS, nor in any other group', async () => {
     expect(await selectCases({ platform: 'ios', app: 'native', groups: ['forms'], only: ['ac1'] })).toEqual([]);
     expect(await selectCases({ platform: 'android', app: 'native', groups: ['visibility', 'ensure', 'carousel', 'chooser'], only: ['ac1'] })).toEqual([]);
+  });
+});
+
+/**
+ * A226: Gboard's mode read before a kf case's launch. The capture is every line of the LatinIME service dump that names
+ * keyboard_mode (emulator-5554, Gboard floating, 2026-12-12): the one pref line `keyboard_mode: "3"` among theme keys
+ * (`keyboard_mode=floating`, `KEYBOARD_MODE=3`), `previous_keyboard_mode: "1"` and the foldable prefs.
+ */
+describe('A226: Gboard\'s keyboard_mode, read before the launch', () => {
+  const CAPTURED = readFileSync(new URL('../fixtures/gboard-keyboard-mode-api33-a226.txt', import.meta.url), 'utf8');
+  /** The capture as a docked Gboard would print it: the pref line's value 1 (the run that floated it had 1 before). */
+  const DOCKED = CAPTURED.replace('keyboard_mode: "3"', 'keyboard_mode: "1"').replace('previous_keyboard_mode: "1"', 'previous_keyboard_mode: "3"');
+
+  it('the captured dump reads 3 (floating): the pref line only, never previous_keyboard_mode or a theme key', () => {
+    expect(CAPTURED).toContain('previous_keyboard_mode: "1"');
+    expect(gboardKeyboardMode(CAPTURED)).toBe(3);
+    expect(dockedGboard(CAPTURED)).toBeUndefined();
+  });
+
+  it('docked (1): SKIP before the launch, saying Gboard\'s own menu floats it', () => {
+    expect(gboardKeyboardMode(DOCKED)).toBe(GBOARD_DOCKED);
+    expect(dockedGboard(DOCKED)).toEqual({ outcome: 'SKIP', why: "Gboard docked before the launch (its keyboard_mode 1, floating is 3): float it by Gboard's own menu, by taps (the Floating toggle); no adb setting does it" });
+  });
+
+  it('fails open: a failed read, no mode line, two that disagree, another mode — no SKIP', () => {
+    expect(dockedGboard({ error: 'No services match' })).toBeUndefined();
+    expect(gboardKeyboardMode('')).toBeUndefined();
+    expect(gboardKeyboardMode('      previous_keyboard_mode: "1"\n')).toBeUndefined();
+    expect(gboardKeyboardMode('      keyboard_mode: "1"\n      keyboard_mode: "3"\n')).toBeUndefined();
+    expect(dockedGboard('      keyboard_mode: "1"\n      keyboard_mode: "3"\n')).toBeUndefined();
+    expect(dockedGboard('      keyboard_mode: "2"\n')).toBeUndefined();
+  });
+
+  it('the kf cases declare it; no other case does', async () => {
+    const cases = await selectCases({ platform: 'android', app: 'native', groups: ['forms'] });
+    expect(cases.filter((c) => c.floatingGboard === true).map((c) => c.id)).toEqual(['kf1', 'kf2', 'kf3']);
   });
 });

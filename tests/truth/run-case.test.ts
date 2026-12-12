@@ -240,7 +240,7 @@ describe('runCase: before the calls', () => {
     const lab = new FakeAndroidLab({ launched: read('launch'), states: [read('final')], touchable: ['at launch', 'after calls'] });
     const run = await runCase(aCase({ measuresPanel: true }), 'uiautomator', rigOver(lab));
     expect(lab.log).toEqual(['launch c', 'guard', 'imeTouchable', 'call tap under uiautomator-x1.yaml', 'pause 800', 'state', 'guard', 'imeTouchable']);
-    expect(run.record.launched.imeTouchable).toBe('at launch');
+    expect(run.record.launched?.imeTouchable).toBe('at launch');
     expect(run.record.state?.imeTouchable).toBe('after calls');
   });
 
@@ -249,9 +249,41 @@ describe('runCase: before the calls', () => {
     const lab = new FakeAndroidLab({ launched: read('launch'), states: [read('final')], touchable: [new Error('no dumpsys')] });
     const run = await runCase(aCase({ measuresPanel: true }), 'uiautomator', rigOver(lab, ['Tapped a'], { note: (l) => void notes.push(l) }));
     expect(notes).toEqual(['the IME region read failed: no dumpsys', 'the IME region read failed: no dumpsys']);
-    expect(run.record.launched.imeTouchable).toEqual({ error: 'no dumpsys' });
+    expect(run.record.launched?.imeTouchable).toEqual({ error: 'no dumpsys' });
     const refused = new FakeAndroidLab({ launched: read('launch'), guardFails: new Error('not the lab') });
     await expect(runCase(aCase({ measuresPanel: true }), 'uiautomator', rigOver(refused))).rejects.toThrow('not the lab');
+  });
+
+  it('floatingGboard on Android, Gboard docked: SKIP before anything, nothing launched, no launch state in the record', async () => {
+    const lab = new FakeAndroidLab({ launched: read('launch'), gboard: '      keyboard_mode: "1"\n      previous_keyboard_mode: "3"\n' });
+    const run = await runCase(aCase({ floatingGboard: true, measuresPanel: true, warmUp: true }), 'uiautomator', rigOver(lab));
+    expect(lab.log).toEqual(['gboardMode']);
+    expect(run.verdict).toMatchObject({ outcome: 'SKIP', why: expect.stringMatching(/^Gboard docked before the launch .*Gboard's own menu, by taps/) });
+    expect(run.record).toStrictEqual({ source: 'uiautomator', id: 'x1', skip: run.verdict.why, replies: [], after: [], state: undefined });
+  });
+
+  it('floatingGboard on Android, Gboard floating: read first, then the case as before', async () => {
+    const lab = new FakeAndroidLab({ launched: read('launch'), states: [read('final')], touchable: ['at launch', 'after calls'] });
+    const run = await runCase(aCase({ floatingGboard: true, measuresPanel: true }), 'uiautomator', rigOver(lab));
+    expect(lab.log).toEqual(['gboardMode', 'launch c', 'guard', 'imeTouchable', 'call tap under uiautomator-x1.yaml', 'pause 800', 'state', 'guard', 'imeTouchable']);
+    expect(run.verdict).toEqual(OK);
+  });
+
+  it('floatingGboard: a read that fails is said and the case runs as before (fail open); a dump with no mode runs it too', async () => {
+    const notes: string[] = [];
+    const failed = new FakeAndroidLab({ launched: read('launch'), states: [read('final')], gboard: new Error('No services match\nmore') });
+    const run = await runCase(aCase({ floatingGboard: true }), 'uiautomator', rigOver(failed, ['Tapped a'], { note: (l) => void notes.push(l) }));
+    expect(failed.log).toEqual(['gboardMode', 'launch c', 'call tap under uiautomator-x1.yaml', 'pause 800', 'state']);
+    expect(notes).toEqual(["uiautomator x1: Gboard's mode not read (No services match), the case run as before"]);
+    expect(run.verdict).toEqual(OK);
+    const unread = new FakeAndroidLab({ launched: read('launch'), states: [read('final')], gboard: '' });
+    expect((await runCase(aCase({ floatingGboard: true }), 'uiautomator', rigOver(unread))).verdict).toEqual(OK);
+  });
+
+  it('floatingGboard on iOS: no Gboard read', async () => {
+    const lab = new FakeLab({ launched: read('launch'), states: [read('final')] });
+    await runCase(aCase({ floatingGboard: true }), 'idb', rigOver(lab));
+    expect(lab.log).toEqual(['launch c', 'call tap under idb-x1.yaml', 'pause 800', 'state']);
   });
 
   it('measuresPanel on a lab with none (iOS): no panel read', async () => {

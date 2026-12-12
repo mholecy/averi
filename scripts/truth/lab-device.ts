@@ -102,6 +102,11 @@ export interface LabDevice {
    */
   imeTouchable?(): Promise<string>;
   /**
+   * Android: Gboard's keyboard mode lines now, raw (GBOARD_MODE_COMMAND), read before a kf case's launch
+   * (run-case.ts, Case.floatingGboard; live-forms.ts#dockedGboard). Absent on iOS.
+   */
+  gboardMode?(): Promise<string>;
+  /**
    * Android: `dumpsys window displays` now — the dump averi's Android adapter reads its system bands from (the status
    * bar's height, the navigation bar's top: src/adapters/android.ts#systemBands) and its keyboard. Absent on iOS.
    */
@@ -343,6 +348,12 @@ export const FOCUS_WINDOW_COMMAND = "dumpsys window displays | grep -E 'mCurrent
 export const ACTIVITIES_COMMAND = "dumpsys activity activities | grep -E 'Hist +#'";
 /** The HOME activity the device resolves (read-only): the launcher a start from it must find in front. */
 export const HOME_COMMAND = 'cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN';
+/**
+ * Gboard's keyboard mode (read-only): its input method service's dump, filtered on the device to the lines naming
+ * `keyboard_mode: ` (the dump is about 950 KB; the filtered read about 50 ms on emulator-5554), read by
+ * live-forms.ts#gboardKeyboardMode. grep finding none exits 1, a failed call: the mode unread.
+ */
+export const GBOARD_MODE_COMMAND = "dumpsys activity service com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME | grep -F 'keyboard_mode: '";
 /** How long a key (HOME, BACK) is given to take effect before the next read. */
 const KEY_SETTLE_MS = 1_000;
 /**
@@ -529,6 +540,11 @@ export class AndroidLab implements LabDevice {
   async imeTouchable(): Promise<string> {
     await this.guard();
     return (await this.adb('shell', TOUCHABLE_COMMAND)).stdout;
+  }
+
+  async gboardMode(): Promise<string> {
+    await this.guard();
+    return (await this.adb('shell', GBOARD_MODE_COMMAND)).stdout;
   }
 
   async displays(): Promise<string> {

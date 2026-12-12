@@ -92,8 +92,11 @@ export interface CaseRecord {
   id: string;
   skip?: string;
   replies: string[];
-  /** The state the calls started from: the launch's, or — a case with a pre-drag — the one read after it. */
-  launched: LabState;
+  /**
+   * The state the calls started from: the launch's, or — a case with a pre-drag — the one read after it. Absent on a
+   * case SKIPped before its launch (Case.floatingGboard: Gboard docked).
+   */
+  launched?: LabState;
   after: (LabState | undefined)[];
   state: LabState | undefined;
   late?: LabState;
@@ -169,6 +172,11 @@ export interface Case extends RunsUnder {
    * again after the calls into `state.imeTouchable` (D69: the two must agree, live-forms.ts#panelAfterCalls).
    */
   measuresPanel?: true;
+  /**
+   * Android: before the launch, Gboard's own keyboard mode is read (LabDevice.gboardMode); docked, the case is SKIP and
+   * never launched (live-forms.ts#dockedGboard). A read that fails runs the case as before.
+   */
+  floatingGboard?: true;
   /**
    * Bind the case's tree source before its launch — one `ui_snapshot` under its config, the reply kept only when it
    * failed (CaseRecord `warmUpError`): a case timed from the launch (live-ensure.ts) must not lose its first seconds to
@@ -335,15 +343,17 @@ const FORMS: Omit<Case, 'group'>[] = [
     judge: (s, replies, source, launched) => judgePhoneAfterBack(s, replies, source, launched),
   },
   // FU1 (docs/bugs/2026-10-16-lab-android-scroll-until-refuses-the-submit-between-a-floating-keyboard-and-its-strip.md):
-  // Gboard floated by hand (no adb setting does it), its panel over the form and the pinned submit in the strip below it
-  // — live-forms.ts#judgeFloatingGap, against the panel the IME's region names at launch and again after the calls
-  // (measuresPanel, D69); a run whose Gboard came up docked is SKIP, and so is one where the panel does not lie as the
+  // Gboard floated by hand (no adb setting does it: Gboard's own menu does, by taps), its panel over the form and the
+  // pinned submit in the strip below it — live-forms.ts#judgeFloatingGap, against the panel the IME's region names at
+  // launch and again after the calls (measuresPanel, D69); a Gboard whose mode reads docked is SKIP before the launch
+  // (floatingGboard), one that came up docked unread is SKIP after it, and so is one where the panel does not lie as the
   // case's premise needs.
   {
     id: 'kf1',
     cell: KF,
     keyboard: true,
     measuresPanel: true,
+    floatingGboard: true,
     platforms: ['android'],
     says: 'scroll_until the submit between a floating keyboard\'s panel and its strip: visible with no stroke (the panel evidenced over ks first)',
     calls: [FLOATING_PANEL_EVIDENCE, { tool: 'scroll_until', args: { selector: id(KF, 'submit'), direction: 'down' } }],
@@ -354,6 +364,7 @@ const FORMS: Omit<Case, 'group'>[] = [
     cell: KF,
     keyboard: true,
     measuresPanel: true,
+    floatingGboard: true,
     platforms: ['android'],
     says: 'scroll_until the submit there, then tap it: one submit, the IME still up',
     calls: [
@@ -368,6 +379,7 @@ const FORMS: Omit<Case, 'group'>[] = [
     cell: KF,
     keyboard: true,
     measuresPanel: true,
+    floatingGboard: true,
     platforms: ['android'],
     says: 'scroll_until ks, under the floating panel: never visible while its centre lies in the panel, no key typed',
     calls: [{ tool: 'scroll_until', args: { selector: id(KF, 'ks'), direction: 'down' } }],
@@ -760,7 +772,7 @@ export type RejudgeSelection = Omit<Selection, 'platform' | 'app'> & { app?: Lab
 /** How long after the first read the late one is taken. */
 export const LATE_READ_MS = 3_000;
 
-export type CaseEvidence = Pick<CaseRecord, 'source' | 'replies' | 'launched' | 'after' | 'late' | 'swipes' | 'focus'> & { state: LabState };
+export type CaseEvidence = Pick<CaseRecord, 'source' | 'replies' | 'after' | 'late' | 'swipes' | 'focus'> & { launched: LabState; state: LabState };
 
 /** The case's judge on one state, over this evidence. */
 const judgeOn = (c: Case, r: CaseEvidence, state: LabState): LiveVerdict =>
@@ -804,8 +816,13 @@ export async function rejudgedResults(record: RunRecord, selection: RejudgeSelec
   for (const r of record.results) {
     const c = selected.find((x) => x.id === r.id);
     if (c === undefined) continue;
-    // A run that read no first state recorded none and no skip (run-case.ts): the verdict it was given, again.
-    const verdict: LiveVerdict = r.skip !== undefined ? { outcome: 'SKIP', why: r.skip } : r.state === undefined ? noFirstState(r.id) : judged(c, { ...r, state: r.state });
+    // A run that read no first state recorded none and no skip (run-case.ts): the verdict it was given, again. Only a
+    // skip goes without a launch's state; a record that has neither is no run of run-case.ts's, named LOUD, never judged.
+    const verdict: LiveVerdict =
+      r.skip !== undefined ? { outcome: 'SKIP', why: r.skip }
+      : r.state === undefined ? noFirstState(r.id)
+      : r.launched === undefined ? { outcome: 'LOUD', why: `no launch state for ${r.id} and no skip: not a record run-case.ts writes` }
+      : judged(c, { ...r, launched: r.launched, state: r.state });
     results.push({ source: r.source, c, verdict, replies: r.replies });
   }
   return results;

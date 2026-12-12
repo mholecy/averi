@@ -94,6 +94,13 @@ function windowBlocks(dump: string): WindowBlock[] {
 const INPUT_SHOWN_RE = /(?:^|\s)mInputShown=(true|false)(?=\s|$)/g;
 
 /**
+ * The window manager's displays dump as one `shell` argv (android.ts#AndroidAdapter.keyboardState, and statusBand
+ * beside it): the IME's inset band and the system bars, read by parseImeInsets and parseStatusBand. Exported so a
+ * sampler asks it word for word (scripts/perf/keyboard-rounds.ts).
+ */
+export const DISPLAYS_ARGV = ['dumpsys', 'window', 'displays'] as const;
+
+/**
  * A `rawShell` line (the adapter's named exception to quoted argv, adb-shell.ts):
  * ONE argument for `adb shell`, run by the device's sh as written, so the
  * pipe runs on the device. Every word in it is a constant that needs no
