@@ -3768,6 +3768,11 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     );
     // Its top at the line: refused alike. Untold (no band): stroked inside it, as before A201.
     expect(run({ ...carousel, y: 840, height: 34 }, told).outcome).toMatchObject({ kind: 'within', swipes: 0, refused: { of: 'zone', line: 840 } });
+    // Wholly off the screen below (0,1200 402x150), or its top at the screen's bottom (874): not in the zone — the
+    // plan's `noRoom`, as before A221, saying none of it lies on the screen.
+    for (const y of [1200, 874]) {
+      expect(run({ x: 0, y, width: 402, height: 150 }, told).outcome).toMatchObject({ kind: 'within', swipes: 0, refused: { of: 'noRoom', side: 'width', room: 0 } });
+    }
     expect(strokesOf(run(carousel, untold, 'id:carousel', 2))[0]?.points.from.y).toBe(860);
     // Partly above the line (0,800 402x74): resolved, and stroked above the line, inside it.
     const above = strokesOf(run({ x: 0, y: 800, width: 402, height: 74 }, told, 'id:carousel', 2));

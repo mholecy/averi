@@ -1084,7 +1084,11 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
       return `${w} names the scroll view ${rectText(refused.rect)}, which ${scrolls} and holds none that ${mayScroll}, so a swipe ${refused.toward} over it would move nothing — ${directions}, or name a scroll view that scrolls ${way}ly`;
     }
     case 'zone':
-      return `${w} names the scroll view ${rectText(refused.rect)}, which lies wholly in iOS's home-indicator zone, at or below y ${refused.line}, where iOS may take a swipe as going home or switching apps — ${remedy.showMore} above y ${refused.line}, then ${remedy.again}`;
+      return (
+        `${w} names the scroll view ${rectText(refused.rect)}, which lies wholly in iOS's home-indicator zone, ` +
+        `at or below y ${refused.line}, where iOS may take a swipe as going home or switching apps — ` +
+        `${remedy.showMore} above y ${refused.line}, then ${remedy.again}`
+      );
     case 'untold':
       return `${w} cannot be resolved: idb lists no scroll view — set app.ios.treeSource: wda, or swipe inside it by coordinates (swipe) until the element shows, then scroll_until it without within`;
     case 'noRoom':

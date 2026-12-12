@@ -179,9 +179,9 @@ describe('resolveWithin — the axis: a scroll view told to scroll only across t
 describe('resolveWithin — a scroll view wholly in iOS\'s home indicator zone is refused before any swipe (A221)', () => {
   it('its top at or below the gesture band\'s line: refused, naming it and the line; one point above it proceeds', () => {
     // WDA's `lower` (0,380 402x180) against a line told at its top, and one point under it.
-    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, 380)).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
-    expect(resolveWithin(factsOf(WDA), WDA_LOWER, 'up', PHONE, 380)).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
-    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, 381)).toEqual({ rect: WDA_LOWER });
+    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, { line: 380, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
+    expect(resolveWithin(factsOf(WDA), WDA_LOWER, 'up', PHONE, { line: 380, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
+    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, { line: 381, bottom: 874 })).toEqual({ rect: WDA_LOWER });
     // No line told (Android, landscape, a line not cutting the gesture box): as before.
     expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE)).toEqual({ rect: WDA_LOWER });
   });
@@ -190,8 +190,18 @@ describe('resolveWithin — a scroll view wholly in iOS\'s home indicator zone i
     const carousel: UiNode = { role: 'scrollable', label: null, identifier: 'carousel', value: null, clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 846, width: 402, height: 28 }, children: [] };
     const feed: UiNode = { role: 'scrollable', label: null, identifier: 'feed', value: null, clipsDescendants: true, scrollAxis: 'vertical', rect: PHONE, children: [carousel] };
     const tree: UiNode = { role: 'container', label: null, identifier: null, value: null, rect: PHONE, children: [feed] };
-    expect(resolveWithin(factsOf(tree), 'id:carousel', 'right', PHONE, 840)).toEqual({ refused: { of: 'zone', rect: carousel.rect, line: 840 } });
-    expect(resolveWithin(factsOf(tree), 'id:feed', 'down', PHONE, 840)).toEqual({ rect: PHONE });
+    expect(resolveWithin(factsOf(tree), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toEqual({ refused: { of: 'zone', rect: carousel.rect, line: 840 } });
+    expect(resolveWithin(factsOf(tree), 'id:feed', 'down', PHONE, { line: 840, bottom: 874 })).toEqual({ rect: PHONE });
+    // Wholly off the screen below (0,1200 402x150), or its top exactly at the screen's bottom: not in the zone —
+    // resolved, for the plan's `noRoom` to measure.
+    for (const y of [1200, 874]) {
+      const below: UiNode = { ...carousel, rect: { x: 0, y, width: 402, height: 150 } };
+      const off: UiNode = { ...tree, children: [{ ...feed, children: [below] }] };
+      expect(resolveWithin(factsOf(off), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toEqual({ rect: below.rect });
+    }
+    // The last point above the bottom is in the zone.
+    const last: UiNode = { ...tree, children: [{ ...feed, children: [{ ...carousel, rect: { x: 0, y: 873, width: 402, height: 150 } }] }] };
+    expect(resolveWithin(factsOf(last), 'id:carousel', 'right', PHONE, { line: 840, bottom: 874 })).toMatchObject({ refused: { of: 'zone', line: 840 } });
   });
 });
 

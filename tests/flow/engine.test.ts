@@ -1998,7 +1998,7 @@ flows:
       fake.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
       const run = FlowEngine.run(optionalScroll('{ element: { id: card }, within: { id: carousel }, direction: right }'), fake, FAST, { flow: 'f' });
       await expect(run).rejects.toThrow(
-        'optional step not skipped: its within names a scroll view on this screen with no room to swipe it, which an earlier step must make — scroll_until id:"card" stopped before any swipe — within id:"carousel" names the scroll view 0,846 402x28, which lies wholly in iOS\'s home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — add a swipe: step before this one so more of the scroll view shows above y 840, then run the flow again',
+        'optional step not skipped: its within names a scroll view lying in iOS\'s home-indicator zone, which an earlier step must bring above its line — scroll_until id:"card" stopped before any swipe — within id:"carousel" names the scroll view 0,846 402x28, which lies wholly in iOS\'s home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — add a swipe: step before this one so more of the scroll view shows above y 840, then run the flow again',
       );
       expect(fake.swipes).toHaveLength(0);
       expect(fake.taps).toHaveLength(0);

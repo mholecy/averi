@@ -268,9 +268,11 @@ class OptionalNotSkipped extends Error {
  */
 const notSkippedWhy = (e: NotSkippable): string =>
   e instanceof WithinRefusedError
-    ? e.refused === 'noRoom' || e.refused === 'zone'
+    ? e.refused === 'noRoom'
       ? 'its within names a scroll view on this screen with no room to swipe it, which an earlier step must make'
-      : 'its within names no scroll view to swipe, which no screen cures'
+      : e.refused === 'zone'
+        ? "its within names a scroll view lying in iOS's home-indicator zone, which an earlier step must bring above its line"
+        : 'its within names no scroll view to swipe, which no screen cures'
   : !(e instanceof FillValueFailure) ? 'its element is present, but the tap was refused'
   : e.fillValue === 'did-not-land' ? 'its field is present, but its value did not land'
   : 'averi refused its value before anything was typed';

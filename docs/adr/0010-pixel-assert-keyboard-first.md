@@ -1519,10 +1519,12 @@ was refused `clickable` with its line at 817–839 clear of the zone.
 **Decision.**
 
 - **A221.** `src/interact/within.ts#resolveWithin` takes the gesture band's line on the round's gesture box
-  (`src/ui-tree/geometry.ts#gestureLine`, as the round's strokes get it) and refuses a scroll view whose top lies at or
-  below it: the new refusal `zone` (`src/interact/within.ts#WithinRefusal`), with the scroll view and the line, a stop
-  before any swipe like every other `within` refusal. One partly above the line proceeds as since A201: stroked above
-  the line, or `noRoom`. The reply: "within id:carousel names the scroll view 0,846 402x28, which lies wholly in iOS's
+  (`src/ui-tree/geometry.ts#gestureLine`, as the round's strokes get it) with the gesture box's bottom, and refuses a
+  scroll view whose top lies in the zone — at or below the line and above the box's bottom: the new refusal `zone`
+  (`src/interact/within.ts#WithinRefusal`), with the scroll view and the line, a stop before any swipe like every other
+  `within` refusal. One partly above the line proceeds as since A201: stroked above the line, or `noRoom`. One whose
+  top lies at or past the box's bottom is off the screen, not in the zone, and keeps the plan's `noRoom` ("0 of its
+  width lies on the screen"): the review's first round found a list `0,1200 402x150` named in the zone. The reply: "within id:carousel names the scroll view 0,846 402x28, which lies wholly in iOS's
   home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — swipe the screen
   so more of the scroll view shows above y 840, then scroll_until it again" (a flow's: "add a swipe: step before this
   one …, then run the flow again"). A flow's `optional:` does not skip it: the list is on this screen, as with `noRoom`
@@ -1537,6 +1539,7 @@ was refused `clickable` with its line at 817–839 clear of the zone.
 | `within` a carousel `0,846 402x28`, stroked right | resolved; `noRoom` at the plan, width 0 under 80 | `zone`, before any swipe |
 | `within` a scroll view with its top at 840 | the same | `zone` |
 | `within` a scroll view `0,800 402x74` | stroked above 840 | unchanged |
+| `within` a scroll view `0,1200 402x150`, or one with its top at 874 | `noRoom`, width 0 | unchanged: off the screen |
 | A Button `0,33..55 402x760` ending at 793–815, sideways | `clickable` | the line 817–839, TOUCH_SLOP under it |
 | The same ending at 816–826 | `clickable` | `clickable` (the line would lie at 840–850) |
 | A Button ending at 815, a keyboard at 838 | `clickable` | `clickable` (the keyboard's line bounds the lane) |
@@ -1556,7 +1559,9 @@ corpus tree has a lane under MIN_PRESS_LANE that the band's line ends, and no sc
 **Residuals.** (1) The zone refusal reads the line on the first read that shows a screen, where `within` is resolved:
 a scroll view that moves into the zone after it is stroked as A201 left it (above the line, or `noRoom`). (2) The thin
 lane is drawn in a box `2 × (line − top)` tall around its line, down to 2 pt at a line one point above the band:
-a sideways stroke uses the box's middle row only, so its length is unchanged.
+a sideways stroke uses the box's middle row only, so its length is unchanged. (3) The band's line ends a lane by
+value (`stop === gestureTop`): a node that takes a click whose span starts exactly at 840 also stops the lane there,
+and that lane then keeps no TOUCH_SLOP from it; the stroke's line lies above 840, off that node, so nothing is pressed.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
