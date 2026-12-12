@@ -1369,25 +1369,33 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
     }
   });
 
-  it('iOS: a sideways lane is searched clear of the home indicator (A201) — a full-width Button 760 pt tall ending at 816–826 on the 402x874 is refused, where without the band the line lay at 840–850, inside the bottom 34 pt', () => {
+  it('iOS: a sideways lane is searched clear of the home indicator (A201) — a full-width Button 760 pt tall ending at 793–826 on the 402x874 is refused, where without the band the line lay at 817–850, from 816 inside the bottom 34 pt', () => {
     const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
     // The bands as the iOS adapter tells them (adapters/ios-status-band.ts): status 62, the home indicator's from 840.
     const bands = { statusBand: 62, gestureBand: 840 };
     const button = (bottom: number): UiNode => node({ role: 'button', identifier: 'T', rect: { x: 0, y: bottom - 760, width: 402, height: 760 } });
-    const plan = (bottom: number, usable: Rect, toward: Direction) => planOn(screenOf([button(bottom)], { rect: { ...phone } }), toward, { gesture: phone, usable });
-    for (let bottom = 816; bottom <= 826; bottom++) {
+    // As a round asks it (scroll-rounds.ts#strokeBoxes): the band's line with the box clear of it.
+    const plan = (bottom: number, usable: Rect, toward: Direction) =>
+      planOn(screenOf([button(bottom)], { rect: { ...phone } }), toward, { gesture: phone, usable, ...(usable.y + usable.height === 840 && { gestureTop: 840 }) });
+    for (let bottom = 793; bottom <= 826; bottom++) {
       for (const toward of ['right', 'left'] as const) {
-        // Before: the lane below the Button, its line TOUCH_SLOP under it — in the zone, where a drag goes home.
+        // Before: the lane below the Button, its line TOUCH_SLOP under it — from a bottom of 816, in the zone, where a
+        // drag goes home; from 793, a lane under MIN_PRESS_LANE above the band.
         expect(sends(plan(bottom, clearOfSystemBands(phone, bands), toward)).points.from.y).toBe(bottom + TOUCH_SLOP);
-        expect(bottom + TOUCH_SLOP).toBeGreaterThanOrEqual(840);
+        expect(840 - bottom).toBeLessThan(MIN_PRESS_LANE);
         // After: [bottom, 840) is under MIN_PRESS_LANE, and above the Button the status band leaves none — no stroke.
         expect(refusal(plan(bottom, clearForStrokes(phone, bands), toward))).toMatchObject({ of: 'clickable', toward, node: { identifier: 'T' } });
       }
     }
-    // A lane MIN_PRESS_LANE tall above the band holds the line, at its middle (bounded by the Button and the band).
+    // A lane MIN_PRESS_LANE tall above the band holds the line inside it, TOUCH_SLOP under the Button.
     const fits = sends(plan(840 - MIN_PRESS_LANE, clearForStrokes(phone, bands), 'right'));
-    expect(fits.points.from.y).toBe(840 - MIN_PRESS_LANE / 2);
+    expect(fits.points.from.y).toBe(840 - MIN_PRESS_LANE + TOUCH_SLOP);
     expect(fits.box.y + fits.box.height).toBeLessThanOrEqual(840);
+    // The band's line ends the lane as the screen's edge does, not as a bound: a Button ending at 560 keeps its line
+    // TOUCH_SLOP under it, 584, as untold — not the middle of 560–840, 700, where the box clear of the band alone puts it.
+    expect(sends(plan(560, clearForStrokes(phone, bands), 'right')).points.from.y).toBe(584);
+    expect(sends(plan(560, clearOfSystemBands(phone, bands), 'right')).points.from.y).toBe(584);
+    expect(sends(planOn(screenOf([button(560)], { rect: { ...phone } }), 'right', { gesture: phone, usable: clearForStrokes(phone, bands) })).points.from.y).toBe(700);
     expect(refusal(plan(840 - MIN_PRESS_LANE + 1, clearForStrokes(phone, bands), 'right'))?.of).toBe('clickable');
     // A vertical stroke's lane is a stretch of x: the band does not move it (card-tall's x 375 stands).
     const tall = node({ role: 'button', identifier: 'T', rect: { x: 51, y: 100, width: 300, height: 700 } });

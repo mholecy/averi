@@ -3949,6 +3949,39 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     expect(ends(play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [row(untold), row(untold)]))[0]?.from).toEqual({ x: 201, y: 847 });
   });
 
+  it('iOS, the target\'s own scroll view with no room above the gesture band\'s line: the `zone` stop (A201) — no stroke over the list behind it, nor the feed sideways', () => {
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
+    // A list 0,780 402x94 over a full-screen list, the target row below its fold in it, stroked down: 60 pt above the line.
+    const inner: Rect = { x: 0, y: 780, width: 402, height: 94 };
+    const row = node({ role: 'cell', identifier: 'row', rect: { x: 0, y: 880, width: 402, height: 40 } });
+    const back = node({ role: 'scrollable', identifier: 'back', clipsDescendants: true, scrollAxis: 'vertical', rect: IPHONE_BOX, children: [
+      node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 1400 } }),
+      node({ role: 'scrollable', identifier: 'inner', clipsDescendants: true, scrollAxis: 'vertical', rect: inner, children: [row] }),
+    ] });
+    const listTree = node({ role: 'container', rect: IPHONE_BOX, children: [back] });
+    const list = (screen: UsableScreen, reads = 2) => play({ ...IPHONE, direction: 'down' }, Array.from({ length: reads }, () => ({ tree: listTree, found: [row], screen })));
+    expect(ends(list(untold))[0]?.from).toEqual({ x: 201, y: 855 });
+    const zoned = list(told, 1);
+    expect(zoned.steps.map((st) => st.do)).toEqual(['stop']);
+    expect(zoned.outcome).toMatchObject({ kind: 'zone', swipes: 0, toward: 'down', rect: inner, line: 840 });
+    expect(failureOf(zoned, 'id:row').message).toContain(
+      "a swipe down inside the element's scroll view 0,780 402x94 would start in iOS's home-indicator zone, from y 840, where iOS may take it as going home or switching apps, " +
+        'and too little of that scroll view lies above y 840 for one, and none was sent — bring more of it above y 840, or swipe inside it yourself starting above that line (swipe, its coordinates), then scroll_until it',
+    );
+    // A carousel 0,846 402x28 in a vertical feed, its card off the right edge, stroked right: wholly in the zone.
+    const carousel: Rect = { x: 0, y: 846, width: 402, height: 28 };
+    const card = node({ role: 'button', identifier: 'card', rect: { x: 420, y: 846, width: 120, height: 28 } });
+    const feed = node({ role: 'scrollable', identifier: 'feed', clipsDescendants: true, scrollAxis: 'vertical', rect: IPHONE_BOX, children: [
+      node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 1400 } }),
+      node({ role: 'scrollable', identifier: 'carousel', clipsDescendants: true, scrollAxis: 'horizontal', rect: carousel, children: [card] }),
+    ] });
+    const feedTree = node({ role: 'container', rect: IPHONE_BOX, children: [feed] });
+    const sideways = (screen: UsableScreen, reads = 2) => play({ ...IPHONE, direction: 'right' }, Array.from({ length: reads }, () => ({ tree: feedTree, found: [card], screen })));
+    expect(ends(sideways(untold))[0]?.from).toEqual({ x: 322, y: 860 });
+    expect(sideways(told, 1).outcome).toMatchObject({ kind: 'zone', swipes: 0, toward: 'right', rect: carousel, line: 840 });
+  });
+
   it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {
     const tree = parseDump(truth('android-averi_lab-api33/open.xml'));
     const played = play({ ...ANDROID, direction: 'down' }, [{ tree }, { tree }, { tree }]);

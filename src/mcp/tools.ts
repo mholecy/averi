@@ -523,10 +523,10 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       // Read no tree, but stroke through the same adapter as a direction (D41).
       const { adapter } = await serve(p, TOOL_CONFIG.swipe(p), cp);
       const stroke = { from: { x: fromX, y: fromY }, to: { x: toX, y: toY } };
-      // iOS's size, read before the stroke (the adapter's memo) for the home-indicator note alone: a size that cannot
-      // be read costs the note, never the swipe asked for.
-      const screen = adapter.platform === 'ios' ? await adapter.viewport().catch(() => undefined) : undefined;
       await adapter.swipe(stroke.from, stroke.to, durationMs);
+      // iOS's size, read after the stroke (the adapter's memo) for the home-indicator note alone: a size slow to read
+      // never delays the swipe asked for, and one that cannot be read costs the note, never the reply.
+      const screen = adapter.platform === 'ios' ? await adapter.viewport().catch(() => undefined) : undefined;
       const note = screen === undefined ? undefined : gestureZoneNote(stroke.from, screen);
       return text(swipeText({ ...stroke, ...(note !== undefined && { note }) }));
     },

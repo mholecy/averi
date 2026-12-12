@@ -216,7 +216,8 @@ export type RoundStep =
    * halved by each), over `box` — the scroll view the plan chose met with the round's gesture box
    * (`RoundSeen.screen`), so the stroke touches down on the content that scrolls, or the gesture box whole when no
    * scroll view is known or none has room — kept clear of a cover whose top edge is `coverTop` when set (the
-   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar). `probe`: the stroke is the flush check's
+   * keyboard's, or a node's drawn over the scroll view's lower part: a floating tab bar; or iOS's gesture band's line,
+   * when the stroke would otherwise touch down in the home indicator zone, stroke-plan.ts#aboveGestureLine). `probe`: the stroke is the flush check's
    * (interact/flush-check.ts; its reach course.ts#PROBE_REACH, or a reveal's, course.ts#Revealing), not a step toward the target — its `box` always a scroll view's, never the screen's fallback;
    * `maxTravel` caps its finger travel (course.ts#PROBE_MAX_TRAVEL_FRACTION; a reveal's, half its room).
    */
@@ -365,6 +366,12 @@ export type ScrollOutcome = (
    * taller than wide, so no lane was looked for (`ClickableUnder.unsearched`).
    */
   | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall; unsearched?: ClickableUnder['unsearched'] }
+  /**
+   * A201: the round's stroke inside the target's scroll view `rect` would have touched down in iOS's home indicator
+   * zone, from y `line`, and too little of it lies above that line for one (interact/stroke-plan.ts#StrokeRefusal's
+   * `zone`) — so none is sent, there or over other content. `judged` and `short` as `across`'s.
+   */
+  | { kind: 'zone'; swipes: number; toward: Direction; rect: Rect; line: number; judged: Judged | undefined; viewport: Rect; short: Shortfall }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
 
 /**
@@ -1343,6 +1350,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       }
       const short = shortfall(s, { readError, bare, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
+      if (refused.of === 'zone') return stop(s, { kind: 'zone', swipes: s.swipes, toward, rect: refused.rect, line: refused.line, judged: best, viewport, short });
       if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short, ...(refused.unsearched && { unsearched: refused.unsearched }) });
       const unfound = refused.unfound === true && { unfound: true as const };
       if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true, ...unfound });

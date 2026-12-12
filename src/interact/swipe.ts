@@ -60,7 +60,10 @@ export function swipeVector(box: Rect, direction: Direction, meaning: SwipeMeani
 /**
  * `swipeVector` over `box` with a soft keyboard whose top edge lies at
  * `keyboardTop` — the stroke `scroll_until` draws while a keyboard covers
- * the bottom of the screen (interact/scroll.ts). Two facts, one owner each:
+ * the bottom of the screen (interact/scroll.ts), or anything taken as such
+ * a cover: a node drawn over the scroll view, or iOS's gesture band's line,
+ * so no stroke touches down in the home indicator zone
+ * (interact/stroke-plan.ts#aboveGestureLine). Two facts, one owner each:
  *
  * (a) THE TOUCH-DOWN — here. A gesture belongs to the view the finger
  *     first touches; where it ends does not matter (the scroll view keeps a

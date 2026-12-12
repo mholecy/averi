@@ -310,8 +310,9 @@ const touchDownOf = (plan: StrokePlan | ProbePlan): Point | undefined => (plan.o
 /**
  * The plan `plan(undefined)` — drawn above the keyboard alone — unless its touch-down lies at or below the gesture
  * band's top line `gestureTop` (iOS's home indicator zone, where a drag that starts goes home or switches apps): then
- * `plan(gestureTop)`, drawn above that line as above a keyboard (`coverLine`) — another scroll view, the screen box, or
- * a refusal (`noRoom`, `across`, the probe's `room`) when none has room above it. Only then: the zone covers nothing of
+ * `plan(gestureTop)`, drawn above that line as above a keyboard (`coverLine`) — the same scroll view above it, or, when
+ * it has no room there, a refusal: `zone` for a target's scroll view, `noRoom` for a named one, the probe's `room`;
+ * with neither, another scroll view or the screen box. Only then: the zone covers nothing of
  * the app, so a stroke touching down clear of it — the screen box's 0.8 at y 712 on the 402x874 — is drawn as it was;
  * a cover line on every stroke would shorten them all (712 → 684) for no drag the system takes.
  */
@@ -445,10 +446,29 @@ export interface StrokeToSend {
  *   drag first — is too thin or none, or the box is landscape, where no lane is searched (`pressLane`,
  *   `ClickableUnder`): on Android such a stroke presses that node (the lab's card-tall, ADR 0010's D89 amendment,
  *   path 2). Asked after the presented hold: a touch-down on a presented screen is held first, as before.
+ * - `zone` (A201): a read has found the target, and the stroke drawn without iOS's gesture band's line touched down in
+ *   the home indicator zone inside one of the target's scroll views, which has no room above the line (`InZone`):
+ *   another box would move other content. Asked first, before `across`.
  * `noRoom` and `across` exclude each other (`noRoom` only before a read has found the target, with the named scroll
  * view's room, which `across` needs); either wins over a presented touch-down — no stroke would be sent either way.
  */
-export type StrokeRefusal = ({ readonly of: 'noRoom' } & NamedNoRoom) | ({ readonly of: 'across' } & AcrossOnly) | ({ readonly of: 'clickable' } & ClickableUnder);
+export type StrokeRefusal =
+  | ({ readonly of: 'noRoom' } & NamedNoRoom)
+  | ({ readonly of: 'across' } & AcrossOnly)
+  | ({ readonly of: 'clickable' } & ClickableUnder)
+  | ({ readonly of: 'zone' } & InZone);
+
+/**
+ * The target's scroll view a stroke would have touched down in iOS's home indicator zone in (`StrokeRefusal`'s
+ * `zone`, A201): `rect`, the scroll view the plan drew in without the gesture band's line, its touch-down at or below
+ * `line`, the line's y, where none of it had room left for a stroke `toward`. Refused rather than drawn over another
+ * box: another of the target's scroll views, or the screen box, moves other content than the target's.
+ */
+export interface InZone {
+  readonly rect: Rect;
+  readonly toward: Direction;
+  readonly line: number;
+}
 
 /**
  * The node a stroke over the gesture box whole would press (`StrokeRefusal`'s `clickable`): `node`, the smallest of
@@ -542,7 +562,7 @@ export function planStroke(memory: StrokeMemory, ask: StrokeAsk): StrokePlan {
 }
 
 /** `planStroke`'s plan drawn above the keyboard and, when set, the gesture band's line `gestureTop` (`aboveGestureLine`). */
-function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind, usable }: StrokeAsk, gestureTop: number | undefined): StrokePlan {
+function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind, usable, gestureTop: askedTop }: StrokeAsk, gestureTop: number | undefined): StrokePlan {
   const m = open(memory);
   const candidates = candidatesOf(m, read?.facts, toward);
   const kept = coverLine(m.keyboard?.lineY, gestureTop);
@@ -567,6 +587,13 @@ function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, r
   // inside it nor over the gesture box whole. Told by the tree only: an axis the strokes' motion showed (idb's region,
   // `ScrollView.untold`) keeps the fallback, and so does a scroll view of its very rect inside it that is not told
   // across (`innerAlong`: a ViewPager's page, a vertical RecyclerView, takes the drag).
+  // A201: the target's scroll view the plan drew in without the gesture band's line (its touch-down in the zone,
+  // `aboveGestureLine`) has no room above the line — refused, not drawn over another box, which moves other content.
+  if (gestureTop !== undefined && m.target !== undefined) {
+    const plain = strokeRoom(gesture, [...(screenBox === true ? [] : candidates), ...rowOf(m.row, gesture, toward, m.keyboard?.lineY)], toward, m.keyboard?.lineY, 'any axis');
+    const lost = plain !== undefined && plain.scrollView !== room?.scrollView && candidates.some((c) => c.rect === plain.scrollView);
+    if (lost) return refuse({ of: 'zone', rect: { ...plain.scrollView }, toward, line: gestureTop });
+  }
   if (room?.roomless !== undefined && room.untold !== true && !innerAlong(read?.facts, room.scrollView, toward)) {
     return refuse({ of: 'across', rect: { ...room.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: room.roomless, ...(m.target === undefined && { unfound: true as const }) });
   }
@@ -582,7 +609,7 @@ function planAbove(memory: StrokeMemory, { toward, reach: turnsReach, gesture, r
   const feeler = kind === 'feeler' ? FEELER : undefined;
   const drawn = (over: Rect): Stroke => scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box: over, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
   // Over the gesture box whole, the stroke's line keeps off a node taking a click that it would press.
-  const lane: PressLane = room === undefined ? pressLane({ box, usable: usable ?? box, drawn, toward, clickable: planned.clickable, coverTop }) : { box, points: drawn(box) };
+  const lane: PressLane = room === undefined ? pressLane({ box, usable: usable ?? box, drawn, toward, clickable: planned.clickable, coverTop, gestureTop: askedTop }) : { box, points: drawn(box) };
   const points = lane.points;
   const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: { ...points.from }, roomless: room?.roomless ?? [] });
   const press = read?.facts.scene.presentedAt(points.from, read.target);
@@ -1089,7 +1116,8 @@ function candidatesOf(m: Memory, facts: Pick<TreeFacts, 'scene' | 'mainScroller'
  * The stroke for a planned step: over `box` — the box the plan DECIDED (`strokeRoom`: the scroll view met with the
  * screen, above a keyboard, or the screen whole) — toward `toward` (where the content lies), clear of a cover whose
  * top edge is `coverTop` (swipe.ts#swipeVectorAbove: a keyboard's, or a node's drawn over the scroll view,
- * `strokeRoom` — the same rule for both, everything below the top covered), its reach scaled by `reach`
+ * `strokeRoom`, or iOS's gesture band's line, `aboveGestureLine` — the same rule for each, everything below the top
+ * covered), its reach scaled by `reach`
  * (swipe.ts#shortenStroke, along the box's side along the stroke). Why a scroll view (measured, the triage of the
  * note below): Settings' list is [0,737][1080,2154]; the screen box's content-up stroke touches down at y 444, in the
  * header above the list, and a probe drawn there moves nothing — which the flush check would take for "nothing beyond
@@ -1322,7 +1350,8 @@ export const MIN_PRESS_LANE = 2 * TOUCH_SLOP;
 
 /**
  * What `pressLane` is asked: the gesture box, its part clear of the system bands (`StrokeAsk.usable`), the plan's
- * drawing, the direction, the nodes that take a click, and the keyboard's top line.
+ * drawing, the direction, the nodes that take a click, the keyboard's top line, and the gesture band's top line
+ * (`StrokeAsk.gestureTop`), an edge of the lanes rather than a bound.
  */
 interface LaneAsk {
   readonly box: Rect;
@@ -1331,6 +1360,7 @@ interface LaneAsk {
   readonly toward: Direction;
   readonly clickable: readonly Clickable[];
   readonly coverTop: number | undefined;
+  readonly gestureTop: number | undefined;
 }
 
 /**
@@ -1380,7 +1410,9 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * its takers that take a click: a lane across one of those would touch down on a control (views-password-reveal's
  * Show toggle inside its field, y 1177, would win over the gap between two fields, y 819). A lane is at least
  * MIN_PRESS_LANE wide; its line lies TOUCH_SLOP in from the side a node, a band or the keyboard bounds, or at its
- * middle when both sides are bounded, never nearer the screen's edge than it must. Of several lanes the one whose line
+ * middle when both sides are bounded, never nearer the screen's edge than it must. The gesture band's line
+ * (`gestureTop`) ends a sideways lane as the screen's edge does, not as a bound: a lane under a node and over the band
+ * keeps its line TOUCH_SLOP under the node. Of several lanes the one whose line
  * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
  * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
@@ -1405,7 +1437,7 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * edge: card-tall's lane on the Pixel_3a, 952–1080, has its middle, 1016, in the 82-px right-gesture inset the
  * emulator reports (ADR 0010's D90 amendment); TOUCH_SLOP in from T, 976, it lies outside.
  */
-function pressLane({ box, usable, drawn, toward, clickable, coverTop }: LaneAsk): PressLane {
+function pressLane({ box, usable, drawn, toward, clickable, coverTop, gestureTop }: LaneAsk): PressLane {
   const points = drawn(box);
   const holding = clickable.filter((c) => presses(c, points)).map((c) => c.node);
   if (holding.length === 0) return { box, points };
@@ -1431,7 +1463,9 @@ function pressLane({ box, usable, drawn, toward, clickable, coverTop }: LaneAsk)
     const stop = Math.min(b.from, end);
     if (stop - at >= MIN_PRESS_LANE) {
       const boundBefore = at > screen.from;
-      const boundAfter = stop < screen.to;
+      // The gesture band's line ends a sideways lane as the screen's edge does (A201): a lane it ends keeps its line
+      // TOUCH_SLOP under the node above, where it lay before the band was told.
+      const boundAfter = stop < screen.to && (vertical || stop !== gestureTop);
       const line = boundBefore && boundAfter ? Math.round((at + stop) / 2) : boundBefore ? at + TOUCH_SLOP : stop - TOUCH_SLOP;
       lanes.push({ from: at, to: stop, line });
     }
