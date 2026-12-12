@@ -1,8 +1,10 @@
-import { rectArea, sameRect, SWIPE_DEFAULT_MS, type Point, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
+import { everyNode, rectArea, sameRect, SWIPE_DEFAULT_MS, type Point, type Rect, type ScrollAxis, type Stroke, type UiNode } from '../adapters/types.js';
 import { containsPoint, rectIntersection } from '../ui-tree/geometry.js';
 import { type ListedContent, type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import type { PresentedPress } from '../ui-tree/presentation.js';
+import { scrolls } from '../ui-tree/scroll-containers.js';
+import { isInteractive } from '../ui-tree/selectors.js';
 import type { TreeFacts } from './scroll-read.js';
 import type { StillNeeds } from './course.js';
 import type { KeyboardUp } from './target-text.js';
@@ -180,6 +182,12 @@ interface Memory {
   readonly touchDowns: readonly Point[];
   /** The candidates along the stroke (or of unknown axis) the last plan judged WITHOUT room before its fallback took one across it (`StrokeRoom.roomless`) — for `strokedAcross`'s `noRoom`; empty when it took none across. */
   readonly roomless: readonly Rect[];
+  /**
+   * The nodes of the last read that READ that take a click, each with its takers (`clickablesOf`), for the stroke over
+   * the gesture box whole (`pressLane`) of a round whose tree did not read; empty before any read. The read's own
+   * nodes: only the one a refusal names is quoted.
+   */
+  readonly clickable: readonly Clickable[];
   /** The carry model's measure (`carried`): the most a stroke of this scroll over the scroll view `strokedOver` (undefined: the gesture box whole) carried its target per point of finger travel; undefined until one did (UNMEASURED_CARRY stands in, `carryOver`). */
   readonly carry: { readonly strokedOver: Rect | undefined; readonly perPoint: number } | undefined;
 }
@@ -200,7 +208,7 @@ const open = (m: StrokeMemory): Memory => m as unknown as Memory;
 const close = (m: Memory): StrokeMemory => m as unknown as StrokeMemory;
 
 export function startStrokes(): StrokeMemory {
-  return close({ target: undefined, named: undefined, row: undefined, last: [], keyboard: undefined, strokedOver: undefined, chosen: undefined, chosenAt: undefined, touchDowns: [], roomless: [], carry: undefined });
+  return close({ target: undefined, named: undefined, row: undefined, last: [], keyboard: undefined, strokedOver: undefined, chosen: undefined, chosenAt: undefined, touchDowns: [], roomless: [], clickable: [], carry: undefined });
 }
 
 /**
@@ -262,7 +270,7 @@ export interface StrokeAsk {
   /** This round's gesture box (scroll-rounds.ts#RoundSeen.screen's `oriented`); undefined when it has none — no stroke (`StrokePlan`'s `noBox`). */
   readonly gesture: Rect | undefined;
   /** This round's read, when its tree read: the facts, and the judged target's node — the presented question is asked on its behalf, or, undefined, on behalf of none. */
-  readonly read: { readonly facts: Pick<TreeFacts, 'scene' | 'mainScroller'>; readonly target: UiNode | undefined } | undefined;
+  readonly read: { readonly facts: Pick<TreeFacts, 'tree' | 'scene' | 'mainScroller'>; readonly target: UiNode | undefined } | undefined;
   /** What the target still needs of this stroke, when the round knows (course.ts#stillNeeds) — the carry model's to apply (`carried`). */
   readonly still?: StillNeeds;
   /**
@@ -273,6 +281,11 @@ export interface StrokeAsk {
   readonly screenBox?: true;
   /** The kind of stroke the round asks for (`StrokeKind`). */
   readonly kind: StrokeKind;
+  /**
+   * The gesture box less the system bands (ui-tree/geometry.ts#clearOfSystemBands): where `pressLane` may move a
+   * stroke's line. Absent: the gesture box whole.
+   */
+  readonly usable?: Rect;
 }
 
 /**
@@ -385,30 +398,47 @@ export interface StrokeToSend {
  *   stroke, before a read has found the target (`NamedNoRoom`): scroll-rounds.ts stops `within`, this its refusal,
  *   since the fallback, the gesture box whole, may touch down on another scroll view than the one named. Never with
  *   none named, the target found, a stroke over the screen box (`StrokeAsk.screenBox`), or no gesture box.
- * - `across`: once a read has found the target, no candidate along the stroke (or of unknown axis) had room, and the
- *   one the fallback would have taken scrolls only ACROSS it (`acrossOnly`, its axis told; `AcrossOnly`) — the stroke
- *   is not drawn, and the round stops before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll
- *   view moves nothing of it and lifts off on what it touched down on: on the lab's dialog-carousel-cut each of the
- *   three vertical strokes inside the carousel pressed the card C
- *   (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md). Never before
- *   the target is read — that fallback stays (D59b: the all-across page is stroked) — nor over a scroll view whose axis
- *   the strokes' motion showed, not the tree (`ScrollView.untold`: idb's region).
- * The two exclude each other (the one before a read has found the target, the other after); either wins over a
- * presented touch-down — no stroke would be sent either way.
+ * - `across`: no candidate along the stroke (or of unknown axis) had room, and the one the fallback would have taken
+ *   scrolls only ACROSS it (`acrossOnly`, its axis told; `AcrossOnly`) — the stroke is not drawn, and the round stops
+ *   before sending it (scroll-rounds.ts, its `across` stop). A drag across a scroll view moves nothing of it and lifts
+ *   off on what it touched down on: on the lab's dialog-carousel-cut each vertical stroke inside the carousel pressed
+ *   the card C, with C read
+ *   (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md)
+ *   and with no target read at all (ADR 0010's D89 amendment, path 1). So before a read has found the target as after
+ *   (`AcrossOnly.unfound` says which); never over a scroll view whose axis the strokes' motion showed, not the tree
+ *   (`ScrollView.untold`: idb's region).
+ * - `clickable`: the stroke goes over the gesture box whole, and every line across the box that keeps it off a node
+ *   taking a click that it would press — both its ends in the node, its touch-down on nothing inside that takes the
+ *   drag first — is too thin or none, or the box is landscape, where no lane is searched (`pressLane`,
+ *   `ClickableUnder`): on Android such a stroke presses that node (the lab's card-tall, ADR 0010's D89 amendment,
+ *   path 2). Asked after the presented hold: a touch-down on a presented screen is held first, as before.
+ * `noRoom` and `across` exclude each other (`noRoom` only before a read has found the target, with the named scroll
+ * view's room, which `across` needs); either wins over a presented touch-down — no stroke would be sent either way.
  */
-export type StrokeRefusal = ({ readonly of: 'noRoom' } & NamedNoRoom) | ({ readonly of: 'across' } & AcrossOnly);
+export type StrokeRefusal = ({ readonly of: 'noRoom' } & NamedNoRoom) | ({ readonly of: 'across' } & AcrossOnly) | ({ readonly of: 'clickable' } & ClickableUnder);
 
 /**
- * The scroll view a stroke toward a read target would have gone across (`StrokeRefusal`'s `across`): its `rect`, the
- * `axis` its tree tells (the other one than the stroke's), the stroke's `toward`, and `roomless`, the candidates along
- * the stroke (or of unknown axis) judged without room first (`StrokeRoom.roomless`) — for the sentence's `along`
- * (`acrossUnstroked`).
+ * The node a stroke over the gesture box whole would press (`StrokeRefusal`'s `clickable`): `node`, the smallest of
+ * those taking a click that it would press (`pressLane`), and the stroke's `toward`.
+ */
+export interface ClickableUnder {
+  readonly node: QuotedNode;
+  readonly toward: Direction;
+}
+
+/**
+ * The scroll view a stroke would have gone across (`StrokeRefusal`'s `across`): its `rect`, the `axis` its tree tells
+ * (the other one than the stroke's), the stroke's `toward`, and `roomless`, the candidates along the stroke (or of
+ * unknown axis) judged without room first (`StrokeRoom.roomless`) — for the sentence's `along` (`acrossUnstroked`).
+ * `unfound`: no read had found the target, so the candidates were the screen's main scroll view (or the one named) and
+ * those nested in it, not the target's own.
  */
 export interface AcrossOnly {
   readonly rect: Rect;
   readonly axis: ScrollAxis;
   readonly toward: Direction;
   readonly roomless: readonly Rect[];
+  readonly unfound?: true;
 }
 
 /**
@@ -469,7 +499,7 @@ export type NamedNoRoom = { readonly rect: Rect; readonly toward: Direction } & 
  * one there holds the stroke. Only the touch-down is asked: it is where the gesture is recognised. Not asked when this
  * round did not read; else the stroke is sent.
  */
-export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind }: StrokeAsk): StrokePlan {
+export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, gesture, read, still, screenBox, kind, usable }: StrokeAsk): StrokePlan {
   const m = open(memory);
   const candidates = candidatesOf(m, read?.facts, toward);
   const kept = m.keyboard?.lineY;
@@ -483,17 +513,19 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   const planned: Memory = {
     ...m,
     last: candidates,
+    ...(read !== undefined && { clickable: clickablesOf(read.facts.tree) }),
     ...(m.target !== undefined && read !== undefined && { target: candidates }),
     ...(m.target === undefined && m.named !== undefined && read !== undefined && { named: candidates[0] }),
   };
   // A refused stroke, or one with no box to be drawn in, chose no scroll view and touches down nowhere.
   const unchosen = (): StrokeMemory => close({ ...planned, chosen: undefined, chosenAt: undefined, roomless: [] });
   const refuse = (refused: StrokeRefusal): StrokePlan => ({ of: 'refuse', refused, memory: unchosen() });
-  // Once a read has found the target, the fallback across a scroll view TOLD across the stroke is no stroke: none
-  // drawn, neither inside it nor over the gesture box whole. Told by the tree only: an axis the strokes' motion showed
-  // (idb's region, `ScrollView.untold`) keeps the fallback.
-  if (m.target !== undefined && room?.roomless !== undefined && room.untold !== true) {
-    return refuse({ of: 'across', rect: { ...room.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: room.roomless });
+  // The fallback across a scroll view TOLD across the stroke is no stroke, the target read or not: none drawn, neither
+  // inside it nor over the gesture box whole. Told by the tree only: an axis the strokes' motion showed (idb's region,
+  // `ScrollView.untold`) keeps the fallback, and so does a scroll view of its very rect inside it that is not told
+  // across (`innerAlong`: a ViewPager's page, a vertical RecyclerView, takes the drag).
+  if (room?.roomless !== undefined && room.untold !== true && !innerAlong(read?.facts, room.scrollView, toward)) {
+    return refuse({ of: 'across', rect: { ...room.scrollView }, axis: OTHER_AXIS[axisOf(toward)], toward, roomless: room.roomless, ...(m.target === undefined && { unfound: true as const }) });
   }
   // D80: no room in the named scroll view nor any nested in it — the gesture box whole is no stroke of the one named.
   if (room === undefined && gesture !== undefined && screenBox !== true && m.target === undefined && m.named !== undefined) {
@@ -505,21 +537,38 @@ export function planStroke(memory: StrokeMemory, { toward, reach: turnsReach, ge
   const coverTop = room === undefined ? kept : room.coverTop;
   const reach = carryReach(carryOver(m.carry, room?.scrollView), still, strokeLength(fullStroke(box, toward, coverTop)), turnsReach);
   const feeler = kind === 'feeler' ? FEELER : undefined;
-  const points = scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
+  const drawn = (over: Rect): Stroke => scrollStroke({ toward, reach, ...(coverTop !== undefined && { coverTop }), box: over, ...(feeler !== undefined && { maxTravel: feeler.maxTravel }) });
+  // Over the gesture box whole, the stroke's line keeps off a node taking a click that it would press.
+  const lane: PressLane = room === undefined ? pressLane({ box, usable: usable ?? box, drawn, toward, clickable: planned.clickable, coverTop }) : { box, points: drawn(box) };
+  const points = lane.points;
   const remembered = close({ ...planned, chosen: room === undefined ? undefined : { ...room.scrollView }, chosenAt: { ...points.from }, roomless: room?.roomless ?? [] });
   const press = read?.facts.scene.presentedAt(points.from, read.target);
   if (press !== undefined) return { of: 'hold', presented: { ...press, touchDown: points.from }, memory: remembered };
+  if (lane.pressed !== undefined) return refuse({ of: 'clickable', node: quoted(lane.pressed), toward });
   const stroke: PlannedStroke = {
     toward,
     reach,
     ...(coverTop !== undefined && { coverTop }),
-    box: { ...box },
+    box: { ...lane.box },
     points,
     kind,
     ...(feeler !== undefined && { maxTravel: feeler.maxTravel, durationMs: feeler.durationMs }),
     ...(kind === 'paced' && { durationMs: pacedMs(strokeLength(points)) }),
   };
   return { of: 'send', stroke, memory: remembered };
+}
+
+/**
+ * This read's tree lists a scroll view of exactly `rect` that is not told to scroll across a stroke `toward` — one the
+ * tree tells along it, or whose axis it cannot tell: a ViewPager (told horizontal) over a RecyclerView of its rect,
+ * stroked `down`. Clips.axesOf leaves a nested scroll view of the outer one's rect out of `nested`, so the plan's
+ * candidates hold the pager alone and judge it across; the drag lands on the list, which takes it. False on an unread
+ * round (`facts` undefined): the round holds for a read before it stops on a refusal.
+ */
+function innerAlong(facts: Pick<TreeFacts, 'scene'> | undefined, rect: Rect, toward: Direction): boolean {
+  if (facts === undefined) return false;
+  const across = OTHER_AXIS[axisOf(toward)];
+  return facts.scene.clips.scrollViewsOn(rect, () => false).some(({ node, axis }) => sameRect(node.rect, rect) && axis !== across);
 }
 
 /**
@@ -746,13 +795,14 @@ export function strokedAcross(memory: StrokeMemory, facts: Pick<TreeFacts, 'scen
 }
 
 /**
- * The scroll view a stroke toward a READ target would have gone across, which the plan did not draw (`StrokeRefusal`'s
- * `across`), as `strokedAcross` says a sent one: its rect and axis, with the largest scroll view of the whole tree told
- * along the stroke (`along`, the same walk, `noRoom` when it was among the candidates judged without room, `targetRead`
- * always: the read found the target). For the round's `across` stop (scroll-text.ts#acrossStopText).
+ * The scroll view a stroke would have gone across, which the plan did not draw (`StrokeRefusal`'s `across`), as
+ * `strokedAcross` says a sent one: its rect and axis, with the largest scroll view of the whole tree told along the
+ * stroke (`along`, the same walk, `noRoom` when it was among the candidates judged without room, `targetRead` unless
+ * the refusal came before a read found the target, `AcrossOnly.unfound`). For the round's `across` stop
+ * (scroll-text.ts#acrossStopText).
  */
-export function acrossUnstroked({ rect, axis, toward, roomless }: AcrossOnly, facts: Pick<TreeFacts, 'scene' | 'reading'>, screen: Rect): StrokedAcross {
-  const along = alongOf(facts, axisOf(toward), screen, roomless, true);
+export function acrossUnstroked({ rect, axis, toward, roomless, unfound }: AcrossOnly, facts: Pick<TreeFacts, 'scene' | 'reading'>, screen: Rect): StrokedAcross {
+  const along = alongOf(facts, axisOf(toward), screen, roomless, unfound !== true);
   return { rect: { ...rect }, axis, ...(along !== undefined && { along }) };
 }
 
@@ -1174,6 +1224,170 @@ function clearLane(met: Rect, axes: ScrollAxes | undefined, toward: Direction, c
   }
   if (best === undefined || best.to - best.from < MIN_STROKE_BOX) return met;
   return vertical ? { ...met, y: best.from, height: best.to - best.from } : { ...met, x: best.from, width: best.to - best.from };
+}
+
+/**
+ * A node that takes a click (`takesClick`) and `takers`, the rects of its descendants that take a drag touching down on
+ * them (`takesDrag`): `pressLane` counts the node pressed by a stroke only when its touch-down lies on none of them.
+ * `scrollers`: those of them that take no click themselves, the only ones a lane is searched across.
+ */
+export interface Clickable {
+  readonly node: UiNode;
+  readonly takers: readonly Rect[];
+  readonly scrollers: readonly Rect[];
+}
+
+/**
+ * `n` takes a click: Android's `clickable` (types.ts#UiNode.clickable) or a control role
+ * (ui-tree/selectors.ts#isInteractive), which is how an iOS source says it — with area, neither `disabled` nor `hidden`
+ * (no click reaches those).
+ */
+const takesClick = (n: UiNode): boolean => rectArea(n.rect) > 0 && n.disabled !== true && n.hidden !== true && (n.clickable === true || isInteractive(n));
+
+/**
+ * `n` takes a drag that touches down on it, before a node holding it can take a click: it takes a click itself
+ * (`takesClick`), or it scrolls (ui-tree/scroll-containers.ts#scrolls: a scroll view, a web view, a node its source cut
+ * its content to) — not `hidden` (WDA's isVisible=0); one of no area needs no test, `containsPoint`
+ * holds no point in it.
+ */
+const takesDrag = (n: UiNode): boolean => takesClick(n) || (n.hidden !== true && scrolls(n));
+
+/** The nodes of `tree` that take a click (`pressLane`, `takesClick`), in tree order, each with its takers. */
+function clickablesOf(tree: UiNode): Clickable[] {
+  return [...everyNode(tree)].filter(takesClick).map((node) => {
+    const takers = [...everyNode(node)].filter((d) => d !== node && takesDrag(d));
+    return { node, takers: takers.map((d) => d.rect), scrollers: takers.filter((d) => !takesClick(d)).map((d) => d.rect) };
+  });
+}
+
+/**
+ * The least width, across the stroke, of the lane `pressLane` moves a stroke into: its line then lies TOUCH_SLOP clear
+ * of what bounds the lane on either side.
+ */
+export const MIN_PRESS_LANE = 2 * TOUCH_SLOP;
+
+/**
+ * What `pressLane` is asked: the gesture box, its part clear of the system bands (`StrokeAsk.usable`), the plan's
+ * drawing, the direction, the nodes that take a click, and the keyboard's top line.
+ */
+interface LaneAsk {
+  readonly box: Rect;
+  readonly usable: Rect;
+  readonly drawn: (over: Rect) => Stroke;
+  readonly toward: Direction;
+  readonly clickable: readonly Clickable[];
+  readonly coverTop: number | undefined;
+}
+
+/**
+ * Where `pressLane` draws a stroke: its `box` and `points` — and `pressed`, the node it would press, when no lane keeps
+ * it off one.
+ */
+interface PressLane {
+  readonly box: Rect;
+  readonly points: Stroke;
+  readonly pressed?: UiNode;
+}
+
+/** Both ends of `stroke`, its touch-down and its lift-off, lie in `rect`. */
+const holdsStroke = (rect: Rect, stroke: Stroke): boolean => containsPoint(rect, stroke.from) && containsPoint(rect, stroke.to);
+
+/** `stroke` presses `c`: both its ends lie in `c`'s node, and its touch-down on none of `c`'s takers. */
+const presses = (c: Clickable, stroke: Stroke): boolean => holdsStroke(c.node.rect, stroke) && !c.takers.some((r) => containsPoint(r, stroke.from));
+
+/** A stretch of one axis, `to` exclusive. */
+interface Span {
+  readonly from: number;
+  readonly to: number;
+}
+
+/** `span` less every one of `holes`: the stretches left, in order. */
+function spanLess(span: Span, holes: readonly Span[]): Span[] {
+  const left: Span[] = [];
+  let at = span.from;
+  for (const h of [...holes].sort((a, b) => a.from - b.from)) {
+    if (h.from > at) left.push({ from: at, to: Math.min(h.from, span.to) });
+    at = Math.max(at, h.to);
+  }
+  left.push({ from: at, to: span.to });
+  return left.filter((l) => l.to > l.from);
+}
+
+/**
+ * The stroke over the gesture box whole (`box`, no scroll view taken), its line kept off every node that takes a click
+ * (`clickable`, `clickablesOf`) and would be pressed by it (`presses`): both its ends lie in the node, and its
+ * touch-down on no descendant of it that takes the drag first (`Clickable.takers`) — the screen box's counterpart of
+ * `clearLane`. `drawn` makes the stroke over a box as the plan draws it (its reach, cover and travel cap). Where the
+ * stroke drawn over `box` presses none, it stands. Else it is drawn in a lane across the stroke (a vertical stroke's
+ * x, a sideways stroke's y), searched inside `usable` and, sideways, above the keyboard line `coverTop`, clear of every
+ * such node whose span along the stroke holds both its ends, less the spans across of its scrollers that hold the
+ * touch-down along it, the stroke's ends along it unchanged — so no such node is pressed there. Its scrollers, not
+ * its takers that take a click: a lane across one of those would touch down on a control (views-password-reveal's
+ * Show toggle inside its field, y 1177, would win over the gap between two fields, y 819). A lane is at least
+ * MIN_PRESS_LANE wide; its line lies TOUCH_SLOP in from the side a node, a band or the keyboard bounds, or at its
+ * middle when both sides are bounded, never nearer the screen's edge than it must. Of several lanes the one whose line
+ * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
+ * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
+ * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
+ * in portrait only (ui-tree/geometry.ts#clearOfSystemBands, a square box not portrait), so `usable` is the box whole
+ * there, and a lane could lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture
+ * handle (y 1024).
+ *
+ * Why: measured on the lab's card-tall (averi_lab, API 33; ADR 0010's D89 amendment), the screen box's stroke
+ * `540 1776 → 444` ran inside the card T (`127,222 825x1776`, a Compose clickable) and pressed it each time — a Compose
+ * clickable fires on lift-off inside its bounds when no scroll container consumed the drag; on `open` the stroke
+ * touched down on A and lifted off on nothing, and pressed nothing. So both ends, not the touch-down alone: a stroke
+ * with one end off every such node stands as it was. And not a node whose descendant under the touch-down takes the
+ * drag: one that takes a click itself (then it is the node asked), or one that scrolls — a web view, a scroll view the
+ * plan did not take — whose drag it is, so the click of the node holding it never fires (a fragment root marked
+ * clickable over a WebView, a clickable card wrapping one); such a stroke stands, and reaches that content as before.
+ * Content a tree marks neither way (a custom gesture scroller) inside a node pressed is not reached by it. Over a
+ * scroll view the plan took, nothing moves: the scroll view consumes the drag. On iOS a control's role stands for its
+ * click (`clickablesOf`); there too card-tall's T, a Button, was pressed by that stroke, under idb and WDA (ADR 0010's
+ * "Measured: iOS"). Clear of the bands: a sideways stroke on the status bar or on the gesture handle is a system
+ * gesture (the handle's switches apps). The line off the screen's edge: card-tall's lane on the Pixel_3a, 952–1080, has
+ * its middle, 1016, in the 82-px right-gesture inset the emulator reports (ADR 0010's D90 amendment); TOUCH_SLOP in
+ * from T, 976, it lies outside.
+ */
+function pressLane({ box, usable, drawn, toward, clickable, coverTop }: LaneAsk): PressLane {
+  const points = drawn(box);
+  const holding = clickable.filter((c) => presses(c, points)).map((c) => c.node);
+  if (holding.length === 0) return { box, points };
+  const pressed = holding.reduce((a, b) => (rectArea(b.rect) < rectArea(a.rect) ? b : a));
+  if (box.height <= box.width) return { box, points, pressed };
+  const vertical = axisOf(toward) === 'vertical';
+  const along = (r: Rect): Span => (vertical ? { from: r.y, to: r.y + r.height } : { from: r.x, to: r.x + r.width });
+  const across = (r: Rect): Span => (vertical ? { from: r.x, to: r.x + r.width } : { from: r.y, to: r.y + r.height });
+  const ends = vertical ? [points.from.y, points.to.y] : [points.from.x, points.to.x];
+  const spans = (r: Rect, e: number) => along(r).from <= e && e < along(r).to;
+  const blocked = clickable
+    .filter((c) => ends.every((e) => spans(c.node.rect, e)))
+    .flatMap((c) => spanLess(across(c.node.rect), c.scrollers.filter((r) => spans(r, ends[0])).map(across)))
+    .sort((a, b) => a.from - b.from);
+  const screen = across(box);
+  const start = Math.max(screen.from, across(usable).from);
+  const end = Math.min(screen.to, across(usable).to, vertical ? Number.POSITIVE_INFINITY : (coverTop ?? Number.POSITIVE_INFINITY));
+  // Each stretch of [start, end) between them at least MIN_PRESS_LANE wide, with its line. `to` is exclusive: a line
+  // after a node lies TOUCH_SLOP past its end, 25 px from its last pixel; one before it TOUCH_SLOP short of its first.
+  const lanes: { from: number; to: number; line: number }[] = [];
+  let at = start;
+  for (const b of [...blocked, { from: end, to: end }]) {
+    const stop = Math.min(b.from, end);
+    if (stop - at >= MIN_PRESS_LANE) {
+      const boundBefore = at > screen.from;
+      const boundAfter = stop < screen.to;
+      const line = boundBefore && boundAfter ? Math.round((at + stop) / 2) : boundBefore ? at + TOUCH_SLOP : stop - TOUCH_SLOP;
+      lanes.push({ from: at, to: stop, line });
+    }
+    at = Math.max(at, b.to);
+  }
+  if (lanes.length === 0) return { box, points, pressed };
+  const margin = (line: number) => Math.min(line - screen.from, screen.to - line);
+  const { from, to, line } = lanes.reduce((a, b) => (margin(b.line) > margin(a.line) || (margin(b.line) === margin(a.line) && vertical) ? b : a));
+  // The box centred on the line: `drawn` strokes along a box's middle.
+  const half = Math.min(line - from, to - line);
+  const lane = vertical ? { ...box, x: line - half, width: 2 * half } : { ...box, y: line - half, height: 2 * half };
+  return { box: lane, points: drawn(lane) };
 }
 
 /**

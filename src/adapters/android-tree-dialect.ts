@@ -118,8 +118,8 @@ export function parseUiautomatorXml(xml: string, drawnOverStrip: DrawnOverStrip)
 /**
  * The PRESENTED WINDOW the dump is, when its one window shows it is one (types.ts#UiNode.presentation on the root):
  * `uiautomator dump` lists the active window only (`UiNode.activeWindowOnly`), so with a dialog or a bottom sheet up
- * the dump IS that window and the screen beneath is not in it. Read here, where the raw dump is — the scrim's
- * `clickable` never reaches the normalized tree — as the WDA parser reads WDA's own flags
+ * the dump IS that window and the screen beneath is not in it. Read here, where the raw dump is, before the normalized
+ * tree is built — as the WDA parser reads WDA's own flags
  * (wda-source.ts#presentedLayers); the presentation module reads the mark (ui-tree/presentation.ts#byMarks, which
  * answers `alone` of a marked root). The window is asked of each recognizer in `PRESENTED_WINDOWS`, in order; the first that knows it
  * names it.

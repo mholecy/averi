@@ -1132,6 +1132,26 @@ describe('parseUiautomatorXml — an android:id/ resource-id is a framework id',
   });
 });
 
+// D90 (ADR 0010's D90 amendment): a node uiautomator dumps `clickable="true"` takes a click — the stroke plan keeps a
+// stroke over the screen box off one that would hold both its ends (interact/stroke-plan.ts#pressLane).
+describe('parseUiautomatorXml — clickable="true" is a node that takes a click', () => {
+  const tree = parseDump(`<hierarchy rotation="0">
+<node class="android.widget.FrameLayout" resource-id="android:id/content" clickable="false" bounds="[0,0][1080,2220]">
+  <node class="android.view.View" resource-id="lab.card-tall.T" clickable="true" bounds="[127,222][952,1998]" />
+  <node class="android.view.View" resource-id="plain" bounds="[0,2000][1080,2100]" />
+</node>
+</hierarchy>`);
+  const byId = (id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
+
+  it('clickable="true": flagged', () => {
+    expect(byId('lab.card-tall.T')).toMatchObject({ clickable: true });
+  });
+
+  it('clickable="false" or no attribute: not', () => {
+    for (const id of ['content', 'plain']) expect(byId(id)).not.toHaveProperty('clickable');
+  });
+});
+
 // A139 (ADR 0018, the amendment "AppCompat's decor id names no screen"): AppCompat builds its sub-decor from its own
 // layouts, so its ids are dumped in the app's package — `dev.averi.lab:id/action_bar` — on every screen of an AppCompat
 // app. The dialect flags those entries as it flags the platform's; the same name with no package is a test tag the

@@ -42,6 +42,7 @@ const EDGE_COLLAPSE = 'residual:ADR 0018 residual 22 — beside it ("Told where 
 /** calibration.json #24's status, verbatim: the decision is that note's. */
 const FAB = 'residual:accepted (round 13: the FAB host layer is a cover)';
 const CENTRE_A_POINT_OUT = 'bug:2026-10-22-lab-ios-wda-plain-stop-on-a-row-resting-a-fraction-of-a-point-centre-out.md';
+const EDGE_A_POINT_OUT = 'residual:ADR 0021 residual 2 — WDA rounds each part of a frame to a whole point, so a `fully` stop may claim a row resting a fraction of a point past its scroll view\'s clip';
 const CARRY_PAST_WINDOW = 'residual:ADR 0021 residual 1 — the final approach\'s carry on a long WDA list can rest a row a few points past its window, and averi says it is clipped';
 // The notes of the forms group's entries (filed by live-forms.ts#holds' class and the kind of the case's last reply).
 const IOS_NON_ASCII = 'bug:2026-10-15-lab-ios-type-text-cannot-type-non-ascii.md';
@@ -222,6 +223,11 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // the tap at (201,380) then fired O. A fraction of a point WDA's whole-point frames do not tell; the same stroke and
   // stop at 4ee14f1c (the src before LE2's rest), so not this fix's. Accepted 2026-10-25 as ADR 0021 residual 2.
   ...each('ios wda', ['scroll:scroll-bounded-footer.O'], CENTRE_A_POINT_OUT, 'stop-claim', 'visible', { intermittent: true }),
+  // scroll-bounded's S with `fully: true` under WDA, the same rounding at an edge (Gate C's run of dc073553, 2026-12-12,
+  // ios-wda-vis-dc073553.json): one stroke on `lower` 0→172.3 rested S at 379.7, a third of a point above the clip's top
+  // 380; WDA's whole-point frame read it at 380, "fully visible after 2 swipes", against the truth's partly-centre-in.
+  // ok in the runs before it (bd5de0ac, d7762d29: 3 and 2 swipes). ADR 0021 residual 2.
+  ...each('ios wda', ['scroll:scroll-bounded.S.fully'], EDGE_A_POINT_OUT, 'stop-claim', 'visible', { intermittent: true }),
   ...each('ios wda', ['carry:sheet-long-list.L'], CARRY_PAST_WINDOW, 'R-direction', 'visible', { intermittent: true }),
   // iOS, both sources
   ...['idb', 'wda'].flatMap((src) => [

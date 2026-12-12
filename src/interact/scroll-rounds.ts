@@ -1,7 +1,7 @@
 import { type DeviceScreen, type Point, type Rect, type Stroke, type UiNode } from '../adapters/types.js';
 import { belowStatusBand, clearOfSystemBands, type Edge } from '../ui-tree/geometry.js';
 import type { ListedContent } from '../ui-tree/scroll-clips.js';
-import { quoted } from '../ui-tree/node-words.js';
+import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import type { MarkedLayer } from '../ui-tree/presentation.js';
 import { screenChangedUnder, screenIdentity, type IdentifiedRead, type ScreenChange, type SheetDetent } from '../ui-tree/screen-identity.js';
 import { drawOrderFound, type Cover } from '../ui-tree/cover.js';
@@ -19,7 +19,7 @@ import type { Target, WaitEvidence } from './resolve.js';
 import { fullyClaimed, judgeRead, drawnScrollViews, shortOf, stops, unfitAlong, keyboardUpOf, type AppliedKeyboard, type InFrameShort, type Judged, type ReadJudgement, type RoundRead, type Since, type TreeFacts, type Unfit } from './scroll-read.js';
 import { cardMoves, heldBack as heldBackBy, lastDrawn, overRegion, regionOf, seeMotion, startLedger, treeMoved, unseenStrokes, type LedgerRead, type MotionLedger, type Moved, type Streaks, type StrokePhysics, type UnseenStrokes } from './motion-ledger.js';
 import { carriedCover, seeMargin, startMargin, type MarginMemo, type Offset } from './margin-memo.js';
-import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
+import { acrossUnstroked, carried, nameScrollView, planStroke, seeRead, startStrokes, strokedAcross, strokedBeside, strokedContent, strokeSent, touchedOn, type PlannedStroke, type PresentedTouchDown, type StrokeAsk, type StrokedAcross, type StrokedBeside, type StrokeKind, type StrokeMemory, type StrokeToSend, type TouchedOn } from './stroke-plan.js';
 import { courseFacts, lastSent, nextStroke, probeSent, seeTarget, sent, startCourse, stuckTurn, turnAtEnd, turnBack, unknownCentreNeeds, type Course, type EndProof, type EndTurn, type NextStroke, type PastSide } from './course.js';
 import { probing, seeFlush, startFlush, type Flush, type FlushAim, type FlushCheck, type FlushCut, type FlushVerdict, type ProbeMeans } from './flush-check.js';
 import type { Direction } from './swipe.js';
@@ -273,10 +273,13 @@ export type RoundStep =
  *   (interact/within.ts#WithinRefusal) — no swipe sent, whatever that read held of the target; or (D80) the scroll
  *   view it names has no room for the round's stroke while no read has found the target (`noRoom`, the stroke plan's
  *   refusal, interact/stroke-plan.ts#StrokeRefusal) — that stroke not sent.
- * - `across`: a read has found the target, and the round's stroke would go across the scroll view the plan fell back
- *   to, one told to scroll on the other axis (the plan's refusal, interact/stroke-plan.ts#StrokeRefusal) — that stroke
- *   not sent, the turn of a `fully: true` call's course among them; what the target was short of (`short`) and that
- *   scroll view said.
+ * - `across`: the round's stroke would go across the scroll view the plan fell back to, one told to scroll on the
+ *   other axis (the plan's refusal, interact/stroke-plan.ts#StrokeRefusal), a read having found the target or not
+ *   (`unfound`) — that stroke not sent, the turn of a `fully: true` call's course among them; what the target was short
+ *   of (`short`) and that scroll view said.
+ * - `clickable`: the round's stroke over the gesture box whole would touch down and lift off inside a node that takes
+ *   a click, with no lane clear of it (the plan's refusal) — that stroke not sent; what the target was short of and
+ *   that node said.
  * - `changed`: the screen changed under the strokes (ui-tree/screen-identity.ts#ScreenChange) — the
  *   first read after them is another screen than the read before them; no
  *   stop is judged on it and no further stroke sent, whether the target is
@@ -346,14 +349,21 @@ export type ScrollOutcome = (
    */
   | { kind: 'within'; swipes: number; within: Within; refused: WithinRefusal }
   /**
-   * Once a read has found the target, the round's stroke `toward` would have gone ACROSS a scroll view told to scroll
-   * on the other axis — no candidate along it had room (interact/stroke-plan.ts#StrokeRefusal's `across`) — so it is
-   * not sent: it would move nothing and may press what it touches down on. `across` the scroll view, with the one the
-   * tree tells along the stroke (stroke-plan.ts#acrossUnstroked); `judged` this round's match, or none (then `short`,
-   * what the target was short of, says it). `unread`: this round's tree did not read, so `across` is the plan's rect
-   * and axis alone and nothing is said of the tree's other scroll views.
+   * The round's stroke `toward` would have gone ACROSS a scroll view told to scroll on the other axis — no candidate
+   * along it had room (interact/stroke-plan.ts#StrokeRefusal's `across`) — so it is not sent: it would move nothing
+   * and may press what it touches down on. `across` the scroll view, with the one the tree tells along the stroke
+   * (stroke-plan.ts#acrossUnstroked); `judged` this round's match, or none (then `short`, what the target was short of,
+   * says it). `unread`: this round's tree did not read, so `across` is the plan's rect and axis alone and nothing is
+   * said of the tree's other scroll views. `unfound`: no read had found the target, so the scroll view was the
+   * screen's (or the one named), not the target's.
    */
-  | { kind: 'across'; swipes: number; toward: Direction; across: StrokedAcross; judged: Judged | undefined; viewport: Rect; short: Shortfall; unread?: true }
+  | { kind: 'across'; swipes: number; toward: Direction; across: StrokedAcross; judged: Judged | undefined; viewport: Rect; short: Shortfall; unread?: true; unfound?: true }
+  /**
+   * The round's stroke over the gesture box whole would have touched down and lifted off inside `node`, which takes a
+   * click, with no lane across the box clear of it (interact/stroke-plan.ts#StrokeRefusal's `clickable`) — so it is
+   * not sent: on Android it would press it. `judged` and `short` as `across`'s.
+   */
+  | { kind: 'clickable'; swipes: number; toward: Direction; node: QuotedNode; judged: Judged | undefined; viewport: Rect; short: Shortfall }
 ) & { detent?: DetentMove; endTurn?: EndTurn };
 
 /**
@@ -1225,10 +1235,10 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   // needs every match unmoved.
   const movesWith = fully && exhausted === undefined && best !== undefined && now !== undefined ? carriedCover(s.marginKept, best, now.facts) : undefined;
   // The stroke this round would draw, asked of the plan once (interact/stroke-plan.ts#planStroke): toward the course's
-  // direction, at its reach (course.ts#nextStroke), over this round's gesture box, with this read's facts — its scroll
-  // view, box and cover, and its answer: the points the driver sends, the presented surface those points would touch
-  // down on, or why none is sent. A bound quotes a held stroke's surface; else the round does as the plan answered
-  // (below).
+  // direction, at its reach (course.ts#nextStroke), over this round's gesture box (its part clear of the system bands
+  // where a stroke moves off a node that takes a click), with this read's facts — its scroll view, box and cover, and
+  // its answer: the points the driver sends, the presented surface those points would touch down on, or why none is
+  // sent. A bound quotes a held stroke's surface; else the round does as the plan answered (below).
   const next = nextStroke(s.course);
   const { toward, reach, still } = next;
   const learnt = callEvidence(s);
@@ -1236,7 +1246,7 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   const plan = planStroke(s.strokes, {
     toward,
     reach,
-    gesture,
+    ...strokeBoxes(gesture, s.frame),
     read: now === undefined ? undefined : { facts: now.facts, target: best?.node },
     ...(still !== undefined && { still }),
     ...(!overRegion(s.motion, toward) && { screenBox: true }),
@@ -1307,15 +1317,17 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       // REFUSED (interact/stroke-plan.ts#StrokeRefusal): THE NAMED SCROLL VIEW WITHOUT ROOM (D80) — the plan found no
       // room for this stroke in the scroll view `within` names nor in any nested in it (the keyboard over it, too
       // little of it on screen), and its fallback, the gesture box whole, may touch down on another scroll view, so the
-      // reply would read as the named one's — or THE STROKE ACROSS: the target read, and the stroke would go across the
-      // scroll view the plan fell back to, which moves nothing of it and lifts off on what it touched down on
-      // (measured: each of dialog-carousel-cut's three vertical strokes inside its carousel pressed the card). Stopped,
-      // the stroke not sent; judged every round, for the stroke as drawn — so a keyboard up after a swipe stops the
-      // next, and a `fully` turn across the scroll view is refused too. A bound above wins: no stroke would be sent
-      // then either. Said before a presented hold: no stroke is sent either way. A round whose tree did not read holds
-      // for one read rather than stop on the last read's facts (the keyboard line, the scroll view's rect): a terminal
-      // stop rests on a read that read, as the presented stop's does; with no confirming read left it stops on the last
-      // read that read — never the stroke over the gesture box whole.
+      // reply would read as the named one's — or THE STROKE ACROSS: the target read or not, the stroke would go across
+      // the scroll view the plan fell back to, which moves nothing of it and lifts off on what it touched down on
+      // (measured: each of dialog-carousel-cut's vertical strokes inside its carousel pressed the card) — or THE
+      // CLICKABLE: the stroke over the gesture box whole would touch down and lift off inside a node that takes a
+      // click, no lane clear of it (measured: card-tall's strokes pressed its card). Stopped, the stroke not sent;
+      // judged every round, for the stroke as drawn — so a keyboard up after a swipe stops the next, and a `fully` turn
+      // across the scroll view is refused too. A bound above wins: no stroke would be sent then either. `noRoom` and
+      // `across` are said before a presented hold, `clickable` after it: no stroke is sent either way. A round whose
+      // tree did not read holds for one read rather than stop on the last read's facts (the keyboard line, the scroll
+      // view's rect): a terminal stop rests on a read that read, as the presented stop's does; with no confirming read
+      // left it stops on the last read that read — never the stroke over the gesture box whole.
       if (read === undefined && mayConfirm(s, seen.elapsedMs)) return confirm(s);
       const { refused } = plan;
       // The keyboard is the plan's, its line with its remedy (interact/stroke-plan.ts#NamedNoRoom). The plan names a
@@ -1328,9 +1340,11 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
       }
       const short = shortfall(s, { readError, bare, found, best, viewport, cover, miss: missed(), held: unlisted ?? flushCut ?? under }, undefined);
       const { toward } = refused;
-      if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true });
+      if (refused.of === 'clickable') return stop(s, { kind: 'clickable', swipes: s.swipes, toward, node: refused.node, judged: best, viewport, short });
+      const unfound = refused.unfound === true && { unfound: true as const };
+      if (now === undefined) return stop(s, { kind: 'across', swipes: s.swipes, toward, across: { rect: refused.rect, axis: refused.axis }, judged: best, viewport, short, unread: true, ...unfound });
       const across = acrossUnstroked(refused, now.facts, clearOfSystemBands(s.frame.box, s.frame));
-      return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short });
+      return stop(s, { kind: 'across', swipes: s.swipes, toward, across, judged: best, viewport, short, ...unfound });
     }
     case 'hold':
       // HELD: where this stroke would touch down, asked on behalf of a target this read holds but did not judge in the
@@ -1401,7 +1415,7 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
   const plan = planStroke(s.strokes, {
     toward: next.toward,
     reach: next.reach,
-    gesture,
+    ...strokeBoxes(gesture, s.frame),
     read: { facts, target: judged.node },
     still,
     ...(!overRegion(s.motion, next.toward) && { screenBox: true }),
@@ -1410,6 +1424,14 @@ function centreStroke(s: Mutable<State>, visible: VisibleStop, { gesture, facts,
   if (plan.of !== 'send') return stop(s, visible);
   s.centreStroked = true;
   return send(s, next, plan);
+}
+
+/**
+ * The boxes a stroke is planned in (interact/stroke-plan.ts#StrokeAsk): the round's gesture box, and its part clear of
+ * the system bands of `frame`, where a stroke may move off a node that takes a click.
+ */
+function strokeBoxes(gesture: Rect | undefined, frame: Frame): Pick<StrokeAsk, 'gesture' | 'usable'> {
+  return { gesture, ...(gesture !== undefined && { usable: clearOfSystemBands(gesture, frame) }) };
 }
 
 /**

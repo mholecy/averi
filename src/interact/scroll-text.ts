@@ -577,7 +577,7 @@ const pointText = (p: Point): string => `(${p.x},${p.y})`;
  * alone), so an `optional:` scroll_until to an element not on this screen is
  * skipped "(not present)" like a tap or a fill would be; on a bare read or
  * beneath such a layer it is a plain Error, its note already inside its one
- * line, and the skip says that line. One whose sentence quotes a failed read (`bound`, `across`: `quotedRead`) is a
+ * line, and the skip says that line. One whose sentence quotes a failed read (`bound`, `across`, `clickable`: `quotedRead`) is a
  * ui-tree/miss.ts#UnreadError, the read error's later lines on a `↳ read error` line beneath the sentence: the MCP
  * reply says them once, and a flow quotes the sentence alone and says the words it carries. `describe` is the target as
  * the caller spelled it (resolve.ts#describeTarget). `within` a within.ts#WithinRefusedError, its refusal's kind on
@@ -838,18 +838,74 @@ function failureText(
       // The target read, and the stroke would have gone across its scroll view (scroll-rounds.ts#ScrollOutcome's
       // `across`): what the read judged of it, kept — what alone held its stop back (a cut a probe proved, a surface
       // the eyes saw, the region its motion showed) in the bound's words, as that says more — then why no swipe was
-      // sent. A plain Error: the element was seen.
+      // sent. A plain Error, but for one that quotes a failed read (`quotedRead`).
       const { judged, viewport, short } = o;
       const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       // The bound's words quote the last rect themselves.
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      const why = o.unfound === true ? acrossUnfoundText(o.across, o.toward, o.swipes, o.unread === true, remedy) : acrossStopText(o.across, o.toward, o.swipes, o.unread === true);
       return {
-        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${acrossStopText(o.across, o.toward, o.swipes, o.unread === true)}${last}`,
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${why}${last}`,
+        ...(judged === undefined || held ? quotedRead(short) : {}),
+      };
+    }
+    case 'clickable': {
+      // The stroke over the screen whole would have pressed what it runs inside (scroll-rounds.ts#ScrollOutcome's
+      // `clickable`): what the read judged of the target, as `across` says it, then why no swipe was sent.
+      const { judged, viewport, short } = o;
+      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
+      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
+      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      return {
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes)}${last}`,
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
   }
+}
+
+/**
+ * Why the `clickable` stop sent no swipe (scroll-rounds.ts#ScrollOutcome's `clickable`): `a swipe down over the screen
+ * whole would touch down and lift off inside <node>, which takes a click, and may press it — no line across the screen
+ * keeps a swipe clear of it, and none was sent — if the element lies in content that scrolls there, swipe that content
+ * yourself (swipe, with coordinates that start or end off that node), then scroll_until it`. "Over the screen whole":
+ * no scroll view of the plan's took the stroke (interact/stroke-plan.ts#pressLane). After swipes, `stoppedWhen` has
+ * said no further one was sent.
+ */
+function clickableStopText(node: QuotedNode, toward: Direction, swipes: number): string {
+  const sent = swipes === 0 ? ', and none was sent' : '';
+  return (
+    `a swipe ${toward} over the screen whole would touch down and lift off inside ${nodeText(node)}, which takes a click, and may press it — ` +
+    `no line across the screen keeps a swipe clear of it${sent} — if the element lies in content that scrolls there, swipe that content ` +
+    'yourself (swipe, with coordinates that start or end off that node), then scroll_until it'
+  );
+}
+
+/**
+ * Why the `across` stop sent no swipe before any read found the target (scroll-rounds.ts#ScrollOutcome's `across`,
+ * `unfound`): the scroll view is the screen's (interact/stroke-plan.ts#candidatesOf), not one the element is known to
+ * lie in, so the way out is said for either case — `the scroll view a swipe would go over, <rect>, scrolls horizontally
+ * and the tree shows none that may scroll vertically, so a swipe down over it would move nothing but may press what it
+ * touches down on, and none was sent — if the element lies in that scroll view, scroll_until it with direction left or
+ * right; if it lies in a vertical list the tree does not show as one, swipe inside that list (swipe, its coordinates),
+ * then scroll_until it`. With a scroll view the tree tells along the stroke (`along`) it is named, and the way into it
+ * is `within` (D78: the target is not read, so `within` is followed) — or, judged without room, a swipe inside it by
+ * hand. On a round whose tree did not read (`unread`) nothing is said of the tree's other scroll views: none was
+ * walked.
+ */
+function acrossUnfoundText({ rect, axis, along }: StrokedAcross, toward: Direction, swipes: number, unread: boolean, remedy: WithinRemedy): string {
+  const { scrolls, mayScroll, way } = acrossWords(axis);
+  const moves = `so a swipe ${toward} over it would move nothing but may press what it touches down on${swipes === 0 ? ', and none was sent' : ''}`;
+  const view = `the scroll view a swipe would go over, ${rectText(rect)}, ${scrolls}`;
+  const inIt = `if the element lies in that scroll view, scroll_until it with direction ${DIRECTIONS_ON[axis]}`;
+  if (unread) return `${view}, ${moves} — ${inIt}`;
+  if (along === undefined) {
+    return `${view} and the tree shows none that ${mayScroll}, ${moves} — ${inIt}; if it lies in a ${way} list the tree does not show as one, swipe inside that list (swipe, its coordinates), then scroll_until it`;
+  }
+  const into = along.noRoom === true ? 'swipe inside it (swipe, its coordinates), then scroll_until it' : `scroll_until it again ${remedy.into(along.view.rect)}`;
+  const why = along.noRoom === true ? 'but which had no room for a swipe' : 'and which a swipe would not go over';
+  return `${view}, ${moves}; the tree shows ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${inIt}; if it lies in the ${way} one, ${into}`;
 }
 
 /**

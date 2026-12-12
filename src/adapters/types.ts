@@ -669,9 +669,12 @@ export interface UiNode {
   disabled?: true;
   /**
    * Set on a node its source says a user can click: uiautomator's `clickable="true"`
-   * (adapters/android-tree-dialect.ts#normalizeNode), Android only — WDA and idb give no such flag. Absent is not
-   * clickable OR unknown. Read by one asker: ui-tree/bare-tree.ts#isBareTree, where two or more clickable leaves of the
-   * app's own ids and of real area, with no spinner, make a screen, labelled or not (ADR 0018's A185 amendment). Not
+   * (adapters/android-tree-dialect.ts#normalizeNode), Android only — WDA and idb give no such flag; there a control's
+   * role stands in for it (ui-tree/selectors.ts#isInteractive). Absent is not clickable OR unknown. Two readers:
+   * ui-tree/bare-tree.ts#isBareTree, where two or more clickable leaves of the app's own ids and of real area, with no
+   * spinner, make a screen, labelled or not (ADR 0018's A185 amendment); and interact/stroke-plan.ts#pressLane, where a
+   * stroke over the screen box keeps its line off a node that takes a click and holds both its ends, its touch-down on
+   * nothing inside that takes the drag first, since such a stroke presses it (ADR 0010's D89 and D90 amendments). Not
    * printed by `ui_snapshot` (mcp/tools.ts#snapshotJson): it says nothing a tap acts on, and would add a line to every
    * clickable node.
    */
