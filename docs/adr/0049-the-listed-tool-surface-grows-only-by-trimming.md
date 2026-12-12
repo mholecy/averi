@@ -73,3 +73,10 @@ A raise is a one-line edit, and a trim that leaves its room under the budget lea
 tests/mcp/tool-surface-budget.test.ts now fails when the surface sits more than 5 % (`HEADROOM_MAX`) under
 `BUDGET_BYTES`, and its message names the number to lower it to (the surface plus about 3 %). A trim therefore lowers
 the budget in the same diff, and the budget only goes down unless an amendment here raises it.
+
+## Amendment: the moved facts pinned in tools.md (A213, 2026-12-12)
+
+A204's reviewer checked by hand that each fact the descriptions lost is still in its tool's tools.md section.
+tests/mcp/tool-descriptions.test.ts now does it: `MOVED` holds one phrase of tools.md per fact in the list above, read
+from the tool's own section, so an edit of tools.md that drops one fails there. A later move adds its facts to `MOVED`
+in the same diff.

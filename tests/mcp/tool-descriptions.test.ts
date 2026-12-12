@@ -861,3 +861,38 @@ describe('the shipped skill says what averi does now', () => {
     expect(TROUBLESHOOTING).not.toContain('only intersects the viewport');
   });
 });
+
+describe('a fact moved out of a description is still in skill/references/tools.md', () => {
+  /**
+   * ADR 0049's moved-facts list (A204), one phrase of tools.md's per fact: a description lost each one on the promise
+   * that its tool's tools.md section keeps it, and a later edit of tools.md that drops one fails here (A213).
+   */
+  const MOVED: ReadonlyArray<readonly [tool: string, phrase: string]> = [
+    ['launch_app', 'the reply then carries a ⚠ clearState line counting the wipes'],
+    ['ui_snapshot', 'a 0×0 Application, for minutes on a rendered screen'],
+    ['ui_snapshot', 'but for one re-read a second later of an unreadable first read'],
+    ['ui_snapshot', '"clipsDescendants": true'],
+    ['ui_snapshot', '"scrollAxis"'],
+    ['ui_snapshot', '"unclippedFrames": true'],
+    ['ui_snapshot', '"activeWindowOnly": true'],
+    ['ui_snapshot', 'presentationsJudged'],
+    ['ui_snapshot', 'boundsCutAtScreen'],
+    ['tap', "compares the two controls' colours where they overlap and beside it"],
+    ['tap', 'app.ios.keyboardDismiss'],
+    ['tap', 'a SwiftUI container lists its elements by their tops, not in draw order'],
+    ['scroll_until', 'is judged on one screenshot, as for tap'],
+    ['assert', 'idb lists no scroll view to say it is drawn there'],
+    ['type_text', 'retries a dropped clear-fill once'],
+    ['type_text', 'gets a ⚠ line naming the nearest input'],
+    ['type_text', 'one tapped on its uncovered part says so in the note'],
+    ['assert', 'an appAlive health line follows the results'],
+    ['assert', 'one that can never be measured fails closed after one read'],
+    ['verify', 'tolerance_aspect_pct defaults to tolerance_pct'],
+    ['verify', 'Anchors without bg'],
+    ['verify', 'OCR is macOS-only; elsewhere the text table falls back'],
+  ];
+
+  it.each(MOVED)('%s: "%s"', (tool, phrase) => {
+    expect(full(tool)).toContain(phrase);
+  });
+});
