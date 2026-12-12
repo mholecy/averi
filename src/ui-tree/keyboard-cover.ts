@@ -93,7 +93,7 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  * reading, never the round's first (its frame and word are from before the
  * settle's reads, A169): 1 more hidden or unknown, 2 shown (clear, or
  * covered on the panels call's word), 3 covered without it. A round is
- * thus 1 to 4 calls (5 without the word), at most six rounds
+ * thus 2 to 4 calls (5 without the word), at most six rounds
  * (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 24 at worst, 30
  * when no panels call carries the word; the common cases, a point that
  * stays covered (12 over six rounds) and a keyboard that goes (2 in the

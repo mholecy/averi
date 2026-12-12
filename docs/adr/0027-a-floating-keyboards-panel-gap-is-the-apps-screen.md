@@ -124,14 +124,16 @@ change widens it by the same length.
 reading. The guard's re-check round judges the settled target's new point on a reading taken after the settle, never
 on the round's first. Review found that reusing the first reading confirmed a moved target with a pre-settle `shown`
 and pressed `back` (pinned in `tests/interact/keyboard-window.test.ts`). The fresh reading costs one state call (and a
-panels call with the band up) in the rounds where the old point reads clear. The worst case is 24 calls over six
+panels call with the band up, and the separate witness when the moved point is covered and the panels call carried
+no word) in the rounds where the old point reads clear. The worst case is 24 calls over six
 rounds, 30 without the word. `src/ui-tree/keyboard-cover.ts` (WHAT A READING ASKS) has the count.
 
-**scroll_until.** A round may ask the eyes (an OCR look at a screenshot) before it asks `corroborated`
-(`src/interact/scroll.ts`), so the seeded word can now be from before that ask, where the separate call came after it.
-This is harmless. The eyes look at the screen and change nothing on it. The word is from the same moment as the tree
-and the band the round judges, which were read before the eyes as well. The separate call's later word was of a
-moment the round's tree was not.
+**scroll_until, and the tap's aim.** A round may ask the eyes (an OCR look at a screenshot) before it asks
+`corroborated` (`src/interact/scroll.ts`), and a tap's aim may ask the keyboard line of its told look after the eyes'
+order question (`src/interact/tap-judgement.ts`), so the seeded word can now be from before that ask, where the
+separate call came after it. This is harmless. The eyes look at the screen and change nothing on it. The word is from
+the same moment as the tree and the band the round judges, which were read before the eyes as well. The separate
+call's later word was of a moment the round's tree was not.
 
 The replayed captures are unchanged: they serve both commands, and a reading that no longer asks the second one
 replies the same.

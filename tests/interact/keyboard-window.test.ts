@@ -537,7 +537,7 @@ describe('the independent witness vetoes the back — and a disagreement is re-c
     let checks = 0;
     const ask = fake.attachedKeyboard.state;
     fake.attachedKeyboard.state = async () => {
-      if (++checks === 2) submit(fake).rect.y = 1600; // centre (249,1666): clear of nothing once the frame sits at 1500
+      if (++checks === 2) submit(fake).rect.y = 1600; // centre (249,1666): covered once the frame sits at 1500
       return ask.call(fake.attachedKeyboard);
     };
     const events = recorded(fake);
