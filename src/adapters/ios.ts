@@ -16,7 +16,7 @@ import { noLinkHandler } from './ios-link-failure.js';
 import { isSystemScheme, isWebScheme, linkScheme, PLUTIL_NO_SUCH_KEY, SCHEME_APPROVAL_DOMAIN, schemeApprovalKey, schemeApprovalWrite, urlSchemes } from './ios-url-schemes.js';
 import { hostProcessPattern, pgrepReason, pgrepVerdict } from './ios-liveness.js';
 import { ViewportMemo } from './viewport-memo.js';
-import { iosGestureBand, iosStatusBand } from './ios-status-band.js';
+import { iosGestureBand, iosStatusBand } from './ios-screen-bands.js';
 import { isAppDataContainer, resetDataContainer } from './ios-data-container.js';
 import { sleep } from '../util/sleep.js';
 import type { Typeable } from './typeable.js';
@@ -714,7 +714,7 @@ export class IosAdapter implements DeviceAdapter {
     return { ...size, statusBand: iosStatusBand(size), ...(gestureBand !== undefined && { gestureBand }) };
   });
 
-  /** Screen size in POINTS — the units idb AX frames use — and its status and gesture bands (ios-status-band.ts). Memoized: types.ts#viewport. */
+  /** Screen size in POINTS — the units idb AX frames use — and its status and gesture bands (ios-screen-bands.ts). Memoized: types.ts#viewport. */
   viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen> {
     return this.viewportMemo.get(opts);
   }

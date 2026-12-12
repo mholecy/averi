@@ -48,7 +48,7 @@ export interface DeviceScreen {
    * NOT the app's to tap — the system status bar, in the tree's units. Set
    * by both adapters:
    * - iOS: the status bar down to the safe area, by the screen's size
-   *   (ios-status-band.ts, the measurement there) — always set;
+   *   (ios-screen-bands.ts, the measurement there) — always set;
    * - Android: the VISIBLE status bar's frame out of `dumpsys window
    *   displays` (android-wm.ts#parseStatusBand, 66 px on the measured 1080x2220
    *   emulator) — unset when the bar is hidden (an immersive app) or the
@@ -79,7 +79,7 @@ export interface DeviceScreen {
    * The TOP edge of the band at the bottom of the screen held upright where
    * a DRAG that starts is the system's, though a tap there is the app's — in
    * the tree's units. iOS only: the home indicator's zone, the bottom
-   * safe-area inset (ios-status-band.ts#iosGestureBand; 840 on the 402x874
+   * safe-area inset (ios-screen-bands.ts#iosGestureBand; 840 on the 402x874
    * iPhone 17), where a swipe goes home or switches apps. A tap is not
    * judged by it: the home-indicator band passes every tap to the app
    * (docs/truth/band-probes-2026-10-16.md). Only the strokes averi plans

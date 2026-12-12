@@ -871,7 +871,7 @@ export class Verifier {
  * every baseline stored before D26b (on a wda project, before D44), and every capture under AVERI_IOS_SCREENSHOT=simctl
  * — shows the app's background; nothing else differs but 16 corner pixels (backlog "### D26 diag"). Measured, that is
  * 1.219 % of the frame, over the 1 % default threshold: a stored baseline would fail on the island alone. The band is
- * the top of the screen down to the safe area (adapters/ios-status-band.ts, 62 pt there: 186 px rows at scale 3), the
+ * the top of the screen down to the safe area (adapters/ios-screen-bands.ts, 62 pt there: 186 px rows at scale 3), the
  * status bar's and the island's, never the app's to assert on — the same band a tap counts as off the screen.
  *
  * This LOOSENS the check, so it is held to exactly that: iOS only (Android's captures have one source), the band's

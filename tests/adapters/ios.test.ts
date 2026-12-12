@@ -8,7 +8,7 @@ import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { IOS_GESTURE_BAND_INSET, iosGestureBand } from '../../src/adapters/ios-status-band.js';
+import { IOS_GESTURE_BAND_INSET, iosGestureBand } from '../../src/adapters/ios-screen-bands.js';
 import { FIRST_KEY_ALONE_MS, IDB_EMPTY_RETRY_MS, IosAdapter, PGREP_TIMEOUT_MS } from '../../src/adapters/ios.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbTreeSource, parseIdbDescribeAll, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tree-source.js';

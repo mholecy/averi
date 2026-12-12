@@ -15,7 +15,7 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { ClippedRefusal, CoveredRefusal, OffScreenRefusal } from '../../src/interact/tap-judgement.js';
 import { fillField } from '../../src/interact/fill.js';
 import { scrollUntilVisible } from '../../src/interact/scroll.js';
-import { IOS_MIN_STATUS_BAND, iosStatusBand } from '../../src/adapters/ios-status-band.js';
+import { IOS_MIN_STATUS_BAND, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
 import { usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
@@ -1478,7 +1478,7 @@ describe('the off-screen rule (2026-10-08)', () => {
  * iOS's status band counts as OFF the screen for a tap (2026-10-09, the owner's decision on device check C3-1.3 of
  * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md): a plain `scroll_until` stopped with
  * `priority_select` at `24,-20` and the tap went to (201,6) — the status bar, which scrolled the form to its top.
- * The band is the top safe-area inset (adapters/ios-status-band.ts#iosStatusBand): 62 pt on the measured 402x874.
+ * The band is the top safe-area inset (adapters/ios-screen-bands.ts#iosStatusBand): 62 pt on the measured 402x874.
  */
 describe('iOS\'s status band (2026-10-09)', () => {
   const OPTS = { eyes: NO_EYES, ...REFUSE, timeoutMs: 60, pollMs: 2 };
@@ -1489,7 +1489,7 @@ describe('iOS\'s status band (2026-10-09)', () => {
     const fake = new FakeAdapter({ form: tree }, 'form');
     fake.platform = platform;
     fake.keyboard = undefined;
-    // The iOS adapter adds its status band (adapters/ios-status-band.ts); Android reads its own
+    // The iOS adapter adds its status band (adapters/ios-screen-bands.ts); Android reads its own
     // (adapters/android.ts#systemBands), which this fake leaves out.
     fake.viewportSize = platform === 'ios' ? { width: 402, height: 874, statusBand: 62 } : { width: 402, height: 874 };
     return fake;

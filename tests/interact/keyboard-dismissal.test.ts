@@ -24,7 +24,7 @@ vi.mock('../../src/util/sleep.js', () => ({ sleep: async () => {} }));
 const CAPTURE = readFileSync(new URL('../fixtures/wda-capture-lab-form-keyboard.json', import.meta.url), 'utf8');
 const TITLE: KeyboardDismissal = { kind: 'tap', target: { text: 'Transfer details' } };
 const VS = 'id:lab.form-keyboard.vs';
-/** iOS's status band on the iPhone 17 (adapters/ios-status-band.ts), as IosAdapter's viewport reports it. */
+/** iOS's status band on the iPhone 17 (adapters/ios-screen-bands.ts), as IosAdapter's viewport reports it. */
 const IPHONE_17 = { width: 402, height: 874, statusBand: 62 };
 
 /**

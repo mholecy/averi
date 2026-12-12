@@ -286,7 +286,7 @@ export const DECORATION_ROLES: ReadonlySet<string> = new Set(['image', 'progress
  * Dynamic Island iPhone's 62 pt of 874 is 7.1 %, an iPhone SE's 20 of 667 is
  * 3.0 %, an iPad's 24 of 1024 is 2.3 %. 8 % holds them all with room for
  * rounding; the band itself ends at the clock (CLOCK_SLACK_FRACTION).
- * Not iOS's STATUS BAND (adapters/ios-status-band.ts, the safe-area inset a
+ * Not iOS's STATUS BAND (adapters/ios-screen-bands.ts, the safe-area inset a
  * tap is refused in): this one only finds SpringBoard's clock in a tree.
  */
 export const CLOCK_BAND_FRACTION = 0.08;

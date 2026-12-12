@@ -443,7 +443,7 @@ error and trace line says the same, host paths stripped; the error's fields keep
   accessibility (docs/bugs/2026-10-07-one-wda-session-makes-idb-stick-until-reboot.md). After a launch it waits until
   the tree is the launched app's (`ios-foreground.ts`); an "Open in …?" alert in front is `ios-system-alert.ts`'s; a
   link's scheme is `ios-url-schemes.ts`'s; liveness is the host's process list (`ios-liveness.ts`, ADR 0039); the
-  status band is `ios-status-band.ts`'s. A `clearState` launch empties the app's data container to a fresh install's
+  status band is `ios-screen-bands.ts`'s. A `clearState` launch empties the app's data container to a fresh install's
   folders (`ios-data-container.ts`, ADR 0047).
 - idb calls all go through `adapters/idb.ts#runIdb`; a persistent helper per adapter (`idb-helper.ts`) runs the CLI
   in-process (ADR 0032). What iOS types, and through which path, is `ios-typing.ts`'s (ADR 0037).
