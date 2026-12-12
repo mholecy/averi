@@ -1354,9 +1354,9 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * click (`clickablesOf`); there too card-tall's T, a Button, was pressed by that stroke, under idb and WDA (ADR 0010's
  * "Measured: iOS"). Clear of the bands: a sideways stroke on the status bar, on the gesture handle or on iOS's home
  * indicator is a system gesture (the handle's and the indicator's go home or switch apps; iOS tells the indicator's
- * zone as `gestureBand`, adapters/types.ts#DeviceScreen, ADR 0010's A201 amendment). The line off the screen's edge: card-tall's lane on the Pixel_3a, 952–1080, has
- * its middle, 1016, in the 82-px right-gesture inset the emulator reports (ADR 0010's D90 amendment); TOUCH_SLOP in
- * from T, 976, it lies outside.
+ * zone as `gestureBand`, adapters/types.ts#DeviceScreen, ADR 0010's A201 amendment). The line off the screen's
+ * edge: card-tall's lane on the Pixel_3a, 952–1080, has its middle, 1016, in the 82-px right-gesture inset the
+ * emulator reports (ADR 0010's D90 amendment); TOUCH_SLOP in from T, 976, it lies outside.
  */
 function pressLane({ box, usable, drawn, toward, clickable, coverTop }: LaneAsk): PressLane {
   const points = drawn(box);
