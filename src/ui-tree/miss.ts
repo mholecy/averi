@@ -315,7 +315,7 @@ export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHea
  * quotes a read error on one line says this once, as a `READ_ADVICE` line (A165): flow/engine.ts#FlowEngine's trace,
  * run/run-reply.ts#legText for the asserts; a thrown error carries it as data (`UnreadError`). Like `unreadWords`, the
  * scrubbed `message` alone (ADR 0043): util/error-message.ts#errorAfterHeadline, which an adapter's read error says
- * through too (adapters/ios-foreground.ts's launch note).
+ * through too (adapters/ios-foreground.ts's launch and link notes).
  */
 export const unreadAdvice = (error: Error): string | undefined => errorAfterHeadline(error);
 

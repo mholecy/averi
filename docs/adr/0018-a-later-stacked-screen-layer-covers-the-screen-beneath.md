@@ -2317,4 +2317,4 @@ the ⚠ line (mcp/tool-text.ts), and a flow's `launch` step advises it. An appin
 none. A failure with no read error, and a note with no later lines, read as before.
 
 **What it changes.** A flow's `✗`, `⚠ reach` and `⚠ <label>` lines on a failed read gain the parenthesis; an iOS
-launch or link stopped by a multi-line read error gains one line.
+launch or link stopped by a multi-line read error gains one line. Golden over tests/fixtures/truth: `## Changed: 0`.

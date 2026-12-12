@@ -5287,6 +5287,30 @@ flows:
     ]);
   });
 
+  it('a later step failing on a read that carries the same advice: the launch\'s `↳` line dropped, the advice once in the failure, a secret typed after the launch redacted everywhere', async () => {
+    const advice = 'Restart idb: hunter2secret was the last key';
+    const flow = parseConfig(`
+app: { ios: { bundleId: dev.averi.lab } }
+flows:
+  f:
+    steps:
+      - launch: {}
+      - type: { value: "\${TEST_PASSWORD}" }
+      - wait: { element: { id: home }, timeout: 50ms }
+`);
+    const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL, readAdvice: advice });
+    fake.uiTree = async () => {
+      throw new Error(`idb: connection refused\n${advice}`);
+    };
+    const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    expect(error.trace.map((t) => t.action)).toContain('⚠ launch');
+    expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    expect(error.message.match(/was the last key/g)).toHaveLength(1);
+    expect(error.message).not.toContain('hunter2secret');
+    expect(JSON.stringify(error.trace)).not.toContain('hunter2secret');
+  });
+
   it('…and a note with no read error carried: no `↳` line', async () => {
     const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL });
     const trace = await FlowEngine.run(twice, fake, FAST, { flow: 'f' });
