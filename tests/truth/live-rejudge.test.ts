@@ -917,17 +917,20 @@ describe('live.ts --rejudge over the committed Android record of B4-L1\'s first 
   });
 });
 
-// A1's fix reaching the long list (round 7's carry); struck at round 7's final device check, filed again at d7762d29.
+// A1's fix reaching the long list (round 7's carry); struck at round 7's final device check, filed again at d7762d29,
+// struck again by A200.
 describe('live.ts --rejudge over the committed iOS record of the src before the one-stroke stop reached the long list', () => {
-  // The long-list carry case, known as ADR 0021 residual 1 (intermittent): struck off by round 7's final device check
-  // (L 51–330 pt inside its window in four runs of four, the records pinned above), filed again when Gate C's run of
-  // d7762d29 rested L 25 pt past it (the block below). A2's run 1 (src a1b0b82, before A1's src reached it) rested L
-  // 14 pt past its window: known, exit 0.
-  it('ios-wda-long-list-parked-1.json: the carry case known, nothing not known', { timeout: 60_000 }, async () => {
+  // The long-list carry case, ADR 0021 residual 1: struck off by round 7's final device check (L 51–330 pt inside its
+  // window in four runs of four, the records pinned above), filed again when Gate C's run of d7762d29 rested L 25 pt
+  // past it (the block below), struck off again by A200 (the final approach planned under the carry's spread: 20 runs
+  // of 20 inside, docs/truth/live-records/a200-carry/ios-wda-carry-a200.json). A2's run 1 (src a1b0b82, before A1's
+  // src reached it) rested L 14 pt past its window: a mismatch not known, the calibration of that src.
+  it('ios-wda-long-list-parked-1.json: the carry case a mismatch not known', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-wda-long-list-parked-1.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 6 cases, 5 ok, 0 loud, 1 mismatches \(0 not known\), 0 skipped$/m);
-    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
-    expect(code).toBe(0);
+    expect(out).toMatch(/^# Live golden: 6 cases, 5 ok, 0 loud, 1 mismatches \(1 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L /m);
+    expect(out).not.toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
+    expect(code).toBe(1);
   });
 });
 
@@ -1564,13 +1567,15 @@ describe('D90: the pressed group after the fix, rejudged', () => {
 
 describe('ADR 0021 residual 1 again: Gate C\'s WDA visibility run of d7762d29, rejudged', () => {
   // Both of sheet-long-list L's cases at rest at 1945, 25 pt past its window 1172–1920, "CLIPPED at top, 61%" —
-  // R-direction on `visible`, known as intermittent (scripts/truth/live-known.ts#CARRY_PAST_WINDOW); the six blur-menu
-  // cases known as before. Nothing not known: exit 0.
-  it('ios-wda-vis-d7762d29.json: 7 mismatches, every one known', { timeout: 60_000 }, async () => {
+  // R-direction on `visible`. Its KNOWN entry is struck off since A200 (the final approach planned under the carry's
+  // spread, ADR 0021's A200 amendment), so this record's carry case is now a mismatch not known; the six blur-menu
+  // cases known as before.
+  it('ios-wda-vis-d7762d29.json: 7 mismatches, the carry case\'s not known', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-wda-vis-d7762d29.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(0 not known\), 0 skipped$/m);
-    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
-    expect(code).toBe(0);
+    expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(1 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L /m);
+    expect(out).not.toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
+    expect(code).toBe(1);
   });
 });
 
