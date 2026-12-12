@@ -10,7 +10,8 @@ touches down and lifts off on a node that takes a click, on Android and iOS (bel
 (D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below). Amended
 2026-12-12 (A201): on iOS no stroke averi plans touches down in the home indicator's zone, which the adapter now tells
 (below). Amended 2026-12-12 (A221, A223): a `within` wholly in that zone is refused before any swipe, and a lane the
-zone's line ends holds its line with more than TOUCH_SLOP above it (below).
+zone's line ends holds its line with more than TOUCH_SLOP above it (below). Amended 2026-12-12 (A220): Android's side
+gesture insets are not kept out of a stroke's touch-down; none in the corpus lies there (below).
 
 ## Context
 
@@ -1387,7 +1388,8 @@ Path 1 on WDA has no lab cell. (3) The edge insets: the emulator reports gesture
 (card-tall.displays.txt, `ITYPE_RIGHT_GESTURES [998,0][1080,2220]`), where gesture navigation takes a sideways drag as
 back. card-tall's line, 976, lies outside it; a lane narrower than TOUCH_SLOP plus the inset at the edge still puts the
 line in it. Vertical strokes there are not refused: the first fix's line at 1016, inside the inset, was delivered, the
-app logging each touch. Sideways lanes are searched clear of the status and navigation bands; iOS reports no band at
+app logging each touch. A stroke's touch-down there is weighed by A220 (below): none in the corpus, no
+change. Sideways lanes are searched clear of the status and navigation bands; iOS reports no band at
 the bottom (no `navigationBand`), so a sideways lane may lie on the home indicator, which the sweep's trees did not
 reach (lowest line y 811 of 874). Closed by A201 (below): the iOS adapter tells the zone, and no planned stroke touches
 down in it. (4) A target beyond a carousel told across the stroke, asked the
@@ -1562,6 +1564,49 @@ lane is drawn in a box `2 × (line − top)` tall around its line, down to 2 pt 
 a sideways stroke uses the box's middle row only, so its length is unchanged. (3) The band's line ends a lane by
 value (`stop === gestureTop`): a node that takes a click whose span starts exactly at 840 also stops the lane there,
 and that lane then keeps no TOUCH_SLOP from it; the stroke's line lies above 840, off that node, so nothing is pressed.
+
+## Amendment: A220 — Android's side gesture insets are not kept out of a planned stroke's touch-down (2026-12-12)
+
+**Context.** A201 keeps every planned stroke's touch-down out of iOS's home indicator zone. Android with gesture
+navigation has two zones of the same kind at its sides: a drag that starts in the left or right system gesture inset and
+moves inward is the back gesture, taken by the system, not the app. averi does not read them: Android tells no
+`gestureBand` (`src/adapters/types.ts#DeviceScreen`), and D90's residual (3) judged them for press lanes only.
+
+**Measured** (emulator-5554, averi_lab AVD, API 33, 1080x2220, read only, 2026-12-12): `settings get secure
+navigation_mode` 2 and the overlay `com.android.internal.systemui.navbar.gestural` enabled — gesture navigation is on;
+`dumpsys window` reports `ITYPE_LEFT_GESTURES [0,0][82,2220]` and `ITYPE_RIGHT_GESTURES [998,0][1080,2220]`, as do 62 of
+the corpus's display captures and the five API 33 window dumps under tests/fixtures (none, `[0,0][0,2220]`, in
+bands-three-button.displays.txt, the three-button capture). Whether an injected sideways drag from inside the inset goes
+back was not driven: this session's device tooling could not open the emulator, and the drag was not sent by other
+means. A vertical stroke there was measured by D90: its first fix's line at x 1016 was delivered, the app logging each
+touch.
+
+**Sweep.** A201's, over the corpus's 80 Android trees (73 averi_lab, 7 React Native) with status 66 and navigation 2154:
+every stroke kind, each leaf as the target and none, four directions, over the candidates and over the screen box, and
+the probe over each scroll view four ways — 17064 plans, 14654 of them sent. Touch-downs in a side inset (x < 82 or x ≥
+998): 0. Sideways touch-downs lie at x 216–864 (the screen box's 0.2 and 0.8, `src/interact/swipe.ts#swipeVector`), 134
+px clear of either inset; vertical ones at 540 and, in card-tall's press lane, 976.
+
+**Where one would land.** A sideways stroke touches down at 0.2 or 0.8 of its box's width and moves inward, so it starts
+in an inset only over a box narrower than 410 px (82 / 0.2) flush with that side of the screen. A synthetic tree off the
+corpus puts it there: a HorizontalScrollView `0,1000 400x300` holding the target is stroked from (80,1150) rightward,
+one at `680,1400 400x300` from (1000,1550) leftward — each the back gesture's shape. A vertical stroke over a scroll
+view narrower than 164 px at a side touches down in the inset, as D90's measured line did.
+
+**Decision: no change.** No stroke averi plans over the corpus touches down in a side inset; the shape that would is a
+sideways scroll view under 410 px wide flush with a screen edge, which neither the lab app nor any captured tree has.
+Keeping it out as A201 does iOS's zone would add an Android adapter fact (the insets, from `dumpsys window`), a side
+line through `src/interact/stroke-plan.ts#planStroke` beside `#aboveGestureLine`'s, its refusal for a target's scroll
+view with no room inside the insets and its words — a second geometry for a case not seen, while the back gesture's take
+of an injected drag is itself unmeasured. A201's machinery is a line across the screen (`#coverLine`,
+`StrokeAsk.gestureTop`); the insets are lines down it, and reuse would mean generalising every box cut along y to x.
+
+**Residuals.** (1) A sideways scroll view under 410 px wide flush with a side, stroked inward, touches down in the back
+gesture's inset; if the system takes it, the app goes back — a silent wrong action. Reopen when a tree shows such a
+view, or a device measurement shows the drag taken as back (the drag above, sent by `adb shell input swipe 80 1150 320
+1150` on the lab app with gesture navigation on). (2) An app's gesture exclusion rects (Android's
+`setSystemGestureExclusionRects`) hand part of an inset back to the app; averi does not read them either. (3) A raw
+`swipe` starting in an inset gets no ⚠ line, unlike iOS's zone (`src/mcp/tool-text.ts#gestureZoneNote`).
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 
