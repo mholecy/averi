@@ -204,6 +204,17 @@ describe('UnreadError — a failure quoting a failed read, carrying what a one-l
     expect(readAdviceCarried(new Error('Timed out\n  (last UI tree read failed: a\n   b)'))).toBeUndefined();
   });
 
+  it('found through a wrapper\'s `cause` chain, the nearest first; an error with none, or a looping chain, carries none', () => {
+    const wrapped = new Error('After the look: Timed out', { cause: new Error('mid', { cause: new UnreadError('Timed out', offline) }) });
+    expect(readAdviceCarried(wrapped)).toBe('Use  adb  reconnect');
+    const nearest = new Error('outer', { cause: new UnreadError('inner', new Error('a\nnear'), { cause: new UnreadError('deep', new Error('b\nfar')) }) });
+    expect(readAdviceCarried(nearest)).toBe('near');
+    const loop = new Error('loop');
+    loop.cause = loop;
+    expect(readAdviceCarried(loop)).toBeUndefined();
+    expect(readAdviceCarried(new Error('outer', { cause: 'not an error' }))).toBeUndefined();
+  });
+
   it('timeoutError: an UnreadError only when the last read failed, the message as given', () => {
     const failed = timeoutError('Timed out\n  (x)', offline);
     expect(failed).toBeInstanceOf(UnreadError);

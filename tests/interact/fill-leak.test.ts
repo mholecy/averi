@@ -168,7 +168,7 @@ const FAILURES: Record<string, FailureCase> = {
       return f;
     },
     opts: { clear: true },
-    says: /^fill: could not re-read id:"field" after focusing it — adb: device offline\./,
+    says: /^fill: could not re-read id:"field" after focusing it — last UI tree read failed: adb: device offline\./,
   },
   'clear-twice: deletes landing short': {
     build: () => {
@@ -494,7 +494,7 @@ describe('the rule\'s one exception: the selector is echoed as the caller wrote 
     const { fake, readings } = FAILURES['reread-failed'].build();
     const selector = `value:"${PREFILL}"`;
     const error = await rejection(fillField(fake, selector, TYPED, { ...FAST, ambiguous: 'refuse', clear: true }));
-    expect(error.message).toMatch(/^fill: could not re-read value:"PREFILL¤" after focusing it — adb: device offline\./);
+    expect(error.message).toMatch(/^fill: could not re-read value:"PREFILL¤" after focusing it — last UI tree read failed: adb: device offline\./);
     expectNoContent(errorShown(error), forbidden(TYPED, readings), selector);
   });
 

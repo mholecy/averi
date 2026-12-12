@@ -331,7 +331,8 @@ export const readAdviceLine = (advice: string): string => `${READ_ADVICE}: ${adv
  * A failure whose message quotes the last read's failed error, carrying what a one-line quote of that error leaves out
  * (`readAdvice`, `unreadAdvice` of it; `undefined` when it has no later lines) as data, never parsed back out of the
  * message. Its message says those words itself — the whole error beneath a poll timeout's headline
- * (read-tree.ts#pollTimeoutMessage), or a one-line quote with its `READ_ADVICE` line last (`withReadAdvice`) — so a
+ * (read-tree.ts#pollTimeoutMessage), a one-line quote with its `READ_ADVICE` line last (`withReadAdvice`), or the
+ * read error's own message (interact/keyboard-in-tree.ts's confirming read after the post-fill dismissal) — so a
  * reader that quotes it on one line (flow/engine.ts's `optional:` skip) says the carried words once on their own line,
  * and one that says the message whole says nothing more. Only the words ride, never the read error (ADR 0043).
  */
@@ -344,8 +345,20 @@ export class UnreadError extends Error {
   }
 }
 
-/** The advice `e` carries (`UnreadError`), when it is one and its read error had later lines. */
-export const readAdviceCarried = (e: unknown): string | undefined => (e instanceof UnreadError ? e.readAdvice : undefined);
+/**
+ * The advice `e` carries — the first `UnreadError` in its `cause` chain, `e` itself first — when its read error had
+ * later lines. The chain is walked because a wrapper with a cause keeps that cause's later lines in its own message:
+ * interact/keyboard-model.ts#failedLookMessage (the keyboard guard's errors) swaps only the headline, flow/engine.ts's
+ * `OptionalNotSkipped` says the refusal's message whole after its own words, `LostAfterSighting` says its cause's
+ * message, and a fill whose re-read failed (interact/fill.ts#FillValueFailure) says its cause's message as its own.
+ * So the wrapper says the carried words, and its one-line quote does not. Bounded, as a chain may loop.
+ */
+export const readAdviceCarried = (e: unknown): string | undefined => {
+  for (let at = e, depth = 0; at instanceof Error && depth < 16; at = at.cause, depth++) {
+    if (at instanceof UnreadError) return at.readAdvice;
+  }
+  return undefined;
+};
 
 /**
  * A poll timeout's failure (read-tree.ts#pollTimeoutMessage's `message`): an `UnreadError` when its last read failed

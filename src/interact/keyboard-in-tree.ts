@@ -2,6 +2,7 @@ import type { Rect } from '../adapters/types.js';
 import { frameText } from '../ui-tree/geometry.js';
 import { lookOn, type Look } from '../ui-tree/look.js';
 import { readTreeOrThrow } from '../ui-tree/read-tree.js';
+import { UnreadError } from '../ui-tree/miss.js';
 import { cannotHide } from '../ui-tree/soft-keyboard.js';
 import { usableScreen } from '../ui-tree/usable-screen.js';
 import { sleep } from '../util/sleep.js';
@@ -123,7 +124,8 @@ export class KeyboardWithoutDismissal extends KeyboardGuardError implements Refu
  * whether it hid the keyboard, did something of its own, or both, is only known from the look after it: still covered
  * once every strategy has had its turn → this, with the band and every move made; the target not coming back → this,
  * at once, wrapping the resolution's error as `cause` (after the post-fill dismissal's move, a confirming read that
- * throws — the same wrap, `afterMoveFailed`): a screen the target has left is one no further strategy is judged on.
+ * throws — the same wrap, `afterMoveFailed`, of its words as a ui-tree/miss.ts#UnreadError): a screen the target has
+ * left is one no further strategy is judged on.
  * The message says the screen may have changed; `traceLine` says what was moved.
  */
 export class AfterDismissalTap extends KeyboardGuardError {
@@ -416,7 +418,9 @@ export function inTreeModel(adapter: KeyboardAdapter): KeyboardModel {
         await perform(adapter, move);
         // The same confirmation as the guard's, each look one tree read.
         const seen = await confirmHidden<DismissResult, { frame: Rect; look: Look }>(KEYBOARD_HIDE_CONFIRM_LOOKS, async () => {
-          const after = lookOn(adapter, await readTreeOrThrow(adapter, failed));
+          // The read error said whole beneath the headline (keyboard-model.ts#failedLookMessage), as an UnreadError
+          // of its words: what its later lines say is then known to be said (ui-tree/miss.ts#readAdviceCarried).
+          const after = lookOn(adapter, await readTreeOrThrow(adapter, (e) => failed(new UnreadError(e.message, e))));
           const cover = await after.reading.cover();
           return cover === undefined
             ? { gone: { hiddenBy: moves.length === 1 ? wordsOf(move).moving : `${wordsOf(move).moving}, after ${moves.slice(0, -1).map((m) => wordsOf(m).moving).join(', ')} left it up` } }

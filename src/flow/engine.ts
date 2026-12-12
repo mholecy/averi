@@ -631,7 +631,7 @@ export class FlowEngine {
       if (state !== undefined) await this.ensureStateInner(state);
       if (flow !== undefined) await this.runFlowInner(flow);
     });
-    return this.trace;
+    return this.redactedTrace();
   }
 
   /**
@@ -1872,16 +1872,23 @@ export class FlowEngine {
     return redactSecrets(text, this.secrets);
   }
 
+  /** The trace, each line redacted with every secret resolved by now (`log` redacts with those known then). */
+  private redactedTrace(): TraceEntry[] {
+    return this.trace.map((t) => ({ action: this.redact(t.action), detail: t.detail === undefined ? undefined : this.redact(t.detail) }));
+  }
+
   private async guard<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
       const message = this.redact(errorMessage(e));
-      // An error that carries a read error's advice says it in its message (ui-tree/miss.ts#UnreadError): the trace's
-      // line of the same words would be their second saying (`advise`).
+      // An error that carries a read error's advice says it in its message (ui-tree/miss.ts#readAdviceCarried): the
+      // trace's line of the same words would be their second saying (`advise`). Every line redacted again with the
+      // secrets known now — one logged before a later step resolved a secret its text holds would else say it — so
+      // the line and the carried words are compared as both are said.
       const carried = readAdviceCarried(e);
       const said = carried === undefined ? undefined : this.redact(carried);
-      const trace = this.trace.filter((t) => t.action !== READ_ADVICE || t.detail !== said);
+      const trace = this.redactedTrace().filter((t) => t.action !== READ_ADVICE || t.detail !== said);
       // The environment line alone is not a step — do not dress it up as one.
       const steps = trace.filter((t) => !t.action.startsWith('environment '));
       throw new FlowError(

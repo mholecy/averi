@@ -292,8 +292,8 @@ export type ReadBack =
  * - `reread-failed`: the tree could not be read mid-fill — a dead device,
  *   not a screen settling (fill-refetch.ts); `target` is the selector as
  *   the caller wrote it — the caller's own text, a `value:"…"` included,
- *   from which the flow engine redacts a secret — `cause` the adapter's
- *   message. Never a PersistentReadError: see
+ *   from which the flow engine redacts a secret — `read` the read error in
+ *   one line (ui-tree/miss.ts#unreadWords). Never a PersistentReadError: see
  *   ui-tree/read-tree.ts#readTreeOrThrow.
  * - `clear-twice`: the delete rounds each CHANGED the field and none emptied
  *   it — deletes landing short — or a MASKED field the deletes did not
@@ -313,7 +313,7 @@ export type ReadBack =
  *   again into it.
  */
 export type FillFailure =
-  | { code: 'reread-failed'; target: string; cause: string }
+  | { code: 'reread-failed'; target: string; read: string }
   | { code: 'clear-twice'; left: number; rounds: number }
   | {
       code: 'mismatch';
