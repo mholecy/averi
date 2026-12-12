@@ -178,7 +178,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/wda.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 88.13 % on 2026-12-11 (A172, the first run: `npm run mutate -- --group wda --force`, cold, 80 s at load 5 → 9): 379 mutants, 332 killed, 2 timed out, 44 survived, 1 without coverage. Among the rest: the real fetch, spawn and kill defaults, the DerivedData default path's words, resetWdaPortAllocatorForTests's body, the error-text readers' optional chains, `{ cause }` objects, assertNotStopped's earlier checkpoints, the poll interval's default; and three equivalent — the restart's stop() before a drain that kills anyway, `stopEpoch--`, and ensureRunning's `if (this.inflight === p)` (inflight is always p when p settles). Floor 86, two under the score's whole number
 
 ## src/util/regex.ts
 
