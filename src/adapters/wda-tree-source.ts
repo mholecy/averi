@@ -135,8 +135,9 @@ export class WdaTreeSource implements IosTreeSource {
    * idb's Application label (another reader, whose lag is not `/source`'s).
    *
    * - WDA not up (WdaServer.upGeneration: no start of ours reached /status, or it
-   *   exited or was stopped since) → `declined`, no device call: asking
-   *   would start WDA here, and a build on first use is minutes (a launch
+   *   exited or was stopped since) → `declined`, no device call: WDA is not
+   *   started here (activeAppInfo itself fails as not up, nothing sent), and
+   *   a build on first use is minutes (a launch
    *   starts a WDA whose build is cached before `simctl launch`,
    *   startBeforeLaunch).
    * - up → `bundle` with the payload's `value.bundleId`, `unlabelled` when it
