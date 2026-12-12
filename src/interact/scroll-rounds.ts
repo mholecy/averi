@@ -965,11 +965,14 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   let judged = read === undefined || bare !== undefined ? undefined : judgeRead(read, s.frame, fully, seen.corroborated);
   if (judged !== undefined && 'ask' in judged) return ask(judged.ask);
   // THE NAMED SCROLL VIEW (`RoundRules.within`, D78): resolved on the scroll's first read that reads a screen, not a
-  // bare one (`firstShown`) — no read before it strokes anything — so a `within` that names no scroll view stops the
+  // bare one (`firstShown`) — no read before it strokes anything — so a `within` that names no scroll view, or one
+  // wholly below the gesture band's line on the round's gesture box (A221: iOS's home indicator zone), stops the
   // scroll there, before any swipe, whatever the read holds of the target (interact/within.ts); else the plan strokes
   // it until a read finds the target (stroke-plan.ts#nameScrollView).
   if (judged !== undefined && s.rules.within !== undefined && firstShown) {
-    const named = resolveWithin(judged.facts, s.rules.within, s.rules.direction, clearOfSystemBands(s.frame.box, s.frame));
+    const oriented = seen.screen?.oriented;
+    const zoneTop = oriented === undefined ? undefined : gestureLine(oriented, s.frame);
+    const named = resolveWithin(judged.facts, s.rules.within, s.rules.direction, clearOfSystemBands(s.frame.box, s.frame), zoneTop);
     if ('refused' in named) return stop(s, { kind: 'within', swipes: 0, within: s.rules.within, refused: named.refused });
     s.strokes = nameScrollView(s.strokes, judged.facts, named.rect);
   }

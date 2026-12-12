@@ -1485,7 +1485,7 @@ describe('round — a target under the app\'s chrome (2026-10-09)', () => {
 });
 
 describe('round — a target resting in the frame at the edge the strokes push it out through (docs/bugs/2026-10-09-ios-scroll-until-never-turns-back-when-target-stays-clipped-or-in-status-band.md)', () => {
-  /** The iPhone 17 as the iOS adapter reports it: the 62-pt status band (adapters/ios-status-band.ts). */
+  /** The iPhone 17 as the iOS adapter reports it: the 62-pt status band (adapters/ios-screen-bands.ts). */
   const BANDED: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
   const CONTINUE = node({ role: 'button', label: 'Continue to summary', identifier: 'swift_payment.form.continue_button', rect: { x: 24, y: 780, width: 354, height: 44 } });
   /** A read of the SWIFT form with `priority_select` (354x52) at y, on the banded screen, CONTINUE drawn over the rest. */
@@ -3732,6 +3732,47 @@ describe('round — `within`, the scroll view named for the strokes until the ta
     expect(failureOf(played, 'id:x').message).toBe(
       'scroll_until id:x stopped before any swipe — within {"x":0,"y":1700,"width":1080,"height":180} names the scroll view 0,1700 1080x180, which has no room for a swipe right: the keyboard covers it from y 1300, leaving 0 of its height above the keyboard, under the 24 a sideways swipe needs — swipe the screen so more of the scroll view shows, or hide the keyboard first (press_key back), then scroll_until it again',
     );
+  });
+
+  /**
+   * A221: a named scroll view wholly in iOS's home indicator zone (its top at or below the gesture band's line the frame
+   * tells) is refused at the first read, before any swipe — not resolved and then refused `noRoom` by the plan.
+   */
+  it('iOS, a named carousel wholly in the home indicator zone (0,846 402x28, line 840): stopped before any swipe, `zone`, the line named; one partly above it is stroked as before', () => {
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
+    const strip = (rect: Rect) =>
+      node({ role: 'container', rect: IPHONE_BOX, children: [
+        node({ role: 'scrollable', identifier: 'feed', clipsDescendants: true, scrollAxis: 'vertical', rect: IPHONE_BOX, children: [
+          node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 1400 } }),
+          node({ role: 'scrollable', identifier: 'carousel', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...rect } }),
+        ] }),
+      ] });
+    const carousel: Rect = { x: 0, y: 846, width: 402, height: 28 };
+    const run = (rect: Rect, screen: UsableScreen, within: string | Rect = 'id:carousel', reads = 1) =>
+      play({ ...IPHONE, direction: 'right', maxSwipes: 2, timeoutMs: 15_000, within }, Array.from({ length: reads }, () => ({ tree: strip(rect), screen })));
+    for (const within of ['id:carousel', carousel] as const) {
+      const played = run(carousel, told, within);
+      expect(strokesOf(played)).toEqual([]);
+      expect(played.outcome).toEqual({ kind: 'within', swipes: 0, within, refused: { of: 'zone', rect: carousel, line: 840 } });
+    }
+    const error = failureOf(run(carousel, told), 'id:card');
+    expect(error).toBeInstanceOf(WithinRefusedError);
+    expect((error as WithinRefusedError).refused).toBe('zone');
+    expect(error.message).toBe(
+      "scroll_until id:card stopped before any swipe — within id:carousel names the scroll view 0,846 402x28, which lies wholly in iOS's home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — swipe the screen so more of the scroll view shows above y 840, then scroll_until it again",
+    );
+    // A flow's way out is in steps.
+    expect(scrollFailure({ kind: 'within', swipes: 0, within: { id: 'carousel' }, refused: { of: 'zone', rect: carousel, line: 840 } }, 'id:card', 'spec').message).toBe(
+      "scroll_until id:card stopped before any swipe — within id:\"carousel\" names the scroll view 0,846 402x28, which lies wholly in iOS's home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — add a swipe: step before this one so more of the scroll view shows above y 840, then run the flow again",
+    );
+    // Its top at the line: refused alike. Untold (no band): stroked inside it, as before A201.
+    expect(run({ ...carousel, y: 840, height: 34 }, told).outcome).toMatchObject({ kind: 'within', swipes: 0, refused: { of: 'zone', line: 840 } });
+    expect(strokesOf(run(carousel, untold, 'id:carousel', 2))[0]?.points.from.y).toBe(860);
+    // Partly above the line (0,800 402x74): resolved, and stroked above the line, inside it.
+    const above = strokesOf(run({ x: 0, y: 800, width: 402, height: 74 }, told, 'id:carousel', 2));
+    expect(above.length).toBeGreaterThan(0);
+    for (const st of above) expect(st.points.from.y).toBeLessThan(840);
   });
 });
 

@@ -9,7 +9,8 @@ Amended 2026-12-11 (D90): no stroke across a told scroll view before a read, and
 touches down and lifts off on a node that takes a click, on Android and iOS (below); Gate C owed. Amended 2026-12-12
 (D90, review): not a node whose descendant under the touch-down takes the drag; no lane in landscape (below). Amended
 2026-12-12 (A201): on iOS no stroke averi plans touches down in the home indicator's zone, which the adapter now tells
-(below).
+(below). Amended 2026-12-12 (A221, A223): a `within` wholly in that zone is refused before any swipe, and a lane the
+zone's line ends holds its line with more than TOUCH_SLOP above it (below).
 
 ## Context
 
@@ -1419,7 +1420,7 @@ and so every list flush with the bottom 80 to 170 pt tall; the flush check's pro
 
 **Decision.** The zone is a fact of the iOS device, told by the adapter as its status band is: `DeviceScreen.gestureBand`
 (`src/adapters/types.ts#DeviceScreen`), the TOP line of the band at the bottom of the portrait screen where a drag is
-the system's, `src/adapters/ios-status-band.ts#iosGestureBand` by the screen's size: the portrait height less the bottom
+the system's, `src/adapters/ios-screen-bands.ts#iosGestureBand` by the screen's size: the portrait height less the bottom
 safe-area inset — 34 pt on every iPhone without a home button (840 on the 402x874, the lab simulator's safe area as
 docs/truth/band-probes-2026-10-16.md records it), 20 on every iPad without one (744x1133, 820x1180, 834x1194,
 834x1210, 1024x1366, 1032x1376), none with one (375x667, 414x736, 320x568; 768x1024, 810x1080, 834x1112). A size the
@@ -1460,7 +1461,7 @@ read by the strokes alone; the tap, the stop and the pixel assert keep `clearOfS
 
 | Cell (402x874, status 62, band 840) | Before | After |
 | --- | --- | --- |
-| A Button `0,56..66 402x760` ending at 793–826, sideways | a lane below it: line 817–850 (840–850 in the zone) | no lane: the `clickable` stop |
+| A Button `0,56..66 402x760` ending at 793–826, sideways | a lane below it: line 817–850 (840–850 in the zone) | no lane: the `clickable` stop (793–815: the line 817–839 since A223, below) |
 | The same Button ending at 792 (`840 − MIN_PRESS_LANE`) | y 816 | y 816, TOUCH_SLOP under it, inside the lane 792–840 |
 | The same Button ending at 560 | y 584 | y 584: the band's line is no bound |
 | A horizontal strip `0,820 402x54`, stroked right | (322,847) → (80,847) on the strip | the screen box: (322,437) → (80,437) |
@@ -1499,11 +1500,63 @@ On a size the table does not hold with a home button, or an inset under 34, the 
 The zone is not measured as a drag's: where in the bottom 34 pt a drag starts to go home is not probed; the whole inset
 is kept out. (4) A lane under MIN_PRESS_LANE between a node and the band holds no line, though one TOUCH_SLOP under the node
 would lie clear of the zone: the Button ending at 793–815 had its line at 817–839 and is now refused (`clickable`) — a
-lane is MIN_PRESS_LANE wide on every side. None in the sweep. (5) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
+lane is MIN_PRESS_LANE wide on every side. None in the sweep. Closed by A223 (below). (5) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
 off inside it (a finger moving down over a list flush with the bottom), which iOS is not known to take as a system
 gesture — the go-home drag starts in the zone; not probed. A `within` naming a scroll view wholly in the zone is
-resolved, and then refused `noRoom` by the plan. (6) Landscape: no line is drawn; a stroke on a landscape iPhone may
+resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line is drawn; a stroke on a landscape iPhone may
 still touch down in its 21-pt zone. Gate C owed with D90's.
+
+## Amendment: A221, A223 — a `within` in the zone refused up front; a lane the zone's line ends (2026-12-12)
+
+**Context.** Two of A201's residuals. (5): a `within` naming a scroll view wholly in the home indicator zone was
+resolved, and then refused `noRoom` by the plan, the gesture box cut at the line — no swipe sent, but the reply
+measured a room it could never have ("0 of its width lies on the screen, under the 80 a swipe needs" for a carousel
+`0,846 402x28` on the screen whole) and never named the zone. (4): a
+sideways lane under a node and over the gesture band was held to MIN_PRESS_LANE, though the band's line ends it as the
+screen's edge does and its line lies TOUCH_SLOP under the node, so a full-width Button ending at 793–815 on the 402x874
+was refused `clickable` with its line at 817–839 clear of the zone.
+
+**Decision.**
+
+- **A221.** `src/interact/within.ts#resolveWithin` takes the gesture band's line on the round's gesture box
+  (`src/ui-tree/geometry.ts#gestureLine`, as the round's strokes get it) and refuses a scroll view whose top lies at or
+  below it: the new refusal `zone` (`src/interact/within.ts#WithinRefusal`), with the scroll view and the line, a stop
+  before any swipe like every other `within` refusal. One partly above the line proceeds as since A201: stroked above
+  the line, or `noRoom`. The reply: "within id:carousel names the scroll view 0,846 402x28, which lies wholly in iOS's
+  home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — swipe the screen
+  so more of the scroll view shows above y 840, then scroll_until it again" (a flow's: "add a swipe: step before this
+  one …, then run the flow again"). A flow's `optional:` does not skip it: the list is on this screen, as with `noRoom`
+  (`src/flow/engine.ts#notSkippable`).
+- **A223.** In `src/interact/stroke-plan.ts#pressLane` a sideways lane the gesture band's line ends needs more than
+  TOUCH_SLOP, not MIN_PRESS_LANE: its line lies TOUCH_SLOP under the node above, and the band is no node to keep
+  TOUCH_SLOP from, so the line need only lie above the band's. A lane a keyboard's line ends, one between two nodes, and
+  every vertical lane keep MIN_PRESS_LANE.
+
+| Cell (402x874, status 62, band 840) | Before | After |
+| --- | --- | --- |
+| `within` a carousel `0,846 402x28`, stroked right | resolved; `noRoom` at the plan, width 0 under 80 | `zone`, before any swipe |
+| `within` a scroll view with its top at 840 | the same | `zone` |
+| `within` a scroll view `0,800 402x74` | stroked above 840 | unchanged |
+| A Button `0,33..55 402x760` ending at 793–815, sideways | `clickable` | the line 817–839, TOUCH_SLOP under it |
+| The same ending at 816–826 | `clickable` | `clickable` (the line would lie at 840–850) |
+| A Button ending at 815, a keyboard at 838 | `clickable` | `clickable` (the keyboard's line bounds the lane) |
+| Android, any | as D90 | unchanged (no `gestureBand`) |
+
+Unit-pinned in tests/interact/within.test.ts, tests/interact/stroke-plan.test.ts (its 793–826 sweep), the round and the
+reply in tests/interact/scroll-rounds.test.ts, the flow's `optional:` in tests/flow/engine.test.ts.
+
+**Sweep.** A201's, over all four corpus directories (the 108 iOS trees with status 62 and band 840, the Android ones
+with status 66 and navigation 2154, no gesture band): every stroke kind, each leaf as the target and none, four directions, over the candidates and over the
+screen box — 56088 plans — and the probe over each scroll view four ways, against main at cbc7e4ef. Changed: 0; no
+corpus tree has a lane under MIN_PRESS_LANE that the band's line ends, and no scroll view whose top lies at or below
+840.
+
+**Golden.** Against 10b94c67's base: 0 checks changed.
+
+**Residuals.** (1) The zone refusal reads the line on the first read that shows a screen, where `within` is resolved:
+a scroll view that moves into the zone after it is stroked as A201 left it (above the line, or `noRoom`). (2) The thin
+lane is drawn in a box `2 × (line − top)` tall around its line, down to 2 pt at a line one point above the band:
+a sideways stroke uses the box's middle row only, so its length is unchanged.
 
 ## Amendment: A186 — the main scroll views' answer tells its kind (2026-12-11)
 

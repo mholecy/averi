@@ -1986,6 +1986,23 @@ flows:
       expect(fake.swipes).toHaveLength(0);
       expect(fake.taps).toHaveLength(0);
     });
+
+    // A221: the named carousel lies wholly in iOS's home indicator zone (its top 846, the line 840): on this screen, so
+    // not skipped, and terminal as `noRoom` is — an earlier step brings it above the line.
+    it('zone (the named list wholly in iOS\'s home indicator zone): fails the flow, not skipped — no swipe sent, nothing after it run', async () => {
+      const phone = { x: 0, y: 0, width: 402, height: 874 };
+      const carousel = node({ role: 'scrollable', identifier: 'carousel', clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 846, width: 402, height: 28 } });
+      const feed = node({ role: 'scrollable', identifier: 'feed', clipsDescendants: true, scrollAxis: 'vertical', rect: phone, children: [node({ role: 'other', rect: { x: 0, y: 0, width: 402, height: 1400 } }), carousel] });
+      const fake = new FakeAdapter({ s: withAfter(node({ role: 'container', rect: phone, children: [feed] })) }, 's');
+      fake.platform = 'ios';
+      fake.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
+      const run = FlowEngine.run(optionalScroll('{ element: { id: card }, within: { id: carousel }, direction: right }'), fake, FAST, { flow: 'f' });
+      await expect(run).rejects.toThrow(
+        'optional step not skipped: its within names a scroll view on this screen with no room to swipe it, which an earlier step must make — scroll_until id:"card" stopped before any swipe — within id:"carousel" names the scroll view 0,846 402x28, which lies wholly in iOS\'s home-indicator zone, at or below y 840, where iOS may take a swipe as going home or switching apps — add a swipe: step before this one so more of the scroll view shows above y 840, then run the flow again',
+      );
+      expect(fake.swipes).toHaveLength(0);
+      expect(fake.taps).toHaveLength(0);
+    });
   });
 
   // D81: a flow names elements by spec — the exhausted reply's way into a list it never swiped

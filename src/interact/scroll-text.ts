@@ -1055,8 +1055,8 @@ export type WithinRemedyForm = keyof typeof WITHIN_REMEDY;
  * Why `within` names no scroll view to stroke (interact/within.ts#WithinRefusal, D78), after `stopped before any
  * swipe — ` (or, `noRoom`, after `stopped after N swipes, without swiping further — `, D80): what it matched or is
  * the rect of, and the way out — a narrower selector, a rect the tree lists (each scroll view told along the stroke
- * given as `within` takes it, `withinRect`), another direction or another scroll view, or, on idb, the tree source
- * that lists scroll views. The way out of an absent or ambiguous one is `remedy`'s:
+ * given as `within` takes it, `withinRect`), another direction or another scroll view, more of a scroll view in iOS's
+ * home indicator zone brought above its line (A221), or, on idb, the tree source that lists scroll views. The way out of an absent or ambiguous one is `remedy`'s:
  * a flow (D81) is offered no rect.
  */
 function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy): string {
@@ -1083,6 +1083,8 @@ function withinText(within: Within, refused: WithinRefusal, remedy: WithinRemedy
       const { scrolls, mayScroll, way, directions } = acrossWords(refused.axis);
       return `${w} names the scroll view ${rectText(refused.rect)}, which ${scrolls} and holds none that ${mayScroll}, so a swipe ${refused.toward} over it would move nothing — ${directions}, or name a scroll view that scrolls ${way}ly`;
     }
+    case 'zone':
+      return `${w} names the scroll view ${rectText(refused.rect)}, which lies wholly in iOS's home-indicator zone, at or below y ${refused.line}, where iOS may take a swipe as going home or switching apps — ${remedy.showMore} above y ${refused.line}, then ${remedy.again}`;
     case 'untold':
       return `${w} cannot be resolved: idb lists no scroll view — set app.ios.treeSource: wda, or swipe inside it by coordinates (swipe) until the element shows, then scroll_until it without within`;
     case 'noRoom':

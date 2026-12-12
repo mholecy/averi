@@ -176,6 +176,25 @@ describe('resolveWithin — the axis: a scroll view told to scroll only across t
   });
 });
 
+describe('resolveWithin — a scroll view wholly in iOS\'s home indicator zone is refused before any swipe (A221)', () => {
+  it('its top at or below the gesture band\'s line: refused, naming it and the line; one point above it proceeds', () => {
+    // WDA's `lower` (0,380 402x180) against a line told at its top, and one point under it.
+    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, 380)).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
+    expect(resolveWithin(factsOf(WDA), WDA_LOWER, 'up', PHONE, 380)).toEqual({ refused: { of: 'zone', rect: WDA_LOWER, line: 380 } });
+    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE, 381)).toEqual({ rect: WDA_LOWER });
+    // No line told (Android, landscape, a line not cutting the gesture box): as before.
+    expect(resolveWithin(factsOf(WDA), 'id:lab.scroll-bounded.S', 'down', PHONE)).toEqual({ rect: WDA_LOWER });
+  });
+
+  it('a carousel 0,846 402x28 on the 402x874, line 840: refused; the feed over the screen proceeds', () => {
+    const carousel: UiNode = { role: 'scrollable', label: null, identifier: 'carousel', value: null, clipsDescendants: true, scrollAxis: 'horizontal', rect: { x: 0, y: 846, width: 402, height: 28 }, children: [] };
+    const feed: UiNode = { role: 'scrollable', label: null, identifier: 'feed', value: null, clipsDescendants: true, scrollAxis: 'vertical', rect: PHONE, children: [carousel] };
+    const tree: UiNode = { role: 'container', label: null, identifier: null, value: null, rect: PHONE, children: [feed] };
+    expect(resolveWithin(factsOf(tree), 'id:carousel', 'right', PHONE, 840)).toEqual({ refused: { of: 'zone', rect: carousel.rect, line: 840 } });
+    expect(resolveWithin(factsOf(tree), 'id:feed', 'down', PHONE, 840)).toEqual({ rect: PHONE });
+  });
+});
+
 describe('resolveWithin — idb\'s flat list lists no scroll view: refused whatever the form', () => {
   it('a selector of a row and a rect alike', () => {
     expect(resolveWithin(factsOf(IDB), 'id:lab.scroll-bounded.S', 'down', PHONE)).toEqual({ refused: { of: 'untold' } });
