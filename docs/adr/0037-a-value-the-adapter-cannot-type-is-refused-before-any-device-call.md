@@ -15,6 +15,9 @@ must meet — the pasteboard entry under Rejected; ADR 0046's A40 amendment).
 Amended 2026-11-17 (A72: the tree source owns typing — `IosTreeSource.typeWide` replaced the optional
 `IosTreeSource.typeText`, and `TreeSourceFallback` replaced `claimNote` and `fellBack`; ADR 0046's A72 amendment). The
 names below are as they were when written.
+Amended 2026-12-12 (A191, ADR 0046's A191 amendment: the session is opened by each WDA start, not by the first typing,
+and a lost session is no longer made again — it gives that start up, nothing typed; the D43 bullets below on the
+session and its lost-session retry describe it as it was until then).
 
 ## Context
 
@@ -190,7 +193,8 @@ simulator, iPhone 17, raw `/wda/keys`) passed:
   `POST /session/:id/wda/keys {value: [...text]}` on one session per WDA start (`upGeneration`), made once with
   `forceSimulatorSoftwareKeyboardPresence: false` (G4) and forgotten by `stop()` and `shutdown()`. Budgets: the session
   10 s, the typing 2 s + 50 ms a character (about three times G3's).
-  - A lost session is made again once and the text sent once more. Lost means HTTP 404 — any 404, not only one saying
+  - A lost session is made again once and the text sent once more (until A191; since then it gives the start up and
+    fails, nothing typed — ADR 0046's A191 amendment). Lost means HTTP 404 — any 404, not only one saying
     "invalid session id" — or "invalid session id" under any status. Decided as safe though only G4's 404 was
     measured: a 404 is WDA's routing refusing the request before any handler runs, so nothing is typed on one (an
     unknown route answers 404 too, and its retry fails the same way, nothing typed). Two typings at once that both meet
