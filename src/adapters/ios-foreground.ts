@@ -208,7 +208,8 @@ export interface ForegroundCheck {
   /**
    * The bundle's names (simctl-appinfo.ts's appInfoNames), never empty;
    * THROWS when they could not be read — the error's first line is what the
-   * note quotes, its later lines left out (ADR 0018's A208 amendment). Called at most once per wait.
+   * note quotes, its later lines left out (ADR 0018's A208 amendment).
+   * Called at most once per wait.
    */
   names(): Promise<readonly string[]>;
   /**

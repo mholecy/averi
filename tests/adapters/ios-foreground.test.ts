@@ -390,17 +390,17 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(d.appinfos()).toHaveLength(2);
   });
 
-  // A208: an appinfo that exec failed is quoted by what failed first (ExecError.causeFirst), never by its argv; its later
-  // lines go on no line of their own — the advice is the note's either way: read again.
+  // A208: an appinfo that exec failed is quoted by what failed first (ExecError.causeFirst), never by its argv — under
+  // simctl's header, the line after it; its later lines go on no line of their own: the advice is the note's, read again.
   const APPINFO_ARGV = 'xcrun simctl appinfo AAAA-1111 com.apple.MobileAddressBook';
   const appinfoNote = (why: string) =>
     `could not check that com.apple.MobileAddressBook is in front (${why}) — for a moment after an app switch iOS can ` +
     "hand idb the previous app's tree; read again before trusting a read (the screenshot switches before the tree)";
   const SIM_ERROR = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):';
 
-  it('appinfo exits non-zero (A208): the note quotes simctl and its stderr\'s first line, no argv and no `↳` line, in launch_app\'s reply and a flow\'s trace', async () => {
+  it('appinfo exits non-zero (A208): the note quotes simctl and the cause under its header, no argv and no `↳` line, in launch_app\'s reply and a flow\'s trace', async () => {
     const d = device([BANK], execErrorLikeExec(APPINFO_ARGV, 149, `${SIM_ERROR}\nUnable to lookup in current state: Shutdown\n`));
-    const note = appinfoNote(`simctl exited 149: ${SIM_ERROR}`);
+    const note = appinfoNote('simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)');
     expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'unknown', wait: 'unchecked', app: 'com.apple.MobileAddressBook', detail: note });
     const launched = await launchApp(d.adapter, undefined, new EngineSession(), { appId: 'com.apple.MobileAddressBook' });
     expect(launchText('ios', launched)).toBe(`Launched com.apple.MobileAddressBook on ios\n⚠ ${note}`);

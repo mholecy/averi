@@ -425,6 +425,40 @@ describe('causeFirstText: what failed first, then the message less that line (A1
     expect(causeFirst({ stderr: 'the idb crashed' })).toBe(`idb exited 1: the idb crashed\nCommand failed (exit 1): ${ARGV}`);
   });
 
+  // A208: simctl's first stderr line is CoreSimulator's header, ending at its colon; the cause is the line after it.
+  describe("under simctl's header, the line after it, with the header's domain and code (A208)", () => {
+    const SIM = 'xcrun simctl appinfo U com.app';
+    const HEADER = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):';
+    const sim = (stderr: string): string => {
+      const f = failure({ command: SIM, exitCode: 149, stderr });
+      return causeFirstText(f, commandFailureText(f, hostOf(HOME)));
+    };
+
+    it('header and cause: the cause first, the domain and code short, the header out; the lines after the cause stay beneath', () => {
+      expect(sim(`${HEADER}\nUnable to lookup in current state: Shutdown\n`)).toBe(
+        `simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)\nCommand failed (exit 149): ${SIM}`,
+      );
+      expect(sim(`${HEADER}\n\n  Unable to lookup in current state: Shutdown\nUnderlying error (domain=X, code=1):\n\tgone\n`)).toBe(
+        `simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)\n` +
+          `Command failed (exit 149): ${SIM}\nUnderlying error (domain=X, code=1):\n\tgone`,
+      );
+      expect(sim(`${HEADER.replace('code=405', 'code=-1')}\nwhy`).split('\n')[0]).toBe('simctl exited 149: why (com.apple.CoreSimulator.SimError, code -1)');
+    });
+
+    it('a header alone: as before', () => {
+      expect(sim(`${HEADER}\n`)).toBe(`simctl exited 149: ${HEADER}\nCommand failed (exit 149): ${SIM}`);
+      expect(causeFirstText(failure({ command: SIM, exitCode: 149 }), `Command failed (exit 149): ${SIM}\n${HEADER}\n  \n`)).toBe(
+        `simctl exited 149: ${HEADER}\nCommand failed (exit 149): ${SIM}\n  \n`,
+      );
+    });
+
+    it('any other first line, a header within one or one of another shape: as before', () => {
+      expect(sim('Unable to boot\nhere')).toBe(`simctl exited 149: Unable to boot\nCommand failed (exit 149): ${SIM}\nhere`);
+      const others = [`note: ${HEADER}`, `${HEADER} more`, HEADER.replace(', code=405', ''), HEADER.replace('code=405', 'code=x'), HEADER.replace('com.apple.CoreSimulator.SimError', 'a b')];
+      for (const first of others) expect(sim(`${first}\nwhy`)).toBe(`simctl exited 149: ${first}\nCommand failed (exit 149): ${SIM}\nwhy`);
+    });
+  });
+
   it('a note stays beneath, after the argv', () => {
     expect(causeFirst({ stderr: 'why', note: 'printed: x' })).toBe(`idb exited 1: why\nCommand failed (exit 1): ${ARGV}\nprinted: x`);
     // A timeout's message holds no stderr: its note is no cause.

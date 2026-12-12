@@ -141,12 +141,12 @@ describe('IosAdapter.openDeepLink — the schemes could not be read: opened, one
     expect(stderrLines()).toEqual([notYetRead('simctl appinfo: no such bundle')]);
   });
 
-  it('appinfo exits non-zero as exec throws it (A208): open_deep_link replies "Opened", the stderr line says simctl and its stderr\'s first line, not the argv', async () => {
+  it('appinfo exits non-zero as exec throws it (A208): open_deep_link replies "Opened", the stderr line says simctl and the cause under its header, not the argv', async () => {
     const stderrText = 'An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=2):\nNo such file or directory\n';
     const d = lab([bundle(LAB)], { info: execErrorLikeExec(`xcrun simctl appinfo AAAA-1111 ${LAB}`, 2, stderrText) });
     const answer = await d.adapter.openDeepLink('averilab://d49', { appId: LAB });
     expect(deepLinkText('ios', 'averilab://d49', answer)).toBe('Opened averilab://d49 on ios');
-    expect(stderrLines()).toEqual([notYetRead('simctl exited 2: An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=2):')]);
+    expect(stderrLines()).toEqual([notYetRead('simctl exited 2: No such file or directory (NSPOSIXErrorDomain, code 2)')]);
   });
 
   // An appinfo failure is not cached — the app may be installed outside averi (Xcode, `simctl install`
