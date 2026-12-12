@@ -898,7 +898,7 @@ describe('WdaServer.source and quickSourceIfUp — only an answer carrying the s
    * Our starts answer /status until killed, open S1, S2… and stamp them; `/source` is `read`'s, its body given as-is,
    * so a body with `sessionId: null` is another runner's with no session (the recorded envelopes' shape).
    */
-  async function ownSetup(read: (n: number) => Promise<Reply> | Reply) {
+  async function ownSetup(read: (n: number) => Promise<Reply> | Reply, o: { session?: (n: number) => string; status?: unknown } = {}) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const exec = fakeExec();
@@ -909,9 +909,9 @@ describe('WdaServer.source and quickSourceIfUp — only an answer carrying the s
       urls.push(url);
       const path = new URL(url).pathname;
       const reply: Reply = path === '/status'
-        ? (spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused')
+        ? (spawner.kills.length < spawner.spawns.length ? { status: 200, body: o.status ?? WDA_STATUS } : 'refused')
         : path === '/session' && init?.method === 'POST'
-          ? { status: 200, body: { value: { capabilities: {} }, sessionId: `S${++sessions}` } }
+          ? { status: 200, body: { value: { capabilities: {} }, sessionId: (o.session ?? ((n) => `S${n}`))(++sessions) } }
           : await read(++reads);
       if (reply === 'refused') throw new Error('ECONNREFUSED');
       return { ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: async () => reply.body };
@@ -953,6 +953,45 @@ describe('WdaServer.source and quickSourceIfUp — only an answer carrying the s
     expect(spawner.kills).toEqual(['SIGTERM']);
     expect(lsof()).toEqual([]);
     server.stop();
+  });
+
+  // A216: the first live answers carrying a session id, recorded in the lab (iOS 27.0, WDA 16.1.7) right after a start
+  // whose `POST /session` returned it: /status, /wda/activeAppInfo and /source (the lab's `open` cell), each as WDA
+  // sent it. Before them every recorded envelope said `sessionId: null`.
+  describe('the live envelopes recorded with the session their start opened (A216)', () => {
+    const LIVE = 'A205445E-868A-4D08-8F43-443338638745';
+    const live = async (name: string): Promise<{ value: unknown; sessionId: unknown }> =>
+      JSON.parse(await readFile(new URL(`../fixtures/${name}`, import.meta.url), 'utf8')) as { value: unknown; sessionId: unknown };
+    const files = { status: 'wda-status-session-a216.json', active: 'wda-activeappinfo-lab-session-a216.json', source: 'wda-source-lab-open-session-a216.json' };
+
+    it('each carries the one id its start\'s POST /session returned', async () => {
+      for (const f of Object.values(files)) expect((await live(f)).sessionId).toBe(LIVE);
+    });
+
+    it('/status as recorded is a ready WebDriverAgent; /source and /wda/activeAppInfo as recorded are taken on that session', async () => {
+      const [status, active, source] = [await live(files.status), await live(files.active), await live(files.source)];
+      const { server } = await ownSetup(
+        () => ({ status: 200, body: source }),
+        { session: () => LIVE, status },
+      );
+      await expect(server.source()).resolves.toEqual(source);
+      expect(server.upGeneration()).toBe(1);
+      server.stop();
+      const again = await ownSetup(() => ({ status: 200, body: active }), { session: () => LIVE, status });
+      await again.server.ensureRunning();
+      await expect(again.server.activeAppInfo()).resolves.toEqual(active);
+      again.server.stop();
+    });
+
+    it('the same answers reaching a start that opened another session are refused, naming the id they carry', async () => {
+      const source = await live(files.source);
+      const { server, spawner } = await ownSetup(() => ({ status: 200, body: source }), { status: await live(files.status) });
+      const err = await server.source().then(() => undefined, (e: Error) => e);
+      expect(err?.message).toBe(refusal(server.port, `session "${LIVE}"`, server.logPath));
+      expect(server.upGeneration()).toBeUndefined();
+      expect(spawner.kills).toEqual(['SIGTERM']);
+      server.stop();
+    });
   });
 
   it('quickSourceIfUp refuses an answer without the start\'s session the same way, and asks nothing after it', async () => {

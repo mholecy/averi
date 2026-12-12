@@ -9,6 +9,7 @@ import { WdaRunner } from '../../src/adapters/wda-runner.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { detectXcodeEnv, simctl as averiSimctl } from '../../src/adapters/xcode-env.js';
 import { keyboardInTree } from '../../src/ui-tree/soft-keyboard.js';
+import { monotonicNow } from '../../src/util/clock.js';
 import { errorMessage } from '../../src/util/error-message.js';
 import { isMain } from '../is-main.js';
 import { Calls, type CallResult, type Run } from './batch/bounded.js';
@@ -68,8 +69,8 @@ interface Logged {
   error?: string;
 }
 
-const t0 = Date.now();
-const since = (): number => Date.now() - t0;
+const t0 = monotonicNow();
+const since = (): number => monotonicNow() - t0;
 let phase = 'setup';
 const fetchLog: Logged[] = [];
 /** The raw text of the last answer per route, for the fixtures. */

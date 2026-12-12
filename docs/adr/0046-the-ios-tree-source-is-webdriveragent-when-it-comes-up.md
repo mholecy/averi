@@ -18,7 +18,9 @@ tested on the runner) — its section. Amended 2026-12-12 (A175: a spawn's own e
 comes up takes a number) — its section. Amended 2026-12-12 (A191: each start opens a WebDriver session, and only an
 answer carrying it is our runner's; a lost session gives the start up instead of being made again) — its section.
 Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being opened waits for it) — its section.
-Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section.
+Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section. Amended
+2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
+its section.
 
 ## Context
 
@@ -749,9 +751,9 @@ What stays open:
   another runner. Another WebDriverAgent never types the text: the route names our session, which it does not hold,
   so it answers 404. A server that is not WebDriverAgent and took the port after the last look still receives the
   text, as under A179. Its answer is refused, so averi does not report that text as typed into the app.
-- **The session's cost and effect at the start are not measured on a device.** G4 measured a session that changed no
-  keyboard pref, simulator domain or tree. Session creation also runs WDA's `resetSessionSettings` and
-  `disableEventLoopDelay`, so `/source`'s timing after a session-bearing start is Gate C's to see.
+- **The session's cost and effect at the start**: G4 measured a session that changed no keyboard pref, simulator
+  domain or tree. Session creation also runs WDA's `resetSessionSettings` and `disableEventLoopDelay`. Measured on the
+  lab simulator by the A216 amendment below: no cost found, and the keyboard reading unchanged.
 
 Golden Changed 0 (no recording runs WdaServer). Gate C (the owner's `npm run truth:lab:ios`) is owed. It is the first
 device run where every start opens a session.
@@ -873,3 +875,66 @@ Tests: tests/adapters/wda.test.ts — `activeAppInfo` on a server never started,
 flight before `/status` answers: it fails as not up at once, nothing asked, nothing spawned (the "server never started"
 test, which pinned the unchecked ask, now pins the failure). Hand-mutated and killed: the unchecked ask restored (all
 three fail); the guard dropped (the in-flight case waits for the bring-up and asks).
+
+## Amendment: A216 — A191's session measured on the lab simulator (2026-12-12)
+
+From A191 (backlog row A216). A191's decision rests on WDA 16.1.7's source: every answer carries the active session's
+id. No answer had been recorded with one, so every fixture said `"sessionId": null`. Its cost at the start and its
+effect on the keyboard were not measured either. One device batch measured both, on the lab simulator (averi-lab
+iPhone 17, iOS 27.0, WDA 16.1.7 built for the 27.2 SDK; scripts/truth/a216-probe.ts, run by the owner on 2026-12-12,
+exit 0, every simulator domain put back and compared).
+
+**What was measured:**
+
+- **The id is on every route.** `/status`, `/wda/activeAppInfo` and `/source` read after a start carried the id its
+  `POST /session` returned, on each of the three `WdaServer` starts and every read (27 answers). They are recorded
+  as-is as tests/fixtures/wda-status-session-a216.json, wda-activeappinfo-lab-session-a216.json and
+  wda-source-lab-open-session-a216.json, all carrying `A205445E-868A-4D08-8F43-443338638745`. The same reads on
+  three starts with no `POST /session` (src/adapters/wda-runner.ts#WdaRunner alone, a start as before A191) carried
+  `null`, 27/27.
+- **Counts, over the batch's own process.** It made 10 xcodebuild starts: 7 `WdaServer` starts (the three timed
+  below, the keyboard's, the typing's start and its restart, and ADR 0010's A218 drags') and 3 starts with no session.
+  There were 7 `POST /session`, one per `WdaServer` start, none failed, and 0 answers were refused or failed to open a
+  session. live.ts's two runs (below) ran in
+  their own processes; their replies report no refusal.
+- **`POST /session`: 2–3 ms** (7/7, median 2), as batch-10's G3 and G4 measured. `SESSION_TIMEOUT_MS`'s 10 s stands.
+- **No measured cost at the start or on the reads.** The starts were interleaved, a `WdaServer` start then one with
+  no session, three times:
+
+  | | Start (ms) | `/source` (ms, 15 reads) | `/wda/activeAppInfo` (ms, 9) | `/status` (ms) |
+  | --- | --- | --- | --- | --- |
+  | A191 (`POST /session` at the start) | 3536, 4515, 6019 | 28–86, median 52 | 8–67 | 1 |
+  | Before A191 (no session) | 3511, 5518, 6022 | 31–78, median 46 | 10–64 | 1 |
+
+  The starts grow over the run alike in both kinds, so the run's order governs them, not the session. Each pair
+  differs by -1003 to +25 ms, and the session's own 2 ms is inside that spread. `/source` on the lab's `open` cell
+  (8.7 KB) is the same within its spread. The first `activeAppInfo` after a launch is the slow one in both kinds.
+- **The keyboard on a fresh start with nothing typed.** form-keyboard focuses its field itself on launch. On a
+  `WdaServer` start, the keyboard band read from `/source` (`keyboardInTree` over `parseWdaSourceValue`) was
+  `0,573 402x301`, the app's own keyboard frame exactly (the lab's model: visible, the field postcode). So the
+  session's `forceSimulatorSoftwareKeyboardPresence: false` hides no keyboard. live.ts on WDA, each run on a fresh
+  start: k1 and k2 ok 2/2 (k2 is `keyboardDismiss` on the title, which hid the keyboard and tapped), and the dismissal
+  group 12/12 ok, nothing typed.
+- **Non-ASCII typing after a read's restart.** The probe launched form-basic, tapped `name` (focused), and killed
+  the runner inside the simulator, leaving its xcodebuild alive. Start 1 still read as up. `source()` then failed
+  (`fetch failed`), and it restarted once ("stopped answering … restarting it once"). The
+  read, restart included, took 5110 ms. Start 2 opened its own session (2 ms). `keys('Šťastný ľ')` sent on start 2's
+  session left the field holding `Šťastný ľ` whole, still focused. One restart and two sessions, as A191 says: a
+  typing is sent only on the session of the start that is up.
+
+**Decision: nothing changes.** A191 stands as decided. Its premise, the id on every answer, is now recorded. Its cost
+is the 2–3 ms of one `POST`. Its keyboard effect is none. The A191 "what stays open" item on cost and effect is
+closed here. Its other items (another client replacing the session, a request already sent) were not provoked and
+stay open.
+
+Golden Changed 0 (no recording runs WdaServer).
+
+Tests: tests/adapters/wda.test.ts (A191's describe, its A216 part):
+- The three recorded envelopes carry the one id.
+- `/status` as recorded is a ready WebDriverAgent, and `/source` and `/wda/activeAppInfo` as recorded are taken by a
+  start whose `POST /session` returned that id.
+- The same `/source` reaching a start that opened another session is refused, naming the id it carries, the start
+  given up.
+
+Hand mutant: `ownAnswer`'s comparison made always true fails the refusal test.
+

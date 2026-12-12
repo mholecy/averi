@@ -89,8 +89,9 @@ const portraitKey = (screen: { width: number; height: number }): string => `${Ma
 
 /**
  * iOS's bottom safe-area inset of a PORTRAIT screen, in points, by its size:
- * the home indicator's zone, where a drag that starts goes home or switches
- * apps (types.ts#DeviceScreen.gestureBand). 34 on every iPhone without a home
+ * the home indicator's zone, where a finger's drag that starts goes home or
+ * switches apps (types.ts#DeviceScreen.gestureBand; on the lab simulator no
+ * drag averi injects was, ADR 0010's A218 amendment). 34 on every iPhone without a home
  * button; 20 on every iPad without one; 0 on those with one, which have no
  * home indicator. The 402x874 iPhone 17's 34 was read off the lab simulator
  * (docs/truth/band-probes-2026-10-16.md: safe area top 62, bottom 34); the
@@ -108,7 +109,7 @@ const portraitKey = (screen: { width: number; height: number }): string => `${Ma
  * 834x1112 (the 10.5-inch iPad Pro and the 3rd-generation iPad Air). Where
  * two models share a size and differ — the 12.9-inch iPad Pro of the 1st and
  * 2nd generation, with a home button, is also 1024x1366 — the band (20): a
- * lane refused there costs a stroke, one taken in the zone goes home. A size
+ * lane refused there costs a stroke, one taken in the zone may go home. A size
  * the table does not hold gets `IOS_GESTURE_BAND_INSET`.
  */
 const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
@@ -141,7 +142,7 @@ const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
  * touches down in a home indicator it was not told of. The band costs a
  * stroke only room: the stroke is drawn above its line, and one with no
  * room there is refused (interact/stroke-plan.ts#aboveGestureLine), where
- * one in the zone would go home — a silent wrong action. Residual, stated:
+ * one in the zone may go home — a silent wrong action. Residual, stated:
  * on such a size with a home button, which has no indicator, or an inset
  * under 34, the bottom 34 pt hold no touch-down.
  */

@@ -445,6 +445,25 @@ describe('causeFirstText: what failed first, then the message less that line (A1
       expect(sim(`${HEADER.replace('code=405', 'code=-1')}\nwhy`).split('\n')[0]).toBe('simctl exited 149: why (com.apple.CoreSimulator.SimError, code -1)');
     });
 
+    // A214: simctl appinfo's stderr as the lab recorded it, byte for byte (iOS 27.0's CoreSimulator): on a simulator
+    // that is shut down (a throwaway one, never booted: exit 149, 4/4 alike, about 87 ms, no timeout), and on the booted
+    // lab simulator for a bundle it does not hold (exit 3), whose cause is followed by more lines.
+    it('the stderr appinfo wrote in the lab: the shape the header rule was built on', () => {
+      const shutdown = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\nUnable to lookup in current state: Shutdown\n';
+      expect(sim(shutdown)).toBe(`simctl exited 149: Unable to lookup in current state: Shutdown (com.apple.CoreSimulator.SimError, code 405)\nCommand failed (exit 149): ${SIM}`);
+      const missing =
+        'An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):\n' +
+        'Simulator device failed to lookup application properties for dev.averi.not-installed.\n' +
+        'No application record found for that bundle identifier\n' +
+        'Underlying error (domain=NSPOSIXErrorDomain, code=3):\n\tApplication not found\n\tNo application record found for that bundle identifier\n';
+      const f = failure({ command: SIM, exitCode: 3, stderr: missing });
+      expect(causeFirstText(f, commandFailureText(f, hostOf(HOME)))).toBe(
+        'simctl exited 3: Simulator device failed to lookup application properties for dev.averi.not-installed. (NSPOSIXErrorDomain, code 3)\n' +
+          `Command failed (exit 3): ${SIM}\nNo application record found for that bundle identifier\n` +
+          'Underlying error (domain=NSPOSIXErrorDomain, code=3):\n\tApplication not found\n\tNo application record found for that bundle identifier',
+      );
+    });
+
     it('a header alone: as before', () => {
       expect(sim(`${HEADER}\n`)).toBe(`simctl exited 149: ${HEADER}\nCommand failed (exit 149): ${SIM}`);
       expect(causeFirstText(failure({ command: SIM, exitCode: 149 }), `Command failed (exit 149): ${SIM}\n${HEADER}\n  \n`)).toBe(

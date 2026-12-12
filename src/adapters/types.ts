@@ -80,7 +80,10 @@ export interface DeviceScreen {
    * a DRAG that starts is the system's, though a tap there is the app's — in
    * the tree's units. iOS only: the home indicator's zone, the bottom
    * safe-area inset (ios-screen-bands.ts#iosGestureBand; 840 on the 402x874
-   * iPhone 17), where a swipe goes home or switches apps. A tap is not
+   * iPhone 17), where a finger's swipe goes home or switches apps. No drag
+   * averi injects there was taken so on the lab simulator (idb's and WDA's,
+   * touch-downs to y 860: ADR 0010's A218 amendment); the band is kept for
+   * the gesture a real touch makes there. A tap is not
    * judged by it: the home-indicator band passes every tap to the app
    * (docs/truth/band-probes-2026-10-16.md). Only the strokes averi plans
    * read it, and none touches down at or below it: `scroll_until`'s and
