@@ -2567,7 +2567,7 @@ flows:
         return real();
       };
       const error = await notSkipped(fake, 'fill: { id: amount_input, value: "1" }');
-      expect(error.message).toMatch(/^optional step not skipped: its field is present, but its value did not land — fill: could not re-read id:"amount_input" after focusing it — device offline/);
+      expect(error.message).toMatch(/^optional step not skipped: its field is present, but its value did not land — fill: could not re-read id:"amount_input" after focusing it — last UI tree read failed: device offline/);
     });
 
     it('a fill REFUSED for a control character (nothing tapped): fails the flow — its value was refused', async () => {
@@ -2687,6 +2687,217 @@ flows:
         `skipped id:"promo_close" (Timed out after ${FAST.optionalTimeoutMs}ms waiting for element id:"promo_close" to appear ` +
           '(last UI tree read failed: device offline))',
       ]);
+    });
+
+    // A165: a skip line quotes the read error's first line; its later lines (the advice) are said once per reply,
+    // on a line of their own right after the first quote — never once per skip.
+    it('a read error\'s later lines: one `↳ read error` line after the first skip that quotes it, none after the second', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect;\n  then retry');
+      };
+      const trace = await FlowEngine.run(optionalFlow('tap: { id: promo_close }\n      - optional:\n          - tap: { id: promo_later }'), fake, FAST, { flow: 'f' });
+      const timedOut = (id: string) =>
+        `skipped id:"${id}" (Timed out after ${FAST.optionalTimeoutMs}ms waiting for element id:"${id}" to appear (last UI tree read failed: device offline))`;
+      expect(trace.slice(1)).toEqual([
+        { action: 'optional', detail: timedOut('promo_close') },
+        { action: '↳ read error', detail: 'Reconnect it: adb reconnect; then retry' },
+        { action: 'optional', detail: timedOut('promo_later') },
+        { action: 'flow f', detail: 'done' },
+      ]);
+    });
+
+    it('…and none in a failing flow whose error says the read error whole beneath its headline: said once, there', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - tap: { id: promo_close }
+      - wait: { element: { id: home }, timeout: 50ms }
+`);
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message).toMatch(/^Timed out after 50ms waiting for element id:"home"\n {2}\(last UI tree read failed: device offline\n {3}Reconnect it: adb reconnect\)\n/);
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+      expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    });
+
+    it('…and a flow `assert:` whose detail quotes the read error says the advice once after its FAIL lines', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - assert: [{ element: { id: home }, timeout: 50ms }, { element: { id: menu }, timeout: 50ms }]
+`);
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.trace.slice(1, 4).map((t) => t.action)).toEqual(['assert FAIL', 'assert FAIL', '↳ read error']);
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+    });
+
+    // The review's probes of A165: the advice rides on the error as data (ui-tree/miss.ts#UnreadError), and the failing
+    // run's error drops the trace's line only when it carries the very same words — never by a substring of its text.
+    const failingAfterOptional = (optional: string, wait: string) =>
+      parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - ${optional}
+      - type: { value: x }
+      - wait: ${wait}
+`);
+
+    it('advice of runs of spaces: an optional tap, then a wait failing on the same read error — said once, beneath the wait', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nUse  adb  reconnect');
+      };
+      const flow = failingAfterOptional('tap: { id: promo_close }', '{ element: { id: home }, timeout: 50ms }');
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message).toMatch(/^Timed out after 50ms waiting for element id:"home"\n {2}\(last UI tree read failed: device offline\n {3}Use {2}adb {2}reconnect\)\n/);
+      expect(error.message.match(/adb {2}reconnect/g)).toHaveLength(1);
+      expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    });
+
+    it('advice that the failing wait\'s own words hold ("home"), on a wait whose reads came back: kept in the trace, said once', async () => {
+      const fake = formFake();
+      let offline = true;
+      const read = fake.uiTree.bind(fake);
+      fake.uiTree = async () => {
+        if (offline) throw new Error('device offline\nhome');
+        return read();
+      };
+      // The `type:` step between the two reads no tree: the device comes back with its keystrokes.
+      const typeText = fake.typeText.bind(fake);
+      fake.typeText = async (text: string) => {
+        offline = false;
+        return typeText(text);
+      };
+      const flow = failingAfterOptional('tap: { id: promo_close }', '{ element: { id: home }, timeout: 50ms }');
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message).toMatch(/^Timed out after 50ms waiting for element id:"home"\n\nSteps that ran before the failure:\n/);
+      expect(error.message.split('\n\n')[0]).not.toContain('last UI tree read failed');
+      expect(error.trace).toContainEqual({ action: '↳ read error', detail: 'home' });
+      expect(error.message.match(/↳ read error: home/g)).toHaveLength(1);
+    });
+
+    it('an optional scroll_until on a read error with advice: skipped on its one line, the advice on one `↳` line', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const trace = await FlowEngine.run(optionalFlow('scroll_until: { element: { id: promo }, maxSwipes: 1, timeout: 50ms }'), fake, FAST, { flow: 'f' });
+      const skip = trace.filter((t) => t.action === 'optional');
+      expect(skip).toHaveLength(1);
+      expect(skip[0].detail).toMatch(/^skipped step \(scroll_until id:"promo" failed .* — no UI tree read succeeded, .* — last UI tree read failed: device offline\)$/);
+      expect(trace.filter((t) => t.action === '↳ read error')).toEqual([{ action: '↳ read error', detail: 'Reconnect it: adb reconnect' }]);
+      expect(trace.slice(1).map((t) => t.action)).toEqual(['optional', '↳ read error', 'flow f']);
+    });
+
+    it('…and a failing scroll_until says the advice once, on the last line of its own error', async () => {
+      const fake = formFake();
+      fake.uiTree = async () => {
+        throw new Error('device offline\nReconnect it: adb reconnect');
+      };
+      const flow = parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - scroll_until: { element: { id: promo }, maxSwipes: 1, timeout: 50ms }
+`);
+      const error = (await FlowEngine.run(flow, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message.split('\n')[1]).toBe('↳ read error: Reconnect it: adb reconnect');
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+    });
+
+    // A fill whose re-read after the focus tap fails: its sentence quotes the read error's first line, and the advice
+    // goes beneath it once, carried (interact/fill.ts#FillValueFailure's cause, ui-tree/miss.ts#withReadAdvice).
+    const deadThenFill = (fake: FakeAdapter, error: string) => {
+      // Dead for the optional skip; alive from the `type:` step (it reads no tree) until the fill's focus tap.
+      let phase: 'dead' | 'alive' = 'dead';
+      const real = fake.uiTree.bind(fake);
+      fake.uiTree = async () => {
+        if (phase === 'dead' || fake.taps.length > 0) throw new Error(error);
+        return real();
+      };
+      const typeText = fake.typeText.bind(fake);
+      fake.typeText = async (text: string) => {
+        phase = 'alive';
+        return typeText(text);
+      };
+    };
+    const fillAfterOptional = (value: string) =>
+      parseConfig(`
+app: { android: { package: md.bank.app } }
+flows:
+  f:
+    steps:
+      - optional:
+          - tap: { id: promo_close }
+      - type: { value: x }
+      - fill: { id: amount_input, value: "${value}" }
+`);
+
+    it('a fill whose re-read fails, after an optional skip advised the same read error: its first line quoted, the advice said once', async () => {
+      const fake = formFake('');
+      deadThenFill(fake, 'device offline\nReconnect it: adb reconnect');
+      const error = (await FlowEngine.run(fillAfterOptional('1'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      const [sentence, beneath] = error.message.split('\n');
+      expect(sentence).toBe(
+        'fill: could not re-read id:"amount_input" after focusing it — last UI tree read failed: device offline. The field was tapped and may hold partial text; ' +
+          'check the device is still online (adb devices / xcrun simctl list), then retry with clear: true so the field is reset',
+      );
+      expect(beneath).toBe('↳ read error: Reconnect it: adb reconnect');
+      expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+      expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    });
+
+    it('an advice advised before a secret resolved: the failing run\'s trace and message say it redacted, and once', async () => {
+      const fake = formFake('');
+      deadThenFill(fake, 'device offline\nhunter2secret was the last key');
+      const error = (await FlowEngine.run(fillAfterOptional('${TEST_PASSWORD}'), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+      expect(error).toBeInstanceOf(FlowError);
+      expect(error.message).not.toContain('hunter2secret');
+      expect(JSON.stringify(error.trace)).not.toContain('hunter2secret');
+      expect(error.message.match(/was the last key/g)).toHaveLength(1);
+      expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    });
+
+    it('…and a run that passes returns its trace redacted with the secrets it resolved after the line was logged', async () => {
+      const fake = formFake('');
+      // Dead for the optional skip only: alive from the `type:` step on, so the fill lands.
+      let dead = true;
+      const real = fake.uiTree.bind(fake);
+      fake.uiTree = async () => {
+        if (dead) throw new Error('device offline\nhunter2secret was the last key');
+        return real();
+      };
+      const typeText = fake.typeText.bind(fake);
+      fake.typeText = async (text: string) => {
+        dead = false;
+        return typeText(text);
+      };
+      const trace = await FlowEngine.run(fillAfterOptional('${TEST_PASSWORD}'), fake, FAST, { flow: 'f' });
+      expect(trace).toContainEqual({ action: '↳ read error', detail: '*** was the last key' });
+      expect(JSON.stringify(trace)).not.toContain('hunter2secret');
     });
 
     // A CONFIG refusal is not an absent interstitial. Skipped, an empty secret
@@ -4354,6 +4565,46 @@ ${steps}
       { action: 'optional', detail: expect.stringMatching(/^skipped id:"login_submit" \(After the soft keyboard covered id:"login_submit" at \(107,571\) on a first look, the second look failed/) as string },
     ]);
     expect(fake.taps).toEqual([]);
+  });
+
+  // A165: the keyboard guard's error wraps the second look's failure (its `cause`), its message keeping the read
+  // error's later lines (interact/keyboard-model.ts#failedLookMessage) — the advice is carried through the cause.
+  const deadAt = (fake: ReturnType<typeof iosFake>, from: () => boolean) => {
+    const real = fake.uiTree.bind(fake);
+    fake.uiTree = async () => {
+      if (from()) throw new Error('device offline\nReconnect it: adb reconnect');
+      return real();
+    };
+  };
+
+  it('an optional: tap whose second look meets a dead read: skipped on its one line, the advice on one `↳` line after it', async () => {
+    const fake = iosFake();
+    let reads = 0;
+    deadAt(fake, () => ++reads >= 4);
+    const trace = await FlowEngine.run(flow('      - optional:\n          - tap: { id: login_submit }'), fake, FAST, { flow: 'f' });
+    expect(trace.slice(1, -1)).toEqual([
+      { action: '⚠ tap', detail: 'the soft keyboard covered id:"login_submit"; nothing sent, and the second look failed' },
+      { action: 'optional', detail: expect.stringMatching(/^skipped id:"login_submit" \(After the soft keyboard covered .* \(last UI tree read failed: device offline\)\)$/) as string },
+      { action: '↳ read error', detail: 'Reconnect it: adb reconnect' },
+    ]);
+  });
+
+  it('…and the same failure not optional, after an optional skip advised that read error: said once, in its message', async () => {
+    const fake = iosFake();
+    // Dead for the optional tap; alive from the `type:` step (it reads no tree) until the tap's second look.
+    let alive: number | undefined;
+    deadAt(fake, () => alive === undefined || ++alive >= 3);
+    const typeText = fake.typeText.bind(fake);
+    fake.typeText = async (text: string) => {
+      alive = 0;
+      return typeText(text);
+    };
+    const steps = '      - optional:\n          - tap: { id: promo_close }\n      - type: { value: x }\n      - tap: { id: login_submit }';
+    const error = (await FlowEngine.run(flow(steps), fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    expect(error.message).toMatch(/^After the soft keyboard covered id:"login_submit" at \(107,571\) on a first look, the second look failed: Timed out/);
+    expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+    expect(error.trace.map((t) => t.action)).toEqual(['flow f', 'optional', 'type', '⚠ tap', '✗ tap id:"login_submit"']);
   });
 
   /**

@@ -23,7 +23,7 @@ import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { bareReadingOf, type BareReading } from '../ui-tree/bare-tree.js';
-import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
+import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, missUndecided, READ_ADVICE, readAdviceCarried, timeoutError, unreadAdvice, unreadWords, withMissNote, type LastRead, type Miss } from '../ui-tree/miss.js';
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
@@ -517,6 +517,8 @@ export class FlowEngine {
   private swallowDepth = 0;
   /** Errors that already produced a ✗ trace line — one per failure, however deep it propagates (see runStep). */
   private readonly loggedFailures = new WeakSet<object>();
+  /** The read errors' later lines this run's trace has said (`advise`): each once per reply. */
+  private readonly advised = new Set<string>();
   private readonly pollMs: number;
   private readonly tapTimeoutMs: number;
   private readonly waitTimeoutMs: number;
@@ -629,7 +631,7 @@ export class FlowEngine {
       if (state !== undefined) await this.ensureStateInner(state);
       if (flow !== undefined) await this.runFlowInner(flow);
     });
-    return this.trace;
+    return this.redactedTrace();
   }
 
   /**
@@ -1200,6 +1202,7 @@ export class FlowEngine {
     // normal case.
     if (outcome.readError !== undefined && allBareTree === undefined) {
       this.log('⚠ detect', `${subject} — ${unreadWords(outcome.readError)}`);
+      this.advise(unreadAdvice(outcome.readError));
     }
     // A probe that read NO tree in any round is unknown, not "no" (the
     // measured incident of 2026-10-06: the idb 0×0 tree) — the ladder refuses
@@ -1500,6 +1503,7 @@ export class FlowEngine {
     });
     const results = await verifier.assertAll(specs);
     for (const r of results) this.log(r.pass ? 'assert PASS' : 'assert FAIL', resultText(r));
+    for (const r of results) this.advise(r.readAdvice);
     const failed = results.filter((r) => !r.pass);
     if (failed.length > 0) {
       throw new Error(
@@ -1620,6 +1624,7 @@ export class FlowEngine {
         // #missNote): on a tree that lists the active window only the interstitial may be beneath a sheet it does not list.
         const reason = e instanceof ElementNotFoundError ? withMissNote('(not present)', e.miss) : `(${skipReason(e)})`;
         this.log('optional', `skipped ${this.optionalSubject(s)} ${reason}`);
+        this.advise(readAdviceCarried(e));
       }
     }
   }
@@ -1845,6 +1850,20 @@ export class FlowEngine {
     return resolved;
   }
 
+  /**
+   * A read error's later lines (ui-tree/miss.ts#unreadAdvice) — what a one-line quote of it leaves out: the `optional:`
+   * skip line (the words its error carries, ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line
+   * — as one `READ_ADVICE` line after the line, or the assert block, that first quotes it, and never again in this run
+   * (A165). Every later quote of the same error is its first line alone, so a stuck idb probed ten times says its
+   * paragraph of advice once. `guard` drops the line when the error a run fails on carries the same words, which its
+   * message says.
+   */
+  private advise(advice: string | undefined): void {
+    if (advice === undefined || this.advised.has(advice)) return;
+    this.advised.add(advice);
+    this.log(READ_ADVICE, advice);
+  }
+
   private log(action: string, detail?: string): void {
     this.trace.push({ action: this.redact(action), detail: detail === undefined ? undefined : this.redact(detail) });
   }
@@ -1853,12 +1872,23 @@ export class FlowEngine {
     return redactSecrets(text, this.secrets);
   }
 
+  /** The trace, each line redacted with every secret resolved by now (`log` redacts with those known then). */
+  private redactedTrace(): TraceEntry[] {
+    return this.trace.map((t) => ({ action: this.redact(t.action), detail: t.detail === undefined ? undefined : this.redact(t.detail) }));
+  }
+
   private async guard<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
       const message = this.redact(errorMessage(e));
-      const trace = [...this.trace];
+      // An error that carries a read error's advice says it in its message (ui-tree/miss.ts#readAdviceCarried): the
+      // trace's line of the same words would be their second saying (`advise`). Every line redacted again with the
+      // secrets known now — one logged before a later step resolved a secret its text holds would else say it — so
+      // the line and the carried words are compared as both are said.
+      const carried = readAdviceCarried(e);
+      const said = carried === undefined ? undefined : this.redact(carried);
+      const trace = this.redactedTrace().filter((t) => t.action !== READ_ADVICE || t.detail !== said);
       // The environment line alone is not a step — do not dress it up as one.
       const steps = trace.filter((t) => !t.action.startsWith('environment '));
       throw new FlowError(
@@ -1943,7 +1973,8 @@ export function waitTimeoutHint(
  * word): the headline, and beneath it the read error whole or the miss's note (`waitTimeoutHint`). It carries the
  * miss (`WaitMissedError`) only where that note is what the message says beneath the headline — never after a failed
  * read, which the message says whole in the note's place and whose raw error must not ride out on the error
- * (ui-tree/miss.ts#CarriedMiss, which the compiler holds; ADR 0043). Pure.
+ * (ui-tree/miss.ts#CarriedMiss, which the compiler holds; ADR 0043): that one is a ui-tree/miss.ts#UnreadError,
+ * carrying only the words a one-line quote of the read error leaves out. Pure.
  */
 export function waitTimeoutError(
   cond: Condition | undefined,
@@ -1953,7 +1984,7 @@ export function waitTimeoutError(
 ): Error {
   const { hint, miss } = waitTimeoutHint(cond, last);
   const message = pollTimeoutMessage(what, timeoutMs, last.readError, hint === undefined ? [] : [hint]);
-  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : new Error(message);
+  return miss !== undefined && carriable(miss) && hint !== undefined ? new WaitMissedError(message, miss) : timeoutError(message, last.readError);
 }
 
 /**

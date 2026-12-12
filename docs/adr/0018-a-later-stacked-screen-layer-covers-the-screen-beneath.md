@@ -92,7 +92,13 @@ read stops `presented` as a failed one does (see "Amendment: no swipe on a bare 
 that it had not rendered by the deadline (see "Amendment: the bound's words on a bare tree that scrolls" below).
 Amended again 2026-12-11 (backlog A185): two or more clickable leaves of the app's own id and of real area, on a tree
 that shows no spinner, count as content to the bare rule, so the lab's views-drawn-over reads as rendered (see
-"Amendment: clickable identified leaves are content" below).
+"Amendment: clickable identified leaves are content" below). Amended again 2026-12-11 (backlog A167): the bare
+loading note of the MCP tap and type_text, which take no timeout, says to assert the target first with a longer
+timeout (see "Amendment: a bare note for a call that takes no timeout" below). Amended again 2026-12-12 (backlog
+A165): what a one-line quote of a read error leaves out is said once per reply, on a `↳ read error` line (see
+"Amendment: a read error's advice, once per reply" below); its third round the same day finds the advice through a
+wrapper's `cause`, rewords a fill's failed re-read, and redacts the trace again at the end of a run (see "Round 3:
+the advice through a wrapper, and redacted at the end" there).
 
 ## Context
 
@@ -2218,3 +2224,76 @@ docs/bugs/2026-10-14-ios-color-assert-on-a-sliver-beneath-a-presented-sheet-meas
 docs/bugs/2026-10-15-lab-android-scroll-until-strokes-the-presented-layer-over-its-target.md
 docs/bugs/2026-10-19-lab-android-views-bottom-sheet-dialog-is-no-presented-window-scroll-until-strokes-its-scrim-and-dismisses-it.md
 docs/bugs/2026-10-16-lab-ios-idb-lists-uikit-table-rows-without-their-identifier.md
+
+## Amendment: a bare note for a call that takes no timeout (2026-12-11, A167)
+
+The bare loading note (ui-tree/miss.ts#bareNote, cure `awaitRender`) ended "compare with screenshot, and a longer
+timeout may be all it needs" for every reader. A flow's `tap:` and `fill:` steps, its `wait:` and every assert take a
+`timeout`; the MCP `tap` and `type_text` take none: their wait is the settle budget. Under those two the note named a
+knob the caller does not have.
+
+**Decision.** A reader whose caller can set no timeout says so (interact/resolve.ts#SettleOptions `timeoutFixed`, set
+by mcp/tools.ts#acting for both tools), `missOf` marks its `bare` miss `timeoutFixed`, and the note ends "compare with
+screenshot, and asserting it present with a longer timeout first may be all it needs": an `assert` waits as long as it
+is told, then the call is repeated. The note of a layer to close (`closeLayer`) and of a bare tree that scrolls
+(`strokedBareNote`) name no timeout and are unchanged, and so is every flow's and assert's wording. The MissedError
+carries the marked miss, so any later quote of its note says the same words.
+
+**What it changes.** Only the two tools' replies on a bare last read. Golden over tests/fixtures/truth: `## Changed: 0`
+(its rows run no MCP tap or type_text).
+
+## Amendment: a read error's advice, once per reply (2026-12-12, A165)
+
+A one-line reply quotes a failed read by its first line, the cause (ui-tree/miss.ts#unreadWords,
+ui-tree/read-tree.ts#readErrorLine): an `optional:` step's skip line, a `branch:` timeout skipped in one, a `⚠ detect`
+line, an assert's detail. The rest of the error — idb's empty-tree advice (terminate and relaunch, then reboot, or
+`treeSource: wda`), an ExecError's argv and stderr beneath its first line — was said nowhere: a ladder refused on a
+stuck idb told the agent the cause four times and what to do never. A thrown poll timeout says it whole beneath its
+headline (read-tree.ts#pollTimeoutMessage), which stays.
+
+**Decision.** The later lines are said once per reply, as one line `↳ read error: <the later lines joined>` after the
+line, or the assert block, that first quotes it (ui-tree/miss.ts#unreadAdvice). They travel as data, never parsed back
+out of a message: a thrown failure whose message quotes a failed read is a ui-tree/miss.ts#UnreadError carrying them
+as `readAdvice` — a poll timeout's (interact/resolve.ts#notFound, resolveSettled's hold-still timeouts,
+flow/engine.ts#waitTimeoutError), which says the error whole beneath its headline, and `scroll_until`'s on a read that
+failed (interact/scroll-text.ts#scrollFailure), whose one-line sentence gets the `↳ read error` line beneath it, so the
+MCP reply says it once. In a flow the engine keeps a per-run set (flow/engine.ts#FlowEngine `advise`), and an
+`optional:` skip advises what its error carries; a failing run drops the trace's line exactly when the error it fails
+on carries the same words, which its message says, so those words are not said twice (round 3, below, extends what
+"carries" means to a wrapper's `cause`). The asserts carry theirs beside
+the detail (verify/assert.ts#AssertResult `readAdvice`, only when the detail quotes the read error), and
+run/run-reply.ts#legText says each distinct one once beneath the assert lines, none the trace already says. Every
+one-line quote is unchanged: the advice never enters a parenthesis.
+
+Rejected: reading the advice back out of a poll timeout's message, and dropping the trace's line when the failing
+message holds its words as a substring, whitespace collapsed. An advice holding a run of spaces is then said twice, and
+an advice of one word the failing wait's own headline holds (`home`) is said nowhere.
+
+**What it changes.** A trace, assert reply or `scroll_until` reply whose read error has more than one line gains one
+line. Golden over tests/fixtures/truth: `## Changed: 0` (its rows read no tree that fails).
+
+### Round 3: the advice through a wrapper, and redacted at the end (2026-12-12)
+
+The review found the advice said zero times or twice where the failure was not itself the UnreadError. The keyboard
+guard wraps a look that failed in its own error with the look's failure as `cause` (interact/keyboard-model.ts
+#failedLookMessage: KeyboardWithoutDismissal, AfterKeyboardDismissal, AfterDismissalTap): an `optional:` tap skipped
+on it quoted the read but advised nothing, and the same failure not optional, after an earlier skip had advised the
+error, said it in its message and kept the trace's line. A fill whose field could not be read again after its focus
+tap put the raw read error, every line, in the middle of its sentence, and carried nothing.
+
+**Decision.** ui-tree/miss.ts#readAdviceCarried finds the first UnreadError in the error's `cause` chain, bounded as
+flow/engine.ts's `noVerdictIn` walk is. That is sound because every wrapper with a cause keeps the cause's later lines
+in its own message: failedLookMessage swaps only the headline, flow/engine.ts's `OptionalNotSkipped` says its
+refusal's message whole after its own words, and `LostAfterSighting` says its cause's message. Where the cause was a
+raw read error, it is made an UnreadError of the same words: the post-fill dismissal's confirming read
+(interact/keyboard-in-tree.ts), whose message is unchanged. A fill's failed re-read (interact/fill.ts#FillValueFailure,
+`reread-failed`) now quotes the read error by its first line, `fill: could not re-read <target> after focusing it —
+last UI tree read failed: <first line>. …`, with its later lines on a `↳ read error` line beneath the sentence
+(ui-tree/miss.ts#withReadAdvice), that UnreadError its cause. `scroll_until`'s `clickable` stop carries a failed read
+it quotes as `across` does (interact/scroll-text.ts#scrollFailure). A run's trace is redacted again with every secret
+resolved by its end, in the failure it throws and the trace it returns (flow/engine.ts#FlowEngine `redactedTrace`):
+`log` redacts with the secrets known when it logs, so a line logged before a later step resolved a secret its text
+holds said it, and the failing run's comparison of that line with the carried words, redacted, missed.
+
+**What it changes.** A fill's re-read failure's sentence (`last UI tree read failed:` before the read error's first
+line, its later lines beneath), and a flow's trace on such errors. Golden over tests/fixtures/truth: `## Changed: 0`.

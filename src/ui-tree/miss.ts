@@ -39,7 +39,8 @@ import { errorHeadline } from '../util/error-message.js';
  *   `scroller` where the reader strokes (`strokes`) and the tree holds a node that scrolls
  *   (scroll-containers.ts#showsScroller): `scroll_until` strokes such a tree rather than hold it for its render, so
  *   its note says that, not a deadline (`strokedBareNote`), and it is no less undecided (ADR 0018's A184
- *   amendment); one whose cure
+ *   amendment); marked `timeoutFixed` where the reader's caller can set no timeout (`timeoutFixed`: the MCP tap and
+ *   type_text), so its note says what that caller can do instead of a longer timeout (`bareNote`); one whose cure
  *   is `closeLayer` is a presented layer listed alone, and a reader with a target hears it as `presented` (below),
  *   decision 4's words for the same cure. A reader with no target says `bare` only where its own verdict on the tree
  *   was `unknown` (`undecided`, the poll's fact: a bare tree can decide an absent check, a wrapper matched and
@@ -92,7 +93,7 @@ import { errorHeadline } from '../util/error-message.js';
 export type Miss =
   | { readonly of: 'unread'; readonly error?: Error }
   | { readonly of: 'zeroArea'; readonly clippedOut: readonly Edge[] }
-  | { readonly of: 'bare'; readonly reading: BareReading; readonly scroller?: true }
+  | { readonly of: 'bare'; readonly reading: BareReading; readonly scroller?: true; readonly timeoutFixed?: true }
   | { readonly of: 'presented'; readonly layer: MarkedLayer; readonly listed: ListedAs; readonly mayLieIn?: InPresentedWindow }
   | { readonly of: 'activeWindow' }
   | { readonly of: 'noIdListed'; readonly id: string }
@@ -164,7 +165,8 @@ export const lastReadOf = (
  * (`LastRead`); `target` what the miss looked for, when the reader has it; `scrolled` —
  * the reader stroked the presented window's own scroll view for it already (`scroll_until`), so no `mayLieIn`;
  * `strokes` — the reader strokes a bare tree that holds a node that scrolls rather than hold it (`scroll_until`), so
- * its `bare` miss on one is marked `scroller`. Asked after a miss: of a tree that holds a match with area it says only
+ * its `bare` miss on one is marked `scroller`; `timeoutFixed` — the reader's caller can set no timeout (the MCP tap and
+ * type_text), so its `bare` miss is marked `timeoutFixed`. Asked after a miss: of a tree that holds a match with area it says only
  * the tree's own facts (`presented`, `activeWindow`).
  */
 export function missOf({
@@ -173,11 +175,13 @@ export function missOf({
   target,
   scrolled,
   strokes,
+  timeoutFixed,
   undecided,
 }: LastRead & {
   readonly target?: Target;
   readonly scrolled?: boolean;
   readonly strokes?: boolean;
+  readonly timeoutFixed?: boolean;
 }): Miss {
   if (readError !== undefined || tree === undefined) return { of: 'unread', ...(readError !== undefined && { error: readError }) };
   const matched = target === undefined ? [] : findTarget(tree, target);
@@ -187,12 +191,12 @@ export function missOf({
     const reading = awaitingRender(tree);
     if (reading !== undefined) {
       const scroller = strokes === true && showsScroller(tree);
-      return { of: 'bare', reading, ...(scroller && { scroller: true as const }) };
+      return { of: 'bare', reading, ...(scroller && { scroller: true as const }), ...fixed(timeoutFixed) };
     }
   }
   if (undecided === true) {
     const reading = bareReadingOf(tree);
-    if (reading.cure === 'awaitRender' || target === undefined) return { of: 'bare', reading };
+    if (reading.cure === 'awaitRender' || target === undefined) return { of: 'bare', reading, ...fixed(timeoutFixed) };
   }
   const dialect = dialectOf(tree);
   const alone = presentedAloneOf(tree);
@@ -209,6 +213,9 @@ export function missOf({
   if (id === undefined) return { of: 'none' };
   return listsNoId(tree) ? { of: 'noIdListed', id } : { of: 'idUnlisted', id };
 }
+
+/** A `bare` miss's `timeoutFixed` mark, when the reader's caller can set no timeout. */
+const fixed = (timeoutFixed: boolean | undefined): { timeoutFixed?: true } => (timeoutFixed === true ? { timeoutFixed: true } : {});
 
 /**
  * The reading of a read that awaits its render — `missOf`'s `bare` for a target the read holds no match of: the tree is
@@ -303,21 +310,94 @@ export const READ_FAILED = 'last UI tree read failed';
 export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHeadline(error)}`;
 
 /**
+ * What `unreadWords` leaves out — a read error's later lines (idb's empty tree's advice, an ExecError's argv and
+ * stderr beneath its first line), trimmed and joined as one line — or `undefined` when it has none. A reply that
+ * quotes a read error on one line says this once, as a `READ_ADVICE` line (A165): flow/engine.ts#FlowEngine's trace,
+ * run/run-reply.ts#legText for the asserts; a thrown error carries it as data (`UnreadError`). Like `unreadWords`, the
+ * scrubbed `message` alone (ADR 0043).
+ */
+export const unreadAdvice = (error: Error): string | undefined => {
+  const said = error.message.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '');
+  return said.length === 0 ? undefined : said.join(' ');
+};
+
+/** The label of the line a reply says a read error's advice on (`unreadAdvice`): `↳ read error: <advice>`. */
+export const READ_ADVICE = '↳ read error';
+
+/** `advice` on its line (`READ_ADVICE`), as a reply's text says it. */
+export const readAdviceLine = (advice: string): string => `${READ_ADVICE}: ${advice}`;
+
+/**
+ * A failure whose message quotes the last read's failed error, carrying what a one-line quote of that error leaves out
+ * (`readAdvice`, `unreadAdvice` of it; `undefined` when it has no later lines) as data, never parsed back out of the
+ * message. Its message says those words itself — the whole error beneath a poll timeout's headline
+ * (read-tree.ts#pollTimeoutMessage), a one-line quote with its `READ_ADVICE` line last (`withReadAdvice`), or the
+ * read error's own message (interact/keyboard-in-tree.ts's confirming read after the post-fill dismissal) — so a
+ * reader that quotes it on one line (flow/engine.ts's `optional:` skip) says the carried words once on their own line,
+ * and one that says the message whole says nothing more. Only the words ride, never the read error (ADR 0043).
+ */
+export class UnreadError extends Error {
+  readonly readAdvice: string | undefined;
+
+  constructor(message: string, readError: Error, options?: ErrorOptions) {
+    super(message, options);
+    this.readAdvice = unreadAdvice(readError);
+  }
+}
+
+/**
+ * The advice `e` carries — the first `UnreadError` in its `cause` chain, `e` itself first — when its read error had
+ * later lines. The chain is walked because a wrapper with a cause keeps that cause's later lines in its own message:
+ * interact/keyboard-model.ts#failedLookMessage (the keyboard guard's errors) swaps only the headline, flow/engine.ts's
+ * `OptionalNotSkipped` says the refusal's message whole after its own words, `LostAfterSighting` says its cause's
+ * message, and a fill whose re-read failed (interact/fill.ts#FillValueFailure) says its cause's message as its own.
+ * So the wrapper says the carried words, and its one-line quote does not. Bounded, as a chain may loop.
+ */
+export const readAdviceCarried = (e: unknown): string | undefined => {
+  for (let at = e, depth = 0; at instanceof Error && depth < 16; at = at.cause, depth++) {
+    if (at instanceof UnreadError) return at.readAdvice;
+  }
+  return undefined;
+};
+
+/**
+ * A poll timeout's failure (read-tree.ts#pollTimeoutMessage's `message`): an `UnreadError` when its last read failed
+ * (`readError`), a plain Error otherwise.
+ */
+export const timeoutError = (message: string, readError: Error | undefined): Error =>
+  readError === undefined ? new Error(message) : new UnreadError(message, readError);
+
+/**
+ * A one-line reply that quotes `readError` (`unreadWords`) as an `UnreadError`, with the words that quote leaves out on
+ * a `READ_ADVICE` line beneath it when there are any: `scroll_until`'s failure on a read that failed
+ * (interact/scroll-text.ts#scrollFailure), whose message the MCP tool replies whole and a flow quotes by its first line.
+ */
+export const withReadAdvice = (message: string, readError: Error): UnreadError => {
+  const advice = unreadAdvice(readError);
+  return new UnreadError(advice === undefined ? message : `${message}\n${readAdviceLine(advice)}`, readError);
+};
+
+/** What a caller that can set no timeout can do instead of a longer one (`bareNote`): an assert waits as long as it is told. */
+const TIMED_ASSERT_FIRST = 'asserting it present with a longer timeout first';
+
+/**
  * A bare read's note (`bare`): `the last UI tree read was bare, 7 nodes (roles: container ×6, image ×1) holding
  * nothing of the app's (only wrappers, unlabeled decoration, or iOS's status bar and launch icon), so it could not
  * decide this — the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all
  * it needs`. The shape and what it holds are the tree's bare-tree.ts#bareReadingOf; a presented layer listed alone
  * (cure `closeLayer`) holds bare-tree.ts#PRESENTED_ALONE_CONTENTS instead, on a rendered screen no longer timeout
  * changes: its advice is to close the layer. A miss marked `scroller` says `strokedBareNote` instead. `timeout` is
- * the field's name in an averi.yaml step and in an assert spec alike. The ladder's "every UI tree read was bare, the
- * last one …" (flow/engine.ts#describeUnreadCause) is a different fact — a whole probe, not the last round — and keeps
- * its own sentence around the same reading.
+ * the field's name in an averi.yaml step and in an assert spec alike; a caller that can set none (`timeoutFixed`: the
+ * MCP tap and type_text, whose wait is the settle budget) is told the one way it has to wait longer,
+ * `TIMED_ASSERT_FIRST` (A167). The ladder's "every UI tree read was bare, the last one …"
+ * (flow/engine.ts#describeUnreadCause) is a different fact — a whole probe, not the last round — and keeps its own
+ * sentence around the same reading.
  */
-export const bareNote = ({ shape, cure, contents }: BareReading): string =>
+export const bareNote = ({ shape, cure, contents }: BareReading, timeoutFixed = false): string =>
   `the last UI tree read was bare, ${shape} holding ${contents}, so it could not decide this — ` +
   (cure === 'closeLayer' ?
     'the screen is rendered and no longer timeout changes this read: close the layer, or compare with screenshot'
-  : 'the screen had not rendered by the deadline; compare with screenshot, and a longer timeout may be all it needs');
+  : `the screen had not rendered by the deadline; compare with screenshot, and ${timeoutFixed ? TIMED_ASSERT_FIRST : 'a longer timeout'} may be all it needs`);
 
 /**
  * The note of a `bare` miss marked `scroller`: a bare tree holding a node that scrolls, which the reader does not hold
@@ -355,7 +435,7 @@ export function missNote(miss: Miss): string | undefined {
     case 'zeroArea':
       return zeroAreaNote(miss.clippedOut);
     case 'bare':
-      return miss.scroller === true ? strokedBareNote(miss.reading) : bareNote(miss.reading);
+      return miss.scroller === true ? strokedBareNote(miss.reading) : bareNote(miss.reading, miss.timeoutFixed === true);
     case 'presented': {
       const beneath = `${presentedLayerName(miss.layer)} is presented over it, and the tree lists only that ${miss.listed} — close it first`;
       return miss.mayLieIn === undefined ? beneath : `the tree lists only the window on top: ${scrollFirst(miss.layer)}`;

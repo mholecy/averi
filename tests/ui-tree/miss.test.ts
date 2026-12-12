@@ -21,9 +21,17 @@ import {
   saysTopLayerOnly,
   TOP_LAYER_ONLY_HINT,
   TREE_SOURCE_REMEDY,
+  unreadAdvice,
   unreadWords,
   withMissNote,
   type Miss,
+  bareNote as bareNoteOf,
+  READ_ADVICE,
+  readAdviceCarried,
+  readAdviceLine,
+  timeoutError,
+  UnreadError,
+  withReadAdvice,
 } from '../../src/ui-tree/miss.js';
 import { bareReadingOf } from '../../src/ui-tree/bare-tree.js';
 import type { Target } from '../../src/ui-tree/selectors.js';
@@ -173,6 +181,58 @@ describe('missNote — the words, once', () => {
       'not found within 1 s (last UI tree read failed: idb returned an empty accessibility tree (Application))',
     );
   });
+
+  it('unreadAdvice: what unreadWords leaves out, the later lines as one line — none for a one-line error (A165)', () => {
+    expect(unreadAdvice(new Error('idb returned an empty accessibility tree (Application)\nThe app may still be rendered.\n  Compare with screenshot'))).toBe(
+      'The app may still be rendered. Compare with screenshot',
+    );
+    expect(unreadAdvice(new Error('idb gone'))).toBeUndefined();
+    expect(unreadAdvice(new Error('idb gone\n  \n'))).toBeUndefined();
+    expect(READ_ADVICE).toBe('↳ read error');
+  });
+});
+
+// A165's review (M3): the advice rides on the error as data, never parsed back out of its message.
+describe('UnreadError — a failure quoting a failed read, carrying what a one-line quote of it leaves out', () => {
+  const offline = new Error('device offline\n  Use  adb  reconnect\n');
+
+  it('carries unreadAdvice of the read error, its runs of spaces kept; a one-line read error carries none', () => {
+    const e = new UnreadError('Timed out', offline);
+    expect(e.readAdvice).toBe('Use  adb  reconnect');
+    expect(readAdviceCarried(e)).toBe('Use  adb  reconnect');
+    expect(readAdviceCarried(new UnreadError('Timed out', new Error('device offline')))).toBeUndefined();
+    expect(readAdviceCarried(new Error('Timed out\n  (last UI tree read failed: a\n   b)'))).toBeUndefined();
+  });
+
+  it('found through a wrapper\'s `cause` chain, the nearest first; an error with none, or a looping chain, carries none', () => {
+    const wrapped = new Error('After the look: Timed out', { cause: new Error('mid', { cause: new UnreadError('Timed out', offline) }) });
+    expect(readAdviceCarried(wrapped)).toBe('Use  adb  reconnect');
+    const nearest = new Error('outer', { cause: new UnreadError('inner', new Error('a\nnear'), { cause: new UnreadError('deep', new Error('b\nfar')) }) });
+    expect(readAdviceCarried(nearest)).toBe('near');
+    const loop = new Error('loop');
+    loop.cause = loop;
+    expect(readAdviceCarried(loop)).toBeUndefined();
+    expect(readAdviceCarried(new Error('outer', { cause: 'not an error' }))).toBeUndefined();
+  });
+
+  it('timeoutError: an UnreadError only when the last read failed, the message as given', () => {
+    const failed = timeoutError('Timed out\n  (x)', offline);
+    expect(failed).toBeInstanceOf(UnreadError);
+    expect(failed.message).toBe('Timed out\n  (x)');
+    const plain = timeoutError('Timed out', undefined);
+    expect(plain).not.toBeInstanceOf(UnreadError);
+    expect(plain.message).toBe('Timed out');
+  });
+
+  it('withReadAdvice: the advice on its own line beneath the message, once; none for a one-line read error', () => {
+    expect(readAdviceLine('a b')).toBe('↳ read error: a b');
+    const e = withReadAdvice('scroll_until x failed — last UI tree read failed: device offline', offline);
+    expect(e.message).toBe('scroll_until x failed — last UI tree read failed: device offline\n↳ read error: Use  adb  reconnect');
+    expect(e.readAdvice).toBe('Use  adb  reconnect');
+    const one = withReadAdvice('scroll_until x failed', new Error('device offline'));
+    expect(one.message).toBe('scroll_until x failed');
+    expect(one).toBeInstanceOf(UnreadError);
+  });
 });
 
 /** The bare note of an unmarked tree, or of a presented layer still loading, around `shape`. */
@@ -207,6 +267,34 @@ describe('missNote of a bare read — its shape, what it holds, and its cure', (
     const { presentation: _mark, ...unmarked } = emptySheet();
     expect(bareNote(unmarked)).toBe(loading('4 nodes (roles: other ×3, container ×1)'));
     expect(bareNote(HELD_NO)).toBe(loading('6 nodes (roles: container ×5, other ×1)'));
+  });
+});
+
+// A167: the MCP tap and type_text take no timeout, so "a longer timeout may be all it needs" names nothing their
+// caller can set: the miss of a reader whose caller can set none is marked, and its note says the assert first.
+describe('a bare miss for a caller that can set no timeout (A167)', () => {
+  const FIXED_TAIL = 'compare with screenshot, and asserting it present with a longer timeout first may be all it needs';
+
+  it('missOf marks it `timeoutFixed`, on a read awaiting its render and on an undecided one; a flow\'s stays plain', () => {
+    const reading = bareReadingOf(HELD_NO);
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost', timeoutFixed: true })).toEqual({ of: 'bare', reading, timeoutFixed: true });
+    expect(missOf({ tree: HELD_NO, undecided: true, timeoutFixed: true })).toEqual({ of: 'bare', reading, timeoutFixed: true });
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost', timeoutFixed: false })).toEqual({ of: 'bare', reading });
+    expect(missOf({ tree: HELD_NO, target: 'id:ghost' })).toEqual({ of: 'bare', reading });
+  });
+
+  it('its note says the assert first, in the loading note\'s place; a layer to close keeps its own words', () => {
+    expect(missNote({ of: 'bare', reading: bareReadingOf(spinnerDialog()), timeoutFixed: true })).toBe(
+      loading('3 nodes (roles: container ×2, progress ×1)').replace(
+        'compare with screenshot, and a longer timeout may be all it needs',
+        FIXED_TAIL,
+      ),
+    );
+    expect(missNote({ of: 'bare', reading: bareReadingOf(emptySheet()), timeoutFixed: true })).toBe(bareNote(emptySheet()));
+  });
+
+  it('bareNote, asked with no word on the timeout (a scroll\'s, a flow\'s), keeps the longer timeout', () => {
+    expect(bareNoteOf(bareReadingOf(spinnerDialog()))).toBe(loading('3 nodes (roles: container ×2, progress ×1)'));
   });
 });
 

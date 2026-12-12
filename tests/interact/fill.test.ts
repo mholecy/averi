@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
-import { DEFAULT_FOCUS_DELAY_MS, DEFAULT_VALUE_POLL_MS, fillField } from '../../src/interact/fill.js';
+import { DEFAULT_FOCUS_DELAY_MS, DEFAULT_VALUE_POLL_MS, FillValueFailure, fillField } from '../../src/interact/fill.js';
+import { readAdviceCarried } from '../../src/ui-tree/miss.js';
 import type { ReadBack } from '../../src/interact/fill-facts.js';
 import { judgeFill } from '../../src/interact/fill-verdict.js';
 import { fillReply, fillStepText, wordingOf } from '../../src/interact/fill-text.js';
@@ -341,9 +342,26 @@ describe('fillField — focus, clear, type, verify', () => {
       return real();
     };
     await expect(fillField(fake, { id: 'amount_input' }, '1', FAST)).rejects.toThrow(
-      'fill: could not re-read id:"amount_input" after focusing it — adb: device offline. The field was tapped and may hold partial text; ' +
+      'fill: could not re-read id:"amount_input" after focusing it — last UI tree read failed: adb: device offline. The field was tapped and may hold partial text; ' +
         'check the device is still online (adb devices / xcrun simctl list), then retry with clear: true so the field is reset',
     );
+  });
+
+  it('…its read error quoted by its first line, the later lines once on a `↳ read error` line beneath, carried (A165)', async () => {
+    const fake = formFake();
+    let reads = 0;
+    const real = fake.uiTree.bind(fake);
+    fake.uiTree = async () => {
+      if (reads++ >= 2) throw new Error('adb: device offline\n  Reconnect it:\n  adb reconnect');
+      return real();
+    };
+    const error = (await fillField(fake, { id: 'amount_input' }, '1', FAST).catch((e: unknown) => e)) as FillValueFailure;
+    expect(error).toBeInstanceOf(FillValueFailure);
+    expect(error.fillValue).toBe('did-not-land');
+    const [sentence, ...beneath] = error.message.split('\n');
+    expect(sentence).toMatch(/^fill: could not re-read id:"amount_input" after focusing it — last UI tree read failed: adb: device offline\. The field was tapped/);
+    expect(beneath).toEqual(['↳ read error: Reconnect it: adb reconnect']);
+    expect(readAdviceCarried(error)).toBe('Reconnect it: adb reconnect');
   });
 
   // D21: a read no wait cures (PersistentReadError — idb's wedged accessibility service) is not a

@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
+import { spinnerDialog } from '../helpers/bare-presented.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbNoFrontmostError } from '../../src/adapters/ios-tree-source.js';
 import type { Device, Platform, UiNode } from '../../src/adapters/types.js';
 import { AdapterRegistry, type AdapterFactory } from '../../src/mcp/registry.js';
@@ -1889,6 +1890,33 @@ describe('scroll_until', () => {
   });
 });
 
+// A165's review (M2): scroll_until quotes a failed read on one line in its sentence; the read error's later lines are
+// said once, on a `↳ read error` line beneath it (ui-tree/miss.ts#withReadAdvice).
+describe('scroll_until on reads that fail with advice beneath their first line', () => {
+  it('says the advice once, on a `↳ read error` line after its sentence', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.uiTree = async () => {
+      throw new Error('device offline\nReconnect it: adb reconnect');
+    };
+    const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 20, configPath: missing() });
+    expect(result.isError).toBe(true);
+    const lines = result.text.split('\n');
+    expect(lines[0]).toMatch(/^scroll_until id:never_there failed .* — no UI tree read succeeded, .* — last UI tree read failed: device offline/);
+    expect(lines.filter((l) => l.startsWith('↳ read error'))).toEqual(['↳ read error: Reconnect it: adb reconnect']);
+    expect(result.text.match(/Reconnect it/g)).toHaveLength(1);
+  });
+
+  it('a one-line read error adds no line', async () => {
+    const { call, fakes } = await connect();
+    fakes.android!.uiTree = async () => {
+      throw new Error('device offline');
+    };
+    const result = await call('scroll_until', { platform: 'android', selector: 'id:never_there', timeoutMs: 20, configPath: missing() });
+    expect(result.isError).toBe(true);
+    expect(result.text).not.toContain('↳ read error');
+  });
+});
+
 describe('scroll_until within (D78) — a selector or a rect, passed through; a malformed rect refused by the schema', () => {
   it('a selector: resolved on the first read — one that matches nothing stops before any swipe', async () => {
     const { call, fakes } = await connect({ android: renderedHome() });
@@ -2281,3 +2309,30 @@ describe('tap and type_text settle at the adapter\'s cadence (ADR 0040)', () => 
     expect(sleeps).toEqual([300, DEFAULT_FOCUS_DELAY_MS, 400]); // the settle, the focus delay, one value-poll round
   });
 });
+
+// A167: the bare note's "a longer timeout may be all it needs" is a flow step's and an assert's advice, each of which
+// takes a timeout. The MCP tap and type_text take none: theirs says what the caller can do instead — assert the target
+// present with a longer timeout first (ui-tree/miss.ts#bareNote).
+describe('tap and type_text on a bare read: the bare note says what a call without a timeout can do (A167)', () => {
+  beforeEach(() => {
+    useVirtualTime();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const NO_TIMEOUT_TAIL =
+    'the screen had not rendered by the deadline; compare with screenshot, and asserting it present with a longer timeout first may be all it needs)';
+
+  it.each([
+    ['tap', {}],
+    ['type_text', { text: 'abc' }],
+  ])('%s on a dialog holding only a spinner', async (name, rest) => {
+    const fake = new FakeAdapter({ s: spinnerDialog() }, 's');
+    const { call } = await connect({ android: fake, ios: home() });
+    const result = await call(name, { platform: 'android', selector: 'id:login', ...rest, configPath: missing() });
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Timed out after \d+ms waiting for element id:login to appear\n {2}\(the last UI tree read was bare, /);
+    expect(result.text.endsWith(NO_TIMEOUT_TAIL)).toBe(true);
+    expect(result.text).not.toContain('a longer timeout may be all it needs');
+  });
+});
+

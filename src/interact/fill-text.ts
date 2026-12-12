@@ -280,8 +280,8 @@ export function fillFailureText(f: FillFailure): string {
 }
 
 const FAILURE_SENTENCE: SentenceTable<FillFailure> = {
-  'reread-failed': ({ target, cause }) =>
-    `fill: could not re-read ${target} after focusing it — ${cause}. ` +
+  'reread-failed': ({ target, read }) =>
+    `fill: could not re-read ${target} after focusing it — ${read}. ` +
     'The field was tapped and may hold partial text; check the device is still online (adb devices / ' +
     'xcrun simctl list), then retry with clear: true so the field is reset',
   'clear-twice': ({ left, rounds }) => `fill: field still shows ${charactersText(left)} after clearing ${rounds === 2 ? 'twice' : `${rounds} times`}`,

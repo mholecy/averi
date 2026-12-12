@@ -8,6 +8,7 @@ import {
   type UiNode,
 } from '../adapters/types.js';
 import { readTreeOrMiss } from '../ui-tree/read-tree.js';
+import { unreadWords, withReadAdvice } from '../ui-tree/miss.js';
 import { screenIdentity } from '../ui-tree/screen-identity.js';
 import { soleIdOf } from '../ui-tree/selectors.js';
 import { errorMessage } from '../util/error-message.js';
@@ -200,7 +201,7 @@ export async function fillField(
     resolve: opts,
     chosen: node,
     ...(focus.count === 'unread' && { resolvedOn: screenIdentity(resolvedIn) }),
-    unreadable: (e) => failure({ code: 'reread-failed', target: describeTarget(target), cause: e.message }),
+    unreadable: (e) => rereadFailed(describeTarget(target), e),
   });
   const startTyping = async (text: string): Promise<void> => {
     field.typingStarts();
@@ -409,4 +410,15 @@ export class FillValueFailure extends Error {
 /** A fill's error: its words are fill-text.ts's, like every fill sentence. */
 function failure(f: FillFailure): Error {
   return new FillValueFailure(fillFailureText(f), 'did-not-land');
+}
+
+/**
+ * The fill's error when the field's re-read failed (`reread-failed`): the read error quoted by its first line in the
+ * sentence, its later lines on a `↳ read error` line beneath it (ui-tree/miss.ts#withReadAdvice) — that UnreadError
+ * its `cause`, of the same message, so a flow's `optional:` skip and its failing run say the advice once
+ * (ui-tree/miss.ts#readAdviceCarried).
+ */
+function rereadFailed(target: string, readError: Error): Error {
+  const unread = withReadAdvice(fillFailureText({ code: 'reread-failed', target, read: unreadWords(readError) }), readError);
+  return new FillValueFailure(unread.message, 'did-not-land', { cause: unread });
 }

@@ -232,7 +232,9 @@ export type PollOutcome<T> =
  * than a misleading one, and the read error is the fresher fact. Each hint
  * takes a line, in the order given (the tap's wait on a target under idb's
  * soft keyboard: the keyboard, then idb's reasons — interact/resolve.ts
- * #notFound).
+ * #notFound). A thrower whose last read failed throws the message as a
+ * ui-tree/miss.ts#UnreadError (`timeoutError`), which carries those later
+ * lines for a one-line reader.
  */
 export const pollTimeoutMessage = (what: string, timeoutMs: number, readError?: Error, hints: readonly string[] = []): string =>
   `Timed out after ${timeoutMs}ms waiting for ${what}` +
@@ -257,7 +259,9 @@ const READ_ERROR_CONTINUATION = '   ';
  * parenthesis closed after it: the cause, never the advice — the rule
  * every one-line quote of a read error follows (ui-tree/miss.ts#unreadWords;
  * pinned for the whole flow trace in
- * tests/flow/unread-tree-ladder.test.ts). Here, beside the wording, so the
+ * tests/flow/unread-tree-ladder.test.ts); the advice is said once per reply on
+ * a line of its own, from what the error carries (ui-tree/miss.ts#UnreadError), never read back out of this
+ * parenthesis. Here, beside the wording, so the
  * shape has one owner.
  */
 export function readErrorLine(message: string): string | undefined {

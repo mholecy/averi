@@ -21,7 +21,7 @@ import { tapElement } from '../../src/interact/tap.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
 import { CLASSIC_VIEWS, SETTINGS_ROW_SLIVER } from '../helpers/synthetic-android-trees.js';
 import { bandNode, dropBand, el, FakeAdapter, iosLoginFake, node, recorded, resetLayout, screen } from '../helpers/fake.js';
-import { missCarried, missNote } from '../../src/ui-tree/miss.js';
+import { missCarried, missNote, UnreadError } from '../../src/ui-tree/miss.js';
 import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { bothPinnedRemedyText } from '../../src/ui-tree/remedy-text.js';
 import { NO_EYES } from '../helpers/eyes.js';
@@ -327,6 +327,15 @@ describe('resolveSettled — appear AND hold still', () => {
         'Timed out after 20ms waiting for element id:swift_payment.form.title to hold still (found once, but no second read came within the budget to confirm its position)',
         '  (last UI tree read failed: WDA session not created)',
       ]);
+    });
+
+    // A165's review (M3): the timeout carries the read error's later lines as data, for a one-line reader to say once.
+    it('the late read fails with advice beneath its first line: an UnreadError carrying it, the message unchanged', async () => {
+      const { fake } = wdaStart(() => new Error('WDA session not created\nRestart it:  terminate_app'));
+      const error = await resolveSettled(fake, 'id:swift_payment.form.title', BUDGET).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(UnreadError);
+      expect((error as UnreadError).readAdvice).toBe('Restart it:  terminate_app');
+      expect((error as Error).message.split('\n').slice(1)).toEqual(['  (last UI tree read failed: WDA session not created', '   Restart it:  terminate_app)']);
     });
 
     // D21: the late read is a read like pollTree's — a read no wait cures is thrown as it came, not wrapped in a plain

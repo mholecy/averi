@@ -329,8 +329,8 @@ describe('fillFailureText — every error a fill throws', () => {
     fillFailureText({ code: 'mismatch', typed, shows, differs });
 
   it('the device that went away, and the deletes that kept landing short — the wording they always had', () => {
-    expect(fillFailureText({ code: 'reread-failed', target: 'id:"amount_input"', cause: 'adb: device offline' })).toBe(
-      'fill: could not re-read id:"amount_input" after focusing it — adb: device offline. The field was tapped and may hold partial text; ' +
+    expect(fillFailureText({ code: 'reread-failed', target: 'id:"amount_input"', read: 'last UI tree read failed: adb: device offline' })).toBe(
+      'fill: could not re-read id:"amount_input" after focusing it — last UI tree read failed: adb: device offline. The field was tapped and may hold partial text; ' +
         'check the device is still online (adb devices / xcrun simctl list), then retry with clear: true so the field is reset',
     );
     expect(fillFailureText({ code: 'clear-twice', left: 1, rounds: 2 })).toBe('fill: field still shows 1 character after clearing twice');

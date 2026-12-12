@@ -7,6 +7,7 @@ import { KEYBOARD_HIDE_DELAY_MS } from '../../src/interact/keyboard-model.js';
 import { KEYBOARD_HIDE_CONFIRM_LOOKS } from '../../src/interact/keyboard-in-tree.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { AmbiguityRefusal } from '../../src/interact/resolve.js';
+import { readAdviceCarried } from '../../src/ui-tree/miss.js';
 import { bandNode, dropBand, FAST, FakeAdapter, hidesKeyboardOn, IOS_LOGIN_BAND, iosLoginFake, node, recorded } from '../helpers/fake.js';
 import { readFile } from 'node:fs/promises';
 import { boundReads } from '../helpers/terminal-read.js';
@@ -1194,7 +1195,7 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
     expect(sleeps).toEqual([KEYBOARD_HIDE_DELAY_MS, KEYBOARD_HIDE_DELAY_MS]); // two confirming reads, then the refusal
   });
 
-  it('a confirming read that THROWS after the strategy tap (WDA or idb gone): AfterDismissalTap — the guard\'s one wrap — saying what was tapped, the read\'s error as the cause, no second read or tap', async () => {
+  it('a confirming read that THROWS after the strategy tap (WDA or idb gone): AfterDismissalTap — the guard\'s one wrap — saying what was tapped, the read\'s error (its words, carried) as the cause, no second read or tap', async () => {
     const fake = withBand();
     let reads = 0;
     const real = fake.uiTree.bind(fake);
@@ -1212,6 +1213,8 @@ describe('dismissKeyboard — the in-tree model (no oracle), stage B', () => {
     );
     expect(error.traceLine).toBe('the soft keyboard was up after the fill; tapped id:"login_title" to hide it, and the read after it failed');
     expect((error.cause as Error).message).toBe('WDA /source failed: connection refused\n(the session is gone)');
+    // Its later lines, said beneath the headline, carried (A165): a flow says them once.
+    expect(readAdviceCarried(error)).toBe('(the session is gone)');
     expect(fake.taps).toEqual(['login_title']);
     expect(fake.keys).toEqual([]);
     expect(reads).toBe(2); // the dismissal's read, then the first confirming read — which ends it: no second confirming read

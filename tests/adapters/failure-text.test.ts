@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { commandFailureText, lastResortText, shownCommand, withoutHostPaths, type HostPaths } from '../../src/adapters/failure-text.js';
+import { causeFirstText, commandFailureText, lastResortText, shownCommand, withoutHostPaths, type CommandFailure, type HostPaths } from '../../src/adapters/failure-text.js';
 
 const HOME = '/Users/me';
 /** The host as a test has it: a home, and the temporary folders given (none by default). */
@@ -377,5 +377,57 @@ describe('commandFailureText: the command as the caller showed it (A17: no argv 
 
   it('argparse\'s line keeps its words, at exit 2 too: behind `--` no text reaches argparse (D74)', () => {
     expect(failed('idb ui text --udid U -- <typed text>', 'idb ui text: error: gone\n', { exitCode: 2 }).split('\n')[1]).toBe('idb ui text: error: gone');
+  });
+});
+
+// A166: a one-line quote takes a failure's first line, and exec's first line is its argv, so a read that failed said
+// only `Command failed (exit 1): idb ui describe-all …`. causeFirstText puts what failed first, in the message's own
+// words: nothing a message does not already let ride out (ADR 0043).
+describe('causeFirstText: what failed first, then the message less that line (A166)', () => {
+  const ARGV = 'idb ui describe-all --json --udid U';
+  const failure = (extra: Partial<CommandFailure> = {}): CommandFailure => ({ command: ARGV, exitCode: 1, stderr: '', timedOut: false, ...extra });
+  const causeFirst = (extra: Partial<CommandFailure> = {}): string => {
+    const f = failure(extra);
+    return causeFirstText(f, commandFailureText(f, hostOf(HOME)));
+  };
+
+  it("the exit and stderr's first line first, the argv beneath it, then the rest of stderr", () => {
+    expect(causeFirst({ stderr: 'Failed to connect to companion\nretry later\n' })).toBe(
+      `idb exited 1: Failed to connect to companion\nCommand failed (exit 1): ${ARGV}\nretry later`,
+    );
+  });
+
+  it("a stderr that said nothing (node's own `Command failed:` line in its place): the exit alone", () => {
+    expect(causeFirst({ stderr: `Command failed: ${ARGV}\n` })).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: '' })).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirstText(failure(), `Command failed (exit 1): ${ARGV}\n   \nretry`)).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}\nretry`);
+    expect(causeFirstText(failure(), `Command failed (exit 1): ${ARGV}`)).toBe(`idb exited 1\nCommand failed (exit 1): ${ARGV}`);
+  });
+
+  it('a signal, a timeout and no exit at all each say how it ended', () => {
+    expect(causeFirst({ exitCode: null, signal: 'SIGKILL', stderr: 'gone' })).toBe(`idb was killed by SIGKILL: gone\nCommand failed (killed by SIGKILL): ${ARGV}`);
+    expect(causeFirst({ exitCode: null, timedOut: true, signal: 'SIGKILL' })).toBe(`idb timed out\nCommand timed out: ${ARGV}`);
+    expect(causeFirst({ exitCode: null, stderr: 'spawn idb ENOENT' })).toBe(`idb failed: spawn idb ENOENT\nCommand failed (exit null): ${ARGV}`);
+  });
+
+  it("the stderr line as the message says it: a host path out, a traceback's one line", () => {
+    expect(causeFirst({ stderr: `cannot open ${HOME}/lib/x.sock` })).toBe(`idb exited 1: cannot open ~/lib/x.sock\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: CRASH_WITH_HOME }).split('\n')[0]).toMatch(/^exited 1: idb crashed: /);
+  });
+
+  // A165's review (N3): a stderr line that names the tool itself is said whole, and the tool's name once.
+  it("a stderr line opening with the tool's name and a space or a colon: the ending before it, the name said once", () => {
+    expect(causeFirst({ stderr: 'idb crashed: boom' })).toBe(`exited 1: idb crashed: boom\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: 'idb: no companion' })).toBe(`exited 1: idb: no companion\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ exitCode: null, signal: 'SIGKILL', stderr: 'idb killed' })).toBe(`was killed by SIGKILL: idb killed\nCommand failed (killed by SIGKILL): ${ARGV}`);
+    // Only the whole name opens it: a longer word that starts with it is no naming.
+    expect(causeFirst({ stderr: 'idb_companion gone' })).toBe(`idb exited 1: idb_companion gone\nCommand failed (exit 1): ${ARGV}`);
+    expect(causeFirst({ stderr: 'the idb crashed' })).toBe(`idb exited 1: the idb crashed\nCommand failed (exit 1): ${ARGV}`);
+  });
+
+  it('a note stays beneath, after the argv', () => {
+    expect(causeFirst({ stderr: 'why', note: 'printed: x' })).toBe(`idb exited 1: why\nCommand failed (exit 1): ${ARGV}\nprinted: x`);
+    // A timeout's message holds no stderr: its note is no cause.
+    expect(causeFirst({ exitCode: null, timedOut: true, note: 'printed: x' })).toBe(`idb timed out\nCommand timed out: ${ARGV}\nprinted: x`);
   });
 });

@@ -456,7 +456,8 @@ export class IdbEmptyTreeError extends Error {
   constructor(udid: string, types: readonly (string | undefined)[], opts: { reread?: number } = {}) {
     // The cause on the first line, the advice after a newline: a trace entry
     // quotes only the first line (util/error-message.ts#errorHeadline), so a probe
-    // that fails every round repeats the cause, not a paragraph of advice.
+    // that fails every round repeats the cause, not a paragraph of advice; the
+    // advice is said once per reply (ui-tree/miss.ts#unreadAdvice).
     // The first line is the same in both forms for that reason.
     super(
       `idb returned an empty accessibility tree (${describeEmptyPayload(types)})\n` +
@@ -617,10 +618,11 @@ export class IdbTreeSource implements IosTreeSource {
         helper: this.helper,
       }));
     } catch (e) {
-      if (e instanceof ExecError && !e.timedOut && NO_FRONTMOST.test(e.stderr)) {
-        throw new IdbNoFrontmostError(this.udid, { cause: e });
-      }
-      throw e;
+      if (!(e instanceof ExecError)) throw e;
+      if (!e.timedOut && NO_FRONTMOST.test(e.stderr)) throw new IdbNoFrontmostError(this.udid, { cause: e });
+      // Any other failure says what failed first (A166): one-line quotes of a read error take its first line
+      // (ui-tree/miss.ts#unreadWords), and exec's is the argv.
+      throw new Error(e.causeFirst(), { cause: e });
     }
     const elements = idbElements(stdout.toString('utf8'));
     const tree = idbTree(elements);

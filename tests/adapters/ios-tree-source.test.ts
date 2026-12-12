@@ -618,14 +618,15 @@ describe('IdbTreeSource — "named no frontmost application" is a named error th
 
   // A timeout is not the wedge, whatever its stderr held: the CLI killed at its 15 s budget says nothing about the
   // accessibility service, and a slow read may well succeed the next time.
-  it('a timed-out describe-all stays a plain ExecError, even with the words in its stderr', async () => {
+  it('a timed-out describe-all is no IdbNoFrontmostError, even with the words in its stderr: a read that timed out', async () => {
     const timedOut: ExecFn = async (cmd, args) => {
       if (cmd === 'idb') throw new ExecError({ command: ['idb', ...args].join(' '), exitCode: null, stderr: NO_FRONTMOST, timedOut: true });
       return { stdout: Buffer.alloc(0), stderr: '' };
     };
-    const error = await new IdbTreeSource({ udid: 'AAAA-1111', exec: timedOut }).read().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ExecError);
+    const error = (await new IdbTreeSource({ udid: 'AAAA-1111', exec: timedOut }).read().catch((e: unknown) => e)) as Error;
     expect(error).not.toBeInstanceOf(IdbNoFrontmostError);
+    expect(error.message).toBe('idb timed out\nCommand timed out: idb ui describe-all --json --udid AAAA-1111');
+    expect(error.cause).toBeInstanceOf(ExecError);
   });
 
   // The helper path (D7a, ADR 0032): runIdb throws the helper's nonzero answer as the same ExecError the CLI's
@@ -644,10 +645,19 @@ describe('IdbTreeSource — "named no frontmost application" is a named error th
     expect(cliCalls).toEqual([]); // the helper answered: no CLI read
   });
 
-  it('any other idb failure is left as it was', async () => {
-    const error = await source('AAAA-1111', 'Target not found').read().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ExecError);
+  // A166: exec's first line is its argv, and every one-line quote of a read error takes the first line
+  // (ui-tree/miss.ts#unreadWords), so this failure read `last UI tree read failed: Command failed (exit 1): idb ui
+  // describe-all …` — the command, not what failed. What failed goes first (adapters/failure-text.ts#causeFirstText).
+  it('any other idb failure says what failed first — its exit and stderr — the argv beneath, the ExecError its cause', async () => {
+    const error = (await source('AAAA-1111', 'Target not found\nsecond line').read().catch((e: unknown) => e)) as Error;
     expect(error).not.toBeInstanceOf(PersistentReadError);
+    expect(error.message).toBe('idb exited 1: Target not found\nCommand failed (exit 1): idb ui describe-all --json --udid AAAA-1111\nsecond line');
+    expect(error.cause).toBeInstanceOf(ExecError);
+  });
+
+  it('applicationLabel() says it so too — the same read', async () => {
+    const error = (await source('AAAA-1111', 'Target not found').applicationLabel().catch((e: unknown) => e)) as Error;
+    expect(error.message.split('\n')[0]).toBe('idb exited 1: Target not found');
   });
 });
 

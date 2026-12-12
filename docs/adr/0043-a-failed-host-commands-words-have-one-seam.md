@@ -12,7 +12,8 @@ subject's partly masked input reading by its length too, and node-words names th
 2026-12-04 (A157): `ui_snapshot` prints that reading all bullets, and its filter matches what it prints. Amended
 2026-12-11 (A163): a revealed password, measured, is no secure input; a Material password field hidden is one over its
 plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's reading with no bullet is printed all
-bullets too, and every selector and assert matches a masked reading as printed.
+bullets too, and every selector and assert matches a masked reading as printed. Amended 2026-12-11 (A166): an idb tree
+read that failed says what failed first.
 
 ## Context
 
@@ -436,3 +437,29 @@ keeps the timeout's sentence.
 object now, `exec.ts#ExecFailure`: ExecError's own fields (`timedOut`, `stdout` and `signal` optional) with `note` and
 `cause`; a reader that rethrows a failure with a note calls `exec.ts#ExecError.withNote`. Every other reply is
 byte-identical.
+
+## Amendment: what failed first (2026-12-11, backlog A166)
+
+Every one-line quote of a failed tree read takes the error's first line (ui-tree/miss.ts#unreadWords, an optional
+step's skip line through ui-tree/read-tree.ts#readErrorLine), and an `ExecError`'s first line is its argv. So an idb
+describe-all that failed for any reason averi does not name read `last UI tree read failed: Command failed (exit 1): idb
+ui describe-all --json --udid U`: the command, not what failed. Android's dump never read so: its diagnosis
+(`android.ts#diagnoseDumpFailure`) quotes adb's stderr on its first line.
+
+**Decision.** `ios-tree-source.ts#IdbTreeSource`'s read throws such a failure as an Error whose message is
+`exec.ts#ExecError.causeFirst`, the ExecError its `cause` (as `IdbNoFrontmostError` and Android's diagnosis carry
+theirs): `failure-text.ts#causeFirstText` of the message, `<tool> exited N: <stderr's first line>` (`was killed by
+SIGNAL`, `timed out`, or `failed` with no exit; the ending alone when stderr said nothing — empty, or node's own
+`Command failed: <argv>` line), then the message's own lines, the argv first, less that stderr line. A stderr line
+that opens with the tool's name and a space or a colon (a Python crash's `idb crashed: …`, `adb: …`) names the tool
+itself: the line is `exited N: <stderr's first line>`, the stderr whole and the name said once. Every word but the
+tool's name is the message's, scrubbed as this ADR scrubs it, so nothing rides out that the message did not let out;
+`stderr` and `stdout` are not read, and of `command` only the tool's name, as `failure-text.ts#lastResortText` reads
+it (`toolNameOf`: the first word's last path segment, or what `xcrun` runs). A per-reader layout of the one seam's
+words, not a second wording: the message stays the seam, and this reader puts its lines in another order.
+
+`last UI tree read failed: Command failed (exit 1): idb ui describe-all --json --udid U` now reads `last UI tree read
+failed: idb exited 1: Target not found`, and the thrown block beneath a wait's headline (read-tree.ts
+#pollTimeoutMessage) `idb exited 1: Target not found⏎Command failed (exit 1): idb ui describe-all --json --udid U`. A
+timed-out read reads `idb timed out⏎Command timed out: …`. `IdbNoFrontmostError` and `IdbEmptyTreeError` are unchanged,
+and so is every other command's failure.

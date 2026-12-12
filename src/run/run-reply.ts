@@ -1,4 +1,5 @@
 import type { DeviceAdapter } from '../adapters/types.js';
+import { readAdviceLine } from '../ui-tree/miss.js';
 import { errorHeadline } from '../util/error-message.js';
 import { resultText, type AssertResult } from '../verify/assert.js';
 import { captureFrame, unsettledNote, type Frame } from '../verify/capture.js';
@@ -41,8 +42,15 @@ const screenshotFailedLine = (failed: string): string => `⚠ screenshot: ${fail
 const frameNote = (final: FinalFrame): string | undefined =>
   final.frame === undefined ? screenshotFailedLine(final.failed) : unsettledNote(final.frame);
 
-const formatAsserts = (results: AssertResult[]): string =>
-  results.map((r) => `${r.pass ? 'PASS' : 'FAIL'}  ${resultText(r)}`).join('\n');
+/**
+ * The assert lines, then each read error's advice they left out (verify/assert.ts#AssertResult.readAdvice) once, as the
+ * engine's trace says it (flow/engine.ts#FlowEngine): none the trace above already says (A165).
+ */
+const formatAsserts = (results: AssertResult[], trace: string): string => {
+  const advice = new Set(results.map((r) => r.readAdvice).filter((a): a is string => a !== undefined).map(readAdviceLine));
+  const unsaid = [...advice].filter((line) => !trace.split('\n').includes(line));
+  return [...results.map((r) => `${r.pass ? 'PASS' : 'FAIL'}  ${resultText(r)}`), ...unsaid].join('\n');
+};
 
 /**
  * The one-line verdict over a set of asserts — the same words in the `assert` tool and in every leg of a `verify`
@@ -83,7 +91,7 @@ interface Leg {
  * after `All 0 asserts passed`.
  */
 export function legText({ head, trace, asserts, final, health }: Leg): string {
-  const assertBlock = asserts === undefined ? undefined : `${assertSummary(asserts)}\n${formatAsserts(asserts)}`;
+  const assertBlock = asserts === undefined ? undefined : `${assertSummary(asserts)}\n${formatAsserts(asserts, trace ?? '')}`;
   const note = final === undefined ? undefined : frameNote(final);
   const parts = [head, trace, assertBlock, note, health];
   return parts.filter((p): p is string => p !== undefined && p !== '').join('\n');
