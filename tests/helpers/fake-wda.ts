@@ -42,14 +42,33 @@ export interface FakeRequest {
   body?: unknown;
 }
 
+/** Whether `url` is `POST /session`, the one a start opens (wda.ts#WdaServer.openSession) — for a handler to answer it. */
+export const opensSession = (url: string, req: FakeRequest): boolean => req.method === 'POST' && new URL(url).pathname === '/session';
+
+/** WDA's answer to `POST /session`, the id left to fakeFetch to make: `fake-session-1` for the first, and so on. */
+export const SESSION_OPENED = { status: 200, body: { value: { capabilities: {} }, sessionId: null } } as const;
+
+/** The id of a session the fake made: the first `fake-session-1`, then -2, and so on. */
+export const fakeSessionId = (n: number): string => `fake-session-${n}`;
+
 /**
  * handler returns 'refused' (nothing listening), 'reset' (the connection went after it was made: undici's
  * `fetch failed` with an ECONNRESET cause), 'timeout' (the request's budget ran out: a TimeoutError, as
  * AbortSignal.timeout's) or an HTTP response; it is handed the request (method and parsed body) too.
+ *
+ * It answers as WebDriverAgent does with a session (FBResponsePayload.m: every answer carries the active session's
+ * id): a 2xx answer to `POST /session` whose body says `sessionId: null` (SESSION_OPENED) is given a new fakeSessionId,
+ * and the id it then names (at its top, else under its value) is the active session; from then on an answer whose body
+ * says `sessionId: null` (WDA_STATUS, the recorded `/source` envelopes) is given that id. A body that names a
+ * `sessionId`, or has none (IMPOSTER_STATUS), is answered as the handler gave it. `sessions` lists the ids made.
  */
 export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' | 'reset' | 'timeout' | { status: number; body?: unknown }) {
   const urls: string[] = [];
   const requests: FakeRequest[] = [];
+  const sessions: string[] = [];
+  let active: string | undefined;
+  const stamped = (body: unknown, id: string | undefined): unknown =>
+    id !== undefined && typeof body === 'object' && body !== null && (body as { sessionId?: unknown }).sessionId === null ? { ...body, sessionId: id } : body;
   const fn: FetchFn = async (url, init) => {
     urls.push(url);
     const req: FakeRequest = {
@@ -63,9 +82,22 @@ export function fakeFetch(handler: (url: string, req: FakeRequest) => 'refused' 
     if (r === 'refused') throw new Error('ECONNREFUSED');
     if (r === 'reset') throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'ECONNRESET' }) });
     if (r === 'timeout') throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-    return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body };
+    const ok = r.status >= 200 && r.status < 300;
+    let body = r.body;
+    if (ok && opensSession(url, req)) {
+      body = stamped(body, fakeSessionId(sessions.length + 1));
+      const made = body as { sessionId?: unknown; value?: { sessionId?: unknown } } | undefined;
+      const id = made?.sessionId ?? made?.value?.sessionId;
+      if (typeof id === 'string' && id !== '') {
+        active = id;
+        sessions.push(id);
+      }
+    } else {
+      body = stamped(body, active);
+    }
+    return { ok, status: r.status, json: async () => body };
   };
-  return { fn, urls, requests };
+  return { fn, urls, requests, sessions };
 }
 
 interface FakeChildListeners {

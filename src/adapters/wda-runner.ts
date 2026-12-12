@@ -117,8 +117,8 @@ type SpawnRecord = { -readonly [K in keyof Spawn]: Spawn[K] };
  * - `drained`: a drain ended with the port refused, or unkilled because a stranger answered there.
  * - `stayed`: a drain ended with the port still held after its SIGKILL.
  *
- * A stranger answering on the port while our xcodebuild runs kills it and moves to `none` (disown): no state holds an
- * xcodebuild of ours beside a stranger's server.
+ * A stranger answering on the port while our xcodebuild runs kills it and moves to `none` (disown), as does an answer
+ * that does not carry our start's session: no state holds an xcodebuild of ours beside another's server.
  */
 export type RunnerState =
   | { readonly kind: 'none' }
@@ -176,8 +176,9 @@ export class WdaRunner {
 
   /**
    * Which start of ours is up now, without asking it — or undefined when none is: a start reached /status and its
-   * xcodebuild has neither ended nor been stopped since, nor been killed by a stranger's look (disown). A runner that
-   * died inside the simulator while xcodebuild lives on still reads as up: the next source() restarts it.
+   * xcodebuild has neither ended nor been stopped since, nor been killed by a disown (a stranger's look, an answer
+   * without our session). A runner that died inside the simulator while xcodebuild lives on still reads as up: the
+   * next source() restarts it.
    */
   upGeneration(): number | undefined {
     const s = this.current;
@@ -502,13 +503,14 @@ export class WdaRunner {
   }
 
   /**
-   * A server that is not WebDriverAgent answers on our port: it is a stranger's now, and no drain may kill it. An
-   * xcodebuild of ours on it (spawned or up) is killed here (ADR 0046's A173 amendment): nothing reads as up while the
-   * stranger answers, so no route is sent to it from then on (a request already sent is not called back: ADR 0046's
-   * A179 amendment), and the next start's claim refuses the port. Not drained: what listens there is the stranger's;
-   * the killed xcodebuild's late exit finds a state that no longer holds it and drains nothing.
+   * What answers on our port is not our runner: a server that is not WebDriverAgent (look), or an answer that does not
+   * carry the session our start opened (wda.ts#WdaServer.ownAnswer, ADR 0046's A191 amendment). It is another's now,
+   * and no drain may kill it. An xcodebuild of ours on it (spawned or up) is killed here (ADR 0046's A173 amendment):
+   * nothing reads as up from then on, so no route is sent there (a request already sent is not called back: ADR 0046's
+   * A179 amendment), and the next start's claim refuses the port. Not drained: what listens there is another's; the
+   * killed xcodebuild's late exit finds a state that no longer holds it and drains nothing.
    */
-  private disown(): void {
+  disown(): void {
     const s = this.current;
     switch (s.kind) {
       case 'spawned':

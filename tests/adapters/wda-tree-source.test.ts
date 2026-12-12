@@ -4,10 +4,11 @@ import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tre
 import { SYSTEM_ALERT_SOURCE_TIMEOUT_MS, type FetchFn } from '../../src/adapters/wda.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
-import { fakeExec, fakeFetch, fakeSpawn, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
+import { fakeExec, fakeFetch, fakeSpawn, opensSession, SESSION_OPENED, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
 
 // Raw /source envelope as WdaServer.source() returns it — the host-view
-// `Other` node carrying the identifier is what the wda path exists for.
+// `Other` node carrying the identifier is what the wda path exists for. Its `sessionId: null` is stamped with the
+// session the start opened, as WDA stamps it (fakeFetch).
 const WDA_ENVELOPE = {
   value: {
     type: 'Application',
@@ -32,7 +33,7 @@ const WDA_ENVELOPE = {
       },
     ],
   },
-  sessionId: 'abc-123',
+  sessionId: null,
 };
 
 /** `GET /wda/activeAppInfo`'s envelope, as FBCustomCommands.m#handleActiveAppInfo answers it (WDA 16.1.7). */
@@ -70,11 +71,12 @@ async function setup(
 ) {
   const { dd } = await tempDerivedData(true);
   const spawner = fakeSpawn();
-  const fetcher = fakeFetch((url) => {
+  const fetcher = fakeFetch((url, req) => {
     if (url.endsWith('/status')) {
       // Alive while a spawned child is not yet signalled: a kill quiets the port, a fresh spawn answers again.
       return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
     }
+    if (opensSession(url, req)) return SESSION_OPENED;
     if (url.endsWith('/wda/activeAppInfo')) return activeApp();
     return sourceAnswer();
   });
@@ -386,15 +388,28 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
   });
 
   it.each([
-    ['no bundleId', { value: { pid: 1 } }],
-    ['an empty bundleId', { value: { bundleId: '' } }],
-    ['a bundleId that is not a string', { value: { bundleId: 7 } }],
-    ['no value', {}],
-    ['a null body', null],
+    ['no bundleId', { value: { pid: 1 }, sessionId: null }],
+    ['an empty bundleId', { value: { bundleId: '' }, sessionId: null }],
+    ['a bundleId that is not a string', { value: { bundleId: 7 }, sessionId: null }],
+    ['no value', { sessionId: null }],
   ])('a payload with %s: unlabelled', async (_what, body) => {
     const { source } = await setup(() => ({ status: 200, body }));
     await source.read();
     expect(await source.applicationLabel()).toEqual({ kind: 'unlabelled' });
+  });
+
+  // ADR 0046's A191 amendment: an answer without the session our start opened names another runner's app, never ours.
+  it.each([
+    ['another runner\'s session', { ...ACTIVE_LAB, sessionId: 'D3A1C2B4-5E6F-4789-9ABC-DEF012345678' }],
+    ['a null body', null],
+  ])('an activeAppInfo answer carrying %s is not our runner\'s: it throws, and that start is given up — the next ask declines', async (_what, body) => {
+    const { source, spawner, fetcher } = await setup(() => ({ status: 200, body }));
+    await source.read();
+    const err = await rejection(source.applicationLabel());
+    expect(err?.message).toMatch(/^WDA \/wda\/activeAppInfo was answered, but not by the WebDriverAgent this session started on port \d+ /);
+    expect(spawner.kills).toEqual(['SIGTERM']);
+    expect(await source.applicationLabel()).toEqual({ kind: 'declined' });
+    expect(asked(fetcher.urls)).toHaveLength(1);
   });
 
   it.each([
@@ -508,7 +523,7 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     const { source, spawner, fetcher } = await setup(() => answer, () => ({ status: 200, body }));
     await source.read();
     await expect(source.applicationLabel()).rejects.toThrow(/activeAppInfo request failed/);
-    body = { value: null };
+    body = { value: null, sessionId: null };
     answer = { status: 200, body: ACTIVE_LAB };
     await expect(source.read()).rejects.toThrow(/payload has no element root/);
     expect(spawner.spawns).toHaveLength(1);
@@ -530,7 +545,8 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
 // alert. It is an aid to the reply, not a read the agent asked for: it never starts or restarts WebDriverAgent, never
 // probes /status, and has its own short budget — a hung or failed read fails, and the wait falls back to its note.
 describe('WdaTreeSource.systemAlert — one short /source read, never a start or a restart (D54)', () => {
-  const ALERT_ENVELOPE = JSON.parse(readFileSync(new URL('../fixtures/wda-capture-springboard-open-in-alert.json', import.meta.url), 'utf8')) as unknown;
+  // The capture holds the envelope's value; WDA's answer carries the session id too (stamped: fakeFetch).
+  const ALERT_ENVELOPE = { ...(JSON.parse(readFileSync(new URL('../fixtures/wda-capture-springboard-open-in-alert.json', import.meta.url), 'utf8')) as object), sessionId: null };
   const sources = (urls: string[]) => urls.filter((u) => u.includes('/source'));
 
   it('WDA not up (before any read): undefined — nothing spawned, nothing fetched', async () => {
@@ -638,7 +654,7 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
 
 // D43 (ADR 0037's D43 amendment): the source also types what idb cannot — WdaServer.keys, on the one server it owns.
 describe('WdaTreeSource.typeWide — WdaServer.keys on the source\'s own server (D43)', () => {
-  async function typingSetup(keys: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: { value: null } })) {
+  async function typingSetup(keys: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: { value: null, sessionId: null } })) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const fetcher = fakeFetch((url, req) => {
@@ -700,17 +716,18 @@ describe('WdaTreeSource — a read already in flight when the source is disposed
   // own words; the source must translate them into the deselection hint.
   const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-  /** /status answers once spawned until killed; /source is held open until `fail()` rejects it. */
+  /** /status answers once spawned until killed, and the start's session opens; /source is held open until `fail()` rejects it. */
   async function holdable(ready: boolean) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     let sourceRequested = false;
     let fail!: (err: Error) => void;
-    const fetchFn: FetchFn = (url) => {
+    const fetchFn: FetchFn = (url, init) => {
       if (url.endsWith('/status')) {
         if (!ready || spawner.spawns.length === 0 || spawner.kills.length > 0) return Promise.reject(new Error('ECONNREFUSED'));
         return Promise.resolve({ ok: true, status: 200, json: async () => WDA_STATUS });
       }
+      if (init?.method === 'POST') return Promise.resolve({ ok: true, status: 200, json: async () => ({ value: {}, sessionId: 'S1' }) });
       sourceRequested = true;
       return new Promise((_, reject) => { fail = reject; });
     };
