@@ -64,8 +64,10 @@ describe('the keyboard guard through AndroidAdapter and adb', () => {
       return out('');
     };
     const { note } = await tapElement(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), 'id:login_submit', { eyes: NO_EYES, ambiguous: 'refuse', pollMs: 1 });
-    // The witness is asked ONCE, right before the key, and not again for the check after it.
-    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, witness, 'adb -s emulator-5554 shell input keyevent 4', dump, dump, query, 'adb -s emulator-5554 shell input tap 249 1766']);
+    // The input method's word is the region call's own (A169): no separate witness call before the key, and none for
+    // the check after it.
+    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, 'adb -s emulator-5554 shell input keyevent 4', dump, dump, query, 'adb -s emulator-5554 shell input tap 249 1766']);
+    expect(calls).not.toContain(witness);
     expect(note).toBe('the soft keyboard covered id:login_submit; hidden before tapping');
   });
 
@@ -90,7 +92,9 @@ describe('the keyboard guard through AndroidAdapter and adb', () => {
       return out('');
     };
     const { note } = await tapElement(new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }), 'id:home_tile', { eyes: NO_EYES, ambiguous: 'refuse', pollMs: 1 });
-    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, witness, query, touchable, witness, query, dump, dump, 'adb -s emulator-5554 shell input tap 249 1466']);
+    // The veto by the region call's own `mInputShown=false` (A169): each stale round is the band and that one call; the
+    // clearing round's target, once settled, is judged on a fresh reading (one more band read).
+    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, query, touchable, query, dump, dump, query, 'adb -s emulator-5554 shell input tap 249 1466']);
     expect(note).toBe('the window state reported a soft keyboard over id:home_tile that the input method denied; waited 1000ms for it to clear');
   });
 
@@ -118,7 +122,7 @@ describe('the keyboard guard through AndroidAdapter and adb', () => {
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
     const { note } = await tapElement(adapter, 'id:message_for_payee_input', { eyes: NO_EYES, ambiguous: 'refuse', pollMs: 1 });
     // Unguarded, the tap at (540,1586) would land on Gboard's `d` key, typed into the IBAN field.
-    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, witness, 'adb -s emulator-5554 shell input keyevent 4', dump, dump, query, 'adb -s emulator-5554 shell input tap 540 1586']);
+    expect(calls).toEqual([dump, dump, wmSize, band, query, touchable, 'adb -s emulator-5554 shell input keyevent 4', dump, dump, query, 'adb -s emulator-5554 shell input tap 540 1586']);
     expect(note).toBe('the soft keyboard covered id:message_for_payee_input; hidden before tapping');
 
     keyboardUp = true;

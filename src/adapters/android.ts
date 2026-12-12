@@ -208,7 +208,9 @@ export class AndroidAdapter implements DeviceAdapter {
    * A third, keyboardPanels (keyboardTouchable's read of the IME window's
    * touchable region with `mInputShown`, one adb call, judged by
    * android-wm.ts#panelsBeyond), asked only once `state()` has read the band
-   * up — the floating-Gboard panel.
+   * up — the floating-Gboard panel; the `mInputShown` it read goes up beside
+   * the panels (`KeyboardPanels.witness`), so a reading that asked it does
+   * not ask keyboardWitness too.
    */
   readonly keyboard: KeyboardOracle = {
     state: () => this.keyboardState(),
@@ -1102,9 +1104,11 @@ export class AndroidAdapter implements DeviceAdapter {
    * name that merely ENDS in it (`…mPrevmInputShown=`) cannot be the one
    * `-m1` returns, which would read `unknown` and switch the veto off
    * silently. `=` is not a word character, so `mInputShown=` still matches.
-   * toybox grep has -w and -m; the `-w` form is UNVERIFIED on a device
-   * (written with no adb access) — the timings above are of the
-   * plain pattern.
+   * toybox grep has -w and -m; the timings above are of the plain pattern.
+   * The `-w` form, measured through execFile on emulator-5554 (2026-12-12,
+   * A169; tests/fixtures/touchable-witness-api33-a169.json): a median of
+   * 18.4 ms over 1084 reads with the band up, 18.1 ms keyboard down, never a
+   * failed call.
    *
    * Not memoized: the answer changes with every focus, and the registry
    * keeps one adapter for a whole session — a cached `hidden` would veto
@@ -1148,10 +1152,16 @@ export class AndroidAdapter implements DeviceAdapter {
    * android-wm.ts#panelsBeyond (keyboardPanels, below), not here.
    *
    * Cost: one adb call running two filtered dumpsys commands on the device
-   * (TOUCHABLE_COMMAND) — UNMEASURED as one command (written with no adb
-   * access); its parts were measured from a shell at 20–32 ms
-   * (`dumpsys input_method | grep -m1 mInputShown`, keyboardWitness) and
-   * 76–83 ms (`dumpsys window InputMethod`, the table on keyboardState). Asked
+   * (TOUCHABLE_COMMAND), measured as one command through execFile on
+   * emulator-5554 (2026-12-12, A169; tests/fixtures/touchable-witness-api33-a169.json):
+   * median 24.5 ms, 90th percentile 29.3 ms over 1084 reads with the band up,
+   * 23.3 ms keyboard down — against 18.4 ms for keyboardWitness's own call
+   * beside it. Its `mInputShown` agreed with that call's, read one call
+   * later, in all but 5 of 1447 reads, each a keyboard coming up or going
+   * (ADR 0027's A169 amendment); docked, the recorded capture
+   * tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json reads
+   * it right shown and hidden. keyboardPanels hands it up as the reading's
+   * witness. Asked
    * per keyboard READ that finds the band up (the tap guard's looks, a pixel
    * poll round, a scroll_until round), never while the keyboard reads hidden
    * or unknown. `; true` ends the line so a grep that matched nothing does not
@@ -1182,6 +1192,9 @@ export class AndroidAdapter implements DeviceAdapter {
    * trace — so a device check that wants to know why a panel was not judged
    * reads the server's log. Nothing else changes: the band alone, or the
    * panels kept, and `whole` false so the reading opens no gap below them.
+   * `witness` is the read's own `mInputShown`, whatever was admitted — the
+   * reading's witness when it is `shown` or `hidden`
+   * (ui-tree/keyboard-cover.ts#readKeyboard); a failed call's is `unknown`.
    */
   private async keyboardPanels(band: Rect): Promise<KeyboardPanels> {
     const read = await this.keyboardTouchable();
@@ -1193,7 +1206,7 @@ export class AndroidAdapter implements DeviceAdapter {
         console.error(line);
       }
     }
-    return { panels, whole: refused === undefined };
+    return { panels, whole: refused === undefined, witness: read.witness };
   }
 
   /**

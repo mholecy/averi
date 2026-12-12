@@ -66,3 +66,74 @@ admitted beside the band and whether nothing of the region was refused. On Andro
 rules, their measurements and every reply are the same: "a region admitted whole" above is now `whole`, and a region
 `panelsBeyond` dropped a rect of is `whole: false`, so it still opens no gap. The adb call, its moment and its order are
 unchanged, so the recorded captures replay as before.
+
+## Amendment: the panels call's `mInputShown` is the reading's witness (2026-12-12, backlog A169)
+
+`KeyboardPanels` carries an optional `witness`: the input method's word read in the panels call itself. On Android that
+is the `mInputShown` TOUCHABLE_COMMAND already read to admit a panel (`src/adapters/android.ts#AndroidAdapter.keyboardPanels`
+hands up the read's own word, whatever was admitted). `src/ui-tree/keyboard-cover.ts#readKeyboard` takes it as the
+reading's witness when it says `shown` or `hidden`, so `over` on a covered point and `corroborated` after `cover` make
+two adb calls, not three. `unknown` or absent leaves `witness()` to be asked, and a witness asked before `panels` stays
+the reading's. `witnessDenies` is still the one decider. No caller changed.
+
+**Measured first** (emulator-5554, averi_lab AVD, API 33, 1080x2220, main a2d71238; raw rounds in
+`tests/fixtures/touchable-witness-api33-a169.json`). An ad hoc loop, kept outside the repo, ran the reading's three calls in its order (state,
+TOUCHABLE_COMMAND, INPUT_SHOWN_COMMAND), each one adb call through `execFile` as the adapter makes it. It ran 8 s on
+the launcher with the keyboard down (133 rounds), then through a live golden run of k1, k4, k6, k7 and kf1–kf3 (7 ok,
+1314 rounds), where the keyboard went up, floating, and down under the cases' own calls:
+
+| | rounds | TOUCHABLE_COMMAND median / p90 | INPUT_SHOWN_COMMAND median / p90 |
+|---|---|---|---|
+| band up (state shown) | 1084 | 24.5 / 29.3 ms | 18.4 / 20.7 ms |
+| keyboard down (live run) | 230 | 26.5 / 34 ms | 19.3 / 23.9 ms |
+| keyboard down (idle) | 133 | 23.3 ms | 18.1 ms |
+
+No call failed. The one command's `mInputShown` agreed with the separate call's in 1309 of the 1314 live rounds and
+all 133 idle ones; the 5 that did not are transitions, below. The docked keyboard's read is the recorded capture
+`tests/fixtures/truth/android-averi_lab-api33/form-keyboard.ime.json`, which this AVD's floated Gboard did not repeat.
+The saving is one `INPUT_SHOWN_COMMAND`, about 18 ms, per covered `over` and per `scroll_until` round whose band asks
+`corroborated`. A veto's re-check round that stays covered is 2 calls, not 3.
+
+**What the rounds show** (indices into the fixture's `live` rounds):
+
+- 5 rounds where the two words disagreed. In rounds 196, 219 and 338 the input method was coming up: the window read
+  hidden, the panels call `false`, the separate call `true`. `panels` is not asked of a hidden reading, so nothing
+  changes there (`unlocated` asks the separate call as before). In rounds 649 and 840 the keyboard was leaving: the
+  band and the panels call read shown, the separate call 20–30 ms later read hidden, and the next round read hidden on
+  all three. The loop ran beside the cases' own `back` presses, which may have caused them.
+- 3 stale-band rounds, 129, 328 and 1313: the window read shown while both words said hidden, so the seeded reading
+  vetoes as the separate call did. Each was a one-round transition (the round before read shown on all three; the
+  next, where there is one, hidden on all three), not the seconds-long stale state measured after a navigation in
+  2026-10. They are consistent with the argument below; they are not its proof.
+- 8 harmless rounds (30, 197, 339, 506, 529, 659, 850, 1107): the window read hidden while both words said shown, the
+  keyboard coming up; nothing asks `panels` there.
+
+**Why the veto still holds.** The safety argument rests on the command, not on those rounds. The panels call's word
+is the separate witness's own command (`INPUT_SHOWN_COMMAND`, run first in TOUCHABLE_COMMAND's line), and it is still
+read after `state()`. The stale band is the window state lagging an input method that has already said hidden. A word
+read after `state()` has seen that hidden whether it comes from the panels call or from the call after it.
+
+**What it costs.** The race on the other side widens: before a `back`, the input method's word is now about one call
+(~20 ms) older than it was. A keyboard that leaves inside that gap (rounds 649 and 840) is read covered and confirmed,
+and the `back` meant for it lands on no keyboard. That `back` is a navigation, reported as
+`src/interact/keyboard-window.ts#AfterKeyboardDismissal`, the race that class names: between any reading and its
+`back` a keyboard may go, and the separate call only narrowed that by one call's length. It never closed it. This
+change widens it by the same length.
+
+**No word crosses a wait.** A reading's seeded word is of its moment, so a question asked after a wait gets a fresh
+reading. The guard's re-check round judges the settled target's new point on a reading taken after the settle, never
+on the round's first. Review found that reusing the first reading confirmed a moved target with a pre-settle `shown`
+and pressed `back` (pinned in `tests/interact/keyboard-window.test.ts`). The fresh reading costs one state call (and a
+panels call with the band up, and the separate witness when the moved point is covered and the panels call carried
+no word) in the rounds where the old point reads clear. The worst case is 24 calls over six
+rounds, 30 without the word. `src/ui-tree/keyboard-cover.ts` (WHAT A READING ASKS) has the count.
+
+**scroll_until, and the tap's aim.** A round may ask the eyes (an OCR look at a screenshot) before it asks
+`corroborated` (`src/interact/scroll.ts`), and a tap's aim may ask the keyboard line of its told look after the eyes'
+order question (`src/interact/tap-judgement.ts`), so the seeded word can now be from before that ask, where the
+separate call came after it. This is harmless. The eyes look at the screen and change nothing on it. The word is from
+the same moment as the tree and the band the round judges, which were read before the eyes as well. The separate
+call's later word was of a moment the round's tree was not.
+
+The replayed captures are unchanged: they serve both commands, and a reading that no longer asks the second one
+replies the same.

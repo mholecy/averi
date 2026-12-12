@@ -48,7 +48,9 @@ import { resolveSettled, type RefusedOnPresentElement } from './resolve.js';
  * method already said not shown. Three seconds covers that; half a second
  * is the settle poll's cadence (resolve.ts), so a stale state is noticed
  * clearing within one round. Six rounds at most (500 ms to 3000 ms); what a
- * round asks — 3 queries while the point stays covered, 18 at worst — is
+ * round asks — 2 queries while the point stays covered (3 when the panels
+ * call carries no input-method word), up to 4 (5) when the old point clears
+ * and the moved target is judged on a fresh reading, 24 at worst (30) — is
  * counted on ui-tree/keyboard-cover.ts (WHAT A READING ASKS).
  */
 export const KEYBOARD_DISAGREEMENT_POLL_MS = 500;
@@ -225,7 +227,8 @@ export async function dismissal(reading: KeyboardReading): Promise<DismissalDeci
 /**
  * THE ONE `back` averi sends for keyboard reasons: the guard's dismissal
  * and `dismissKeyboard` both come through here, and only after a decision
- * has said `back` — on a witness asked immediately before, or on
+ * has said `back` — on the input method's word of the reading that decided
+ * it (its own call, or the panels call one call earlier: A169), or on
  * `dismissal`'s one `unknown → back` row (no witness: there is no window
  * state for it to contradict) — never after the key, never on a path that
  * presses nothing.
@@ -271,8 +274,10 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
      *
      * Cost: the witness query was the first look's (its `over`); the second
      * resolve and the second look happen only here, in the overlap case. A
-     * re-check round is `over` on a fresh reading (ui-tree/keyboard-cover.ts
-     * counts it, and the whole wait).
+     * re-check round is `over` on a fresh reading, and, once that reads the
+     * old point clear, the settle and `over` on another fresh reading at the
+     * target's new point (ui-tree/keyboard-cover.ts counts both, and the
+     * whole wait).
      */
     async guard({ target, opts, point: at, verdict, what, covered }: CoveredLook): Promise<{ cleared: ClearedLook } | { hiding: Hiding }> {
       const backPressed = `${covered}; back pressed`;
@@ -310,13 +315,16 @@ export function windowModel(adapter: KeyboardAdapter): KeyboardModel {
           let window = await now.over(judged);
           if (window.kind === 'clear' || window.kind === 'unknown') {
             const settled = seenLook(adapter, await resolveSettled(adapter, target, opts));
-            // The frame just read is tested against where the target is NOW —
-            // free, the reading remembers it: a frame that left the old point
-            // but lies over the new one (the layout moved while averi waited)
-            // is still a keyboard over the target, and the wait goes on with
-            // that point. The input method is asked only then, after the reads.
+            // Where the target is NOW is judged on a FRESH reading, taken after
+            // the settle: a frame that left the old point but lies over the new
+            // one (the layout moved while averi waited) is still a keyboard over
+            // the target, and the wait goes on with that point. Never on `now`:
+            // a reading is of one moment, and its frame and the input method's
+            // word (A169: the panels call's own) are from before the settle's
+            // reads — a `shown` kept across them confirmed a keyboard that had
+            // gone, and `back` navigated.
             const moved = tapPoint(settled.node);
-            window = await now.over(moved);
+            window = await readKeyboard(adapter).over(moved);
             if (window.kind === 'clear' || window.kind === 'unknown') {
               // The keyboard left the point (or the state could not be read): the
               // fail-open rule — proceed, saying how long the wait took.

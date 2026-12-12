@@ -1,4 +1,4 @@
-import { type DeviceAdapter, type KeyboardOracle, type KeyboardWitness, type Point, type Rect, type SoftKeyboard, type UiNode } from '../adapters/types.js';
+import { type DeviceAdapter, type KeyboardPanels, type KeyboardWitness, type Point, type Rect, type SoftKeyboard, type UiNode } from '../adapters/types.js';
 import { containsPoint, rectsOverlap } from './geometry.js';
 import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-keyboard.js';
 
@@ -57,9 +57,14 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  *    (`over`, `frameOver`, `overlapping`, `cover`) — never by `anywhere`,
  *    `corroborated` or `unlocated`, which need no area.
  * 3. `witness()` — the input method's word, the veto's input
- *    (`witnessDenies`). Asked only when `over` found the point covered, when
+ *    (`witnessDenies`). Needed only when `over` found the point covered, when
  *    `corroborated` is asked of a shown reading, or `unlocated` of a hidden
- *    one; never by `frameOver`, `overlapping` or `cover`.
+ *    one; never by `frameOver`, `overlapping` or `cover`. NOT ASKED when
+ *    `panels` already answered with the input method's word read in its own
+ *    call (`KeyboardPanels.witness`, `shown` or `hidden`): that word is the
+ *    reading's witness, read one call after `state()` instead of two
+ *    (ADR 0027's A169 amendment). An `unknown` one, or none, leaves the call
+ *    to be asked; a witness asked before `panels` stays the reading's.
  * The in-tree model asks nothing of any device on any question.
  *
  * What that costs a caller on Android, in adb calls (each one's figures are
@@ -69,19 +74,30 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  *   the post-fill dismissal;
  * - `cover`, `overlapping`, `frameOver`: 1, or 2 with the keyboard shown —
  *   the pixel poll's round, the guard's look after its side effect;
- * - `over`: 1 hidden or unknown, 2 shown but clear of the point, 3 covered
- *   or denied — the guard's first look, a re-check round;
+ * - `over`: 1 hidden or unknown, 2 shown — clear of the point, or covered
+ *   or denied on the panels call's word; 3 covered or denied when that call
+ *   carried none (it failed, or read no `mInputShown`) — the guard's first
+ *   look, a re-check round;
  * - `scroll_until`'s round: `cover` (1 or 2), `+ corroborated` when the band
- *   changes the round (3), and on a failed or `fully: true` stop
- *   `+ unlocated` when the window read hidden (2).
+ *   changes the round (still 2 on the panels call's word, 3 without it), and
+ *   on a failed or `fully: true` stop `+ unlocated` when the window read
+ *   hidden (2).
  * What a whole operation costs, counted from these: a tap with the keyboard
- * hidden or unknown 1; up but clear of the point 2; covering it 3 (the
- * first look's `over`), `back`, then the look after it — 1 more when the
- * keyboard went, 2 when it still reads shown; a witness veto adds, per
- * re-check round (`over` on a fresh reading), 3 while the point stays
- * covered, 2 once the keyboard reads shown but elsewhere (state, panels;
- * no witness), or 1 once it reads hidden or unknown, at most six rounds
- * (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 18 at worst. A
+ * hidden or unknown 1; up but clear of the point 2; covering it 2 (the
+ * first look's `over`; 3 without the panels call's word), `back`, then the
+ * look after it — 1 more when the keyboard went, 2 when it still reads
+ * shown; a witness veto adds, per re-check round (`over` on a fresh
+ * reading), 2 while the point stays covered (3 without the word); once the
+ * old point reads clear — 1 hidden or unknown, 2 shown elsewhere (state,
+ * panels) — the target is settled again and judged on ANOTHER fresh
+ * reading, never the round's first (its frame and word are from before the
+ * settle's reads, A169): 1 more hidden or unknown, 2 shown (clear, or
+ * covered on the panels call's word), 3 covered without it. A round is
+ * thus 2 to 4 calls (5 without the word), at most six rounds
+ * (keyboard-window.ts#KEYBOARD_DISAGREEMENT_BUDGET_MS) — 24 at worst, 30
+ * when no panels call carries the word; the common cases, a point that
+ * stays covered (12 over six rounds) and a keyboard that goes (2 in the
+ * clearing round), stay far below. A
  * `scroll_until` confirming read (scroll-rounds.ts#SETTLE_CONFIRM_READS, up
  * to 3 after a stroke, besides a slowing fling's reads, bounded by the
  * deadline) is a round like any other and pays the same; how many rounds
@@ -91,6 +107,7 @@ import { keyboardInTree, keyboardSideNodes, type KeyboardRemedy } from './soft-k
  * tests/interact/scroll-rounds.test.ts.
  *
  * A reading is of ONE moment: build one per look, per round, per tree, and
+ * a fresh one for any question asked after a wait (a settle's reads), and
  * never hold one across them — it remembers what the oracle answered, and a
  * witness kept past its round is a hazard (a stale window on one round can
  * be followed by a real keyboard; a confirmed one can be hidden by the
@@ -233,22 +250,10 @@ const witnessDenies = (witness: KeyboardWitness): boolean => witness === 'hidden
  * the witness had said hidden, and the tap went to Gboard's `d` key with a
  * note about a wait (measured).
  *
- * FOLLOW-UP, not done: Android's panels call reads
- * the input method's own `mInputShown`, a moment after `state()`, and uses
- * it only to admit a panel. It could seed the reading's witness memo
- * (`readKeyboard`'s `witness`), so
- * that `corroborated` — `scroll_until`'s veto — and `over` on a covered
- * point save their third call; `witnessDenies` would stay the one decider
- * over it, and no caller would change. Not done because TOUCHABLE_COMMAND is
- * UNMEASURED as one command on a device (adapters/android.ts#AndroidAdapter.keyboardTouchable):
- * the veto is the guard against a stale band driving
- * strokes through the next screen and taps through the next screen's keys,
- * and moving its input onto an unmeasured command is a change to check on a
- * device first. It would take an interface change: an optional `witness`
- * beside `KeyboardPanels`' answer, which `readKeyboard` would memoise.
+ * The same answer may carry the input method's word (`KeyboardPanels.witness`);
+ * `readKeyboard` keeps it as the reading's witness, not this.
  */
-async function withPanels(oracle: KeyboardOracle, keyboard: Extract<SoftKeyboard, { state: 'shown' }>): Promise<WholeShown> {
-  const { panels, whole } = await oracle.panels(keyboard.frame);
+function withPanels(keyboard: Extract<SoftKeyboard, { state: 'shown' }>, { panels, whole }: KeyboardPanels): WholeShown {
   // A gap only from a region admitted WHOLE: a dropped rect may lie in it, and the panels kept cannot say. No panel,
   // no gap (`panelGap`); `cover` says a gap only where there is one.
   return { ...keyboard, panels, gap: whole ? panelGap(keyboard.frame, panels) : undefined };
@@ -301,12 +306,19 @@ export function readKeyboard(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboard
   const remedy: KeyboardRemedy = oracle === undefined ? { dismissal: 'none', advice: adapter.keyboardAdvice } : { dismissal: 'back', advice: undefined };
   const inTree: SoftKeyboard = { state: 'unknown' };
   const state = once(async (): Promise<SoftKeyboard> => (oracle === undefined ? (tree === undefined ? inTree : keyboardInTree(tree)) : oracle.state()));
+  // The witness memo: one answer per reading, the first one had. The in-tree model's is `unknown`, asking nothing: it
+  // neither denies a band nor says one is shown.
+  let said: Promise<KeyboardWitness> | undefined;
+  const witness = (): Promise<KeyboardWitness> => (said ??= oracle === undefined ? Promise.resolve('unknown') : oracle.witness());
   const whole = once(async (): Promise<Exclude<SoftKeyboard, { state: 'shown' }> | WholeShown> => {
     const keyboard = await state();
-    return oracle === undefined || keyboard.state !== 'shown' ? keyboard : withPanels(oracle, keyboard);
+    if (oracle === undefined || keyboard.state !== 'shown') return keyboard;
+    const answer = await oracle.panels(keyboard.frame);
+    // The panels call's own word seeds the memo (the module doc, item 3); `unknown` does not, so a failed call or a dump
+    // with no `mInputShown` leaves `witness()` to ask.
+    if (answer.witness === 'shown' || answer.witness === 'hidden') said ??= Promise.resolve(answer.witness);
+    return withPanels(keyboard, answer);
   });
-  // The in-tree model's witness is `unknown`, asking nothing: it neither denies a band nor says one is shown.
-  const witness = once(async (): Promise<KeyboardWitness> => (oracle === undefined ? 'unknown' : oracle.witness()));
   let sideNodes: ReadonlySet<UiNode> | undefined;
   const ofKeyboard = (node: UiNode): boolean => tree !== undefined && (sideNodes ??= keyboardSideNodes(tree)).has(node);
 

@@ -99,7 +99,7 @@ export const GBOARD_STRIP = { x: 0, y: 2088, width: 1080, height: 132 } as const
 export function admitted(band: Rect, read: TouchableRead | string): KeyboardPanels {
   const touchable = typeof read === 'string' ? touchableRead(read) : read;
   const { panels, refused } = panelsBeyond(band, touchable);
-  return { panels, whole: refused === undefined };
+  return { panels, whole: refused === undefined, witness: touchable.witness };
 }
 
 /**

@@ -910,7 +910,11 @@ export interface KeyboardOracle {
    * at most once a round, on every round a band matters — the answer is
    * never kept). It is asked at most once per reading
    * (ui-tree/keyboard-cover.ts#readKeyboard), which relies on the
-   * never-throws contract above and has no catch.
+   * never-throws contract above and has no catch — and not at all by a
+   * reading whose `panels` answer already carried the input method's word
+   * (`KeyboardPanels.witness`): the over and the scroll round above then
+   * take that call's word, read one call earlier (ADR 0027's A169
+   * amendment has the measurement).
    *
    * A method of its own rather than an option on `state()`: the caller needs
    * it at a different moment (after the frame has been tested against the
@@ -948,6 +952,13 @@ export interface KeyboardPanels {
    * strip below them, so the reading opens no gap (ui-tree/keyboard-cover.ts#panelGap, ADR 0027).
    */
   whole: boolean;
+  /**
+   * The input method's own word read IN THE SAME CALL as the region, when the platform reads it there (Android's
+   * `mInputShown`, android-wm.ts#TOUCHABLE_COMMAND) — `witness()`'s answer of a moment just after `state()`. A
+   * reading takes it as its witness when it says `shown` or `hidden` and asks `witness()` only when it is absent or
+   * `unknown` (ui-tree/keyboard-cover.ts#readKeyboard, ADR 0027's A169 amendment).
+   */
+  witness?: KeyboardWitness;
 }
 
 /**
