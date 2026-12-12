@@ -27,7 +27,10 @@ import { axisOf, type Direction } from './swipe.js';
  *   view is found again by), so a rect a pixel off is none.
  * And refused when its scroll view is told to scroll only ACROSS the stroke with no scroll view nested in it that may
  * scroll along it (told along, or of unknown axis — D59b's nested candidates): a swipe over it would move nothing. A
- * scroll view of unknown axis proceeds.
+ * scroll view of unknown axis proceeds. And (A221) when its top lies in iOS's home indicator zone — at or below the
+ * gesture band's line (ui-tree/geometry.ts#gestureLine), above the gesture box's bottom: no swipe over it may touch
+ * down above the line. One wholly off the screen below proceeds to the plan's `noRoom`, as before. One partly above the line
+ * proceeds, the plan drawing its strokes above the line or refusing it `noRoom` (stroke-plan.ts#planStroke).
  *
  * Every refusal is `scroll_until`'s stop before any swipe (scroll-rounds.ts's `within` stop, its words
  * scroll-text.ts's) but `noRoom` (D80), which the stroke plan finds at any round and stops after the swipes sent: no
@@ -69,6 +72,13 @@ export type WithinRefusal =
   | { readonly of: 'stale'; readonly axis: ScrollAxis; readonly views: readonly OfferedScrollView[]; readonly across: number }
   /** The named scroll view (`rect`) is told to scroll on `axis`, across a stroke `toward`, and holds none that may scroll along it. */
   | { readonly of: 'across'; readonly rect: Rect; readonly axis: ScrollAxis; readonly toward: Direction }
+  /**
+   * A221: the named scroll view (`rect`) has its top in iOS's home indicator zone — at or below the gesture band's top
+   * line (`line`, ui-tree/geometry.ts#gestureLine) and above the gesture box's bottom — so it lies wholly at or below
+   * the line, and every swipe over it would touch down where iOS may take the drag as going home or switching apps.
+   * One whose top lies at or past the box's bottom is off the screen, not in the zone: the plan's `noRoom` says so.
+   */
+  | { readonly of: 'zone'; readonly rect: Rect; readonly line: number }
   /** The tree lists no scroll view (idb's flat list). */
   | { readonly of: 'untold' }
   /**
@@ -122,9 +132,11 @@ export const isRect = (within: Within): within is Rect => typeof within !== 'str
 /**
  * The scroll view `within` names on this read's tree, as a rect — or why none: `facts` the read's (its tree, scene and
  * the keyboard's own nodes), `direction` the caller's (where the content lies: the stroke's axis), `screen` the usable
- * screen clear of its system bands (the scroll views a stale rect's refusal names are those meeting it, as D76's are).
+ * screen clear of its system bands (the scroll views a stale rect's refusal names are those meeting it, as D76's are),
+ * `zone` the home indicator zone on the round's gesture box, when the gesture band's line cuts it: that `line`
+ * (ui-tree/geometry.ts#gestureLine) and the box's `bottom`.
  */
-export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading'>, within: Within, direction: Direction, screen: Rect): { rect: Rect } | { refused: WithinRefusal } {
+export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading'>, within: Within, direction: Direction, screen: Rect, zone?: { readonly line: number; readonly bottom: number }): { rect: Rect } | { refused: WithinRefusal } {
   if (!dialectOf(facts.tree).ancestry) return { refused: { of: 'untold' } };
   const { clips } = facts.scene;
   const way = axisOf(direction);
@@ -153,5 +165,8 @@ export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading
   }
   const { axis, nested } = axes;
   if (axis !== undefined && axis !== way && !nested.some((n) => n.axis === undefined || n.axis === way)) return { refused: { of: 'across', rect, axis, toward: direction } };
+  // A221: its top in the zone — at or below the line, above the box's bottom — so no stroke over it may touch down
+  // above the line. A top at or past the bottom lies off the screen: the plan's `noRoom` measures it.
+  if (zone !== undefined && rect.y >= zone.line && rect.y < zone.bottom) return { refused: { of: 'zone', rect, line: zone.line } };
   return { rect };
 }

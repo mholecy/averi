@@ -1,4 +1,6 @@
 /**
+ * The bands of an iOS screen, by its size: the status band at the top and the gesture band at the bottom.
+ *
  * iOS's STATUS BAND (the owner's decision on device check C3-1.3 of
  * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-
  * chrome.md): the top of a portrait screen down to the safe area,

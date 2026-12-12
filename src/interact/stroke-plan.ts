@@ -1344,7 +1344,8 @@ function clickablesOf(tree: UiNode): Clickable[] {
 
 /**
  * The least width, across the stroke, of the lane `pressLane` moves a stroke into: its line then lies TOUCH_SLOP clear
- * of what bounds the lane on either side.
+ * of what bounds the lane on either side. But a sideways lane under a node that the gesture band's line ends, which
+ * bounds nothing: there more than TOUCH_SLOP holds the line (`pressLane`).
  */
 export const MIN_PRESS_LANE = 2 * TOUCH_SLOP;
 
@@ -1412,7 +1413,9 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * MIN_PRESS_LANE wide; its line lies TOUCH_SLOP in from the side a node, a band or the keyboard bounds, or at its
  * middle when both sides are bounded, never nearer the screen's edge than it must. The gesture band's line
  * (`gestureTop`) ends a sideways lane as the screen's edge does, not as a bound: a lane under a node and over the band
- * keeps its line TOUCH_SLOP under the node. Of several lanes the one whose line
+ * keeps its line TOUCH_SLOP under the node, and so is a lane when more than TOUCH_SLOP of it lies above the band's line,
+ * however much under MIN_PRESS_LANE (a full-width Button ending at 793–815 on the 402x874, band 840: its line at
+ * 817–839; ADR 0010's A223 amendment). Of several lanes the one whose line
  * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
  * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
@@ -1461,11 +1464,13 @@ function pressLane({ box, usable, drawn, toward, clickable, coverTop, gestureTop
   let at = start;
   for (const b of [...blocked, { from: end, to: end }]) {
     const stop = Math.min(b.from, end);
-    if (stop - at >= MIN_PRESS_LANE) {
+    // The gesture band's line ends a sideways lane as the screen's edge does (A201): a lane it ends keeps its line
+    // TOUCH_SLOP under the node above, where it lay before the band was told — so it needs only room for that line
+    // above the band's (A223), not MIN_PRESS_LANE: the band is no node the line must keep TOUCH_SLOP from.
+    const endedByBand = !vertical && stop === gestureTop;
+    if (endedByBand ? stop - at > TOUCH_SLOP : stop - at >= MIN_PRESS_LANE) {
       const boundBefore = at > screen.from;
-      // The gesture band's line ends a sideways lane as the screen's edge does (A201): a lane it ends keeps its line
-      // TOUCH_SLOP under the node above, where it lay before the band was told.
-      const boundAfter = stop < screen.to && (vertical || stop !== gestureTop);
+      const boundAfter = stop < screen.to && !endedByBand;
       const line = boundBefore && boundAfter ? Math.round((at + stop) / 2) : boundBefore ? at + TOUCH_SLOP : stop - TOUCH_SLOP;
       lanes.push({ from: at, to: stop, line });
     }

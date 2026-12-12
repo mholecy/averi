@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import { iosStatusBand } from '../../src/adapters/ios-status-band.js';
+import { iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
 import type { UiNode } from '../../src/adapters/types.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { AmbiguityRefusal } from '../../src/interact/resolve.js';
