@@ -361,7 +361,7 @@ export const judgeMissUnderSheet =
  * The kf cases' precondition: the IME is FLOATING at launch — the app hears of only its strip (the inset the panel's
  * window gives, 132 px on the lab AVD), not a docked keyboard's 822 px. No adb setting floats Gboard: its own menu does
  * it, by taps (the Floating toggle). A Gboard that says it is docked is SKIPped before the launch (`dockedGboard`); one
- * whose mode was not read and came up docked is SKIPped here, after it, never ok. WEAK on its own: the app's state
+ * not read as docked that came up docked is SKIPped here, after it, never ok. WEAK on its own: the app's state
  * cannot tell a floating panel from an IME collapsed to its strip with no panel (a hardware-keyboard toolbar), where
  * kf1 and kf2 would pass with no gap rule at all. So the panel is measured at launch (`measuredPanel`), and each case
  * evidences it in a reply of its own.
@@ -374,8 +374,9 @@ export function floatingAtLaunch(launched: LabState): LiveVerdict | undefined {
 
 /**
  * Gboard's own keyboard mode, as its input method service dumps its preferences (`dumpsys activity service` on LatinIME,
- * lab-device.ts#GBOARD_MODE_COMMAND): the line `keyboard_mode: "<n>"`, 3 floating and 1 docked (emulator-5554, Gboard
- * 18.5.11, tests/fixtures/gboard-keyboard-mode-api33-a226.txt). Only that key, whole: `previous_keyboard_mode`, the
+ * lab-device.ts#GBOARD_MODE_COMMAND): the line `keyboard_mode: "<n>"`, 3 floating (read with Gboard floating on
+ * emulator-5554, Gboard 18.5.11, tests/fixtures/gboard-keyboard-mode-api33-a226.txt) and 1 docked — INFERRED, not
+ * read docked: the same dump's `previous_keyboard_mode: "1"`, the mode Gboard left when it was floated from docked. Only that key, whole: `previous_keyboard_mode`, the
  * `keyboard_mode=floating` of a theme key and `KEYBOARD_MODE=3` are other facts. No such line, or two that disagree:
  * undefined, a mode not read.
  */

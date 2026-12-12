@@ -22,7 +22,7 @@ const displaysLine = ([, state, band]: Round): string =>
 describe('parseOptions: --serial, a bound, --out', () => {
   it('reads a leg bounded by seconds or rounds', () => {
     expect(parseOptions(['--serial', SERIAL, '--leg', 'idle', '--seconds', '8', '--out', 'f.json'])).toEqual({ serial: SERIAL, leg: 'idle', out: 'f.json', seconds: 8 });
-    expect(parseOptions(['--serial', SERIAL, '--leg', 'live', '--rounds', '20', '--out', 'f.json', '--device', 'lab', '--note', 'n'])).toEqual({ serial: SERIAL, leg: 'live', out: 'f.json', rounds: 20, device: 'lab', note: 'n' });
+    expect(parseOptions(['--serial', SERIAL, '--leg', 'live', '--rounds', '20', '--out', 'f.json', '--device', 'lab', '--note', 'n', '--replace'])).toEqual({ serial: SERIAL, leg: 'live', out: 'f.json', rounds: 20, device: 'lab', note: 'n', replace: true });
   });
 
   it('refuses no serial, no bound, no out, another leg, a bound that is not a positive number', () => {
@@ -88,6 +88,26 @@ describe('sampleLeg and addRound: a round as the fixtures keep it', () => {
     expect(new Set(rounds.map((r) => r[1]))).toEqual(new Set(['shown', 'hidden']));
   });
 
+  it('Ctrl-C in the middle of a round: that round dropped, not added (its killed adb call no failure), the rounds before kept', async () => {
+    const rounds = A215.live.rounds.slice(0, 5);
+    const { run, now } = replaying(A215.live, rounds);
+    let calls = 0;
+    let stopped = false;
+    // The signal lands while round 3's panels call is in flight; the call fails as a killed adb would.
+    const killing: ExecFn = async (cmd, args, opts) => {
+      calls += 1;
+      if (calls === 8) {
+        stopped = true;
+        throw new Error('Command failed: adb … (killed: SIGINT)');
+      }
+      return run(cmd, args, opts);
+    };
+    const leg = await sampleLeg(SERIAL, killing, (n) => n >= rounds.length, now, () => stopped);
+    expect(leg.rounds).toHaveLength(2);
+    expect(leg.failures).toBeUndefined();
+    expect(calls).toBe(9);
+  });
+
   it('a failed call: the state unknown, the panels output null and its word unknown, each kept in failures', () => {
     const leg: Leg = { panelsOutputs: [], rounds: [] };
     addRound(leg, 0, { state: { ms: 20, out: displaysLine([0, 'hidden', null, 0, 0, 'hidden', 0, 0, 'hidden']) }, panels: { ms: 25, out: 'mInputShown=false\n' }, witness: { ms: 18, out: 'mInputShown=false\n' } });
@@ -110,7 +130,8 @@ describe('withLeg: one fixture, one checkout on one device', () => {
     expect(Object.keys(both)).toEqual(Object.keys(A215));
     expect(both.note).toBe('how');
     const again: Leg = { panelsOutputs: [], rounds: [] };
-    expect(withLeg(both, 'idle', again, meta).idle).toBe(again);
+    expect(() => withLeg(both, 'idle', again, meta)).toThrow(/already holds a idle leg \(1 rounds\); --replace writes over it/);
+    expect(withLeg(both, 'idle', again, meta, true).idle).toBe(again);
   });
 
   it('refuses a fixture of another commit or device, or other columns', () => {
@@ -122,6 +143,14 @@ describe('withLeg: one fixture, one checkout on one device', () => {
 });
 
 describe('legTable: ADR 0027\'s A215 table, computed back from its fixture', () => {
+  it('A169\'s fixture does not give its own printed table back exactly: 0.1–0.2 ms off in three cells (the ADR\'s A225 amendment)', () => {
+    const A169 = JSON.parse(readFileSync(new URL('../fixtures/touchable-witness-api33-a169.json', import.meta.url), 'utf8')) as { live: Leg };
+    expect(legTable(A169.live).map((r) => [r.rounds, r.panels.median, r.panels.p90])).toEqual([
+      [1084, 24.6, 29.3],
+      [230, 26.7, 34.1],
+    ]);
+  });
+
   it('band up, keyboard down (live) and idle: rounds, medians and p90s as the amendment prints them', () => {
     expect(legTable(A215.live)).toEqual([
       { rows: 'band up (state shown)', rounds: 1377, panels: { median: 25.7, p90: 32.2 }, witness: { median: 19.3, p90: 24.2 } },

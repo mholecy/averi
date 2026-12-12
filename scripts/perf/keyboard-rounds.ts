@@ -23,16 +23,20 @@ import { commitOf } from './session.js';
  *   node --import tsx scripts/perf/keyboard-rounds.ts --serial emulator-5554 --leg idle --seconds 8 --out <fixture.json>
  *   node --import tsx scripts/perf/keyboard-rounds.ts --serial emulator-5554 --leg live --seconds 180 --out <fixture.json>
  *
- * One leg per run (`--seconds` or `--rounds` bound it; Ctrl-C ends it early, the rounds taken kept): `idle` on the
+ * One leg per run (`--seconds` or `--rounds` bound it; Ctrl-C ends it early, the rounds done kept): `idle` on the
  * launcher with the keyboard down, `live` while scripts/truth/live.ts runs keyboard cases in another terminal, so the
  * keyboard goes up and down under the cases' own calls. A leg is written into `--out`, beside the other leg if the file
- * holds one from the same commit and device; else the file is refused. The fixture's shape is that of
- * tests/fixtures/touchable-witness-api33-a169.json: `note`, `commit`, `device`, `columns` and a leg `{ panelsOutputs,
- * rounds }` each, a round `[atMs, state, band, stateMs, panelsMs, panelsWitness, panelsOutput, witnessMs, witness]`
- * (ROUND_COLUMNS): band `[x, y, width, height]` when the state is shown, else null; panelsOutput an index into the leg's
- * distinct TOUCHABLE_COMMAND outputs, null when the call failed; times the wall ms of the whole adb call, in tenths. A
- * failed call is a leg's `failures` entry `[round, call, message]`, present only when one failed. Printed at the end:
- * the leg's medians and 90th percentiles by band up and down, and the rounds whose two words disagree (legTable).
+ * holds one from the same commit and device; else the file is refused, and so is a leg the file already holds unless
+ * `--replace` is given. A checkout with uncommitted changes to tracked files is refused: a fixture names the commit
+ * that took it. The fixture's shape is that of tests/fixtures/touchable-witness-api33-docked-a215.json (A169's fixture
+ * is the same but for its band, kept there as the string "x,y wxh"): `note`, `commit`, `device`, `columns` and a leg
+ * `{ panelsOutputs, rounds }` each, a round `[atMs, state, band, stateMs, panelsMs, panelsWitness, panelsOutput,
+ * witnessMs, witness]` (ROUND_COLUMNS): band `[x, y, width, height]` when the state is shown, else null; panelsOutput
+ * an index into the leg's distinct TOUCHABLE_COMMAND outputs, null when the call failed; times the wall ms of the whole
+ * adb call, in tenths. A failed call is a leg's `failures` entry `[round, call, message]`, present only when one
+ * failed. Ctrl-C drops the round under way: its adb call is killed with the sampler, no failed call of the device's.
+ * Printed at the end: the leg's medians and 90th percentiles by band up and down, and the rounds whose two words
+ * disagree (legTable).
  *
  * Every adb call names `--serial`; one naming another, or none, is refused before it runs (boundExec), and the device
  * must answer `adb get-state` with `device` before the first round.
@@ -68,15 +72,17 @@ export interface Options {
   rounds?: number;
   device?: string;
   note?: string;
+  /** Write the leg over one the fixture already holds. */
+  replace?: boolean;
 }
 
-const USAGE = 'usage: keyboard-rounds.ts --serial <serial> --leg idle|live (--seconds N | --rounds N) --out <fixture.json> [--device <label>] [--note <text>]';
+const USAGE = 'usage: keyboard-rounds.ts --serial <serial> --leg idle|live (--seconds N | --rounds N) --out <fixture.json> [--device <label>] [--note <text>] [--replace]';
 
 /** The command line read, or the reason it is refused (thrown, USAGE beside it). */
 export function parseOptions(argv: readonly string[]): Options {
   const { values } = parseArgs({
     args: [...argv],
-    options: { serial: { type: 'string' }, leg: { type: 'string' }, out: { type: 'string' }, seconds: { type: 'string' }, rounds: { type: 'string' }, device: { type: 'string' }, note: { type: 'string' } },
+    options: { serial: { type: 'string' }, leg: { type: 'string' }, out: { type: 'string' }, seconds: { type: 'string' }, rounds: { type: 'string' }, device: { type: 'string' }, note: { type: 'string' }, replace: { type: 'boolean' } },
     strict: true,
   });
   const refuse = (why: string): never => {
@@ -103,6 +109,7 @@ export function parseOptions(argv: readonly string[]): Options {
     ...(rounds !== undefined && { rounds }),
     ...(values.device !== undefined && { device: values.device }),
     ...(values.note !== undefined && { note: values.note }),
+    ...(values.replace === true && { replace: true }),
   };
 }
 
@@ -170,10 +177,11 @@ export const defaultNote = (serial: string): string =>
 
 /**
  * `leg` written into the fixture `existing` (undefined: a new one). Refused: a file of another commit, device or
- * columns, so one fixture is one checkout on one device. A leg already there is replaced.
+ * columns, so one fixture is one checkout on one device, and a leg already there unless `replace`.
  */
-export function withLeg(existing: Fixture | undefined, name: LegName, leg: Leg, meta: { commit: string; device: string; note: string }): Fixture {
+export function withLeg(existing: Fixture | undefined, name: LegName, leg: Leg, meta: { commit: string; device: string; note: string }, replace = false): Fixture {
   if (existing !== undefined) {
+    if (existing[name] !== undefined && !replace) throw new Error(`refused: the fixture already holds a ${name} leg (${existing[name].rounds.length} rounds); --replace writes over it`);
     if (existing.commit !== meta.commit) throw new Error(`refused: the fixture is of commit ${existing.commit}, this checkout is ${meta.commit}`);
     if (existing.device !== meta.device) throw new Error(`refused: the fixture is of device ${JSON.stringify(existing.device)}, this run of ${JSON.stringify(meta.device)}`);
     if (JSON.stringify(existing.columns) !== JSON.stringify(ROUND_COLUMNS)) throw new Error('refused: the fixture\'s columns are not this sampler\'s');
@@ -228,9 +236,17 @@ export function summaryLines(name: LegName, leg: Leg, out: string): string[] {
 
 /**
  * The leg's rounds, until `done` says so (asked before each round, with the rounds taken and the ms since the first):
- * each round's three calls through `run`, in order, back to back.
+ * each round's three calls through `run`, in order, back to back. `stopped` (Ctrl-C) is asked once a round's calls are
+ * back: set, that round is dropped, not added, and the leg ends — the signal killed the adb call in flight, so a
+ * failure in it is the sampler's own, not the device's.
  */
-export async function sampleLeg(serial: string, run: ExecFn, done: (rounds: number, elapsedMs: number) => boolean, now: () => number = () => performance.now()): Promise<Leg> {
+export async function sampleLeg(
+  serial: string,
+  run: ExecFn,
+  done: (rounds: number, elapsedMs: number) => boolean,
+  now: () => number = () => performance.now(),
+  stopped: () => boolean = () => false,
+): Promise<Leg> {
   const calls = roundCalls(serial);
   const leg: Leg = { panelsOutputs: [], rounds: [] };
   const ask = async (call: CallName): Promise<Answer> => {
@@ -243,11 +259,12 @@ export async function sampleLeg(serial: string, run: ExecFn, done: (rounds: numb
     }
   };
   const first = now();
-  while (!done(leg.rounds.length, now() - first)) {
+  while (!stopped() && !done(leg.rounds.length, now() - first)) {
     const atMs = now() - first;
     const state = await ask('state');
     const panels = await ask('panels');
     const witness = await ask('witness');
+    if (stopped()) break;
     addRound(leg, atMs, { state, panels, witness });
   }
   return leg;
@@ -258,23 +275,31 @@ async function main(): Promise<void> {
   const run = boundExec(opts.serial, exec);
   const said = (await run('adb', ['-s', opts.serial, 'get-state'])).stdout.toString('utf8').trim();
   if (said !== 'device') throw new Error(`${opts.serial} is ${JSON.stringify(said)}, not an attached device: nothing sampled`);
-  const head = commitOf()?.head.slice(0, 8);
-  if (head === undefined) throw new Error('no commit read (git rev-parse HEAD failed): a fixture names the checkout it was taken on');
+  const commit = commitOf();
+  if (commit === undefined) throw new Error('no commit read (git rev-parse HEAD failed): a fixture names the checkout it was taken on');
+  const head = commit.head.slice(0, 8);
+  if (commit.dirty) throw new Error(`refused: tracked files have uncommitted changes on ${head}; a fixture names the commit that took it`);
   const existing = await readFile(opts.out, 'utf8').then(
     (text) => JSON.parse(text) as Fixture,
     (e: NodeJS.ErrnoException) => (e.code === 'ENOENT' ? undefined : Promise.reject(e)),
   );
   const device = opts.device ?? opts.serial;
   // Refused before a round is taken, not after the leg.
-  withLeg(existing, opts.leg, { panelsOutputs: [], rounds: [] }, { commit: head, device, note: '' });
+  withLeg(existing, opts.leg, { panelsOutputs: [], rounds: [] }, { commit: head, device, note: '' }, opts.replace);
   let stopped = false;
   process.once('SIGINT', () => {
     stopped = true;
-    console.error('SIGINT: the round under way is the last');
+    console.error('SIGINT: the round under way is dropped, the rounds before it written');
   });
   console.error(`${opts.leg}: sampling ${opts.serial}${opts.seconds !== undefined ? ` for ${opts.seconds} s` : ''}${opts.rounds !== undefined ? ` up to ${opts.rounds} rounds` : ''}`);
-  const leg = await sampleLeg(opts.serial, run, (n, ms) => stopped || (opts.rounds !== undefined && n >= opts.rounds) || (opts.seconds !== undefined && ms >= opts.seconds * 1000));
-  const fixture = withLeg(existing, opts.leg, leg, { commit: head, device, note: opts.note ?? defaultNote(opts.serial) });
+  const leg = await sampleLeg(
+    opts.serial,
+    run,
+    (n, ms) => (opts.rounds !== undefined && n >= opts.rounds) || (opts.seconds !== undefined && ms >= opts.seconds * 1000),
+    undefined,
+    () => stopped,
+  );
+  const fixture = withLeg(existing, opts.leg, leg, { commit: head, device, note: opts.note ?? defaultNote(opts.serial) }, opts.replace);
   await writeFile(opts.out, `${JSON.stringify(fixture)}\n`);
   console.log(summaryLines(opts.leg, leg, opts.out).join('\n'));
 }

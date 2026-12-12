@@ -346,7 +346,7 @@ const FORMS: Omit<Case, 'group'>[] = [
   // Gboard floated by hand (no adb setting does it: Gboard's own menu does, by taps), its panel over the form and the
   // pinned submit in the strip below it — live-forms.ts#judgeFloatingGap, against the panel the IME's region names at
   // launch and again after the calls (measuresPanel, D69); a Gboard whose mode reads docked is SKIP before the launch
-  // (floatingGboard), one that came up docked unread is SKIP after it, and so is one where the panel does not lie as the
+  // (floatingGboard), one not read as docked that came up docked is SKIP after it, and so is one where the panel does not lie as the
   // case's premise needs.
   {
     id: 'kf1',

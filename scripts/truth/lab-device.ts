@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
+import { DISPLAYS_ARGV, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import type { Point } from '../../src/adapters/types.js';
 import { WdaServer } from '../../src/adapters/wda.js';
 import type { Platform, SourceKind } from '../differential/corpus.js';
@@ -523,8 +523,9 @@ export class AndroidLab implements LabDevice {
   }
 
   /**
-   * averi's own queries, imported (src/adapters/android-wm.ts#INPUT_SHOWN_COMMAND, #TOUCHABLE_COMMAND): the capture
-   * asks the device what averi asks it, shown and again after a back hid the keyboard.
+   * averi's own queries, imported (src/adapters/android-wm.ts#INPUT_SHOWN_COMMAND, #TOUCHABLE_COMMAND, and
+   * #DISPLAYS_ARGV for the shown displays dump): the capture asks the device what averi asks it, shown and again after
+   * a back hid the keyboard.
    */
   async ime(): Promise<ImeCapture> {
     await this.guard();
@@ -532,7 +533,7 @@ export class AndroidLab implements LabDevice {
       inputShown: (await this.adb('shell', INPUT_SHOWN_COMMAND).catch(() => ({ stdout: '' }))).stdout,
       touchable: (await this.adb('shell', TOUCHABLE_COMMAND)).stdout,
     });
-    const shown = { displays: (await this.adb('shell', 'dumpsys', 'window', 'displays')).stdout, ...(await witness()) };
+    const shown = { displays: (await this.adb('shell', ...DISPLAYS_ARGV)).stdout, ...(await witness()) };
     await this.hideKeyboard();
     return { shown, hidden: await witness() };
   }
@@ -549,7 +550,7 @@ export class AndroidLab implements LabDevice {
 
   async displays(): Promise<string> {
     await this.guard();
-    return (await this.adb('shell', 'dumpsys', 'window', 'displays')).stdout;
+    return (await this.adb('shell', ...DISPLAYS_ARGV)).stdout;
   }
 
   async windows(): Promise<string> {

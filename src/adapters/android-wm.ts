@@ -94,8 +94,9 @@ function windowBlocks(dump: string): WindowBlock[] {
 const INPUT_SHOWN_RE = /(?:^|\s)mInputShown=(true|false)(?=\s|$)/g;
 
 /**
- * The window manager's displays dump as one `shell` argv (android.ts#AndroidAdapter.keyboardState, and statusBand
- * beside it): the IME's inset band and the system bars, read by parseImeInsets and parseStatusBand. Exported so a
+ * The window manager's displays dump as one `shell` argv (android.ts#AndroidAdapter.keyboardState, and #systemBands
+ * beside it): the IME's inset band and the system bars, read by parseImeInsets, parseStatusBand and
+ * parseNavigationBand. Exported so a
  * sampler asks it word for word (scripts/perf/keyboard-rounds.ts).
  */
 export const DISPLAYS_ARGV = ['dumpsys', 'window', 'displays'] as const;

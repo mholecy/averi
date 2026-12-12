@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { type Case, judged, rejudge as rejudgeRecord, ROOT, type RunRecord } from '../../scripts/truth/live-cases.js';
+import { type Case, judged, rejudge as rejudgeRecord, rejudgedResults, ROOT, type RunRecord } from '../../scripts/truth/live-cases.js';
 import type { LiveVerdict } from '../../scripts/truth/live-visibility.js';
 import { failuresJson, failuresOf } from '../../scripts/truth/rejudge-failures.js';
 import { hedgedLead } from '../../scripts/truth/replies.js';
@@ -1583,5 +1583,21 @@ describe('ADR 0021 residual 2 at an edge: Gate C\'s WDA visibility run of dc0735
     expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(0 not known\), 0 skipped$/m);
     expect(out).toMatch(/^- MISMATCH \(stop-claim\) scroll:scroll-bounded\.S\.fully .*\[known/m);
     expect(code).toBe(0);
+  });
+});
+
+describe('a record with no launch state (A226: a kf case SKIPped before its launch, Gboard docked)', () => {
+  const state: LabState = { cell: 'form-keyboard-floating', ready: true, screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, frames: {}, events: [] };
+  const verdictOf = async (r: RunRecord['results'][number]) => (await rejudgedResults({ platform: 'android', side: 'this checkout', results: [r] }, { groups: ['forms'] })).map((x) => x.verdict);
+
+  it('with its skip: SKIP, the skip\'s words, no judge asked', async () => {
+    const skip = "Gboard docked before the launch (its keyboard_mode 1, floating is 3): float it by Gboard's own menu, by taps (the Floating toggle); no adb setting does it";
+    expect(await verdictOf({ source: 'uiautomator', id: 'kf1', skip, replies: [], after: [], state: undefined })).toEqual([{ outcome: 'SKIP', why: skip }]);
+  });
+
+  it('with a state but neither a launch state nor a skip: LOUD, named as no record run-case.ts writes', async () => {
+    expect(await verdictOf({ source: 'uiautomator', id: 'kf1', replies: ['x', 'y'], after: [], state })).toEqual([
+      { outcome: 'LOUD', why: 'no launch state for kf1 and no skip: not a record run-case.ts writes' },
+    ]);
   });
 });
