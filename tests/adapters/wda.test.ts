@@ -630,7 +630,7 @@ describe('WdaServer.source', () => {
 });
 
 describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA only, never starting one (D48)', () => {
-  async function upSetup(active: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: { value: { bundleId: 'dev.averi.lab' } } })) {
+  async function upSetup(active: () => 'refused' | { status: number; body?: unknown } = () => ({ status: 200, body: { value: { bundleId: 'dev.averi.lab' }, sessionId: null } })) {
     const { dd } = await tempDerivedData(true);
     const spawner = fakeSpawn();
     const fetcher = fakeFetch((url, req) => {
@@ -705,9 +705,23 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
     const { server, spawner, fetcher } = await upSetup();
     await server.ensureRunning();
     const before = fetcher.urls.length;
-    await expect(server.activeAppInfo()).resolves.toEqual({ value: { bundleId: 'dev.averi.lab' } });
+    await expect(server.activeAppInfo()).resolves.toEqual({ value: { bundleId: 'dev.averi.lab' }, sessionId: fakeSessionId(1) });
     expect(fetcher.urls.slice(before)).toEqual([`http://127.0.0.1:${server.port}/wda/activeAppInfo`]);
     expect(spawner.spawns).toHaveLength(1);
+    server.stop();
+  });
+
+  // ADR 0046's A191 amendment: the bundle another runner names is not the app ours reads.
+  it.each([
+    ['no session id', { value: { bundleId: 'com.other.app' } }, 'no session id'],
+    ['another runner\'s session', { value: { bundleId: 'com.other.app' }, sessionId: 'OTHER' }, 'session "OTHER"'],
+  ])('activeAppInfo answered with %s is refused and that start given up — no drain', async (_what, body, what) => {
+    const { server, spawner } = await upSetup(() => ({ status: 200, body }));
+    await server.ensureRunning();
+    const err = await server.activeAppInfo().then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(new RegExp(`^WDA /wda/activeAppInfo was answered, but not by the WebDriverAgent this session started on port \\d+ \\(udid AAAA-1111\\): the answer carries ${what.replace(/"/g, '"')}, not the session`));
+    expect(server.upGeneration()).toBeUndefined();
+    expect(spawner.kills).toEqual(['SIGTERM']);
     server.stop();
   });
 
@@ -777,7 +791,7 @@ describe('WdaServer.source and quickSourceIfUp — only an answer carrying the s
     `WDA /source was answered, but not by the WebDriverAgent this session started on port ${port} (udid AAAA-1111): ` +
     `the answer carries ${what}, not the session averi opened on that start — another WebDriverAgent or another server ` +
     'holds the port now, or another client replaced that session; the read was not used. That start of WebDriverAgent ' +
-    `is given up; the next call starts one, or names what holds the port. xcodebuild log: ${log}`;
+    `is given up; the next call starts one once the port is free, or names what holds it. xcodebuild log: ${log}`;
 
   it('the recorded envelope carrying the start\'s session is taken as it is', async () => {
     const tree = await recorded();
@@ -792,6 +806,7 @@ describe('WdaServer.source and quickSourceIfUp — only an answer carrying the s
   it.each([
     ['another WebDriverAgent with no session (the recorded envelope, sessionId null)', async (): Promise<unknown> => recorded(), 'no session id'],
     ['another WebDriverAgent with a session of its own', async (): Promise<unknown> => ({ ...(await recorded()), sessionId: OTHER }), `session "${OTHER}"`],
+    ['a session id longer than 64 characters, cut in the refusal', async (): Promise<unknown> => ({ ...(await recorded()), sessionId: 'X'.repeat(64) + 'TAIL' }), `session "${'X'.repeat(64)}"`],
     ['a server that answers JSON with no sessionId', async (): Promise<unknown> => ({ value: { type: 'Application' } }), 'no session id'],
     ['an empty body', async (): Promise<unknown> => undefined, 'no session id'],
   ] as const)('%s answering /source: refused, the start given up — our xcodebuild killed, its port not drained', async (_what, body, what) => {
@@ -945,6 +960,80 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
     server.stop();
   });
 
+  // While the FIRST start opens its session nothing of ours has one yet: no read is sent, a second caller waits.
+  it('while the first start opens its session: quickSourceIfUp asks nothing, a second ensureRunning waits for the session', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let release!: () => void;
+    let reached!: () => void;
+    const atSession = new Promise<void>((r) => { reached = r; });
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (opensSession(url, req)) return SESSION_OPENED;
+      return TYPED;
+    });
+    const fetchFn: FetchFn = async (url, init) => {
+      if (init?.method === 'POST' && new URL(url).pathname === '/session') {
+        reached();
+        await new Promise<void>((r) => { release = r; });
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const first = server.ensureRunning();
+    await atSession;
+    expect(server.upGeneration()).toBe(1);
+    const sent = fetcher.urls.length;
+    await expect(server.quickSourceIfUp()).resolves.toBeUndefined();
+    let second = false;
+    const waiting = server.ensureRunning().then(() => { second = true; });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(second).toBe(false);
+    expect(fetcher.urls.length).toBe(sent);
+    release();
+    await first;
+    await waiting;
+    expect(second).toBe(true);
+    expect(spawner.spawns).toHaveLength(1);
+    server.stop();
+  });
+
+  // A session POST of a start no longer up fails late: it is neither asked again nor drained — the start up then is
+  // another, and its runner is left alone.
+  it('a session POST that fails after its start was stopped and replaced: not asked again, and the start up now is not drained', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let fail!: () => void;
+    let reached!: () => void;
+    const atSession = new Promise<void>((r) => { reached = r; });
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (opensSession(url, req)) return SESSION_OPENED;
+      return TYPED;
+    });
+    const fetchFn: FetchFn = async (url, init) => {
+      if (spawner.spawns.length === 1 && init?.method === 'POST' && new URL(url).pathname === '/session') {
+        reached();
+        await new Promise<void>((r) => { fail = r; });
+        throw new TypeError('fetch failed', { cause: Object.assign(new Error('other side closed'), { code: 'ECONNRESET' }) });
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const first = server.ensureRunning().then(() => undefined, (e: Error) => e);
+    await atSession;
+    server.stop();
+    await server.ensureRunning();
+    expect(server.upGeneration()).toBe(2);
+    fail();
+    expect((await first)?.message).toMatch(/^WebDriverAgent came up but did not open a session, and that start is no longer up: WDA POST \/session request failed/);
+    expect(server.upGeneration()).toBe(2);
+    expect(spawner.kills).toEqual(['SIGTERM']); // start 1's, by the stop
+    expect(fetcher.requests.filter((r) => r.method === 'POST').map((r) => new URL(r.url).pathname)).toEqual(['/session']); // start 2's only
+    await server.keys('a');
+    server.stop();
+  });
+
   it('a second keys on the same start reuses the session', async () => {
     const { server, posts } = await keysSetup();
     await server.keys('Šťastný');
@@ -980,7 +1069,7 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
       `WDA /wda/keys typed nothing: ${said} — what answers on port ${server.port} (udid AAAA-1111) does not hold the ` +
         'session averi opened on its start of WebDriverAgent: another WebDriverAgent or another server holds the port ' +
         'now, or another client replaced that session. That start of WebDriverAgent is given up; the next call starts ' +
-        `one, or names what holds the port. xcodebuild log: ${server.logPath}`,
+        `one once the port is free, or names what holds it. xcodebuild log: ${server.logPath}`,
     );
     expect(up).toBeUndefined(); // keysSetup starts nothing: the keys did
     expect(posts()).toEqual(['/session', '/session/S1/wda/keys']);
@@ -1011,8 +1100,8 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
       `WDA /wda/keys was answered, but not by the WebDriverAgent this session started on port ${server.port} (udid ` +
         `AAAA-1111): the answer carries ${carried}, not the session averi opened on that start — another ` +
         'WebDriverAgent or another server holds the port now, or another client replaced that session; averi\'s ' +
-        'WebDriverAgent typed nothing. That start of WebDriverAgent is given up; the next call starts one, or names ' +
-        `what holds the port. xcodebuild log: ${server.logPath}`,
+        'WebDriverAgent typed nothing. That start of WebDriverAgent is given up; the next call starts one once the ' +
+        `port is free, or names what holds it. xcodebuild log: ${server.logPath}`,
     );
     expect(server.upGeneration()).toBeUndefined();
     expect(spawner.kills).toEqual(['SIGTERM']);
@@ -1080,18 +1169,31 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
     return { server, posts, spawner };
   }
 
-  const NO_SESSION = /^WebDriverAgent came up but did not open a session, so it was stopped: /;
+  const NO_SESSION = /^WebDriverAgent came up but did not open a session, so it was stopped and its port drained: /;
 
-  it('a session the start cannot open fails the start, stopped, and no typing is sent; the next keys starts again and opens one', async () => {
-    const { server, posts, spawner } = await sessionSetup((n) => (n === 1 ? { status: 500, body: { value: { error: 'session not created' } } } : { status: 200, body: { sessionId: 'S2' } }));
+  it('a session the start cannot open, asked twice, fails the start, stopped, and no typing is sent; the next keys starts again and opens one', async () => {
+    const { server, posts, spawner } = await sessionSetup((n) => (n <= 2 ? { status: 500, body: { value: { error: 'session not created' } } } : { status: 200, body: { sessionId: 'S3' } }));
     const err = await server.keys('a').then(() => undefined, (e: Error) => e);
     expect(err?.message).toMatch(NO_SESSION);
     expect(err?.message).toMatch(/WDA POST \/session failed: HTTP 500 session not created on port/);
     expect(server.upGeneration()).toBeUndefined();
     expect(spawner.kills).toEqual(['SIGTERM']);
     await server.keys('b');
-    expect(posts()).toEqual(['/session', '/session', '/session/S2/wda/keys']);
+    expect(posts()).toEqual(['/session', '/session', '/session', '/session/S3/wda/keys']);
     expect(spawner.spawns).toHaveLength(2);
+    server.stop();
+  });
+
+  // The runner answered /status a moment before, and a POST /session types nothing: one failure is asked again.
+  it.each([
+    ['refused with an HTTP error', { status: 500, body: { value: { error: 'session not created' } } } as const],
+    ['not completed', 'timeout' as const],
+  ])('a session POST %s once is asked again: the start comes up on the second, nothing killed', async (_what, first) => {
+    const { server, posts, spawner } = await sessionSetup((n) => (n === 1 ? first : { status: 200, body: { sessionId: 'S2' } }));
+    await server.keys('a');
+    expect(posts()).toEqual(['/session', '/session', '/session/S2/wda/keys']);
+    expect(server.upGeneration()).toBe(1);
+    expect(spawner.kills).toEqual([]);
     server.stop();
   });
 
@@ -1115,7 +1217,7 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
     const err = await server.keys('a').then(() => undefined, (e: Error) => e);
     expect(err?.message).toMatch(NO_SESSION);
     expect(err?.message).toMatch(/WDA POST \/session failed: HTTP 200 on port \d+ \(udid AAAA-1111\) — xcodebuild log: /);
-    expect(posts()).toEqual(['/session']);
+    expect(posts()).toEqual(['/session', '/session']);
     server.stop();
   });
 
@@ -1125,7 +1227,7 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
     expect(err?.message).toMatch(NO_SESSION);
     expect(err?.message).toMatch(/WDA POST \/session request failed on port \d+ \(udid AAAA-1111\): .*timeout.* — xcodebuild log: /);
     expect((err?.cause as Error | undefined)?.cause).toBeInstanceOf(DOMException);
-    expect(posts()).toEqual(['/session']);
+    expect(posts()).toEqual(['/session', '/session']);
     server.stop();
   });
 
@@ -1133,7 +1235,7 @@ describe('WdaServer.keys — on the session its start opened, never sent again: 
     const { server, posts } = await sessionSetup(() => ({ status: 500, body: { value: { error: 'session not created', message: 'no' } } }));
     const err = await server.keys('Šťastný').then(() => undefined, (e: Error) => e);
     expect(err?.message).toMatch(/WDA POST \/session failed: HTTP 500 session not created: no on port/);
-    expect(posts()).toEqual(['/session']);
+    expect(posts()).toEqual(['/session', '/session']);
     server.stop();
   });
 
@@ -1400,7 +1502,7 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
       udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, killProcess,
       derivedDataPath: dd, readyTimeoutMs: 5_000, pollIntervalMs: 5,
     });
-    await expect(server.ensureRunning()).rejects.toThrow(/^WebDriverAgent came up but did not open a session, so it was stopped: WDA POST \/session failed: HTTP 500 session not created/);
+    await expect(server.ensureRunning()).rejects.toThrow(/^WebDriverAgent came up but did not open a session, so it was stopped and its port drained: WDA POST \/session failed: HTTP 500 session not created/);
     expect(spawner.kills).toEqual(['SIGTERM']);
     expect(events).toEqual(['lsof', 'SIGKILL 66260']);
     expect(server.upGeneration()).toBeUndefined();

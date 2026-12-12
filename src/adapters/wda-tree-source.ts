@@ -170,8 +170,9 @@ export class WdaTreeSource implements IosTreeSource {
   /**
    * iOS's system alert in one SHORT `/source` (D54, ADR 0032's D54 amendment). WdaServer.quickSourceIfUp — its own 2 s
    * budget, no start, no /status probe, no restart, unlike read(): an aid to the reply, never a recovery. WDA not up →
-   * undefined, no call; a failed read throws as WDA said it (the wait then gives its note); released → the released
-   * error. Leaves `failedAsk` alone: this read proves nothing about the ask.
+   * undefined, no call; a failed read throws as WDA said it (the wait then gives its note); an answer that is not our
+   * runner's throws too, and that start is given up (its xcodebuild killed, WdaServer.ownAnswer); released → the
+   * released error. Leaves `failedAsk` alone: this read proves nothing about the ask.
    */
   async systemAlert(): Promise<SystemAlert | undefined> {
     const payload = await this.guarded(() => this.server.quickSourceIfUp());

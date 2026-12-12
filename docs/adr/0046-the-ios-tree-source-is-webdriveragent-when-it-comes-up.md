@@ -702,19 +702,26 @@ What changes (adapters/wda.ts#WdaServer):
   software keyboard forced, batch-10's G4 found no keyboard pref, simulator domain or tree changed by it). Before, the
   first typing opened the session. Now there is one `POST /session` per start, typed or not. The start is kept as
   `OwnStart` (its number and its session id). Opening a session lazily would not be sound: it could be opened on
-  whatever answers by then. A start that cannot open its session fails, and is stopped and drained, because it is ours
-  (it answered `/status` a moment ago). A stop during the `POST` fails the start as stopped. A stranger's look
-  during the `POST` fails it as "session was opened but not kept".
+  whatever answers by then. A failed `POST` is asked once more while the start is still up: the runner answered
+  `/status` a moment ago, and the `POST` types nothing, so one transient failure does not cost the start (under
+  `auto`, a failed start falls back to idb for the adapter's life). A start that still cannot open its session fails,
+  its runner killed and its port drained (`WdaRunner.drain`), because it is ours. A `POST` that fails after its start
+  is no longer up is neither asked again nor drained: the start up by then is another, and is left alone. A stop
+  during the `POST` fails the start as stopped. A stranger's look during the `POST` fails it as "session was opened
+  but not kept".
 - **Sent only on a start that is up with its session open** (`WdaServer.ownStart`, asked with nothing async before the
   send, as A179 put it). A start that is up while its session is still being opened is the start in flight:
   `ensureRunning`'s fast path waits for it, and `quickSourceIfUp` asks nothing of it.
 - **An answer is taken only if it carries that start's session** (`WdaServer.ownAnswer`), for `source()`,
-  `quickSourceIfUp()` and a typing's success. Any other answer is refused: another id, null, no `sessionId`, or a body
+  `quickSourceIfUp()`, `activeAppInfo()` and a typing's success. `activeAppInfo()` asked while no start has its
+  session open (a start's session still being opened) is taken as before; a refusal reaches `WdaTreeSource`'s
+  failed ask like any other failure. Any other answer is refused: another id, null, no `sessionId`, or a body
   that is not an envelope. The refusal says the answer did not come from the WebDriverAgent this session started on
   the port, names what it carried (the id, quoted and cut to 64 characters, or "no session id"), and says the read was
   not used (or that averi's WebDriverAgent typed nothing). The start is given up: `WdaRunner.disown`, now public, kills
   our xcodebuild and moves to `none` without draining the port, because what listens there may belong to someone else.
-  The next call starts WebDriverAgent under the A90 rules, and the claim refuses a port another runner holds. The
+  The next call starts WebDriverAgent under the A90 rules once the port is free, and the claim refuses a port another
+  runner holds. The
   give-up applies only to the start the answer was for, and only while that start is still up. A late answer for
   start 1 does not give up start 2.
 - **A lost session is no longer made again** (it was the D43 retry, ADR 0037). An HTTP 404 or "invalid session id" on
@@ -729,11 +736,13 @@ taken when it carries start 1's session. A request cannot reach start 2's runner
 
 What stays open:
 
-- **`activeAppInfo` is not checked.** The launch's foreground wait asks it (`WdaTreeSource`, which remembers a failed
-  ask for one start). It is sessionless, so it carries the id too, and the same check would apply. It is left for its
-  own row, because its failure path is the tree source's, not the server's.
+- **`activeAppInfo` asked during a session's opening** is not checked: no start has its session open yet, and the
+  launch's foreground wait asks only `upGeneration`, which is already set then.
 - **Another client replacing our session** (Appium, or a script `POST`ing `/session` on our port) now reads as a
-  foreign runner: the start is given up and the next call starts a new one. That is slower but never wrong.
+  foreign runner: the start is given up. The give-up kills our xcodebuild without draining, so our runner, which
+  answered, may still answer `/status` for a few seconds: a call in that time is refused by the claim as a port
+  another WebDriverAgent holds, and one after it starts a new runner. Slower, and worded as another's port, but never
+  a read taken from the wrong runner.
 - **A request already sent is still not called back** (A179). What changes is that its answer is no longer taken from
   another runner. Another WebDriverAgent never types the text: the route names our session, which it does not hold,
   so it answers 404. A server that is not WebDriverAgent and took the port after the last look still receives the
@@ -754,8 +763,15 @@ Tests:
   - `quickSourceIfUp` refuses and gives up the start the same way, then asks nothing, and it takes its own.
   - A `/source` sent on start 1 and answered after start 2 came up: start 1's id is taken, while null and start 2's id
     are refused, and start 2 stays up in all three cases.
-  - A start that is up with its session still being opened gets no read and makes a typing wait.
+  - A start that is up with its session still being opened gets no read and makes a typing wait, the first start's
+    included (no session open anywhere yet).
   - A start that cannot open its session fails only after its wedged runner is listed and killed.
+  - A session `POST` that fails once (an HTTP error, or not completed) is asked again and the start comes up; one that
+    fails twice fails the start; one that fails after its start was stopped and replaced is not asked again, and the
+    new start is not drained.
+  - A session id longer than 64 characters is cut in the refusal.
+  - `activeAppInfo()` with no session id or another runner's is refused and gives the start up
+    (tests/adapters/wda-tree-source.test.ts too: the launch's ask throws, then declines).
   - The `keys()` describe was rewritten for the session opened at the start: four lost-session bodies, two lost at
     once, a success with no id or another id, a stop or a stranger's look while the session opens, and the budgets.
 - tests/helpers/fake-wda.ts#fakeFetch now stamps the active session's id, as WDA does.
@@ -766,7 +782,11 @@ Each guard was hand-mutated and killed:
 - `ownStart`'s number check dropped;
 - `disown`'s "still the one up" guard dropped;
 - `openSession`'s check after the `POST` dropped;
-- `openSession`'s stop and drain dropped, and its drain alone dropped;
+- `openSession`'s drain dropped, and its "still up" guard before the drain made always true;
+- `openSession`'s second `POST` dropped, and its "still up" guard before it dropped;
+- `ownStart`'s `own?.` made `own!.` (asked during the first start's `POST`);
+- `activeAppInfo` without `ownAnswer`;
+- the refusal's id no longer cut to 64 characters;
 - `ensureRunning`'s fast path back on `upGeneration`;
 - `keys()`' lost-session give-up dropped, and its success not checked;
 - `quickSourceIfUp` and `sourceAttempt` without `ownAnswer`;

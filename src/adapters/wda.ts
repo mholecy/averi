@@ -311,10 +311,14 @@ export class WdaServer {
    * NEVER starts WDA (no ensureRunning) and never restarts it: one request
    * under ACTIVE_APP_TIMEOUT_MS; a refusal, a timeout or an HTTP error
    * fails naming the port and the log, like source(). Callers ask
-   * upGeneration() first.
+   * upGeneration() first. Asked of a start up with its session open
+   * (ownStart), an answer that does not carry that session's id is refused
+   * and the start given up (ownAnswer), as source()'s is.
    */
   async activeAppInfo(): Promise<unknown> {
-    return this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS);
+    const start = this.ownStart();
+    if (start === undefined) return this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS);
+    return this.ownAnswer(start, '/wda/activeAppInfo', await this.askOnce('/wda/activeAppInfo', ACTIVE_APP_TIMEOUT_MS));
   }
 
   /**
@@ -323,7 +327,8 @@ export class WdaServer {
    * its bound); an answer that does not carry that session's id is refused (ownAnswer).
    * Unlike source(), it NEVER starts WDA (no ensureRunning), never probes /status and never restarts it: the read is
    * an aid to a reply, and a WDA that cannot answer it in time is left as it is — a refusal, a timeout or an HTTP
-   * error fails naming the port and the log, as activeAppInfo's do.
+   * error fails naming the port and the log, as activeAppInfo's do. An answer without the session is not a failure of
+   * our WDA but another's answer: that start is given up (its xcodebuild killed), as source() gives it up.
    */
   async quickSourceIfUp(): Promise<unknown> {
     const start = this.ownStart();
@@ -401,22 +406,27 @@ export class WdaServer {
   }
 
   /**
-   * Opens the session of the start that just came up (OwnStart), before ensureRunning resolves: KEYS_SESSION, one
-   * `POST /session`. A session that cannot be opened fails the start, stopped and its port drained (it is ours: it
-   * answered /status a moment ago), so no start is up without one. A stop meanwhile fails it as stopped
-   * (`checkpoint`); a start given up meanwhile (a stranger's look) fails it as no longer up.
+   * Opens the session of the start that just came up (OwnStart), before ensureRunning resolves: KEYS_SESSION, a
+   * `POST /session`, asked once more if it fails while the start is still up (the runner answered /status a moment
+   * ago, and the POST types nothing). A session that still cannot be opened fails the start, its runner killed and its
+   * port drained (it is ours), so no start is up without one. A stop meanwhile fails it as stopped (`checkpoint`); a
+   * start given up or replaced meanwhile fails it as no longer up, and nothing of the start up then is drained.
    */
   private async openSession(checkpoint: () => void): Promise<void> {
     const generation = this.upGeneration();
     let sessionId: string;
     try {
-      sessionId = await this.newSession();
+      sessionId = await this.newSession().catch((err: unknown) => {
+        if (this.upGeneration() !== generation) throw err;
+        return this.newSession();
+      });
     } catch (err) {
-      if (this.upGeneration() === generation) {
-        this.stop();
-        await this.runner.drain();
-      }
-      throw new Error(`WebDriverAgent came up but did not open a session, so it was stopped: ${errorMessage(err)}`, { cause: err });
+      const ours = this.upGeneration() === generation;
+      if (ours) await this.runner.drain();
+      throw new Error(
+        `WebDriverAgent came up but did not open a session${ours ? ', so it was stopped and its port drained' : ', and that start is no longer up'}: ${errorMessage(err)}`,
+        { cause: err },
+      );
     }
     checkpoint();
     if (generation === undefined || this.upGeneration() !== generation) throw this.notUp('session was opened but not kept');
@@ -466,7 +476,8 @@ export class WdaServer {
   /** The tail of a refusal that gave a start up (ownAnswer, keys()' lost session). */
   private givenUp(): string {
     return (
-      'That start of WebDriverAgent is given up; the next call starts one, or names what holds the port. ' +
+      'That start of WebDriverAgent is given up; the next call starts one once the port is free, or names what holds ' +
+        'it. ' +
       `xcodebuild log: ${this.logPath}`
     );
   }

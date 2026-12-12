@@ -388,15 +388,28 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
   });
 
   it.each([
-    ['no bundleId', { value: { pid: 1 } }],
-    ['an empty bundleId', { value: { bundleId: '' } }],
-    ['a bundleId that is not a string', { value: { bundleId: 7 } }],
-    ['no value', {}],
-    ['a null body', null],
+    ['no bundleId', { value: { pid: 1 }, sessionId: null }],
+    ['an empty bundleId', { value: { bundleId: '' }, sessionId: null }],
+    ['a bundleId that is not a string', { value: { bundleId: 7 }, sessionId: null }],
+    ['no value', { sessionId: null }],
   ])('a payload with %s: unlabelled', async (_what, body) => {
     const { source } = await setup(() => ({ status: 200, body }));
     await source.read();
     expect(await source.applicationLabel()).toEqual({ kind: 'unlabelled' });
+  });
+
+  // ADR 0046's A191 amendment: an answer without the session our start opened names another runner's app, never ours.
+  it.each([
+    ['another runner\'s session', { ...ACTIVE_LAB, sessionId: 'D3A1C2B4-5E6F-4789-9ABC-DEF012345678' }],
+    ['a null body', null],
+  ])('an activeAppInfo answer carrying %s is not our runner\'s: it throws, and that start is given up — the next ask declines', async (_what, body) => {
+    const { source, spawner, fetcher } = await setup(() => ({ status: 200, body }));
+    await source.read();
+    const err = await rejection(source.applicationLabel());
+    expect(err?.message).toMatch(/^WDA \/wda\/activeAppInfo was answered, but not by the WebDriverAgent this session started on port \d+ /);
+    expect(spawner.kills).toEqual(['SIGTERM']);
+    expect(await source.applicationLabel()).toEqual({ kind: 'declined' });
+    expect(asked(fetcher.urls)).toHaveLength(1);
   });
 
   it.each([
