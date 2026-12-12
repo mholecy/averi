@@ -215,6 +215,16 @@ describe('UnreadError — a failure quoting a failed read, carrying what a one-l
     expect(readAdviceCarried(new Error('outer', { cause: 'not an error' }))).toBeUndefined();
   });
 
+  it('the walk reads at most 16 errors: one 15 wrappers deep is found, one 16 deep is past the bound (A207)', () => {
+    const under = (wrappers: number): Error => {
+      let e: Error = new UnreadError('Timed out', offline);
+      for (let i = 0; i < wrappers; i++) e = new Error(`wrapper ${i}`, { cause: e });
+      return e;
+    };
+    expect(readAdviceCarried(under(15))).toBe('Use  adb  reconnect');
+    expect(readAdviceCarried(under(16))).toBeUndefined();
+  });
+
   it('timeoutError: an UnreadError only when the last read failed, the message as given', () => {
     const failed = timeoutError('Timed out\n  (x)', offline);
     expect(failed).toBeInstanceOf(UnreadError);

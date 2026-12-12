@@ -471,7 +471,7 @@
     "group": "reading",
     "tests": ["tests/ui-tree/miss.test.ts", "tests/ui-tree/window-mark.test.ts", "tests/flow/bare-tree-ladder.test.ts"],
     "floor": 97,
-    "baseline": "99.29 % on 2026-12-11 (A168: tests/ui-tree/miss.test.ts asks missOf's precedence pair by pair, lastReadOf, every note builder, the carried miss and the hints' words; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 280 mutants, 278 killed, 2 survived, 0 without coverage, both equivalent — missNote's `case 'none':` label, emptied or dropped: the switch then ends with no arm taken and returns undefined all the same. Floor 97, two under the score's whole number"
+    "baseline": "99.37 % on 2026-12-12 (A207: tests/ui-tree/miss.test.ts adds readAdviceCarried's bound, an UnreadError 15 wrappers deep found and one 16 deep not; unreadAdvice's rule moved to util/error-message.ts#errorAfterHeadline (A203), which scores on its own now; `npm run mutate -- --group reading --force`, cold, the reading group in 20 s at load 2, on fix/a207-a209 from main f70bed70): 318 mutants, 314 killed, 2 timeouts (counted killed), 2 survived, 0 without coverage, both equivalent — missNote's `case 'none':` label, emptied or dropped, as at 99.29 %. Before the bound's test the same code scored 99.06 %: readAdviceCarried's `depth < 16` as `depth <= 16` survived (A165's walk, added after A168's baseline). Floor 97, two under the score's whole number"
   },
   "src/ui-tree/keyboard-cover.ts": {
     "group": "reading",
@@ -484,5 +484,12 @@
     "tests": ["tests/ui-tree/node-words.test.ts"],
     "floor": 96,
     "baseline": "98.06 % on 2026-12-11 (A162: tests/ui-tree/node-words.test.ts asks the own-text rule's edges — no text, an empty or blank own text, an input with no value and one with a padded value, a quoted copy's flag for its own label alone, `every-label` trimmed — the `subject` policy's no text on a secure input holding a value, and layerLabelWords; `npm run mutate -- --group reading --force`, cold, the reading group in 21 s): 105 mutants, 103 valid (2 compile errors), 101 killed, 2 survived, 0 without coverage, both equivalent — labelWords' and listedText's `'own-text'` emptied (textWords reads any policy but `every-label` and `subject` as own-text). Floor 96, two under the score's whole number"
+  }
+,
+  "src/util/error-message.ts": {
+    "group": "reading",
+    "tests": ["tests/util/error-message.test.ts", "tests/ui-tree/miss.test.ts"],
+    "floor": 98,
+    "baseline": "100 % on 2026-12-12 (A207, joined: errorMessage, errorHeadline and errorAfterHeadline, the rule ui-tree/miss.ts#unreadAdvice and adapters/ios-foreground.ts's notes say a read error's later lines through; held by tests/util/error-message.test.ts and tests/ui-tree/miss.test.ts, whose unreadAdvice and UnreadError cases call it; `npm run mutate -- --group reading --force`, cold, the reading group in 20 s at load 2, on fix/a207-a209 from main f70bed70): 18 mutants, 18 killed, 0 survived, 0 without coverage. Floor 98, two under the score's whole number"
   }
 }

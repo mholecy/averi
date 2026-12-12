@@ -50,6 +50,7 @@ the end).
 Amended 2026-12-11 (A195: util/user-regex.ts joined the `ocr-fold` group — see the A195 amendment at the end).
 Amended 2026-12-11 (A168: ui-tree/miss.ts, keyboard-cover.ts and node-words.ts joined the run in a group of their own,
 `reading`; screen-identity.ts's floor raised by A161 — see the A168 amendment at the end).
+Amended 2026-12-12 (A207: util/error-message.ts joined the `reading` group — see the A207 amendment at the end).
 
 ## Context
 
@@ -2345,3 +2346,18 @@ geometry.ts#containsPoint, which holds no point in a rect with no area.
 screen-identity.ts stays in core. A161's tests (keptScope's candidate filter and tie, the dialect gate, sameScreen's
 size check, anotherScreen's guards, the fingerprint pinned) raise it to 99.31 % (289 mutants, 2 survived, both
 equivalent), measured alone in core's run (`--mutate src/ui-tree/screen-identity.ts`); floor 97, was 86.
+
+## Amendment: error-message.ts joins the reading group (2026-12-12, backlog A207)
+
+src/util/error-message.ts (a thrown value's message, its first line, and its later lines as one line) joins the run in
+**the `reading` group**. A203 moved the rule ui-tree/miss.ts#unreadAdvice said itself, a read error's later lines, into
+util/error-message.ts#errorAfterHeadline, so that adapters/ios-foreground.ts, which may not import ui-tree/, says them
+through it too; the reading group no longer counted those mutants. It is held by tests/util/error-message.test.ts and
+tests/ui-tree/miss.test.ts, whose unreadAdvice and UnreadError cases call it. The module is a leaf every layer imports,
+but the one scoped test that imports it is its own, so no group's list grows; it sits in `reading` beside the rule it
+holds, and adds 18 mutants and no second to a group of 20 s.
+
+Measured cold (`npm run mutate -- --group reading --force`, 20 s): **error-message.ts 100 %** (18 mutants, 18 killed);
+floor 98. The same run found readAdviceCarried's bound (`depth < 16` as `<= 16`, from A165, after A168's baseline)
+surviving in miss.ts; a test now asks it (an UnreadError 15 wrappers deep found, 16 deep not), and miss.ts scores
+99.37 % (318 mutants, 2 survived, the equivalents named at A168), floor 97 as before.
