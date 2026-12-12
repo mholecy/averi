@@ -2318,3 +2318,29 @@ none. A failure with no read error, and a note with no later lines, read as befo
 
 **What it changes.** A flow's `✗`, `⚠ reach` and `⚠ <label>` lines on a failed read gain the parenthesis; an iOS
 launch or link stopped by a multi-line read error gains one line. Golden over tests/fixtures/truth: `## Changed: 0`.
+
+## Amendment: an appinfo failure's later lines go on no line (2026-12-12, A208)
+
+A203 left a failed `simctl appinfo` in iOS's foreground wait (adapters/ios-foreground.ts) quoted by its first line, its
+later lines said nowhere: it is no tree read, so A165's `↳ read error` line does not fit it. The question was whether
+they need a line of their own. Read first what that first line was: appinfo's failure was exec's ExecError as thrown,
+whose first line is its argv, so the note read `could not check that <app> is in front (Command failed (exit 149):
+xcrun simctl appinfo <udid> <app>) — …`, or `(Command timed out: xcrun simctl appinfo …)`. The command, not what
+failed; what failed (stderr) was in the later lines.
+
+**Decision.** Two parts. What failed goes first: IosAdapter's appinfo throws A166's
+`exec.ts#ExecError.causeFirst` (ADR 0043's A208 amendment), so the note quotes `simctl exited 149: <stderr's first
+line>`, or `simctl timed out`. And the later lines, now the argv and the rest of stderr, go on no line: no second
+`↳` kind, nothing added to AppHolder's answer. What would the agent act on? Nothing a line would change. The wait asks
+appinfo only after `simctl launch` answered, so the app is installed and the simulator was up a moment ago; a link's
+wait finds the names that its scheme lookup cached a moment earlier. What is left is a slow or failing simctl, or a
+simulator that went down since. For the first the advice is the note's own: read again before trusting a read. For the
+second the reads after the launch fail in their own words, and their advice is A165's line. The argv is averi's own
+command, which the agent did not choose and cannot change. A tree read's later lines are different: they are advice
+(idb's restart, adb's reconnect), which the agent acts on.
+
+**What it changes.** An iOS launch, or a link's foreground wait, whose appinfo exec failed quotes `simctl exited N:
+<stderr's first line>`, `simctl was killed by SIGNAL` or `simctl timed out` in its note's parenthesis, not the argv. A
+link whose scheme lookup's appinfo failed says the same on its stderr line (`could not read <app>'s URL schemes
+(…)`). launch_app's and open_deep_link's replies and a flow's `⚠ launch` line gain no line. Golden over
+tests/fixtures/truth: `## Changed: 0`.

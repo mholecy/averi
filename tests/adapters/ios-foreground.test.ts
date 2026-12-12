@@ -14,6 +14,10 @@ import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { launchTextOf } from '../helpers/app-holder.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
+import { execErrorLikeExec } from '../helpers/exec-error.js';
+import { FakeAdapter, screen } from '../helpers/fake.js';
+import { parseConfig } from '../../src/flow/config.js';
+import { FlowEngine } from '../../src/flow/engine.js';
 
 // The one sleep owner, recorded and not waited on; under virtual time
 // (tests/helpers/virtual-time.ts) each recorded sleep moves both clocks by
@@ -384,6 +388,36 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(sleeps).toEqual([]);
     await d.adapter.launch('com.apple.MobileAddressBook');
     expect(d.appinfos()).toHaveLength(2);
+  });
+
+  // A208: an appinfo that exec failed is quoted by what failed first (ExecError.causeFirst), never by its argv; its later
+  // lines go on no line of their own — the advice is the note's either way: read again.
+  const APPINFO_ARGV = 'xcrun simctl appinfo AAAA-1111 com.apple.MobileAddressBook';
+  const appinfoNote = (why: string) =>
+    `could not check that com.apple.MobileAddressBook is in front (${why}) — for a moment after an app switch iOS can ` +
+    "hand idb the previous app's tree; read again before trusting a read (the screenshot switches before the tree)";
+  const SIM_ERROR = 'An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):';
+
+  it('appinfo exits non-zero (A208): the note quotes simctl and its stderr\'s first line, no argv and no `↳` line, in launch_app\'s reply and a flow\'s trace', async () => {
+    const d = device([BANK], execErrorLikeExec(APPINFO_ARGV, 149, `${SIM_ERROR}\nUnable to lookup in current state: Shutdown\n`));
+    const note = appinfoNote(`simctl exited 149: ${SIM_ERROR}`);
+    expect(await d.adapter.launch('com.apple.MobileAddressBook')).toEqual({ holder: 'unknown', wait: 'unchecked', app: 'com.apple.MobileAddressBook', detail: note });
+    const launched = await launchApp(d.adapter, undefined, new EngineSession(), { appId: 'com.apple.MobileAddressBook' });
+    expect(launchText('ios', launched)).toBe(`Launched com.apple.MobileAddressBook on ios\n⚠ ${note}`);
+    const flow = parseConfig('app: { ios: { bundleId: com.apple.MobileAddressBook } }\nflows:\n  f:\n    steps:\n      - launch: {}\n');
+    const fake = new FakeAdapter({ s: screen() }, 's');
+    fake.platform = 'ios';
+    fake.launch = () => d.adapter.launch('com.apple.MobileAddressBook');
+    const trace = await FlowEngine.run(flow, fake, { session: new EngineSession(), env: {} }, { flow: 'f' });
+    expect(trace.slice(1, -1)).toEqual([
+      { action: 'launch', detail: 'com.apple.MobileAddressBook' },
+      { action: '⚠ launch', detail: note },
+    ]);
+  });
+
+  it('appinfo times out (A208): `simctl timed out`, not the argv', async () => {
+    const d = device([BANK], execErrorLikeExec(APPINFO_ARGV, null, '', { timedOut: true }));
+    expect(launchTextOf(await d.adapter.launch('com.apple.MobileAddressBook'))).toBe(appinfoNote('simctl timed out'));
   });
 
   it('appinfo lists neither name nor Path (a format drift, or not installed): a note saying so, not a silent pass — and asked again next launch', async () => {

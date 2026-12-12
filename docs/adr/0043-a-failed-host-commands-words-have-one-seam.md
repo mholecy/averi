@@ -463,3 +463,13 @@ failed: idb exited 1: Target not found`, and the thrown block beneath a wait's h
 #pollTimeoutMessage) `idb exited 1: Target not found⏎Command failed (exit 1): idb ui describe-all --json --udid U`. A
 timed-out read reads `idb timed out⏎Command timed out: …`. `IdbNoFrontmostError` and `IdbEmptyTreeError` are unchanged,
 and so is every other command's failure.
+
+## Amendment: appinfo says what failed first too (2026-12-12, backlog A208)
+
+`IosAdapter`'s `simctl appinfo` (adapters/ios.ts) has one-line readers too: iOS's foreground note (adapters/
+ios-foreground.ts, `could not check that <app> is in front (<first line>)`) and a link's schemes line on stderr (`could
+not read <app>'s URL schemes (<first line>)`). Both quoted exec's first line, the argv. So the decision of A166 holds
+there as well: a failed appinfo throws an Error whose message is `exec.ts#ExecError.causeFirst`, the ExecError its
+`cause`. A failure that is not an ExecError (xcode-env.ts's `simctl not found`, which is one line) is thrown as it was.
+The liveness check, which falls back to launchctl on any appinfo failure, reads nothing of it. Why the later lines go on
+no line of their own is in ADR 0018's A208 amendment.
