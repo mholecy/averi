@@ -769,9 +769,10 @@ describe('the shipped skill says what averi does now', () => {
     expect(TROUBLESHOOTING).toContain(`${CONVENTION} ${fallback}`);
   });
 
-  it('tools.md: before a swipe over a scroll view was measured, its carry is interact/stroke-plan.ts#UNMEASURED_CARRY, its floor UNMEASURED_MIN_DRAG', () => {
+  it('tools.md: before a swipe over a scroll view was measured, its carry is interact/stroke-plan.ts#UNMEASURED_CARRY, its floor UNMEASURED_MIN_DRAG; after, the spread from the sample to UNMEASURED_CARRY (#carryReach)', () => {
+    expect(full('scroll_until')).toContain(`at a carry between what a swipe over that scroll view was seen to carry it and ${UNMEASURED_CARRY} times the finger's travel`);
     expect(full('scroll_until')).toContain(
-      `before one was, at the most any measured fling carried (${UNMEASURED_CARRY} times the finger's travel), never cutting such a first drag under ${UNMEASURED_MIN_DRAG} pt`,
+      `before one was, at ${UNMEASURED_CARRY} times the finger's travel, the most a measured first fling carried, never cutting such a first drag under ${UNMEASURED_MIN_DRAG} pt`,
     );
     expect(full('scroll_until')).not.toContain('and a swipe was seen to carry it');
   });

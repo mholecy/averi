@@ -993,7 +993,7 @@ export function strokedContent(memory: StrokeMemory, facts: Pick<TreeFacts, 'sce
  * any window one stroke can skip, not only a short scroll view's (on a long WDA list the final approach is cut too: a
  * carry of ≈ 2.4 × a 420-pt stroke, ~1000 pt, is more than a ~650-pt slack) —
  * the travel is cut to what the target needs to reach the window's middle under the carry's spread (from the
- * sample to the most a fling was measured to carry, `carryReach`), as a reach of the full stroke over this box; never
+ * sample to UNMEASURED_CARRY's margin, `carryReach`), as a reach of the full stroke over this box; never
  * above the turns' reach, never under `shortenStroke`'s floors. Proportional because the drag keeps its 300 ms whatever
  * its length: a shorter drag is a slower one, and its fling shrinks with it (the linear model; unmeasured under 108 pt
  * — a residual). On the measured case: three full strokes leave F ~150 pt short of the window's middle, and the fourth
@@ -1028,7 +1028,8 @@ export const CARRY_CEILING = 4;
 
 /**
  * What a stroke is taken to carry its target, per point of finger travel, before a stroke of this scroll was measured
- * to (`carryReach`): 2.8, the most any measured WDA fling carried. Measured, at the fixed 300 ms: `lower` 226–263 pt
+ * to (`carryReach`): 2.8, the most a first WDA fling was measured to carry (a cut stroke carrying a fling's tail with
+ * it was measured to 3.22, `carryReach`). Measured, at the fixed 300 ms: `lower` 226–263 pt
  * for a 108-pt drag (2.1–2.4); the SwiftUI form 729–970 for 344 (2.1–2.8); sheet-long-list ≈ 1040 for 487 (2.1); and
  * `carousel-in-list`'s carousel (24,138 354x85), C as wide as it and whole at one offset only, its centre inside over
  * offsets 177–531, 447, 454, 495, 532 pt for the 212-pt stroke `307 181 → 95 181` (2.1–2.5) — one run in four past
@@ -1062,14 +1063,20 @@ export const UNMEASURED_MIN_DRAG = 108;
  * stroke was measured: the needs' own `unmeasured` carry and floor, else UNMEASURED_CARRY and UNMEASURED_MIN_DRAG.
  *
  * Measured, the stroke is planned for the window's middle under the carry's SPREAD, not over the sample alone (A200): a
- * sample is read right after its stroke, while the fling still runs, so it is the least the stroke carries; the most is
- * the most any WDA fling was measured to carry (the needs' `unmeasured` carry, else UNMEASURED_CARRY), or the sample
- * when larger. The travel brings the target to the window's middle at the spread's middle, and is cut further when the
- * spread's top would carry it past the window's far edge. Measured on the lab's 56-row table (L, row 30, whole over
- * the offsets 1172–1920; docs/adr/0021-scroll-until-turns-once-at-a-proven-end.md, its A200 amendment): the full first
- * stroke sampled 1.70–1.81 a point at the read after it, and the cut second stroke then carried L 2.39–3.08 a point of
- * its own travel to rest — the first fling's tail with it — so a stroke planned over the sample alone rested L at
- * 1796–1947, twice past its window in 15 runs.
+ * sample is read right after its stroke, while the fling still runs, so it is taken as the least the stroke carries;
+ * the spread's top is the needs' `unmeasured` carry, else UNMEASURED_CARRY, or the sample when larger — a heuristic
+ * margin, not a bound: cut strokes were measured carrying up to 3.22. The travel brings the target to the window's
+ * middle at the spread's middle (a heuristic fitted to `lower` and sheet-long-list), but never short of the window's
+ * near edge at the sample: where the window is narrower than the spread, landing short at the sample costs a stroke at
+ * the 48-pt floor that can swing past the window and back until the budget is spent (a `fully` row taller than `lower`
+ * holds it to a window ~10–40 pt across), where landing at the near edge stops. In such a window the spread's top
+ * may carry the target past the far edge, and a stroke back brings it in.
+ * Measured on the lab's 56-row table (L, row 30, whole over the offsets 1172–1920;
+ * docs/adr/0021-scroll-until-turns-once-at-a-proven-end.md, its A200 amendment): the full first stroke sampled
+ * 1.67–1.90 a point at the read after it, and the cut second stroke then carried L 2.38–3.22 a point of its own travel
+ * to rest — the first fling's tail with it — so a stroke planned over the sample alone rested L at 1796–1947, past its
+ * window in 5 of 26 calls. How low the sample reads depends on when WDA's read lands in the fling: an earlier read
+ * gives a lower sample, and the plan lands further past (a residual).
  */
 function carryReach(measured: number | undefined, still: StillNeeds | undefined, full: number, reach: number): number {
   if (still === undefined || full <= 0) return reach;
@@ -1080,7 +1087,7 @@ function carryReach(measured: number | undefined, still: StillNeeds | undefined,
     // Unmeasured, never under the shortest drag that carry was measured at (UNMEASURED_CARRY's floor, or the needs' own).
     return Math.min(reach, Math.max(still.needs / most / full, (still.unmeasured?.minDrag ?? UNMEASURED_MIN_DRAG) / full));
   }
-  const travel = Math.min(still.needs / ((measured + top) / 2), (still.needs + still.slack / 2) / top);
+  const travel = Math.max(still.needs / ((measured + top) / 2), (still.needs - still.slack / 2) / measured);
   return Math.min(reach, travel / full);
 }
 

@@ -227,10 +227,12 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // 380; WDA's whole-point frame read it at 380, "fully visible after 2 swipes", against the truth's partly-centre-in.
   // ok in the runs before it (bd5de0ac, d7762d29: 3 and 2 swipes). ADR 0021 residual 2.
   ...each('ios wda', ['scroll:scroll-bounded.S.fully'], EDGE_A_POINT_OUT, 'stop-claim', 'visible', { intermittent: true }),
-  // sheet-long-list's L under WDA (carry:sheet-long-list.L, ADR 0021 residual 1): the final approach's cut stroke rested L
-  // up to 27 pt past its window (1947 against 1920), in 5 of 40 runs at c0dbfcc8; planned for the window's middle under
-  // the carry's spread (A200, stroke-plan.ts#carryReach) it rested at 1524–1733 in 20 runs of 20
-  // (docs/truth/live-records/a200-carry/ios-wda-carry-a200.json): struck off.
+  // sheet-long-list's L under WDA (carry:sheet-long-list.L, ADR 0021 residual 1): struck off by A200
+  // (stroke-plan.ts#carryReach, the final approach planned under the carry's spread). At c0dbfcc8 the case rested L past
+  // its window in 3 calls of 20 (at most 1940.7 against 1920). After it, 0 of 20 calls of both L cases rested past; only
+  // the 11 that planned over a sample took the changed path (0 of 11 at base's rate, 5 past of 26, is about one chance
+  // in ten), and their rests moved from 1796–1947 to 1632–1733
+  // (docs/truth/live-records/a200-carry/ios-wda-carry-a200.json, ADR 0021's A200 amendment).
   // iOS, both sources
   ...['idb', 'wda'].flatMap((src) => [
     // scroll-sticky's R with `fully: true` struck off by round 14's LE3 fix (40b4856: a heading listed before is drawn

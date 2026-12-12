@@ -930,7 +930,7 @@ describe('live.ts --rejudge over the committed iOS record of the src before the 
     expect(out).toMatch(/^# Live golden: 6 cases, 5 ok, 0 loud, 1 mismatches \(1 not known\), 0 skipped$/m);
     expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L /m);
     expect(out).not.toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
   });
 });
 
@@ -1575,7 +1575,7 @@ describe('ADR 0021 residual 1 again: Gate C\'s WDA visibility run of d7762d29, r
     expect(out).toMatch(/^# Live golden: 190 cases, 183 ok, 0 loud, 7 mismatches \(1 not known\), 0 skipped$/m);
     expect(out).toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L /m);
     expect(out).not.toMatch(/^- MISMATCH \(R-direction\) carry:sheet-long-list\.L .*\[known/m);
-    expect(code).not.toBe(0);
+    expect(code).toBe(1);
   });
 });
 

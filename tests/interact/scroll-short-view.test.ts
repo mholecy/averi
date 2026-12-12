@@ -29,21 +29,29 @@ const RULES: RoundRules = { direction: 'down', fully: false, maxSwipes: 6, timeo
 /** F whole in `lower`: the window of its offsets. */
 const WINDOW = { from: 884, to: 1000 };
 
-function scrolled(offset: number): UiNode {
-  const shift = (n: UiNode): UiNode => ({ ...n, rect: { ...n.rect, y: n.rect.y - offset }, children: n.children.map(shift) });
+function scrolled(offset: number, tall?: number): UiNode {
+  const shift = (n: UiNode): UiNode => ({ ...n, rect: { ...n.rect, y: n.rect.y - offset, ...(tall !== undefined && n.identifier === F && { height: tall }) }, children: n.children.map(shift) });
   const walk = (n: UiNode): UiNode =>
     n.role === 'scrollable' && n.rect.y === LOWER.y && n.rect.height === LOWER.height ? { ...n, children: n.children.map(shift) } : { ...n, children: n.children.map(walk) };
   return walk(CAPTURE);
 }
 
-/** Run the rounds against the model: the k-th stroke carries `lower` its drag × `fling(k)`. */
-function drive(fling: (k: number) => number, rules: RoundRules = RULES): { outcome: ScrollOutcome; offset: number; drags: number[] } {
+/**
+ * How the model departs from the capture: F `tall` points tall instead of 64; `lower` at offset `start` before the
+ * first stroke; and a read that lands mid-fling, showing only `lag` of the last stroke's carry (the rest lands before
+ * the next stroke, as WDA's read does on the long list: ADR 0021's A200 amendment).
+ */
+type Model = { tall?: number; start?: number; lag?: number };
+
+/** Run the rounds against the model: the k-th stroke carries `lower` its drag × `fling(k)`; `offset` is where it rests. */
+function drive(fling: (k: number) => number, rules: RoundRules = RULES, { tall, start = 0, lag = 1 }: Model = {}): { outcome: ScrollOutcome; offset: number; drags: number[] } {
   let state = startRounds(rules, { width: 402, height: 874 });
-  let offset = 0;
+  let offset = start;
+  let tail = 0;
   const drags: number[] = [];
   let drawn: RoundSeen['drawn'];
   for (let i = 0; i < 40; i++) {
-    const tree = scrolled(offset);
+    const tree = scrolled(offset - tail, tall);
     const seen: RoundSeen = {
       read: { tree, found: [...everyNode(tree)].filter((n) => n.identifier === F), ofKeyboard: () => false, remedy: { dismissal: 'none' } },
       screen: SCREEN,
@@ -65,7 +73,9 @@ function drive(fling: (k: number) => number, rules: RoundRules = RULES): { outco
       const points = step.points;
       const drag = points.from.y - points.to.y; // content down: the finger moves up
       drags.push(drag);
+      const was = offset;
       offset = Math.min(1120, Math.max(0, offset + drag * fling(drags.length)));
+      tail = (offset - was) * (1 - lag);
       drawn = points;
     }
   }
@@ -100,6 +110,26 @@ describe('a stroke no further than the target still needs — a short scroll vie
     expect(drags[0]).toBe(108);
   });
 
+  it('A200, a read mid-fling: the sample after the first stroke reads 0.8 of its carry (1.7–2.0 a point, as the long list\'s did) — the final approach, planned under the spread to UNMEASURED_CARRY, rests F in its window; planned over the sample alone it rested 28–40 pt past', () => {
+    for (const k of [2.1, 2.3, 2.44]) {
+      const { outcome, offset, drags } = drive(() => k, RULES, { start: 600, lag: 0.8 });
+      expect(drags).toHaveLength(2);
+      expect(offset).toBeGreaterThanOrEqual(WINDOW.from);
+      expect(offset).toBeLessThanOrEqual(WINDOW.to);
+      expect(outcome).toMatchObject({ kind: 'visible', swipes: 2 });
+    }
+  });
+
+  it('A200, a window narrower than the spread: F 140–160 pt tall and asked whole (`fully`), whole in `lower` over 20–40 pt of offsets — the fourth stroke lands it on the near edge or past it, never short, and it stops in four', () => {
+    for (const tall of [140, 150, 160]) {
+      for (const k of [2.3, 2.44]) {
+        const { outcome, drags } = drive(() => k, { ...RULES, fully: true, maxSwipes: 8 }, { tall });
+        expect(drags.slice(0, 3)).toEqual([108, 108, 108]);
+        expect(outcome).toMatchObject({ kind: 'visible', swipes: 4 });
+      }
+    }
+  });
+
   // The end turn: lab note LV4 (docs/bugs/2026-10-17-lab-ios-scroll-until-never-turns-toward-a-target-past-the-far-edge-when-no-stroke-moved-the-list.md).
   it('with the end turn: F asked `up` — one stroke up proves `lower` at its top, the turn down, three full strokes and one short — within the default six swipes', () => {
     const { outcome, offset, drags } = drive(() => 263 / 108, { ...RULES, direction: 'up' });
@@ -124,32 +154,29 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     const { points } = sends(planStroke(memory, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f }, still: { needs, slack } }));
     return points.from.y - points.to.y;
   };
-  /**
-   * The travel `carryReach` plans once `sample` a point was measured: to the window's middle at the middle of the
-   * spread from the sample to UNMEASURED_CARRY (or the sample, when larger), cut so the spread's top keeps the target
-   * short of the window's far edge (A200).
-   */
-  const spreadTravel = (sample: number, needs: number, slack = 116): number => {
-    const top = Math.max(sample, UNMEASURED_CARRY);
-    return Math.min(needs / ((sample + top) / 2), (needs + slack / 2) / top);
-  };
+  /** Whether a stroke of `travel` lands the target inside its window (`needs` to the middle, `slack` across) at each of `carries` a point. */
+  const landsAt = (travel: number, needs: number, carries: number[], slack = 116): boolean => carries.every((carry) => Math.abs(travel * carry - needs) <= slack / 2);
 
   it(`nothing measured: the stroke at UNMEASURED_CARRY (${UNMEASURED_CARRY}) a point, never under UNMEASURED_MIN_DRAG (${UNMEASURED_MIN_DRAG}) — 153 pt needed over \`lower\`'s 108-pt full stroke is the full stroke (55 pt would carry it 0.9 a point, measured); measured 2.44 a point: ~58 pt, planned over the spread 2.44–2.8`, () => {
     expect(travelFor(seen, 153)).toBe(UNMEASURED_MIN_DRAG);
     expect(travelFor(seen, 30)).toBe(UNMEASURED_MIN_DRAG);
-    expect(travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153)).toBeCloseTo(spreadTravel(263 / 108, 153), 0);
+    const travel = travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153);
+    expect(travel).toBeCloseTo(58, 0);
+    expect(landsAt(travel, 153, [263 / 108, UNMEASURED_CARRY])).toBe(true);
   });
 
   it('the LARGEST sample, whichever came last — not the last, not the smallest', () => {
-    const high = 263 / 108;
     const bigFirst = carried(carried(seen, { moved: 263, drawn: drag(108) }), { moved: 194, drawn: drag(108) });
     const bigLast = carried(carried(seen, { moved: 194, drawn: drag(108) }), { moved: 263, drawn: drag(108) });
-    expect(travelFor(bigFirst, 153)).toBeCloseTo(spreadTravel(high, 153), 0);
-    expect(travelFor(bigLast, 153)).toBeCloseTo(spreadTravel(high, 153), 0);
+    const high = travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153);
+    expect(high).not.toBe(travelFor(carried(seen, { moved: 194, drawn: drag(108) }), 153));
+    expect(travelFor(bigFirst, 153)).toBe(high);
+    expect(travelFor(bigLast, 153)).toBe(high);
   });
 
   it('per point of ACTUAL travel: a stroke drawn at the 48-pt floor that carried 115 pt is 2.4 a point, not 115 per reach factor', () => {
-    expect(travelFor(carried(seen, { moved: 115, drawn: drag(48) }), 130)).toBeCloseTo(spreadTravel(115 / 48, 130), 0);
+    // The same 2.4 a point measured over the full stroke plans the same stroke.
+    expect(travelFor(carried(seen, { moved: 115, drawn: drag(48) }), 130)).toBeCloseTo(travelFor(carried(seen, { moved: (115 / 48) * 108, drawn: drag(108) }), 130), 0);
   });
 
   it(`a sample past CARRY_CEILING (${CARRY_CEILING}) × the travel, one the wrong way, or one of a tap, is no stroke's: dropped — the stroke is the unmeasured one`, () => {
@@ -160,7 +187,10 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
   });
 
   it('the first measured sample replaces UNMEASURED_CARRY and its floor, smaller or not: 2.1 a point measured, 153 pt needed: ~62 pt over the spread 2.1–2.8', () => {
-    expect(travelFor(carried(seen, { moved: 227, drawn: drag(108) }), 153)).toBeCloseTo(spreadTravel(227 / 108, 153), 0);
+    const travel = travelFor(carried(seen, { moved: 227, drawn: drag(108) }), 153);
+    expect(travel).toBeLessThan(UNMEASURED_MIN_DRAG);
+    expect(travel).toBeCloseTo(62, 0);
+    expect(landsAt(travel, 153, [227 / 108, UNMEASURED_CARRY])).toBe(true);
   });
 
   it('kept for the scroll view the stroke went over: one measured over another (here the gesture box whole) is not applied over `lower`, and a sample over `lower` replaces it', () => {
@@ -169,7 +199,8 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     expect(travelFor(overBox, 153)).toBe(108);
     // Then a stroke over `lower`, which carried less: its own sample, not the larger one measured over the box.
     const thenLower = carried(strokeSent(planStroke(overBox, { kind: 'full', toward: 'down', reach: 1, gesture: BOX, read: { facts, target: f } }).memory), { moved: 194, drawn: drag(108) });
-    expect(travelFor(thenLower, 153)).toBeCloseTo(spreadTravel(194 / 108, 153), 0);
+    expect(travelFor(thenLower, 153)).toBe(travelFor(carried(seen, { moved: 194, drawn: drag(108) }), 153));
+    expect(travelFor(thenLower, 153)).not.toBe(travelFor(carried(seen, { moved: 263, drawn: drag(108) }), 153));
   });
 
   it('only where one stroke could skip the window: a window that lets the target travel further than a full stroke carries it at the spread\'s top keeps the full stroke', () => {
@@ -179,18 +210,30 @@ describe('the carry model (interact/stroke-plan.ts#carried): per point of finger
     expect(travelFor(measured, 153, 300)).toBeLessThan(108);
   });
 
-  it('A200: the long list\'s final approach is planned for the window\'s middle under the spread, and rests inside the window at every carry measured to rest', () => {
-    // The lab's 56-row table, as `lower` stands in for it here: the full stroke 488 pt, the sample after it 1.73 a point
-    // (read mid-fling), 700 pt still needed to the middle of a window 748 pt of slack wide. The cut stroke then carried L
-    // 2.39–3.08 a point to rest (before: planned over 1.73, 405 pt, it rested 268–546 pt past the middle — past the
-    // window's 374 twice in 15 runs).
-    const longList = (sample: number, needs: number, slack: number): number => Math.min(needs / ((sample + UNMEASURED_CARRY) / 2), (needs + slack / 2) / UNMEASURED_CARRY);
-    const travel = longList(1.73, 700, 748);
-    expect(travel).toBeCloseTo(309, 0);
-    for (const carry of [2.39, 2.6, 2.8, 3.08]) expect(Math.abs(travel * carry - 700)).toBeLessThanOrEqual(748 / 2);
-    // The top's cut: a window narrow for the spread — 200 pt needed, 20 pt of slack, 1.76 measured — the travel brings
-    // the target to the window's far edge at the spread's top, not to its middle at the spread's middle (~88 pt).
-    expect(travelFor(carried(seen, { moved: 190, drawn: drag(108) }), 200, 20)).toBeCloseTo((200 + 10) / UNMEASURED_CARRY, 0);
+  it(`a sample above UNMEASURED_CARRY is the spread's top: 3.5 a point measured, a 340-pt window a full stroke skips at 3.5 (378 pt) but not at ${UNMEASURED_CARRY} (302) is cut, to the window's middle at 3.5`, () => {
+    const travel = travelFor(carried(seen, { moved: 3.5 * 108, drawn: drag(108) }), 300, 340);
+    expect(travel).toBeLessThan(108);
+    expect(travel * 3.5).toBeCloseTo(300, -1);
+    expect(landsAt(travel, 300, [3.5], 340)).toBe(true);
+  });
+
+  it('A200, the long list\'s plans replayed: every final approach the record shows head planning over a sample is planned the same, the near edge (131–215 pt) under the spread\'s middle (293–328 pt)', () => {
+    // docs/truth/live-records/a200-carry/ios-wda-carry-a200.json: L's window 748 pt of slack, the full stroke 488 pt;
+    // a plan is a reach of the full stroke, so the needs scaled to `lower`'s 108-pt full stroke plan the same reach.
+    type Call = { run: string; plans: [number, number | null, number][] };
+    const record = JSON.parse(readFileSync(new URL('../../docs/truth/live-records/a200-carry/ios-wda-carry-a200.json', import.meta.url), 'utf8')) as { batches: { runs: Call[] }[] };
+    const scale = 108 / 488;
+    const sampled = record.batches.flatMap((b) => b.runs).filter((r) => r.run.startsWith('wda-head') && r.plans[1]?.[1] != null);
+    expect(sampled).toHaveLength(11);
+    for (const { plans } of sampled) {
+      const [needs, sample, travel] = plans[1] as [number, number, number];
+      expect(Math.abs(travelFor(carried(seen, { moved: sample * 108, drawn: drag(108) }), needs * scale, 748 * scale) / scale - travel)).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('a window narrower than the spread: the stroke lands the target on the window\'s near edge at the sample, not short of it at the spread\'s middle — 150 pt needed, 60 of slack, 1.8 measured: ~67 pt, not ~65', () => {
+    const travel = travelFor(carried(seen, { moved: 1.8 * 108, drawn: drag(108) }), 150, 60);
+    expect(Math.abs(travel * 1.8 - (150 - 30))).toBeLessThanOrEqual(1);
   });
 
   it('the rounds offer a sample only of the same node at the same size: a judged match that switched nodes between reads measures nothing', () => {
