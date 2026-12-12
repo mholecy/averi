@@ -1344,13 +1344,15 @@ export class FlowEngine {
     // The launch itself — activity, adapter call, wipe count, wording — is
     // flow/launch.ts's; the step's app id is the
     // config's. Its caveat and its wipe each get a `⚠` line right under the
-    // line they qualify.
+    // line they qualify, the caveat's read error's advice (Launched.readAdvice)
+    // its `↳ read error` line once per run (`advise`).
     const launched = await launchApp(this.adapter, this.cfg, this.session, {
       ...spec,
       appId,
     });
     this.log('launch', launchedLine(launched));
     if (launched.note !== undefined) this.log('⚠ launch', launched.note);
+    this.advise(launched.readAdvice);
     if (launched.wiped !== undefined) this.log(WIPE_LABEL, launched.wiped);
   }
 
@@ -1863,7 +1865,7 @@ export class FlowEngine {
   /**
    * A read error's later lines (ui-tree/miss.ts#unreadAdvice) — what a one-line quote of it leaves out: the `optional:`
    * skip line and a failure's `✗`, `⚠ reach` or `⚠ <label>` line (`logFailed`; the words their error carries,
-   * ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line — as one
+   * ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line, a launch's `⚠ launch` line — as one
    * `READ_ADVICE` line after the line, or the assert block, that first quotes it, and never again in this run (A165).
    * Every later quote of the same error is its first line alone, so a stuck idb probed ten times says its paragraph of
    * advice once. `guard` drops the line when the error a run fails on carries the same words, which its

@@ -997,6 +997,9 @@ export interface LaunchOptions {
  *   decides on those. What may hold the app (iOS's "Open in …?") is the words module's, not in `detail`. One clause names
  *   it, as a description of what was read: WDA's "SpringBoard (the home screen, the launch animation or a system alert)".
  *   `springBoardTree`: the tree read to the bound was SpringBoard's (idb's; WDA names an active app, not a tree).
+ *   `readAdvice`: an `unchecked` wait stopped by a failed tree read, whose first line `detail` quotes — the read
+ *   error's later lines (ui-tree/miss.ts#unreadAdvice), carried as data for the reply to say once on its
+ *   `↳ read error` line (A203), never parsed back out of `detail`.
  *
  * A launch never FAILS for what holds it: the app was launched, the answer is about the next read. A link's holder
  * replaces the reply's "Opened" headline (mcp/tool-text.ts#deepLinkText); a launch's is a `⚠` line under "Launched"
@@ -1007,7 +1010,7 @@ export type AppHolder =
   | { holder: 'alert'; alert: LinkAlert }
   | { holder: 'chooser'; chooser: LinkChooser }
   | { holder: 'unknown'; wait: 'saw'; app: string; detail: string; springBoardTree?: true }
-  | { holder: 'unknown'; wait: 'unchecked'; app: string; detail: string }
+  | { holder: 'unknown'; wait: 'unchecked'; app: string; detail: string; readAdvice?: string }
   | { holder: 'unknown'; wait: 'not-asked'; app: string };
 
 /**

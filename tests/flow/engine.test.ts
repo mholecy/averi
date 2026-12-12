@@ -1,7 +1,7 @@
 import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
-import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
+import { PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
@@ -5256,3 +5256,40 @@ flows:
   });
 });
 
+// A203: a launch whose foreground wait a failed tree read stopped — its `⚠ launch` line quotes the read's first line,
+// the advice it carries said once per run on the `↳ read error` line beneath the first.
+describe('a launch note that quotes a failed read says its advice once (A203)', () => {
+  const twice = parseConfig(`
+app: { ios: { bundleId: dev.averi.lab } }
+flows:
+  f:
+    steps:
+      - launch: {}
+      - launch: {}
+`);
+  const DETAIL = 'could not check that dev.averi.lab is in front (idb: connection refused)';
+  const launching = (answer: AppHolder) => {
+    const fake = new FakeAdapter(buildScreens(), 'dashboard');
+    fake.platform = 'ios';
+    fake.launch = async () => answer;
+    return fake;
+  };
+
+  it('two launches on a failing read: the advice after the first `⚠ launch` line, not after the second', async () => {
+    const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL, readAdvice: 'Restart idb: idb kill' });
+    const trace = await FlowEngine.run(twice, fake, FAST, { flow: 'f' });
+    expect(trace.slice(1, -1)).toEqual([
+      { action: 'launch', detail: 'dev.averi.lab' },
+      { action: '⚠ launch', detail: DETAIL },
+      { action: '↳ read error', detail: 'Restart idb: idb kill' },
+      { action: 'launch', detail: 'dev.averi.lab' },
+      { action: '⚠ launch', detail: DETAIL },
+    ]);
+  });
+
+  it('…and a note with no read error carried: no `↳` line', async () => {
+    const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL });
+    const trace = await FlowEngine.run(twice, fake, FAST, { flow: 'f' });
+    expect(trace.map((t) => t.action)).not.toContain('↳ read error');
+  });
+});

@@ -3,7 +3,7 @@ import type { IosTreeSourceKind } from './ios-node.js';
 import { namesApp, titleAsksToOpen } from './ios-system-alert.js';
 import { FOREGROUND_WAIT_MS, type AppHolder, type SystemAlert } from './types.js';
 import { monotonicNow } from '../util/clock.js';
-import { errorHeadline } from '../util/error-message.js';
+import { errorAfterHeadline, errorHeadline } from '../util/error-message.js';
 import { formatSeconds } from '../util/duration.js';
 import { sleep } from '../util/sleep.js';
 
@@ -252,7 +252,7 @@ export async function awaitForeground(check: ForegroundCheck): Promise<AppHolder
     case 'saw':
       return { holder: 'unknown', wait: 'saw', app, detail: end.note, ...(end.springBoardTree === true && { springBoardTree: true }) };
     case 'unchecked':
-      return { holder: 'unknown', wait: 'unchecked', app, detail: end.note };
+      return { holder: 'unknown', wait: 'unchecked', app, detail: end.note, ...(end.readAdvice !== undefined && { readAdvice: end.readAdvice }) };
   }
 }
 
@@ -261,14 +261,15 @@ export async function awaitForeground(check: ForegroundCheck): Promise<AppHolder
  * D56) — the alert as the source listed it, with the app's names the wait held to judge its title by (`names`: none
  * when they could not be read, or for a WDA launch, which asks none); or a note — `saw` when it read another app (a
  * stale label or bundle; `springBoardTree` when idb's tree was SpringBoard's), `unchecked` when it could not tell (a
- * read or names error, an unlabelled or empty tree to the bound).
+ * read or names error, an unlabelled or empty tree to the bound; `readAdvice` when a failed read stopped it: what the
+ * note's quote of its first line leaves out, AppHolder's).
  */
 type WaitEnd =
   | { kind: 'matched' }
   | { kind: 'declined' }
   | AlertEnd
   | { kind: 'saw'; note: string; springBoardTree?: boolean }
-  | { kind: 'unchecked'; note: string };
+  | { kind: 'unchecked'; note: string; readAdvice?: string };
 type AlertEnd = { kind: 'alert'; alert: SystemAlert; names: readonly string[] };
 
 /** What the notes say came before the wait: the launch, or the link (`ForegroundCheck.link`). */
@@ -292,8 +293,8 @@ async function poll(check: ForegroundCheck): Promise<WaitEnd> {
     } catch (e) {
       // A device that was not read: idb's empty tree is the launch's own
       // transient (read on, `read` left undefined); anything else is not this
-      // check's to diagnose.
-      if (!(e instanceof IdbEmptyTreeError)) return unchecked(check, errorHeadline(e));
+      // check's to diagnose. Its first line is the note's; its later lines ride as data (A203).
+      if (!(e instanceof IdbEmptyTreeError)) return unchecked(check, errorHeadline(e), e instanceof Error ? errorAfterHeadline(e) : undefined);
     }
     if (read !== undefined) {
       // The source does not ask (WDA not up yet): nothing to wait for and nothing to say.
@@ -439,11 +440,13 @@ function emptyThroughout(check: ForegroundCheck): string {
 
 /**
  * The "could not check" note. `why`: the cause in one clause, either an error's first line
- * (util/error-message.ts#errorHeadline) or the wait's own words — never a stack or a paragraph of advice.
+ * (util/error-message.ts#errorHeadline) or the wait's own words — never a stack or a paragraph of advice. `readAdvice`:
+ * a failed tree read's later lines (util/error-message.ts#errorAfterHeadline, as ui-tree/miss.ts#unreadAdvice says
+ * them), which the reply says on a line of their own.
  */
-function unchecked(check: ForegroundCheck, why: string): WaitEnd {
+function unchecked(check: ForegroundCheck, why: string, readAdvice?: string): WaitEnd {
   const note = `could not check that ${check.bundleId} is in front (${why}) — for a moment after an app switch ${WORDS[check.source].lag}; ${READ_AGAIN}`;
-  return { kind: 'unchecked', note };
+  return { kind: 'unchecked', note, readAdvice };
 }
 
 /** WDA's bundle id for SpringBoard (D48's note names it as what it is, as `whose` does idb's `' '`). */

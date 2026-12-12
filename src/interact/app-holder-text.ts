@@ -29,6 +29,14 @@ const NAMES_A_HOLDER: Record<AppHolder['holder'], boolean> = { none: false, aler
 export const holdsTheApp = (answer: AppHolder): boolean => NAMES_A_HOLDER[answer.holder];
 
 /**
+ * What `appHolderText` leaves out of a wait a failed tree read stopped: the read error's later lines (AppHolder's
+ * `readAdvice`), which the reply says once on its own `↳ read error` line (ui-tree/miss.ts#readAdviceLine; A203) — a
+ * launch's under its `⚠` line (mcp/tool-text.ts#launchText, the flow engine's `advise`), a link's under its own.
+ */
+export const heldReadAdvice = (answer: AppHolder): string | undefined =>
+  answer.holder === 'unknown' && answer.wait === 'unchecked' ? answer.readAdvice : undefined;
+
+/**
  * The text of `answer` for `subject`: a named holder's sentences, what the wait did not confirm (unknownText), and none
  * when there is nothing to say. Exhaustive: a new kind does not compile until it is worded.
  */

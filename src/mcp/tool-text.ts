@@ -15,7 +15,8 @@ import { everyNode, type AppHolder, type Platform, type Stroke, type UiNode } fr
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
 import { rectText } from '../ui-tree/geometry.js';
-import { appHolderText, holdsTheApp } from '../interact/app-holder-text.js';
+import { appHolderText, heldReadAdvice, holdsTheApp } from '../interact/app-holder-text.js';
+import { readAdviceLine } from '../ui-tree/miss.js';
 import type { Direction } from '../interact/swipe.js';
 import { launchedLine, WIPE_LABEL, type Launched } from '../flow/launch.js';
 import { ASSERT_TIMEOUT_MS } from '../verify/assert.js';
@@ -27,6 +28,12 @@ import { DISABLED_TAP, type TapMarks } from '../interact/tap.js';
  * line's shape for the tap, swipe, launch and deep-link replies (the flow's `⚠ …` trace lines carry the same words).
  */
 const warnLine = (note: string | undefined): string => (note !== undefined ? `\n⚠ ${note}` : '');
+
+/**
+ * A failed tree read's advice on its own line beneath the `⚠` note that quotes the read (ui-tree/miss.ts#readAdviceLine),
+ * or nothing.
+ */
+const adviceLine = (advice: string | undefined): string => (advice !== undefined ? `\n${readAdviceLine(advice)}` : '');
 
 /**
  * `Tapped <selector>`, then — when the tap went elsewhere than the centre
@@ -66,27 +73,30 @@ export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string
  * And on their own lines below, as swipeText lays out its note: `⚠ <note>`
  * when the launch said one (Launched.note — what holds the app,
  * adapters/types.ts#AppHolder, in interact/app-holder-text.ts's words),
- * then `⚠ clearState: <…>` when it wiped (with the session's count) — the
- * flow's `⚠ launch` and `⚠ clearState` trace lines, in the same words and
- * order.
+ * then `↳ read error: <…>` when that note quotes a failed tree read with later
+ * lines (Launched.readAdvice, A203), then `⚠ clearState: <…>` when it wiped
+ * (with the session's count) — the flow's `⚠ launch`, `↳ read error` and
+ * `⚠ clearState` trace lines, in the same words and order.
  * The `clearState:` label is kept because the flow line reads exactly so;
  * the note's `launch:` is not, the reply's first line already saying it.
  */
 export const launchText = (platform: Platform, launched: Launched): string =>
   `Launched ${launchedLine(launched, platform)}` +
   warnLine(launched.note) +
+  adviceLine(launched.readAdvice) +
   (launched.wiped !== undefined ? `\n${WIPE_LABEL}: ${launched.wiped}` : '');
 
 /**
  * `Opened <url> on <platform>`, and what the wait did not confirm on its own line as `⚠ <text>` (D49a: iOS's foreground
  * wait after a link to the project's own scheme, adapters/ios-foreground.ts — it leads with what to do), as launchText
- * lays out a launch's. When something holds the link instead (D54's system alert, D55's chooser), that is the headline.
- * The words, and which answers name a holder, are interact/app-holder-text.ts's; here is only where they go.
+ * lays out a launch's, with its `↳ read error` line beneath when the wait was stopped by a failed tree read whose
+ * error has later lines (A203). When something holds the link instead (D54's system alert, D55's chooser), that is the
+ * headline. The words, and which answers name a holder, are interact/app-holder-text.ts's; here is only where they go.
  */
 export const deepLinkText = (platform: Platform, url: string, answer: AppHolder): string => {
   const said = appHolderText({ link: url }, answer);
   const headline = holdsTheApp(answer) ? said : undefined;
-  return headline ?? `Opened ${url} on ${platform}` + warnLine(said);
+  return headline ?? `Opened ${url} on ${platform}` + warnLine(said) + adviceLine(heldReadAdvice(answer));
 };
 
 /**

@@ -9,6 +9,7 @@ import type { ExecFn, ExecResult } from '../../src/adapters/exec.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { appinfo } from '../helpers/simctl-appinfo.js';
 import { launchText } from '../../src/mcp/tool-text.js';
+import { EngineSession, launchApp } from '../../src/flow/launch.js';
 import { appHolderText } from '../../src/interact/app-holder-text.js';
 import { launchTextOf } from '../helpers/app-holder.js';
 import { IDB_TYPING } from '../helpers/ios-typing.js';
@@ -341,10 +342,44 @@ describe('IosAdapter.launch — the wait fails open: it never fails a launch and
     expect(sleeps).toEqual([]);
   });
 
+  // A203: the note quotes a read error's first line; its later lines ride on the answer as data, and the launch's
+  // reply says them once on A165's `↳ read error` line beneath the note.
+  const failingRead = (message: string) =>
+    new IosAdapter({
+      udid: 'AAAA-1111',
+      exec: async () => ({ stdout: Buffer.alloc(0), stderr: '' }),
+      treeSource: {
+        kind: 'idb',
+        read: () => Promise.reject(new Error('unused')),
+        applicationLabel: () => Promise.reject(new Error(message)),
+        dispose: () => Promise.resolve(),
+        ...IDB_TYPING,
+      },
+    });
+  const NOTE =
+    'could not check that com.app is in front (idb: connection refused) — for a moment after an app switch iOS can hand ' +
+    "idb the previous app's tree; read again before trusting a read (the screenshot switches before the tree)";
+
+  it("a read error with later lines: the note quotes its first line, the rest carried, said on the reply's `↳ read error` line", async () => {
+    const adapter = failingRead('idb: connection refused\nRestart idb:\n  idb kill');
+    expect(await adapter.launch('com.app')).toEqual({ holder: 'unknown', wait: 'unchecked', app: 'com.app', detail: NOTE, readAdvice: 'Restart idb: idb kill' });
+    const launched = await launchApp(adapter, undefined, new EngineSession(), { appId: 'com.app' });
+    expect(launchText('ios', launched)).toBe(`Launched com.app on ios\n⚠ ${NOTE}\n↳ read error: Restart idb: idb kill`);
+  });
+
+  it('…and one of one line carries none: the reply is the note alone', async () => {
+    const adapter = failingRead('idb: connection refused');
+    expect(await adapter.launch('com.app')).not.toHaveProperty('readAdvice');
+    const launched = await launchApp(adapter, undefined, new EngineSession(), { appId: 'com.app' });
+    expect(launchText('ios', launched)).toBe(`Launched com.app on ios\n⚠ ${NOTE}`);
+  });
+
   it('appinfo fails: stops after one read WITH a note quoting it — and the next launch asks again (a failure is not cached)', async () => {
     const d = device([BANK], new Error('Command failed: xcrun simctl appinfo\nmore'));
     const outcome = await d.adapter.launch('com.apple.MobileAddressBook');
     expect(launchTextOf(outcome)).toMatch(/^could not check that com\.apple\.MobileAddressBook is in front \(.*Command failed: xcrun simctl appinfo\) — /);
+    // No tree read failed: appinfo's later lines are no read error's advice (A203).
+    expect(outcome).not.toHaveProperty('readAdvice');
     expect(d.describeAlls()).toBe(1);
     expect(sleeps).toEqual([]);
     await d.adapter.launch('com.apple.MobileAddressBook');

@@ -70,6 +70,17 @@ describe('launch_app response line', () => {
     );
     expect(launchText('ios', { app: 'md.bank.app', note: undefined, wiped: undefined })).toBe('Launched md.bank.app on ios');
   });
+
+  // A203: a note that quotes a failed tree read's first line has its later lines beneath it, once, on A165's line —
+  // before the wipe's, the flow's order.
+  it('a note quoting a failed read: its advice on a `↳ read error` line right under it, then the wipe', () => {
+    expect(
+      launchText('ios', { app: 'dev.averi.lab', note: 'could not check (idb: connection refused)', readAdvice: 'Restart idb: idb kill', wiped: 'app state wiped (1 this session)' }),
+    ).toBe(
+      'Launched dev.averi.lab on ios (state cleared)\n⚠ could not check (idb: connection refused)\n↳ read error: Restart idb: idb kill\n' +
+        '⚠ clearState: app state wiped (1 this session)',
+    );
+  });
 });
 
 describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistinguishable from "no such element")', () => {
@@ -148,6 +159,16 @@ describe('deepLinkText', () => {
   it('without a note: the one line', () => {
     expect(deepLinkText('ios', 'averilab://d49', { holder: 'none' })).toBe('Opened averilab://d49 on ios');
     expect(deepLinkText('android', 'bank://home', { holder: 'none' })).toBe('Opened bank://home on android');
+  });
+
+  // A203: a link's wait stopped by a failed tree read — the advice under the ⚠ line that quotes the read's first line.
+  it('the wait stopped by a failed read: its advice on a `↳ read error` line under the ⚠ line, said once', () => {
+    const text = deepLinkText('ios', 'averilab://d49', { holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: 'could not check (idb: connection refused)', readAdvice: 'Restart idb: idb kill' });
+    expect(text).toBe(
+      'Opened averilab://d49 on ios\n⚠ averi could not check that dev.averi.lab came forward after the link: if iOS asks to ' +
+        'confirm it ("Open in “…”?"), the link waits behind the alert — take a screenshot, and if it shows a system alert, ' +
+        'answer it (every launch stays behind it until then). could not check (idb: connection refused)\n↳ read error: Restart idb: idb kill',
+    );
   });
 
   it('the wait unconfirmed: its text on a ⚠ line under it', () => {

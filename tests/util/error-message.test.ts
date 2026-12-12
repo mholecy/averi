@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorHeadline } from '../../src/util/error-message.js';
+import { errorAfterHeadline, errorHeadline } from '../../src/util/error-message.js';
 
 describe('errorHeadline', () => {
   it('is the first line of an Error message, the lines beneath it dropped', () => {
@@ -16,5 +16,16 @@ describe('errorHeadline', () => {
     expect(errorHeadline(42)).toBe('42');
     expect(errorHeadline(undefined)).toBe('undefined');
     expect(errorHeadline({ toString: () => 'custom\nrest' })).toBe('custom');
+  });
+});
+
+describe('errorAfterHeadline', () => {
+  it('is the lines beneath the headline, each trimmed, the empty ones dropped, as one line', () => {
+    expect(errorAfterHeadline(new Error('cause\n  Reconnect it:\n\n   adb reconnect  '))).toBe('Reconnect it: adb reconnect');
+  });
+
+  it('is undefined when there are none, or only blank ones', () => {
+    expect(errorAfterHeadline(new Error('cause'))).toBeUndefined();
+    expect(errorAfterHeadline(new Error('cause\n  \n'))).toBeUndefined();
   });
 });
