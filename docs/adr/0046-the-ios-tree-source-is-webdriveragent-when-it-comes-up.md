@@ -17,6 +17,7 @@ section. Amended 2026-12-11 (A190, A174: tests only — the two A179 guards no t
 tested on the runner) — its section. Amended 2026-12-12 (A175: a spawn's own exit is `quit`, and only a start that
 comes up takes a number) — its section. Amended 2026-12-12 (A191: each start opens a WebDriver session, and only an
 answer carrying it is our runner's; a lost session gives the start up instead of being made again) — its section.
+Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being opened waits for it) — its section.
 
 ## Context
 
@@ -714,7 +715,8 @@ What changes (adapters/wda.ts#WdaServer):
   `ensureRunning`'s fast path waits for it, and `quickSourceIfUp` asks nothing of it.
 - **An answer is taken only if it carries that start's session** (`WdaServer.ownAnswer`), for `source()`,
   `quickSourceIfUp()`, `activeAppInfo()` and a typing's success. `activeAppInfo()` asked while no start has its
-  session open (a start's session still being opened) is taken as before; a refusal reaches `WdaTreeSource`'s
+  session open (a start's session still being opened) was taken as before, until the A217 amendment below; a refusal
+  reaches `WdaTreeSource`'s
   failed ask like any other failure. Any other answer is refused: another id, null, no `sessionId`, or a body
   that is not an envelope. The refusal says the answer did not come from the WebDriverAgent this session started on
   the port, names what it carried (the id, quoted and cut to 64 characters, or "no session id"), and says the read was
@@ -736,8 +738,8 @@ taken when it carries start 1's session. A request cannot reach start 2's runner
 
 What stays open:
 
-- **`activeAppInfo` asked during a session's opening** is not checked: no start has its session open yet, and the
-  launch's foreground wait asks only `upGeneration`, which is already set then.
+- **`activeAppInfo` asked during a session's opening** was not checked: no start has its session open yet, and the
+  launch's foreground wait asks only `upGeneration`, which is already set then. Closed by the A217 amendment below.
 - **Another client replacing our session** (Appium, or a script `POST`ing `/session` on our port) now reads as a
   foreign runner: the start is given up. The give-up kills our xcodebuild without draining, so our runner, which
   answered, may still answer `/status` for a few seconds: a call in that time is refused by the claim as a port
@@ -792,3 +794,48 @@ Each guard was hand-mutated and killed:
 - `quickSourceIfUp` and `sourceAttempt` without `ownAnswer`;
 - `keys()` and `sourceAttempt` sending with no start up;
 - the refusal's id dropped from its text.
+
+## Amendment: A217 — `activeAppInfo` asked while a start's session is being opened waits for it (2026-12-12)
+
+From A191 (backlog row A217). A start is up (`upGeneration`) a moment before its session is open (`openSession`). The
+launch's foreground wait asks only `upGeneration`, so an `activeAppInfo` asked in that moment found no start with its
+session open and was asked unchecked: a stranger answering the port then was read as the launched app. The moment
+arises when a launch's `startBeforeLaunch` finds WDA already up because a concurrent read is bringing it up, or when a
+read starts WDA while a launch of an app whose WDA build is not cached waits.
+
+**Decision: `activeAppInfo` waits for the session, then asks on it** (adapters/wda.ts#WdaServer.activeAppInfo). The
+candidates, judged:
+
+- **Wait for the opening** (chosen). The opening is the attempt in flight (`ensureRunning`'s), bounded by its own
+  budget: `POST /session`, 2–3 ms measured (batch-10's G3 and G4), `SESSION_TIMEOUT_MS` asked at most twice, and the
+  drain of a start that cannot open one. Once open, the ask is checked like any other (`ownAnswer`). A start that does
+  not keep its session (it cannot be opened, the start is stopped, or a stranger's look gives it up) fails the ask as
+  not up (`notUp`, "/wda/activeAppInfo was not sent"), nothing sent: `WdaTreeSource` remembers it for that start, and
+  the launch's note says it could not check. The next read waits for the same opening (`ensureRunning` joins it), so
+  the wait costs a launch nothing a read after it would not pay.
+- **Decline, as a not-up WDA does.** The wait would then end `declined`, which is silent: the launch's check switched
+  off with nothing to say so, D48's bug, for every launch that lands in the moment.
+- **Wait in `startBeforeLaunch` instead.** It covers only the first case above, not a read that starts WDA after the
+  launch's own check.
+
+What does not change:
+
+- **A start up with its session open** is asked at once: the common path gains no wait.
+- **No start up** (`upGeneration` undefined): `WdaTreeSource.applicationLabel` declines with no call, as before.
+  `activeAppInfo` itself, asked then, still asks unchecked; no caller does (they ask `upGeneration` first).
+- **`quickSourceIfUp`** asks nothing of a start whose session is being opened (A191) and returns undefined: no alert
+  read, so the reply falls back to its note. Its read is an aid at the wait's bound, never a check, and waiting there
+  would add the opening to a reply that is already at its bound.
+
+Golden Changed 0 (no recording runs WdaServer). No device run: the wait is the opening the next read already waits for.
+
+Tests:
+- tests/adapters/wda.test.ts: `activeAppInfo` asked while the first start opens its session, and while a restart does
+  (start 1's session open, start 2's not yet): nothing is asked until the session is open, and a stranger's answer
+  then is refused and the start given up, never returned. Our runner's answer on the session is taken. A session that
+  cannot be opened, or a stop during the opening, fails the ask as not up with nothing asked.
+- tests/adapters/wda-tree-source.test.ts: `applicationLabel` asked during the opening asks only once it is open; a
+  stranger's answer throws, never a bundle, and our runner's names the app.
+
+Each guard was hand-mutated and killed: the old unchecked fallback restored; the wait dropped; the not-up early ask
+dropped; the not-up failure made an unchecked ask; the wait's catch dropped; the answer no longer checked.

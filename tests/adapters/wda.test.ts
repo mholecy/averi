@@ -743,6 +743,104 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
     expect(err?.message).toContain(server.logPath);
     server.stop();
   });
+
+  // ADR 0046's A217 amendment: a start is up (upGeneration) a moment before its session is open (openSession). An
+  // activeAppInfo asked then could not be told ours, so it waits for the session and is asked on it.
+  /**
+   * The `held`-th start's `POST /session` is held until `release()` (or `release('fail')`: it and every later one fail);
+   * /wda/activeAppInfo answers `active()`, whose `sessionId: null` fakeFetch stamps with the session open by then.
+   */
+  async function windowSetup(held: number, active: () => { status: number; body?: unknown }) {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (opensSession(url, req)) return SESSION_OPENED;
+      if (url.endsWith('/wda/activeAppInfo')) return active();
+      return { status: 200, body: { value: {}, sessionId: null } };
+    });
+    let reached!: () => void;
+    const atSession = new Promise<void>((r) => { reached = r; });
+    let release!: (how?: 'fail') => void;
+    let holding = true;
+    let failing = false;
+    const fetchFn: FetchFn = async (url, init) => {
+      if (init?.method === 'POST' && new URL(url).pathname === '/session') {
+        if (failing) throw new Error('ECONNRESET');
+        if (holding && spawner.spawns.length === held) {
+          holding = false;
+          reached();
+          failing = (await new Promise<'fail' | undefined>((r) => { release = r; })) === 'fail';
+          if (failing) throw new Error('ECONNRESET');
+        }
+      }
+      return fetcher.fn(url, init);
+    };
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const asked = () => fetcher.urls.filter((u) => u.endsWith('/wda/activeAppInfo'));
+    /** Brings starts up to the `held`-th, whose session is then being opened; `starting` is that start's attempt. */
+    const toWindow = async (): Promise<{ starting: Promise<unknown> }> => {
+      for (let n = 1; n < held; n++) {
+        await server.ensureRunning();
+        server.stop();
+      }
+      const starting = server.ensureRunning().catch((e: unknown) => e);
+      await atSession;
+      expect(server.upGeneration()).toBe(held);
+      return { starting };
+    };
+    return { server, spawner, asked, release: (how?: 'fail') => release(how), toWindow };
+  }
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+  const stranger = { value: { bundleId: 'com.stranger.app' }, sessionId: 'STRANGER' };
+
+  it.each([
+    ['the first start (no session open anywhere yet)', 1],
+    ['a restart (start 1\'s session open, start 2\'s not yet)', 2],
+  ])('activeAppInfo while %s opens its session: nothing is asked until it is open, and a stranger\'s answer then is refused, never returned', async (_what, held) => {
+    const { server, spawner, asked, release, toWindow } = await windowSetup(held, () => ({ status: 200, body: stranger }));
+    const { starting } = await toWindow();
+    const ask = server.activeAppInfo().then((v) => ({ v }), (e: Error) => ({ e }));
+    await settle();
+    expect(asked()).toEqual([]);
+    release();
+    await starting;
+    const got = await ask;
+    expect('e' in got && got.e.message).toMatch(/^WDA \/wda\/activeAppInfo was answered, but not by the WebDriverAgent this session started on port \d+ \(udid AAAA-1111\): the answer carries session "STRANGER"/);
+    expect(asked()).toHaveLength(1);
+    expect(server.upGeneration()).toBeUndefined();
+    expect(spawner.kills).toHaveLength(held);
+    server.stop();
+  });
+
+  it('activeAppInfo while the start opens its session: asked once it is open, and its answer carrying that session is taken', async () => {
+    const { server, asked, release, toWindow } = await windowSetup(1, () => ({ status: 200, body: { value: { bundleId: 'dev.averi.lab' }, sessionId: null } }));
+    const { starting } = await toWindow();
+    const ask = server.activeAppInfo();
+    await settle();
+    expect(asked()).toEqual([]);
+    release();
+    await starting;
+    await expect(ask).resolves.toEqual({ value: { bundleId: 'dev.averi.lab' }, sessionId: fakeSessionId(1) });
+    expect(server.upGeneration()).toBe(1);
+    server.stop();
+  });
+
+  it.each([
+    ['its session cannot be opened (the POST fails twice)', (s: { release: (how?: 'fail') => void; server: WdaServer }) => s.release('fail')],
+    ['it is stopped', (s: { release: (how?: 'fail') => void; server: WdaServer }) => { s.server.stop(); s.release(); }],
+  ])('activeAppInfo while the start opens its session, and %s: it fails as not up, nothing asked', async (_what, end) => {
+    const s = await windowSetup(1, () => ({ status: 200, body: stranger }));
+    const { starting } = await s.toWindow();
+    const ask = s.server.activeAppInfo().then(() => undefined, (e: Error) => e);
+    await settle();
+    end(s);
+    await starting;
+    expect((await ask)?.message).toMatch(/^WDA \/wda\/activeAppInfo was not sent: the start of WebDriverAgent it was meant for is no longer up on port \d+ \(udid AAAA-1111\)/);
+    expect(s.asked()).toEqual([]);
+    expect(s.server.upGeneration()).toBeUndefined();
+    s.server.stop();
+  });
 });
 
 /**

@@ -412,6 +412,35 @@ describe('WdaTreeSource.applicationLabel — which app WebDriverAgent reads, ask
     expect(asked(fetcher.urls)).toHaveLength(1);
   });
 
+  // ADR 0046's A217 amendment: WDA is up a moment before its start's session is open; a launch asking then waits for
+  // the session, so a stranger answering the port in that window is never read as the launched app.
+  it.each([
+    ['a stranger', { value: { bundleId: 'dev.averi.lab' }, sessionId: 'STRANGER' }, undefined],
+    ['our runner, on its session', ACTIVE_LAB, 'dev.averi.lab'],
+  ])('asked while the start\'s session is being opened, %s answering: asked only once it is open, and only our answer read', async (_what, body, bundleId) => {
+    let reached!: () => void;
+    const atSession = new Promise<void>((r) => { reached = r; });
+    let release!: () => void;
+    const { source, fetcher } = await setup(() => ({ status: 200, body }), undefined, (fn) => async (url, init) => {
+      if (init?.method === 'POST' && new URL(url).pathname === '/session') {
+        reached();
+        await new Promise<void>((r) => { release = r; });
+      }
+      return fn(url, init);
+    });
+    const starting = source.bringUp();
+    await atSession;
+    const label = source.applicationLabel().then((v) => ({ v }), (e: Error) => ({ e }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(asked(fetcher.urls)).toEqual([]);
+    release();
+    await starting;
+    const got = await label;
+    if (bundleId !== undefined) expect(got).toEqual({ v: { kind: 'bundle', bundleId } });
+    else expect('e' in got && got.e.message).toMatch(/^WDA \/wda\/activeAppInfo was answered, but not by the WebDriverAgent this session started/);
+    expect(asked(fetcher.urls)).toHaveLength(1);
+  });
+
   it.each([
     ['refused', () => 'refused' as const, /activeAppInfo request failed on port \d+ \(udid AAAA-1111\): ECONNREFUSED/],
     ['HTTP 500', () => ({ status: 500 }), /activeAppInfo failed: HTTP 500 on port \d+ \(udid AAAA-1111\)/],
