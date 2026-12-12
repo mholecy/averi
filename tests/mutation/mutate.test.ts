@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 import { GROUP_ENV, GROUPS } from '../../scripts/mutation/group.mjs';
 import {
-  checkFloors, GROUP_BOUND_MS, main, planRuns, readScope, scoreOf, spawnBounded,
+  checkFloors, GROUP_BOUND_MS, LOCK_LOST, main, planRuns, readScope, scoreOf, spawnBounded,
   type MutateDeps, type MutationReport, type Scope, type Spawned,
 } from '../../scripts/mutation/mutate.js';
 
@@ -263,6 +263,8 @@ function fakeDeps(o: {
   disk?: Map<string, OnDisk>;
   /** The lock is another run's: main gets this refusal. */
   lockedBy?: string;
+  /** The lock is found taken over when this group's update beats (the heartbeat between groups, or at its start). */
+  lostAt?: string;
 } = {}) {
   const events: string[] = [];
   /** What main did with the lock, apart from `events`: taken (its groups), each group's update, released. */
@@ -311,7 +313,17 @@ function fakeDeps(o: {
     lock: (planned) => {
       if (o.lockedBy !== undefined) return { refusal: o.lockedBy };
       locks.push(`lock ${planned.join(',')}`);
-      return { lock: { update: (group) => locks.push(`update ${group}`), release: () => locks.push('release') } };
+      let lost: string | undefined;
+      return {
+        lock: {
+          update: (group) => {
+            locks.push(`update ${group}`);
+            if (group === o.lostAt) lost = 'npm run mutate: this run (pid 1) lost reports/mutation/.lock: it now names pid 7';
+          },
+          lost: () => lost,
+          release: () => locks.push('release'),
+        },
+      };
     },
   };
   return { deps, events, out, locks };
@@ -507,6 +519,25 @@ describe('main — one mutation run at a time: the lock (A193)', () => {
     };
     await expect(main(['--group', 'core', '--force'], thrown.deps)).rejects.toThrow('torn');
     expect(thrown.locks).toEqual(['lock core', 'update core', 'release']);
+  });
+});
+
+describe('main — a lock taken over while the run goes stops it at the next group (A193 review)', () => {
+  it('found lost as a group starts: that group and the rest not run, exit 3 (LOCK_LOST), the new holder named once', async () => {
+    const { deps, events, out, locks } = fakeDeps({ lostAt: 'interact' });
+    expect(LOCK_LOST).toBe(3);
+    expect(await main(['--force'], deps)).toBe(LOCK_LOST);
+    expect(events.filter((e) => e.startsWith('spawn')).map((e) => e.split(' ')[1])).toEqual(['core', 'draw-order']);
+    expect(locks).toEqual(['lock ' + GROUPS.join(','), 'update core', 'update draw-order', 'update interact', 'release']);
+    expect(out.filter((l) => l.startsWith('E '))).toEqual([
+      'E npm run mutate: this run (pid 1) lost reports/mutation/.lock: it now names pid 7: the groups left are not run, as another run now measures this host',
+    ]);
+    expect(out.filter((l) => l.includes('not run: the lock was lost')).length).toBe(GROUPS.length - 2);
+  });
+
+  it('a failure before the loss: the exit is still LOCK_LOST, the loss being what stopped the run', async () => {
+    const { deps } = fakeDeps({ lostAt: 'draw-order', spawned: { core: { status: 1 } } });
+    expect(await main([], deps)).toBe(LOCK_LOST);
   });
 });
 

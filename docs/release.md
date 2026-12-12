@@ -80,7 +80,8 @@ them in the background.
 6. **Mutation, cold:** `npm run mutate -- --force` (every group: core, draw-order, interact, adapters, ocr-fold,
    batch, android, wda, reading, scene, then lab, each bounded at 600 s), exit 0. No other mutation run may share the
    host: one in any worktree of the repository holds its lock, and this one then refuses (exit 2) naming it; wait for
-   it to end rather than time this gate against its load. Each group's floors are met
+   it to end rather than time this gate against its load. A run whose lock another run took over stops before its
+   next group (exit 3): the gate is unproven, run it again alone. Each group's floors are met
    (`scripts/mutation/mutate.ts#checkFloors`). Keep the per-module score lines and the last lines, and record each
    group's time (`npm run mutate: <group> passed in N s`); a group over ~480 s on a quiet host means the next change to
    it moves a module out or adds a group (ADR 0038's threshold rule and its A21 amendment).

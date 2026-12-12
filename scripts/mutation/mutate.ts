@@ -277,7 +277,14 @@ const realDeps: MutateDeps = {
       wallNow: () => Date.now(),
       pid: process.pid,
       every: (ms, beat) => {
-        const timer = setInterval(beat, ms);
+        // A throw here would end the process with a Stryker group still running detached: warned, and beaten again.
+        const timer = setInterval(() => {
+          try {
+            beat();
+          } catch (e) {
+            console.error(`npm run mutate: the lock's heartbeat failed: ${e instanceof Error ? e.message : String(e)}`);
+          }
+        }, ms);
         timer.unref();
         return () => clearInterval(timer);
       },
@@ -332,10 +339,15 @@ async function runGroup(run: GroupRun, scope: Scope, deps: MutateDeps): Promise<
 }
 
 /**
- * The run: scope.json's groups checked (an error: exit 2, nothing started), the plan (a refusal: exit 2), the lock (held
- * by another run: exit 2, nothing started; released when the run ends), then each group in turn — the next one runs whatever the last one's result, unless an interrupt stopped it — and one summary
- * line per group. Its exit: 0 when every group passed, else the first failure's.
+ * The run: scope.json's groups checked (an error: exit 2, nothing started), the plan (a refusal: exit 2), the lock
+ * (held by another run, or not writable: exit 2, nothing started; released when the run ends), then each group in
+ * turn — the next one runs whatever the last one's result, unless an interrupt stopped it, or this run's lock was
+ * found taken over (`Lock.lost`, at a heartbeat or as the next group starts: exit 3, no further group started) — and
+ * one summary line per group. Its exit: 0 when every group passed, 3 when the lock was lost, else the first failure's.
  */
+/** main's exit when this run's lock was taken over or removed while it ran. */
+export const LOCK_LOST = 3;
+
 export async function main(args: readonly string[], deps: MutateDeps = realDeps): Promise<number> {
   const scope = deps.readScope();
   const errors = scopeErrors(scope);
@@ -362,7 +374,14 @@ export async function main(args: readonly string[], deps: MutateDeps = realDeps)
         summary.push(`npm run mutate: ${run.group} not run: the run was interrupted`);
         continue;
       }
-      held.lock.update(run.group);
+      if (held.lock.lost() === undefined) held.lock.update(run.group);
+      const lost = held.lock.lost();
+      if (lost !== undefined) {
+        if (exit !== LOCK_LOST) deps.error(`${lost}: the groups left are not run, as another run now measures this host`);
+        summary.push(`npm run mutate: ${run.group} not run: the lock was lost`);
+        exit = LOCK_LOST;
+        continue;
+      }
       const started = deps.now();
       const { code, interrupted } = await runGroup(run, scope, deps);
       const secs = Math.round((deps.now() - started) / 1000);

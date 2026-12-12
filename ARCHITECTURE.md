@@ -716,10 +716,10 @@ only what the tool descriptions do not already say:
   `scripts/mutation/scope.json` names, in eleven groups (`core`, `draw-order`, `interact`, `adapters`, `ocr-fold`,
   `batch`, `android`, `wda`, `reading`, `scene`, `lab`), and fails when a module's score drops below its floor; each
   group is one Stryker process bounded at 600 s, and one run at a time holds the repository's lock
-  (`scripts/mutation/lock.ts#acquireLock`). A branch that touches a scoped module, its tests or anything they import runs it cold
-  (`npm run mutate -- --force`) before merging; a cold run reads no incremental file, and each group's temp dir is in
-  the checkout's own reports/mutation/. scope.json holds each module's floor and latest baseline; earlier baselines
-  are in docs/mutation-ledger.md.
+  (`scripts/mutation/lock.ts#acquireLock`). A branch that touches a scoped module, its tests or anything they import
+  runs it cold (`npm run mutate -- --force`) before merging; a cold run reads no incremental file, and each group's
+  temp dir is in the checkout's own reports/mutation/. scope.json holds each module's floor and latest baseline;
+  earlier baselines are in docs/mutation-ledger.md.
 - **Releases** follow docs/release.md: gates A (off-device), B (Android) and C (iOS) before any version commit.
 
 ---
