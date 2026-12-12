@@ -1,5 +1,5 @@
 import type { DeviceAdapter, LaunchIntent, Platform } from '../adapters/types.js';
-import { appHolderText } from '../interact/app-holder-text.js';
+import { appHolderText, heldReadAdvice } from '../interact/app-holder-text.js';
 import type { AveriConfig } from './config.js';
 
 /**
@@ -126,6 +126,11 @@ export interface Launched {
    * tree next is what it warns about.
    */
   note?: string;
+  /**
+   * What `note` leaves out of the failed tree read it quotes (interact/app-holder-text.ts#heldReadAdvice): its
+   * `↳ read error` line, said once per reply (A203).
+   */
+  readAdvice?: string;
   /** The `⚠ clearState` sentence, with the session's count — set exactly when the launch wiped. */
   wiped?: string;
 }
@@ -174,6 +179,7 @@ export async function launchApp(
   return {
     app: appId + (activity === undefined ? '' : `/${activity.split('/').pop()}`),
     note: appHolderText({ app: appId }, answer),
+    readAdvice: heldReadAdvice(answer),
     wiped: clearState ? wipeSentence(session.recordClearState()) : undefined,
   };
 }

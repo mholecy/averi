@@ -1,7 +1,7 @@
 import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
-import { PersistentReadError, type UiNode } from '../../src/adapters/types.js';
+import { PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
@@ -5152,5 +5152,144 @@ flows:
     const fake = device(300);
     await FlowEngine.run(cfg, fake, { ...PRODUCTION(), pollMs: 2 }, { flow: 'tap_it' });
     expect(sleeps).toEqual([2]);
+  });
+});
+
+// A202: a failure's own line — `✗ <step>`, `⚠ reach <rung>`, `⚠ recovery <rung>` — quotes a read error the failure
+// carries after its headline, as the `optional:` skip line does: "Timed out … to appear" alone is a slow screen's words
+// on a device that was never read. The read error's later lines are said once per reply (A165's `↳ read error` line).
+describe('a failure line quotes the read error its failure carries (A202)', () => {
+  const OFFLINE = 'device offline\nReconnect it: adb reconnect';
+  const QUOTE = '(last UI tree read failed: device offline)';
+  const ladder = parseConfig(`
+app: { android: { package: md.bank.app } }
+states:
+  home:
+    detect: { element: { id: home } }
+    reach: [first, second]
+flows:
+  first:
+    steps:
+      - type: { value: down }
+      - tap: { id: menu, timeout: 50ms }
+  second:
+    steps:
+      - type: { value: up }
+      - tap: { id: menu, timeout: 50ms }
+  f:
+    steps:
+      - wait: { element: { id: home }, timeout: 50ms }
+`);
+  /** A device whose reads fail with OFFLINE while `offline`; `type: down` / `type: up` take it down and bring it back. */
+  const flaky = (offline: boolean) => {
+    resetLayout();
+    const fake = new FakeAdapter({ out: screen(el({ role: 'button', identifier: 'login' })), home: screen(el({ role: 'button', identifier: 'home' }), el({ role: 'button', identifier: 'menu' })) }, 'out');
+    const state = { offline };
+    const read = fake.uiTree.bind(fake);
+    fake.uiTree = async () => {
+      if (state.offline) throw new Error(OFFLINE);
+      return read();
+    };
+    const typeText = fake.typeText.bind(fake);
+    fake.typeText = async (text: string) => {
+      if (text === 'down') state.offline = true;
+      if (text === 'up') {
+        state.offline = false;
+        fake.current = 'home';
+      }
+      return typeText(text);
+    };
+    return { fake, state };
+  };
+
+  it('a failing step: its ✗ line says the read error\'s first line; the advice is said once, beneath the failure\'s headline', async () => {
+    const { fake } = flaky(true);
+    const error = (await FlowEngine.run(ladder, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    expect(error.trace.find((t) => t.action.startsWith('✗'))).toEqual({
+      action: '✗ wait id:"home"',
+      detail: `failed — Timed out after 50ms waiting for element id:"home" ${QUOTE}`,
+    });
+    expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+  });
+
+  it('…and a step that failed with its reads coming back: the ✗ line is its headline alone, as before', async () => {
+    const { fake } = flaky(false);
+    const error = (await FlowEngine.run(ladder, fake, FAST, { flow: 'f' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    expect(error.trace.find((t) => t.action.startsWith('✗'))).toEqual({
+      action: '✗ wait id:"home"',
+      detail: 'failed — Timed out after 50ms waiting for element id:"home"',
+    });
+    expect(error.message).not.toContain('read error');
+  });
+
+  it('a rung that failed on a read error, the next reaching the state: ✗ and ⚠ reach quote it, the advice once after the first', async () => {
+    const { fake } = flaky(false);
+    const trace = await FlowEngine.run(ladder, fake, FAST, { state: 'home' });
+    const tapTimedOut = `Timed out after 50ms waiting for element id:"menu" to appear ${QUOTE}`;
+    const at = trace.findIndex((t) => t.action.startsWith('✗'));
+    expect(trace.slice(at, at + 3)).toEqual([
+      { action: '✗ tap id:"menu"', detail: `failed — ${tapTimedOut}` },
+      { action: '↳ read error', detail: 'Reconnect it: adb reconnect' },
+      { action: '⚠ reach first', detail: `failed, escalating to second — ${tapTimedOut}` },
+    ]);
+    expect(trace.filter((t) => t.action === '↳ read error')).toHaveLength(1);
+    expect(trace.at(-1)).toEqual({ action: 'state home', detail: 'reached after second' });
+  });
+
+  it('a ladder that never reads: the last rung\'s ⚠ reach and the recovery\'s ⚠ lines quote it too, the advice said once in the failure', async () => {
+    const { fake, state } = flaky(true);
+    const typeText = fake.typeText.bind(fake);
+    fake.typeText = async (text: string) => {
+      await typeText(text);
+      state.offline = true; // `up` brings nothing back here
+    };
+    const error = (await FlowEngine.run(ladder, fake, FAST, { state: 'home' }).catch((e: unknown) => e)) as FlowError;
+    expect(error).toBeInstanceOf(FlowError);
+    const failures = error.trace.filter((t) => /^(✗|⚠ reach|⚠ recovery)/.test(t.action) && t.detail?.startsWith('failed') === true);
+    expect(failures.map((t) => t.action)).toEqual(expect.arrayContaining(['✗ tap id:"menu"', '⚠ reach first', '⚠ reach second', '⚠ recovery first']));
+    for (const t of failures) expect(t.detail).toContain(`to appear ${QUOTE}`);
+    expect(error.trace.map((t) => t.action)).not.toContain('↳ read error');
+    expect(error.message.match(/Reconnect it/g)).toHaveLength(1);
+  });
+});
+
+// A203: a launch whose foreground wait a failed tree read stopped — its `⚠ launch` line quotes the read's first line,
+// the advice it carries said once per run on the `↳ read error` line beneath the first.
+describe('a launch note that quotes a failed read says its advice once (A203)', () => {
+  const twice = parseConfig(`
+app: { ios: { bundleId: dev.averi.lab } }
+flows:
+  f:
+    steps:
+      - launch: {}
+      - launch: {}
+`);
+  const DETAIL = 'could not check that dev.averi.lab is in front (idb: connection refused)';
+  const launching = (answer: AppHolder) => {
+    const fake = new FakeAdapter(buildScreens(), 'dashboard');
+    fake.platform = 'ios';
+    fake.launch = async () => answer;
+    return fake;
+  };
+
+  it('two launches on a failing read: the advice after the first `⚠ launch` line, not after the second', async () => {
+    const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL, readAdvice: 'Restart idb: idb kill' });
+    const trace = await FlowEngine.run(twice, fake, FAST, { flow: 'f' });
+    expect(trace.slice(1, -1)).toEqual([
+      { action: 'launch', detail: 'dev.averi.lab' },
+      { action: '⚠ launch', detail: DETAIL },
+      { action: '↳ read error', detail: 'Restart idb: idb kill' },
+      { action: 'launch', detail: 'dev.averi.lab' },
+      { action: '⚠ launch', detail: DETAIL },
+    ]);
+  });
+
+  it('…and a note with no read error carried: no `↳` line', async () => {
+    const fake = launching({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: DETAIL });
+    const trace = await FlowEngine.run(twice, fake, FAST, { flow: 'f' });
+    expect(trace.map((t) => t.action)).not.toContain('↳ read error');
   });
 });

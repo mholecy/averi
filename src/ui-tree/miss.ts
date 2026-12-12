@@ -8,7 +8,7 @@ import { clippedOutText, revealText } from './sides.js';
 import { presentedLayerName, presentedRemedy } from './remedy-text.js';
 import { bareReadingOf, type BareReading } from './bare-tree.js';
 import { isBareTreeMemo } from './verdict.js';
-import { errorHeadline } from '../util/error-message.js';
+import { errorAfterHeadline, errorHeadline } from '../util/error-message.js';
 
 /**
  * WHY A WAIT ENDED UNANSWERED: the one decision behind every reply that says a target is not in the tree, or that a
@@ -314,12 +314,10 @@ export const unreadWords = (error: Error): string => `${READ_FAILED}: ${errorHea
  * stderr beneath its first line), trimmed and joined as one line — or `undefined` when it has none. A reply that
  * quotes a read error on one line says this once, as a `READ_ADVICE` line (A165): flow/engine.ts#FlowEngine's trace,
  * run/run-reply.ts#legText for the asserts; a thrown error carries it as data (`UnreadError`). Like `unreadWords`, the
- * scrubbed `message` alone (ADR 0043).
+ * scrubbed `message` alone (ADR 0043): util/error-message.ts#errorAfterHeadline, which an adapter's read error says
+ * through too (adapters/ios-foreground.ts's launch note).
  */
-export const unreadAdvice = (error: Error): string | undefined => {
-  const said = error.message.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '');
-  return said.length === 0 ? undefined : said.join(' ');
-};
+export const unreadAdvice = (error: Error): string | undefined => errorAfterHeadline(error);
 
 /** The label of the line a reply says a read error's advice on (`unreadAdvice`): `↳ read error: <advice>`. */
 export const READ_ADVICE = '↳ read error';

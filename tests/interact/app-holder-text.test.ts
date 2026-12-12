@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppHolder, ChooserSheet, LinkAlert } from '../../src/adapters/types.js';
-import { appHolderText, holdsTheApp } from '../../src/interact/app-holder-text.js';
+import { appHolderText, heldReadAdvice, holdsTheApp } from '../../src/interact/app-holder-text.js';
 
 // A10 (ADR 0041's and ADR 0032's A10 amendments): every word about what holds the app, pinned through the module's one
 // interface: the subject (a link or an app) and the closed answer. The kind of holder decides the wording; no platform
@@ -81,6 +81,30 @@ describe('nothing known to hold it: the foreground wait could not confirm the ap
         'or another app may be in front — take a screenshot, and if it shows a system alert, answer it (every launch ' +
         `stays behind it until then). ${DETAIL}${TAIL}`,
     );
+  });
+});
+
+// A203: a wait a failed tree read stopped carries the read error's later lines; the text says its first line only.
+describe('heldReadAdvice: what the text leaves out of a failed read, for the reply\'s `↳ read error` line', () => {
+  it("an unchecked wait's carried advice, and the text without it", () => {
+    const stopped: AppHolder = { holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: 'x', readAdvice: 'Restart idb' };
+    expect(heldReadAdvice(stopped)).toBe('Restart idb');
+    expect(appHolderText({ app: 'dev.averi.lab' }, stopped)).toBe('x');
+  });
+
+  it('none for every other answer', () => {
+    expect(heldReadAdvice({ holder: 'unknown', wait: 'unchecked', app: 'dev.averi.lab', detail: 'x' })).toBeUndefined();
+    expect(heldReadAdvice({ holder: 'unknown', wait: 'saw', app: 'dev.averi.lab', detail: 'x' })).toBeUndefined();
+    expect(heldReadAdvice({ holder: 'unknown', wait: 'not-asked', app: 'dev.averi.lab' })).toBeUndefined();
+    expect(heldReadAdvice({ holder: 'none' })).toBeUndefined();
+  });
+
+  // Only an unchecked wait's: the types hold the field there alone, and this pins that the rule, not the field's
+  // presence, decides — an answer of another kind that somehow held one says none.
+  it("never another kind's, whatever it holds", () => {
+    const stray = (answer: object) => answer as AppHolder;
+    expect(heldReadAdvice(stray({ holder: 'unknown', wait: 'saw', app: 'dev.averi.lab', detail: 'x', readAdvice: 'Restart idb' }))).toBeUndefined();
+    expect(heldReadAdvice(stray({ holder: 'none', wait: 'unchecked', readAdvice: 'Restart idb' }))).toBeUndefined();
   });
 });
 

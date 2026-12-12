@@ -11,3 +11,14 @@ export const errorMessage = (e: unknown): string => (e instanceof Error ? e.mess
  * fail-closed reason quotes of an error.
  */
 export const errorHeadline = (e: unknown): string => errorMessage(e).split('\n')[0];
+
+/**
+ * What `errorHeadline` leaves out of an Error: its message's later lines, each trimmed, the empty ones dropped, joined
+ * as one line — or `undefined` when there are none. The scrubbed `message` alone, never `stderr`, `stdout`, `command`
+ * or `cause` (ADR 0043). A failed tree read's advice (ui-tree/miss.ts#unreadAdvice) and adapters/ios-foreground.ts's,
+ * which may not import ui-tree/.
+ */
+export const errorAfterHeadline = (error: Error): string | undefined => {
+  const said = error.message.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '');
+  return said.length === 0 ? undefined : said.join(' ');
+};

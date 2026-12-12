@@ -2297,3 +2297,24 @@ holds said it, and the failing run's comparison of that line with the carried wo
 
 **What it changes.** A fill's re-read failure's sentence (`last UI tree read failed:` before the read error's first
 line, its later lines beneath), and a flow's trace on such errors. Golden over tests/fixtures/truth: `## Changed: 0`.
+
+## Amendment: a failure's own line quotes the read error too (2026-12-12, A202, A203)
+
+A165 gave the read error's one-line quote and its advice to the `optional:` skip line, but a flow's failure lines
+quoted the failure by its headline alone (util/error-message.ts#errorHeadline): `✗ <step>: failed — Timed out …
+to appear`, `⚠ reach <rung>: failed …` and a salvage's or recovery's `⚠ <label>: failed …` read like a slow
+screen on a device that was never read, and their advice was said nowhere unless another line had quoted the same error. iOS's
+launch and link notes (adapters/ios-foreground.ts, `could not check that <app> is in front (<first line>)`) dropped a
+failed read's later lines the same way.
+
+**Decision.** Those flow lines say the failure as the skip line does: its headline, then the read-error parenthesis of
+a poll timeout whose last read failed, joined as one line (flow/engine.ts#failureQuote over
+ui-tree/read-tree.ts#readErrorLine), and advise what the failure carries (FlowEngine `logFailed`, A165's `advise` and
+`guard` unchanged). The foreground wait carries its failed read's later lines on AppHolder's `unchecked` answer as
+`readAdvice` (util/error-message.ts#errorAfterHeadline, the rule ui-tree/miss.ts#unreadAdvice now says through, since
+adapters/ may not import ui-tree/); launch_app's and open_deep_link's replies say it on a `↳ read error` line beneath
+the ⚠ line (mcp/tool-text.ts), and a flow's `launch` step advises it. An appinfo failure is no tree read and carries
+none. A failure with no read error, and a note with no later lines, read as before.
+
+**What it changes.** A flow's `✗`, `⚠ reach` and `⚠ <label>` lines on a failed read gain the parenthesis; an iOS
+launch or link stopped by a multi-line read error gains one line.

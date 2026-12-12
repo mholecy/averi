@@ -27,8 +27,9 @@ import { carriable, lastReadOf, missCarried, MissedError, missNote, missOf, miss
 import { isBareTreeMemo, type Verdict } from '../ui-tree/verdict.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds, parseDuration } from '../util/duration.js';
-// The engine quotes a thrown error by its first line (errorHeadline): a trace entry is a headline, and the rest of a
-// FlowError's message is the trace it already carries — repeating it inside itself reads as a second failure.
+// The engine quotes a thrown error by its first line (errorHeadline; a failed read's parenthesis joined on,
+// `failureQuote`): a trace entry is a headline, and the rest of a FlowError's message is the trace it already carries —
+// repeating it inside itself reads as a second failure.
 import { errorHeadline, errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
 import { UserRegexError } from '../util/user-regex.js';
@@ -464,22 +465,31 @@ class LostAfterSighting extends MissedError {
 /**
  * An optional step's skip reason when it is not "(not present)": the
  * headline, and — when the error is a poll timeout carrying a read error —
- * that parenthesis too, joined onto it as one line (read-tree.ts#readErrorLine
- * owns the shape, beside pollTimeoutMessage). The headline alone of a wait
- * whose last read failed is "Timed out … waiting for element X to appear",
- * which reads exactly like a slow screen; ElementNotFoundError is never
- * thrown in that case, so the skip line is the one place that tells a dead
- * device from an absent interstitial. Only that line: a FlowError's later
- * lines are its trace, and a skip line is one line. A timeout that says what
+ * that parenthesis too, joined onto it as one line (`failureQuote`;
+ * read-tree.ts#readErrorLine owns the shape, beside pollTimeoutMessage). The
+ * headline alone of a wait whose last read failed is "Timed out … waiting for
+ * element X to appear", which reads exactly like a slow screen;
+ * ElementNotFoundError is never thrown in that case, so the skip line is what
+ * tells a dead device from an absent interstitial. Only that line: a
+ * FlowError's later lines are its trace, and a skip line is one line. A timeout that says what
  * its last read saw — a flow wait's (`WaitMissedError`: an element's miss, or
  * the bare note of any wait or `branch:`), and the tap's or fill's on a bare
  * read (a MissedError carrying `bare`, interact/resolve.ts#notFound) — says
  * its note after the headline the same way: the note it says beneath.
  */
-const skipReason = (e: unknown): string => {
+const skipReason = (e: unknown): string =>
+  readErrorLine(errorMessage(e)) !== undefined ? failureQuote(e) : withMissNote(errorHeadline(e), missCarried(e));
+
+/**
+ * A failure as a trace line quotes it — the `✗ <step>`, `⚠ reach <rung>` and `⚠ <label>` lines (FlowEngine
+ * `logFailed`): its headline, and the read-error parenthesis of a poll timeout whose last read failed joined onto it as
+ * one line (read-tree.ts#readErrorLine), as the skip line says it (`skipReason`). The headline alone is "Timed out …
+ * to appear", a slow screen's words, on a device that was never read (A202). Its later lines are `logFailed`'s to say,
+ * once per reply, from what the error carries.
+ */
+const failureQuote = (e: unknown): string => {
   const readError = readErrorLine(errorMessage(e));
-  if (readError !== undefined) return `${errorHeadline(e)} ${readError}`;
-  return withMissNote(errorHeadline(e), missCarried(e));
+  return readError === undefined ? errorHeadline(e) : `${errorHeadline(e)} ${readError}`;
 };
 
 /**
@@ -907,23 +917,23 @@ export class FlowEngine {
         // call even on a screen that happens to be in the state, and a nested
         // refusal already looked.
         if (e instanceof OptionalNotSkipped && (await this.detects(state.detect, 0)).answer === 'yes') {
-          this.log(`⚠ reach ${flow}`, `failed — ${errorHeadline(e)} — state reached anyway`);
+          this.logFailed(`⚠ reach ${flow}`, `failed — ${failureQuote(e)} — state reached anyway`, e);
           this.log(`state ${name}`, `reached after ${flow}`);
           return;
         }
         if (isTerminal(e)) throw e;
-        const why = errorHeadline(e);
+        const why = failureQuote(e);
         // A throwing LAST rung is not the end of the ladder's obligations, it
         // is only the end of what the ladder can escalate to. Hand it to
         // salvage, which owes the caller the same two chances the loop gives
         // every other rung, then rethrow the ORIGINAL error.
         if (last) {
-          this.log(`⚠ reach ${flow}`, `failed — ${why}`);
+          this.logFailed(`⚠ reach ${flow}`, `failed — ${why}`, e);
           if (await this.salvageThrowingLastRung(name, state, flow)) return;
           throw e;
         }
         failed = true;
-        this.log(`⚠ reach ${flow}`, `failed, escalating to ${state.reach[i + 1]} — ${why}`);
+        this.logFailed(`⚠ reach ${flow}`, `failed, escalating to ${state.reach[i + 1]} — ${why}`, e);
       }
       // Only a rung that completed and has something after it earns a grace
       // window: the last one falls through to waitFor below (a far more
@@ -1087,7 +1097,7 @@ export class FlowEngine {
       return await fn();
     } catch (e) {
       if (noVerdictIn(e)) throw e;
-      this.log(`⚠ ${label}`, `failed — ${errorHeadline(e)}`);
+      this.logFailed(`⚠ ${label}`, `failed — ${failureQuote(e)}`, e);
       return undefined;
     }
   }
@@ -1272,7 +1282,7 @@ export class FlowEngine {
   private failed(step: Step, e: unknown): unknown {
     const seen = typeof e === 'object' && e !== null && this.loggedFailures.has(e);
     if ((this.swallowDepth === 0 || isTerminal(e)) && !seen) {
-      this.log(`✗ ${stepSummary(step, this.adapter.platform)}`, `failed — ${errorHeadline(e)}`);
+      this.logFailed(`✗ ${stepSummary(step, this.adapter.platform)}`, `failed — ${failureQuote(e)}`, e);
       if (typeof e === 'object' && e !== null) this.loggedFailures.add(e);
     }
     return e;
@@ -1334,13 +1344,15 @@ export class FlowEngine {
     // The launch itself — activity, adapter call, wipe count, wording — is
     // flow/launch.ts's; the step's app id is the
     // config's. Its caveat and its wipe each get a `⚠` line right under the
-    // line they qualify.
+    // line they qualify, the caveat's read error's advice (Launched.readAdvice)
+    // its `↳ read error` line once per run (`advise`).
     const launched = await launchApp(this.adapter, this.cfg, this.session, {
       ...spec,
       appId,
     });
     this.log('launch', launchedLine(launched));
     if (launched.note !== undefined) this.log('⚠ launch', launched.note);
+    this.advise(launched.readAdvice);
     if (launched.wiped !== undefined) this.log(WIPE_LABEL, launched.wiped);
   }
 
@@ -1852,16 +1864,26 @@ export class FlowEngine {
 
   /**
    * A read error's later lines (ui-tree/miss.ts#unreadAdvice) — what a one-line quote of it leaves out: the `optional:`
-   * skip line (the words its error carries, ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line
-   * — as one `READ_ADVICE` line after the line, or the assert block, that first quotes it, and never again in this run
-   * (A165). Every later quote of the same error is its first line alone, so a stuck idb probed ten times says its
-   * paragraph of advice once. `guard` drops the line when the error a run fails on carries the same words, which its
+   * skip line and a failure's `✗`, `⚠ reach` or `⚠ <label>` line (`logFailed`; the words their error carries,
+   * ui-tree/miss.ts#UnreadError), the `⚠ detect` line, a failed `assert` line, a launch's `⚠ launch` line — as one
+   * `READ_ADVICE` line after the line, or the assert block, that first quotes it, and never again in this run (A165).
+   * Every later quote of the same error is its first line alone, so a stuck idb probed ten times says its paragraph of
+   * advice once. `guard` drops the line when the error a run fails on carries the same words, which its
    * message says.
    */
   private advise(advice: string | undefined): void {
     if (advice === undefined || this.advised.has(advice)) return;
     this.advised.add(advice);
     this.log(READ_ADVICE, advice);
+  }
+
+  /**
+   * A failure's line (`failureQuote` says the error in it), then what that one-line quote leaves out of a read error the
+   * failure carries (ui-tree/miss.ts#readAdviceCarried) as `advise` says it: once per reply, after its first quote (A202).
+   */
+  private logFailed(action: string, detail: string, e: unknown): void {
+    this.log(action, detail);
+    this.advise(readAdviceCarried(e));
   }
 
   private log(action: string, detail?: string): void {
