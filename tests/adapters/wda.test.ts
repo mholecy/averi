@@ -725,13 +725,48 @@ describe('WdaServer.upGeneration and activeAppInfo — asked of a running WDA on
     server.stop();
   });
 
-  it('activeAppInfo on a server never started: it fails in WDA\'s words and starts nothing', async () => {
-    const { server, spawner, fetcher } = await upSetup(() => 'refused');
+  // ADR 0046's A224 amendment: with no start up, no answer could be told ours, so nothing is asked.
+  it('activeAppInfo on a server never started: it fails as not up, nothing sent, and starts nothing', async () => {
+    const { server, spawner, fetcher } = await upSetup();
     const err = await server.activeAppInfo().then(() => undefined, (e: Error) => e);
-    expect(err?.message).toContain(`port ${server.port} (udid AAAA-1111)`);
+    expect(err?.message).toMatch(/^WDA \/wda\/activeAppInfo was not sent: the start of WebDriverAgent it was meant for is no longer up on port \d+ \(udid AAAA-1111\)/);
     expect(err?.message).toContain(server.logPath);
-    expect(fetcher.urls).toEqual([`http://127.0.0.1:${server.port}/wda/activeAppInfo`]);
+    expect(fetcher.urls).toEqual([]);
     expect(spawner.spawns).toEqual([]);
+  });
+
+  it('activeAppInfo while a start is still in flight (spawned, /status not yet answered): it fails as not up at once — no wait for the bring-up, nothing sent', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let ready = false;
+    const fetcher = fakeFetch((url, req) => {
+      if (url.endsWith('/status')) return ready ? { status: 200, body: WDA_STATUS } : 'refused';
+      if (opensSession(url, req)) return SESSION_OPENED;
+      return { status: 200, body: { value: { bundleId: 'dev.averi.lab' }, sessionId: null } };
+    });
+    const server = new WdaServer({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
+    const starting = server.ensureRunning();
+    while (spawner.spawns.length === 0) await new Promise((r) => setTimeout(r, 2));
+    const asked = server.activeAppInfo().then(() => 'answered', (e: Error) => e);
+    const got = await Promise.race([asked, new Promise((r) => setTimeout(() => r('waited'), 200))]);
+    ready = true;
+    expect(got).toBeInstanceOf(Error);
+    expect((got as Error).message).toMatch(/^WDA \/wda\/activeAppInfo was not sent: /);
+    await asked;
+    expect(fetcher.urls.filter((u) => u.endsWith('/wda/activeAppInfo'))).toEqual([]);
+    await starting;
+    server.stop();
+  });
+
+  it('activeAppInfo after stop(): it fails as not up, nothing sent — never asked of what answers the port', async () => {
+    const { server, spawner, fetcher } = await upSetup();
+    await server.ensureRunning();
+    server.stop();
+    const before = fetcher.urls.length;
+    const err = await server.activeAppInfo().then(() => undefined, (e: Error) => e);
+    expect(err?.message).toMatch(/^WDA \/wda\/activeAppInfo was not sent: /);
+    expect(fetcher.urls.slice(before)).toEqual([]);
+    expect(spawner.spawns).toHaveLength(1);
   });
 
   it('activeAppInfo: a non-200 names the status, port and log path', async () => {

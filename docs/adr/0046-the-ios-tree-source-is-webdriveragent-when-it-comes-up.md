@@ -18,6 +18,7 @@ tested on the runner) — its section. Amended 2026-12-12 (A175: a spawn's own e
 comes up takes a number) — its section. Amended 2026-12-12 (A191: each start opens a WebDriver session, and only an
 answer carrying it is our runner's; a lost session gives the start up instead of being made again) — its section.
 Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being opened waits for it) — its section.
+Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section.
 
 ## Context
 
@@ -823,7 +824,8 @@ What does not change:
 
 - **A start up with its session open** is asked at once: the common path gains no wait.
 - **No start up** (`upGeneration` undefined): `WdaTreeSource.applicationLabel` declines with no call, as before.
-  `activeAppInfo` itself, asked then, still asks unchecked; no caller does (they ask `upGeneration` first).
+  `activeAppInfo` itself, asked then, still asked unchecked; no caller did (they ask `upGeneration` first). Closed by
+  the A224 amendment below.
 - **`quickSourceIfUp`** asks nothing of a start whose session is being opened (A191) and returns undefined: no alert
   read, so the reply falls back to its note. Its read is an aid at the wait's bound, never a check, and waiting there
   would add the opening to a reply that is already at its bound.
@@ -850,3 +852,24 @@ Each guard was hand-mutated and killed: the old unchecked fallback restored; the
 dropped; the not-up failure made an unchecked ask; the wait's catch dropped; the answer no longer checked; the
 post-wait re-check (`ownStart`) made `own` (a restart whose session cannot be opened: start 1's session would be
 asked).
+
+## Amendment: A224 — `activeAppInfo` with no start up fails as not up, nothing sent (2026-12-12)
+
+From A217 (backlog row A224). After A217, `activeAppInfo` asked with no start of ours up (`upGeneration` undefined)
+was the one ask left unchecked: it sent `GET /wda/activeAppInfo` and returned whatever answered the port. No caller
+reached it (`WdaTreeSource.applicationLabel` declines with no call when nothing is up), but a future caller would have
+read a stranger's bundle as the app's.
+
+**Decision: it fails as not up (`notUp`, "/wda/activeAppInfo was not sent"), nothing sent**
+(adapters/wda.ts#WdaServer.activeAppInfo). Every answer it returns now carries the session of the start it was asked
+of (`ownAnswer`). It still never starts WDA and does not wait for a start in flight that has not reached `/status`
+(that bring-up can take minutes, a build included): only a start already up and opening its session is waited for
+(A217). The only caller is unchanged: it asks `upGeneration` first, and a not-up failure thrown by the ask is
+remembered for that start like any failed ask.
+
+Golden Changed 0 (no recording runs WdaServer). No device run: no caller reaches the changed branch.
+
+Tests: tests/adapters/wda.test.ts — `activeAppInfo` on a server never started, after `stop()`, and while a start is in
+flight before `/status` answers: it fails as not up at once, nothing asked, nothing spawned (the "server never started"
+test, which pinned the unchecked ask, now pins the failure). Hand-mutated and killed: the unchecked ask restored (all
+three fail); the guard dropped (the in-flight case waits for the bring-up and asks).
