@@ -1,8 +1,8 @@
 import { channel } from 'node:diagnostics_channel';
 import { DEFAULT_TIMEOUT_MS, ExecError, execOptions, type ExecFn, type ExecResult } from './exec.js';
 import { shownArgs, shownCommand } from './failure-text.js';
-import { COMPANION_RECONNECTING, companionHeadline, companionTrouble } from './idb-companion.js';
 import { IdbHelperTimeout, type IdbHelper } from './idb-helper.js';
+import { withCompanionRecovery } from './idb-recovery.js';
 import { detectXcodeEnv } from './xcode-env.js';
 
 /** A number as IosAdapter writes one into an argv (`String(x)`, `String(ms / 1000)`). */
@@ -26,7 +26,8 @@ type Word = string | RegExp | typeof NUMS;
  * - D7b: every HID argv IosAdapter sends (ios.ts) — tap, longPress (`tap … --duration`), swipe, typeText (D24's
  *   split included: two `ui text`; the text after `--` (D74), so none is taken for an option), clearText
  *   (`key-sequence` 42… then 76…), pressKey (`key 40`, `button HOME`). Input: a helper that dies under one is NOT
- *   retried — the event may have reached the simulator (HID_ARGV, runIdb).
+ *   retried — the event may have reached the simulator (inputLost). The one input that runs again is one idb answered
+ *   it never connected for (idb-recovery.ts#withCompanionRecovery).
  * Exactly these shapes and nothing near them: an argv averi does not send, or a word out of shape (a number that is
  * no plain decimal, another button), is the CLI's. `describe --json` (the memoized viewport, one call an adapter)
  * stays on the CLI: not worth a shape.
@@ -131,101 +132,14 @@ interface IdbCallOptions {
 }
 
 /**
- * Each simulator's recovery in flight (recovered), settled once its second run has: that run is what starts the new
- * companion, and two started at once would each take the other's socket.
+ * One idb invocation, the way every idb caller makes it: one run of the argv (runOnce), and what a failure says of the
+ * simulator's companion acted on (idb-recovery.ts#withCompanionRecovery), which may run the argv once more. The
+ * caller's timeout is one budget over all of it.
  */
-const recoveries = new Map<string, Promise<void>>();
-
-/**
- * One idb invocation, the way every idb caller makes it (runOnce), and the one place that reads a failure for what it
- * says of the simulator's companion (idb-companion.ts; docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md,
- * amendment A229). Only a failure is read, so a success costs nothing. The error then starts with the cause and its
- * remedy; its fields are the failure's own.
- *
- * A registry entry whose socket file is gone (`unlinked`) is recovered from here: the entry is cleared and the same
- * argv runs once more, an input too. That is no repeated tap: fb-idb raises this error while it connects, before the
- * client that would send the event exists (tests/adapters/idb-companion-contract.test.ts holds it to that). No other
- * failure is run again, and averi stops no companion: it did not start it. A call that finds a recovery in flight waits
- * it out before its own run, the first one included. The caller's timeout is one budget over all of it.
- */
-export async function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions = {}): Promise<ExecResult> {
-  const deadline = performance.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-  const left = () => Math.floor(deadline - performance.now());
-  let first = opts;
-  if (recoveries.has(udid)) {
-    await othersDone(udid, left);
-    const timeoutMs = left(); // read once: a 0 passed on would read as no timeout given
-    if (timeoutMs <= 0) {
-      const { argv, typed } = withUdid(args, udid, opts.typed);
-      throw new ExecError({ command: shownCommand('idb', argv, typed), exitCode: null, stderr: '', timedOut: true, headline: COMPANION_RECONNECTING });
-    }
-    first = { ...opts, timeoutMs };
-  }
-  try {
-    return await runOnce(exec, udid, args, first);
-  } catch (e) {
-    const trouble = troubleOf(e);
-    if (trouble === undefined) throw e;
-    const again = trouble === 'unlinked' ? await recovered(exec, udid, left, (timeoutMs) => runOnce(exec, udid, args, { ...opts, timeoutMs })) : undefined;
-    if (again === 'waiting') throw (e as ExecError).withHeadline(COMPANION_RECONNECTING);
-    if (again?.ran === true) return again.result;
-    const failure = again === undefined ? e : again.failure;
-    const still = troubleOf(failure);
-    throw still === undefined ? failure : (failure as ExecError).withHeadline(companionHeadline(still, udid));
-  }
-}
-
-/** A call that ran out of time, or was killed, may have been connected: its stderr says nothing certain. */
-const troubleOf = (e: unknown) => (e instanceof ExecError && !e.didNotAnswer ? companionTrouble(e.stderr) : undefined);
-
-type SecondRun = { ran: true; result: ExecResult } | { ran: false; failure: unknown };
-
-/** Waits out the simulator's recovery in flight, within the budget: true when none is left and there is time to run. */
-async function othersDone(udid: string, left: () => number): Promise<boolean> {
-  for (let other = recoveries.get(udid); other !== undefined && left() > 0; other = recoveries.get(udid)) {
-    let timer: NodeJS.Timeout | undefined;
-    await Promise.race([other, new Promise<void>((r) => (timer = setTimeout(r, left())))]);
-    clearTimeout(timer);
-  }
-  return left() > 0;
-}
-
-/**
- * The second run; `waiting` when the budget went behind another call's recovery; undefined when there was none: the
- * entry would not clear, or the deadline came first.
- */
-async function recovered(
-  exec: ExecFn,
-  udid: string,
-  left: () => number,
-  run: (timeoutMs: number) => Promise<ExecResult>,
-): Promise<SecondRun | 'waiting' | undefined> {
-  const second = async (): Promise<SecondRun | undefined> => {
-    const timeoutMs = left();
-    if (timeoutMs <= 0) return undefined;
-    return run(timeoutMs).then(
-      (result) => ({ ran: true, result }),
-      (failure: unknown) => ({ ran: false, failure }),
-    );
-  };
-  if (recoveries.has(udid)) return (await othersDone(udid, left)) ? second() : 'waiting';
-  const recovery = clearEntry(exec, udid, left()).then((cleared) => (cleared ? second() : undefined));
-  const settled = recovery.then(() => {
-    recoveries.delete(udid);
-  });
-  recoveries.set(udid, settled);
-  return recovery;
-}
-
-/** `idb disconnect <udid>`: this simulator's registry entry alone, and no process. Whether it was cleared. */
-async function clearEntry(exec: ExecFn, udid: string, timeoutMs: number): Promise<boolean> {
-  if (timeoutMs <= 0) return false;
-  try {
-    await exec('idb', ['disconnect', udid], { env: await detectXcodeEnv(exec), timeoutMs });
-    return true;
-  } catch {
-    return false; // the call's own failure is the one said
-  }
+export function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions = {}): Promise<ExecResult> {
+  return withCompanionRecovery(exec, udid, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, (timeoutMs = opts.timeoutMs) =>
+    runOnce(exec, udid, args, { ...opts, timeoutMs }),
+  );
 }
 
 /**

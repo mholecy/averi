@@ -153,13 +153,13 @@
     "group": "adapters",
     "tests": ["tests/adapters/failure-text.test.ts"],
     "floor": 97,
-    "baseline": "98.71 % on 2026-12-12 (A208: causeFirstText says simctl's cause under its CoreSimulator header, SIM_HEADER and withoutSimHeader, held by tests/adapters/failure-text.test.ts; `npm run mutate -- --group core --force`, cold, 402 s, on main 199a5f26 at A208's merge, reproducing the branch's run): 312 mutants, 307 killed, 4 survived, 1 runtime error — none in the new code; the survivors and the runtime error are those of the 98.35 % entry. The floor stays"
+    "baseline": "98.73 % on 2026-12-22 (A229: commandFailureText takes the headline, held by tests/adapters/failure-text.test.ts; `npm run mutate -- --group adapters --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts`; exit 1 by design, the other adapters modules unmutated): 317 mutants, 312 killed, 4 survived, 1 runtime error. The floor stays"
   },
   "src/adapters/exec.ts": {
     "group": "adapters",
     "tests": ["tests/adapters/exec.test.ts", "tests/adapters/exec-home.test.ts"],
     "floor": 80,
-    "baseline": "83.91 % on 2026-12-22 (A229: ExecError.withHeadline, killed by tests/adapters/exec.test.ts; `npm run mutate -- --group adapters --force --mutate src/adapters/exec.ts`, 8 s; exit 1 by design, the other adapters modules unmutated): 87 mutants, 73 killed, 12 survived, 2 without coverage. The floor stays. Before: 82.05 % on 2026-12-12 (A166 with A165's review round: ExecError.causeFirst, killed by tests/adapters/exec.test.ts; `npm run mutate -- --group core --force`, cold, 417 s, on fix/a165-reply-wording-r2): 78 mutants, 64 killed, 12 survived, 2 without coverage — the same classes as before: execOptions' shape, the stdin guard and its optional chains, the cause's undefined arm and hostTmp's empty read. Floor 79 → 80, two under the score's whole number"
+    "baseline": "83.53 % on 2026-12-22 (A229: ExecError.withHeadline, its field copy shared with withNote, killed by tests/adapters/exec.test.ts; `npm run mutate -- --group adapters --force --mutate src/adapters/exec.ts,src/adapters/failure-text.ts`; exit 1 by design, the other adapters modules unmutated): 85 mutants, 71 killed, 12 survived, 2 without coverage. The floor stays"
   },
   "src/adapters/wda-runner.ts": {
     "group": "wda",

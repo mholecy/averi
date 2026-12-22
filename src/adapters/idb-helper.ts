@@ -11,11 +11,13 @@ import { shownCommand } from './failure-text.js';
  * What the helper answered for one argv: the CLI's exit code and its two streams, as the `idb` process would have
  * printed them — or why it did not:
  * - `died`: the helper went away after it took the request (`{"got": id}`, D7b), or with it unknown whether it did
- *   (judge): it may have run it — a read is retried on the CLI, an input is not (runIdb: the HID event may have
- *   reached the simulator).
+ *   (judge): it may have run it — a read is retried on the CLI, an input is not (idb.ts#inputLost: the HID event may
+ *   have reached the simulator).
  * - `unsent`: the helper never took it — the write failed (a pipe with no reader), or it died and its fd 3 ended with
  *   no ack: gen_main never saw it, and the caller runs the CLI, input or not.
- * A timeout is neither: it rejects (IdbHelperTimeout).
+ * An `answer` is a failure too when its code is not 0; one that says idb never connected to the companion can be run
+ * again, an input as well (idb-recovery.ts#withCompanionRecovery). A timeout is none of these: it rejects
+ * (IdbHelperTimeout).
  */
 export type IdbHelperReply = { kind: 'answer'; code: number; stdout: Buffer; stderr: string } | { kind: 'died' } | { kind: 'unsent' };
 

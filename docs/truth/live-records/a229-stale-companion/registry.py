@@ -1,4 +1,4 @@
-# run.sh's reading of idb's registry, and its restore. Usage: registry.py pid|path <state> <udid>
+# run.sh's reading of idb's registry, and its restore. Usage: registry.py pid <state> <udid>
 #   | restore <state> <backup> <udid>
 # restore looks at every OTHER simulator's entry of the backup. One that exists now is never touched, changed or not: it
 # is newer. One that is missing goes back only when its companion still answers a connect; else its udid is said. Written
@@ -65,5 +65,7 @@ def restore(state, backup, udid):
 verb, state, *rest = sys.argv[1:]
 if verb == 'restore':
     restore(state, *rest)
+elif verb == 'pid':
+    print(next((e.get('pid') for e in entries(state) if e['udid'] == rest[0]), 'none'))
 else:
-    print(next((e.get(verb) for e in entries(state) if e['udid'] == rest[0]), 'none'))
+    sys.exit(f'no such verb: {verb}')

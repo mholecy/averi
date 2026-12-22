@@ -1,7 +1,8 @@
 /**
  * What a failed idb call says about the simulator's idb companion, and what the agent reads for it. fb-idb starts one
  * companion a simulator, keeps its address in a registry file on the host, and reuses whatever that names; averi reads
- * neither. Pure: runIdb (idb.ts) asks it on a failure only, and acts on the answer. Measured in
+ * neither. Pure: every idb call goes through `idb.ts#runIdb`, whose recovery
+ * (idb-recovery.ts) asks it on a failure only, and acts on the answer. Measured in
  * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, amendment A229.
  *
  * - `stale`: the companion lives, and sent input before the simulator's last reboot. Its connection to the simulator's
@@ -39,5 +40,8 @@ export function companionHeadline(trouble: CompanionTrouble, udid: string): stri
     : `idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: \`idb disconnect ${udid}\``;
 }
 
-/** For a call that ran out of time behind another's recovery: the entry may name the fresh companion by now, so no command. */
-export const COMPANION_RECONNECTING = "another averi call is reconnecting this simulator's idb companion; repeat the step";
+/**
+ * For a call that ran out of time behind another's recovery, before any run of it connected. The entry may name the fresh
+ * companion by now, so no command.
+ */
+export const COMPANION_RECONNECTING = "nothing was sent: another averi call is reconnecting this simulator's idb companion; repeat the step";

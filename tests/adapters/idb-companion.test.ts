@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecError, type ExecFn, type ExecOptions } from '../../src/adapters/exec.js';
 import { shownCommand } from '../../src/adapters/failure-text.js';
 import { companionHeadline, companionTrouble } from '../../src/adapters/idb-companion.js';
@@ -26,7 +26,7 @@ const TCP_NO_HOST = "Failed to connect to companion at address TCPAddress(host='
 const STALE_LINE =
   "this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. " +
   `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "[i]db_companion.*${UDID}"; idb disconnect ${UDID}\``;
-const BUSY_LINE = "another averi call is reconnecting this simulator's idb companion; repeat the step";
+const BUSY_LINE = "nothing was sent: another averi call is reconnecting this simulator's idb companion; repeat the step";
 const GONE_LINE = `idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: \`idb disconnect ${UDID}\``;
 
 const TAP = ['ui', 'tap', '1', '2'];
@@ -290,15 +290,39 @@ describe('runIdb recovers from a registry entry whose socket file is gone', () =
     const h = deadHost();
     const first = runIdb(h.exec, UDID, READ);
     await settle();
-    const e = await failureOf(runIdb(h.exec, UDID, ['ui', 'text', '--', 'hunter2'], { timeoutMs: 20, typed: [3] }));
-    expect(e.message).toBe(`${BUSY_LINE}\nCommand timed out: idb ui text --udid ${UDID} -- <typed text>`);
-    expect(e.timedOut).toBe(true);
+    const e = await runIdb(h.exec, UDID, ['ui', 'text', '--', 'hunter2'], { timeoutMs: 20, typed: [3] }).catch((err: unknown) => err);
+    expect(e).not.toBeInstanceOf(ExecError); // no command ran, so none failed or timed out
+    expect((e as Error).message).toBe(BUSY_LINE);
     expect(h.calls).toHaveLength(3);
     const free = cli(undefined);
     await runIdb(free.exec, 'A9EC33DE-F20F-40D4-91F3-811203BE809C', TAP);
     expect(free.calls).toHaveLength(1);
     h.held[0]();
     await first;
+  });
+
+  it('the budget left after the wait is read once: its last millisecond is the run\'s timeout, never a 0 that reads as none', async () => {
+    const h = deadHost();
+    const timeouts: (number | undefined)[] = [];
+    const first = runIdb(h.exec, UDID, READ);
+    await settle();
+    let now = 0;
+    let step = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += step));
+    try {
+      const later = runIdb(async (_cmd, _args, opts) => {
+        timeouts.push(opts?.timeoutMs);
+        return { stdout: Buffer.from('ok'), stderr: '' };
+      }, UDID, TAP, { timeoutMs: 1000 });
+      now = 998;
+      step = 1; // each further read costs the millisecond: the first says 1 is left, a second would say 0
+      h.held[0]();
+      await first;
+      await later;
+    } finally {
+      clock.mockRestore();
+    }
+    expect(timeouts).toEqual([1]);
   });
 
   it('another simulator\'s recovery is its own', async () => {

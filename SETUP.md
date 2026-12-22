@@ -376,8 +376,9 @@ one happens by itself.
 - **iOS input fails with `this simulator's idb companion was started before the simulator's last reboot`, or an idb call
   with `idb's registry names a companion for this simulator that is gone`** — idb keeps one `idb_companion` per simulator
   and reuses it across reboots, though it can no longer send input after one. averi did not start it and does not stop
-  it: run the command the error gives, in your own terminal (an agent's sandboxed shell cannot signal the companion),
-  then repeat the step. Not `idb kill`: it stops every simulator's companion.
+  it: run the command the error gives, then repeat the step. The one with `pkill`, for the first error, goes in your own
+  terminal: an agent's sandboxed shell cannot signal the companion. The bare `idb disconnect <udid>`, for the second,
+  stops no process. Not `idb kill`: it stops every simulator's companion.
 - **iOS screenshots, color/OCR asserts or `ensure_state` fail with `idb screenshot - --udid …`, or an iOS screenshot
   baseline fails where it passed before** — averi captures the iOS screen with `idb screenshot` (through the same
   helper, or the `idb` CLI), on either tree source. It does not switch to simctl by itself when idb fails. Check that

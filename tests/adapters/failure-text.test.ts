@@ -16,6 +16,23 @@ const failed = (command: string, stderr: string, extra: { exitCode?: number | nu
 const RECORDED_CRASH = readFileSync(new URL('../fixtures/idb-ui-text-no-keycode-traceback-b1d-stderr.txt', import.meta.url), 'utf8');
 const CRASH_WITH_HOME = RECORDED_CRASH.replaceAll('"~/', `"${HOME}/`);
 
+describe('a headline (A229): the first line, under the same scrub', () => {
+  const base: CommandFailure = { command: 'idb ui tap 1 2', exitCode: 1, stderr: 'said', timedOut: false, headline: `see ${HOME}/x and ${PRIVATE}/tmp/a/b.sock, then \`idb disconnect U\`` };
+  const HEAD = 'see ~/x and <tmp>/b.sock, then `idb disconnect U`';
+
+  it.each([
+    ['a failure', {}, 'Command failed (exit 1): idb ui tap 1 2\nsaid'],
+    ['a timeout', { timedOut: true }, 'Command timed out: idb ui tap 1 2'],
+  ])('%s, its note last', (_, how, below) => {
+    expect(commandFailureText({ ...base, ...how }, hostOf(HOME))).toBe(`${HEAD}\n${below}`);
+    expect(commandFailureText({ ...base, ...how, note: 'n' }, hostOf(HOME))).toBe(`${HEAD}\n${below}\nn`);
+  });
+
+  it('the last resort leaves it out: nothing scrubs it there', () => {
+    expect(lastResortText(base)).toBe('Command failed (exit 1): idb');
+  });
+});
+
 describe('lastResortText: the words when wording throws', () => {
   it('names only the tool and the exit, or the timeout', () => {
     const base = { exitCode: 1, stderr: 'said', timedOut: false, note: 'n' };

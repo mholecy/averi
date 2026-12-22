@@ -973,7 +973,8 @@ registered with `idb connect`; the client's path to it is the same but for the a
 ### Decision
 
 - **On a failure only, in `idb.ts#runIdb`**, the one door of input and reads, helper and CLI. `idb-companion.ts` is pure:
-  idb's stderr to a kind, a kind to its words. No check on `select_device`: it would cost every success, and could accuse
+  idb's stderr to a kind, a kind to its words. `idb-recovery.ts#withCompanionRecovery` acts on it, around one run of the
+  argv it knows nothing of. No check on `select_device`: it would cost every success, and could accuse
   a healthy companion.
 - **The cause and remedy are the error's first line** (`exec.ts#ExecError.withHeadline`), since a flow quotes a failure by
   that line alone; idb's words stay beneath, and every field is the failure's own.
@@ -983,8 +984,10 @@ registered with `idb connect`; the client's path to it is the same but for the a
   no event was sent (tests/adapters/idb-companion-contract.test.ts, against the installed fb-idb). Nothing alive is cut
   off: with no socket file nobody can reach that companion. One recovery a simulator at a time, the second run included,
   since that run starts the companion: every other call of that simulator, one that starts meanwhile too, waits it out
-  before it runs. The caller's timeout is one budget over all of it; a call whose budget goes in that wait is told another
-  call is reconnecting the companion, and no command, since `idb disconnect` could then cut the fresh one.
+  before it runs. The caller's timeout is one budget over all of it; a call whose budget goes in that wait is told that
+  nothing was sent and another call is reconnecting the companion, and no command, since `idb disconnect` could then cut
+  the fresh one. When that call had not run at all its error is a plain one, no `ExecError`: no command failed or timed
+  out.
 - **Said, never run again**: the stale companion, `[Errno 61]`, a TCP companion (someone registered it by hand).
   **Neither**: `[Errno 1]`, a sandbox's refusal: the companion may be alive.
 

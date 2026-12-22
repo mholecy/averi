@@ -171,6 +171,13 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
   describe('the home it passes', () => {
     afterEach(() => vi.unstubAllEnvs());
 
+    it('leaves a headline too, whose field keeps every byte', () => {
+      vi.stubEnv('HOME', '/opt/me');
+      const headed = new ExecError({ command: 'c', exitCode: 1, stderr: 's' }).withHeadline('look in /opt/me/a');
+      expect(headed.message).toBe('look in ~/a\nCommand failed (exit 1): c\ns');
+      expect(headed.headline).toBe('look in /opt/me/a');
+    });
+
     it('is the real one: the rule only an own home has, past a word\'s start, reaches it', () => {
       vi.stubEnv('HOME', '/opt/me');
       expect(new ExecError({ command: 'c', exitCode: 1, stderr: 'https://h/opt/me/a' }).message).toBe('Command failed (exit 1): c\nhttps://h~/a');

@@ -14,7 +14,7 @@ subject's partly masked input reading by its length too, and node-words names th
 plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's reading with no bullet is printed all
 bullets too, and every selector and assert matches a masked reading as printed. Amended 2026-12-11 (A166): an idb tree
 read that failed says what failed first. Amended 2026-12-12 (A214): appinfo's failing stderr recorded on a device, the
-shape A208 assumed.
+shape A208 assumed. Amended 2026-12-22 (A229): a failure whose cause averi knows starts with a headline.
 
 ## Context
 
@@ -527,3 +527,21 @@ cause on the next line. A208's text holds as decided, now on recorded bytes, not
 Golden Changed 0. Tests: tests/adapters/failure-text.test.ts, A208's describe, pins both stderrs as recorded and the
 text averi makes of them.
 
+
+## Amendment: a headline goes through the seam (2026-12-22, backlog A229)
+
+A failure whose cause averi knows says it on the message's first line, where a flow's one-line quote reads it (ADR 0032's
+A229 amendment: an idb companion left from an earlier boot). `failure-text.ts#CommandFailure` takes that line as
+`headline`, beside `note`.
+
+**Decision.** `commandFailureText` puts the headline above the failure's own first line, inside the same host-path scrub,
+so the message is still one function's text. `exec.ts#ExecError.withHeadline` makes the new error, the old one its
+`cause`, and `ExecError.headline` keeps the line's every byte, as the other fields do. A command in a headline names a
+udid and no host path, so it stays runnable as printed. `lastResortText` leaves the headline out: nothing scrubs it there.
+
+`ExecError.causeFirst` returns the message of an error with a headline as it is, and does not go through
+`causeFirstText`: the headline is already what failed, first, and `causeFirstText` reads the argv from the first line.
+
+Every failure without a headline is byte-identical. Tests: tests/adapters/failure-text.test.ts (a headline's host paths,
+the timeout, the note, the last resort), tests/adapters/exec.test.ts, tests/adapters/idb-companion.test.ts (the commands
+whole).
