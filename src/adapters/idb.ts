@@ -153,11 +153,13 @@ export async function runIdb(exec: ExecFn, udid: string, args: string[], opts: I
   const left = () => Math.floor(deadline - performance.now());
   let first = opts;
   if (recoveries.has(udid)) {
-    if (!(await othersDone(udid, left))) {
+    await othersDone(udid, left);
+    const timeoutMs = left(); // read once: a 0 passed on would read as no timeout given
+    if (timeoutMs <= 0) {
       const { argv, typed } = withUdid(args, udid, opts.typed);
       throw new ExecError({ command: shownCommand('idb', argv, typed), exitCode: null, stderr: '', timedOut: true, headline: COMPANION_RECONNECTING });
     }
-    first = { ...opts, timeoutMs: left() };
+    first = { ...opts, timeoutMs };
   }
   try {
     return await runOnce(exec, udid, args, first);

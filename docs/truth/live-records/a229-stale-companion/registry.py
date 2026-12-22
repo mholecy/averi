@@ -1,7 +1,7 @@
 # run.sh's reading of idb's registry, and its restore. Usage: registry.py pid|path <state> <udid>
 #   | restore <state> <backup> <udid>
 # restore looks at every OTHER simulator's entry of the backup. One that exists now is never touched, changed or not: it
-# is newer. One that is missing goes back only when its companion still answers a connect; else it is printed. Written
+# is newer. One that is missing goes back only when its companion still answers a connect; else its udid is said. Written
 # under idb's own lock (<state>.lock, created exclusively, as fb-idb's companion_set.py does). Exit 1: not done.
 import json, os, socket, sys, time
 
@@ -57,9 +57,9 @@ def restore(state, backup, udid):
         if e in back:
             said.append(f"{e['udid']}: lost since the start, put back")
         elif e['udid'] not in now:
-            said.append(f"{e['udid']}: missing now, its companion does not answer, left out: {json.dumps(e)}")
+            said.append(f"{e['udid']}: missing now, its companion does not answer, left out")
         elif now[e['udid']] != e:
-            said.append(f"{e['udid']}: changed since the start, left as it is: {json.dumps(now[e['udid']])}, was {json.dumps(e)}")
+            said.append(f"{e['udid']}: changed since the start, left as it is")
     print('\n'.join(said) or 'other entries unchanged')
 
 verb, state, *rest = sys.argv[1:]

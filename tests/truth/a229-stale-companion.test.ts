@@ -46,7 +46,7 @@ describe.skipIf(!has('python3'))('registry.py restore', () => {
     put('state', [tcp('A', 2, 1)]);
     const r = await restore();
     expect(r.code).toBe(0);
-    expect(r.out).toMatch(/^A: changed since the start, left as it is/);
+    expect(r.out).toMatch(/^A: changed since the start, left as it is$/m);
     expect(state()).toEqual([tcp('A', 2, 1)]);
   });
 
@@ -57,7 +57,8 @@ describe.skipIf(!has('python3'))('registry.py restore', () => {
     const r = await restore();
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/^LIVE: lost since the start, put back/m);
-    expect(r.out).toMatch(/^GONE: missing now, its companion does not answer, left out: \{/m);
+    expect(r.out).toMatch(/^GONE: missing now, its companion does not answer, left out$/m);
+    expect(r.out).not.toMatch(/pid|127\.0\.0\.1|x\.sock/); // it lands in the committed run.log.txt
     expect(r.out).toMatch(/^NOSOCK: missing now, its companion does not answer/m);
     expect(state().map((e) => e.udid)).toEqual(['LIVE', 'NEW']);
     expect(existsSync(join(dir, 'state.lock'))).toBe(false);
