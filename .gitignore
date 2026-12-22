@@ -14,3 +14,5 @@ docs/truth/*.md.failed
 
 # npm run mutate (stryker.config.mjs): the reports, and the incremental file — a local convenience, never committed
 reports/mutation/
+# A229's owner script keeps it only when its restore failed: other simulators' udids and pids
+docs/truth/live-records/a229-stale-companion/registry-backup.json

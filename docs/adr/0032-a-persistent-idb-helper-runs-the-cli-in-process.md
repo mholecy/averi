@@ -36,6 +36,8 @@ Amended 2026-11-12 (A41a: the default tree source is `auto`, chosen lazily per a
 ONE source per adapter, never two trees; ADR 0046).
 Amended 2026-12-02 (A109: the section "Error parity" builds its ExecError from one object, `exec.ts#ExecFailure` —
 ADR 0043's A109 amendment; the replies byte for byte).
+Amended 2026-12-22 (A229: runIdb reads a failure for what it says of the simulator's companion, and recovers from one
+kind — see the amendment at the end).
 
 ## Context
 
@@ -148,9 +150,9 @@ D7 measured `ui tap` 219.0 → 96.5 ms through a persistent client (−122); D7b
   (`idb.ts#INPUT_LOST`; the first line is exec's, the second does not repeat the command — review round 1, NIT-2.) A
   disposed adapter under an input it took reads the same; one disposed under an input the helper had NOT taken (written,
   no ack) runs that input once on the CLI after the dispose — accepted (review of D7b): it runs once, as a CLI call in
-  flight at the dispose did before D7. Nothing in averi matches idb's input errors by text
+  flight at the dispose did before D7. Nothing in averi matched idb's input errors by text
   (grep of `src`, `tests`, `docs` 2026-10-31: callers read `ExecError.timedOut`, never the message), so no caller
-  changes.
+  changed. Since A229 `runIdb` itself matches two (the amendment at the end).
 - **A death before the helper took the request runs the CLI**, input or not — `gen_main` never saw it, so it runs
   once: the child has exited (`exitCode`/`signalCode` set, or stdin no longer writable) with its `exit` not handled
   yet — `run` declines, nothing is written; the write itself failed (EPIPE: a pipe with no reader took none of the
@@ -219,7 +221,7 @@ it; it is a ~1 s wait inside CoreSimulator, worst beside a `simctl spawn launchc
   1206×2622 frame) where simctl shows the app's background, and 16 corner pixels differ; the rest is equal (same size,
   same sRGB). The stability wait (`verify/capture.ts`) compares a pair of captures byte for byte: one from each source
   reads as a moving screen. So an idb failure is the answer — a plain Error whose first line is exec's (the command,
-  or its timeout) with the remedy after it (the companion, `idb list-targets`, the kill switch), exec's ExecError as
+  or its timeout) with the remedy after it (the companion, `xcrun simctl list devices booted` since A229, the kill switch), exec's ExecError as
   its `cause`: the remedy must sit on the line a capture's caller quotes
   (`util/error-message.ts#errorHeadline`); or, for bytes that are no PNG, the transport
   error naming `idb screenshot - --udid U` with the same remedy and the reboot.
@@ -262,7 +264,7 @@ it; it is a ~1 s wait inside CoreSimulator, worst beside a `simctl spawn launchc
 - `gen_main` is not public fb-idb API. An fb-idb that renames or reshapes it fails the import (no `ready`: the CLI
   serves) or answers differently — the contract test is what catches the latter on an upgrade.
 - A helper living for hours is unmeasured: leaks, a companion restarted under it (each call builds its client afresh,
-  as the CLI does, so a new companion should be found — not measured), grpc state across many calls.
+  as the CLI does, so a new companion is found: measured by A229), grpc state across many calls.
 - One request at a time: concurrent iOS calls still pay the CLI.
 - A HID event lost when the helper dies after it took the request (D7b) is reported, not repeated: the agent reads that the input may
   or may not have landed and must look before it repeats the step. A CLI killed mid-call left the same uncertainty,
@@ -938,3 +940,60 @@ throw, and the first failure is thrown. A later failure is thrown when the earli
 shutdown still closes. A failed open closes the server and the registry and throws its own error. A server that
 cannot be built still leaves the registry shut down. tests/differential/differential.test.ts replays a recording with
 one side's shutdown throwing: no diff, every call made, the stderr line said.
+
+## Amendment: a failure that is the companion's is said, one kind recovered (2026-12-22, backlog A229)
+
+From docs/bugs/2026-12-20-ios-idb-input-on-a-companion-bound-to-an-earlier-boot-passes-idbs-raw-error-through.md.
+fb-idb keeps one `idb_companion` a simulator and its address in a registry, one file for the host (`/tmp/idb/state`).
+
+### Measured
+
+On a scratch simulator (iPhone 17, iOS 27.0). The sandbox refuses unix sockets, so the companion listened on TCP and was
+registered with `idb connect`; the client's path to it is the same but for the address.
+
+- **A companion that sent input before a reboot sends none after it**: 9 reboots of 9, however young it was. Every input
+  verb exits 1 with `The dtuhidd connection (…) has been invalidated; …`; the screen did not move; it does not recover or
+  exit. Reads mostly work. One that had sent no input before the reboot worked (1 of 1): it connects at its first input.
+  So a companion older than the boot is not proof, and a check of process start against boot time would accuse a
+  healthy one. Killing `dtuhidd` within one boot never gave this error (4 of 4).
+- **An entry whose companion is gone stays.** Every call fails with `Failed to connect to companion at address …`
+  (`[Errno 2]`: no socket file; `[Errno 61]`: nobody listens), the next one too: fb-idb raises an `IdbException` there
+  and prunes on an `IdbConnectionException` only.
+- **`idb disconnect <udid>` clears that entry alone.** With the stale companion still listening it does not help (3 of
+  3): fb-idb connects to it again and registers it with no pid. Hence stop first, then clear, and by the udid in the
+  companion's argv rather than by a pid.
+- **`idb kill` is no remedy**: it clears every entry and kills every companion, and stops with a traceback at the first
+  pid that is gone, leaving the rest running and unregistered.
+- **`idb list-targets` drops every entry its shell cannot reach.** From a sandboxed shell it emptied the registry of a
+  live companion (seen 2026-12-22: `Failed to describe CompanionInfo(…), removing it`). averi's screenshot remedy and
+  SETUP.md advised it; both now name `xcrun simctl list devices booted`.
+- The helper keeps no connection: one helper process went from a healthy companion to a stale one, a dead one and a new
+  one, answering as the CLI did at each.
+
+### Decision
+
+- **On a failure only, in `idb.ts#runIdb`**, the one door of input and reads, helper and CLI. `idb-companion.ts` is pure:
+  idb's stderr to a kind, a kind to its words. `idb-recovery.ts#withCompanionRecovery` acts on it, around one run of the
+  argv it knows nothing of. No check on `select_device`: it would cost every success, and could accuse
+  a healthy companion.
+- **The cause and remedy are the error's first line** (`exec.ts#ExecError.withHeadline`), since a flow quotes a failure by
+  that line alone; idb's words stay beneath, and every field is the failure's own.
+- **averi stops no companion**: it did not start it, and another tool may be using it.
+- **One kind is recovered**: a domain socket whose file is gone. averi clears the entry and runs the same argv once more,
+  an input too. That is not the retry D7b forbids: fb-idb raises this error while it connects, before a client exists, so
+  no event was sent (tests/adapters/idb-companion-contract.test.ts, against the installed fb-idb). Nothing alive is cut
+  off: with no socket file nobody can reach that companion. One recovery a simulator at a time, the second run included,
+  since that run starts the companion: every other call of that simulator, one that starts meanwhile too, waits it out
+  before it runs. The caller's timeout is one budget over all of it; a call whose budget goes in that wait is told that
+  this idb call was not sent and another call is reconnecting the companion, and no command, since `idb disconnect` could then cut
+  the fresh one. When that call had not run at all its error is a plain one, no `ExecError`: no command failed or timed
+  out.
+- **Said, never run again**: the stale companion, `[Errno 61]`, a TCP companion (someone registered it by hand).
+  **Neither**: `[Errno 1]`, a sandbox's refusal: the companion may be alive.
+
+### Waits for the owner's run
+
+docs/truth/live-records/a229-stale-companion/run.sh, outside the sandbox: that the `pkill` line as worded stops the
+companion; that averi's second run starts a new companion on a real socket and the tap lands; and what a SIGKILL leaves.
+A socket file left behind should read `[Errno 61]`, which is only said; recovering from it too is open until measured.
+Two servers recovering one simulator at once are not coordinated, as fb-idb's own first start is not.

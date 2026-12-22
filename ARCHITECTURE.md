@@ -413,7 +413,8 @@ An `unauthorized` or `offline` Android device is listed and never picked; `adapt
 words why.
 
 A failed host command's words have one seam, `adapters/failure-text.ts#commandFailureText` (ADR 0043): every tool,
-error and trace line says the same, host paths stripped; the error's fields keep every byte for detectors.
+error and trace line says the same, host paths stripped, a known cause's `headline` first; the error's fields keep every
+byte for detectors.
 
 **Android** — pure `adb`:
 
@@ -446,7 +447,8 @@ error and trace line says the same, host paths stripped; the error's fields keep
   status band is `ios-screen-bands.ts`'s. A `clearState` launch empties the app's data container to a fresh install's
   folders (`ios-data-container.ts`, ADR 0047).
 - idb calls all go through `adapters/idb.ts#runIdb`; a persistent helper per adapter (`idb-helper.ts`) runs the CLI
-  in-process (ADR 0032). What iOS types, and through which path, is `ios-typing.ts`'s (ADR 0037).
+  in-process (ADR 0032); a failure that is the simulator's companion's gets its cause and remedy from
+  `idb-companion.ts`, and the one kind averi recovers from is `idb-recovery.ts`'s. What iOS types, and through which path, is `ios-typing.ts`'s (ADR 0037).
 - **Tree sources** — `adapters/ios-tree-source.ts#IosTreeSource` (`read()`, `applicationLabel()`, `dispose()`; and
   what follows from the backend: `typeable` and `typeWide()`, a text only WebDriverAgent types, typed or refused;
   `startBeforeLaunch()`, which words its own failure; `fallback`), chosen

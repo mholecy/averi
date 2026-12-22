@@ -48,7 +48,7 @@ export const IDB_SCREENSHOT_TIMEOUT_MS = DESCRIBE_ALL_TIMEOUT_MS;
  * timed-out call after its first line's command, and bytes that are no PNG — that one with the reboot advice added.
  */
 const idbCaptureRemedy = (reboot?: string): string =>
-  'check that its idb companion (idb_companion) is running and that `idb list-targets` lists the simulator as Booted; ' +
+  'check that `xcrun simctl list devices booted` lists the simulator and that its idb companion (idb_companion) is running; ' +
   'if it repeats, set AVERI_IOS_SCREENSHOT=simctl to capture through simctl' +
   (reboot === undefined ? '' : `, or ${reboot}`);
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -678,14 +678,15 @@ export class IosAdapter implements DeviceAdapter {
    * `idb screenshot -`, judged. A failed or timed-out call is exec's error (or runIdb's, alike) with the remedy put on
    * its FIRST line, after the command: that line is all a capture's callers quote, and without it an agent would read
    * only `Command failed (exit 1): idb screenshot - --udid U`, the companion's stderr below it unseen. The rest of the
-   * message (the stderr) follows, and the ExecError is the `cause`.
+   * message (the stderr) follows, and the ExecError is the `cause`. A failure whose cause runIdb knows starts with its
+   * own remedy already (ExecError.headline) and goes up as it is.
    */
   private async idbScreenshot(): Promise<Buffer> {
     let stdout: Buffer;
     try {
       ({ stdout } = await this.idb(['screenshot', '-'], IDB_SCREENSHOT_TIMEOUT_MS));
     } catch (e) {
-      if (!(e instanceof ExecError)) throw e;
+      if (!(e instanceof ExecError) || e.headline !== undefined) throw e;
       const [first, ...rest] = e.message.split('\n');
       throw new Error([`${first} — ${idbCaptureRemedy()}`, ...rest].join('\n'), { cause: e });
     }

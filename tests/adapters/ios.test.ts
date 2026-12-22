@@ -854,12 +854,12 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     expect(later.calls).toEqual(['idb screenshot - --udid AAAA-1111']);
   });
 
-  it('refuses bytes that are no PNG, naming the idb command, the companion and `idb list-targets`', async () => {
+  it('refuses bytes that are no PNG, naming the idb command, the companion and simctl\'s booted list', async () => {
     const { exec } = both(Buffer.alloc(0));
     await expect(new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).screenshot()).rejects.toThrow(
       '`idb screenshot - --udid AAAA-1111` on simulator AAAA-1111 returned 0 bytes — not a PNG, though the command ' +
         'reported success: the device transport failed (a dying or hung emulator / simulator), not the app\'s screen. ' +
-        'Check that its idb companion (idb_companion) is running and that `idb list-targets` lists the simulator as Booted; ' +
+        'Check that `xcrun simctl list devices booted` lists the simulator and that its idb companion (idb_companion) is running; ' +
         'if it repeats, set AVERI_IOS_SCREENSHOT=simctl to capture through simctl, or ' +
         'reboot the simulator (`xcrun simctl shutdown AAAA-1111 && xcrun simctl boot AAAA-1111`).',
     );
@@ -879,7 +879,7 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     const failed = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: 1, stderr: 'Failed to connect to companion' }));
     const got = await new IosAdapter({ udid: 'AAAA-1111', exec: failed.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
     const remedy =
-      ' — check that its idb companion (idb_companion) is running and that `idb list-targets` lists the simulator as Booted; ' +
+      ' — check that `xcrun simctl list devices booted` lists the simulator and that its idb companion (idb_companion) is running; ' +
       'if it repeats, set AVERI_IOS_SCREENSHOT=simctl to capture through simctl';
     expect(errorHeadline(got)).toBe('Command failed (exit 1): idb screenshot - --udid AAAA-1111' + remedy);
     expect((got as Error).message).toBe('Command failed (exit 1): idb screenshot - --udid AAAA-1111' + remedy + '\nFailed to connect to companion');
@@ -887,6 +887,14 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     const timedOut = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: null, stderr: '', timedOut: true }));
     const late = await new IosAdapter({ udid: 'AAAA-1111', exec: timedOut.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
     expect(errorHeadline(late)).toBe('Command timed out: idb screenshot - --udid AAAA-1111' + remedy);
+  });
+
+  it('says a companion in trouble by its own remedy alone, on the first line (A229)', async () => {
+    const stderr = 'The dtuhidd connection (x) has been invalidated; events sent on it would be discarded\n';
+    const failed = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: 1, stderr }));
+    const got = await new IosAdapter({ udid: 'AAAA-1111', exec: failed.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
+    expect(errorHeadline(got)).toMatch(/^this simulator's idb companion was started before .*`pkill -f "\[i\]db_companion\.\*AAAA-1111"; idb disconnect AAAA-1111`$/);
+    expect((got as Error).message).not.toContain('AVERI_IOS_SCREENSHOT');
   });
 
   it('nor when idb answers bytes that are no PNG', async () => {

@@ -156,8 +156,27 @@ describe('ExecError: its message is commandFailureText, its fields every byte (D
     expect(noted.stack).toContain('monkey printed: x');
   });
 
+  it('withHeadline: the line first, on the message and the stack, every field kept; causeFirst and withNote keep it first', () => {
+    const original = new ExecError({ command: 'idb ui tap', exitCode: 1, stderr: 'said', stdout: Buffer.from('out'), signal: null });
+    expect(original.headline).toBeUndefined();
+    const headed = original.withHeadline('why, and what to do');
+    expect(headed).toMatchObject({ command: 'idb ui tap', exitCode: 1, stderr: 'said', timedOut: false, signal: null, headline: 'why, and what to do', cause: original });
+    expect(headed.stdout).toBe(original.stdout);
+    expect(headed.message).toBe('why, and what to do\nCommand failed (exit 1): idb ui tap\nsaid');
+    expect(headed.stack).toContain('why, and what to do');
+    expect(headed.causeFirst()).toBe(headed.message);
+    expect(headed.withNote('a note').message).toBe(`${headed.message}\na note`);
+  });
+
   describe('the home it passes', () => {
     afterEach(() => vi.unstubAllEnvs());
+
+    it('leaves a headline too, whose field keeps every byte', () => {
+      vi.stubEnv('HOME', '/opt/me');
+      const headed = new ExecError({ command: 'c', exitCode: 1, stderr: 's' }).withHeadline('look in /opt/me/a');
+      expect(headed.message).toBe('look in ~/a\nCommand failed (exit 1): c\ns');
+      expect(headed.headline).toBe('look in /opt/me/a');
+    });
 
     it('is the real one: the rule only an own home has, past a word\'s start, reaches it', () => {
       vi.stubEnv('HOME', '/opt/me');
