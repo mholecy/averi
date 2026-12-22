@@ -60,6 +60,9 @@ The row is `ui-tree/draw-order.ts`'s `flatListReadingOrder`, and only the `targe
    `Tapped`, the unsafe direction; no remedy. A role container holding a plain React Native View (a ViewGroup) is
    marked since A42a — the lab's rn-banner-role (D77, captured live 2026-11-11 with every tap `Tapped` on the cover):
    every tap refused, every colour assert failing closed. No lab cell has the residual's shape.
+6. **A React Native wrapper that starts inside its content reads as drawn over it** (2026-12-22, A230; the lab's
+   rn-wrapper O): it lies whole in the target, as a badge or a banner would, so no question is asked and the refusal
+   stands, saying it may be the element's own wrapper. See the A230 amendment.
 
 ## Amendment: covers listed before the target (2026-10-19, round 8)
 

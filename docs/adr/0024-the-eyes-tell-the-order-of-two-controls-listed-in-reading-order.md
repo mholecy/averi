@@ -198,6 +198,9 @@ screenshot": "no scroll tells which is on top: a screenshot could not tell eithe
    three coincidences — a peer drawn in two tones, one matching the target, split on the target's edge — and is pinned
    as told in tests/verify/eyes-order.test.ts (`RESIDUAL`) so a change that closes it is seen. Only another signal
    (a device hit test, Rejected below as the mechanism) could close it.
+8. **A cover in its row's own colour** (2026-12-22, A230; the lab's rn-row S and M): refused where it shows past the
+   row on another colour (S, though the row's colour measures the same across it), read as the row's content where the
+   screen around is that colour too (M), the reply naming it. See the A230 amendment.
 
 ## Rejected
 

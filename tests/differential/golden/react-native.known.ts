@@ -31,8 +31,8 @@ const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 // cover in its row's own colour, is refused on its colour, which truth measures as the row's.
 const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
 const ROW = `${ANDROID_RN}/rn-row.xml`;
-const OFFSET_WRAPPER = 'residual:ADR 0015 A230 residual — a wrapper that starts inside its content reads as drawn over it';
-const SAME_COLOUR_COVER = 'residual:ADR 0024 A230 — a cover in its row\'s own colour is a cover';
+const OFFSET_WRAPPER = 'residual:ADR 0015 residual 6 — a wrapper that starts inside its content reads as drawn over it';
+const SAME_COLOUR_COVER = 'residual:ADR 0024 residual 8 — a cover in its row\'s own colour';
 
 export const reactNative: KnownFile = {
   family: 'react-native',
