@@ -87,6 +87,8 @@ describe('the cell catalog', () => {
       'react-native/rn-banner-role',
       'react-native/rn-spinner',
       'react-native/rn-disabled',
+      'react-native/rn-wrapper',
+      'react-native/rn-row',
       'held/held-no',
       'held/held-no-spinner',
       'held/held-spinners',
