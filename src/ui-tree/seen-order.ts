@@ -4,7 +4,8 @@ import type { UiNode } from '../adapters/types.js';
  * THE ORDER SEEN: what one screenshot showed of a node against a peer it overlaps — which of two controls a listing in
  * READING order does not order is drawn on top in their overlap (cover.ts#CoverOrder's `untold`;
  * docs/adr/0015-flat-list-reading-order-break.md, amended), or whether a text laid in a control's touch margin paints
- * anything over it there (cover.ts#marginText; docs/adr/0026-a-text-in-a-controls-touch-margin-is-judged-by-the-eyes.md).
+ * anything over it there (cover.ts#marginText; docs/adr/0026-a-text-in-a-controls-touch-margin-is-judged-by-the-eyes.md),
+ * or whether a link lying on a row is its own content (listed-beside.ts#linkOnRow; ADR 0024, its A230 amendment).
  * The eyes' second question answers both (ui-tree/eyes.ts#Eyes.order, judged by verify/eyes.ts#judgeOrder); this module
  * holds the answer as the draw order takes it — an INPUT of the pure draw order (draw-order.ts#drawOrder's `orderSeen`),
  * so the draw order stays synchronous and replayable, and a tree-only caller, which hands in none, keeps the listing's
@@ -23,15 +24,18 @@ import type { UiNode } from '../adapters/types.js';
  * - `under`: the peer is drawn over the node — the overlap shows the peer's colour;
  * - `clear`: the peer paints nothing over the node where they overlap — every pixel of the overlap is the colour of the
  *   node's own rows beside the peer (`beside`; `overlap` the overlap's): a text in the node's touch margin, drawn past
- *   what the node draws (draw-order.ts's `seenClear` row excuses it);
+ *   what the node draws (draw-order.ts's `seenClear` row excuses it) — or, of a `link`, the node's own colour runs on
+ *   under the peer's ink, and the peer shows no surface of its own past the node's edge;
  * - `untold`: the screenshot could not tell (`why`: the two look alike, a band shows the screen's own colour, no
  *   screenshot…) — the listing's order stands, and the sentence says why.
- * The colours are hexes, as the sentences and tests quote them.
+ * The colours are hexes, as the sentences and tests quote them. `link`: the pair was asked as a row's link
+ * (ui-tree/eyes.ts#ClearPair's `link`), so the sentences name it as one, not as a text in a touch margin.
  */
-export type PairSeen =
+export type PairSeen = { readonly link?: true } & (
   | { readonly seen: 'over' | 'under'; readonly overlap: string; readonly own: string; readonly other: string }
   | { readonly seen: 'clear'; readonly overlap: string; readonly beside: string }
-  | { readonly seen: 'untold'; readonly why: string };
+  | { readonly seen: 'untold'; readonly why: string }
+);
 
 /** One answer of the eyes' order question: the peer, and what was seen of the node against it (`PairSeen`). */
 export type OrderSeen = { readonly peer: UiNode } & PairSeen;
@@ -54,9 +58,8 @@ export function seenOrderOf(node: UiNode, seen: readonly OrderSeen[]): SeenOrder
 
 const withoutPeer = (s: OrderSeen | undefined): PairSeen | undefined => {
   if (s === undefined) return undefined;
-  if (s.seen === 'untold') return { seen: 'untold', why: s.why };
-  if (s.seen === 'clear') return { seen: 'clear', overlap: s.overlap, beside: s.beside };
-  return { seen: s.seen, overlap: s.overlap, own: s.own, other: s.other };
+  const { peer: _, ...pair } = s;
+  return pair;
 };
 
 /**

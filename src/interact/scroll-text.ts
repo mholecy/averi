@@ -7,6 +7,7 @@ import { tapPoint } from '../ui-tree/selectors.js';
 import { bareNote, ONLY_ZERO_AREA, TOP_LAYER_ONLY_HINT, unreadWords, withMissNote, withReadAdvice } from '../ui-tree/miss.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
 import { coverClause, marginBand, type Cover } from '../ui-tree/cover.js';
+import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
 import { presentedRemedy, presentedStop } from '../ui-tree/remedy-text.js';
 import { outsideItsScrollView, type ScrollViewCut } from '../ui-tree/standing.js';
 import { partlyUnderSystemBar, pinnedUnder, systemBarName, underSystemBar } from '../ui-tree/system-bar.js';
@@ -124,6 +125,8 @@ export interface ScrollUntilResult {
    * the edge it overlaps and how deep. The reply says so (ADR 0026); absent when none.
    */
   seenClear?: readonly { readonly by: QuotedNode; readonly edge: 'top' | 'bottom'; readonly depth: number }[];
+  /** Set likewise when what the eyes excused is a link on the row the target is (ui-tree/listed-beside.ts#ownContent): each read as its own content. The reply names them; absent when none. */
+  ownContent?: readonly QuotedNode[];
   /** Set when a sheet moved to another detent during the call — by a swipe or not (scroll-rounds.ts#DetentMove); the reply ends saying so. */
   detent?: DetentMove;
   /** Set when the strokes turned once from the caller's direction, the content proven exhausted that way (course.ts#EndTurn); the reply says so. */
@@ -159,7 +162,8 @@ export function scrollResult(o: Extract<ScrollOutcome, { kind: 'visible' }>): Sc
         ? { state: 'unlocated' }
         : undefined;
   const by = facts.covers.at(-1)?.node;
-  const seenClear = (facts.marginSeen ?? []).filter((m) => m.seen === 'clear').map(({ peer }) => ({ by: quoted(peer), ...marginBand(judged.node.rect, peer.rect) }));
+  const seenClear = (facts.marginSeen ?? []).filter((m) => m.seen === 'clear' && m.link !== true).map(({ peer }) => ({ by: quoted(peer), ...marginBand(judged.node.rect, peer.rect) }));
+  const content = ownContent(facts.marginSeen ?? []);
   return {
     swipes: o.swipes,
     visible: facts.visible,
@@ -171,6 +175,7 @@ export function scrollResult(o: Extract<ScrollOutcome, { kind: 'visible' }>): Sc
     ...(by !== undefined && { covered: { by: quoted(by), shows: facts.shows } }),
     ...(o.eyes !== undefined && { eyes: o.eyes }),
     ...(seenClear.length > 0 && { seenClear }),
+    ...(content.length > 0 && { ownContent: content.map((n) => quoted(n)) }),
     ...(o.detent !== undefined && { detent: o.detent }),
     ...(o.endTurn !== undefined && { endTurn: o.endTurn }),
   };
@@ -192,13 +197,13 @@ function underText({ judged, cover }: { readonly judged: Judged; readonly cover:
   const { facts } = judged.standing;
   const clause = coverClause(cover, { of: 'touch', ...(cover === facts.centreCover && { centre: tapPoint(judged.node) }) });
   if (cover.order.kind === 'overlaid') return clause;
-  // A text in its touch margin the eyes looked at (ADR 0026): what they saw, which kept the cover.
+  // A text in its touch margin (ADR 0026) or a link on it the eyes looked at: what they saw, which kept the cover.
   const looked = facts.marginSeen?.find((m) => m.peer === cover.node);
   const eyes =
     looked?.seen === 'untold'
       ? ` — a screenshot could not tell whether it draws over it (${looked.why})`
       : looked?.seen === 'under'
-        ? ` — a screenshot shows it drawn over its ${marginBandText(judged.node.rect, cover.node.rect)}`
+        ? ` — a screenshot shows it drawn over ${looked.link === true ? 'it' : `its ${marginBandText(judged.node.rect, cover.node.rect)}`}`
         : '';
   return `${clause} — ${percent(facts.shows)}% of it shows${eyes}`;
 }
@@ -319,7 +324,8 @@ export function describeScrollResult(r: ScrollUntilResult): string {
     const unjudged = r.eyes?.sees === 'unjudged' ? r.eyes : undefined;
     const visible = unjudged === undefined ? `visible after ${n}` : `visible by the tree after ${n}`;
     const eyes = unjudged === undefined ? '' : `; ${unjudgedText(unjudged)}`;
-    const clear = r.seenClear === undefined ? '' : ` — ${r.seenClear.map(seenClearText).join('; ')}`;
+    const excused = [...(r.seenClear ?? []).map(seenClearText), ...(r.ownContent ?? []).map(ownContentText)];
+    const clear = excused.length === 0 ? '' : ` — ${excused.join('; ')}`;
     const tail = `${clear}${eyes}${moving}${endTurnText(r.endTurn)}${detentText(r.detent)}`;
     // ADR 0013's T17 amendment: a stop the reply hedges — a flush edge no probe checked, a keyboard nothing
     // could place — opens with what is not confirmed, never `fully visible`: the hedge is the lead, not a `; but`.

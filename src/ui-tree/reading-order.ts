@@ -59,7 +59,7 @@ function listsInReadingOrder(parent: UiNode): boolean {
  * Native's flattened views). Only on a tree with `ancestry` (the caller's, dialect.ts#TreeDialect): not idb's flat
  * list, whose listing is its own (ADR 0015).
  */
-export function listsNestedReadingOrder(parent: Placed, ancestry: boolean): boolean {
+export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: boolean): boolean {
   return ancestry && listsInReadingOrder(parent.node);
 }
 

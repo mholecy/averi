@@ -5,6 +5,7 @@ import { emptyFrame, FRAME_EXCUSES, fillsScreen, isScrollIndicator, itemless, pl
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
+import { offsetWrapper } from './listed-beside.js';
 import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
@@ -1298,7 +1299,8 @@ const NOT_DRAWN = {
    * `clear`, ui-tree/seen-order.ts#PairSeen, `drawOrder`'s `orderSeen`) — every pixel of the overlap the colour of the
    * target's own rows beside it. Asked only of a text the tree suspects lies in the target's touch margin
    * (cover.ts#marginText: Compose dumps a control's touch target, grown to 48 dp past what it draws, and lays the next
-   * field's title there), so a tree-only caller, which hands in no order seen, keeps every such cover. `target` only, and
+   * field's title there), or of a link lying on a row (listed-beside.ts#linkOnRow: React Native lists the row's own
+   * content beside it; `clear` is then the row's colour running on under the link's ink), so a tree-only caller, which hands in no order seen, keeps every such cover. `target` only, and
    * one row, so `exposure`, `paintsOver` and the readers of both — the `fully` stop, the plain stop and the pixel
    * assert — agree. Beside the reading-order peers seen under the target (`exposure`'s `seenUnder` filter), not instead
    * of it: that one says which of two is on top, this one that the later of the two draws nothing over the other.
@@ -1843,6 +1845,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
           reach: { ...c.reach },
           order: { kind: peers?.unordered.has(c.placed) === true ? 'untold' : peers?.seenOver.has(c.placed) === true ? 'seenOver' : 'drawn' },
           presented: c.wholeScreen || about?.over.surface(c.placed) !== undefined,
+          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && offsetWrapper(c.placed.parent.node, ancestry, node, c.node) && { mayBeWrapper: true as const }),
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);

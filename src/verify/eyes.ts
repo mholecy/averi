@@ -1,7 +1,7 @@
 import type { DeviceAdapter, Rect, ScrollAxis, UiNode } from '../adapters/types.js';
 import { axisOfEdge, PIXEL_OVERLAP_SLACK, type Edge } from '../ui-tree/geometry.js';
 import type { FlushNeighbour } from '../ui-tree/later-edges.js';
-import { CLIP_LINE, unseen, type AroundStrip, type ClearPair, type Eyes, type EyesAnswer, type EyesQuestion, type OrderPair, type PairQuestion } from '../ui-tree/eyes.js';
+import { CLIP_LINE, unseen, type AroundStrip, type ClearPair, type Eyes, type EyesAnswer, type EyesQuestion, type OrderPair, type PairQuestion, type PastStrip } from '../ui-tree/eyes.js';
 import type { OrderSeen, PairSeen } from '../ui-tree/seen-order.js';
 import { errorHeadline } from '../util/error-message.js';
 import { measuredFrameFor, pngRegion, witnessScreen, type EdgeBounds, type MeasuredFrame, type RgbaImage } from './capture.js';
@@ -392,10 +392,11 @@ const AROUND_SHARE = 0.25;
  * 5. The overlap's dominant (of DOMINANT_SHARE) within EYES_APART_DE of exactly one side and farther than that
  *    tolerance from the other: that side is drawn on top. Else untold — a frame mid-fade reads a blend. The lab: 0.00
  *    to W's band, 17.69 to C's.
+ * Before them, a peer that may be the target's own wrapper is asked whether it paints anything at all (`judgeWrapper`).
  * docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
  */
 export function judgeOrder(png: RgbaImage, scale: number, q: PairQuestion): readonly OrderSeen[] {
-  if (q.asks === 'clear') return q.pairs.map((pair) => ({ peer: pair.peer, ...judgeClear(png, scale, pair) }));
+  if (q.asks === 'clear') return q.pairs.map((pair) => ({ peer: pair.peer, ...(pair.link === undefined ? judgeClear(png, scale, pair) : { ...judgeLink(png, scale, pair, pair.link.past), link: true as const }) }));
   return q.pairs.map((pair) => ({ peer: pair.peer, ...judgePair(png, scale, pair) }));
 }
 
@@ -421,10 +422,7 @@ export function judgeOrder(png: RgbaImage, scale: number, q: PairQuestion): read
  */
 function judgeClear(png: RgbaImage, scale: number, pair: ClearPair): PairSeen {
   const untold = (why: string): PairSeen => ({ seen: 'untold', why });
-  const beside = pair.beside.flatMap((r) => {
-    const at = pngRegion(r, scale, png);
-    return at === undefined || at.x1 - at.x0 < FLANK_MIN_PX || at.y1 <= at.y0 ? [] : [at];
-  });
+  const beside = landBeside(png, scale, pair.beside);
   if (beside.length === 0) return untold('no part of it shows beside the text');
   const own = sampleDominant(png, beside)?.rgb;
   if (own === undefined) return untold('it is not one colour beside the text');
@@ -441,23 +439,102 @@ function judgeClear(png: RgbaImage, scale: number, pair: ClearPair): PairSeen {
   return { seen: 'under', overlap: shows, own: rgbToHex(own), other: rgbToHex(commonestApart(png, overlap, own)) };
 }
 
-/** The commonest exact colour among `bounds`' pixels further than EYES_SAME_DE from `ref` (`judgeClear`'s ink); `ref` when none is. */
-function commonestApart(png: RgbaImage, bounds: EdgeBounds, ref: Rgb): Rgb {
+/** The strips of `rects` beside a node, landed whole in the png, each at least FLANK_MIN_PX wide. */
+function landBeside(png: RgbaImage, scale: number, rects: readonly Rect[]): EdgeBounds[] {
+  return rects.flatMap((r) => {
+    const at = pngRegion(r, scale, png);
+    return at === undefined || at.x1 - at.x0 < FLANK_MIN_PX || at.y1 <= at.y0 ? [] : [at];
+  });
+}
+
+/**
+ * A LINK ON ITS ROW, pure over a decoded png at `scale` px per tree unit (ui-tree/eyes.ts#ClearPair's `link`): is the
+ * link the row's own content, drawn on the row's surface, or a cover with a surface of its own? Its ink is on the row
+ * either way, so a dominant colour is asked for, not `judgeClear`'s strict count:
+ * 1. THE ROW'S COLOUR, the dominant beside the link on each side, all within EYES_SAME_DE of each other — else `untold`.
+ * 2. UNDER THE LINK that colour dominates too (DOMINANT_SHARE within EYES_SAME_DE) — else `under`: another surface.
+ * 3. PAST THE ROW (`past`, each strip at least FLANK_MIN_PX deep a pixel in from its edges): the strip shows the
+ *    screen beside it — else `under`: the link paints there, so it paints over the row too. This is what tells a cover
+ *    in the row's own colour (the lab's rn-row S), which rule 2 cannot. No one colour beside the strip: `untold`.
+ * Residual (ADR 0024, its A230 amendment): a cover in the row's colour where the screen around is that colour too (rn-row M), or one that
+ * ends within a few pixels of the row's edges, reads as content — the reply names it (listed-beside.ts#ownContentText).
+ */
+function judgeLink(png: RgbaImage, scale: number, pair: ClearPair, past: readonly PastStrip[]): PairSeen {
+  const untold = (why: string): PairSeen => ({ seen: 'untold', why });
+  const own = surfaceOf(png, landBeside(png, scale, pair.beside));
+  if (own === undefined) return untold('it is not one colour beside the link');
+  const at = pngRegion(pair.overlap, scale, png);
+  if (at === undefined) return untold('the overlap lies off the screenshot');
+  const shows = rgbToHex(sampleDominant(png, [at])?.rgb ?? own);
+  const under: PairSeen = { seen: 'under', overlap: shows, own: rgbToHex(own), other: rgbToHex(commonestApart(png, at, own)) };
+  if (nearShare(png, at, own, EYES_SAME_DE) < DOMINANT_SHARE) return under;
+  for (const { strip, outside } of past) {
+    const landed = pngRegion(strip, scale, png);
+    const inner = landed === undefined ? undefined : { ...landed, y0: landed.y0 + 1, y1: landed.y1 - 1 };
+    if (inner === undefined || inner.y1 - inner.y0 < FLANK_MIN_PX) continue;
+    const rows = landBeside(png, scale, outside).map((b) => ({ ...b, y0: inner.y0, y1: inner.y1 }));
+    const screen = surfaceOf(png, rows);
+    if (screen === undefined) return untold('the screen beside the link past its edge is not one colour');
+    if (nearShare(png, inner, screen, EYES_SAME_DE) < DOMINANT_SHARE) return under;
+  }
+  return { seen: 'clear', overlap: shows, beside: rgbToHex(own) };
+}
+
+/** The one colour that fills most of every one of `strips` (DOMINANT_SHARE within EYES_SAME_DE); undefined when there is none, or no strip. */
+function surfaceOf(png: RgbaImage, strips: readonly EdgeBounds[]): Rgb | undefined {
+  const colour = strips.length === 0 ? undefined : sampleDominant(png, [...strips])?.rgb;
+  return colour !== undefined && strips.every((s) => nearShare(png, s, colour, EYES_SAME_DE) >= DOMINANT_SHARE) ? colour : undefined;
+}
+
+/** The least ink, in square tree units, that `judgeWrapper` takes for the target drawn in the overlap: past a few stray or antialiased pixels, less than one character. */
+const INK_MIN = 16;
+
+/**
+ * A TARGET IN ITS OWN WRAPPER (ui-tree/eyes.ts#OrderPair's `wrapper`): `over` when the peer paints nothing — each of
+ * its bands beside the overlap, and everything around it, one colour, the GROUND (LINE_SHARE within EYES_SAME_DE) — and
+ * the overlap shows something else, past `others`' rects: what draws there is the target. Undefined otherwise, and
+ * `judgePair`'s rules answer. Its opacity guard cannot: it reads a band in the colour around it as a peer that may
+ * draw nothing, which is what a bare wrapper is. Only of that shape: any childless peer asked so, a white row over a
+ * white card would read as the card's content on top (the lab's chooser-over-list, a flat list, never asked).
+ * Residual (ADR 0024, its A230 amendment): a cover of that shape and colour whose picture the tree does not list.
+ */
+function judgeWrapper(png: RgbaImage, scale: number, pair: OrderPair, bands: readonly EdgeBounds[], around: readonly EdgeBounds[]): PairSeen | undefined {
+  const overlap = pngRegion(pair.overlap, scale, png);
+  if (pair.wrapper === undefined || bands.length === 0 || around.length === 0 || overlap === undefined) return undefined;
+  const ground = sampleDominant(png, [...bands])?.rgb;
+  if (ground === undefined || ![...bands, ...around].every((b) => oneColour(png, b, ground))) return undefined;
+  const others = pair.wrapper.others.flatMap((r) => pngRegion(r, scale, png) ?? []);
+  const { colour, count } = inkApart(png, overlap, ground, others);
+  if (count < INK_MIN * scale * scale) return undefined;
+  return { seen: 'over', overlap: rgbToHex(colour), own: rgbToHex(colour), other: rgbToHex(ground) };
+}
+
+/** The pixels of `bounds` outside every one of `except` that lie further than EYES_APART_DE from `ground`: how many, and the commonest of their colours (`ground` when none). */
+function inkApart(png: RgbaImage, bounds: EdgeBounds, ground: Rgb, except: readonly EdgeBounds[]): { readonly colour: Rgb; readonly count: number } {
+  const kept = [...colourCounts(png, bounds, except)].filter(([rgb]) => distance(rgb, ground) > EYES_APART_DE);
+  const [colour] = kept.reduce<readonly [Rgb, number]>((best, c) => (c[1] > best[1] ? c : best), [ground, 0]);
+  return { colour, count: kept.reduce((sum, [, n]) => sum + n, 0) };
+}
+
+/** How often each exact colour occurs in `bounds`, outside every one of `except`. */
+function colourCounts(png: RgbaImage, bounds: EdgeBounds, except: readonly EdgeBounds[] = []): (readonly [Rgb, number])[] {
   const { data, width } = png;
   const counts = new Map<number, number>();
   for (let y = bounds.y0; y < bounds.y1; y++) {
     for (let x = bounds.x0; x < bounds.x1; x++) {
+      if (except.some((e) => x >= e.x0 && x < e.x1 && y >= e.y0 && y < e.y1)) continue;
       const o = (y * width + x) * 4;
       const key = (data[o]! << 16) | (data[o + 1]! << 8) | data[o + 2]!;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
-  let best: [number, number] | undefined;
-  for (const [key, n] of counts) {
-    const rgb: Rgb = [key >> 16, (key >> 8) & 0xff, key & 0xff];
-    if (distance(rgb, ref) > EYES_SAME_DE && (best === undefined || n > best[1])) best = [key, n];
-  }
-  return best === undefined ? ref : [best[0] >> 16, (best[0] >> 8) & 0xff, best[0] & 0xff];
+  return [...counts].map(([key, n]) => [[key >> 16, (key >> 8) & 0xff, key & 0xff], n]);
+}
+
+/** The commonest exact colour among `bounds`' pixels further than EYES_SAME_DE from `ref` (`judgeClear`'s ink); `ref` when none is. */
+function commonestApart(png: RgbaImage, bounds: EdgeBounds, ref: Rgb): Rgb {
+  const apart = colourCounts(png, bounds).filter(([rgb]) => distance(rgb, ref) > EYES_SAME_DE);
+  return apart.reduce<readonly [Rgb, number]>((best, c) => (c[1] > best[1] ? c : best), [ref, 0])[0];
 }
 
 function judgePair(png: RgbaImage, scale: number, pair: OrderPair): PairSeen {
@@ -483,6 +560,8 @@ function judgePair(png: RgbaImage, scale: number, pair: OrderPair): PairSeen {
     { name: 'it', bands: land(pair.nodeBands), around: landAround(pair.nodeAround) },
     { name: 'the other', bands: land(pair.peerBands), around: landAround(pair.peerAround) },
   ] as const;
+  const bare = judgeWrapper(png, scale, pair, sides[1].bands, sides[1].around);
+  if (bare !== undefined) return bare;
   const colours: Rgb[] = [];
   for (const { name, bands } of sides) {
     if (bands.length === 0) return untold(`no part of ${name} shows beside the overlap`);
