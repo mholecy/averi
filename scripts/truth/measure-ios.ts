@@ -144,9 +144,9 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
     const { cell, tags } = SECURE_CELLS[app];
     await attempt(answer, cell, async () => {
       const state = await lab.launch(cell);
-      const read = async (when: string) => {
+      const read = async (keep?: string) => {
         const trees = await lab.trees();
-        for (const t of trees) leg.write(`${cell}.${when}${t.suffix}`, t.payload);
+        if (keep !== undefined) for (const t of trees) leg.write(`${cell}.${keep}${t.suffix}`, t.payload);
         return { idb: payloadOf(trees, 'idb'), wda: payloadOf(trees, 'wda') };
       };
       const empty = await read('empty');
@@ -160,13 +160,13 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
           await lab.tap(x, y);
           await leg.wait(FOCUS_MS);
           if ((await lab.state())?.fields?.[tag]?.focused !== true) throw new Error('the tap did not focus it');
-          const focused = await read(`${tag}.focused`);
+          const focused = await read();
           await lab.idb('ui', 'text', SECRET);
           // The point read first: it is one quick call, taken while the last character may still show.
           leg.write(`${cell}.${tag}.typed.idb-point.json`, (await lab.idb('ui', 'describe-point', '--json', String(Math.round(x)), String(Math.round(y)))).stdout);
-          const typed = await read(`${tag}.typed`);
+          const typed = await read();
           await leg.wait(UNMASKED_MS);
-          const settled = await read(`${tag}.settled`);
+          const settled = await read();
           const model = (await lab.state())?.fields?.[tag]?.value ?? null;
           const of = (tree: 'idb' | 'wda') => {
             const nodes = { empty: rawNode(empty[tree], id), focused: rawNode(focused[tree], id), typed: rawNode(typed[tree], id), settled: rawNode(settled[tree], id) };
@@ -178,6 +178,7 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
           if (model !== SECRET) answer.missing.push(`${cell} ${tag}: the model holds ${JSON.stringify(model)}, not the text typed`);
         });
       }
+      await read('typed-in');
     });
     await lab.close();
   }
