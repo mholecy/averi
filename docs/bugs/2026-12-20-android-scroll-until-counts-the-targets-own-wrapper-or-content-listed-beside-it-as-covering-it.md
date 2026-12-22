@@ -1,6 +1,7 @@
 # BUG: on Android, `scroll_until` refuses a React Native target as covered by its own wrapper View, or by a link laid inside it; averi never counts a node of the target's own ancestry or subtree in the dump, so the dump most likely listed them BESIDE the target (React Native's flattening), where every excuse for that shape asks for exact containment
 
-> **Status (2026-12-22): fixed on Android** at `fbae905b` (backlog A230; ADR 0015's and ADR 0024's A230 amendments).
+> **Status (2026-12-22): fixed on Android** at `fbae905b`, its misreads closed after review (backlog A230; ADR 0015's and
+> ADR 0024's A230 amendments).
 > The hypothesis below held: React Native mounts the content of a View with a `testID` beside it, and the dump lists
 > the two as siblings. averi now asks one screenshot whether the wrapper or the link paints anything over the target,
 > where it refused before.
@@ -14,7 +15,9 @@
 > - Still refused: a wrapper that starts inside its content (rn-wrapper O; the reply now says it may be the element's
 >   own), and a link with a control's role. Read as content though it is a cover: one in its row's own colour on a
 >   screen of that colour (rn-row M); the reply names it.
-> - WDA: nothing is claimed. The lab simulator could not be captured from the sandbox. The owner's command, the React
+> - A header with no colour of its own, as the reports' (rn-wrapper B), is told by its title alone, so every reply names
+>   the wrapper lying on it: a see-through layer would read the same.
+> - WDA: nothing is asked and nothing is claimed. The lab simulator could not be captured from the sandbox. The owner's command, the React
 >   Native lab app built and installed on that simulator first (fixtures/apps/rn/README.md):
 >   `node --import tsx scripts/truth/capture.ts --udid <lab simulator> --app react-native --cells rn-wrapper,rn-row --out tests/fixtures/truth/ios-rn-iphone17-ios27`.
 >   That run's manifest names the simulator "averi-lab iPhone 17"; another device needs an `--out` of its own.

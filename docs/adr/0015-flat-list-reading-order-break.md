@@ -860,12 +860,15 @@ rn-banner C. The tree lists a real cover and a wrapper alike, so no number separ
 to ask (`src/ui-tree/listed-beside.ts`); what the pixels must show is ADR 0024's A230 amendment. With no screenshot
 the refusal stands as before.
 
+**Only of a source measured to list so**: uiautomator's (`dialect.ts#TreeDialect.listsFlattenedBeside`). WDA's runs
+sorted by top hold SwiftUI's and UIKit's siblings too, and a labelled toast over a button had the wrapper's shape there.
+
 - `ownWrapper`: a bare childless frame (`container`, `other`, labelled or not) of the target's nested reading-order run
   that holds it to within 2 tree units.
 - `linkOnRow`: a later sibling of a childless row, or its text leaf; not interactive; in the row's columns;
-  more than half of it over the row; at most 6 dp past it above and below; never over the row's centre. So
-  what a tap on the row presses does not change. The 6 dp are 6/360 of the screen's shorter side, 18 px of 1080, the
-  density being untold.
+  at most 6 dp past it above and below; never over the row's centre. So
+  what a tap on the row presses does not change. The density being untold, the 6 dp are 6/360 of the screen's shorter
+  side, 18 px of 1080, and at most a sixth of the link's own height: the share alone is 13 dp on a tablet 800 dp wide.
 - `offsetWrapper`: a bare named frame on the target's own columns that does not hold it (O). It is asked nothing. The
   refusal says React Native may list an element's own wrapper beside it.
 
@@ -875,7 +878,7 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 
 - **O stays refused**: its wrapper lies whole in the header, as a badge or a banner would.
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
-- **WDA is unmeasured.** The shapes hold of any nested run in reading order, WDA's too, but no iOS capture of the two
-  cells exists; the bug note has the command.
+- **Under WDA the refusals stay.** Nothing is asked there: no iOS capture of the two cells exists. The bug note has the
+  command.
 - **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) is not this
   amendment's: backlog A231.

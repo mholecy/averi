@@ -275,33 +275,52 @@ stop, a tap or an assert that passed without one still takes none.
 
 **The wrapper (`OrderPair.wrapper`, `verify/eyes.ts#judgeWrapper`).** Item 3's opacity guard reads a band in the colour
 around it as a control that may draw nothing, and answers `untold`. For this shape that is the evidence sought. The
-target is `over` when all of the peer's bands and all that lies around it are one colour (90 % within ΔE 1), and the
-overlap shows at least 16 square units further than ΔE 2 from it, not counting where a third sibling is listed. Else
-the rules above answer. The shape limit is needed: asked of any childless peer, the rule read the lab's
+first condition is that all of the peer's bands and all that lies around it are one colour, the ground (90 % within
+ΔE 1). Ink in the overlap is not enough: a white cover with an icon, or a scrim, shows some. So the target itself must
+be seen there, where it sticks out past the peer (its own pixel or two of rounding), on every such side:
+
+- **It is drawn in a colour of its own there.** That line must run on unchanged into the overlap's line beside it (90 %
+  of its pixels within ΔE 1). Measured: exact on rn-wrapper H, L and D; K, a scrim (V) and a white cover (I) break it.
+- **It is drawn in the ground's colour** (a transparent header; the reports' own look, rn-wrapper B). A white cover
+  would continue that line too, so each of the target's own listed texts in the overlap must show at least 16 square
+  units of ink at its rect (further than ΔE 2 from the ground, not counting where a third sibling is listed). An opaque
+  cover blanks them. No listed text: refused. The answer is marked `byText`, for a see-through layer passes it, and
+  every reply that goes on names the peer (below).
+
+Else the rules above answer. The shape limit is needed: asked of any childless peer, ink read the lab's
 chooser-over-list R, under a white card, as tappable (pinned in tests/verify/eyes-listed-beside.test.ts).
 
 **The link (`ClearPair.link`, `judgeLink`).** ADR 0026's judge wants every pixel of the overlap the control's colour;
 a link's ink is there by right. So:
 
 1. The row's colour fills most (half) of each strip beside the link: else `untold`.
-2. It fills most of the overlap too: else `under`.
-3. Past the row's edge, where the link reaches 6 px or more past it, the link's strip shows what the screen shows
-   beside it there: else `under`.
+2. It fills three quarters of the overlap too: else `under`. The lab's links leave more; a badge or a chip less.
+3. No edge is drawn along the link's box, in the 4 px inside its four sides or outside its left and right: else
+   `under`. A border or a shadow is a surface's.
+4. Past the row's edge the link's strip shows what the screen shows beside it there, line by line, and over 90 % of a
+   strip 6 px deep or more: else `under`.
 
-Rule 3 is the stronger signal. A cover in the row's own colour passes rule 2, but it paints past the row as well.
-Measured: rn-row S, a real cover in its row's colour on a white screen, is refused by rule 3 alone.
+A cover in the row's own colour passes rule 2, but it paints past the row as well. Measured: rn-row S, a real cover in
+its row's colour on a white screen, is refused by rule 4 alone.
 
-**The reply names what was read as content**: `text "Zrušiť filter" (800,636 175x49) lies on it, read as its own
-content (React Native lists a row's link beside the row)`, in `scroll_until`'s success and in a passing `color` or
-`ocr` assert. A misread is then in front of the agent.
+**The reply names what may be a misread**: `text "Zrušiť filter" (800,636 175x49) lies on it, read as its own
+content (React Native lists a row's link beside the row)`, or `other id:… (…) lies on it, read as its own wrapper
+because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)`.
+A link is named in `scroll_until`'s success and in a passing `color` or `ocr` assert; a wrapper there, in the tap's and
+the fill's reply, and in the flow's trace.
 
 Residuals:
 
 - **A cover in the row's colour where the screen around is that colour too reads as content.** Measured: rn-row M is
-  cleared. So is one that ends less than 6 px past the row. One frame shows no difference; the reply names it.
-- **A cover of the wrapper's shape, painting the colour around it, with a picture the tree does not list** would read
-  as a bare wrapper, the picture as the target. Not seen in any capture.
+  cleared. So is one that ends at the row's own edges, or whose shadow is fainter than ΔE 1. One frame shows no
+  difference; the reply names it.
+- **A see-through layer over a target drawn in the colour around it** passes by the target's text, and so does an opaque
+  one whose own unlisted ink lies at every one of those texts. The reply names it. Not a new kind of misread: a layer of
+  exactly the target's frame, or one that holds it whole, is excused with no question today
+  (`placed.ts#flattenedWrapper`).
+- **A target whose last pixel line differs from the one above** (a hairline at its bottom, past the wrapper) does not
+  run on, and stays refused.
 - One frame caught mid-animation, as for every question here.
 
-Golden over the corpus: 0 of the 1860 earlier checks changed. Of the two new cells' 52, H, L and D of the wrapper and
-H, T, B, W and L of the row pass; K of each is refused; O's three rows and S's colour are known.
+Golden over the corpus: 0 of the 1860 earlier checks changed. Of the two new cells' 59, H, L, D and B of the
+wrapper and H, T, B, W and L of the row pass; K of each, V and I are refused; O's three rows and S's colour are known.
