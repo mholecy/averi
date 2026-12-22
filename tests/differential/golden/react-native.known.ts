@@ -25,8 +25,9 @@ const BANNER_ANDROID = `${ANDROID_RN}/rn-banner.xml`;
 const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 
 // rn-wrapper and rn-row (backlog A230, captured 2026-12-22): a target in its own `testID` wrapper, and a `testID` row
-// with its own link, which React Native mounts beside each other (ADR 0015's A230 amendment). H, L and D of the wrapper
-// and H, T, B, W and L of the row are the eyes' to tell, green on the captured frame; K of each, a real cover, refused.
+// with its own link, which React Native mounts beside each other (ADR 0015's A230 amendment). H, L, D and B of the
+// wrapper and H, T, B, W and L of the row are the eyes' to tell, green on the captured frame; K of each and the wrapper's
+// V and I, real covers, refused.
 // Red by decision: O, whose wrapper starts inside the header and so lies whole in it, is asked no question; S, a real
 // cover in its row's own colour, is refused on its colour, which truth measures as the row's.
 const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
@@ -52,7 +53,7 @@ export const reactNative: KnownFile = {
     [`${ANDROID_RN}/rn-format-eager.xml`]: 9,
     [BANNER_ANDROID]: 6,
     [BANNER_ROLE]: 6,
-    [WRAPPER]: 23,
+    [WRAPPER]: 30,
     [ROW]: 29,
     [`${IOS_RN}/rn-field.idb.json`]: 11,
     [`${IOS_RN}/rn-field.wda.json`]: 11,

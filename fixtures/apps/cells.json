@@ -934,7 +934,10 @@
         { "tag": "N", "color": "#00897B", "slot": 4, "declared": "open" },
         { "tag": "D", "color": "#D81B60", "slot": 5, "declared": "open" },
         { "tag": "O", "color": "#6D4C41", "slot": 6, "declared": "open" },
-        { "tag": "K", "color": "#C0CA33", "slot": 7, "declared": "covered" }
+        { "tag": "K", "color": "#C0CA33", "slot": 7, "declared": "covered" },
+        { "tag": "B", "color": "#FFFFFF", "slot": 8, "declared": "open" },
+        { "tag": "V", "color": "#5E35B1", "slot": 8, "declared": "covered" },
+        { "tag": "I", "color": "#E53935", "slot": 8, "declared": "covered" }
       ]
     },
     {

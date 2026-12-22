@@ -19,6 +19,7 @@ const TOP = 56;
 /** The rows' panel starts here, as a bottom sheet's scroll body does. */
 const PANEL_TOP = 48;
 const WIDTH = 340;
+const INK = '#1F2933';
 
 interface Wrapper {
   /** The variant's top past its place, and the wrapper's top padding (the report's: 24). */
@@ -31,9 +32,11 @@ interface Wrapper {
   label?: string;
   accessible?: boolean;
   collapsable?: false;
+  /** The header draws no box of its own, its title in ink: a transparent header on the screen's white. */
+  bare?: true;
 }
 
-/** rn-wrapper's variants, by tag. K, the control, is no wrapper: see `CoverTwin`. */
+/** rn-wrapper's variants, by tag. K, V and I, the controls, are no wrappers: see `COVERS`. */
 const WRAPPERS: Record<string, Wrapper> = {
   P: {},
   H: { shift: HALF, padding: 26 },
@@ -42,7 +45,23 @@ const WRAPPERS: Record<string, Wrapper> = {
   N: { shift: HALF, padding: 26, collapsable: false },
   D: { shift: HALF, padding: 26, levels: 3 },
   O: { margin: -28 },
+  B: { shift: HALF, padding: 26, bare: true },
 };
+
+/**
+ * rn-wrapper's controls, by tag: the header under a real cover (`CoverTwin`) — K opaque in a colour of its own; V a
+ * white scrim the header shows through; I the screen's own white with a round icon in its background image: a View for it
+ * would be listed (uiautomator lists the ones accessibility skips too).
+ */
+const COVERS: Record<string, { color: string; icon?: string }> = {
+  K: { color: '#263238' },
+  V: { color: 'rgba(255,255,255,0.6)' },
+  I: { color: '#FFFFFF', icon: `radial-gradient(circle 8px at center, ${INK} 100%, #FFFFFF 100%)` },
+};
+
+/** Three targets in one slot, a third of its width each: how far from its left edge. */
+const THIRDS: Record<string, number> = { B: 0, V: 117, I: 234 };
+const THIRD_WIDTH = 106;
 
 interface Row {
   shift?: number;
@@ -106,7 +125,7 @@ export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
       <ScrollView testID={`lab.${cell.id}.list`} style={isRows ? styles.panel : styles.list} onTouchEnd={onTouchEnd}>
         <View style={{ height: TOP + STEP * (1 + Math.max(...cell.targets.map((t) => t.slot))) }}>
           {cell.targets.map((t) => (
-            <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: TOP + STEP * t.slot - (isRows ? PANEL_TOP : 0) }]}>
+            <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: TOP + STEP * t.slot - (isRows ? PANEL_TOP : 0) }, !isRows && thirdOf(t.tag)]}>
               {isRows ? <LinkRow cell={cell} target={t} lab={lab} rows={rows} /> : <Wrapped cell={cell} target={t} lab={lab} />}
             </View>
           ))}
@@ -119,12 +138,18 @@ export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   );
 }
 
-/** A Pressable header, 44 tall, its text in the target's own colour (the screenshot measures the box's). */
-function Header({ id, target, lab }: { id: string; target: Target; lab: Lab }) {
+/** Where a target that shares its slot with two more lies in it. */
+function thirdOf(tag: string) {
+  const at = THIRDS[tag];
+  return at === undefined ? undefined : { marginLeft: at, width: THIRD_WIDTH };
+}
+
+/** A Pressable header, 44 tall, its text in the target's own colour (the screenshot measures the box's); `bare`: no box, the text in ink. */
+function Header({ id, target, lab, bare }: { id: string; target: Target; lab: Lab; bare?: boolean }) {
   const own = useFrame(lab, target.tag);
   return (
-    <Pressable testID={id} ref={own.ref} onLayout={own.onLayout} style={[styles.header, { backgroundColor: target.color }]} onPress={() => lab.event('tap', target.tag)}>
-      <Text style={[styles.title, { color: target.color }]}>{`Header ${target.tag}`}</Text>
+    <Pressable testID={id} ref={own.ref} onLayout={own.onLayout} style={[styles.header, bare !== true && { backgroundColor: target.color }]} onPress={() => lab.event('tap', target.tag)}>
+      <Text style={[styles.title, { color: bare === true ? INK : target.color }]}>{`Header ${target.tag}`}</Text>
     </Pressable>
   );
 }
@@ -134,7 +159,7 @@ function Wrapped({ cell, target, lab }: { cell: Cell; target: Target; lab: Lab }
   const slot = useFrame(lab, `${target.tag}.slot`);
   const v = WRAPPERS[target.tag];
   if (v === undefined) return <CoverTwin id={id} target={target} lab={lab} />;
-  let inner = <Header id={id} target={target} lab={lab} />;
+  let inner = <Header id={id} target={target} lab={lab} bare={v.bare} />;
   for (let i = 0; i < (v.levels ?? 0); i++) inner = <View style={{ paddingTop: HALF }}>{inner}</View>;
   return (
     <View
@@ -151,17 +176,18 @@ function Wrapped({ cell, target, lab }: { cell: Cell; target: Target; lab: Lab }
 }
 
 /**
- * The control, rn-wrapper's K: H's two frames, but the `testID` View is an opaque cover, the header's LATER sibling,
- * drawn over it — the header shows only the pixel it ends past the cover.
+ * A control of rn-wrapper's (`COVERS`): H's two frames, but the `testID` View is a cover, the header's LATER sibling,
+ * drawn over it — past it the header shows only the pixel it ends beyond.
  */
 function CoverTwin({ id, target, lab }: { id: string; target: Target; lab: Lab }) {
   const cover = useFrame(lab, `${target.tag}.cover`);
+  const { color, icon } = COVERS[target.tag];
   return (
     <View style={{ marginTop: HALF, paddingTop: 26 }}>
       <View style={{ marginTop: -20 }}>
         <Header id={id} target={target} lab={lab} />
       </View>
-      <View testID={`${id}.cover`} ref={cover.ref} onLayout={cover.onLayout} style={styles.cover} />
+      <View testID={`${id}.cover`} ref={cover.ref} onLayout={cover.onLayout} style={[styles.cover, { backgroundColor: color, backgroundImage: icon }]} />
     </View>
   );
 }
@@ -217,14 +243,14 @@ const styles = StyleSheet.create({
   place: { position: 'absolute', width: WIDTH },
   header: { height: 44, paddingTop: 20 },
   title: { fontSize: 13 },
-  cover: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#263238' },
+  cover: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 12 },
   narrow: { width: 160 },
   link: { justifyContent: 'center' },
   inset: { alignSelf: 'stretch', paddingTop: HALF },
   fill: { flex: 1 },
-  linkText: { fontSize: 13, color: '#1F2933' },
+  linkText: { fontSize: 13, color: INK },
   coverLink: { position: 'absolute', top: 0 },
   panelOfRow: { position: 'absolute', top: -16, width: 160, height: 64 },
-  filler: { height: 56, paddingHorizontal: 24, fontSize: 15, color: '#1F2933' },
+  filler: { height: 56, paddingHorizontal: 24, fontSize: 15, color: INK },
 });

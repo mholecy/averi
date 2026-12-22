@@ -4,14 +4,14 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
     deferred=false mLayoutNeeded=false mTouchExcludeRegion=SkRegion((0,0,1080,2220))
 
   mLastOrientationSource=WindowedMagnification:0:31@263552518
-  deepestLastOrientationSource=ActivityRecord{f639378 u0 dev.averi.lab.rn/.MainActivity} t16826}
-  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h759dp 440dpi nrml long port finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2220) mAppBounds=Rect(0, 0 - 1080, 2154) mMaxBounds=Rect(0, 0 - 1080, 2220) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.62 fontWeightAdjustment=0}
-  mLayoutSeq=1688
-  mCurrentFocus=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-  mFocusedApp=ActivityRecord{f639378 u0 dev.averi.lab.rn/.MainActivity} t16826}
+  deepestLastOrientationSource=ActivityRecord{9fa525d u0 dev.averi.lab.rn/.MainActivity} t16970}
+  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h759dp 440dpi nrml long port finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2220) mAppBounds=Rect(0, 0 - 1080, 2154) mMaxBounds=Rect(0, 0 - 1080, 2220) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.350 fontWeightAdjustment=0}
+  mLayoutSeq=5227
+  mCurrentFocus=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+  mFocusedApp=ActivityRecord{9fa525d u0 dev.averi.lab.rn/.MainActivity} t16970}
 
   mHoldScreenWindow=null
-  mObscuringWindow=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+  mObscuringWindow=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
   mLastWakeLockHoldingWindow=null
   mLastWakeLockObscuringWindow=null
 
@@ -66,15 +66,12 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
   Task display areas in top down Z order:
     TaskDisplayArea DefaultTaskDisplayArea
       overrideConfig={0.0 ?mcc?mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?ldr ?wideColorGamut ?orien ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined} ?fontWeightAdjustment}
-      mPreferredTopFocusableRootTask=Task{30e71ea #16826 type=standard A=10175:dev.averi.lab.rn}
-      mLastFocusedRootTask=Task{30e71ea #16826 type=standard A=10175:dev.averi.lab.rn}
+      mPreferredTopFocusableRootTask=Task{e8d8b07 #16970 type=standard A=10175:dev.averi.lab.rn}
+      mLastFocusedRootTask=Task{e8d8b07 #16970 type=standard A=10175:dev.averi.lab.rn}
       Application tokens in top down Z order:
-      * Task{30e71ea #16826 type=standard A=10175:dev.averi.lab.rn U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+      * Task{e8d8b07 #16970 type=standard A=10175:dev.averi.lab.rn U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
         bounds=[0,0][1080,2220]
-        * ActivityRecord{f639378 u0 dev.averi.lab.rn/.MainActivity} t16826}
-      * Task{6541c #16768 type=standard A=10174:sk.finportal.myport U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
-        bounds=[0,0][1080,2220]
-        * ActivityRecord{6c56dfa u0 sk.finportal.myport/.MainActivity} t16768}
+        * ActivityRecord{9fa525d u0 dev.averi.lab.rn/.MainActivity} t16970}
       * Task{3d0aa1d #1 type=home U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
         bounds=[0,0][1080,2220]
         * Task{f68d859 #16743 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0 rootTaskId=1 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
@@ -112,20 +109,20 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
     mStatusBar=Window{5ae3342 u0 StatusBar}
     mExpandedPanel=Window{84f2a78 u0 NotificationShade}
     isKeyguardShowing=false
-    mNavigationBar=Window{f98ac0e u0 NavigationBar0}
+    mNavigationBar=Window{40242ad u0 NavigationBar0}
     mNavBarOpacityMode=2
     mNavigationBarCanMove=false
     mNavigationBarPosition=4
-    mFocusedWindow=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-    mTopFullscreenOpaqueWindowState=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-    mSystemBarColorApps={ActivityRecord{f639378 u0 dev.averi.lab.rn/.MainActivity} t16826}}
-    mNavBarColorWindowCandidate=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-    mNavBarBackgroundWindow=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+    mFocusedWindow=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+    mTopFullscreenOpaqueWindowState=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+    mSystemBarColorApps={ActivityRecord{9fa525d u0 dev.averi.lab.rn/.MainActivity} t16970}}
+    mNavBarColorWindowCandidate=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+    mNavBarBackgroundWindow=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
     mLastStatusBarAppearanceRegions=
       AppearanceRegion{ bounds=[0,0][1080,2220]}
     mLastLetterboxDetails=
     mStatusBarBackgroundWindows=
-      Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+      Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
     mTopIsFullscreen=false
     mForceShowNavigationBarEnabled=false mAllowLockscreenWhenOn=false
     mRemoteInsetsControllerControlsSystemBars=false
@@ -161,7 +158,7 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
         mLastFilteredX=0.0
         mLastFilteredY=9.776321
         mLastFilteredZ=0.812345
-        mLastFilteredTimestampNanos=1688355834045 (57.294678ms ago)
+        mLastFilteredTimestampNanos=6627693832045 (57.90657ms ago)
         mTiltHistory={last: 5.0}
         mFlat=false
         mSwinging=false
@@ -196,24 +193,24 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
         InsetsSource type=ITYPE_BOTTOM_TAPPABLE_ELEMENT frame=[0,0][0,0] visible=true insetsRoundedCornerFrame=false
         InsetsSource type=ITYPE_IME frame=[0,0][0,0] visible=false insetsRoundedCornerFrame=false
     Control map:
-      ITYPE_IME -> Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-      ITYPE_NAVIGATION_BAR -> Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
-      ITYPE_STATUS_BAR -> Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+      ITYPE_IME -> Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+      ITYPE_NAVIGATION_BAR -> Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+      ITYPE_STATUS_BAR -> Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
     InsetsSourceProviders:
       ImeInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_IME frame=[0,0][0,0] visible=false insetsRoundedCornerFrame=false
         mSourceFrame=Rect(100, 2088 - 980, 2220)
-        mControl=InsetsSourceControl type=ITYPE_IME mLeash=Surface(name=Surface(name=9289099 InputMethod)/@0x597c00c - animation-leash of insets_animation)/@0xf4fe20b mInitiallyVisible=false mSurfacePosition=Point(100, 2088) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false
+        mControl=InsetsSourceControl type=ITYPE_IME mLeash=Surface(name=Surface(name=9289099 InputMethod)/@0x597c00c - animation-leash of insets_animation)/@0x85cc440 mInitiallyVisible=false mSurfacePosition=Point(100, 2088) mInsetsHint=Insets{left=0, top=0, right=0, bottom=0} mSkipAnimationOnce=false
         mIsLeashReadyForDispatching=true
         mWindowContainer=Window{9289099 u0 InputMethod}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=9289099 InputMethod)/@0x597c00c - animation-leash of insets_animation)/@0xf4fe20b
-        mControlTarget=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=9289099 InputMethod)/@0x597c00c - animation-leash of insets_animation)/@0x85cc440
+        mControlTarget=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
         mImeShowing=false
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_BOTTOM_TAPPABLE_ELEMENT frame=[0,0][0,0] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 0, 0)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{f98ac0e u0 NavigationBar0}
+        mWindowContainer=Window{40242ad u0 NavigationBar0}
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_TOP_TAPPABLE_ELEMENT frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 1080, 66)
@@ -223,7 +220,7 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
         mSource=InsetsSource type=ITYPE_BOTTOM_MANDATORY_GESTURES frame=[0,2132][1080,2220] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 2132 - 1080, 2220)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{f98ac0e u0 NavigationBar0}
+        mWindowContainer=Window{40242ad u0 NavigationBar0}
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_TOP_MANDATORY_GESTURES frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 1080, 66)
@@ -233,27 +230,27 @@ WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
         mSource=InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(998, 0 - 1080, 2220)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{f98ac0e u0 NavigationBar0}
+        mWindowContainer=Window{40242ad u0 NavigationBar0}
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_LEFT_GESTURES frame=[0,0][82,2220] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 82, 2220)
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{f98ac0e u0 NavigationBar0}
+        mWindowContainer=Window{40242ad u0 NavigationBar0}
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 2154 - 1080, 2220)
         mOverrideFrames={2011=Rect(0, 2088 - 1080, 2220)}
-        mControl=InsetsSourceControl type=ITYPE_NAVIGATION_BAR mLeash=Surface(name=Surface(name=f98ac0e NavigationBar0)/@0x3ef3482 - animation-leash of insets_animation)/@0xb64c8e8 mInitiallyVisible=true mSurfacePosition=Point(0, 2088) mInsetsHint=Insets{left=0, top=0, right=0, bottom=66} mSkipAnimationOnce=false
+        mControl=InsetsSourceControl type=ITYPE_NAVIGATION_BAR mLeash=Surface(name=Surface(name=40242ad NavigationBar0)/@0x5f8173 - animation-leash of insets_animation)/@0xccb3f79 mInitiallyVisible=true mSurfacePosition=Point(0, 2088) mInsetsHint=Insets{left=0, top=0, right=0, bottom=66} mSkipAnimationOnce=false
         mIsLeashReadyForDispatching=true
-        mWindowContainer=Window{f98ac0e u0 NavigationBar0}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=f98ac0e NavigationBar0)/@0x3ef3482 - animation-leash of insets_animation)/@0xb64c8e8
-        mControlTarget=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+        mWindowContainer=Window{40242ad u0 NavigationBar0}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=40242ad NavigationBar0)/@0x5f8173 - animation-leash of insets_animation)/@0xccb3f79
+        mControlTarget=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
       WindowContainerInsetsSourceProvider
         mSource=InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false
         mSourceFrame=Rect(0, 0 - 1080, 66)
-        mControl=InsetsSourceControl type=ITYPE_STATUS_BAR mLeash=Surface(name=Surface(name=5ae3342 StatusBar)/@0xcdd89 - animation-leash of insets_animation)/@0xa906b01 mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=66, right=0, bottom=0} mSkipAnimationOnce=false
+        mControl=InsetsSourceControl type=ITYPE_STATUS_BAR mLeash=Surface(name=Surface(name=5ae3342 StatusBar)/@0xcdd89 - animation-leash of insets_animation)/@0x7714be mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=66, right=0, bottom=0} mSkipAnimationOnce=false
         mIsLeashReadyForDispatching=true
         mWindowContainer=Window{5ae3342 u0 StatusBar}
-        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=5ae3342 StatusBar)/@0xcdd89 - animation-leash of insets_animation)/@0xa906b01
-        mControlTarget=Window{87ac6ed u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=5ae3342 StatusBar)/@0xcdd89 - animation-leash of insets_animation)/@0x7714be
+        mControlTarget=Window{5a4c47e u0 dev.averi.lab.rn/dev.averi.lab.rn.MainActivity}
 
