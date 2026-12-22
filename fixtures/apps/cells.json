@@ -28,6 +28,41 @@
       "targets": []
     },
     {
+      "id": "bare-rows",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "bare-rows-uikit",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "secure-fields",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "insets",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "insets-landscape",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
       "id": "sheet-medium",
       "family": "presented",
       "layer": "sheet-medium",
@@ -920,6 +955,20 @@
       "id": "rn-disabled",
       "family": "react-native",
       "layer": "none",
+      "targets": []
+    },
+    {
+      "id": "rn-bare-rows",
+      "family": "react-native",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "rn-secure",
+      "family": "react-native",
+      "layer": "none",
+      "platforms": ["ios"],
       "targets": []
     },
     {

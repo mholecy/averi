@@ -20,12 +20,13 @@ targets:
       properties:
         CFBundleDisplayName: AveriLab
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Every orientation listed, one allowed a cell: Measured.swift#LabDelegate.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
           - CFBundleURLName: dev.averi.lab
             CFBundleURLSchemes: [averilab]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.averi.lab
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: "NO"

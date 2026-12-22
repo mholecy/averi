@@ -183,7 +183,7 @@ struct LabState: Codable {
     var scale: Double
     var frames: [String: Frame]
     var events: [LabEvent]
-    // A form cell's oracle; nil (absent from the file) on the coloured-target cells.
+    // A form cell's oracle, `fields` secure-fields' too; nil (absent from the file) on the coloured-target cells.
     var fields: [String: FieldState]?
     var focus: String?
     var keyboard: KeyboardState?
@@ -259,7 +259,7 @@ final class Lab: ObservableObject {
         state.ready = false
         state.frames = [:]
         state.events = []
-        state.fields = cell?.form == nil ? nil : [:]
+        state.fields = cell?.form == nil && cell?.id != SecureFieldsScreen.cell ? nil : [:]
         state.focus = nil
         state.keyboard = nil
         state.submits = cell?.form == nil ? nil : []
@@ -283,6 +283,14 @@ final class Lab: ObservableObject {
         guard state.safeArea != i else { return }
         state.safeArea = i
         write()
+    }
+
+    /// The screen as it is held now, and its safe area (Measured.swift#InsetsScreen): the one cell that may lie on its
+    /// side reports both, every other cell's screen is the one the process started on.
+    func windowGeometry() {
+        state.screen = Frame(UIScreen.main.bounds)
+        write()
+        safeArea()
     }
 
     /// A scroll view's clip on the screen (global frame), by the id the catalog's targets name (`scrollView`): what of

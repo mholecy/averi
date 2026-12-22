@@ -7,6 +7,7 @@ import SwiftUI
 
 @main
 struct AveriLabApp: App {
+    @UIApplicationDelegateAdaptor(LabDelegate.self) private var delegate
     @StateObject private var lab = Lab()
 
     var body: some Scene {
@@ -63,7 +64,7 @@ enum CellRouter {
         case "false-covers": FalseCoversScreen(cell: cell)
         case "text": TextScreen(cell: cell)
         case "held": HeldScreen(cell: cell)
-        // The coloured-target host, or open-disabled's buttons (Base.swift); a presented cell's host and layer
+        // The coloured-target host, open-disabled's buttons (Base.swift) or a measured cell (Measured.swift); a presented cell's host and layer
         // (Presented.swift).
         case "base": BaseScreen(cell: cell)
         case "presented": PresentedScreen(cell: cell)
