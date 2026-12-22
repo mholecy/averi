@@ -893,7 +893,7 @@ describe('IosAdapter.screenshot — through idb on either tree source (D26b, D44
     const stderr = 'The dtuhidd connection (x) has been invalidated; events sent on it would be discarded\n';
     const failed = both(new ExecError({ command: 'idb screenshot - --udid AAAA-1111', exitCode: 1, stderr }));
     const got = await new IosAdapter({ udid: 'AAAA-1111', exec: failed.exec, treeSource: NO_TREE }).screenshot().catch((e: unknown) => e);
-    expect(errorHeadline(got)).toMatch(/^this simulator's idb companion was started before .*`pkill -f "idb_companion\.\*AAAA-1111"; idb disconnect AAAA-1111`$/);
+    expect(errorHeadline(got)).toMatch(/^this simulator's idb companion was started before .*`pkill -f "\[i\]db_companion\.\*AAAA-1111"; idb disconnect AAAA-1111`$/);
     expect((got as Error).message).not.toContain('AVERI_IOS_SCREENSHOT');
   });
 

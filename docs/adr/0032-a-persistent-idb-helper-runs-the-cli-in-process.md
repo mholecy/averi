@@ -982,7 +982,9 @@ registered with `idb connect`; the client's path to it is the same but for the a
   an input too. That is not the retry D7b forbids: fb-idb raises this error while it connects, before a client exists, so
   no event was sent (tests/adapters/idb-companion-contract.test.ts, against the installed fb-idb). Nothing alive is cut
   off: with no socket file nobody can reach that companion. One recovery a simulator at a time, the second run included,
-  since that run starts the companion; the caller's timeout is one budget over all of it.
+  since that run starts the companion: every other call of that simulator, one that starts meanwhile too, waits it out
+  before it runs. The caller's timeout is one budget over all of it; a call whose budget goes in that wait is told another
+  call is reconnecting the companion, and no command, since `idb disconnect` could then cut the fresh one.
 - **Said, never run again**: the stale companion, `[Errno 61]`, a TCP companion (someone registered it by hand).
   **Neither**: `[Errno 1]`, a sandbox's refusal: the companion may be alive.
 

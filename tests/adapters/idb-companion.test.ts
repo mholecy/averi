@@ -25,7 +25,8 @@ const TCP_NO_HOST = "Failed to connect to companion at address TCPAddress(host='
 
 const STALE_LINE =
   "this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. " +
-  `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "idb_companion.*${UDID}"; idb disconnect ${UDID}\``;
+  `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "[i]db_companion.*${UDID}"; idb disconnect ${UDID}\``;
+const BUSY_LINE = "another averi call is reconnecting this simulator's idb companion; repeat the step";
 const GONE_LINE = `idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: \`idb disconnect ${UDID}\``;
 
 const TAP = ['ui', 'tap', '1', '2'];
@@ -251,12 +252,51 @@ describe('runIdb recovers from a registry entry whose socket file is gone', () =
     expect(h.calls).toHaveLength(5);
   });
 
-  it('the wait is within the waiting call\'s own budget', async () => {
+  it('the remedy\'s pattern does not match a shell running that same remedy', () => {
+    const pattern = new RegExp(/pkill -f "([^"]+)"/.exec(companionHeadline('stale', UDID))![1]);
+    expect(pattern.test(`/opt/homebrew/bin/idb_companion --udid ${UDID} --grpc-domain-sock x`)).toBe(true);
+    expect(pattern.test(`zsh -c ${companionHeadline('stale', UDID)}`)).toBe(false);
+  });
+
+  it('the wait is within the waiting call\'s own budget, and never advises to cut the fresh companion', async () => {
     const h = deadHost();
     const first = runIdb(h.exec, UDID, READ);
     const second = runIdb(h.exec, UDID, TAP, { timeoutMs: 20 });
-    expect(errorHeadline(await failureOf(second))).toBe(GONE_LINE);
+    const e = await failureOf(second);
+    expect(errorHeadline(e)).toBe(BUSY_LINE);
+    expect(e.message).not.toContain('disconnect');
+    expect(e.stderr).toBe(UNLINKED);
     expect(h.calls.filter((c) => c === shown(TAP))).toHaveLength(1);
+    h.held[0]();
+    await first;
+  });
+
+  it('a call that starts during a recovery waits it out before its first run, which would start a companion too', async () => {
+    const h = deadHost();
+    const first = runIdb(h.exec, UDID, READ);
+    await settle(); // the entry is cleared, the second run is starting the companion
+    const later = runIdb(h.exec, UDID, TAP);
+    await settle();
+    expect(h.calls).toEqual([shown(READ), DISCONNECT, shown(READ)]);
+    h.held[0]();
+    await first;
+    await settle();
+    expect(h.calls).toEqual([shown(READ), DISCONNECT, shown(READ), shown(TAP)]);
+    h.held[1]();
+    await later;
+  });
+
+  it('such a call out of budget sends nothing and says why, no typed text in it; one of another simulator does not wait', async () => {
+    const h = deadHost();
+    const first = runIdb(h.exec, UDID, READ);
+    await settle();
+    const e = await failureOf(runIdb(h.exec, UDID, ['ui', 'text', '--', 'hunter2'], { timeoutMs: 20, typed: [3] }));
+    expect(e.message).toBe(`${BUSY_LINE}\nCommand timed out: idb ui text --udid ${UDID} -- <typed text>`);
+    expect(e.timedOut).toBe(true);
+    expect(h.calls).toHaveLength(3);
+    const free = cli(undefined);
+    await runIdb(free.exec, 'A9EC33DE-F20F-40D4-91F3-811203BE809C', TAP);
+    expect(free.calls).toHaveLength(1);
     h.held[0]();
     await first;
   });

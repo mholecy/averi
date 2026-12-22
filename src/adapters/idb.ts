@@ -1,7 +1,7 @@
 import { channel } from 'node:diagnostics_channel';
 import { DEFAULT_TIMEOUT_MS, ExecError, execOptions, type ExecFn, type ExecResult } from './exec.js';
 import { shownArgs, shownCommand } from './failure-text.js';
-import { companionHeadline, companionTrouble } from './idb-companion.js';
+import { COMPANION_RECONNECTING, companionHeadline, companionTrouble } from './idb-companion.js';
 import { IdbHelperTimeout, type IdbHelper } from './idb-helper.js';
 import { detectXcodeEnv } from './xcode-env.js';
 
@@ -145,21 +145,31 @@ const recoveries = new Map<string, Promise<void>>();
  * A registry entry whose socket file is gone (`unlinked`) is recovered from here: the entry is cleared and the same
  * argv runs once more, an input too. That is no repeated tap: fb-idb raises this error while it connects, before the
  * client that would send the event exists (tests/adapters/idb-companion-contract.test.ts holds it to that). No other
- * failure is run again, and averi stops no companion: it did not start it. The caller's timeout is one budget over all
- * of it.
+ * failure is run again, and averi stops no companion: it did not start it. A call that finds a recovery in flight waits
+ * it out before its own run, the first one included. The caller's timeout is one budget over all of it.
  */
 export async function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions = {}): Promise<ExecResult> {
   const deadline = performance.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const left = () => Math.floor(deadline - performance.now());
+  let first = opts;
+  if (recoveries.has(udid)) {
+    if (!(await othersDone(udid, left))) {
+      const { argv, typed } = withUdid(args, udid, opts.typed);
+      throw new ExecError({ command: shownCommand('idb', argv, typed), exitCode: null, stderr: '', timedOut: true, headline: COMPANION_RECONNECTING });
+    }
+    first = { ...opts, timeoutMs: left() };
+  }
   try {
-    return await runOnce(exec, udid, args, opts);
+    return await runOnce(exec, udid, args, first);
   } catch (e) {
     const trouble = troubleOf(e);
     if (trouble === undefined) throw e;
-    const again = trouble === 'unlinked' ? await recovered(exec, udid, deadline, (timeoutMs) => runOnce(exec, udid, args, { ...opts, timeoutMs })) : undefined;
+    const again = trouble === 'unlinked' ? await recovered(exec, udid, left, (timeoutMs) => runOnce(exec, udid, args, { ...opts, timeoutMs })) : undefined;
+    if (again === 'waiting') throw (e as ExecError).withHeadline(COMPANION_RECONNECTING);
     if (again?.ran === true) return again.result;
     const failure = again === undefined ? e : again.failure;
-    const left = troubleOf(failure);
-    throw left === undefined ? failure : (failure as ExecError).withHeadline(companionHeadline(left, udid));
+    const still = troubleOf(failure);
+    throw still === undefined ? failure : (failure as ExecError).withHeadline(companionHeadline(still, udid));
   }
 }
 
@@ -168,14 +178,26 @@ const troubleOf = (e: unknown) => (e instanceof ExecError && !e.didNotAnswer ? c
 
 type SecondRun = { ran: true; result: ExecResult } | { ran: false; failure: unknown };
 
-/** The second run, or undefined when there was none: the entry would not clear, or the deadline came first. */
+/** Waits out the simulator's recovery in flight, within the budget: true when none is left and there is time to run. */
+async function othersDone(udid: string, left: () => number): Promise<boolean> {
+  for (let other = recoveries.get(udid); other !== undefined && left() > 0; other = recoveries.get(udid)) {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([other, new Promise<void>((r) => (timer = setTimeout(r, left())))]);
+    clearTimeout(timer);
+  }
+  return left() > 0;
+}
+
+/**
+ * The second run; `waiting` when the budget went behind another call's recovery; undefined when there was none: the
+ * entry would not clear, or the deadline came first.
+ */
 async function recovered(
   exec: ExecFn,
   udid: string,
-  deadline: number,
+  left: () => number,
   run: (timeoutMs: number) => Promise<ExecResult>,
-): Promise<SecondRun | undefined> {
-  const left = () => Math.floor(deadline - performance.now());
+): Promise<SecondRun | 'waiting' | undefined> {
   const second = async (): Promise<SecondRun | undefined> => {
     const timeoutMs = left();
     if (timeoutMs <= 0) return undefined;
@@ -184,13 +206,7 @@ async function recovered(
       (failure: unknown) => ({ ran: false, failure }),
     );
   };
-  const inFlight = recoveries.get(udid);
-  if (inFlight !== undefined) {
-    let timer: NodeJS.Timeout | undefined;
-    await Promise.race([inFlight, new Promise<void>((r) => (timer = setTimeout(r, Math.max(0, left()))))]);
-    clearTimeout(timer);
-    return second();
-  }
+  if (recoveries.has(udid)) return (await othersDone(udid, left)) ? second() : 'waiting';
   const recovery = clearEntry(exec, udid, left()).then((cleared) => (cleared ? second() : undefined));
   const settled = recovery.then(() => {
     recoveries.delete(udid);

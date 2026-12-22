@@ -29,11 +29,15 @@ export function companionTrouble(stderr: string): CompanionTrouble | undefined {
  * The cause and its remedy in one line, since a flow quotes a failure by its first line alone
  * (util/error-message.ts#errorHeadline). Every command names this simulator only: `idb kill` and a bare `pkill -f
  * idb_companion` stop every simulator's companion. The stale one is stopped before its entry is cleared: while it
- * listens, fb-idb finds its socket and registers it again.
+ * listens, fb-idb finds its socket and registers it again. `[i]db` matches the companion's argv and not the pattern's own
+ * text, so no shell running this same line is stopped.
  */
 export function companionHeadline(trouble: CompanionTrouble, udid: string): string {
   return trouble === 'stale'
     ? "this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. " +
-        `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "idb_companion.*${udid}"; idb disconnect ${udid}\``
+        `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "[i]db_companion.*${udid}"; idb disconnect ${udid}\``
     : `idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: \`idb disconnect ${udid}\``;
 }
+
+/** For a call that ran out of time behind another's recovery: the entry may name the fresh companion by now, so no command. */
+export const COMPANION_RECONNECTING = "another averi call is reconnecting this simulator's idb companion; repeat the step";
