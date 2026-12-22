@@ -46,7 +46,8 @@ Ask the user which platforms they need if the repo doesn't make it obvious.
 node --version          # >= 20; 20.19+, 22.12+ or 24+ for WebDriverAgent
 adb devices             # Android: lists a device/emulator (state "device")
 xcrun simctl list devices booted   # iOS: lists at least one booted simulator
-idb list-targets        # iOS: runs without error
+idb --help              # iOS: prints its usage (idb's Python client runs)
+idb_companion --version # iOS: prints its build (the companion is installed)
 ```
 
 Only verify the platforms the project targets. If a tool is missing, tell the user the exact
@@ -372,11 +373,17 @@ one happens by itself.
   under is reported, not repeated: look at the screen before you repeat the step). To rule it out, set
   `AVERI_IDB_HELPER=off` in the environment the MCP host starts the server with (an `env` block in its server entry)
   and reconnect: every idb call is then the `idb` CLI.
+- **iOS input fails with `this simulator's idb companion was started before the simulator's last reboot`, or an idb call
+  with `idb's registry names a companion for this simulator that is gone`** — idb keeps one `idb_companion` per simulator
+  and reuses it across reboots, though it can no longer send input after one. averi did not start it and does not stop
+  it: run the command the error gives, in your own terminal (an agent's sandboxed shell cannot signal the companion),
+  then repeat the step. Not `idb kill`: it stops every simulator's companion.
 - **iOS screenshots, color/OCR asserts or `ensure_state` fail with `idb screenshot - --udid …`, or an iOS screenshot
   baseline fails where it passed before** — averi captures the iOS screen with `idb screenshot` (through the same
   helper, or the `idb` CLI), on either tree source. It does not switch to simctl by itself when idb fails. Check that
-  `idb list-targets` lists the simulator as Booted with its companion; to capture through simctl instead, set
-  `AVERI_IOS_SCREENSHOT=simctl` in the environment the MCP host starts the server with (an `env` block in its server
+  `xcrun simctl list devices booted` lists the simulator and that its `idb_companion` is running (not with idb's own
+  target listing: it drops from idb's registry every companion the shell cannot reach); to capture through simctl
+  instead, set `AVERI_IOS_SCREENSHOT=simctl` in the environment the MCP host starts the server with (an `env` block in its server
   entry) and reconnect. idb's capture draws the Dynamic Island where simctl's shows the app: an iOS baseline diff leaves
   the status band out of both images for that reason (`status band excluded` in its detail), so a baseline stored before
   still matches.

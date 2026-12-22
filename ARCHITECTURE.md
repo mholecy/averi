@@ -446,7 +446,8 @@ error and trace line says the same, host paths stripped; the error's fields keep
   status band is `ios-screen-bands.ts`'s. A `clearState` launch empties the app's data container to a fresh install's
   folders (`ios-data-container.ts`, ADR 0047).
 - idb calls all go through `adapters/idb.ts#runIdb`; a persistent helper per adapter (`idb-helper.ts`) runs the CLI
-  in-process (ADR 0032). What iOS types, and through which path, is `ios-typing.ts`'s (ADR 0037).
+  in-process (ADR 0032); a failure that is the simulator's companion's gets its cause and remedy from
+  `idb-companion.ts`. What iOS types, and through which path, is `ios-typing.ts`'s (ADR 0037).
 - **Tree sources** — `adapters/ios-tree-source.ts#IosTreeSource` (`read()`, `applicationLabel()`, `dispose()`; and
   what follows from the backend: `typeable` and `typeWide()`, a text only WebDriverAgent types, typed or refused;
   `startBeforeLaunch()`, which words its own failure; `fallback`), chosen
