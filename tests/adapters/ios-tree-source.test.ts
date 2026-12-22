@@ -655,6 +655,14 @@ describe('IdbTreeSource — "named no frontmost application" is a named error th
     expect(error.cause).toBeInstanceOf(ExecError);
   });
 
+  it('a companion in trouble keeps its cause and remedy first (A229)', async () => {
+    const stderr = "Failed to connect to companion at address TCPAddress(host='h', port=1): [Errno 61] Connect call failed ('::1', 1, 0, 0)";
+    const error = (await source('AAAA-1111', stderr).read().catch((e: unknown) => e)) as Error;
+    expect(error.message.split('\n')[0]).toBe(
+      "idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: `idb disconnect AAAA-1111`",
+    );
+  });
+
   it('applicationLabel() says it so too — the same read', async () => {
     const error = (await source('AAAA-1111', 'Target not found').applicationLabel().catch((e: unknown) => e)) as Error;
     expect(error.message.split('\n')[0]).toBe('idb exited 1: Target not found');

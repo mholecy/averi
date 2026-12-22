@@ -1,6 +1,7 @@
 import { channel } from 'node:diagnostics_channel';
 import { DEFAULT_TIMEOUT_MS, ExecError, execOptions, type ExecFn, type ExecResult } from './exec.js';
 import { shownArgs, shownCommand } from './failure-text.js';
+import { companionHeadline, companionTrouble } from './idb-companion.js';
 import { IdbHelperTimeout, type IdbHelper } from './idb-helper.js';
 import { detectXcodeEnv } from './xcode-env.js';
 
@@ -80,7 +81,7 @@ function helperKind(args: readonly string[]): 'read' | 'input' | undefined {
  * and runs on the CLI.) Thrown in exec's shape — an ExecError, exit `null` and no signal, as a CLI that ended without
  * an exit code reads, not timed out — so the first line is exec's, `Command failed (exit null): idb ui tap 120 640
  * --udid U` (the command as shown: shownCommand), and INPUT_LOST stands where the CLI's stderr would. The one error text the helper adds
- * (ADR 0032, D7b); nothing in averi matches idb's input errors by text.
+ * (ADR 0032, D7b).
  */
 export const INPUT_LOST =
   'the idb helper exited during this input; it may or may not have reached the simulator — look at the screen before repeating it';
@@ -123,8 +124,94 @@ export function withUdid(
   };
 }
 
+interface IdbCallOptions {
+  timeoutMs?: number;
+  helper?: IdbHelper;
+  typed?: readonly number[];
+}
+
 /**
- * One idb invocation, the way every idb caller makes it: the Xcode env probe
+ * Each simulator's recovery in flight (recovered), settled once its second run has: that run is what starts the new
+ * companion, and two started at once would each take the other's socket.
+ */
+const recoveries = new Map<string, Promise<void>>();
+
+/**
+ * One idb invocation, the way every idb caller makes it (runOnce), and the one place that reads a failure for what it
+ * says of the simulator's companion (idb-companion.ts; docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md,
+ * amendment A229). Only a failure is read, so a success costs nothing. The error then starts with the cause and its
+ * remedy; its fields are the failure's own.
+ *
+ * A registry entry whose socket file is gone (`unlinked`) is recovered from here: the entry is cleared and the same
+ * argv runs once more, an input too. That is no repeated tap: fb-idb raises this error while it connects, before the
+ * client that would send the event exists (tests/adapters/idb-companion-contract.test.ts holds it to that). No other
+ * failure is run again, and averi stops no companion: it did not start it. The caller's timeout is one budget over all
+ * of it.
+ */
+export async function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions = {}): Promise<ExecResult> {
+  const deadline = performance.now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  try {
+    return await runOnce(exec, udid, args, opts);
+  } catch (e) {
+    const trouble = troubleOf(e);
+    if (trouble === undefined) throw e;
+    const again = trouble === 'unlinked' ? await recovered(exec, udid, deadline, (timeoutMs) => runOnce(exec, udid, args, { ...opts, timeoutMs })) : undefined;
+    if (again?.ran === true) return again.result;
+    const failure = again === undefined ? e : again.failure;
+    const left = troubleOf(failure);
+    throw left === undefined ? failure : (failure as ExecError).withHeadline(companionHeadline(left, udid));
+  }
+}
+
+/** A call that ran out of time, or was killed, may have been connected: its stderr says nothing certain. */
+const troubleOf = (e: unknown) => (e instanceof ExecError && !e.didNotAnswer ? companionTrouble(e.stderr) : undefined);
+
+type SecondRun = { ran: true; result: ExecResult } | { ran: false; failure: unknown };
+
+/** The second run, or undefined when there was none: the entry would not clear, or the deadline came first. */
+async function recovered(
+  exec: ExecFn,
+  udid: string,
+  deadline: number,
+  run: (timeoutMs: number) => Promise<ExecResult>,
+): Promise<SecondRun | undefined> {
+  const left = () => Math.floor(deadline - performance.now());
+  const second = async (): Promise<SecondRun | undefined> => {
+    const timeoutMs = left();
+    if (timeoutMs <= 0) return undefined;
+    return run(timeoutMs).then(
+      (result) => ({ ran: true, result }),
+      (failure: unknown) => ({ ran: false, failure }),
+    );
+  };
+  const inFlight = recoveries.get(udid);
+  if (inFlight !== undefined) {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([inFlight, new Promise<void>((r) => (timer = setTimeout(r, Math.max(0, left()))))]);
+    clearTimeout(timer);
+    return second();
+  }
+  const recovery = clearEntry(exec, udid, left()).then((cleared) => (cleared ? second() : undefined));
+  const settled = recovery.then(() => {
+    recoveries.delete(udid);
+  });
+  recoveries.set(udid, settled);
+  return recovery;
+}
+
+/** `idb disconnect <udid>`: this simulator's registry entry alone, and no process. Whether it was cleared. */
+async function clearEntry(exec: ExecFn, udid: string, timeoutMs: number): Promise<boolean> {
+  if (timeoutMs <= 0) return false;
+  try {
+    await exec('idb', ['disconnect', udid], { env: await detectXcodeEnv(exec), timeoutMs });
+    return true;
+  } catch {
+    return false; // the call's own failure is the one said
+  }
+}
+
+/**
+ * One run of an idb argv: the Xcode env probe
  * first (xcode-env.ts, memoized per ExecFn), then `idb <args> --udid <udid>`
  * — the flag after the subcommand, last or before a `--` (withUdid, D74).
  * Beside xcode-env.ts, not part of the tree-source seam, because input uses
@@ -146,12 +233,7 @@ export function withUdid(
  * nonzero answer's, the timeout's and inputLost's — and the instrumentation channel publishes it so; the helper
  * alone gets the text, on its stdin.
  */
-export async function runIdb(
-  exec: ExecFn,
-  udid: string,
-  args: string[],
-  opts: { timeoutMs?: number; helper?: IdbHelper; typed?: readonly number[] } = {},
-): Promise<ExecResult> {
+async function runOnce(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions): Promise<ExecResult> {
   const env = await detectXcodeEnv(exec);
   const { argv, typed } = withUdid(args, udid, opts.typed);
   const kind = helperKind(args);
