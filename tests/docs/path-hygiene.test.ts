@@ -99,6 +99,19 @@ describe('path hygiene: the notes, the live records, the skill, the tests and th
     expect(caught('<scratch>/r23-eyes, <cal>/differential-cal-d928789, ../r8')).toEqual([]);
   });
 
+  it("idb's own fixed names are no host's (A229) — exactly those, and nothing like them", () => {
+    const caught = (s: string) => rulesHitting(PATH_RULES, s, NOTE_PATH);
+    const idb = `${SLASH}tmp${SLASH}idb`;
+    const socket = `${idb}${SLASH}8AAFA36B-9D69-4E99-B39B-B9330D43A76C_companion.sock`;
+    for (const own of [idb, `${idb}${SLASH}state`, `${idb}${SLASH}pid`, `${idb}${SLASH}logs`, `${idb}${SLASH}<udid>_companion.sock`, socket]) {
+      expect(caught(`the file \`${own}\`, (${own}), ${own}.`)).toEqual([]);
+    }
+    for (const other of [`${idb}-x`, `${idb}x`, `${idb}.old`, `${idb}${SLASH}other`, `${idb}${SLASH}state.bak`, `${idb}${SLASH}state-2`, `${idb}${SLASH}logs${SLASH}x`, `${idb}${SLASH}me_companion.sock`, `${socket}.old`, `${SLASH}tmp${SLASH}x${SLASH}idb${SLASH}state`]) {
+      expect(caught(`cat ${other}`)).toContain('a temporary folder');
+    }
+    expect(caught(`cp ${idb}${SLASH}state ${SLASH}tmp${SLASH}run-1`)).toContain('a temporary folder');
+  });
+
   it('what the tests may hold: made-up homes and temporary files, each named — and nothing like them', () => {
     const caught = (s: string) => rulesHitting(PATH_RULES, s, 'tests/x.test.ts');
     for (const sample of ['me', 'lab', 'tester', 'a b']) expect(caught(`'${SLASH}Users${SLASH}${sample}${SLASH}Library'`)).toEqual([]);
