@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpat
 import { homedir, tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { isMain } from '../is-main.js';
 import { hostPaths, scrub, type Sub } from '../release/clean-log.js';
 
@@ -36,8 +37,9 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
 }
 
 if (isMain(import.meta.url)) {
-  const [flag, to, ...legs] = process.argv.slice(2);
-  if (flag !== '--to' || to === undefined) throw new Error('usage: measure-records.ts --to <records dir> <leg>=<dir> …');
+  const { values, positionals: legs } = parseArgs({ options: { to: { type: 'string' } }, allowPositionals: true });
+  const { to } = values;
+  if (to === undefined) throw new Error('usage: measure-records.ts --to <records dir> <leg>=<dir> …');
   const real = (p: string) => (existsSync(p) ? realpathSync(p) : p);
   const pairs = legs.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)] as const).filter(([, dir]) => existsSync(dir) && readdirSync(dir).length > 0);
   const subs = hostPaths({ repo: fileURLToPath(new URL('../..', import.meta.url)), tmp: tmpdir(), home: homedir(), real }, pairs.map(([leg, dir]) => [dir, `<${leg}>`] as const));

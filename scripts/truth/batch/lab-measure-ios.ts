@@ -23,7 +23,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * - `a219`: its leg on a fresh simulator per device (MEASURED_DEVICES), created and deleted in turn;
  * - `a230`: scripts/truth/capture.ts over the React Native cells rn-wrapper and rn-row — SKIP while the checkout's
  *   catalog has none (their branch not merged);
- * - `records`: every leg's folder scrubbed into docs/truth/live-records/ios-measure/<leg> (scripts/truth/measure-records.ts).
+ * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * It takes no simulator from its caller: scripts/truth/scratch-sims.ts creates each, named for this run, and the run's
  * last step deletes whatever carries that name, on a Ctrl-C too. WebDriverAgent runs on MEASURE_WDA_PORT, so neither
@@ -113,7 +113,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   const config = configOf(o.argv, o.env, o.repo);
   const selected = selectBlocks(MEASURE_BLOCK_IDS, o.env.ONLY);
   const wanted = selected.ok ? selected.wanted : [];
-  const sims = new ScratchSims(`${(o.io?.clock ?? (() => new Date()))().getTime().toString(36)}-${o.io?.pid ?? process.pid}`, o.wait);
+  const sims = new ScratchSims(`${(o.io?.clock ?? (() => new Date()))().toISOString().replace(/\D/g, '')}-${o.io?.pid ?? process.pid}`, o.wait);
   const registry = registryUdids();
   const builds: Record<LabApp, (c: NeedCtx) => Promise<NeedResult>> = { native: buildOnce('native'), 'react-native': buildOnce('react-native') };
   let iphone: string | undefined;
