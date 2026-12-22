@@ -985,7 +985,7 @@ registered with `idb connect`; the client's path to it is the same but for the a
   off: with no socket file nobody can reach that companion. One recovery a simulator at a time, the second run included,
   since that run starts the companion: every other call of that simulator, one that starts meanwhile too, waits it out
   before it runs. The caller's timeout is one budget over all of it; a call whose budget goes in that wait is told that
-  nothing was sent and another call is reconnecting the companion, and no command, since `idb disconnect` could then cut
+  this idb call was not sent and another call is reconnecting the companion, and no command, since `idb disconnect` could then cut
   the fresh one. When that call had not run at all its error is a plain one, no `ExecError`: no command failed or timed
   out.
 - **Said, never run again**: the stale companion, `[Errno 61]`, a TCP companion (someone registered it by hand).

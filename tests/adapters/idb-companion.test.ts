@@ -26,7 +26,7 @@ const TCP_NO_HOST = "Failed to connect to companion at address TCPAddress(host='
 const STALE_LINE =
   "this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. " +
   `Run this outside a sandboxed shell, then repeat the step: \`pkill -f "[i]db_companion.*${UDID}"; idb disconnect ${UDID}\``;
-const BUSY_LINE = "nothing was sent: another averi call is reconnecting this simulator's idb companion; repeat the step";
+const BUSY_LINE = "this idb call was not sent: another averi call is reconnecting this simulator's idb companion; look at the screen before repeating the step";
 const GONE_LINE = `idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: \`idb disconnect ${UDID}\``;
 
 const TAP = ['ui', 'tap', '1', '2'];

@@ -42,6 +42,6 @@ export function companionHeadline(trouble: CompanionTrouble, udid: string): stri
 
 /**
  * For a call that ran out of time behind another's recovery, before any run of it connected. The entry may name the fresh
- * companion by now, so no command.
+ * companion by now, so no command. A step may be several calls (ios.ts#typeText), so an earlier one may have landed.
  */
-export const COMPANION_RECONNECTING = "nothing was sent: another averi call is reconnecting this simulator's idb companion; repeat the step";
+export const COMPANION_RECONNECTING = "this idb call was not sent: another averi call is reconnecting this simulator's idb companion; look at the screen before repeating the step";
