@@ -179,6 +179,48 @@
       ],
       "drawn": 0.1,
       "seen": "#FFFFFF"
+    },
+    {
+      "tag": "S",
+      "id": "lab.rn-row.S",
+      "color": "#5E35B1",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 2002,
+        "width": 440,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "293,2046"
+        }
+      ],
+      "drawn": 0.954,
+      "seen": "#5E35B1"
+    },
+    {
+      "tag": "M",
+      "id": "lab.rn-row.M",
+      "color": "#546E7A",
+      "declared": "open",
+      "frame": {
+        "x": 568,
+        "y": 2002,
+        "width": 440,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "788,2046"
+        }
+      ],
+      "drawn": 0.955,
+      "seen": "#546E7A"
     }
   ],
   "navigation": "gesture",
