@@ -1,5 +1,24 @@
 # BUG: on Android, `scroll_until` refuses a React Native target as covered by its own wrapper View, or by a link laid inside it; averi never counts a node of the target's own ancestry or subtree in the dump, so the dump most likely listed them BESIDE the target (React Native's flattening), where every excuse for that shape asks for exact containment
 
+> **Status (2026-12-22): fixed on Android** at `fbae905b` (backlog A230; ADR 0015's and ADR 0024's A230 amendments).
+> The hypothesis below held: React Native mounts the content of a View with a `testID` beside it, and the dump lists
+> the two as siblings. averi now asks one screenshot whether the wrapper or the link paints anything over the target,
+> where it refused before.
+>
+> - Captured: the lab's rn-wrapper and rn-row (tests/fixtures/truth/android-rn-averi_lab-api33/), with real covers
+>   beside them. Case 1 is reproduced by a header that ends 1 or 2 px past its wrapper through yoga's rounding. The
+>   report's own styles (24, -20, 20) keep it inside at 2.75 px per dp, and overhang by 1 px at 2.625 with the wrapper
+>   on half a pixel. Case 2 is reproduced by a link taller than its row, or one that ends 1 px below it, under
+>   `fully: true` and in the `color` assert.
+> - Live on averi_lab: docs/truth/live-records/a230-rn-siblings/.
+> - Still refused: a wrapper that starts inside its content (rn-wrapper O; the reply now says it may be the element's
+>   own), and a link with a control's role. Read as content though it is a cover: one in its row's own colour on a
+>   screen of that colour (rn-row M); the reply names it.
+> - WDA: nothing is claimed. The lab simulator could not be captured from the sandbox. The owner's command, the React
+>   Native lab app built and installed on that simulator first (fixtures/apps/rn/README.md):
+>   `node --import tsx scripts/truth/capture.ts --udid <lab simulator> --app react-native --cells rn-wrapper,rn-row --out tests/fixtures/truth/ios-rn-iphone17-ios27`.
+>   That run's manifest names the simulator "averi-lab iPhone 17"; another device needs an `--out` of its own.
+
 **Found 2026-12-20** by an agent verifying a React Native app through the installed averi 1.0.0 (npm), on macOS
 (Darwin 27.3), an Android emulator (API 37), React Native 0.86 on the New Architecture (Fabric). Reported from the
 consumer side. Nothing was reproduced in the lab, and the tree dumps of the two screens were not kept.

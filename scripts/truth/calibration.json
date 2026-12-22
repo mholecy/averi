@@ -1522,6 +1522,33 @@
           "why": "views-drawn-over (D77, captured 2026-11-11, after D75): A drawn over the later-listed B by child order, A2 over B2 by translationZ. 9d4e391's mark reads the classic View run in reading order, where B, listed after A and no control, stays the draw order's `drawn` cover the eyes are never asked about: A's and A2's taps refused, their colour asserts failed closed, scroll_until stopped after 3 swipes (green at 7eb998d, the run unmarked) — backlog D84, fixed by D84's 4fb2687 (src/ui-tree/reading-order.ts#peersOf: a sibling listed after the target, of any kind, an untold peer the eyes lift; ADR 0015's D84 amendment), merged as aaad4ec; found by T6's full calibrate (2026-12-03) and checked by golden --side --only views-drawn-over: red at 9d4e391, at aaad4ec's first parent (f3548b7) and at 4fb2687^ (3aad202), green at 7eb998d, 4fb2687 and aaad4ec"
         }
       ]
+    },
+    {
+      "n": "A230",
+      "note": "2026-12-20-android-scroll-until-counts-the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md",
+      "status": "calibrate",
+      "fix": [
+        "fbae905"
+      ],
+      "verified": "golden",
+      "defect": "^(not tapped|failed|stopped): ",
+      "checks": [
+        "android-rn-averi_lab-api33/rn-wrapper.xml H tap",
+        "android-rn-averi_lab-api33/rn-wrapper.xml H colour",
+        "android-rn-averi_lab-api33/rn-wrapper.xml H scroll_until",
+        "android-rn-averi_lab-api33/rn-wrapper.xml L tap",
+        "android-rn-averi_lab-api33/rn-wrapper.xml L colour",
+        "android-rn-averi_lab-api33/rn-wrapper.xml L scroll_until",
+        "android-rn-averi_lab-api33/rn-wrapper.xml D tap",
+        "android-rn-averi_lab-api33/rn-wrapper.xml D colour",
+        "android-rn-averi_lab-api33/rn-wrapper.xml D scroll_until",
+        "android-rn-averi_lab-api33/rn-row.xml H colour",
+        "android-rn-averi_lab-api33/rn-row.xml T colour",
+        "android-rn-averi_lab-api33/rn-row.xml B colour",
+        "android-rn-averi_lab-api33/rn-row.xml W colour",
+        "android-rn-averi_lab-api33/rn-row.xml L colour"
+      ],
+      "remark": "Two consumer reports (React Native 0.86, Fabric), captured in the lab 2026-12-22 (averi_lab, API 33): a View with a testID lists its content beside it, so a header 1 or 2 px past its own wrapper (rn-wrapper H, L, D) was refused as overlapped by it, and a row under a link taller than it, or 1 px below it (rn-row H, T, B, W, L), failed its colour assert and fully: true. The eyes are asked of both shapes (ADR 0015's and ADR 0024's A230 amendments): these rows green, 0 of the 1860 earlier checks changed. O of the wrapper and S of the row stay red by decision (react-native.known.ts). WDA not captured."
     }
   ],
   "excluded": [

@@ -820,3 +820,59 @@ children too, listed in composition order (scroll-sticky, form-shared-id).
   shape. No dump has it (the sweep above); unmeasured. Its cost is bounded: a wrongly un-provided host can at most
   bring its overlaps under the eyes-gated judgement (an untold cover lifted only when the eyes see the target on top,
   `seenUnder`, ADR 0024) — never a `Tapped` from the listing alone.
+
+## Amendment: React Native lists a view's content beside it (2026-12-22, backlog A230)
+
+### Context
+
+Two consumer reports (docs/bugs/2026-12-20-android-scroll-until-counts-the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md):
+`scroll_until` refused a header as overlapped by its own wrapper View, and a row as lying under a link laid inside it.
+
+The cause, once for the code that points here. On the New Architecture, React Native (0.88, `ViewShadowNode.cpp`) gives a View with a `testID` a native
+view (`FormsView`) but no stacking context (`FormsStackingContext`), and mounts the children of a view without one in
+the nearest ancestor that has one. So the dump lists the View and its content as SIBLINGS, sorted by location.
+`accessible`, `collapsable={false}`, a touch handler, an opacity or a transform form a stacking context, and the
+content nests. Yoga (`PixelGrid.cpp`) rounds a view's position in its parent, but its size between its absolute edges.
+A view mounted in an ancestor of its layout parent can therefore end a pixel past that parent, more through several
+levels.
+
+Every excuse for the flattened shape asks for whole containment (`flattenedWrapper`, `drawnOn`, `ownContent`), so one
+pixel of rounding, or a 44-dp touch target on a 32-dp row, makes a wrapper or a link a cover. Measured on the lab's
+rn-wrapper and rn-row (averi_lab, API 33, 2.75 px per dp):
+
+| shape | listed beside | overhang |
+| --- | --- | --- |
+| wrapper H, L (labelled) | the header ends past its wrapper | 1 px |
+| wrapper D (three more Views) | the same | 2 px |
+| wrapper O (root margin -28) | the header starts 11 px above its wrapper | the wrapper lies whole in the header |
+| row H | the link ends below the row | 1 px |
+| row T, W, L (44-dp link, 32-dp row) | the link, both edges | 16 and 17 px |
+| row B (32-dp line box, 24-dp row) | the text, both edges | 11 px |
+
+### Decision
+
+**No allowance is added to any excuse; the screenshot is asked.** Allowances were measured on golden: 2 and 5 px leave
+12 rows wrong and pass rn-wrapper K, a real cover at H's two frames; 17 px also passes rn-row K and, under WDA,
+rn-banner C. The tree lists a real cover and a wrapper alike, so no number separates them. The shapes only decide when
+to ask (`src/ui-tree/listed-beside.ts`); what the pixels must show is ADR 0024's A230 amendment. With no screenshot
+the refusal stands as before.
+
+- `ownWrapper`: a bare childless frame (`container`, `other`, labelled or not) of the target's nested reading-order run
+  that holds it to within 2 tree units.
+- `linkOnRow`: a later sibling of a childless row, or its text leaf; not interactive; in the row's columns;
+  more than half of it over the row; at most 6 dp past it above and below; never over the row's centre. So
+  what a tap on the row presses does not change. The 6 dp are 6/360 of the screen's shorter side, 18 px of 1080, the
+  density being untold.
+- `offsetWrapper`: a bare named frame on the target's own columns that does not hold it (O). It is asked nothing. The
+  refusal says React Native may list an element's own wrapper beside it.
+
+The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wrapsSibling`), with slack 0 and 2.
+
+### Residuals
+
+- **O stays refused**: its wrapper lies whole in the header, as a badge or a banner would.
+- **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
+- **WDA is unmeasured.** The shapes hold of any nested run in reading order, WDA's too, but no iOS capture of the two
+  cells exists; the bug note has the command.
+- **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) is not this
+  amendment's: backlog A231.
