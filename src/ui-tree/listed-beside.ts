@@ -6,7 +6,7 @@ import { nodeText, type QuotedNode } from './node-words.js';
 import { wrapsSibling } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import type { OrderSeen } from './seen-order.js';
-import { isInteractive, tapPoint } from './selectors.js';
+import { tapPoint } from './selectors.js';
 
 /**
  * LISTED BESIDE: what an app laid out as one inside the other, and the tree lists as siblings — React Native mounts the
@@ -73,7 +73,7 @@ export function ownWrapper(tree: UiNode, node: UiNode, peer: UiNode): { readonly
  * 1. the row is childless and lies in a nested run in reading order, which lists the link AFTER it; the cover is that
  *    link or its own text leaf; its order is `drawn`, and it is the surface of no presented screen;
  * 2. the link is a structural frame or a text: no control (a button over a row keeps today's refusal), no picture;
- * 3. it lies in the row's columns, narrower than it; more than half of it over the row, so its middle too; at most LINK_OVERHANG past it above, and below;
+ * 3. it lies in the row's columns; more than half of it over the row, so its middle too; at most LINK_OVERHANG past it above, and below;
  * 4. it does not hold the row's centre (selectors.ts#tapPoint) — so what a tap on the row presses never changes.
  * `screen` is the frame the standing was judged in.
  */
@@ -81,7 +81,7 @@ export function linkOnRow(tree: UiNode, row: UiNode, cover: Cover, screen: Rect)
   if (cover.order.kind !== 'drawn' || cover.presented || row.children.length > 0) return undefined;
   const siblings = nestedRunOf(tree, row)?.children ?? [];
   const link = siblings.slice(siblings.indexOf(row) + 1).find((c) => c === cover.node || (c.children.includes(cover.node) && isTextLeaf(cover.node)));
-  if (link === undefined || !(STRUCTURAL_ROLES.has(link.role) || isTextLeaf(link)) || isInteractive(link)) return undefined;
+  if (link === undefined || !(STRUCTURAL_ROLES.has(link.role) || isTextLeaf(link))) return undefined;
   return liesOnRow(link.rect, row.rect, LINK_OVERHANG * Math.min(screen.width, screen.height)) && !containsPoint(link.rect, tapPoint(row)) ? link : undefined;
 }
 
@@ -90,7 +90,7 @@ const isTextLeaf = (n: UiNode): boolean => n.role === 'text' && n.children.lengt
 /** `linkOnRow`'s rule 3: `link` lies on `row`, reaching past it by `overhang` at most above and below. */
 function liesOnRow(link: Rect, row: Rect, overhang: number): boolean {
   const [linkBottom, rowBottom] = [link.y + link.height, row.y + row.height];
-  const inColumns = link.x >= row.x && link.x + link.width <= row.x + row.width && link.width < row.width;
+  const inColumns = link.x >= row.x && link.x + link.width <= row.x + row.width;
   const both = rectIntersection(link, row);
   return inColumns && both !== undefined && rectArea(both) * 2 > rectArea(link) && row.y - link.y <= overhang && linkBottom - rowBottom <= overhang;
 }
@@ -112,6 +112,6 @@ export const ownContentText = (n: QuotedNode): string => `${nodeText(n)} lies on
 export const offsetWrapper = (run: UiNode, ancestry: boolean, node: UiNode, peer: UiNode): boolean =>
   listsNestedReadingOrder({ node: run }, ancestry) &&
   bareFrame(peer) &&
-  peer.identifier !== undefined &&
+  Boolean(peer.identifier) &&
   Math.abs(peer.rect.x - node.rect.x) <= ROUNDING &&
   Math.abs(peer.rect.x + peer.rect.width - node.rect.x - node.rect.width) <= ROUNDING;

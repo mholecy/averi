@@ -452,8 +452,8 @@ export interface StandingFacts {
   /** draw-order.ts#Exposure's: what the `target` column excused at the centre — no cover, but what a tap there may press. */
   readonly centreExcused: readonly UiNode[];
   /**
-   * What a screenshot showed of the nodes the eyes were asked about as texts in its touch margin (cover.ts#marginText,
-   * ui-tree/eyes.ts#ClearPair), from the scene's order seen: each one the draw order excused as seen `clear`
+   * What a screenshot showed of the nodes the eyes were asked about as texts in its touch margin (cover.ts#marginText)
+   * or as a link on it (listed-beside.ts#linkOnRow; ui-tree/eyes.ts#ClearPair), from the scene's order seen: each one the draw order excused as seen `clear`
    * (draw-order.ts#Exposure.seenClear), then each cover whose order the tree tells (`drawn`) that the eyes saw drawn
    * over it or could not tell — what the sentences say the eyes decided. Absent when none.
    */

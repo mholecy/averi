@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
 import type { Cover } from '../../src/ui-tree/cover.js';
-import { linkOnRow, ownContent, ownWrapper } from '../../src/ui-tree/listed-beside.js';
+import { linkOnRow, offsetWrapper, ownContent, ownWrapper } from '../../src/ui-tree/listed-beside.js';
 import { node } from '../helpers/fake.js';
 
 // The shapes alone (ui-tree/listed-beside.ts), each bound from both sides; what the pixels then say:
@@ -76,11 +76,10 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
     expect(asked(link(), { more: { order: { kind: 'untold' } } })).toBeUndefined();
     expect(asked(link(), { more: { presented: true } })).toBeUndefined();
   });
-  it('within the row\'s columns, and narrower', () => {
+  it('within the row\'s columns', () => {
     expect(asked(link(rect(833, 600, 175, 121)))).toBeDefined();
     expect(asked(link(rect(834, 600, 175, 121)))).toBeUndefined();
     expect(asked(link(rect(72, 600, 175, 121)))).toBeUndefined();
-    expect(asked(link(rect(73, 600, 935, 121)))).toBeUndefined();
   });
   it('more than half of it over the row', () => {
     expect(asked(link(rect(800, 692, 175, 24)))).toBeUndefined();
@@ -95,6 +94,27 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
   it('never over the row\'s centre, which a tap presses', () => {
     expect(asked(link(rect(542, 600, 175, 121)))).toBeDefined();
     expect(asked(link(rect(541, 600, 175, 121)))).toBeUndefined();
+  });
+});
+
+describe('offsetWrapper: a bare named sibling on the target\'s own columns', () => {
+  // rn-wrapper's O: the wrapper starts 11 px below the header's top.
+  const target = node({ role: 'button', identifier: 'o', rect: rect(73, 1529, 935, 121) });
+  const slot = (r: Rect, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'o.slot', rect: r, ...more });
+  const asked = (peer: UiNode, { ancestry = true, marked = true } = {}) => offsetWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), ancestry, target, peer);
+  const AT = rect(73, 1540, 935, 110);
+
+  it('on its columns to within 2 units each side: it may be; 3 off: not', () => {
+    expect(asked(slot(AT))).toBe(true);
+    expect(asked(slot(rect(75, 1540, 931, 110)))).toBe(true);
+    expect(asked(slot(rect(76, 1540, 932, 110))), 'the left').toBe(false);
+    expect(asked(slot(rect(73, 1540, 932, 110))), 'the right').toBe(false);
+  });
+  it('unnamed, with content of its own, or in no nested run in reading order: not', () => {
+    expect(asked(slot(AT, { identifier: undefined }))).toBe(false);
+    expect(asked(slot(AT, { role: 'text' }))).toBe(false);
+    expect(asked(slot(AT), { ancestry: false })).toBe(false);
+    expect(asked(slot(AT), { marked: false })).toBe(false);
   });
 });
 

@@ -472,8 +472,7 @@ function judgeLink(png: RgbaImage, scale: number, pair: ClearPair, past: readonl
     const landed = pngRegion(strip, scale, png);
     const inner = landed === undefined ? undefined : { ...landed, y0: landed.y0 + 1, y1: landed.y1 - 1 };
     if (inner === undefined || inner.y1 - inner.y0 < FLANK_MIN_PX) continue;
-    const rows = landBeside(png, scale, outside).map((b) => ({ ...b, y0: inner.y0, y1: inner.y1 }));
-    const screen = surfaceOf(png, rows);
+    const screen = surfaceOf(png, landBeside(png, scale, outside));
     if (screen === undefined) return untold('the screen beside the link past its edge is not one colour');
     if (nearShare(png, inner, screen, EYES_SAME_DE) < DOMINANT_SHARE) return under;
   }

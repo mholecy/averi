@@ -84,6 +84,11 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     expect(seen).toMatchObject([{ seen: 'untold' }]);
   });
 
+  it('H, a third of the wrapper\'s own band painted, the screen around it plain: it draws there — untold', async () => {
+    const { seen } = await looked('rn-wrapper', 'H', 'tap', painted(await pngOf('rn-wrapper'), [[{ x: 300, y: 391, width: 320, height: 17 }, [250, 235, 200]]]));
+    expect(seen).toMatchObject([{ seen: 'untold' }]);
+  });
+
   it('L under a labelled white cover whose own text is listed beside it: that ink is the text\'s, not the header\'s — untold', async () => {
     const L = { x: 73, y: 639, width: 935, height: 121 };
     const ink = { x: 200, y: 680, width: 120, height: 40 };
@@ -145,6 +150,19 @@ describe('rn-row: a row the dump lists its own link beside', () => {
   it('T under a link of another colour: drawn over it', async () => {
     const png = painted(await pngOf('rn-row'), [[{ x: 800, y: 616, width: 175, height: 88 }, [255, 255, 255]]]);
     expect((await looked('rn-row', 'T', 'fully', png)).seen.map((s) => s.seen)).toEqual(['under', 'under']);
+  });
+
+  it.each([
+    ['above', { x: 315, y: 2090, width: 187, height: 17 }],
+    ['below', { x: 315, y: 1986, width: 187, height: 16 }],
+  ] as const)('S, the cover seen past the row %s it alone: drawn over it', async (_side, other) => {
+    const { seen } = await looked('rn-row', 'S', 'fully', painted(await pngOf('rn-row'), [[other, [255, 255, 255]]]));
+    expect(seen.map((s) => s.seen)).toEqual(['under', 'under']);
+  });
+
+  it('T, the row of no one colour beside the link: untold', async () => {
+    const stripes = Array.from({ length: 88 }, (_, i): [Rect, [number, number, number]] => [{ x: 73, y: 616 + i, width: 727, height: 1 }, [(i * 37) % 256, (i * 91) % 256, (i * 53) % 256]]);
+    expect((await looked('rn-row', 'T', 'fully', painted(await pngOf('rn-row'), stripes))).seen.map((s) => s.seen)).toEqual(['untold', 'untold']);
   });
 
   it('T, no plain screen beside the link past the row: untold', async () => {
@@ -232,6 +250,11 @@ describe('scroll_until and the pixel asserts over them', () => {
     expect(r.pass).toBe(true);
     expect(r.detail).not.toContain('lies on it');
     expect(screenshots).toBe(2);
+  });
+  it('a colour that is not the row\'s fails on the measurement, the text not named', async () => {
+    const { r } = await colour('rn-row', 'T', '#000000');
+    expect(r.pass).toBe(false);
+    expect(r.detail).not.toContain('lies on it');
   });
   it('on S the cover stays: failed closed', async () => {
     const { r } = await colour('rn-row', 'S', '#5E35B1');
