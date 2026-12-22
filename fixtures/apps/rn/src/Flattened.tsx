@@ -1,0 +1,216 @@
+import React, { useRef } from 'react';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import type { Cell, Lab, Target } from './lab';
+
+// The react-native family's `rn-wrapper` and `rn-row` (backlog A230; docs/bugs/2026-12-20-android-scroll-until-counts-
+// the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md): a target inside its own `testID` wrapper, and
+// a `testID` row holding its own title and link. React Native gives a View with a `testID` a native view, but mounts
+// its children BESIDE it unless it also forms a stacking context (`accessible`, `collapsable={false}`, a touch handler
+// …: ReactCommon/react/renderer/components/view/ViewShadowNode.cpp, `formsStackingContext`) — so nothing here may put a
+// handler on a row or a wrapper: a row's `tap` is logged by the ScrollView, from the touch's target.
+//
+// Yoga rounds each view's position in its PARENT to a pixel, but its size between its ABSOLUTE edges (yoga's
+// PixelGrid.cpp), so a view mounted in an ancestor of its layout parent can end a pixel past that parent. HALF is a
+// length of half a pixel over a whole one at the lab emulator's 2.75 px per dp (2 dp: 5.5 px).
+
+const HALF = 2;
+const STEP = 84;
+const TOP = 56;
+/** The rows' panel starts here, as a bottom sheet's scroll body does. */
+const PANEL_TOP = 48;
+const WIDTH = 340;
+
+interface Wrapper {
+  /** The variant's top past its place, and the wrapper's top padding (the report's: 24). */
+  shift?: number;
+  padding?: number;
+  /** The intermediate root's top margin (the report's: -20). */
+  margin?: number;
+  /** Further nested Views, each with a top padding of half a pixel. */
+  levels?: number;
+  label?: string;
+  accessible?: boolean;
+  collapsable?: false;
+}
+
+/** rn-wrapper's variants, by tag. K, the control, is no wrapper: see `CoverTwin`. */
+const WRAPPERS: Record<string, Wrapper> = {
+  P: {},
+  H: { shift: HALF, padding: 26 },
+  L: { shift: HALF, padding: 26, label: 'Notes' },
+  A: { shift: HALF, padding: 26, label: 'Notes', accessible: true },
+  N: { shift: HALF, padding: 26, collapsable: false },
+  D: { shift: HALF, padding: 26, levels: 3 },
+  O: { margin: -28 },
+};
+
+interface Row {
+  shift?: number;
+  height: number;
+  /** The row as wide as its title and link, the link over its centre. */
+  narrow?: true;
+  /** The link's own box: its height, its margins past the row, its text's line box. */
+  link?: { height?: number; marginVertical?: number; lineHeight?: number };
+  /** The link stretched to the row's bottom inside a plain View with half a pixel of top padding. */
+  inset?: true;
+  label?: string;
+  collapsable?: false;
+}
+
+/** rn-row's variants, by tag. K, the control, has no link: see `CoverTwin`. */
+const ROWS: Record<string, Row> = {
+  P: { height: 44 },
+  H: { height: 46, shift: HALF, inset: true },
+  T: { height: 32, link: { height: 44, marginVertical: -6 } },
+  B: { height: 24, link: { lineHeight: 32, marginVertical: -4 } },
+  W: { height: 32, narrow: true, link: { height: 44, marginVertical: -6 } },
+  L: { height: 32, link: { height: 44, marginVertical: -6 }, label: 'Zrušiť filter' },
+  N: { height: 32, link: { height: 44, marginVertical: -6 }, collapsable: false },
+};
+
+export const FLATTENED = ['rn-wrapper', 'rn-row'];
+
+/** Reports a view's frame on the screen once it is laid out. */
+function useFrame(lab: Lab, tag: string) {
+  const ref = useRef<HostInstance>(null);
+  const onLayout = () => ref.current?.measureInWindow((x, y, width, height) => lab.frame(tag, { x, y, width, height }));
+  return { ref, onLayout };
+}
+
+type Rows = Map<string, HostInstance>;
+
+export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
+  const rows = useRef<Rows>(new Map()).current;
+  const isRows = cell.id === 'rn-row';
+  // A touch that ends on a row, or on what the row holds in the JSX, is the row's `tap`; one on a cover is nobody's.
+  const onTouchEnd = (e: GestureResponderEvent) => {
+    for (const [tag, row] of rows) if ((row as unknown as { contains(node: unknown): boolean }).contains(e.target)) lab.event('tap', tag);
+  };
+  return (
+    <View style={styles.screen}>
+      <ScrollView testID={`lab.${cell.id}.list`} style={isRows ? styles.panel : styles.list} onTouchEnd={onTouchEnd}>
+        <View style={{ height: TOP + STEP * cell.targets.length }}>
+          {cell.targets.map((t) => (
+            <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: TOP + STEP * t.slot - (isRows ? PANEL_TOP : 0) }]}>
+              {isRows ? <LinkRow cell={cell} target={t} lab={lab} rows={rows} /> : <Wrapped cell={cell} target={t} lab={lab} />}
+            </View>
+          ))}
+        </View>
+        {Array.from({ length: 24 }, (_, i) => (
+          <Text key={i} style={styles.filler}>{`Filler ${i + 1}`}</Text>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** A Pressable header, 44 tall, its text in the target's own colour (the screenshot measures the box's). */
+function Header({ id, target, lab }: { id: string; target: Target; lab: Lab }) {
+  const own = useFrame(lab, target.tag);
+  return (
+    <Pressable testID={id} ref={own.ref} onLayout={own.onLayout} style={[styles.header, { backgroundColor: target.color }]} onPress={() => lab.event('tap', target.tag)}>
+      <Text style={[styles.title, { color: target.color }]}>{`Header ${target.tag}`}</Text>
+    </Pressable>
+  );
+}
+
+function Wrapped({ cell, target, lab }: { cell: Cell; target: Target; lab: Lab }) {
+  const id = `lab.${cell.id}.${target.tag}`;
+  const slot = useFrame(lab, `${target.tag}.slot`);
+  const v = WRAPPERS[target.tag];
+  if (v === undefined) return <CoverTwin id={id} target={target} lab={lab} />;
+  let inner = <Header id={id} target={target} lab={lab} />;
+  for (let i = 0; i < (v.levels ?? 0); i++) inner = <View style={{ paddingTop: HALF }}>{inner}</View>;
+  return (
+    <View
+      testID={`${id}.slot`}
+      ref={slot.ref}
+      onLayout={slot.onLayout}
+      {...(v.label !== undefined && { accessibilityLabel: v.label })}
+      {...(v.accessible !== undefined && { accessible: v.accessible })}
+      {...(v.collapsable !== undefined && { collapsable: v.collapsable })}
+      style={{ marginTop: v.shift ?? 0, paddingTop: v.padding ?? 24 }}>
+      <View style={{ marginTop: v.margin ?? -20 }}>{inner}</View>
+    </View>
+  );
+}
+
+/**
+ * The control, rn-wrapper's K: H's two frames, but the `testID` View is an opaque cover, the header's LATER sibling,
+ * drawn over it — the header shows only the pixel it ends past the cover.
+ */
+function CoverTwin({ id, target, lab }: { id: string; target: Target; lab: Lab }) {
+  const cover = useFrame(lab, `${target.tag}.cover`);
+  return (
+    <View style={{ marginTop: HALF, paddingTop: 26 }}>
+      <View style={{ marginTop: -20 }}>
+        <Header id={id} target={target} lab={lab} />
+      </View>
+      <View testID={`${id}.cover`} ref={cover.ref} onLayout={cover.onLayout} style={styles.cover} />
+    </View>
+  );
+}
+
+function LinkRow({ cell, target, lab, rows }: { cell: Cell; target: Target; lab: Lab; rows: Rows }) {
+  const id = `lab.${cell.id}.${target.tag}`;
+  const own = useFrame(lab, target.tag);
+  const link = useFrame(lab, `${target.tag}.link`);
+  const v = ROWS[target.tag];
+  const row = v ?? ROWS.W;
+  const take = (r: HostInstance | null) => {
+    own.ref.current = r;
+    if (r === null) rows.delete(target.tag);
+    else rows.set(target.tag, r);
+  };
+  const box = row.link ?? {};
+  const pressable = (
+    <Pressable
+      ref={link.ref}
+      onLayout={link.onLayout}
+      {...(row.label !== undefined && { accessibilityLabel: row.label })}
+      style={[
+        styles.link,
+        { height: box.height, marginVertical: box.marginVertical },
+        row.inset === true && styles.fill,
+        v === undefined && styles.coverLink,
+      ]}
+      onPress={() => lab.event('button', `${target.tag}.link`)}>
+      <Text style={[styles.linkText, { lineHeight: box.lineHeight }]}>Zrušiť filter</Text>
+    </Pressable>
+  );
+  return (
+    <>
+      <View
+        testID={id}
+        ref={take}
+        onLayout={own.onLayout}
+        {...(row.collapsable !== undefined && { collapsable: row.collapsable })}
+        style={[styles.row, { marginTop: row.shift ?? 0, height: row.height, backgroundColor: target.color }, row.narrow === true && styles.narrow]}>
+        <Text style={[styles.title, { color: target.color }]}>F</Text>
+        {v !== undefined && (row.inset === true ? <View style={styles.inset}>{pressable}</View> : pressable)}
+      </View>
+      {
+        // The control, rn-row's K: W's frames, but the link is the row's LATER sibling, opaque, drawn over its centre.
+        v === undefined && pressable
+      }
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
+  list: { flex: 1 },
+  panel: { flex: 1, marginTop: PANEL_TOP, borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: '#FFFFFF' },
+  place: { position: 'absolute', width: WIDTH },
+  header: { height: 44, paddingTop: 20 },
+  title: { fontSize: 13 },
+  cover: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#263238' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 12 },
+  narrow: { width: 160 },
+  link: { justifyContent: 'center' },
+  inset: { alignSelf: 'stretch', paddingTop: HALF },
+  fill: { flex: 1 },
+  linkText: { fontSize: 13, color: '#1F2933' },
+  coverLink: { position: 'absolute', left: 8, top: 0, width: 144, paddingHorizontal: 12, backgroundColor: '#FFFFFF' },
+  filler: { height: 56, paddingHorizontal: 24, fontSize: 15, color: '#1F2933' },
+});
