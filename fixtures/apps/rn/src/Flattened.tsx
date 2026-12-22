@@ -55,9 +55,21 @@ interface Row {
   inset?: true;
   label?: string;
   collapsable?: false;
+  /** A control: the link is no child of the row but its LATER sibling, opaque, laid at `left` over it. */
+  cover?: { left: number; width: number; padding?: number; color: string };
+  /** The row's left edge past its place's: two controls share one slot. */
+  left?: number;
+  /** The row on a panel of its own colour, so that nothing beside it differs from it. */
+  onItsColour?: true;
 }
 
-/** rn-row's variants, by tag. K, the control, has no link: see `CoverTwin`. */
+/** A cover in its row's own colour. */
+const ROW_COLOUR = 'the row';
+
+/**
+ * rn-row's variants, by tag. K, S and M are the controls, a real cover each: K white over the row's centre; S beside
+ * the centre in the row's own colour; M as S, the screen around it that colour too.
+ */
 const ROWS: Record<string, Row> = {
   P: { height: 44 },
   H: { height: 46, shift: HALF, inset: true },
@@ -66,6 +78,9 @@ const ROWS: Record<string, Row> = {
   W: { height: 32, narrow: true, link: { height: 44, marginVertical: -6 } },
   L: { height: 32, link: { height: 44, marginVertical: -6 }, label: 'Zrušiť filter' },
   N: { height: 32, link: { height: 44, marginVertical: -6 }, collapsable: false },
+  K: { height: 32, narrow: true, link: { height: 44, marginVertical: -6 }, cover: { left: 8, width: 144, padding: 12, color: '#FFFFFF' } },
+  S: { height: 32, narrow: true, link: { height: 44, marginVertical: -6 }, cover: { left: 88, width: 68, color: ROW_COLOUR } },
+  M: { height: 32, narrow: true, link: { height: 44, marginVertical: -6 }, cover: { left: 88, width: 68, color: ROW_COLOUR }, left: 180, onItsColour: true },
 };
 
 export const FLATTENED = ['rn-wrapper', 'rn-row'];
@@ -89,7 +104,7 @@ export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   return (
     <View style={styles.screen}>
       <ScrollView testID={`lab.${cell.id}.list`} style={isRows ? styles.panel : styles.list} onTouchEnd={onTouchEnd}>
-        <View style={{ height: TOP + STEP * cell.targets.length }}>
+        <View style={{ height: TOP + STEP * (1 + Math.max(...cell.targets.map((t) => t.slot))) }}>
           {cell.targets.map((t) => (
             <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: TOP + STEP * t.slot - (isRows ? PANEL_TOP : 0) }]}>
               {isRows ? <LinkRow cell={cell} target={t} lab={lab} rows={rows} /> : <Wrapped cell={cell} target={t} lab={lab} />}
@@ -155,8 +170,8 @@ function LinkRow({ cell, target, lab, rows }: { cell: Cell; target: Target; lab:
   const id = `lab.${cell.id}.${target.tag}`;
   const own = useFrame(lab, target.tag);
   const link = useFrame(lab, `${target.tag}.link`);
-  const v = ROWS[target.tag];
-  const row = v ?? ROWS.W;
+  const row = ROWS[target.tag];
+  const cover = row.cover;
   const take = (r: HostInstance | null) => {
     own.ref.current = r;
     if (r === null) rows.delete(target.tag);
@@ -172,7 +187,7 @@ function LinkRow({ cell, target, lab, rows }: { cell: Cell; target: Target; lab:
         styles.link,
         { height: box.height, marginVertical: box.marginVertical },
         row.inset === true && styles.fill,
-        v === undefined && styles.coverLink,
+        cover !== undefined && [styles.coverLink, { left: (row.left ?? 0) + cover.left, width: cover.width, paddingHorizontal: cover.padding ?? 0, backgroundColor: cover.color === ROW_COLOUR ? target.color : cover.color }],
       ]}
       onPress={() => lab.event('button', `${target.tag}.link`)}>
       <Text style={[styles.linkText, { lineHeight: box.lineHeight }]}>Zrušiť filter</Text>
@@ -180,19 +195,17 @@ function LinkRow({ cell, target, lab, rows }: { cell: Cell; target: Target; lab:
   );
   return (
     <>
+      {row.onItsColour === true && <View style={[styles.panelOfRow, { left: row.left, backgroundColor: target.color }]} />}
       <View
         testID={id}
         ref={take}
         onLayout={own.onLayout}
         {...(row.collapsable !== undefined && { collapsable: row.collapsable })}
-        style={[styles.row, { marginTop: row.shift ?? 0, height: row.height, backgroundColor: target.color }, row.narrow === true && styles.narrow]}>
+        style={[styles.row, { marginTop: row.shift ?? 0, marginLeft: row.left ?? 0, height: row.height, backgroundColor: target.color }, row.narrow === true && styles.narrow]}>
         <Text style={[styles.title, { color: target.color }]}>F</Text>
-        {v !== undefined && (row.inset === true ? <View style={styles.inset}>{pressable}</View> : pressable)}
+        {cover === undefined && (row.inset === true ? <View style={styles.inset}>{pressable}</View> : pressable)}
       </View>
-      {
-        // The control, rn-row's K: W's frames, but the link is the row's LATER sibling, opaque, drawn over its centre.
-        v === undefined && pressable
-      }
+      {cover !== undefined && pressable}
     </>
   );
 }
@@ -211,6 +224,7 @@ const styles = StyleSheet.create({
   inset: { alignSelf: 'stretch', paddingTop: HALF },
   fill: { flex: 1 },
   linkText: { fontSize: 13, color: '#1F2933' },
-  coverLink: { position: 'absolute', left: 8, top: 0, width: 144, paddingHorizontal: 12, backgroundColor: '#FFFFFF' },
+  coverLink: { position: 'absolute', top: 0 },
+  panelOfRow: { position: 'absolute', top: -16, width: 160, height: 64 },
   filler: { height: 56, paddingHorizontal: 24, fontSize: 15, color: '#1F2933' },
 });
