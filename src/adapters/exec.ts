@@ -80,12 +80,14 @@ function failureMessage(failure: CommandFailure): string {
 /**
  * What a failed command's ExecError is built from, every part by name: ExecError's own fields (`timedOut` false,
  * `stdout` empty and `signal` null when left out), a `note` for the message alone, and the error this one wraps, which
- * becomes Error's own `cause`. ExecError declares neither of the last two as a field.
+ * becomes Error's own `cause`. ExecError declares neither of the last two as a field; a `headline` it keeps.
  */
 export interface ExecFailure
   extends Pick<ExecError, 'command' | 'exitCode' | 'stderr'>,
     Partial<Pick<ExecError, 'timedOut' | 'stdout' | 'signal'>> {
   note?: string;
+  /** What failed and what to do, in one line, the message's first (ExecError.withHeadline). */
+  headline?: string;
   /**
    * The error a reader of the failure re-reads, beside its `note` (ExecError.withNote). Both are given HERE, to a new
    * error, never appended to a thrown one's `message`: V8 writes `stack`'s header once, at construction, so a message
@@ -117,9 +119,11 @@ export class ExecError extends Error {
    * the command's stderr is kept. Either way the command did not answer (`didNotAnswer`).
    */
   readonly signal: NodeJS.Signals | null;
+  /** The line its message starts with when averi knows the cause (withHeadline), unscrubbed; undefined otherwise. */
+  readonly headline: string | undefined;
 
-  constructor({ command, exitCode, stderr, timedOut = false, stdout = Buffer.alloc(0), signal = null, note, cause }: ExecFailure) {
-    super(failureMessage({ command, exitCode, stderr, timedOut, signal, note }), cause === undefined ? undefined : { cause });
+  constructor({ command, exitCode, stderr, timedOut = false, stdout = Buffer.alloc(0), signal = null, note, headline, cause }: ExecFailure) {
+    super(failureMessage({ command, exitCode, stderr, timedOut, signal, note, headline }), cause === undefined ? undefined : { cause });
     this.name = 'ExecError';
     this.command = command;
     this.exitCode = exitCode;
@@ -127,6 +131,7 @@ export class ExecError extends Error {
     this.timedOut = timedOut;
     this.stdout = stdout;
     this.signal = signal;
+    this.headline = headline;
   }
 
   /**
@@ -144,17 +149,28 @@ export class ExecError extends Error {
 
   /**
    * Its message with what failed first (failure-text.ts#causeFirstText): for a reader whose quotes take one line, where
-   * the message's own first line, the argv, names only the command (A166).
+   * the message's own first line, the argv, names only the command (A166). A headline already says it.
    */
   causeFirst(): string {
+    if (this.headline !== undefined) return this.message;
     return causeFirstText(this, this.message);
   }
 
   /** This failure again with `note` on its message and this error as its `cause` (ExecFailure.cause: why a new one). */
   withNote(note: string): ExecError {
-    const { command, exitCode, stderr, timedOut, stdout, signal } = this;
-    return new ExecError({ command, exitCode, stderr, timedOut, stdout, signal, note, cause: this });
+    return reworded(this, { note });
   }
+
+  /** The same failure under a first line that says its cause and remedy, for a reader that quotes one line. */
+  withHeadline(headline: string): ExecError {
+    return reworded(this, { headline });
+  }
+}
+
+/** `failure` built anew with `words` on its message: every field its own, and itself the `cause`. */
+function reworded(failure: ExecError, words: Pick<ExecFailure, 'note' | 'headline'>): ExecError {
+  const { command, exitCode, stderr, timedOut, stdout, signal, headline } = failure;
+  return new ExecError({ command, exitCode, stderr, timedOut, stdout, signal, headline, ...words, cause: failure });
 }
 
 /** A call's timeout when it names none — the idb helper's calls answer under the same budget. */

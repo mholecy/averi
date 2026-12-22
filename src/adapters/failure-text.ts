@@ -9,7 +9,10 @@ export interface CommandFailure {
   timedOut: boolean;
   /** The signal that ended the command (ExecError.signal); without `timedOut`, one from outside or a crash. */
   signal?: NodeJS.Signals | null;
+  /** The message's last line. */
   note?: string;
+  /** The message's first line, when averi knows the cause: what failed and what to do (exec.ts#ExecError.withHeadline). */
+  headline?: string;
 }
 
 /** How a failed command ended, for its first line: the signal that killed it, or its exit code. */
@@ -186,7 +189,8 @@ const toolNameOf = (command: unknown): string => toolOf(String(command).slice(0,
 
 /**
  * The words when commandFailureText threw: only the tool and its exit (or the signal that killed it), or the timeout, so
- * nothing it takes out can stand here. It cannot throw itself, on any value: the error it words must survive.
+ * nothing it takes out can stand here; a headline is left out with the rest. It cannot throw itself, on any value: the
+ * error it words must survive.
  */
 export function lastResortText(failure: CommandFailure): string {
   try {
@@ -200,16 +204,17 @@ export function lastResortText(failure: CommandFailure): string {
 /**
  * The message of a failed host command (D70, ADR 0043). exec's shape, `Command failed (exit N): <argv>⏎<stderr>` (or
  * `(killed by SIGNAL)` for a command another signal ended, from outside or a crash, A93) or `Command timed out:
- * <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave the whole text. The
- * argv is quoted as given: a typed text is out of it already (shownCommand, A17). `host` is a parameter so this stays
- * pure: ExecError passes the host's (HostPaths).
+ * <argv>`, byte for byte, except that a Python traceback shrinks to one line and host paths leave the whole text. A
+ * `headline` stands above it and a `note` beneath, under the same scrub. The argv is quoted as given: a typed text is out
+ * of it already (shownCommand, A17). `host` is a parameter so this stays pure: ExecError passes the host's (HostPaths).
  */
 export function commandFailureText(failure: CommandFailure, host: HostPaths): string {
-  const { command, stderr, timedOut, note } = failure;
+  const { command, stderr, timedOut, note, headline } = failure;
+  const head = headline === undefined ? '' : `${headline}\n`;
   const tail = note === undefined ? '' : `\n${note}`;
-  if (timedOut) return withoutHostPaths(`Command timed out: ${command}${tail}`, host);
+  if (timedOut) return withoutHostPaths(`${head}Command timed out: ${command}${tail}`, host);
   const said = stderrForAgent(command, stderr, host);
-  return withoutHostPaths(`Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, host);
+  return withoutHostPaths(`${head}Command failed (${howItEnded(failure)}): ${command}\n${said}${tail}`, host);
 }
 
 /** How a failed command ended, as the first line of causeFirstText says it (after the tool's name, unless stderr names it). */

@@ -65,6 +65,13 @@ export function homeRule(home: string): Rule | undefined {
   return { what: HOME_RULE, re: new RegExp(`${escapeRegExp(folded(home))}${PATH_END}`) };
 }
 
+/**
+ * fb-idb's own fixed names under the temporary folder (its constants.py): the same on every machine and in every
+ * session, so naming one names no host. Exactly these, each ending there: the folder, its registry, its pid file, its
+ * logs, and a companion's socket. Read right after the folder rule's slash.
+ */
+const IDB_FIXED = `idb(?:${SLASH}(?:state|pid|logs|(?:<udid>|[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12})_companion\\.sock))?(?![\\w${SLASH}-]|\\.\\w)`;
+
 const user = userInfo().username;
 const machineHome = homeRule(homedir());
 /**
@@ -74,7 +81,7 @@ const machineHome = homeRule(homedir());
 export const PATH_RULES: readonly Rule[] = [
   { what: 'a macOS temporary folder', re: new RegExp(`${SLASH}private${SLASH}(tmp|var)${SLASH}${SEG_START}`) },
   { what: 'a macOS per-user temporary folder', re: new RegExp(`${SLASH}var${SLASH}folders${SLASH}${SEG_START}`) },
-  { what: 'a temporary folder', re: new RegExp(`(^|[\\s'"\`(=])${SLASH}tmp${SLASH}${SEG_START}`) },
+  { what: 'a temporary folder', re: new RegExp(`(^|[\\s'"\`(=])${SLASH}tmp${SLASH}(?!${IDB_FIXED})${SEG_START}`) },
   { what: "the session's temporary root", re: new RegExp(`claude-\\d+${SLASH}`) },
   { what: 'a scratchpad path', re: new RegExp(`${SLASH}scratch` + `pad\\b`) },
   { what: 'the evidence folder', re: new RegExp('averi-' + 'evidence') },

@@ -2,6 +2,7 @@ import { channel } from 'node:diagnostics_channel';
 import { DEFAULT_TIMEOUT_MS, ExecError, execOptions, type ExecFn, type ExecResult } from './exec.js';
 import { shownArgs, shownCommand } from './failure-text.js';
 import { IdbHelperTimeout, type IdbHelper } from './idb-helper.js';
+import { withCompanionRecovery } from './idb-recovery.js';
 import { detectXcodeEnv } from './xcode-env.js';
 
 /** A number as IosAdapter writes one into an argv (`String(x)`, `String(ms / 1000)`). */
@@ -25,7 +26,8 @@ type Word = string | RegExp | typeof NUMS;
  * - D7b: every HID argv IosAdapter sends (ios.ts) — tap, longPress (`tap … --duration`), swipe, typeText (D24's
  *   split included: two `ui text`; the text after `--` (D74), so none is taken for an option), clearText
  *   (`key-sequence` 42… then 76…), pressKey (`key 40`, `button HOME`). Input: a helper that dies under one is NOT
- *   retried — the event may have reached the simulator (HID_ARGV, runIdb).
+ *   retried — the event may have reached the simulator (inputLost). The one input that runs again is one idb answered
+ *   it never connected for (idb-recovery.ts#withCompanionRecovery).
  * Exactly these shapes and nothing near them: an argv averi does not send, or a word out of shape (a number that is
  * no plain decimal, another button), is the CLI's. `describe --json` (the memoized viewport, one call an adapter)
  * stays on the CLI: not worth a shape.
@@ -80,7 +82,7 @@ function helperKind(args: readonly string[]): 'read' | 'input' | undefined {
  * and runs on the CLI.) Thrown in exec's shape — an ExecError, exit `null` and no signal, as a CLI that ended without
  * an exit code reads, not timed out — so the first line is exec's, `Command failed (exit null): idb ui tap 120 640
  * --udid U` (the command as shown: shownCommand), and INPUT_LOST stands where the CLI's stderr would. The one error text the helper adds
- * (ADR 0032, D7b); nothing in averi matches idb's input errors by text.
+ * (ADR 0032, D7b).
  */
 export const INPUT_LOST =
   'the idb helper exited during this input; it may or may not have reached the simulator — look at the screen before repeating it';
@@ -123,8 +125,25 @@ export function withUdid(
   };
 }
 
+interface IdbCallOptions {
+  timeoutMs?: number;
+  helper?: IdbHelper;
+  typed?: readonly number[];
+}
+
 /**
- * One idb invocation, the way every idb caller makes it: the Xcode env probe
+ * One idb invocation, the way every idb caller makes it: one run of the argv (runOnce), and what a failure says of the
+ * simulator's companion acted on (idb-recovery.ts#withCompanionRecovery), which may run the argv once more. The
+ * caller's timeout is one budget over all of it.
+ */
+export function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions = {}): Promise<ExecResult> {
+  return withCompanionRecovery(exec, udid, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, (timeoutMs = opts.timeoutMs) =>
+    runOnce(exec, udid, args, { ...opts, timeoutMs }),
+  );
+}
+
+/**
+ * One run of an idb argv: the Xcode env probe
  * first (xcode-env.ts, memoized per ExecFn), then `idb <args> --udid <udid>`
  * — the flag after the subcommand, last or before a `--` (withUdid, D74).
  * Beside xcode-env.ts, not part of the tree-source seam, because input uses
@@ -146,12 +165,7 @@ export function withUdid(
  * nonzero answer's, the timeout's and inputLost's — and the instrumentation channel publishes it so; the helper
  * alone gets the text, on its stdin.
  */
-export async function runIdb(
-  exec: ExecFn,
-  udid: string,
-  args: string[],
-  opts: { timeoutMs?: number; helper?: IdbHelper; typed?: readonly number[] } = {},
-): Promise<ExecResult> {
+async function runOnce(exec: ExecFn, udid: string, args: string[], opts: IdbCallOptions): Promise<ExecResult> {
   const env = await detectXcodeEnv(exec);
   const { argv, typed } = withUdid(args, udid, opts.typed);
   const kind = helperKind(args);
