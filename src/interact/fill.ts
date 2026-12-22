@@ -158,7 +158,7 @@ export async function fillField(
   refuseUntypeable();
   const { clear } = opts;
   const pollMs = opts.valuePollMs ?? opts.pollMs ?? DEFAULT_VALUE_POLL_MS;
-  const { node, note: resolutionNote, keyboardHidden, point, moved, tree: resolvedIn } = await resolveClearOfKeyboard(adapter, target, opts);
+  const { node, note: resolutionNote, keyboardHidden, point, moved, liesOn, tree: resolvedIn } = await resolveClearOfKeyboard(adapter, target, opts);
   // Again after the resolution, before the focus tap: what an adapter types can change with its first read — iOS
   // `treeSource: auto` falls back to idb there (A41a, ADR 0046), and a value only WebDriverAgent types is then refused
   // with nothing tapped or cleared. Pure, so free where nothing changed.
@@ -363,6 +363,7 @@ export async function fillField(
     note,
     keyboardHidden,
     moved,
+    liesOn,
     maskedAppend,
     role: node.role,
     typed: value.length,

@@ -5,7 +5,7 @@ import { isUntold } from '../ui-tree/scroll-clips.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes, type PairQuestion } from '../ui-tree/eyes.js';
 import { lookOn, type Look } from '../ui-tree/look.js';
-import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
+import { ownContent, ownContentText, type OwnContent } from '../ui-tree/listed-beside.js';
 import type { OrderSeen } from '../ui-tree/seen-order.js';
 import { treeFingerprint } from '../ui-tree/screen-identity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
@@ -386,8 +386,8 @@ interface PixelMiss {
   covered?: true;
 }
 
-/** `verdict`, a pass saying what lies on the element that the eyes read as its own content (ui-tree/listed-beside.ts#ownContent): measured with it, so a misread shows. */
-const namingContent = (verdict: PollVerdict, content: readonly UiNode[]): PollVerdict =>
+/** `verdict`, a pass saying what lies on the element that the eyes read as its own (ui-tree/listed-beside.ts#ownContent): measured with it, so a misread shows. */
+const namingContent = (verdict: PollVerdict, content: readonly OwnContent[]): PollVerdict =>
   verdict.pass && content.length > 0 ? { ...verdict, detail: `${verdict.detail ?? ''} — ${content.map(ownContentText).join('; ')}` } : verdict;
 
 /** A verdict the round words as a `PollVerdict`, as the poll's round (poll-verdict.ts#asRound), its detail a miss that names no cover. */
@@ -579,7 +579,7 @@ export async function pollPixels(
     // listing does not order, ADR 0024) before the standing is decided, else after it — never a second one.
     let captured: Promise<TreeFrame> | undefined;
     const capture = (): Promise<TreeFrame> => (captured ??= captureFrame(adapter, { tree, deadline, region: rect }));
-    let content: readonly UiNode[] = [];
+    let content: readonly OwnContent[] = [];
     const eyes: OrderEyes = {
       order: async (question) => {
         const seen = await orderOnCapture(question, memory.keptOrder(tree), capture);

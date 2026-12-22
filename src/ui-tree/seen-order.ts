@@ -28,11 +28,13 @@ import type { UiNode } from '../adapters/types.js';
  *   under the peer's ink, and the peer shows no surface of its own past the node's edge;
  * - `untold`: the screenshot could not tell (`why`: the two look alike, a band shows the screen's own colour, no
  *   screenshot…) — the listing's order stands, and the sentence says why.
- * The colours are hexes, as the sentences and tests quote them. `link`: the pair was asked as a row's link
+ * The colours are hexes, as the sentences and tests quote them. `byText`: seen over by the node's own listed text alone,
+ * the node drawn in the colour around it (verify/eyes.ts#judgeWrapper) — a see-through peer would show that text too, so
+ * the replies name the peer. `link`: the pair was asked as a row's link
  * (ui-tree/eyes.ts#ClearPair's `link`), so the sentences name it as one, not as a text in a touch margin.
  */
 export type PairSeen = { readonly link?: true } & (
-  | { readonly seen: 'over' | 'under'; readonly overlap: string; readonly own: string; readonly other: string }
+  | { readonly seen: 'over' | 'under'; readonly overlap: string; readonly own: string; readonly other: string; readonly byText?: true }
   | { readonly seen: 'clear'; readonly overlap: string; readonly beside: string }
   | { readonly seen: 'untold'; readonly why: string }
 );
@@ -43,6 +45,8 @@ export type OrderSeen = { readonly peer: UiNode } & PairSeen;
 /** The order seen, as the draw order asks it: what was seen of `node` against `other`, from `node`'s side — undefined for a pair not looked at. */
 export interface SeenOrder {
   between(node: UiNode, other: UiNode): PairSeen | undefined;
+  /** What was seen under `node` by its own text alone (`PairSeen`'s `byText`): no cover, but what a reply names. */
+  underByText(node: UiNode): readonly OrderSeen[];
 }
 
 /** `seen` (the eyes' answers about `node`, one per peer) as the draw order asks it — either way round, by node identity of ONE tree. */
@@ -53,6 +57,7 @@ export function seenOrderOf(node: UiNode, seen: readonly OrderSeen[]): SeenOrder
       if (b === node) return flipped(withoutPeer(seen.find((s) => s.peer === a)));
       return undefined;
     },
+    underByText: (asked) => (asked === node ? seen.filter((s) => s.seen === 'over' && s.byText === true) : []),
   };
 }
 

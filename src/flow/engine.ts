@@ -1743,7 +1743,7 @@ export class FlowEngine {
    *   sent") — any KeyboardGuardError, its `traceLine`.
    * A step that met no keyboard logs nothing here.
    */
-  private async tracingDismissal<T extends { keyboardHidden?: string; moved?: string }>(
+  private async tracingDismissal<T extends { keyboardHidden?: string; moved?: string; liesOn?: string }>(
     action: '⚠ tap' | '⚠ fill',
     what: string,
     run: () => Promise<T>,
@@ -1754,6 +1754,8 @@ export class FlowEngine {
     // over it (interact/tap-judgement.ts#TapJudge.aim): said like
     // the keyboard's line — the author's next step may depend on where.
     if (result.moved !== undefined) this.log(action, movedTapText(what, result.moved));
+    // Something lies on the target that a screenshot read as its own wrapper (tap-judgement.ts#Aim.liesOn): a misread must show.
+    if (result.liesOn !== undefined) this.log(action, `${what}: ${result.liesOn}`);
     return result;
   }
 

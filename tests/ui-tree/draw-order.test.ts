@@ -2272,6 +2272,7 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
     const words = uiNode({ role: 'text', label: 'Wide', rect: rect(150, 130, 100, 40) }); // its own words, at its centre
     const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target, words, cover, clear] });
     const eyes: SeenOrder = {
+      underByText: () => [],
       between: (a, b) => (a === target && b === clear ? { seen: 'clear', overlap: '#1E88E5', beside: '#E53935' } : undefined),
     };
     const seen = drawOrder(tree, eyes).exposure(target, SCREEN_400);

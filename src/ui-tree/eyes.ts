@@ -2,7 +2,7 @@ import { rectIntersection, type Point, type Rect, type UiNode } from '../adapter
 import { axisOfEdge, EDGES, sameRectWithinPixel, type Edge } from './geometry.js';
 import { isUntold } from './scroll-clips.js';
 import { marginText, MARGIN_BESIDE_MIN } from './cover.js';
-import { linkOnRow, ownWrapper } from './listed-beside.js';
+import { linkOnRow, ownWrapper, type OwnWrapper } from './listed-beside.js';
 import { lookTold, type Look, type LookReading } from './look.js';
 import { seenOrderOf, type OrderSeen, type SeenOrder } from './seen-order.js';
 import type { FlushNeighbour } from './later-edges.js';
@@ -284,8 +284,8 @@ export interface OrderPair {
   readonly peerAround: readonly AroundStrip[];
   /** The screen beside the two on the overlap's rows — left of both, right of both: what a band showing the screen's own colour is told by (a control that may draw nothing there). */
   readonly beside: readonly Rect[];
-  /** Set when the peer may be the target's own wrapper (listed-beside.ts#ownWrapper): the judge first asks whether the peer paints anything at all. `others`: where the overlap shows a sibling of the two, whose ink is not the target's. */
-  readonly wrapper?: { readonly others: readonly Rect[] };
+  /** Set when the peer may be the target's own wrapper (listed-beside.ts#ownWrapper): the judge first asks whether the peer paints anything at all. */
+  readonly wrapper?: OwnWrapper;
 }
 
 /**

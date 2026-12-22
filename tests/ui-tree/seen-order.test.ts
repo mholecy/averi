@@ -21,6 +21,14 @@ describe('seenOrderOf — either way round', () => {
     expect(seen.between(title, field)).toBeUndefined();
   });
 
+  it('a peer seen under the node by its text alone is given for a reply to name: of that node only', () => {
+    const over = { seen: 'over', overlap: '#111111', own: '#111111', other: '#FFFFFF' } as const;
+    const byText = { peer: title, ...over, byText: true } as const;
+    const seen = seenOrderOf(field, [byText, { peer: other, ...over }]);
+    expect(seen.underByText(field)).toEqual([byText]);
+    expect(seen.underByText(title)).toEqual([]);
+  });
+
   it('a pair not looked at: nothing', () => {
     const seen = seenOrderOf(field, [{ peer: title, seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
     expect(seen.between(field, other)).toBeUndefined();

@@ -29,6 +29,8 @@ export interface Tapped {
   /** The keyboard guard's sentence alone, for a caller that prints no notes (the flow trace's `⚠ tap`). */
   keyboardHidden?: string;
   moved?: string;
+  /** What lies on the target, read as its own wrapper (tap-judgement.ts#Aim.liesOn): the sentence alone, also in `note`, for a caller that prints no notes. */
+  liesOn?: string;
   /** The tapped node's own mark (adapters/types.ts#UiNode.disabled). */
   disabled?: true;
 }
@@ -79,7 +81,7 @@ export type TapMarks = Pick<Tapped, 'note' | 'moved' | 'disabled'>;
  * docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md
  */
 export async function tapElement(adapter: TapAdapter, target: Target, opts: TapOptions): Promise<Tapped> {
-  const { note, keyboardHidden, point, moved, node } = await resolveClearOfKeyboard(adapter, target, opts);
+  const { note, keyboardHidden, point, moved, liesOn, node } = await resolveClearOfKeyboard(adapter, target, opts);
   await adapter.tap(point.x, point.y);
-  return { note, keyboardHidden, moved, disabled: node.disabled };
+  return { note, keyboardHidden, moved, liesOn, disabled: node.disabled };
 }

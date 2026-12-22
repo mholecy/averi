@@ -3,6 +3,7 @@ import { rectText } from '../ui-tree/geometry.js';
 import { coverText, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
+import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
 import type { Look, LookReading } from '../ui-tree/look.js';
 import type { KeyboardReading } from '../ui-tree/keyboard-cover.js';
 import { coverClause } from '../ui-tree/cover.js';
@@ -239,6 +240,8 @@ export interface Aim {
   point: Point;
   /** `at (201,767) — its centre (201,780) is under button "Continue to summary" (24,780 354x44), drawn over it; tapped the uncovered part 354x26`. */
   moved?: string;
+  /** What lies on the target that the eyes read as its own wrapper by its text alone (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
+  liesOn?: string;
 }
 
 /**
@@ -280,7 +283,9 @@ export async function judgeTap(adapter: Pick<DeviceAdapter, 'viewport'>, target:
       const standing = await judgedWithOrder(look, node, eyes, (onLook) => judged(onLook === look ? standings : tapStandings(onLook, node, on)));
       // A cut by a node drawn after it: whether the soft keyboard is up, which its remedy names (touch-remedy.ts) — the reading's line, asked on that path only.
       const line = standing.kind === 'cut' && standing.cut.by !== undefined ? await look.keyboard.readingLine() : undefined;
-      return tapOutcome(standing, told, () => ({ judged: judgedScreen(on, look.tree) }), keyboardUp(line, look.reading.remedy));
+      const aim = tapOutcome(standing, told, () => ({ judged: judgedScreen(on, look.tree) }), keyboardUp(line, look.reading.remedy));
+      const own = ownContent(standing.facts.marginSeen ?? []).map(ownContentText);
+      return own.length === 0 ? aim : { ...aim, liesOn: own.join('; ') };
     },
   });
   const first = tapStandings(look, node, screen);

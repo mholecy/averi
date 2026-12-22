@@ -94,6 +94,8 @@ export interface ResolvedClear extends Resolved {
    * and the flow traces it as a `⚠` line (flow/engine.ts#tracingDismissal).
    */
   moved?: string;
+  /** Set when a node lies on the target that the eyes read as its own wrapper by its text alone (tap-judgement.ts#Aim.liesOn) — the sentence, ALSO folded into `note`, as `keyboardHidden` is. */
+  liesOn?: string;
   /**
    * Set when the guard had to do something before the tap — the sentence
    * itself: `back` pressed and the keyboard hidden; pressed and unconfirmed;

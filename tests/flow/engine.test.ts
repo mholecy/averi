@@ -1,7 +1,7 @@
 import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
-import { PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
@@ -5045,6 +5045,46 @@ flows:
     await FlowEngine.run(cfg, fake, FAST, { flow: 'menu' });
     expect(fake.taps).toEqual(['lab.blur-menu.W']);
     expect(fake.screenshots).toHaveLength(1);
+  });
+
+  it('rn-wrapper B, a header told over its own wrapper by its title alone: tapped, and a ⚠ tap line names the wrapper', async () => {
+    const lab = (name: string) => readFile(new URL(`../fixtures/truth/android-rn-averi_lab-api33/${name}`, import.meta.url));
+    const fake = new FakeAdapter({ s: parseDump((await lab('rn-wrapper.xml')).toString('utf8')) }, 's');
+    fake.viewportSize = { width: 1080, height: 2220 };
+    fake.nextScreenshot = await lab('rn-wrapper.png');
+    const cfg = parseConfig(`
+app:
+  android: { package: lab.app }
+flows:
+  wrapper:
+    steps:
+      - tap: { id: lab.rn-wrapper.B }
+      - tap: { id: lab.rn-wrapper.H }
+`);
+    const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'wrapper' });
+    const warned = trace.filter((t) => t.action === '⚠ tap');
+    expect(warned).toHaveLength(1);
+    expect(warned[0]?.detail).toMatch(/^id:"lab\.rn-wrapper\.B": other id:lab\.rn-wrapper\.B\.slot \(73,2008 291x137\) lies on it, read as its own wrapper/);
+  });
+
+  it('and a fill of what is so drawn and marks itself no text field: a ⚠ fill line names the wrapper', async () => {
+    const lab = (name: string) => readFile(new URL(`../fixtures/truth/android-rn-averi_lab-api33/${name}`, import.meta.url));
+    const tree = parseDump((await lab('rn-wrapper.xml')).toString('utf8'));
+    const field = [...everyNode(tree)].find((n) => n.identifier === 'lab.rn-wrapper.B');
+    const fake = new FakeAdapter({ s: tree }, 's');
+    fake.typeText = async (text: string) => void (field!.value = text);
+    fake.viewportSize = { width: 1080, height: 2220 };
+    fake.nextScreenshot = await lab('rn-wrapper.png');
+    const cfg = parseConfig(`
+app:
+  android: { package: lab.app }
+flows:
+  wrapper:
+    steps:
+      - fill: { id: lab.rn-wrapper.B, value: "1" }
+`);
+    const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'wrapper' });
+    expect(trace.filter((t) => t.action === '⚠ fill').map((t) => t.detail)).toContainEqual(expect.stringContaining('B.slot (73,2008 291x137) lies on it, read as its own wrapper'));
   });
 
   it('blur-menu (idb): tap D, which nothing overlaps → tapped, no screenshot — the eyes are asked only of a cover the listing does not order', async () => {

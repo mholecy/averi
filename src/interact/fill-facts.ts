@@ -62,6 +62,8 @@ export interface FillResult {
   keyboardHidden?: string;
   /** The focus tap went elsewhere than the field's centre, a node of the app being drawn over it (tap-judgement.ts#TapJudge.aim) — the clause, also in `note` as `focus tap <moved>`. */
   moved?: string;
+  /** What lies on the field, read as its own wrapper (tap-judgement.ts#Aim.liesOn) — the sentence, also in `note`. */
+  liesOn?: string;
   /**
    * The fill was legal but suspicious: a masked field already held `held`
    * characters after focus and `clear` is off — typing APPENDS, and the

@@ -9,7 +9,7 @@ import { node } from '../helpers/fake.js';
 const SCREEN: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const run = (children: UiNode[], over: Partial<UiNode> = {}, root: Partial<UiNode> = {}): UiNode =>
-  node({ role: 'application', rect: SCREEN, children: [node({ role: 'scrollable', rect: SCREEN, readingOrder: true, children, ...over })], ...root });
+  node({ role: 'application', rect: SCREEN, paddedTouchTargets: true, children: [node({ role: 'scrollable', rect: SCREEN, readingOrder: true, children, ...over })], ...root });
 
 describe('ownWrapper: a bare sibling that holds the target, to within rounding', () => {
   const target = node({ role: 'button', identifier: 'h', rect: rect(73, 408, 935, 121) });
@@ -31,14 +31,23 @@ describe('ownWrapper: a bare sibling that holds the target, to within rounding',
   });
   it('only in a nested run in reading order, and only of a sibling', () => {
     expect(asked(slot(HELD), { readingOrder: undefined })).toBe(false);
-    expect(asked(slot(HELD), {}, { flatList: true }), 'idb\'s flat list').toBe(false);
+    expect(asked(slot(HELD), {}, { flatList: true, paddedTouchTargets: undefined }), 'idb\'s flat list').toBe(false);
+    expect(asked(slot(HELD), {}, { unclippedFrames: true, paddedTouchTargets: undefined }), 'WDA, never measured').toBe(false);
     const peer = slot(HELD);
-    expect(ownWrapper(node({ role: 'application', rect: SCREEN, children: [peer, node({ role: 'container', rect: SCREEN, readingOrder: true, children: [target] })] }), target, peer)).toBeUndefined();
+    expect(ownWrapper(node({ role: 'application', rect: SCREEN, paddedTouchTargets: true, children: [peer, node({ role: 'container', rect: SCREEN, readingOrder: true, children: [target] })] }), target, peer)).toBeUndefined();
   });
   it('gives the rects of the others in the run, whose ink is not the target\'s', () => {
     const peer = slot(HELD);
     const text = node({ role: 'text', label: 'Saved', rect: rect(200, 440, 120, 40) });
-    expect(ownWrapper(run([peer, target, text]), target, peer)).toEqual({ others: [text.rect] });
+    expect(ownWrapper(run([peer, target, text]), target, peer)).toEqual({ others: [text.rect], texts: [] });
+  });
+  it('and those of the target\'s own listed texts, however deep; one with no words is none', () => {
+    const peer = slot(HELD);
+    const title = node({ role: 'text', label: 'Notes', rect: rect(90, 440, 300, 49) });
+    const own = node({ role: 'button', rect: rect(73, 408, 935, 121), children: [node({ role: 'container', rect: rect(80, 420, 400, 90), children: [title, node({ role: 'text', label: ' ', rect: rect(500, 440, 9, 9) }), node({ role: 'image', label: 'Logo', rect: rect(400, 440, 40, 40) })] })] });
+    expect(ownWrapper(run([peer, own]), own, peer)).toEqual({ others: [], texts: [title.rect] });
+    const itself = node({ role: 'text', label: 'Notes', rect: rect(73, 408, 935, 121) });
+    expect(ownWrapper(run([peer, itself]), itself, peer)?.texts, 'a text has none of its own').toEqual([]);
   });
 });
 
@@ -63,7 +72,8 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
     const [r, l] = [row(), link()];
     expect(linkOnRow(run([l, r]), r, cover(l), SCREEN)).toBeUndefined();
     expect(asked(link(), { over: { readingOrder: undefined } })).toBeUndefined();
-    expect(asked(link(), { root: { flatList: true } })).toBeUndefined();
+    expect(asked(link(), { root: { flatList: true, paddedTouchTargets: undefined } })).toBeUndefined();
+    expect(asked(link(), { root: { unclippedFrames: true, paddedTouchTargets: undefined } }), 'WDA, never measured').toBeUndefined();
   });
   it('a control, a picture, a row with children of its own: none', () => {
     expect(asked(link(LINK, { role: 'button' }))).toBeUndefined();
@@ -81,15 +91,20 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
     expect(asked(link(rect(834, 600, 175, 121)))).toBeUndefined();
     expect(asked(link(rect(72, 600, 175, 121)))).toBeUndefined();
   });
-  it('more than half of it over the row', () => {
-    expect(asked(link(rect(800, 692, 175, 24)))).toBeUndefined();
-    expect(asked(link(rect(800, 691, 175, 24)))).toBeDefined();
-  });
   it('up to 6 dp past the row (18 px of a 1080 px screen), above and below', () => {
-    expect(asked(link(rect(800, 598, 175, 106)))).toBeDefined();
-    expect(asked(link(rect(800, 597, 175, 107)))).toBeUndefined();
-    expect(asked(link(rect(800, 616, 175, 106)))).toBeDefined();
-    expect(asked(link(rect(800, 616, 175, 107)))).toBeUndefined();
+    expect(asked(link(rect(800, 598, 175, 120)))).toBeDefined();
+    expect(asked(link(rect(800, 597, 175, 120)))).toBeUndefined();
+    expect(asked(link(rect(800, 602, 175, 120)))).toBeDefined();
+    expect(asked(link(rect(800, 603, 175, 120)))).toBeUndefined();
+  });
+  it('and a sixth of its own height, where the screen is a tablet: 88 px of a 44-dp link, 14 px past', () => {
+    const TABLET: Rect = { x: 0, y: 0, width: 1600, height: 2560 };
+    const at = (y: number) => {
+      const [r, l] = [row(), link(rect(800, y, 175, 88))];
+      return linkOnRow(run([r, l]), r, cover(l), TABLET);
+    };
+    expect(at(602)).toBeDefined();
+    expect(at(601)).toBeUndefined();
   });
   it('never over the row\'s centre, which a tap presses', () => {
     expect(asked(link(rect(542, 600, 175, 121)))).toBeDefined();
@@ -101,7 +116,7 @@ describe('offsetWrapper: a bare named sibling on the target\'s own columns', () 
   // rn-wrapper's O: the wrapper starts 11 px below the header's top.
   const target = node({ role: 'button', identifier: 'o', rect: rect(73, 1529, 935, 121) });
   const slot = (r: Rect, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'o.slot', rect: r, ...more });
-  const asked = (peer: UiNode, { ancestry = true, marked = true } = {}) => offsetWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), ancestry, target, peer);
+  const asked = (peer: UiNode, { beside = true, marked = true } = {}) => offsetWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer);
   const AT = rect(73, 1540, 935, 110);
 
   it('on its columns to within 2 units each side: it may be; 3 off: not', () => {
@@ -113,7 +128,7 @@ describe('offsetWrapper: a bare named sibling on the target\'s own columns', () 
   it('unnamed, with content of its own, or in no nested run in reading order: not', () => {
     expect(asked(slot(AT, { identifier: undefined }))).toBe(false);
     expect(asked(slot(AT, { role: 'text' }))).toBe(false);
-    expect(asked(slot(AT), { ancestry: false })).toBe(false);
+    expect(asked(slot(AT), { beside: false })).toBe(false);
     expect(asked(slot(AT), { marked: false })).toBe(false);
   });
 });
@@ -124,8 +139,14 @@ describe('ownContent: what the sentences name of what was read as content', () =
     const l = node({ role: 'container', label: 'Clear', rect: rect(0, 0, 20, 20), children: [text] });
     const other = node({ role: 'text', label: 'Title', rect: rect(0, 0, 10, 10) });
     const clear = { seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' } as const;
-    expect(ownContent([{ peer: l, ...clear, link: true }, { peer: text, ...clear, link: true }, { peer: other, ...clear }])).toEqual([text]);
-    expect(ownContent([{ peer: l, ...clear, link: true }])).toEqual([l]);
+    expect(ownContent([{ peer: l, ...clear, link: true }, { peer: text, ...clear, link: true }, { peer: other, ...clear }])).toEqual([{ node: text, as: 'link' }]);
+    expect(ownContent([{ peer: l, ...clear, link: true }])).toEqual([{ node: l, as: 'link' }]);
     expect(ownContent([{ peer: l, seen: 'untold', why: 'x', link: true }])).toEqual([]);
+  });
+  it('a wrapper told by the target\'s text alone; one told by the target\'s own colour is not named', () => {
+    const w = node({ role: 'container', identifier: 'h.slot', rect: rect(0, 0, 10, 10) });
+    const over = { peer: w, seen: 'over', overlap: '#141414', own: '#141414', other: '#FFFFFF' } as const;
+    expect(ownContent([{ ...over, byText: true }])).toEqual([{ node: w, as: 'wrapper' }]);
+    expect(ownContent([over])).toEqual([]);
   });
 });
