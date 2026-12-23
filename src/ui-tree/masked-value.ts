@@ -71,7 +71,7 @@ const isReading = (n: ReadingNode, text: string): boolean => typeof n.value === 
  * not its own `placeholder` (WDA's `placeholderValue`, an empty field's). A reading of `*` or `·` alone is one too: a
  * mask or typed text, the dump does not say, and its bullets say the same length. A Material password field hidden
  * reads its plain text so (measured, the A163 amendment), and its hint while empty, which the dump does not tell apart
- * (A144); idb gives an empty secure field's placeholder as its value, named nowhere. A label that is not the reading
+ * (A144); idb gives an empty secure field's placeholder as its value, named nowhere (adapters/ios-tree-source.ts#idbSecure). A label that is not the reading
  * (iOS's accessibility label, unless it equals the reading) is the app's own words.
  */
 export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boolean =>
@@ -84,6 +84,16 @@ export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boole
  * by its length. The read tree keeps the reading as read.
  */
 export const isMaskedReading = (n: ReadingNode, text: string): boolean => isPartlyMaskedReading(n, text) || isSecureReadingWithNoBullet(n, text);
+
+/**
+ * What a secure input's reading that equals its own named placeholder says (ADR 0043, the A192 amendment): `placeholder`,
+ * the text the field shows while empty; `either`, a placeholder that is itself a mask (`••••`), which reads the same
+ * under as many typed characters. Undefined for any other text: no secure input, or a placeholder no source named.
+ */
+export const placeholderReadingOf = (n: ReadingNode, text: string | null): 'placeholder' | 'either' | undefined => {
+  if (n.role !== INPUT_ROLE || n.secure !== true || text === null || text !== n.placeholder || !isReading(n, text) || isMaskedReading(n, text)) return undefined;
+  return isMaskedValue(text) ? 'either' : 'placeholder';
+};
 
 /**
  * `text` on `n` as averi prints it: a masked reading (`isMaskedReading`) `allBullets`, its length kept; else as read.

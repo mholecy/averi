@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { UiNode } from '../../src/adapters/types.js';
 import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
@@ -139,11 +140,11 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   /** The measured idb empty tree, normalized: a 0×0 root with one empty other child. */
   const emptyTree = () => node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] });
   const pinScreen = () => screen(el({ role: 'button', label: 'Forgot PIN?' }), el({ role: 'text', label: 'Enter your PIN' }));
-  const match = (selector: string, ...matched: unknown[]) => ({ selector, matched });
+  const match = (selector: string, ...matched: Omit<UiNode, 'children'>[]) => ({ selector, matched });
 
   it('says nothing when the selector matched, whatever the tree', () => {
-    expect(snapshotNote(pinScreen(), { match: match('role:button', {}) })).toBeUndefined();
-    expect(snapshotNote(emptyTree(), { match: match('role:container', {}) })).toBeUndefined();
+    expect(snapshotNote(pinScreen(), { match: match('role:button', el({})) })).toBeUndefined();
+    expect(snapshotNote(emptyTree(), { match: match('role:container', el({})) })).toBeUndefined();
   });
 
   it('says nothing for an unfiltered tree that carries content', () => {

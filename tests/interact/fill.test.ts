@@ -1786,6 +1786,40 @@ describe('fillField — a field that shows its hint or placeholder as its value 
       await expect(fillField(fake, { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: { held: 8 } });
     });
 
+    describe('a placeholder of four bullets (measured on iOS 27.0, WebDriverAgent; ADR 0043, the A192 amendment)', () => {
+      const dots = (value: string) => {
+        resetLayout();
+        return new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'pw', value, placeholder: '••••', secure: true })) }, 'form');
+      };
+      /** The field as iOS shows it: `held` characters and those typed, as bullets, or its placeholder with none. */
+      const masking = (fake: FakeAdapter, held: number, dropped = 0) => {
+        fake.typeText = async (text: string) => {
+          const count = held + text.length - dropped;
+          if (fake.focused) fake.focused.value = '•'.repeat(count === 0 ? 4 : count);
+        };
+        return fake;
+      };
+
+      it('empty, six characters typed: landed, no append said', async () => {
+        await expect(fillField(masking(dots('••••'), 0), { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: undefined });
+      });
+
+      it('four characters held already: the reading outgrows the typing, so the append is said', async () => {
+        await expect(fillField(masking(dots('••••'), 4), { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: { held: 4 } });
+      });
+
+      it.each([[2], [4]])('%i characters typed and all dropped: the placeholder again, never landed', async (length) => {
+        await expect(fillField(masking(dots('••••'), 0, length), { id: 'pw' }, 'x'.repeat(length), FAST)).resolves.toMatchObject({ readBack: { kind: 'placeholder' }, maskedAppend: undefined });
+      });
+    });
+
+    it.each([[true], [false]])('a word placeholder that stays, as many characters typed as it has (clear: %s): not landed', async (clear) => {
+      resetLayout();
+      const fake = new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'pw', value: 'Password', placeholder: 'Password', secure: true })) }, 'form');
+      fake.typeText = async () => {};
+      await expect(fillField(fake, { id: 'pw' }, 'hunter22', { ...FAST, clear })).rejects.toThrow('typed 8 characters');
+    });
+
     it('a dropped keystroke still fails, counted from nothing held', async () => {
       await expect(fillField(hintedPassword(1), { id: 'pw' }, 'secret', FAST)).rejects.toThrow(
         'fill: typed 6 characters but the field shows 5 (masked field — compared by length; it held 0 after focus)',

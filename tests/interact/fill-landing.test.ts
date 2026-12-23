@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { heldText, type Difference } from '../../src/interact/fill-facts.js';
-import { heldCountOf, landingOf, needsHeldCount, postFocusReadOf, readingOf, withoutWholeToo, type Expectation, type FocusFacts, type HeldFrom, type PostFocusRead, type Reading } from '../../src/interact/fill-landing.js';
+import { appendProvenBy, heldCountOf, landingOf, needsHeldCount, postFocusReadOf, readingOf, withoutWholeToo, type Expectation, type FocusFacts, type HeldFrom, type PostFocusRead, type Reading } from '../../src/interact/fill-landing.js';
 import { SEPARATORS } from '../../src/interact/fill-reformat.js';
 import { fillFailureText } from '../../src/interact/fill-text.js';
 import { isMaskedValue } from '../../src/ui-tree/masked-value.js';
@@ -1039,4 +1039,20 @@ describe('heldCountOf — the bullets the typing counts from', () => {
     ['not read, plain: 0', 'before-tap', '9.99', { held: 0 }],
   ];
   for (const [shape, from, held, out] of rows) it(shape, () => expect(heldCountOf(from, held)).toEqual(out));
+});
+
+describe('appendProvenBy: a landed reading that outgrew the typing, after a placeholder that is itself a mask (ADR 0043, the A192 amendment)', () => {
+  const DOTS = { value: 'abcd', clear: false, before: '••••', placeholder: '••••' };
+  it.each([
+    ['more bullets than typed: the rest was held', '••••••••', DOTS, { held: 4 }],
+    ['as many as typed: the field was empty', '••••••', { ...DOTS, value: 'abcdef' }, undefined],
+    ['the placeholder still: no typing proven', '••••', { ...DOTS, value: 'ab' }, undefined],
+    ['cleared first: no append', '••••••••', { ...DOTS, clear: true }, undefined],
+    ['the field did not show its placeholder: counted before the typing', '••••••••', { ...DOTS, before: '••' }, undefined],
+    ['no placeholder named', '••••••••', { ...DOTS, before: '••••', placeholder: undefined }, undefined],
+    ['a word placeholder: not a mask, so the field was empty', '••••••••', { ...DOTS, before: 'Password', placeholder: 'Password' }, undefined],
+    ['a plain reading: its text is judged, not its length', 'abcd!', DOTS, undefined],
+  ])('%s', (_case, observed, e, proven) => {
+    expect(appendProvenBy(observed, e)).toEqual(proven);
+  });
 });

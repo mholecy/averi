@@ -316,6 +316,11 @@ function idbSpinner(el: IdbElement): boolean {
  * (tests/fixtures/idb-modal-listed-before-content.json, `accounts.detail.search_field`, printed without traits;
  * docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md), so it is read here as any `TextField`;
  * `SearchField` is WDA's type for that field (tests/fixtures/wda-capture-account-detail-bar-shown.json).
+ *
+ * A secure field's `AXValue` with no bullet was its placeholder in every state measured (iOS 27.0,
+ * docs/truth/live-records/ios-measure/a192), but no attribute names it one, and a password iOS suggests, one shown by a
+ * toggle and an app's own accessibility value were not measured. So no `placeholder` is set here, and the reading stays
+ * masked (ui-tree/masked-value.ts#isSecureReadingWithNoBullet; ADR 0043, the A192 amendment). WDA names it.
  */
 function idbSecure(el: IdbElement): boolean | undefined {
   if (el.type !== 'TextField' && el.type !== 'TextView') return undefined;

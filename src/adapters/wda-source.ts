@@ -109,7 +109,9 @@ const PRESENTATIONS: readonly (readonly [string, TypedPresentationKind])[] = [
  * WDA's `value` of an EMPTY field is that same text (measured 2026-10-09,
  * iPhone 17 / iOS 27.0, Contacts "New Contact": `textfield id:Company value
  * 'Company'`), so it is carried as the node's `placeholder` (UiNode) and fill
- * counts a value equal to it as empty.
+ * counts a value equal to it as empty. A secure field's too, and it stays the placeholder while the value reads bullets
+ * (iOS 27.0, docs/truth/live-records/ios-measure/a192); one of bullets reads the same as so many typed characters
+ * (ui-tree/masked-value.ts#placeholderReadingOf).
  */
 interface WdaElement {
   type?: string;

@@ -62,7 +62,8 @@ export interface FillResult extends TapSaid {
   /**
    * The fill was legal but suspicious: a masked field already held `held`
    * characters after focus and `clear` is off — typing APPENDS, and the
-   * length rule cannot tell that from a correct fill (see `landed`).
+   * length rule cannot tell that from a correct fill (see `landed`). Counted from the landed reading instead where the
+   * field's placeholder is itself a mask (fill-landing.ts#appendProvenBy).
    */
   maskedAppend?: { held: number };
   /** The matched node's role (the one tapped, typed into and read back). */

@@ -543,3 +543,15 @@ export function heldCountOf(from: HeldFrom, held: string): { held: number | 'unr
   const bullets = isMaskedValue(held) ? held.length : 0;
   return from === 'after-focus' && bullets > 0 ? { held: bullets, maskedAppend: { held: bullets } } : { held: bullets };
 }
+
+/**
+ * The masked append a landed reading proves where the count before it could not (ADR 0043, the A192 amendment): the field
+ * showed a placeholder that is itself a mask (`••••`), counted as empty though as many typed characters read the same,
+ * and the reading after the typing holds more bullets than were typed — an empty field shows the typed ones alone.
+ * Without clear only; not of a reading that is the placeholder still, which proves no typing. Pure.
+ */
+export function appendProvenBy(observed: string, e: Pick<Expectation, 'value' | 'clear' | 'before' | 'placeholder'>): { held: number } | undefined {
+  if (e.clear || e.placeholder === undefined || e.before !== e.placeholder || observed === e.placeholder) return undefined;
+  const more = observed.length - e.value.length;
+  return isMaskedValue(e.placeholder) && isMaskedValue(observed) && more > 0 ? { held: more } : undefined;
+}
