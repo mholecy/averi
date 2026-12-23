@@ -949,3 +949,7 @@ Residual, a weaker guard: two siblings side by side in one stripe, neither holdi
 one direction or the other however they are listed. A run of such a pair that AOSP did not sort (an unrecognised node
 provider's, a translated child's) is now always marked. It costs a screenshot, or a refusal where the eyes cannot tell;
 and, as D75's residual says, a later-listed cover the draw order told may be lifted where the eyes misjudge.
+It can also move a right tap onto a wrong control: with X `[510,550][960,610]`, T `[360,450][810,710]` and B
+`[360,450][760,560]` listed so, all clickable, T unmarked is tapped at its clear centre (585,580); marked, and the eyes
+not telling, at (585,500), on B. The mirrored left-to-right run did so before A232: the flaw is in moved taps, backlog
+A235.
