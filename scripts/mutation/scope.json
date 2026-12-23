@@ -381,7 +381,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/lab-build.test.ts", "tests/truth/batch/lab-batch.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-11-11 (T23, final: the JDK lookup wired; askBuild carries a met build's builtUnder and warning, said once; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-build.ts`, whose exit 1 is the narrowed run's): 312 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 batch-13 fixes: checkDevice joins the readying's warning and the build's; cold): 273 mutants, 0 survived"
+    "baseline": "100 % on 2026-12-23 (A188's measurement run: the catalog's check and the iOS build taken out as staleCatalog and buildIosApp, the destination a parameter; `npm run mutate -- --group lab --force`, cold, 344 s): 319 mutants, 0 survived"
   },
   "scripts/truth/batch/lab-run.ts": {
     "group": "lab",

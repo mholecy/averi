@@ -164,6 +164,28 @@ export const LAB_WDA_PORT = 8120;
  */
 export const LAB_WDA_DERIVED_DATA = join(homedir(), 'Library', 'Developer', 'Xcode', 'DerivedData', 'averi-wda-lab');
 
+/** A simulator as `simctl list devices -j` gives it, with the runtime it is listed under. */
+export interface Simulator {
+  udid: string;
+  name: string;
+  /** The runtime's identifier (`com.apple.CoreSimulator.SimRuntime.iOS-27-0`). */
+  runtime: string;
+  state?: string;
+  deviceTypeIdentifier?: string;
+}
+
+/** Every simulator of a `simctl list devices -j` answer. */
+export function simulatorsOf(listed: string): Simulator[] {
+  const { devices } = JSON.parse(listed) as { devices: Record<string, Omit<Simulator, 'runtime'>[]> };
+  return Object.entries(devices).flatMap(([runtime, list]) => list.map((d) => ({ ...d, runtime })));
+}
+
+/** A runtime's identifier as its OS and version (`iOS 27.0`); one of another shape as it is. */
+export function runtimeName(runtime: string): string {
+  const os = /SimRuntime\.(\w+)-(\d+)-(\d+)$/.exec(runtime);
+  return os === null ? runtime : `${os[1]} ${os[2]}.${os[3]}`;
+}
+
 export class IosLab implements LabDevice {
   readonly platform = 'ios';
   readonly app: LabApp;
@@ -206,16 +228,11 @@ export class IosLab implements LabDevice {
   guard(): Promise<string> {
     this.guarded ??= (async () => {
       if (isDeviceCheckSimulator(this.udid)) throw new Error(`${this.udid} is the device-check simulator — the lab runs on its own (averi-lab …) only`);
-      const { devices } = JSON.parse((await this.simctl('list', 'devices', '-j')).stdout) as { devices: Record<string, { udid: string; name: string }[]> };
-      for (const [runtime, list] of Object.entries(devices)) {
-        const d = list.find((x) => x.udid === this.udid);
-        if (d === undefined) continue;
-        if (!d.name.startsWith(LAB_SIMULATOR_PREFIX)) throw new Error(`simulator ${this.udid} is "${d.name}", not the lab's (${LAB_SIMULATOR_PREFIX}…): refused`);
-        const os = /SimRuntime\.(\w+)-(\d+)-(\d+)$/.exec(runtime);
-        this.cleared = true;
-        return `${d.name} simulator, ${os === null ? runtime : `${os[1]} ${os[2]}.${os[3]}`}`;
-      }
-      throw new Error(`no simulator ${this.udid} in simctl's list: refused`);
+      const d = simulatorsOf((await this.simctl('list', 'devices', '-j')).stdout).find((x) => x.udid === this.udid);
+      if (d === undefined) throw new Error(`no simulator ${this.udid} in simctl's list: refused`);
+      if (!d.name.startsWith(LAB_SIMULATOR_PREFIX)) throw new Error(`simulator ${this.udid} is "${d.name}", not the lab's (${LAB_SIMULATOR_PREFIX}…): refused`);
+      this.cleared = true;
+      return `${d.name} simulator, ${runtimeName(d.runtime)}`;
     })();
     return this.guarded;
   }
@@ -276,12 +293,20 @@ export class IosLab implements LabDevice {
     }
   }
 
+  /**
+   * idb's raw `ui describe-all --json` list. Its first read on a freshly booted simulator can fail ("No translation
+   * object returned"): one retry.
+   */
+  async describeAll(): Promise<string> {
+    const read = () => this.idb('ui', 'describe-all', '--json');
+    return (await read().catch(async () => (await pause(2_000), read()))).stdout;
+  }
+
   /** WDA's raw `/source?format=json` body and idb's raw `ui describe-all --json` list. */
   async trees(): Promise<RawTree[]> {
     this.wdaServer ??= this.wda();
     const source = await this.wdaServer.source();
-    // idb's first read on a freshly booted simulator can fail ("No translation object returned"): one retry.
-    const idb = (await this.idb('ui', 'describe-all', '--json').catch(async () => (await pause(2_000), this.idb('ui', 'describe-all', '--json')))).stdout;
+    const idb = await this.describeAll();
     return [
       { source: 'wda', suffix: '.wda.json', payload: JSON.stringify(source, null, 1) + '\n' },
       { source: 'idb', suffix: '.idb.json', payload: idb },

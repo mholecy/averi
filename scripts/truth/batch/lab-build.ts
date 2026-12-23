@@ -143,6 +143,35 @@ const gradleStop = (run: Run, g: GradleCall): Promise<CallResult> => run(g.gradl
 /** A step's failure in words, naming its log: past its bound, its group was ended (bounded.ts). */
 const failedText = (what: string, r: CallResult, log: string): string => `${what} (${r.timedOut ? `past its bound, exit ${r.code} — its process group ended` : exitText(r)}; ${log})`;
 
+/** main's catalog checked against the checkout under test (`catalog.ts --check`): why nothing may be built, or undefined. */
+export async function staleCatalog(c: NeedCtx): Promise<string | undefined> {
+  const log = join(c.labDir, 'catalog-check.log');
+  const r = await c.bounded(process.execPath, ['--import', 'tsx', join(c.config.repo, 'scripts/truth/catalog.ts'), '--check'], { secs: CATALOG_SECS, cwd: c.config.repo, log });
+  return failedCall(r) ? `${failedText(`main's cells.json is stale or unchecked (catalog --check)`, r, log)} — nothing built` : undefined;
+}
+
+const catalogText = (c: NeedCtx): string | undefined => c.fs.read(join(c.config.repo, CATALOG_PATH));
+
+/**
+ * The native iOS lab app built for `destination` (xcodebuild's), its cells.json main's: the product, or why not. The
+ * catalog is the caller's to check first (staleCatalog).
+ */
+export async function buildIosApp(c: NeedCtx, o: { destination: string; secs: number }): Promise<Opened<string>> {
+  const cwd = join(c.config.repo, 'fixtures/apps/ios');
+  const log = join(c.labDir, 'ios-build.log');
+  const gen = await c.bounded('xcodegen', ['generate'], { secs: CATALOG_SECS, cwd, log });
+  if (gen.code === 127) return { ok: false, why: 'xcodegen not found (brew install xcodegen)' };
+  if (failedCall(gen)) return { ok: false, why: failedText('xcodegen generate failed', gen, log) };
+  const build = await c.bounded('xcodebuild', ['-scheme', 'AveriLab', '-destination', o.destination, '-derivedDataPath', 'build', 'build'], { secs: o.secs, cwd, log });
+  if (failedCall(build)) return { ok: false, why: failedText('the iOS build failed', build, log) };
+  const app = join(c.config.repo, IOS_APP_PATH);
+  const why = cellsWhy(c.fs.read(join(app, 'cells.json')), catalogText(c), 'the built app');
+  return why === undefined ? { ok: true, value: app } : { ok: false, why };
+}
+
+/** What a build of the iOS app is said as. */
+export const iosBuiltText = (app: string): string => `built from the checkout under test (${nameInLine(app)}); its cells.json main's`;
+
 /**
  * The lab builds. Each need checks main's catalog first (one `catalog.ts --check` for the run, from the checkout under
  * test), then builds; met, its product's cells.json is main's. `alive`: the product still there. `jvms`: the folders
@@ -158,37 +187,23 @@ export function labBuild(o: { secs?: number; jvms?: readonly string[] } = {}): L
   let gradle: { call: GradleCall; why: string } | undefined;
   /** The Android build's JDK, once it was met (jdkLine): the device's line names it. */
   let jdk: string | undefined;
-  const catalogFresh = (c: NeedCtx): Promise<string | undefined> =>
-    (catalog ??= (async () => {
-      const log = join(c.labDir, 'catalog-check.log');
-      const r = await c.bounded(process.execPath, ['--import', 'tsx', join(c.config.repo, 'scripts/truth/catalog.ts'), '--check'], { secs: CATALOG_SECS, cwd: c.config.repo, log });
-      return failedCall(r) ? failedText(`main's cells.json is stale or unchecked (catalog --check)`, r, log) : undefined;
-    })());
-  const catalogText = (c: NeedCtx): string | undefined => c.fs.read(join(c.config.repo, CATALOG_PATH));
+  const catalogFresh = (c: NeedCtx): Promise<string | undefined> => (catalog ??= staleCatalog(c));
 
   const ios = async (c: NeedCtx): Promise<NeedResult> => {
     const stale = await catalogFresh(c);
-    if (stale !== undefined) return { ok: false, why: `${stale} — nothing built` };
+    if (stale !== undefined) return { ok: false, why: stale };
     const udid = c.config.udid;
     if (udid === undefined) return { ok: false, why: `${NO_UDID}: the iOS build names its destination` };
     if (isDeviceCheckSimulator(udid)) return { ok: false, why: `${udid} is the device-check simulator: never a build's destination` };
-    const cwd = join(c.config.repo, 'fixtures/apps/ios');
-    const log = join(c.labDir, 'ios-build.log');
-    const gen = await c.bounded('xcodegen', ['generate'], { secs: CATALOG_SECS, cwd, log });
-    if (gen.code === 127) return { ok: false, why: 'xcodegen not found (brew install xcodegen)' };
-    if (failedCall(gen)) return { ok: false, why: failedText('xcodegen generate failed', gen, log) };
-    const build = await c.bounded('xcodebuild', ['-scheme', 'AveriLab', '-destination', `id=${udid}`, '-derivedDataPath', 'build', 'build'], { secs, cwd, log });
-    if (failedCall(build)) return { ok: false, why: failedText('the iOS build failed', build, log) };
-    const app = join(c.config.repo, IOS_APP_PATH);
-    const why = cellsWhy(c.fs.read(join(app, 'cells.json')), catalogText(c), 'the built app');
-    if (why !== undefined) return { ok: false, why };
-    built.ios = app;
-    return { ok: true, how: `built from the checkout under test (${nameInLine(app)}); its cells.json main's` };
+    const app = await buildIosApp(c, { destination: `id=${udid}`, secs });
+    if (!app.ok) return app;
+    built.ios = app.value;
+    return { ok: true, how: iosBuiltText(app.value) };
   };
 
   const android = async (c: NeedCtx): Promise<NeedResult> => {
     const stale = await catalogFresh(c);
-    if (stale !== undefined) return { ok: false, why: `${stale} — nothing built` };
+    if (stale !== undefined) return { ok: false, why: stale };
     // JAVA_HOME, else java_home, else the JVM folder (T23: java_home finds none inside the agent's sandbox).
     const checked = await jdk17Of({
       javaHomeEnv: c.config.env.JAVA_HOME,
