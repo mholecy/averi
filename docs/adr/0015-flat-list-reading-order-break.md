@@ -1071,10 +1071,14 @@ the frame's top. It was wrong both ways:
 
 1. **A run stays sorted where a node of the same row starts less than 8 pt higher than the one before it and further
    right** (`wda-source.ts#listedAfter`): WDA lists one row's nodes from left to right. Of the same row is a node that
-   lies beside the one before it, with no column in common (rn-wrapper B and `V.cover`), or a link on its row: no control,
-   the two middles level to within a point (rn-row; without this half its links are not asked about). Measured: 6 pt in
-   both cells. A button that starts 5 pt above its own background, listed after it, is neither: the run keeps its order as
-   draw order, and the button is clear.
+   lies beside the one before it, with no column in common (rn-wrapper B and `V.cover`), or the row's link (rn-row; without
+   this half its links are not asked about). Measured: 6 pt in both cells. Anything else that starts a little above the
+   node it lies on ends the order, and the run is drawn as listed: a button over its background, a plain View centred on
+   one, a see-through layer over a row, a status bar's parts.
+
+   WDA gives the link no role or trait of its own: `Other`, `traits` empty. What tells it (`wda-source.ts#linkOf`): a
+   structural node that is an accessibility element with a label, in the row's columns, the two middles level to within a
+   point; and its row a childless frame with no label that holds another node of the run whole, its title.
 2. **WDA's visibility tells a sibling frame that hides the target from one that does not**
    (`src/ui-tree/frame-shown.ts`; ADR 0019's amendment of this day has the rule and its guards).
 3. **The link is asked about under WDA too** (`dialect.ts#TreeDialect`, `listsLinksBeside`), the wrapper is not. The
@@ -1090,7 +1094,7 @@ Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 o
 - **Rows the slack leaves out**: one whose link starts 8 pt or more above it, and one laid from right to left, whose next
   node lies further left. Either ends the run's order, and a cover listed before its target anywhere in that run reads
   clear, as K, V and I did.
-- **The slack is a number measured on two cells.** A plain View centred on the one drawn before it, less than 8 pt taller
-  at the top, reads as its link.
+- **The slack is a number measured on two cells.** A labelled accessible View that is no link, laid out as one on a row
+  that holds its title, reads as one: the pair's order is then asked of a screenshot.
 - **rn-row is not in the golden corpus on iOS**: its P is faded at the top (the record's index.txt). It waits for a
   capture of the moved cell; the replays run on the record until then (tests/verify/eyes-listed-beside-wda.test.ts).

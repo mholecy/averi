@@ -26,9 +26,9 @@ import { tapPoint } from './selectors.js';
 
 /**
  * How far a view mounted beside its layout parent may end past it by rounding alone, in tree units. Measured on the lab's rn-wrapper: 1 px (H, L), 2 px
- * through three more Views (D).
+ * through three more Views (D). Also how near a frame's size and what lies over it are read (frame-shown.ts).
  */
-const ROUNDING = 2;
+export const ROUNDING = 2;
 
 /**
  * How far a link may reach past its row above, and below, as a share of the screen's shorter side: 6 dp of a phone 360

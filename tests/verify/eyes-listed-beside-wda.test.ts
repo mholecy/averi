@@ -120,7 +120,7 @@ describe('rn-row under WDA: a row and the link listed beside it', () => {
 });
 
 // The run is a sort check: one row whose link starts a few points above it must not unmark the covers beside it. The
-// row and the link are added in the test, at rn-row T's offsets; no capture shows the two cells in one run.
+// row, its link and its title are added in the test, at rn-row T's offsets; no capture shows the two cells in one run.
 it('rn-banner with a row and its link added: each cover still covers', async () => {
   const raw = JSON.parse(await readFile(fileOf('rn-banner', 'wda.json'), 'utf8')) as { value?: object };
   type El = { rawIdentifier?: string | null; children?: El[] };
@@ -129,7 +129,7 @@ it('rn-banner with a row and its link added: each cover still covers', async () 
   const run = runOf(root)!;
   const other = (rect: object, more: object) => ({ type: 'Other', isEnabled: '1', isVisible: '1', isAccessible: '0', rect, children: [], ...more });
   const after = run.children!.findIndex((c) => c.rawIdentifier === 'lab.rn-banner.C.cover') + 1;
-  run.children!.splice(after, 0, other({ x: 31, y: 624, width: 340, height: 32 }, { rawIdentifier: 'row' }), other({ x: 292, y: 618, width: 67, height: 44 }, { label: 'Clear' }));
+  run.children!.splice(after, 0, other({ x: 31, y: 624, width: 340, height: 32 }, { rawIdentifier: 'row' }), other({ x: 292, y: 618, width: 67, height: 44 }, { label: 'Clear', isAccessible: '1' }), other({ x: 43, y: 632, width: 8, height: 16 }, { type: 'StaticText', label: 'F' }));
   const t = parseWdaSource(JSON.stringify(raw));
   const png = PNG.sync.read(await readFile(fileOf('rn-banner', 'png')));
   for (const tag of ['T', 'U', 'C']) {
@@ -176,7 +176,8 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
   });
   it('a frame of the target\'s own size, or that does not hold it whole, one with content, of another role, listed elsewhere, or in a run not in reading order: judged as before', () => {
     expect(covers({ before: [box({ rect: TARGET })] })).toEqual([]);
-    expect(covers({ before: [], after: [box({ rect: at({ height: 45 }) })] }), 'the same to within a pixel').toEqual([]);
+    expect(covers({ before: [box({ identifier: 'f', rect: at({ height: 46 }) })] }), 'the same to within 2 points of rounding').toEqual([]);
+    expect(covers({ before: [box({ identifier: 'f', rect: at({ height: 47 }) })] }), '3 beyond').toEqual(['f untold']);
     expect(covers({ before: [], after: [box({ rect: at({ height: 49 }, BEYOND) })] })).toEqual([]);
     expect(covers({ before: [box({ identifier: 'f', children: [box({ rect: at({ width: 10, height: 4 }, BEYOND) })] })] })).toEqual([]);
     expect(covers({ before: [box({ role: 'image' })] })).toEqual([]);
@@ -190,10 +191,12 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
       ['a button', [box({ role: 'button', label: 'Pay', rect: TARGET })]],
       ['an image', [box({ role: 'image', rect: TARGET })]],
       ['an unnamed View', [box({ rect: TARGET })]],
+      ['a View a point short', [box({ rect: at({ height: 43 }) })]],
+      ['a View 2 points larger', [box({ rect: at({ y: 650, height: 46 }) })]],
       ['two that fill it together', [box({ role: 'button', label: 'A', rect: at({ width: 170 }) }), box({ role: 'button', label: 'B', rect: at({ x: 201, width: 170 }) })]],
     ])('%s listed after it', (_, after) => expect(covers({ after })).not.toContain('f untold'));
     it('one that leaves part of it uncovered, or is not shown, explains nothing', () => {
-      expect(covers({ after: [box({ role: 'image', rect: at({ y: 654, height: 42 }) })] })).toContain('f untold');
+      expect(covers({ after: [box({ role: 'image', rect: at({ y: 655, height: 41 }) })] })).toContain('f untold');
       expect(covers({ after: [box({ role: 'image', rect: TARGET, sourceVisible: false })] })).toContain('f untold');
       expect(covers({ after: [box({ role: 'image', rect: TARGET, sourceVisible: undefined })] })).toContain('f untold');
     });
@@ -229,17 +232,27 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
     const INSIDE = at({ y: 656, height: 40 });
     const SHOWN = { sourceVisible: true };
     const hidden = (more: Partial<UiNode> = {}) => box({ identifier: 'f', rect: INSIDE, sourceVisible: false, ...more });
-    it('no cover, labelled or not; else it draws', () => {
+    it('no cover; else it draws', () => {
       expect(covers({ target: SHOWN, before: [], after: [hidden()] })).toEqual([]);
-      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Notes' })] })).toEqual([]);
       expect(covers({ target: SHOWN, before: [], after: [hidden({ sourceVisible: true })] })).toEqual(['f drawn']);
       expect(covers({ target: { sourceVisible: false }, before: [], after: [hidden()] })).toEqual(['f drawn']);
       expect(covers({ target: SHOWN, before: [], after: [hidden({ rect: at({ y: 656, height: 48 }) })] }), 'past the target').toEqual(['f untold']);
     });
-    it('hidden by what else is shown over all of it: it may be a cover filled by its content', () => {
-      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: INSIDE })] })).toEqual(['f drawn']);
-      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: at({ y: 660, height: 30 }) })] }), 'over a part of it').toEqual([]);
-      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: INSIDE, sourceVisible: false })] }), 'not shown').not.toContain('f drawn');
+    it('with a label of its own it is content, whatever covers it', () => {
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' })] })).toEqual(['f drawn']);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' })], root: [box({ rect: INSIDE })] })).toEqual(['f drawn']);
+    });
+    it('hidden by what else is shown over all of it, to within 2 points of rounding: it may be a cover filled by its content', () => {
+      // The fill as an image, which no frame of its size wraps.
+      const by = (...fill: Partial<UiNode['rect']>[]) => covers({ target: SHOWN, before: [], after: [hidden(), ...fill.map((r) => box({ role: 'image', identifier: 'i', rect: at(r, INSIDE), sourceVisible: true }))] }).includes('f drawn');
+      const wide = { x: 30, width: 342 };
+      expect(by(wide)).toBe(true);
+      expect(by({ ...wide, height: 38 }), '2 short').toBe(true);
+      expect(by({ ...wide, height: 37 }), '3 short').toBe(false);
+      expect(by({ x: 30, width: 339 }), '2 narrower').toBe(true);
+      expect(by({ x: 30, width: 338 }), '3 narrower').toBe(false);
+      expect(by({ x: 30, width: 171 }, { x: 202, width: 170 }), 'two halves a point apart').toBe(true);
+      expect(covers({ target: SHOWN, before: [], after: [hidden(), box({ role: 'image', rect: at(wide, INSIDE), sourceVisible: false })] }), 'not shown').not.toContain('f drawn');
     });
   });
 });

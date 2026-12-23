@@ -251,20 +251,23 @@ can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-
 > In a nested run in reading order, a childless structural frame and a sibling target:
 > - a VISIBLE frame that holds the target whole and reaches beyond it HIDES it, when the target is NOT VISIBLE and is an
 >   accessibility element: a cover, its order untold;
-> - a frame that is NOT VISIBLE and lies whole in the VISIBLE target draws nothing over it: no cover.
+> - a frame with no label that is NOT VISIBLE and lies whole in the VISIBLE target draws nothing over it: no cover.
 >
 > Each only where nothing else explains the flag that is `0`. Else, and where the flags are alike or not said, the rule
 > says nothing and the shapes judge as before. (`src/ui-tree/frame-shown.ts`)
 
 - **Two nodes' flags that disagree, never one.** Residual 2 stands: `isVisible="0"` alone is no geometric truth.
-- **What else explains the flag**: other visible nodes of the run, the keyboard, and nodes past the run that draw there,
-  when together they lie over ALL of the node. A target may be filled by its own button or image, and a frame may be a
+- **A frame with a label of its own is content**, a banner say, never a wrapper: not excused, whatever hides it.
+- **What else explains the flag**: other visible nodes of the run — for the target also the keyboard and nodes past the
+  run that draw there — when together they lie over ALL of the node, to within the 2 pt that React Native's frames round
+  by (`listed-beside.ts#ROUNDING`). A target may be filled by its own button or image, and a frame may be a
   cover filled by its own content. A node over the centre alone explains nothing: `H.slot`'s centre lies under H, and WDA
   calls it visible. For the target, so does its centre lying off the screen or past a scroll view that holds it.
 - **Why the target must be an accessibility element.** React Native nests the content of an `accessible` View (ADR 0015's
   A230 amendment), so nothing listed beside one is its content. A plain View's content is: O lies over `O.slot` just as
   K's cover lies over K. So do the field wrappers of myport's login, `0` around fields that show.
-- **A frame of the target's own size**, to within a pixel, is not judged: every measured cover reaches beyond its target.
+- **A frame of the target's own size**, to within the same 2 pt, is not judged: every measured cover reaches 6 pt beyond
+  its target.
 - **No screenshot lifts it.** Held whole by its cover, the target shows no band beside it to be known by, so none is
   taken (`src/ui-tree/eyes.ts#pairQuestion`); the refusal says to look at one.
 - **A moved tap keeps off such a frame, whatever explains the flag** (`Exposure.aimedClearOf`): a button past the run over
@@ -275,9 +278,11 @@ can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-
 Rejected: reading the flag of any node, or of the target alone — the captures above that show it `0` for a drawn node.
 
 Residuals, each judged as with no flags, so a cover there still reads clear: a plain View under a cover; a cover of
-exactly the target's size; a cover with content of its own listed over all of the target. And a target hidden by something
-WDA does not list, whose visible wrapper lies beside it, is refused naming the wrapper; the refusal is right, the name is
-not. No lab cell has any of these.
+the target's size to within 2 pt; a cover with content of its own listed over all of the target. So does an unlabelled
+frame that draws something, lying in the target, when what hides it is past the run or not listed: it is taken for a
+wrapper. And a hidden accessible target, a button or a text too, in a visible frame that reaches beyond it, with nothing
+listed to explain the flag, is refused naming the frame: that is K itself. Where the frame is its wrapper and something
+WDA does not list hides it, the refusal is right and the name is not. No lab cell has any of these but K's.
 
 ## Residuals accepted
 
