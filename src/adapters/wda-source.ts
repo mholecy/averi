@@ -156,11 +156,11 @@ const SWITCHER_WINDOW = /^SBSwitcherWindow:/;
 const APP_CARD = /^card:(.+?):sceneID:/;
 
 /**
- * The app whose card fills the screen when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR 0046's A237
- * amendment). Three facts of the payload, no words of iOS's: its root is labelled as SpringBoard's; the app switcher's
- * window holds a card that fills the screen (by area, so a turned screen counts; the open switcher's cards are smaller);
- * and nothing labelled or valued is visible outside that window. So the home screen (no card), a system alert and the
- * Notification Centre are SpringBoard's own, and undefined. An app's tree costs the label's comparison.
+ * The app whose card fills the screen when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR
+ * 0046's A237 amendment). Three facts of the payload, no words of iOS's: its root is labelled as SpringBoard's; the app
+ * switcher's window holds a card that fills the screen (by area, so a turned screen counts; the open switcher's cards
+ * are smaller); and nothing labelled or valued is visible outside that window. So the home screen (no card), a system
+ * alert and the Notification Centre are SpringBoard's own, and undefined. An app's tree costs the label's comparison.
  */
 export function appUnderSpringBoard(payload: unknown): { label: string | null; bundleId: string } | undefined {
   const root = unwrapEnvelope(payload);
@@ -169,7 +169,9 @@ export function appUnderSpringBoard(payload: unknown): { label: string | null; b
   const switcher = firstIn(root, isSwitcher);
   const screen = usableRect(root.rect);
   if (switcher === undefined || screen === undefined) return undefined;
-  const card = firstIn(switcher, (el) => APP_CARD.test(el.rawIdentifier ?? '') && el.rect !== undefined && rectArea(el.rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION);
+  const fills = (rect: Rect | undefined): boolean =>
+    rect !== undefined && rectArea(rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION;
+  const card = firstIn(switcher, (el) => APP_CARD.test(el.rawIdentifier ?? '') && fills(el.rect));
   if (card === undefined) return undefined;
   const showsOwn = (el: WdaElement): boolean =>
     !isSwitcher(el) && ((!isZero(el.isVisible) && Boolean(el.label || el.value)) || (el.children ?? []).some(showsOwn));
