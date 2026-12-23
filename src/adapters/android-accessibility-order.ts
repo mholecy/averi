@@ -12,36 +12,56 @@ import { everyNode, type Rect, type UiNode } from './types.js';
  *   (left 73, top 1321) is listed before C (left 128, top 1293), though it starts lower;
  * - then the higher top, then the TALLER, then the WIDER;
  * - AOSP breaks what is left by the children's bounds and the accessibility id, which the dump does not give: a tie.
+ * A CUT EDGE: AOSP sorts the children's WHOLE rects (ViewLocationHolder's init: the drawing rect, unclipped), while the
+ * dump cuts each to every ancestor (View.java, mapRectFromViewToScreenCoords with clipToParent), so to `within`, the
+ * parent's own dumped rect: an edge of a child that lies on the parent's may have been cut there, its true place past
+ * it. Two EQUAL edges on the parent's edge therefore decide nothing, and what decided is hidden: 0. Unequal ones still
+ * decide: the cut only ever drew them together.
  * LEFT-TO-RIGHT is assumed: AOSP compares right edges (the larger first) under a right-to-left layout direction, which
  * the dump does not name — a right-to-left run sorted so reads out of order here.
  * docs/bugs/2026-11-09-lab-android-uiautomator-lists-a-react-native-cover-before-its-target-so-it-is-tapped-and-measured.md
  */
-export function compareByLocation(a: Rect, b: Rect): number {
-  if (a.y + a.height - b.y <= 0) return -1;
-  if (a.y - (b.y + b.height) >= 0) return 1;
-  return a.x - b.x || a.y - b.y || b.height - a.height || b.width - a.width;
+export function compareByLocation(a: Rect, b: Rect, within: Rect): number {
+  const mayBeCutX = (x: number): boolean => x === within.x || x === within.x + within.width;
+  const mayBeCutY = (y: number): boolean => y === within.y || y === within.y + within.height;
+  const [aEnd, bEnd] = [a.y + a.height, b.y + b.height];
+  if (aEnd <= b.y) return aEnd === b.y && mayBeCutY(aEnd) ? 0 : -1;
+  if (a.y >= bEnd) return a.y === bEnd && mayBeCutY(a.y) ? 0 : 1;
+  if (a.x !== b.x || mayBeCutX(a.x)) return a.x - b.x;
+  if (a.y !== b.y || mayBeCutY(a.y)) return a.y - b.y;
+  if (a.height !== b.height || mayBeCutY(aEnd)) return b.height - a.height;
+  return b.width - a.width;
 }
 
 /**
  * Marks every node whose two or more children are listed in LOCATION order — each child compares at or before the
- * next (`compareByLocation`) — as listed in reading order (UiNode.readingOrder), so the reading-order rules
- * (ui-tree/reading-order.ts: a sibling listed before a target that draws there is a cover whose order the eyes tell;
- * placed.ts's named leaf drawn) judge its overlapping children, not "listed later is drawn over". A SORT CHECK, as the
- * WDA parser's (wda-source.ts#markWdaDialect): a run of classic Views passes it, AOSP having sorted it so — unless the
- * dump cut a child's bounds (a scroll view's clip, the screen's edge) where AOSP sorted on its whole drawing rect; such a
- * run, and any run listed so by chance, is judged as the dump lists it. Never a node in `provided` — the nodes whose
- * children a node provider lists (android-tree-dialect.ts#providesNodes: Compose's, under a plain View with no
- * ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a ViewGroup with no provider,
- * `addChildrenForAccessibility`): Compose lists its semantics children in composition order — scroll-sticky's R before
- * the header drawn over it, form-shared-id's field before the label drawn over its outline, which happens to be
- * location order — so its order is kept as draw order. Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md
- * (its amendment "Android Views list children by location")
+ * next (`compareByLocation`, within the node's own rect) — as listed in reading order (UiNode.readingOrder), so the
+ * reading-order rules (ui-tree/reading-order.ts: a sibling listed before a target that draws there is a cover whose
+ * order the eyes tell; placed.ts's named leaf drawn) judge its overlapping children, not "listed later is drawn over".
+ * A SORT CHECK, as the WDA parser's (wda-source.ts#markWdaDialect): a run of classic Views passes it, AOSP having
+ * sorted it so, wherever its ancestors cut it (`compareByLocation`'s cut edge). A run that passes by chance is marked
+ * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. Classic runs that may fail:
+ * - one laid right to left;
+ * - one with a child a translation or a scale moved out of its layout order;
+ * - one with a child missing from the dump (scrolled off): AOSP's order is not transitive, so the missing child's two
+ *   neighbours, each in order with it, may compare the wrong way with each other;
+ * - one AOSP sorted by its fallback, COMPARISON_STRATEGY_LOCATION (no stripes), its sort having thrown on the stripe
+ *   comparator's intransitivity.
+ *
+ * Never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
+ * Compose's, under a plain View with no ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a
+ * ViewGroup with no provider, `addChildrenForAccessibility`): Compose lists its semantics children in composition order
+ * — scroll-sticky's R before the header drawn over it, form-shared-id's field before the label drawn over its outline,
+ * which happens to be location order — so its order is kept as draw order.
+ *
+ * Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md (its amendment "Android Views list children by
+ * location")
  */
 export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>): T {
   for (const node of everyNode(tree)) {
     if (provided.has(node)) continue;
     const kids = node.children;
-    if (kids.length >= 2 && kids.every((child, i) => i === 0 || compareByLocation(kids[i - 1].rect, child.rect) <= 0)) node.readingOrder = true;
+    if (kids.length >= 2 && kids.every((child, i) => i === 0 || compareByLocation(kids[i - 1].rect, child.rect, node.rect) <= 0)) node.readingOrder = true;
   }
   return tree;
 }
