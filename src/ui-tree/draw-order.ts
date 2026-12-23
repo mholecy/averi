@@ -6,7 +6,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
+import { controlsOn, NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -338,7 +338,7 @@ export interface Exposure {
    *   docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md).
    */
   readonly covers: readonly Cover[];
-  /** The largest uncovered piece of it inside `within` (a rectangle of the subtraction's pieces, not the largest empty rectangle; the first of equals) that a tap may be aimed at — clear, too, of the peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`); undefined when nothing of it shows. What a refusal quotes. */
+  /** The largest uncovered piece of it inside `within` (a rectangle of the subtraction's pieces, not the largest empty rectangle; the first of equals) that a tap may be aimed at — clear, too, of the peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`), and of `aimedOffControls`; undefined when nothing of it shows. What a refusal quotes. */
   readonly largest?: Rect;
   /**
    * The peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`) and meet what
@@ -346,6 +346,14 @@ export interface Exposure {
    * (it holds no part of its centre) still counts in `shows`, so a sentence quoting `largest` names these.
    */
   readonly aimedClearOf: readonly UiNode[];
+  /**
+   * The siblings on it that take a tap of their own (reading-order.ts#controlsOn) and are no cover of it, the target's own content by the rows,
+   * which the pieces are cut clear of too: a tap moved onto one would press it, not the target. Only in a run listed in
+   * reading order and only where its centre is not clear (covered, or outside `within`: a keyboard line cuts it), the one
+   * case a tap is moved in; not one a screenshot saw under it. In the list's order; empty when none meets what shows.
+   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
+   */
+  readonly aimedOffControls: readonly UiNode[];
   /** The cover drawn on top at its centre (`tapPoint`, the point a tap presses), when the centre lies inside `within` under one — cover.ts#coverAtPoint of the centre. What the tap's chrome check and `scroll_until`'s stop ask. */
   readonly centreCover?: Cover;
   /**
@@ -377,8 +385,9 @@ export interface Exposure {
   /**
    * Where a tap on it goes: its centre (`tapPoint`) when that lies inside
    * `within` under no cover (no `centreCover`) — `moved: false`; else the
-   * centre (`rectCentre`) of the largest uncovered piece whose sides are
-   * both at least `minPiece` — `moved: true`, with that `piece`; undefined
+   * centre (`rectCentre`) of the largest uncovered piece, cut clear of
+   * `aimedClearOf` and `aimedOffControls` too, whose sides are both at least
+   * `minPiece` — `moved: true`, with that `piece`; undefined
    * when no piece is that large.
    */
   readonly tapAt?: { readonly point: Point; readonly moved: false } | { readonly point: Point; readonly moved: true; readonly piece: Rect };
@@ -1849,13 +1858,19 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);
+      const meetsWhatShows = (p: Placed): boolean => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined);
       // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on top is not told.
-      const aimedClearOf = (peers?.listedBefore ?? []).filter((p) => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined));
-      const aimable = aimedClearOf.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
-      const largest = largestRect(aimable);
+      const aimedClearOf = (peers?.listedBefore ?? []).filter(meetsWhatShows);
       const centre = tapPoint(node);
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
+      // Nor on a control the rows excuse as the target's content: it takes the tap itself.
+      const aimedOffControls =
+        about === undefined || (onCentre && centreCover === undefined)
+          ? []
+          : controlsOn(order, about, pinnedTargets).filter((p) => peers?.seenUnder.has(p) !== true && !aimedClearOf.includes(p) && meetsWhatShows(p));
+      const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
+      const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];
       const seenClear = about === undefined ? [] : met.filter((c) => !c.draws && NOT_DRAWN.seenClear.target(c.placed, about)).map((c) => c.node);
       const tappable = largestRect(aimable.filter((r) => r.width >= minPiece && r.height >= minPiece));
@@ -1870,6 +1885,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         covers,
         ...(largest !== undefined && { largest: { ...largest } }),
         aimedClearOf: aimedClearOf.map((p) => p.node),
+        aimedOffControls: aimedOffControls.map((p) => p.node),
         ...(centreCover !== undefined && { centreCover }),
         centreExcused,
         seenClear,

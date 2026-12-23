@@ -94,6 +94,7 @@ describe('the cell catalog', () => {
       'react-native/rn-disabled',
       'react-native/rn-wrapper',
       'react-native/rn-row',
+      'react-native/rn-rtl',
       'react-native/rn-bare-rows',
       'react-native/rn-secure',
       'held/held-no',

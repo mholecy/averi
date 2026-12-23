@@ -1,0 +1,24 @@
+{
+ "cell": "bare-rows",
+ "events": [],
+ "frames": {},
+ "offsets": {
+  "list": 0
+ },
+ "ready": true,
+ "scale": 3,
+ "screen": {
+  "height": 874,
+  "width": 402,
+  "x": 0,
+  "y": 0
+ },
+ "scrollViews": {
+  "list": {
+   "height": 725.6666666666666,
+   "width": 402,
+   "x": 0,
+   "y": 114.33333333333333
+  }
+ }
+}

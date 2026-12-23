@@ -190,8 +190,10 @@ import { failsOpen, judgedScreen, type UsableScreen } from './usable-screen.js';
  *   - the tap (`{ of: 'tap' }`) judges in the box that holds the centre (the
  *     first box when none does), less the system bands, so a moved tap is
  *     never aimed into one. A cover over the centre moves the tap to the
- *     centre of the largest piece of the node nothing is drawn over, when
- *     both its sides reach the minimum (draw-order.ts#Exposure.tapAt) —
+ *     centre of the largest piece of the node nothing is drawn over, clear
+ *     too of the siblings a moved tap keeps off (draw-order.ts
+ *     #Exposure.aimedClearOf, #Exposure.aimedOffControls), when both its
+ *     sides reach the minimum (draw-order.ts#Exposure.tapAt) —
  *     `reachable`, `moved`; else `covered`, with the largest piece. The
  *     piece is chosen above `keyboardTop` when given: a moved tap is never
  *     aimed under the keyboard. The tap asks with the tree's own line first
@@ -602,7 +604,7 @@ type Remedied<K extends { readonly kind: string }, M> = K extends { readonly kin
 
 /** The touch kinds, before the remedy is decided (`remedied`). */
 type TouchKind =
-  /** `at`: the point a tap presses — the centre, or (`moved`, the tap's) the centre of the largest uncovered `piece`, `cover` being over the centre, chosen above a keyboard line when one applied. */
+  /** `at`: the point a tap presses — the centre, or (`moved`, the tap's) the centre of the largest uncovered `piece`, clear too of the siblings a moved tap keeps off (draw-order.ts#Exposure.tapAt), `cover` being over the centre, chosen above a keyboard line when one applied. */
   | { readonly kind: 'reachable'; readonly at: Point; readonly moved?: { readonly piece: Rect; readonly cover: Cover; readonly aboveKeyboard: boolean } }
   /**
    * `visible`: the most of the node inside any box judged, of what is drawn there. `scroller`: its centre lies on the
@@ -617,9 +619,10 @@ type TouchKind =
   | { readonly kind: 'cut'; readonly cut: Cut; readonly minPiece: number }
   /**
    * `largest` (the tap's): the largest piece nothing is drawn over, under the minimum — cut clear, too, of `clearOf`, the
-   * controls listed before it in reading order a tap is never aimed at (draw-order.ts#Exposure.aimedClearOf; absent when none cuts it); `aboveKeyboard`: judged above a keyboard line.
+   * controls listed before it in reading order a tap is never aimed at (draw-order.ts#Exposure.aimedClearOf; absent when none cuts it), and of `offControls`, the siblings on it
+   * that take a tap of their own (draw-order.ts#Exposure.aimedOffControls; absent likewise); `aboveKeyboard`: judged above a keyboard line.
    */
-  | { readonly kind: 'covered'; readonly cover: Cover; readonly largest?: Rect; readonly clearOf?: readonly UiNode[]; readonly aboveKeyboard: boolean }
+  | { readonly kind: 'covered'; readonly cover: Cover; readonly largest?: Rect; readonly clearOf?: readonly UiNode[]; readonly offControls?: readonly UiNode[]; readonly aboveKeyboard: boolean }
   /** `line`: the keyboard line its centre lies under (`Scene`'s contract says when a verb is stopped by it). */
   | { readonly kind: 'underKeyboard'; readonly line: KeyboardLine };
 
@@ -1372,7 +1375,7 @@ function tapStanding(judged: Judged, place: PointPlace, chosen: Rect, boxes: rea
     const over = seen.centreCover;
     if (over === undefined) return undefined;
     const piece = within === frame ? seen : scene.order.exposure(node, within);
-    if (piece.tapAt === undefined) return { facts, kind: 'covered', cover: over, ...(piece.largest !== undefined && { largest: piece.largest }), ...(piece.aimedClearOf.length > 0 && { clearOf: piece.aimedClearOf }), aboveKeyboard };
+    if (piece.tapAt === undefined) return { facts, kind: 'covered', cover: over, ...(piece.largest !== undefined && { largest: piece.largest }), ...(piece.aimedClearOf.length > 0 && { clearOf: piece.aimedClearOf }), ...(piece.aimedOffControls.length > 0 && { offControls: piece.aimedOffControls }), aboveKeyboard };
     if (!piece.tapAt.moved) return { facts, kind: 'reachable', at: piece.tapAt.point };
     return { facts, kind: 'reachable', at: piece.tapAt.point, moved: { piece: piece.tapAt.piece, cover: over, aboveKeyboard } };
   };

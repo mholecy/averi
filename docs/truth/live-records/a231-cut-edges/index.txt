@@ -1,6 +1,5 @@
-A231 on averi_lab (Android 13, API 33, 1080x2220), 2026-12-23, src at a87ec2bb.
-
-The cut positions are not run yet. From the repo root, the lab's React Native app installed:
+A231 on averi_lab (Android 13, API 33, 1080x2220), 2026-12-23, 1 and 2 with src at a87ec2bb, 3 at 5a2e861d.
+From the repo root, the lab's React Native app installed:
 node --import tsx scripts/truth/live.ts --app react-native --serial emulator-5556 --groups visibility --cells rn-wrapper
 Read the tally and each cut-edge: line, not the exit code alone: a loud case (not-reached, no verdict given) exits 0.
 
@@ -18,3 +17,9 @@ Read the tally and each cut-edge: line, not the exit code alone: a loud case (no
    D          none        D.slot, order untold, may be its own wrapper
    O          none        O.slot, drawn over it, may be its own wrapper
    L A N      none        none
+
+3. Live, L and its slot cut at the list's top (the owner's run): the command above, 13 cases, 12 ok, 1 loud (O, as in 1).
+   cut-edge:rn-wrapper.K   ok   L [73,0 935x74], its slot [73,0 935x73]; scroll_until and the tap refused, K.cover
+                                named, order untold; nothing fired
+   cut-edge:rn-wrapper.D   ok   L [73,0 935x73], its slot [73,0 935x72]; found after 0 swipes and tapped, D.slot named
+                                as its own wrapper

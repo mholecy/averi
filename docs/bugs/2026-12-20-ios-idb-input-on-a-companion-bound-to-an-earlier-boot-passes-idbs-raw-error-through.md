@@ -1,11 +1,11 @@
-# BUG (fixed, the real-socket check open): on iOS, after a simulator reboot, every tap and fill fails on an idb companion still bound to the earlier boot, and averi passes idb's raw error through with no cause or remedy; killing the companion alone does not recover, since idb's registry still names it
+# BUG (fixed): on iOS, after a simulator reboot, every tap and fill fails on an idb companion still bound to the earlier boot, and averi passes idb's raw error through with no cause or remedy; killing the companion alone does not recover, since idb's registry still names it
 
 **Found 2026-12-20** by an agent verifying a React Native app through the installed averi 1.0.0 (npm), on macOS
 (Darwin 27.3), Xcode 27.3, an iPhone 17 simulator (iOS 27), `app.ios.treeSource: wda` in averi.yaml. Reported from
 the consumer side. Nothing was reproduced in the lab.
 
-> **Status (2026-12-22, A229): fixed**, the owner's run on real sockets open
-> (docs/truth/live-records/a229-stale-companion/run.sh). ADR 0032's A229 amendment has the measurements and the design.
+> **Status (2026-12-23, A229): fixed**, checked on real sockets
+> (docs/truth/live-records/a229-stale-companion/run.log.txt). ADR 0032's A229 amendment has the measurements and the design.
 > Held: both errors, the reboot as the cause, the registry entry blocking recovery, `select_device` not helping. Not
 > held: the companion need not be days old (seconds are enough), and only one that sent input before the reboot fails.
 > `idb kill`, proposed below, is no remedy: it stops every simulator's companion, and leaves some running unregistered

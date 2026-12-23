@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { Cell, Lab, Target } from './lab';
+import { useFrame } from './slot';
 
 // The react-native family's `rn-wrapper` and `rn-row` (backlog A230; docs/bugs/2026-12-20-android-scroll-until-counts-
 // the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md): a target inside its own `testID` wrapper, and
@@ -99,13 +100,6 @@ const ROWS: Record<string, Row> = {
 };
 
 export const FLATTENED = ['rn-wrapper', 'rn-row'];
-
-/** Reports a view's frame on the screen once it is laid out. */
-function useFrame(lab: Lab, tag: string) {
-  const ref = useRef<HostInstance>(null);
-  const onLayout = () => ref.current?.measureInWindow((x, y, width, height) => lab.frame(tag, { x, y, width, height }));
-  return { ref, onLayout };
-}
 
 type Rows = Map<string, HostInstance>;
 

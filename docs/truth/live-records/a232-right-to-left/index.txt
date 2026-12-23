@@ -1,0 +1,8 @@
+A232 on averi_lab (Android 13, API 33, 1080x2220), 2026-12-23, the lab's React Native app with the cell rn-rtl.
+node --import tsx scripts/truth/live.ts --app react-native --serial emulator-5556 --groups visibility --cells rn-rtl
+before: the same with --side on a checkout of 5a2e861d's src.
+
+target                                  before (5a2e861d)              after (ccb71ece)
+K   right to left, under its panel      MISMATCH: Tapped, none fired   ok: refused, K.cover named, seen drawn over it
+N   right to left, over its panel       ok: Tapped                     ok: Tapped
+C   left to right, under its panel      ok: refused                    ok: refused

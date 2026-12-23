@@ -633,6 +633,12 @@ export function aboveNavigationBand(box: Rect, screen: { navigationBand?: number
  */
 export const PIXEL_OVERLAP_SLACK = 2;
 
+/** `inner` lies whole inside `outer`, or reaches past its edges by no more than PIXEL_OVERLAP_SLACK: `rectWithin` to within what counts as no overlap. */
+export const rectWithinSlack = (inner: Rect, outer: Rect): boolean => {
+  const s = PIXEL_OVERLAP_SLACK;
+  return rectWithin(inner, { x: outer.x - s, y: outer.y - s, width: outer.width + 2 * s, height: outer.height + 2 * s });
+};
+
 /** `a` and `b` share area thicker than PIXEL_OVERLAP_SLACK on its thin side — what a pixel assert counts as one hiding the other. */
 export const overlapsPastSlack = (a: Rect, b: Rect): boolean => {
   const shared = rectIntersection(a, b);

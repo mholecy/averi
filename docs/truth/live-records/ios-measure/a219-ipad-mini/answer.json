@@ -1,0 +1,49 @@
+{
+ "device": {
+  "model": "iPad-mini-A17-Pro",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a219",
+ "question": "What is this device's bottom safe-area inset upright and on its side, and does an injected drag that starts in it leave the app?",
+ "missing": [],
+ "readings": [
+  {
+   "cell": "insets",
+   "held": "upright",
+   "turnedBy": "the app",
+   "screen": {
+    "height": 1133,
+    "width": 744,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 0,
+    "right": 0,
+    "top": 32
+   },
+   "tabledPortraitBottom": 20,
+   "drags": []
+  },
+  {
+   "cell": "insets-landscape",
+   "held": "sideways",
+   "turnedBy": "WebDriverAgent",
+   "screen": {
+    "height": 744,
+    "width": 1133,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 0,
+    "right": 0,
+    "top": 32
+   },
+   "tabledPortraitBottom": 20,
+   "drags": []
+  }
+ ]
+}

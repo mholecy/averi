@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { compareByLocation } from '../../src/adapters/android-accessibility-order.js';
+import { compareByLocation, type LayoutDirection } from '../../src/adapters/android-accessibility-order.js';
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -14,7 +14,7 @@ import { byId } from '../helpers/covers.js';
 const r = (left: number, top: number, right: number, bottom: number): Rect => ({ x: left, y: top, width: right - left, height: bottom - top });
 /** A parent whose edges no child here lies on, so none is cut (compareByLocation's cut edge). */
 const APART = r(-1000, -1000, 5000, 5000);
-const sign = (a: Rect, b: Rect, within: Rect = APART): number => Math.sign(compareByLocation(a, b, within));
+const sign = (a: Rect, b: Rect, within: Rect = APART, direction: LayoutDirection = 'ltr'): number => Math.sign(compareByLocation(a, b, within, direction));
 
 describe('compareByLocation: the stripe comparator of ViewGroup.ViewLocationHolder', () => {
   it('a wholly ABOVE b (its bottom at or above b\'s top) is first, whatever the left edges', () => {
@@ -44,9 +44,18 @@ describe('compareByLocation: the stripe comparator of ViewGroup.ViewLocationHold
     expect(sign(r(0, 0, 100, 100), r(0, 0, 100, 100))).toBe(0);
   });
 
-  it('left-to-right is assumed: the dump names no layout direction, so a right-to-left stripe (the right edge first) reads out of order', () => {
-    // Under RTL AOSP lists the larger right edge first: b (right 300) before a (right 200).
-    expect(sign(r(200, 0, 300, 100), r(0, 0, 200, 100))).toBe(1);
+  it('right to left, one stripe: the larger RIGHT edge first, whatever the left edges and the tops', () => {
+    const [far, near] = [r(200, 20, 300, 120), r(0, 0, 250, 100)];
+    expect([sign(far, near, APART, 'rtl'), sign(near, far, APART, 'rtl')]).toEqual([-1, 1]);
+    expect([sign(far, near), sign(near, far)]).toEqual([1, -1]);
+  });
+
+  it('right to left, all else decides as left to right: above, then of one right edge the higher top, the taller, the wider', () => {
+    const first = (a: Rect, b: Rect): void => expect([sign(a, b, APART, 'rtl'), sign(b, a, APART, 'rtl')]).toEqual([-1, 1]);
+    first(r(0, 0, 100, 100), r(500, 100, 600, 200));
+    first(r(50, 10, 100, 110), r(0, 20, 100, 120));
+    first(r(50, 0, 100, 200), r(0, 0, 100, 100));
+    first(r(0, 0, 100, 100), r(50, 0, 100, 100));
   });
 });
 
@@ -91,6 +100,26 @@ describe('compareByLocation: two equal edges on the parent\'s own edge decide no
 
   it('two children wholly out past the RIGHT edge: the tops do not decide', () => {
     hidden(r(200, 120, 200, 160), r(200, 130, 200, 170));
+  });
+});
+
+describe('compareByLocation, right to left: the parent\'s right and left edges swap parts', () => {
+  const rtl = (a: Rect, b: Rect): number[] => [sign(a, b, P, 'rtl'), sign(b, a, P, 'rtl')];
+
+  it('equal RIGHT edges on the parent\'s: the tops do not decide', () => {
+    expect(rtl(r(150, 120, 200, 160), r(150, 130, 200, 170))).toEqual([0, 0]);
+  });
+
+  it('equal LEFT edges on the parent\'s hide nothing: the right edges, unequal, decide', () => {
+    expect(rtl(r(100, 130, 180, 170), r(100, 120, 150, 160))).toEqual([-1, 1]);
+  });
+
+  it('unequal right edges, one on the parent\'s: the cut only drew them together', () => {
+    expect(rtl(r(150, 130, 200, 170), r(150, 120, 190, 160))).toEqual([-1, 1]);
+  });
+
+  it('two children wholly out past the LEFT edge: the tops do not decide', () => {
+    expect(rtl(r(100, 120, 100, 160), r(100, 130, 100, 170))).toEqual([0, 0]);
   });
 });
 
@@ -260,12 +289,43 @@ describe('parseUiautomatorXml marks a parent whose children are listed in locati
   });
 });
 
+/** The dump names no direction, and each ViewGroup has its own: a run is marked when ONE direction sorts the whole of it. */
+describe('parseUiautomatorXml marks a run sorted right to left too, one direction for the whole run', () => {
+  const run = (id: string, bounds: string, kids: readonly string[]): string =>
+    `<node class="android.widget.FrameLayout" resource-id="app:id/${id}" bounds="${bounds}">${kids.map((b) => `<node class="android.view.ViewGroup" bounds="${b}"/>`).join('')}</node>`;
+  const screen = (...runs: string[]): UiNode => parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">${runs.join('')}</node></hierarchy>`);
+  /** In one stripe, neither holding the other sideways: right to left lists FAR first, left to right NEAR. */
+  const [FAR, NEAR] = ['[500,300][900,400]', '[100,300][600,400]'];
+  /** The same pair lower down. */
+  const [FAR_BELOW, NEAR_BELOW] = ['[500,600][900,700]', '[100,600][600,700]'];
+  const marked = (t: UiNode, id: string): true | undefined => byId(t, id).readingOrder;
+
+  it('one screen, a parent each way: both marked', () => {
+    const t = screen(run('rtl', '[0,200][1080,500]', [FAR, NEAR]), run('ltr', '[0,520][1080,800]', [NEAR_BELOW, FAR_BELOW]));
+    expect([marked(t, 'rtl'), marked(t, 'ltr')]).toEqual([true, true]);
+  });
+
+  it('a run neither direction sorts (a child listed before the wider one that holds it) is not marked', () => {
+    expect(marked(screen(run('run', '[0,200][1080,800]', ['[300,300][500,400]', '[100,300][900,400]'])), 'run')).toBeUndefined();
+  });
+
+  it('a run with one pair in order right to left alone and another left to right alone is not marked, either pair first', () => {
+    expect(marked(screen(run('run', '[0,200][1080,800]', [FAR, NEAR, NEAR_BELOW, FAR_BELOW])), 'run')).toBeUndefined();
+    expect(marked(screen(run('run', '[0,200][1080,800]', [NEAR, FAR, FAR_BELOW, NEAR_BELOW])), 'run')).toBeUndefined();
+  });
+
+  it('a right-to-left run cut at its parent\'s right edge keeps its mark: the lower child, farther past the edge before the cut, listed first', () => {
+    expect(marked(screen(run('run', '[0,200][1080,800]', ['[600,320][1080,420]', '[500,300][1080,400]'])), 'run')).toBe(true);
+  });
+});
+
 describe('a classic run keeps its mark wherever its parent cuts it', () => {
   /** AOSP's comparator on the whole, uncut rects — written out here, not taken from the module under test. */
-  const aosp = (a: Rect, b: Rect): number => {
+  const aosp = (direction: LayoutDirection) => (a: Rect, b: Rect): number => {
     if (a.y + a.height <= b.y) return -1;
     if (a.y >= b.y + b.height) return 1;
-    return a.x - b.x || a.y - b.y || b.height - a.height || b.width - a.width;
+    const side = direction === 'ltr' ? a.x - b.x : b.x + b.width - (a.x + a.width);
+    return side || a.y - b.y || b.height - a.height || b.width - a.width;
   };
   const PARENT = { left: 100, top: 100, right: 200, bottom: 200 };
   /** The bounds a dump gives a child (View.mapRectFromViewToScreenCoords): each edge cut to the parent, inverted when it lies wholly out. */
@@ -274,7 +334,7 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
   const parse = (kids: readonly Rect[]): UiNode =>
     parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[100,100][200,200]">${kids.map((k) => `<node class="android.view.ViewGroup" bounds="${cut(k)}"/>`).join('')}</node></hierarchy>`);
 
-  it('1500 runs, sorted as AOSP sorts them whole and then cut: every one is marked', () => {
+  it.each(['ltr', 'rtl'] as const)('1500 runs, sorted %s as AOSP sorts them whole and then cut: every one is marked', (direction) => {
     let seed = 20261223;
     const below = (n: number): number => {
       seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
@@ -284,7 +344,7 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
     const child = (): Rect => ({ x: 60 + below(20) * 10, y: 60 + below(20) * 10, width: 10 + below(8) * 10, height: 10 + below(8) * 10 });
     const unmarked: string[] = [];
     for (let i = 0; i < 1500; i++) {
-      const run = Array.from({ length: 2 + below(3) }, child).sort(aosp);
+      const run = Array.from({ length: 2 + below(3) }, child).sort(aosp(direction));
       if (parse(run).readingOrder !== true) unmarked.push(run.map(cut).join(' '));
     }
     expect(unmarked).toEqual([]);

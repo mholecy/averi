@@ -102,6 +102,17 @@
       },
       "screenshot": "rn-row.png",
       "truth": "rn-row.truth.json"
+    },
+    {
+      "file": "rn-rtl.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-rtl.png",
+      "truth": "rn-rtl.truth.json"
     }
   ]
 }

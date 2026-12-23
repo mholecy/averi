@@ -1,0 +1,72 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a188",
+ "question": "Does WDA list a list of bare unnamed rows so that Clips.mainScrollViews leaves it out as empty?",
+ "missing": [
+  "rn-bare-rows: the app reports no list",
+  "no cell's list held a bare row (an unnamed container of a row's height): what the question asks about was not listed"
+ ],
+ "readings": [
+  {
+   "app": "native",
+   "cell": "bare-rows",
+   "list": "no scroll view matches",
+   "bareRows": 0,
+   "appSaysListAt": {
+    "height": 725.6666666666666,
+    "width": 402,
+    "x": 0,
+    "y": 114.33333333333333
+   },
+   "wdaScrollViews": [
+    {
+     "rect": {
+      "x": 0,
+      "y": 114,
+      "width": 402,
+      "height": 760
+     },
+     "nodesUnder": 6,
+     "namedUnder": 2,
+     "rolesUnder": {
+      "container": 6
+     },
+     "bareRows": 0,
+     "leftOutAsEmpty": true
+    }
+   ]
+  },
+  {
+   "app": "native",
+   "cell": "bare-rows-uikit",
+   "list": "left out as empty",
+   "bareRows": 0,
+   "appSaysListAt": {
+    "height": 725.6666666666666,
+    "width": 402,
+    "x": 0,
+    "y": 114.33333333333333
+   },
+   "wdaScrollViews": [
+    {
+     "rect": {
+      "x": 0,
+      "y": 114,
+      "width": 402,
+      "height": 726
+     },
+     "nodesUnder": 4,
+     "namedUnder": 2,
+     "rolesUnder": {
+      "container": 4
+     },
+     "bareRows": 0,
+     "leftOutAsEmpty": true
+    }
+   ]
+  }
+ ]
+}

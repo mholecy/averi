@@ -993,6 +993,17 @@
       ]
     },
     {
+      "id": "rn-rtl",
+      "family": "react-native",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": [
+        { "tag": "K", "color": "#43A047", "slot": 0, "declared": "covered" },
+        { "tag": "N", "color": "#8E24AA", "slot": 1, "declared": "open" },
+        { "tag": "C", "color": "#FB8C00", "slot": 2, "declared": "covered" }
+      ]
+    },
+    {
       "id": "rn-bare-rows",
       "family": "react-native",
       "layer": "none",

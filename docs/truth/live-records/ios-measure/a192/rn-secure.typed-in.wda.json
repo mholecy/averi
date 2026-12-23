@@ -1,0 +1,1968 @@
+{
+ "value": {
+  "customActions": null,
+  "nativeFrame": "{{0, 0}, {402, 874}}",
+  "label": "AveriLabRN",
+  "rawIdentifier": null,
+  "traits": "",
+  "frame": "{{0, 0}, {402, 874}}",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 0}, {402, 874}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 0}, {402, 874}}",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 0}, {402, 874}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 0}, {402, 874}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 0}, {402, 874}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 0}, {402, 874}}",
+            "isVisible": "1",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{0, 0}, {402, 874}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{0, 0}, {402, 874}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{0, 0}, {402, 874}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{0, 0}, {402, 874}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 402,
+                 "height": 874
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{16, 80}, {370, 44}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{16, 80}, {370, 44}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 80,
+                 "x": 16,
+                 "width": 370,
+                 "height": 44
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{17, 81}, {368, 42}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{17, 81}, {368, 42}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{17, 81}, {368, 42}}",
+                  "label": "",
+                  "rawIdentifier": "lab.rn-secure.rn-word",
+                  "traits": "",
+                  "frame": "{{17, 81}, {368, 42}}",
+                  "isVisible": "1",
+                  "type": "SecureTextField",
+                  "value": "••••",
+                  "isEnabled": "1",
+                  "placeholderValue": "Password",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "lab.rn-secure.rn-word",
+                  "rect": {
+                   "y": 81,
+                   "x": 17,
+                   "width": 368,
+                   "height": 42
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 81,
+                 "x": 17,
+                 "width": 368,
+                 "height": 42
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{16, 136}, {370, 44}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{16, 136}, {370, 44}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 136,
+                 "x": 16,
+                 "width": 370,
+                 "height": 44
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{17, 137}, {368, 42}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{17, 137}, {368, 42}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{17, 137}, {368, 42}}",
+                  "label": "",
+                  "rawIdentifier": "lab.rn-secure.rn-dots",
+                  "traits": "",
+                  "frame": "{{17, 137}, {368, 42}}",
+                  "isVisible": "1",
+                  "type": "SecureTextField",
+                  "value": "••••",
+                  "isEnabled": "1",
+                  "placeholderValue": "••••",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "lab.rn-secure.rn-dots",
+                  "rect": {
+                   "y": 137,
+                   "x": 17,
+                   "width": 368,
+                   "height": 42
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 137,
+                 "x": 17,
+                 "width": 368,
+                 "height": 42
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{16, 192}, {370, 44}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{16, 192}, {370, 44}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 192,
+                 "x": 16,
+                 "width": 370,
+                 "height": 44
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{17, 193}, {368, 42}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{17, 193}, {368, 42}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{17, 193}, {368, 42}}",
+                  "label": "",
+                  "rawIdentifier": "lab.rn-secure.rn-none",
+                  "traits": "",
+                  "frame": "{{17, 193}, {368, 42}}",
+                  "isVisible": "1",
+                  "type": "SecureTextField",
+                  "value": "••••",
+                  "isEnabled": "1",
+                  "placeholderValue": "",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "lab.rn-secure.rn-none",
+                  "rect": {
+                   "y": 193,
+                   "x": 17,
+                   "width": 368,
+                   "height": 42
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 193,
+                 "x": 17,
+                 "width": 368,
+                 "height": 42
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 0,
+               "x": 0,
+               "width": 402,
+               "height": 874
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   },
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "0",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "0",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 0}, {402, 874}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 0}, {402, 874}}",
+        "isVisible": "0",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       },
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 546}, {402, 328}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 546}, {402, 328}}",
+        "isVisible": "0",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 546}, {402, 328}}",
+          "label": null,
+          "rawIdentifier": "inputView",
+          "traits": "",
+          "frame": "{{0, 546}, {402, 328}}",
+          "isVisible": "0",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": "inputView",
+          "rect": {
+           "y": 546,
+           "x": 0,
+           "width": 402,
+           "height": 328
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 546,
+         "x": 0,
+         "width": 402,
+         "height": 328
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   },
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 546}, {402, 328}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 546}, {402, 328}}",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 546}, {402, 44}}",
+          "label": null,
+          "rawIdentifier": "SystemInputAssistantView",
+          "traits": "",
+          "frame": "{{0, 546}, {402, 44}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 546}, {402, 44}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 546}, {402, 44}}",
+            "isVisible": "1",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{0, 546}, {402, 44}}",
+              "label": null,
+              "rawIdentifier": "CenterPageView",
+              "traits": "",
+              "frame": "{{0, 546}, {402, 44}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{0, -54}, {402, 1244}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{0, -54}, {402, 1244}}",
+                "isVisible": "0",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 546}, {402, 44}}",
+                  "label": null,
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "frame": "{{0, 546}, {402, 44}}",
+                  "isVisible": "0",
+                  "type": "ScrollView",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": null,
+                  "rect": {
+                   "y": 546,
+                   "x": 0,
+                   "width": 402,
+                   "height": 44
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": -54,
+                 "x": 0,
+                 "width": 402,
+                 "height": 1244
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{0, 546}, {402, 44}}",
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "frame": "{{0, 546}, {402, 44}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 546}, {402, 44}}",
+                  "label": null,
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "frame": "{{0, 546}, {402, 44}}",
+                  "isVisible": "1",
+                  "type": "Other",
+                  "value": null,
+                  "isEnabled": "1",
+                  "children": [
+                   {
+                    "customActions": null,
+                    "nativeFrame": "{{0, 546}, {402, 44}}",
+                    "label": "Typing Predictions",
+                    "rawIdentifier": null,
+                    "traits": "",
+                    "frame": "{{0, 546}, {402, 44}}",
+                    "isVisible": "1",
+                    "type": "Other",
+                    "value": null,
+                    "isEnabled": "1",
+                    "children": [
+                     {
+                      "customActions": null,
+                      "nativeFrame": "{{0, 546}, {402, 44}}",
+                      "label": null,
+                      "rawIdentifier": null,
+                      "traits": "",
+                      "frame": "{{0, 546}, {402, 44}}",
+                      "isVisible": "1",
+                      "type": "Other",
+                      "value": null,
+                      "isEnabled": "1",
+                      "children": [
+                       {
+                        "customActions": null,
+                        "nativeFrame": "{{30, 546}, {342, 44}}",
+                        "label": null,
+                        "rawIdentifier": null,
+                        "traits": "",
+                        "frame": "{{30, 546}, {342, 44}}",
+                        "isVisible": "1",
+                        "type": "Other",
+                        "value": null,
+                        "isEnabled": "1",
+                        "children": [
+                         {
+                          "customActions": null,
+                          "nativeFrame": "{{30, 546}, {342, 44}}",
+                          "label": "Passwords",
+                          "rawIdentifier": null,
+                          "traits": "Button",
+                          "frame": "{{30, 546}, {342, 44}}",
+                          "isVisible": "1",
+                          "type": "Button",
+                          "value": null,
+                          "isEnabled": "1",
+                          "children": [
+                           {
+                            "customActions": null,
+                            "nativeFrame": "{{150.5, 560}, {13, 23}}",
+                            "label": null,
+                            "rawIdentifier": "kb-autofill-key",
+                            "traits": "Image",
+                            "frame": "{{150, 560}, {14, 23}}",
+                            "isVisible": "1",
+                            "type": "Image",
+                            "value": null,
+                            "isEnabled": "1",
+                            "isAccessible": "0",
+                            "isNativeAccessibilityElement": "0",
+                            "isFocused": "0",
+                            "name": "kb-autofill-key",
+                            "rect": {
+                             "y": 560,
+                             "x": 150,
+                             "width": 14,
+                             "height": 23
+                            }
+                           }
+                          ],
+                          "isAccessible": "1",
+                          "isNativeAccessibilityElement": "1",
+                          "isFocused": "0",
+                          "name": "Passwords",
+                          "rect": {
+                           "y": 546,
+                           "x": 30,
+                           "width": 342,
+                           "height": 44
+                          }
+                         }
+                        ],
+                        "isAccessible": "0",
+                        "isNativeAccessibilityElement": "0",
+                        "isFocused": "0",
+                        "name": null,
+                        "rect": {
+                         "y": 546,
+                         "x": 30,
+                         "width": 342,
+                         "height": 44
+                        }
+                       }
+                      ],
+                      "isAccessible": "0",
+                      "isNativeAccessibilityElement": "0",
+                      "isFocused": "0",
+                      "name": null,
+                      "rect": {
+                       "y": 546,
+                       "x": 0,
+                       "width": 402,
+                       "height": 44
+                      }
+                     }
+                    ],
+                    "isAccessible": "0",
+                    "isNativeAccessibilityElement": "0",
+                    "isFocused": "0",
+                    "name": "Typing Predictions",
+                    "rect": {
+                     "y": 546,
+                     "x": 0,
+                     "width": 402,
+                     "height": 44
+                    }
+                   }
+                  ],
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": null,
+                  "rect": {
+                   "y": 546,
+                   "x": 0,
+                   "width": 402,
+                   "height": 44
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": null,
+                "rect": {
+                 "y": 546,
+                 "x": 0,
+                 "width": 402,
+                 "height": 44
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": "CenterPageView",
+              "rect": {
+               "y": 546,
+               "x": 0,
+               "width": 402,
+               "height": 44
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 546,
+             "x": 0,
+             "width": 402,
+             "height": 44
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": "SystemInputAssistantView",
+          "rect": {
+           "y": 546,
+           "x": 0,
+           "width": 402,
+           "height": 44
+          }
+         },
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 546}, {402, 329}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 546}, {402, 329}}",
+          "isVisible": "0",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 546}, {402, 329}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 546}, {402, 329}}",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{0, 546}, {402, 329}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{0, 546}, {402, 329}}",
+              "isVisible": "0",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 546,
+               "x": 0,
+               "width": 402,
+               "height": 329
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 546,
+             "x": 0,
+             "width": 402,
+             "height": 329
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 546,
+           "x": 0,
+           "width": 402,
+           "height": 329
+          }
+         },
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 590}, {402, 226}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 590}, {402, 226}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 590}, {402, 226}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 590}, {402, 226}}",
+            "isVisible": "1",
+            "type": "Keyboard",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{0, 590}, {402, 226}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{0, 590}, {402, 226}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{0, 590}, {402, 226}}",
+                "label": null,
+                "rawIdentifier": "UIKeyboardLayoutStar Preview",
+                "traits": "",
+                "frame": "{{0, 590}, {402, 226}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Left",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Left",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{4.6666666666666572, 597}, {39.333333333333336, 54}}",
+                  "label": "q",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{4, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "q",
+                  "rect": {
+                   "y": 597,
+                   "x": 4,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{44, 597}, {39.666666666666657, 54}}",
+                  "label": "w",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{44, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "w",
+                  "rect": {
+                   "y": 597,
+                   "x": 44,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{83.666666666666657, 597}, {39.333333333333343, 54}}",
+                  "label": "e",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{83, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "e",
+                  "rect": {
+                   "y": 597,
+                   "x": 83,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{122.99999999999999, 597}, {39.666666666666671, 54}}",
+                  "label": "r",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{122, 597}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "r",
+                  "rect": {
+                   "y": 597,
+                   "x": 122,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{162.66666666666666, 597}, {39.333333333333343, 54}}",
+                  "label": "t",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{162, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "t",
+                  "rect": {
+                   "y": 597,
+                   "x": 162,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{202, 597}, {39.666666666666657, 54}}",
+                  "label": "y",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{202, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "y",
+                  "rect": {
+                   "y": 597,
+                   "x": 202,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{241.66666666666669, 597}, {39.333333333333314, 54}}",
+                  "label": "u",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{241, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "u",
+                  "rect": {
+                   "y": 597,
+                   "x": 241,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{281, 597}, {39.666666666666686, 54}}",
+                  "label": "i",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{281, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "i",
+                  "rect": {
+                   "y": 597,
+                   "x": 281,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{320.66666666666663, 597}, {39.333333333333314, 54}}",
+                  "label": "o",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{320, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "o",
+                  "rect": {
+                   "y": 597,
+                   "x": 320,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{360, 597}, {39.666666666666686, 54}}",
+                  "label": "p",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{360, 597}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "p",
+                  "rect": {
+                   "y": 597,
+                   "x": 360,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Right",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Right",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Left",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Left",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{24.333333333333318, 651}, {39.333333333333343, 54}}",
+                  "label": "a",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{24, 651}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "a",
+                  "rect": {
+                   "y": 651,
+                   "x": 24,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{63.666666666666657, 651}, {39.666666666666657, 54}}",
+                  "label": "s",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{63, 651}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "s",
+                  "rect": {
+                   "y": 651,
+                   "x": 63,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{103.33333333333331, 651}, {39.333333333333343, 54}}",
+                  "label": "d",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{103, 651}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "d",
+                  "rect": {
+                   "y": 651,
+                   "x": 103,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{142.66666666666666, 651}, {39.666666666666657, 54}}",
+                  "label": "f",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{142, 651}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "f",
+                  "rect": {
+                   "y": 651,
+                   "x": 142,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{182.33333333333334, 651}, {39.333333333333343, 54}}",
+                  "label": "g",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{182, 651}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "g",
+                  "rect": {
+                   "y": 651,
+                   "x": 182,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{221.66666666666666, 651}, {39.666666666666657, 54}}",
+                  "label": "h",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{221, 651}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "h",
+                  "rect": {
+                   "y": 651,
+                   "x": 221,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{261.33333333333326, 651}, {39.333333333333314, 54}}",
+                  "label": "j",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{261, 651}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "j",
+                  "rect": {
+                   "y": 651,
+                   "x": 261,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{300.66666666666663, 651}, {39.666666666666686, 54}}",
+                  "label": "k",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{300, 651}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "k",
+                  "rect": {
+                   "y": 651,
+                   "x": 300,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{340.33333333333326, 651}, {39.333333333333314, 54}}",
+                  "label": "l",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{340, 651}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "l",
+                  "rect": {
+                   "y": 651,
+                   "x": 340,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Right",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Right",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": "Caps Lock",
+                  "nativeFrame": "{{4.6666666666666572, 705}, {51.333333333333336, 54}}",
+                  "label": "shift",
+                  "rawIdentifier": "shift",
+                  "traits": "PlaysSound, KeyboardKey, Button",
+                  "frame": "{{4, 705}, {52, 54}}",
+                  "isVisible": "1",
+                  "type": "Button",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "shift",
+                  "rect": {
+                   "y": 705,
+                   "x": 4,
+                   "width": 52,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Left",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Left",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{63.666666666666657, 705}, {39.666666666666657, 54}}",
+                  "label": "z",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{63, 705}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "z",
+                  "rect": {
+                   "y": 705,
+                   "x": 63,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{103.33333333333331, 705}, {39.333333333333343, 54}}",
+                  "label": "x",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{103, 705}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "x",
+                  "rect": {
+                   "y": 705,
+                   "x": 103,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{142.66666666666666, 705}, {39.666666666666657, 54}}",
+                  "label": "c",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{142, 705}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "c",
+                  "rect": {
+                   "y": 705,
+                   "x": 142,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{182.33333333333334, 705}, {39.333333333333343, 54}}",
+                  "label": "v",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{182, 705}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "v",
+                  "rect": {
+                   "y": 705,
+                   "x": 182,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{221.66666666666666, 705}, {39.666666666666657, 54}}",
+                  "label": "b",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{221, 705}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "b",
+                  "rect": {
+                   "y": 705,
+                   "x": 221,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{261.33333333333326, 705}, {39.333333333333314, 54}}",
+                  "label": "n",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{261, 705}, {40, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "n",
+                  "rect": {
+                   "y": 705,
+                   "x": 261,
+                   "width": 40,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{300.66666666666663, 705}, {39.666666666666686, 54}}",
+                  "label": "m",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{300, 705}, {41, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "m",
+                  "rect": {
+                   "y": 705,
+                   "x": 300,
+                   "width": 41,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{0, 590}, {0, 0}}",
+                  "label": "Padding-Right",
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{0, 590}, {0, 0}}",
+                  "isVisible": "0",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "0",
+                  "isNativeAccessibilityElement": "0",
+                  "isFocused": "0",
+                  "name": "Padding-Right",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{348, 705}, {51.666666666666686, 54}}",
+                  "label": "delete",
+                  "rawIdentifier": "delete",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{348, 705}, {52, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "delete",
+                  "rect": {
+                   "y": 705,
+                   "x": 348,
+                   "width": 52,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{4.6666666666666572, 759}, {98.666666666666671, 54}}",
+                  "label": "numbers",
+                  "rawIdentifier": "more",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{4, 759}, {100, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "more",
+                  "rect": {
+                   "y": 759,
+                   "x": 4,
+                   "width": 100,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{103.3333333333333, 759}, {197.33333333333331, 54}}",
+                  "label": "space",
+                  "rawIdentifier": "space",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "frame": "{{103, 759}, {198, 54}}",
+                  "isVisible": "1",
+                  "type": "Key",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "space",
+                  "rect": {
+                   "y": 759,
+                   "x": 103,
+                   "width": 198,
+                   "height": 54
+                  }
+                 },
+                 {
+                  "customActions": null,
+                  "nativeFrame": "{{300.66666666666663, 759}, {99, 54}}",
+                  "label": "return",
+                  "rawIdentifier": "Return",
+                  "traits": "PlaysSound, KeyboardKey, Button",
+                  "frame": "{{300, 759}, {100, 54}}",
+                  "isVisible": "1",
+                  "type": "Button",
+                  "value": null,
+                  "isEnabled": "1",
+                  "isAccessible": "1",
+                  "isNativeAccessibilityElement": "1",
+                  "isFocused": "0",
+                  "name": "Return",
+                  "rect": {
+                   "y": 759,
+                   "x": 300,
+                   "width": 100,
+                   "height": 54
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "isNativeAccessibilityElement": "0",
+                "isFocused": "0",
+                "name": "UIKeyboardLayoutStar Preview",
+                "rect": {
+                 "y": 590,
+                 "x": 0,
+                 "width": 402,
+                 "height": 226
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 590,
+               "x": 0,
+               "width": 402,
+               "height": 226
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 590,
+             "x": 0,
+             "width": 402,
+             "height": 226
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 590,
+           "x": 0,
+           "width": 402,
+           "height": 226
+          }
+         },
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 590}, {402, 284}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 590}, {402, 284}}",
+          "isVisible": "0",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{8.4772656811592597, 805.69895679985711}, {68.085295847508604, 68.735163935050991}}",
+            "label": "Next keyboard",
+            "rawIdentifier": null,
+            "traits": "KeyboardKey, Button",
+            "frame": "{{8, 805}, {69, 70}}",
+            "isVisible": "1",
+            "type": "Button",
+            "value": "Slovenčina",
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{8.4772656811592597, 805.69895679985711}, {0, 0}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "StaticText",
+              "frame": "{{8, 805}, {1, 1}}",
+              "isVisible": "0",
+              "type": "StaticText",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 805,
+               "x": 8,
+               "width": 1,
+               "height": 1
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "1",
+            "isFocused": "0",
+            "name": "Next keyboard",
+            "rect": {
+             "y": 805,
+             "x": 8,
+             "width": 69,
+             "height": 70
+            }
+           },
+           {
+            "customActions": null,
+            "nativeFrame": "{{325.43743847133214, 805.36562346652386}, {68.085295847508633, 68.735163935050991}}",
+            "label": "Dictate",
+            "rawIdentifier": "dictation",
+            "traits": "KeyboardKey, NotEnabled, Button",
+            "frame": "{{325, 805}, {69, 70}}",
+            "isVisible": "0",
+            "type": "Button",
+            "value": null,
+            "isEnabled": "0",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{325.43743847133214, 805.36562346652386}, {0, 0}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "StaticText",
+              "frame": "{{325, 805}, {1, 1}}",
+              "isVisible": "0",
+              "type": "StaticText",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 805,
+               "x": 325,
+               "width": 1,
+               "height": 1
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": "dictation",
+            "rect": {
+             "y": 805,
+             "x": 325,
+             "width": 69,
+             "height": 70
+            }
+           }
+          ],
+          "isAccessible": "1",
+          "isNativeAccessibilityElement": "1",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 590,
+           "x": 0,
+           "width": 402,
+           "height": 284
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 546,
+         "x": 0,
+         "width": 402,
+         "height": 328
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "isNativeAccessibilityElement": "0",
+  "isFocused": "0",
+  "name": "AveriLabRN",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "E11B85C9-F72B-42AE-B9D7-7C96B563DC0A"
+}

@@ -84,6 +84,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/draw-order.ts
 
+- 91.78 % on 2026-12-12 (A193: the group of its own after core's split; direct tests in its own files kill what only tests now in other groups killed — keyboardOf's own rows and sharesRow (tests/ui-tree/draw-order-paints-over.test.ts), and in tests/ui-tree/draw-order.test.ts the tab bar's three-item least and an item of no width, a node listed twice, a peer listed before the tab items ordered before them, `exposure` of a node the tree does not hold (nested and flat), of a node of no area, a piece exactly minPiece wide or high, and its `seenClear` list against a fake SeenOrder; `npm run mutate -- --group draw-order --force`, cold, 46 s at load 15, on fix/a193): 925 mutants, 846 killed, 3 timeouts (counted killed — 91.46 % without them), 76 survived, 0 without coverage. Of the mutants that were timeouts under the loaded core run and survived the split's first run, three are equivalent: targets' memo check emptied to true (asTarget builds the same facts again: cost only), bottomChrome's `keyboard?.keys ?? []` filled with a string (a timeout here; the set is only asked `has` of a Placed, never iterated) and seenClear's `about === undefined` made false (with no target `met` is empty, so the filter never runs). Floor 84 → 89, two under the score's whole number
 - 90.16 % on 2026-12-01 (A98, draw-order.ts as A27, A38a, A45, A67 and A75 and the comment rows since D84 left it, its baseline not refreshed by their runs; the same A98 core run as ios-liveness.ts's): 925 mutants, 805 killed, 29 timeouts (counted killed — 89.84 % without them), 91 survived, 0 without coverage. 991537b4's cold core run had 2 of these survivors killed, PEER_ROWS' filter emptied and made false (static mutants, run against every test of the group): only by tests/interact/fill-landing.test.ts's small-alphabet sweep passing vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment). The floor stays 84, as D45 and D84 left it: its timeouts move with the host's load
 - 89.56 % on 2026-11-11 (D84: draw-order.ts unchanged, its behaviour moved through reading-order.ts#peersOf; tests/verify/eyes-views-drawn-over.test.ts joins its tests; `npm run mutate -- --group core --force --mutate src/ui-tree/draw-order.ts`, cold): 948 mutants, 818 killed, 31 timeouts (counted killed — they inflate it: 86.29 % without them), 96 survived (as many as before the new test file joined), 3 without coverage; the floor stays
 - 86.60 % on 2026-11-09 (D75, comments only; `npm run mutate -- --group core --force` at 0a52f450, cold): 948 mutants, 821 killed, 124 survived, 3 without coverage
@@ -142,11 +143,13 @@ Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whos
 
 ## src/ui-tree/standing.ts
 
+- 95.18 % on 2026-12-02 (round w1c at close, A102: inStopFrame clamped with aboveLine; `npm run mutate -- --group scene --force`, cold, 140 s): 1099 mutants, 1044 killed, 2 timeouts counted killed, 47 survived, 6 without coverage. The floor stays
 - 95.20 % on 2026-12-02 (round w1b at close, tests/verify/assert.test.ts grown by A86; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold, low load, 90 s): 1105 mutants, 1050 killed, 2 timeouts counted killed, 47 survived, 6 without coverage — the 96.34 % before it was read under load 5 → 55, which reads high (ADR 0038's A25 amendment). The floor stays- 96.34 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55): 1119 mutants, 35 survived, 16 timeouts counted killed, 6 without coverage — the load reads it high (ADR 0038's A25 amendment)- 95.26 % on 2026-11-11 (A26, its clauses moved to ui-tree/remedy-text.ts, `bothPinned` carrying `under`, `noScrollStanding`; `npm run mutate -- --group scene --force`, cold, 151 s): 1119 mutants, 47 survived, 6 without coverage — the A25 run's set less the two `layer?.label` that moved, no new one (`noScrollStanding`'s kind test killed by remedy-agreement.test.ts)
 - 96.23 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold): 1220 mutants, 40 survived, 6 without coverage — ADR 0038's A25 amendment lists them
 
 ## src/ui-tree/reading-order.ts
 
+- 89.25 % on 2026-12-02 (round w1c at close, A102: peersOf gates `before` on all peers; `npm run mutate -- --group scene --force`, cold, 140 s): 186 mutants, 157 killed, 9 timeouts counted killed, 20 survived. The floor stays
 - 88.11 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 185 mutants, 22 survived — ADR 0038's A25 amendment lists them
 
 ## src/ui-tree/later-edges.ts
@@ -213,6 +216,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/android-accessibility-order.ts
 
+- 100 % on 2026-12-23 (A231: compareByLocation's cut edge, `within`; `npm run mutate -- --group adapters --force --tempDirName reports/mutation/stryker-tmp-a231` at a87ec2bb, cold, the group 15 s): 82 mutants, 0 survived, 0 without coverage
 - 100 % on 2026-11-09 (D75, compareByLocation and markLocationSorted; `npm run mutate -- --group core --force` at 0a52f450, cold): 47 mutants, 0 survived, 0 without coverage
 
 ## src/adapters/android-chooser.ts

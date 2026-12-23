@@ -17,7 +17,10 @@ below. Amended 2026-11-12 (backlog A42a): residual 5 narrowed — a plain View w
 provider; see "Amendment: a View with a ViewGroup child hosts no provider" below. Amended 2026-12-22 (backlog A230):
 React Native lists a view's content beside it, and a screenshot is asked whether a wrapper or a link listed so is a
 cover — see "Amendment: React Native lists a view's content beside it" below. Amended 2026-12-23 (backlog A231): a run
-keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below.
+keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below. Amended 2026-12-23 (backlog
+A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
+A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
+below.
 
 ## Context
 
@@ -365,8 +368,8 @@ drawn over it.
   comparator, read off the dumped bounds (adapters/android-accessibility-order.ts#compareByLocation,
   #markLocationSorted, called by android-tree-dialect.ts#parseUiautomatorXml before the widening). A SORT CHECK, as
   WDA's: a run of classic Views passes it; a run listed so by chance passes it too.
-- LEFT-TO-RIGHT is assumed: the dump names no layout direction, so a right-to-left run (sorted by right edges) reads
-  out of order and is not marked — it keeps its order as draw order, as before.
+- LEFT-TO-RIGHT was assumed, the dump naming no layout direction, so a right-to-left run (sorted by right edges) was not
+  marked. Since A232 a run sorted either way is: "Amendment: a run may be sorted right to left" below.
 - NOT a node a node provider lists: a node of the class `android.view.View` with no direct `android.view.ViewGroup`
   child hosts virtual nodes (a plain View holds no child views, so any children it lists are virtual) — Compose's
   AndroidComposeView, under a `ComposeView` on a screen and under a bare ViewGroup in a Compose dialog's window — and
@@ -418,7 +421,7 @@ is AOSP's, every classic ViewGroup's).
   Unmeasured.
 - The dump's bounds are CUT (to a scroll view, to the screen) where AOSP sorted the whole drawing rect: a classic run
   with a child cut so could fail the check and keep its order as draw order, a later-drawn cover listed first read
-  beneath the target. Closed for left-to-right runs by A231, but for a child missing from the dump: "Amendment: a cut
+  beneath the target. Closed by A231 (right-to-left runs: A232), but for a child missing from the dump: "Amendment: a cut
   edge decides nothing" below.
 - ViewLocationHolder sorts LAYOUT positions (`getDrawingRect` offset by `offsetDescendantRectToMyCoords`, which
   applies no translation or scale), while the dump's bounds are on-screen, transforms included: a run whose child is
@@ -426,7 +429,7 @@ is AOSP's, every classic ViewGroup's).
 - AOSP falls back to COMPARISON_STRATEGY_LOCATION (no stripes: top, then left …) when TimSort finds the stripe
   comparator intransitive (`ChildListForAccessibility.sort`, the IllegalArgumentException): such a run fails the
   stripe check and keeps its order as draw order.
-- A right-to-left classic run is not marked (above).
+- A right-to-left classic run was not marked (above): closed by A232, not yet proven live.
 - **A later-listed control over the target's centre, refused as drawn before D75, is now lifted when the eyes see the
   target on top** — ADR 0024's judgement on Android frames, unmeasured live in that direction. In a marked run such a
   control (B listed after A, holding A's centre) is an untold peer, no longer the draw order's `drawn` cover: with no
@@ -901,11 +904,12 @@ heights. The run lost its mark, and K, under a cover listed first, read clear.
 
 **Decision.** Two equal edges on the parent's own dumped edge decide nothing
 (adapters/android-accessibility-order.ts#compareByLocation, its `within`). Unequal edges still decide: a cut only draws
-them together. This closes D75's residual "The dump's bounds are CUT" for left-to-right runs, but for the first residual
-below.
+them together. This closes D75's residual "The dump's bounds are CUT", but for the first residual below (for
+right-to-left runs with A232, the next amendment).
 
 Measured: golden 0 of 1860 changed; 101 dumps, no mark gained or lost; 48 live A230 dumps, 12 marks gained, all
-rn-wrapper's list, none lost. The live record, docs/truth/live-records/a231-cut-edges/, says what was not run.
+rn-wrapper's list, none lost. Live with the list cut, K is refused and D found and tapped
+(docs/truth/live-records/a231-cut-edges/).
 
 Rejected: marking every classic run: the same marks on those dumps, without the guard against an unrecognised node
 provider.
@@ -914,5 +918,81 @@ Residuals, the first two keeping draw order where they fail the check:
 
 - A child missing from the dump (scrolled off): AOSP's order is not transitive, so its two neighbours can compare the
   wrong way (1,052 of 300,000 dense random runs).
-- Right-to-left runs (backlog A232), translated or scaled children, AOSP's fallback sort.
+- Translated or scaled children, AOSP's fallback sort. (Right-to-left runs were one too: closed by A232.)
 - A WebView is no recognised provider: more of its flush sibling runs are marked, costing a screenshot or a refusal.
+
+## Amendment: a run may be sorted right to left (2026-12-23, backlog A232)
+
+In one stripe AOSP lists the larger RIGHT edge first when the children's parent is right to left
+(`ViewGroup.ViewLocationHolder.compareBoundsOfTree`, android-13.0.0_r1, the lab's API 33). Such a run mostly failed the
+left-to-right check and lost its mark: a cover listed first read as beneath its target, a false clear.
+
+**What decides the direction** is the parent's own `getLayoutDirection()`: set on that ViewGroup or inherited, and always
+left to right in an app whose manifest lacks `supportsRtl`. React Native sets it on every View but the root. One screen
+may hold both. The dump does not tell it: API 33's uiautomator writes no such attribute, and `AccessibilityNodeInfo`
+carries none.
+
+**Decision.** A run is marked when ONE direction, either one, sorts the whole of it
+(adapters/android-accessibility-order.ts#markLocationSorted). Never pair by pair: AOSP sorts a run by one direction. The
+comparator is A231's, the direction its parameter; right to left, the parent's right edge is the one whose ties hide the
+order.
+
+Rejected:
+
+- Inferring the direction from the dump: 19 of the 102 committed dumps hold a classic run that only one direction sorts,
+  the others tell nothing, and one parent's direction is not another's.
+- The device's configuration (`ldltr` or `ldrtl` in `dumpsys window displays`): it misses a direction the app sets
+  itself, and is wrong of an app without `supportsRtl`.
+
+Measured on the 102 committed dumps, none known to hold a right-to-left run: no mark gained or lost; golden 0 changed.
+On the lab cell rn-rtl (fixtures/apps/rn/src/Rtl.tsx; averi_lab, API 33) both directions are listed as predicted
+(tests/ui-tree/draw-order-android-rtl.test.ts). Live, K under its panel in a right-to-left slot: before, `Tapped` and
+nothing fired; now refused, its panel named (docs/truth/live-records/a232-right-to-left/).
+
+Residual, a weaker guard: two siblings side by side in one stripe, neither holding the other sideways, are sorted under
+one direction or the other however they are listed. A run of such a pair that AOSP did not sort (an unrecognised node
+provider's, a translated child's) is now always marked. It costs a screenshot, or a refusal where the eyes cannot tell;
+and, as D75's residual says, a later-listed cover the draw order told may be lifted where the eyes misjudge.
+It could also move a right tap onto a wrong control: with X `[510,550][960,610]`, T `[360,450][810,710]` and B
+`[360,450][760,560]` listed so, all clickable, T unmarked is tapped at its clear centre (585,580); marked, and the eyes
+not telling, it went to (585,500), on B. The mirrored left-to-right run did so before A232. Closed by A235, the next
+amendment.
+
+## Amendment: a moved tap keeps off a control in the target (2026-12-23, backlog A235)
+
+B, in the run above, lies whole in T, so it is no peer (reading-order.ts#overlapsApart), and the own-content rule
+(draw-order.ts#NOT_DRAWN's `onTarget`) excuses it as a cover: a clickable ViewGroup, React Native's Pressable with no
+role, has a container's role. The piece T's tap moved to was chosen with B left in it. The eyes are not asked of a tap
+that finds a piece (ui-tree/eyes.ts#pairQuestion), so no screenshot stopped it.
+
+**Decision.** In a run marked in reading order, a tap moved off a covered centre keeps off every sibling on the target
+that takes a tap of its own: clickable, or a control by its role (draw-order.ts#Exposure.aimedOffControls), whichever
+side it is listed (reading-order.ts#controlsOn: past the pixel slack, as the peers). For a target drawn over
+what it overlaps, one pinned at the screen's bottom or a flat list's chrome, only a sibling lying whole on it, to within the
+pixel slack, counts: the pin is told by place, so a list's last row reads as pinned too, and a control on that row takes its tap. Where no piece is left the refusal stands, naming the cover as before, and what would take the tap.
+A text, or a View that takes no click, stays the target's content. A tap at a clear centre does not change.
+
+WDA and idb carry no clickable flag, so there only the roles count: a Pressable listed as a plain `Other` is not kept
+off.
+
+Measured: no committed dump shows the bug (90 uiautomator, 78 WDA and 58 idb trees); golden 0 changed. A synthetic
+fuzz of 17,160 targets in left-to-right runs, painted in random order: 69 moved taps on another sibling before, 25 after,
+with no eyes and with truthful ones alike; 39 more refusals with no eyes, 13 with truthful ones.
+
+Rejected: asking the eyes before a tap is moved. It doubled the fuzz's screenshots and gave more wrong taps in all: told
+over X, T is tapped at its centre, where a control its content rule excuses may lie (backlog A236).
+
+Residuals:
+
+- **The 25 left**: in each, T lies whole inside another sibling, painted over it. A sibling that holds the target whole is
+  read as its wrapper, at the centre and at a moved point alike; kept off, it would leave nothing of T, and no row in a
+  clickable card could have its tap moved.
+- **The target's own field or button listed beside it** (draw-order.ts's `ownField`, `ownControl` rows) is kept off too:
+  a tap moved off a covered centre may miss it, or be refused.
+- **A control listed inside the target, its child**, is not kept off: this rule is of siblings. Nor is a clickable
+  ViewGroup inside a plain sibling View lying on the target: a moved tap may still press it.
+- **A wrapper with a `testID` whose own Pressable is listed beside it**, its centre covered, is now refused where the tap
+  was moved onto the Pressable. The refusal names it: target it itself (skill/references/troubleshooting.md).
+- **A small control scrolled whole beneath a pinned button** is kept off too, though the button is drawn over it: the moved
+  tap has less room, or is refused. A refusal beats a wrong tap.
+- **A control over the target's centre**, excused as its content, is still tapped: backlog A236.

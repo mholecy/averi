@@ -1,0 +1,61 @@
+commit 5a2e861d; 2026-12-23 06:19:41; udid 8AAFA36B-9D69-4E99-B39B-B9330D43A76C
+== helper: stale
+PASS helper: with no entry a tap starts a companion
+PASS helper: one companion serves it after averi's process ended
+this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. Run this outside a sandboxed shell, then repeat the step: `pkill -f "[i]db_companion.*8AAFA36B-9D69-4E99-B39B-B9330D43A76C"; idb disconnect 8AAFA36B-9D69-4E99-B39B-B9330D43A76C`
+Command failed (exit 1): idb ui tap 5 5 --udid 8AAFA36B-9D69-4E99-B39B-B9330D43A76C
+The dtuhidd connection (com.apple.coredevice.feature.remote.hid.digitizer) has been invalidated; events sent on it would be discarded; releasing the gesture then failed: The dtuhidd connection (com.apple.coredevice.feature.remote.hid.digitizer) has been invalidated; events sent on it would be discarded
+PASS helper: the first line names the reboot
+PASS helper: averi stopped nothing
+PASS helper: the remedy is this simulator's
+PASS helper: the remedy ended the companion
+PASS helper: the remedy cleared the entry
+PASS helper: the step repeated goes through
+== helper: unlinked
+PASS helper: SIGTERM ends the companion
+PASS helper: SIGTERM leaves no socket file
+PASS helper: the dead entry stays
+PASS helper: averi recovers by itself
+PASS helper: the tap landed
+PASS helper: one companion, a new one
+== helper: killed
+PASS helper: SIGKILL ends the companion
+after SIGKILL the socket file is present, the entry's pid 90587 (was 90587)
+idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: `idb disconnect 8AAFA36B-9D69-4E99-B39B-B9330D43A76C`
+Command failed (exit 1): idb ui tap 201 406 --udid 8AAFA36B-9D69-4E99-B39B-B9330D43A76C
+Failed to connect to companion at address DomainSocketAddress(path='<tmp>/8AAFA36B-9D69-4E99-B39B-B9330D43A76C_companion.sock'): [Errno 61] Connection refused
+PASS helper: a socket file left behind is said, not recovered
+PASS helper: idb says errno 61
+PASS helper: after the disconnect the tap goes through
+PASS helper: the tap landed
+== cli: stale
+PASS cli: with no entry a tap starts a companion
+PASS cli: one companion serves it after averi's process ended
+this simulator's idb companion was started before the simulator's last reboot and can no longer send input to it. Run this outside a sandboxed shell, then repeat the step: `pkill -f "[i]db_companion.*8AAFA36B-9D69-4E99-B39B-B9330D43A76C"; idb disconnect 8AAFA36B-9D69-4E99-B39B-B9330D43A76C`
+Command failed (exit 1): idb ui tap 5 5 --udid 8AAFA36B-9D69-4E99-B39B-B9330D43A76C
+The dtuhidd connection (com.apple.coredevice.feature.remote.hid.digitizer) has been invalidated; events sent on it would be discarded; releasing the gesture then failed: The dtuhidd connection (com.apple.coredevice.feature.remote.hid.digitizer) has been invalidated; events sent on it would be discarded
+PASS cli: the first line names the reboot
+PASS cli: averi stopped nothing
+PASS cli: the remedy is this simulator's
+PASS cli: the remedy ended the companion
+PASS cli: the remedy cleared the entry
+PASS cli: the step repeated goes through
+== cli: unlinked
+PASS cli: SIGTERM ends the companion
+PASS cli: SIGTERM leaves no socket file
+PASS cli: the dead entry stays
+PASS cli: averi recovers by itself
+PASS cli: the tap landed
+PASS cli: one companion, a new one
+== cli: killed
+PASS cli: SIGKILL ends the companion
+after SIGKILL the socket file is present, the entry's pid 91540 (was 91540)
+idb's registry names a companion for this simulator that is gone. Run this, then repeat the step: `idb disconnect 8AAFA36B-9D69-4E99-B39B-B9330D43A76C`
+Command failed (exit 1): idb ui tap 201 406 --udid 8AAFA36B-9D69-4E99-B39B-B9330D43A76C
+Failed to connect to companion at address DomainSocketAddress(path='<tmp>/8AAFA36B-9D69-4E99-B39B-B9330D43A76C_companion.sock'): [Errno 61] Connection refused
+PASS cli: a socket file left behind is said, not recovered
+PASS cli: idb says errno 61
+PASS cli: after the disconnect the tap goes through
+PASS cli: the tap landed
+PASS: every check
+registry: other entries unchanged
