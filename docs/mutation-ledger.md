@@ -437,6 +437,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/lab-build.ts
 
+- 100 % on 2026-11-11 (T23, final: the JDK lookup wired; askBuild carries a met build's builtUnder and warning, said once; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-build.ts`, whose exit 1 is the narrowed run's): 312 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 batch-13 fixes: checkDevice joins the readying's warning and the build's; cold): 273 mutants, 0 survived
 - 100 % on 2026-11-05 (T2 S6b code review: checkDevice, GradleCall, the stop's reason; cold, final): 266 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 S6b review round 2, cold): 241 mutants, 0 survived
 
 ## scripts/truth/batch/lab-run.ts
