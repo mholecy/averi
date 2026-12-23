@@ -20,7 +20,8 @@ cover — see "Amendment: React Native lists a view's content beside it" below. 
 keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below. Amended 2026-12-23 (backlog
 A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
 A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
-below.
+below. Amended 2026-12-23 (backlog A236): a tap names the control at the target's centre — see "Amendment: a tap names
+the control at the target's centre" below.
 
 ## Context
 
@@ -980,7 +981,7 @@ fuzz of 17,160 targets in left-to-right runs, painted in random order: 69 moved 
 with no eyes and with truthful ones alike; 39 more refusals with no eyes, 13 with truthful ones.
 
 Rejected: asking the eyes before a tap is moved. It doubled the fuzz's screenshots and gave more wrong taps in all: told
-over X, T is tapped at its centre, where a control its content rule excuses may lie (backlog A236).
+over X, T is tapped at its centre, where a control its content rule excuses may lie (the next amendment).
 
 Residuals:
 
@@ -995,4 +996,54 @@ Residuals:
   was moved onto the Pressable. The refusal names it: target it itself (skill/references/troubleshooting.md).
 - **A small control scrolled whole beneath a pinned button** is kept off too, though the button is drawn over it: the moved
   tap has less room, or is refused. A refusal beats a wrong tap.
-- **A control over the target's centre**, excused as its content, is still tapped: backlog A236.
+- **A control over the target's centre**, excused as its content, is still tapped, and named since A236 (the next
+  amendment).
+
+## Amendment: a tap names the control at the target's centre (2026-12-23, backlog A236)
+
+A tap goes to the target's centre. Where a control inside the target lies there, the tap may fire that control and not
+the target, and the reply said a plain `Tapped`. For a wrapper round its one control that is what the caller meant; for
+the lab's `bottom_navigation` it is a press of Search.
+
+**Decision.** The tap stays at the centre, and the reply names the control it lands on
+(draw-order.ts#Exposure.centreControl). What it says depends on whether the target takes a tap itself, enabled and
+clickable or a control by its role (tap-judgement.ts#LandsOn):
+
+- it takes none: the fact alone, "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it: the tap
+  went to that". No doubt and no advice: a caller who tapped a wrapper for its one control would read them as a miss, and
+  tap again. The last clause is left out where the tree does not tell that much: the control is not marked clickable (WDA
+  and idb mark none), or another node that takes a tap at the centre, and does not hold the control, is listed before it
+  in a run marked in reading order, so may be the one on top;
+- it takes one: "…inside it, and either may have taken the tap; to press the target itself, tap x/y clear of that".
+
+The control is the last node in the walk, of the target's descendants and what the rows excuse over it, that takes a tap
+and holds the centre. It is named only if it is enabled, has a label or an id, lies whole in the target without being its
+frame to within a pixel, is a descendant or a sibling in a run marked in reading order, and is neither covered at that
+point nor drawn elsewhere by its own scroll view. Otherwise the reply stays plain, and names no control beneath it: the
+tap does not land on that one. Passed over, as if not there: a node WDA says is not shown, one a screenshot saw beneath
+the target, and the unnamed, not clickable node Compose lists for a control's role inside the clickable that carries it.
+No screenshot and no further read is made. A flow says it in the tap's own trace line, with no `⚠` and no advice. A fill
+says nothing of it.
+
+Measured on the 269 committed trees (103 uiautomator, 80 WDA, 66 idb, 20 snapshots): none holds the backlog row's shape,
+a clickable sibling. Of the taps on every target with an id or a label but the root, 55 name a control, each a
+descendant, and in none does the target take a tap itself. Nine more would name one that a cover hides there
+(rn-banner-role, rn-rtl, rn-wrapper clipped). Golden 0 of 1926 changed.
+
+Rejected:
+
+- **Moving the tap off the control**: a wrapper round its one control is tapped for that control, and would miss it.
+- **Refusing**: the same taps would fail, and the tree cannot show that they are wrong.
+- **Leaving the reply as it was**: the caller cannot tell a press of Search from a press of the bar.
+
+Residuals:
+
+- **Not proven live**: which of the two fires was not measured, and no lab cell was added (it needs both apps rebuilt and
+  captured). The sibling shape is held by synthetic dumps only.
+- **An unnamed or disabled control on top** keeps the reply plain, also where a named one lies round it or beneath it.
+- **A row its scroll view does not draw at the centre** keeps the reply plain too, even over a control that is there.
+- **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named,
+  and one that is the target gets the fact alone.
+- **An Android view that takes touches without being clickable** (a gesture handler) reads as taking none: "the tap went
+  to that" may then be wrong.
+- **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.

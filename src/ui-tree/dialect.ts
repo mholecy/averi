@@ -58,6 +58,8 @@ export interface TreeDialect {
    * A230 amendment), but no capture shows it, and a cover there keeps its refusal.
    */
   readonly listsFlattenedBeside: boolean;
+  /** The source says which nodes take a click (types.ts#UiNode.clickable): uiautomator, by its mark; WDA and idb do not. */
+  readonly tellsClicks: boolean;
   /**
    * The source when it lists only the TOP LAYER (`TopLayerOnlySource`: idb's flat list, `flatList`), else absent: a
    * target missing from it may lie beneath a layer or the keyboard it does not list, and strokes may land on one.
@@ -97,6 +99,7 @@ export function dialectOf(tree: UiNode): TreeDialect {
     cutsAtLater: ancestry && !framesUnclipped,
     padsTouchTargets: tree.paddedTouchTargets === true,
     listsFlattenedBeside: tree.paddedTouchTargets === true,
+    tellsClicks: tree.paddedTouchTargets === true,
     ...(!ancestry && { topLayerOnly: 'idb' as const }),
     ...(tree.activeWindowOnly === true && { activeWindow: tree.windowAlone === true ? ('screenAlone' as const) : ('mayHide' as const) }),
     judgesPresentations: tree.presentationsJudged === true,

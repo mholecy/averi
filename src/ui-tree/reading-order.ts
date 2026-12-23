@@ -128,7 +128,7 @@ const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: Omit<Re
   !ancestry && (target.at < contentFrom || bottomChrome.has(target));
 
 /** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
-const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
+export const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
 
 /**
  * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap

@@ -1,6 +1,7 @@
 import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
-import { coverText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import { coverText, nodeText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import { takesTap } from '../ui-tree/reading-order.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
 import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
@@ -8,7 +9,7 @@ import type { Look, LookReading } from '../ui-tree/look.js';
 import type { KeyboardReading } from '../ui-tree/keyboard-cover.js';
 import { coverClause } from '../ui-tree/cover.js';
 import { presentedOr } from '../ui-tree/remedy-text.js';
-import { outsideItsScrollView, type Scene, type ScrollableRemedy, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
+import { outsideItsScrollView, type Scene, type ScrollableRemedy, type StandingFacts, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
 import { pinnedUnder, underSystemBar } from '../ui-tree/system-bar.js';
 import { judgedScreen, usableScreen, type UsableScreen } from '../ui-tree/usable-screen.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
@@ -244,6 +245,25 @@ export interface Aim {
   moved?: string;
   /** What lies on the target that the eyes read as its own wrapper (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
   liesOn?: string;
+  /** The control inside the target that its centre lies on: the tap goes to the centre all the same, and says so. */
+  landsOn?: LandsOn;
+}
+
+/** What a tap says of the control its target's centre lies on (ui-tree/draw-order.ts#Exposure.centreControl). */
+export interface LandsOn {
+  readonly said: string;
+  /** The target takes a tap itself, so which of the two took it is not told. */
+  readonly targetTakesTap?: true;
+}
+
+/**
+ * `LandsOn` of `node`. Where the tap went is said only of a control its source marks clickable (WDA and idb mark none),
+ * with no other that may lie over it there (ui-tree/draw-order.ts#Exposure.centreControlUntold).
+ */
+function landsOnText(node: UiNode, { centre, centreControlUntold }: StandingFacts, control: UiNode): LandsOn {
+  const on = `its centre (${centre.x},${centre.y}) is on ${nodeText(control)} inside it`;
+  if (takesTap(node) && !node.disabled) return { said: `${on}, and either may have taken the tap`, targetTakesTap: true };
+  return { said: control.clickable === true && centreControlUntold !== true ? `${on}: the tap went to that` : on };
 }
 
 /**
@@ -346,7 +366,11 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
       throw new ClippedRefusal(told.refusal(`${cut} — ${touchRemedyText(standing, keyboard)}`));
     }
     case 'reachable': {
-      if (standing.moved === undefined) return { point: standing.at };
+      if (standing.moved === undefined) {
+        const { centreControl } = standing.facts;
+        if (centreControl === undefined) return { point: standing.at };
+        return { point: standing.at, landsOn: landsOnText(told.node, standing.facts, centreControl) };
+      }
       const { at: point, moved } = standing;
       const above = moved.aboveKeyboard ? ' above the soft keyboard' : '';
       return {

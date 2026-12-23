@@ -27,7 +27,7 @@ const NESTED: TreeDialect = {
   cutsAtScreen: false,
   cutsAtLater: true,
   padsTouchTargets: false,
-  listsFlattenedBeside: false,
+  listsFlattenedBeside: false, tellsClicks: false,
   judgesPresentations: false,
 };
 
@@ -41,7 +41,7 @@ describe('dialectOf — the root marks, read once', () => {
   });
 
   it("uiautomator's tree: cut at the screen and at a later node, touch targets padded, the active window only — which may hide the screen", () => {
-    expect(dialectOf(uiautomator())).toEqual({ ...NESTED, cutsAtScreen: true, padsTouchTargets: true, listsFlattenedBeside: true, activeWindow: 'mayHide' });
+    expect(dialectOf(uiautomator())).toEqual({ ...NESTED, cutsAtScreen: true, padsTouchTargets: true, listsFlattenedBeside: true, tellsClicks: true, activeWindow: 'mayHide' });
   });
 
   it("the window manager's word that the window is the screen alone (window-mark.ts) is read as such", () => {
