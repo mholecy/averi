@@ -71,12 +71,34 @@ export const KEYBOARD_HIDE_DELAY_MS = 300;
 export type KeyboardAdapter = Pick<DeviceAdapter, 'uiTree' | 'tap' | 'swipe' | 'keyboard' | 'keyboardAdvice' | 'pressKey' | 'viewport' | 'settleCadenceMs'>;
 
 /**
+ * What a caller must say of the way to a tap, each the sentence itself, for one that prints no notes (the flow's `⚠`
+ * lines, flow/engine.ts#tracingDismissal). `keyboardHidden` and `liesOn` are ALSO in the `note` beside them.
+ */
+export interface TapSaid {
+  /**
+   * Set when the guard had to do something before the tap: `back` pressed and the keyboard hidden; pressed and
+   * unconfirmed; a configured dismissal tapped; or nothing pressed but a wait for a window state the input method
+   * contradicted.
+   */
+  keyboardHidden?: string;
+  /**
+   * Set when the tap goes elsewhere than the centre — the clause, `at
+   * (201,767) — its centre (201,780) is under button "Continue to summary"
+   * (24,780 354x44), drawn over it; tapped the uncovered part 354x26`.
+   * The tap's reply puts it after the selector (mcp/tool-text.ts#tapText), the fill's note says it of its focus tap.
+   */
+  moved?: string;
+  /** Set when a node lies on the target that the eyes read as its own wrapper (tap-judgement.ts#Aim.liesOn). */
+  liesOn?: string;
+}
+
+/**
  * A resolved node whose tap point no soft keyboard covers, and the point a
  * tap on it goes to — its centre, or an uncovered piece of
  * it when a node of the app is drawn over the centre
  * (tap-judgement.ts#TapJudge.aim).
  */
-export interface ResolvedClear extends Resolved {
+export interface ResolvedClear extends Resolved, TapSaid {
   /** Where to tap: the centre (`tapPoint`), or the moved point `moved` describes. */
   point: Point;
   /**
@@ -85,26 +107,6 @@ export interface ResolvedClear extends Resolved {
    * (interact/fill-type.ts#whereTyped) when it reads nothing after the tap.
    */
   tree: UiNode;
-  /**
-   * Set when the tap goes elsewhere than the centre — the clause, `at
-   * (201,767) — its centre (201,780) is under button "Continue to summary"
-   * (24,780 354x44), drawn over it; tapped the uncovered part 354x26`.
-   * NOT folded into `note`: the tap's reply puts it after the selector
-   * (mcp/tool-text.ts#tapText), the fill's note says it of its focus tap,
-   * and the flow traces it as a `⚠` line (flow/engine.ts#tracingDismissal).
-   */
-  moved?: string;
-  /** Set when a node lies on the target that the eyes read as its own wrapper (tap-judgement.ts#Aim.liesOn) — the sentence, ALSO folded into `note`, as `keyboardHidden` is. */
-  liesOn?: string;
-  /**
-   * Set when the guard had to do something before the tap — the sentence
-   * itself: `back` pressed and the keyboard hidden; pressed and unconfirmed;
-   * a configured dismissal tapped; or nothing pressed but
-   * a wait for a window state the input method contradicted. It is ALSO
-   * folded into `note`, so a caller that prints notes needs nothing new; a
-   * caller that does not reads this field to say the one thing it must.
-   */
-  keyboardHidden?: string;
 }
 
 /**

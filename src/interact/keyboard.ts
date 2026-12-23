@@ -28,7 +28,7 @@ import { judgeTap, type Aim } from './tap-judgement.js';
  * says is its own module (keyboard-window.ts, keyboard-in-tree.ts). The
  * failures callers catch are the classes re-exported below.
  */
-export { KeyboardGuardError, type DismissOptions, type DismissResult, type GuardOptions, type KeyboardDismissal, type ResolvedClear } from './keyboard-model.js';
+export { KeyboardGuardError, type DismissOptions, type DismissResult, type GuardOptions, type KeyboardDismissal, type ResolvedClear, type TapSaid } from './keyboard-model.js';
 export { AfterKeyboardDismissal, KeyboardStateDisagreement } from './keyboard-window.js';
 export { AfterDismissalTap, KeyboardWithoutDismissal } from './keyboard-in-tree.js';
 

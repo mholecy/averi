@@ -1,5 +1,5 @@
 import { resolveClearOfKeyboard, type GuardOptions } from './keyboard.js';
-import type { KeyboardAdapter } from './keyboard-model.js';
+import type { KeyboardAdapter, TapSaid } from './keyboard-model.js';
 import type { Target } from './resolve.js';
 
 /**
@@ -24,13 +24,8 @@ export type TapOptions = GuardOptions;
  */
 export const DISABLED_TAP = 'The tree marks the target disabled, the tap may do nothing; read again before relying on it.';
 
-export interface Tapped {
+export interface Tapped extends TapSaid {
   note?: string;
-  /** The keyboard guard's sentence alone, for a caller that prints no notes (the flow trace's `⚠ tap`). */
-  keyboardHidden?: string;
-  moved?: string;
-  /** What lies on the target, read as its own wrapper (tap-judgement.ts#Aim.liesOn): the sentence alone, also in `note`, for a caller that prints no notes. */
-  liesOn?: string;
   /** The tapped node's own mark (adapters/types.ts#UiNode.disabled). */
   disabled?: true;
 }
