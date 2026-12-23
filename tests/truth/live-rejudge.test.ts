@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { type Case, judged, rejudge as rejudgeRecord, rejudgedResults, ROOT, type RunRecord } from '../../scripts/truth/live-cases.js';
+import { type Case, judged, rejudge as rejudgeRecord, rejudgedResults, ROOT, type RunRecord, selectCases, summarizeRecord, THIS_CHECKOUT } from '../../scripts/truth/live-cases.js';
 import type { LiveVerdict } from '../../scripts/truth/live-visibility.js';
 import { failuresJson, failuresOf } from '../../scripts/truth/rejudge-failures.js';
 import { hedgedLead } from '../../scripts/truth/replies.js';
@@ -192,11 +192,9 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // round 7's React Native lab app (rn-field, `--app react-native`, the record keeping its app): the forms cases
     // rn1–rn6 and the label and icon taps; LOUD where WDA (LR1) and uiautomator (LR2) refuse a label under its own field,
     // and where a fill into an RN single-line field lost the tail of its text (averi said so: "the field shows 8").
-    // 055c666: M's field laid to the box's foot (before round 7's review round 1); 97de1b9: laid as N's, the bar over its label.
+    // (Android's two are below: a LOUD fails a React Native run there.) 055c666: M's field laid to the box's foot (before round 7's review round 1); 97de1b9: laid as N's, the bar over its label.
     ['ios-rn-field-055c666.json', 'forms,visibility', { cases: 18, ok: 13, loud: 5, mismatches: 0 }],
-    ['android-rn-field-055c666.json', 'forms,visibility', { cases: 9, ok: 6, loud: 3, mismatches: 0 }],
     ['ios-rn-field-97de1b9.json', 'forms,visibility', { cases: 18, ok: 11, loud: 7, mismatches: 0 }],
-    ['android-rn-field-97de1b9.json', 'forms,visibility', { cases: 9, ok: 6, loud: 3, mismatches: 0 }],
     // round 7's A1 (src arch/r23-ios-stop through --side; docs/truth/live-ios-2026-10-18-one-stroke-stop.md): the turn of
     // F and carousel C under WDA, four runs — the turn after one unmoved stroke, C's stop settled — 2 of 2 ok each
     ['ios-wda-stop-carousel-r23-1.json', 'visibility', { cases: 2, ok: 2, loud: 0, mismatches: 0 }],
@@ -545,6 +543,52 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     // (WDA types them since) — those two lines, exactly, unmarked; a LOUD fails no run.
     expect([...out.matchAll(PRE_D43_WDA_LOUD)].map((m) => m[1]).sort()).toEqual(preD43Wda ? ['b1d', 'b7'] : []);
     expect(code, out.slice(-2000)).toBe(preD72 ? 1 : 0);
+  });
+});
+
+describe('an Android React Native run: a LOUD live-known.ts does not file fails it (live-cases.ts#summarize)', () => {
+  const recordOf = (name: string): RunRecord => JSON.parse(readFileSync(resolve(ROOT, pathOf(name)), 'utf8')) as RunRecord;
+  const rejudged = (record: RunRecord, groups = 'forms,visibility') => rejudgeRecord(record, 'r.json', { groups: groups.split(',') });
+  const LOUDS = 'LOUD, not known — it fails an Android React Native run: uiautomator rn4, uiautomator tap:rn-field.N, uiautomator tap:rn-field.M';
+
+  it.each(['android-rn-field-055c666.json', 'android-rn-field-97de1b9.json'])('%s: its three false refusals named, exit 1', async (name) => {
+    const { code, out } = await rejudgeInProcess(name, 'forms,visibility');
+    expect(out).toContain('# Live golden: 9 cases, 6 ok, 3 loud, 0 mismatches (0 not known), 0 skipped\n');
+    expect(out).toContain(`\n${LOUDS}\n`);
+    expect(code).toBe(1);
+  });
+
+  it('d75-reading-order/rn-fix-1.json, no LOUD: still passes', async () => {
+    const { lines, failures, exitCode } = await rejudged(recordOf('d75-reading-order/rn-fix-1.json'), 'visibility');
+    expect(lines.find((l) => l.startsWith('# Live golden:'))).toMatch(/ 0 loud, 0 mismatches /);
+    expect({ failures, exitCode }).toEqual({ failures: [], exitCode: 0 });
+  });
+
+  it('the same LOUDs in a native, an iOS or a --side run: none fails it', async () => {
+    const record = recordOf('android-rn-field-055c666.json');
+    const results = await rejudgedResults(record, { groups: ['forms', 'visibility'] });
+    const of = (r: Partial<RunRecord>) => summarizeRecord({ ...record, ...r }, results, { sources: ['uiautomator'], side: r.side ?? record.side }).failures;
+    expect(of({})).toEqual([LOUDS]);
+    expect(of({ app: 'native' })).toEqual([]);
+    expect(of({ app: undefined })).toEqual([]);
+    expect(of({ platform: 'ios' })).toEqual([]);
+    expect(of({ side: '<scratch>/base' })).toEqual([]);
+  });
+
+  /** One case's result, LOUD as given, in an Android React Native run of this checkout. */
+  const loud = async (id: string, verdict: Partial<LiveVerdict>) => {
+    const [c] = await selectCases({ platform: 'android', app: 'react-native', groups: ['visibility'], only: [id] });
+    return summarizeRecord({ platform: 'android', app: 'react-native', side: THIS_CHECKOUT, results: [] }, [{ source: 'uiautomator', c: c!, verdict: { outcome: 'LOUD', why: 'w', ...verdict }, replies: [] }], { sources: ['uiautomator'], side: THIS_CHECKOUT });
+  };
+
+  it('rn-wrapper\'s O refused under its own wrapper is known (ADR 0015 residual 6); by another rule, or a no-state, it is not', async () => {
+    const known = await loud('tap:rn-wrapper.O', { cls: 'tap-refused', kind: 'refused' });
+    expect({ failures: known.failures, exitCode: known.exitCode }).toEqual({ failures: [], exitCode: 0 });
+    expect(known.lines.join('\n')).toContain('[known: residual:ADR 0015 residual 6');
+    expect((await loud('tap:rn-wrapper.O', { cls: 'tap-refused', kind: 'other' })).failures).toEqual(['LOUD, not known — it fails an Android React Native run: uiautomator tap:rn-wrapper.O']);
+    expect((await loud('tap:rn-wrapper.H', { cls: 'tap-refused', kind: 'refused' })).exitCode).toBe(1);
+    // Said once, as the lab app's failure.
+    expect((await loud('tap:rn-wrapper.H', { cls: 'no-state' })).failures).toEqual([expect.stringMatching(/^NO FIRST STATE/)]);
   });
 });
 

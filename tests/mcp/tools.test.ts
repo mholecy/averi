@@ -1116,6 +1116,29 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(await read(marked, 'id:content')).not.toContain('frameworkId');
   });
 
+  it("ui_snapshot prints no `maskChar` — the placeholder rule's mark (types.ts#UiNode.maskChar), not the agent's: the snapshot reads as before it", async () => {
+    const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
+    const marked = { ...plain, maskChar: '•' };
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts[0];
+    };
+    expect(await read(marked)).toBe(await read(plain));
+    expect(await read(marked)).not.toContain('maskChar');
+    expect(await read(marked, 'id:content')).not.toContain('maskChar');
+  });
+
+  it.each([true, false])("ui_snapshot prints no `sourceVisible` or `sourceAccessible`, draw order's evidence (types.ts#UiNode.sourceVisible): %s", async (sourceVisible) => {
+    const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
+    const marked = { ...plain, sourceVisible, sourceAccessible: sourceVisible };
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts[0];
+    };
+    expect(await read(marked)).toBe(await read(plain));
+    expect(await read(marked, 'id:content')).not.toMatch(/sourceVisible|sourceAccessible/);
+  });
+
   it("ui_snapshot prints no `clickable`, the bare rule's and the stroke plan's mark (types.ts#UiNode.clickable), on any node", async () => {
     const button = node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } });
     const plain = node({ role: 'container', identifier: 'root', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [button] });
@@ -1986,12 +2009,15 @@ describe('swipe — by direction or by coordinates, exactly one (2026-10-08)', (
 
   it('coordinates starting in iOS\'s home-indicator zone are sent as given, with a ⚠ line (A201); Android has no such zone', async () => {
     const { call, fakes } = await connect();
-    fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
+    fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const zone = await call('swipe', { platform: 'ios', fromX: 201, fromY: 860, toX: 201, toY: 400 });
     expect(fakes.ios!.swipes).toEqual([{ from: { x: 201, y: 860 }, to: { x: 201, y: 400 } }]);
     expect(zone.text).toBe("Swiped (201,860) → (201,400)\n⚠ the start (201,860) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
     expect((await call('swipe', { platform: 'ios', fromX: 201, fromY: 800, toX: 201, toY: 400 })).text).toBe('Swiped (201,800) → (201,400)');
-    fakes.android!.viewportSize = { width: 402, height: 874, gestureBand: 840 };
+    // Held sideways, a coordinate past the upright width says so (A219).
+    fakes.ios!.viewportSize = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
+    expect((await call('swipe', { platform: 'ios', fromX: 437, fromY: 390, toX: 437, toY: 200 })).text).toContain('(y ≥ 382)');
+    fakes.android!.viewportSize = { width: 402, height: 874, gestureBand: { upright: 840, sideways: 382 } };
     expect((await call('swipe', { platform: 'android', fromX: 201, fromY: 860, toX: 201, toY: 400 })).text).toBe('Swiped (201,860) → (201,400)');
   });
 

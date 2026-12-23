@@ -145,7 +145,7 @@ export function scrollViewsIn(source: unknown, screen: Rect) {
   const tree = parseWdaSourceValue(source);
   const clips = clipsOf(tree, { ancestry: true, unclipped: true });
   const main = clips.mainScrollViews(screen, () => false);
-  const kept = main.kind === 'drawn' ? main.views : [];
+  const kept = main.kind === 'drawn' ? [...main.views, ...main.bare.map((v) => v.node)] : [];
   return clips.scrollViewsOn(screen, () => false).map(({ node }) => {
     const under = [...everyNode(node)].filter((n) => n !== node);
     const roles: Record<string, number> = {};
@@ -362,7 +362,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const { screen, safeArea } = state;
       const held = screen.width > screen.height ? 'sideways' : 'upright';
       const band = iosGestureBand(screen);
-      const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, tabledPortraitBottom: band === undefined ? 0 : Math.max(screen.width, screen.height) - band, drags: [] as unknown[] };
+      const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, tabledPortraitBottom: band === undefined ? 0 : Math.max(screen.width, screen.height) - band.upright, tabledSidewaysBottom: band === undefined ? 0 : Math.min(screen.width, screen.height) - band.sideways, drags: [] as unknown[] };
       // The insets are the app's own word: kept before the device is asked anything more.
       answer.readings.push(reading);
       const dump = (source: 'wda' | 'idb', read: () => Promise<string>) =>

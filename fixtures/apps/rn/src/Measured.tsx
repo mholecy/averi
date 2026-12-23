@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View, type HostInstance, type ScrollViewInstance } from 'react-native';
 import type { Cell, Lab } from './lab';
 
 // The react-native family's cells that hold no target and ask one question of the iOS trees
 // (fixtures/apps/cells/react-native.json, `platforms: ["ios"]`), the twins of fixtures/apps/ios/AveriLab/Measured.swift,
 // read by scripts/truth/measure-ios.ts in the owner's run:
-// - `rn-bare-rows` (backlog A188): a ScrollView of coloured Views that name nothing.
+// - `rn-bare-rows` (backlog A188): a ScrollView of coloured Views that name nothing, its clip reported as `list`.
 // - `rn-secure` (backlog A192): secure TextInputs told apart by their placeholder — a word, four bullets, none.
 
 const BARE_ROWS = 'rn-bare-rows';
@@ -18,6 +18,7 @@ export const isMeasured = (cell: Cell) => cell.id === BARE_ROWS || cell.id === S
 export const measuredFields = (cell: Cell): string[] => (cell.id === SECURE ? Object.keys(PLACEHOLDERS) : []);
 
 export function MeasuredScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
+  const list = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     const settle = setTimeout(() => lab.settled(), 800);
     return () => clearTimeout(settle);
@@ -34,7 +35,11 @@ export function MeasuredScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   return (
     <View style={styles.screen}>
       <Text style={styles.title}>Bare rows</Text>
-      <ScrollView style={styles.list}>
+      <ScrollView
+        ref={list}
+        style={styles.list}
+        onLayout={() => list.current?.getNativeScrollRef()?.measureInWindow((x, y, width, height) => lab.scrollView('list', { x, y, width, height }))}
+      >
         {ROWS.map((backgroundColor, i) => (
           <View key={i} style={[styles.row, { backgroundColor }]} />
         ))}

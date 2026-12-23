@@ -76,7 +76,7 @@ export interface DeviceScreen {
    */
   navigationBand?: number;
   /**
-   * The TOP edge of the band at the bottom of the screen held upright where
+   * The TOP edge of the band at the bottom of the screen where
    * a DRAG that starts is the system's, though a tap there is the app's — in
    * the tree's units. iOS only: the home indicator's zone, the bottom
    * safe-area inset (ios-screen-bands.ts#iosGestureBand; 840 on the 402x874
@@ -90,12 +90,23 @@ export interface DeviceScreen {
    * the flush check's (interact/stroke-plan.ts#aboveGestureLine; a press
    * lane, ui-tree/geometry.ts#clearForStrokes) and the keyboard-dismissal
    * drag (interact/keyboard-dismissal.ts#blankPoint). A raw `swipe` is sent
-   * as asked, with a warning when it starts there (mcp/tools.ts). In
-   * portrait only. Android's bottom band is `navigationBand`, which takes
-   * both, and every judgement reads.
+   * as asked, with a warning when it starts there (mcp/tools.ts). One line
+   * for each way the screen is held (`GestureBand`); unset with a home
+   * button. Android's bottom band is `navigationBand`, which takes both, and
+   * every judgement reads.
    * Carried to ui-tree/usable-screen.ts#UsableScreen.
    */
-  gestureBand?: number;
+  gestureBand?: GestureBand;
+}
+
+/**
+ * The home indicator zone's TOP line (`DeviceScreen.gestureBand`), down from the top of the screen as it is held:
+ * 840 `upright` and 382 `sideways` on the 402x874 iPhone 17. Which one holds is asked of a box's shape
+ * (ui-tree/geometry.ts#gestureTopOn): the device's size does not say how it is held, the tree's window does.
+ */
+export interface GestureBand {
+  readonly upright: number;
+  readonly sideways: number;
 }
 
 /**
@@ -249,6 +260,16 @@ export function sameRectWithinPixel(a: Rect, b: Rect): boolean {
 /** The same size within a pixel each way, wherever the two lie: a node that grew or shrank (cut at an edge, a header collapsing) did not just move. */
 export function sameSizeWithinPixel(a: Rect, b: Rect): boolean {
   return Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
+}
+
+/**
+ * Does `inner` lie wholly inside `outer` — edges included. The rect-in-rect
+ * companion of ui-tree/geometry.ts's `containsPoint`;
+ * ui-tree/draw-order.ts#drawnOverAt asks it so that a wrapper whose rect holds the whole stroke container is not named as what
+ * the stroke touched down on.
+ */
+export function rectWithin(inner: Rect, outer: Rect): boolean {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 }
 
 /**
@@ -636,9 +657,9 @@ export interface UiNode {
    * row W `51,448`, drawn on top by `zIndex`, is listed BEFORE the row C `51,470` it is drawn over, in idb's flat list
    * and in WDA's one `Other` alike). Set by the idb parser on its flat list's root (adapters/ios-tree-source.ts#
    * markIdbDialect: idb lists in reading order, docs/adr/0015-flat-list-reading-order-break.md) and by the WDA parser on
-   * every node whose two or more children's tops never decrease in the order listed (adapters/wda-source.ts#
-   * markWdaDialect). On WDA it is a SORT CHECK, not a fact WDA states: most top-to-bottom layouts pass it, UIKit's (which
-   * lists in draw order) included; a run listed out of top order is surely no reading order and keeps its order as draw
+   * every node whose two or more children are listed by their tops, one row's nodes left to right though a later one
+   * starts a few points higher (adapters/wda-source.ts#markWdaDialect). On WDA it is a SORT CHECK, not a fact WDA
+   * states: most top-to-bottom layouts pass it, UIKit's (which lists in draw order) included; a run listed out of that order is surely no reading order and keeps its order as draw
    * order (Contacts' new-contact form, tests/fixtures/wda-capture-contacts-new-contact.json: its run lists an image at
    * y 62 after a button at y 319). It answers one question: which of two overlapping nodes of such a run is drawn on
    * top is not told (cover.ts#CoverOrder's `untold`) — two controls, or, in a nested run, a sibling listed before any
@@ -652,6 +673,22 @@ export interface UiNode {
    * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
    */
   readingOrder?: true;
+  /**
+   * Whether the source says the node is VISIBLE: WDA's `isVisible` (adapters/wda-source.ts#toUiNode). Draw order
+   * reads it of a childless frame and the sibling target it lies over or in, where the two differ, and of the nodes
+   * that may cover the one not visible and so explain its flag (ui-tree/frame-shown.ts): one node's flag
+   * alone tells neither what it draws nor where (docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md). ABSENT is unknown:
+   * a payload without the flags, every other source, a `ui_snapshot` capture — not printed there
+   * (mcp/tools.ts#snapshotJson).
+   */
+  sourceVisible?: boolean;
+  /**
+   * Whether the source says the node is an ACCESSIBILITY ELEMENT: WDA's `isAccessible` (adapters/wda-source.ts#toUiNode),
+   * read of a target beside `sourceVisible`, since React Native lists nothing of such an element's beside it
+   * (ui-tree/frame-shown.ts#framesOver), and of a row's link (adapters/wda-source.ts#linkOf). ABSENT, and not
+   * printed, as `sourceVisible` is.
+   */
+  sourceAccessible?: boolean;
   /**
    * Set on a node its source marks an accessibility HEADING — the Header trait (idb's `traits` containing `Header`,
    * adapters/ios-tree-source.ts#idbTree; WDA's `traits` naming `Header`, adapters/wda-source.ts#toUiNode). SwiftUI
@@ -678,6 +715,15 @@ export interface UiNode {
    * ui-tree knows no platform. Printed by `ui_snapshot` only when `true` (mcp/tools.ts#snapshotJson).
    */
   secure?: boolean;
+  /**
+   * The character the source shows for each one typed into this secure input, where it is known for the source
+   * (adapters/wda-source.ts: `•`, in every typed field recorded, docs/truth/live-records/ios-measure/a192). With it a
+   * reading equal to the `placeholder` and not of this character alone is an empty field's
+   * (ui-tree/masked-value.ts#placeholderReadingOf). Absent where it is not: Android's Material field, hidden, reads its
+   * plain text. idb names no placeholder to compare, so carries none. Not printed by `ui_snapshot`
+   * (mcp/tools.ts#snapshotJson).
+   */
+  maskChar?: string;
   /**
    * Set on every node of a HIDDEN SUBTREE of a WDA tree (adapters/wda-source.ts#hiddenRoots): a node of no structural
    * role (`STRUCTURAL_ROLES`: not WDA's `Other`, `Cell`, `Window`, … — a control, an image, a text, a scroll view, a
@@ -1078,6 +1124,9 @@ export type AppHolder =
  * the measured app-switch window was the first two reads (about a second) and, once, over 2 s; a cold launch's
  * SpringBoard tree lasted ~2 s after `launch_app` returned. The once-over-2 s case can outlast it — the note is then
  * the honest outcome, rather than a longer wait that every never-matching launch (a localized name) would pay.
+ *
+ * It also bounds how long SpringBoard's tree is read again before the read fails
+ * (adapters/wda-tree-source.ts#WdaTreeSource, ADR 0046's A237 amendment).
  *
  * Here, not in ios-foreground.ts: the launch_app and open_deep_link descriptions quote it
  * (mcp/tools.ts#FOREGROUND_BUDGET), and mcp/ imports no platform module outside its composition root (mcp/registry.ts;

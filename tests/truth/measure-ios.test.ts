@@ -106,6 +106,8 @@ interface Fake {
   rows?: 'none' | 'named';
   /** Where the app says its list is. */
   listAt?: typeof rect;
+  /** WDA's answer, as recorded. */
+  wda?: unknown;
 }
 /** A fake lab and what it wrote; `launches`: the cells launched, in order. */
 function fakeLeg(o: Fake = {}) {
@@ -126,6 +128,7 @@ function fakeLeg(o: Fake = {}) {
   const nodes = () => Object.entries(s.fields ?? {}).map(([t, f]) => ({ AXUniqueId: labId(s.cell, t), AXValue: '••••', ...(f.value === '' ? { placeholder: '••••' } : {}), ...(f.focused ? { help: 'editing' } : {}) }));
   const title = () => (s.cell.includes('bare') ? 'Bare rows' : s.cell);
   const wdaTree = () => {
+    if (o.wda !== undefined) return o.wda;
     if (o.elsewhere) return { value: { type: 'Application', name: 'SpringBoard', rect, children: [] } };
     const table = { type: 'Table', rect: list, children: o.rows === 'none' ? [] : [{ type: 'Cell', rect: { ...rect, y: 100, height: 88 }, ...(o.rows === 'named' ? { label: 'A row' } : {}), children: [] }] };
     return { value: { type: 'Application', rect, children: [{ type: 'StaticText', label: title(), rect }, table, ...nodes().map((n) => ({ type: 'SecureTextField', rawIdentifier: n.AXUniqueId, value: n.AXValue, rect }))] } };
@@ -195,6 +198,15 @@ describe('the legs over a fake lab', () => {
     expect(a.readings[0]).toMatchObject({ cell: 'bare-rows', wdaScrollViews: [{ nodesUnder: 1, namedUnder: 0, bareRows: 1, leftOutAsEmpty: true }], list: 'left out as empty', bareRows: 1 });
     expect([...files.keys()]).toEqual(expect.arrayContaining(['bare-rows.wda.json', 'bare-rows.idb.json', 'rn-bare-rows.wda.json', 'answer.json']));
     expect(JSON.parse(String(files.get('answer.json')))).toEqual(a);
+  });
+
+  it("a188: React Native's bare rows as WebDriverAgent listed them, the app reporting its list: 24 bare rows, the list kept", async () => {
+    const wda: unknown = JSON.parse(readFileSync(new URL('../../docs/truth/live-records/ios-measure/a188/rn-bare-rows.wda.json', import.meta.url), 'utf8'));
+    // The clip React Native lays out: under the 80-pt padding and the title, to the screen's bottom.
+    const listAt = { x: 0, y: 124.33, width: 402, height: 749.67 };
+    const a = await measure('a188', fakeLeg({ wda, listAt }).leg, { apps: ['react-native'], drags: true });
+    expect(a.missing).toEqual([]);
+    expect(a.readings).toEqual([expect.objectContaining({ cell: 'rn-bare-rows', list: 'kept', bareRows: 24 })]);
   });
 
   it("a188: no scroll view of WDA's where the app's list is: said as the answer", async () => {

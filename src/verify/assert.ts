@@ -33,6 +33,7 @@ import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
+import { EMPTY_OR_THAT_TEXT, placeholderReadingOf, untoldReadingOf } from '../ui-tree/masked-value.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
 /**
@@ -255,13 +256,29 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54, A103 and A147
  * amendments): quoted, value included, except a reading averi never prints as read
  * (ui-tree/masked-value.ts#isMaskedReading: an input's reading masked in part, a secure one's with no bullet, the A189
- * amendment), said by its length; other nodes are said by ui-tree/node-words.ts#listedText.
+ * amendment), said by its length; other nodes are said by ui-tree/node-words.ts#listedText. A secure input's value that
+ * is its named placeholder is said to be it (ui-tree/masked-value.ts#placeholderReadingOf, the A192 amendment).
  */
 function contentWords(n: UiNode): string {
   const sole = n.label ?? n.value;
-  if (n.label === null || n.value === null || n.value === n.label) return subjectWords(n, sole);
-  return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)})`;
+  const reading = placeholderReadingOf(n, n.value);
+  const placeholder = reading === undefined ? '' : ` (${PLACEHOLDER_WORDS[reading]})`;
+  if (n.label === null || n.value === null || n.value === n.label) return `${subjectWords(n, sole)}${placeholder}`;
+  return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)}${placeholder})`;
 }
+
+/** What a pass says that rests on a secure field's placeholder alone (`planElement`). */
+const PASSED_ON_PLACEHOLDER = {
+  text: `the text found is the field's placeholder: ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`,
+  mask: "the text found is the field's placeholder, or as many typed characters: the tree cannot tell which",
+} as const;
+
+/** What `contentWords` adds to a secure input's value that is its placeholder. */
+const PLACEHOLDER_WORDS = {
+  empty: 'its placeholder, shown while the field is empty',
+  mask: 'its placeholder, or as many typed characters: the tree cannot tell',
+  text: `its placeholder: ${EMPTY_OR_THAT_TEXT}`,
+} as const;
 
 export interface VerifierOptions {
   baselineDir?: string;
@@ -456,6 +473,18 @@ export class Verifier {
       if (text !== undefined) return found.some((n) => textsOf(n).includes(text));
       return found.some((n) => error === undefined || n.error === error);
     };
+    // What a pass cannot tell, when every node it rests on is a secure field whose reading may be its placeholder or
+    // typed text (ui-tree/masked-value.ts#untoldReadingOf), and none passes without that reading, by its own label.
+    const untoldBy = (found: readonly UiNode[]): 'mask' | 'text' | undefined => {
+      if (!found.some((n) => untoldReadingOf(n) !== undefined)) return undefined;
+      const passesWithoutReading = (n: UiNode): boolean => {
+        const label = n.label?.trim() === n.value?.trim() ? null : n.label;
+        const rest = findBySpec({ ...n, label, value: null, children: [] }, element);
+        return rest.length > 0 && anyContentMatches(rest);
+      };
+      const untold = found.filter((n) => anyContentMatches([n])).map((n) => (passesWithoutReading(n) ? undefined : untoldReadingOf(n)));
+      return untold.includes(undefined) ? undefined : untold.find((u) => u !== undefined);
+    };
     // Which literal string was expected to be SOMEONE's whole label — the only
     // kind of miss a containment hint explains. A `match` is already a regex
     // (containment is what it does), and an `error` assert is about a
@@ -471,7 +500,10 @@ export class Verifier {
       this.treePoll<ElementMiss>(
         (tree) => {
           const found = findBySpec(tree, element);
-          if (anyContentMatches(found)) return { pass: true };
+          if (anyContentMatches(found)) {
+            const untold = untoldBy(found);
+            return untold === undefined ? { pass: true } : { pass: true, detail: PASSED_ON_PLACEHOLDER[untold] };
+          }
           if (found.length === 0) return undefined;
           // The element is there but says the wrong thing — worth reporting at
           // the deadline, not worth ending the poll for.

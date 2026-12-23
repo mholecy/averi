@@ -54,7 +54,7 @@ export const allBullets = (text: string): string => text.replace(NOT_BULLET, '�
  * What the reading tests ask of a node: a tree's node (types.ts#UiNode), or a quoted copy (node-words.ts#QuotedNode),
  * which carries no value nor secure mark, so no secure reading with no bullet.
  */
-type ReadingNode = Pick<UiNode, 'role'> & Partial<Pick<UiNode, 'value' | 'secure' | 'placeholder'>>;
+type ReadingNode = Pick<UiNode, 'role'> & Partial<Pick<UiNode, 'value' | 'secure' | 'placeholder' | 'maskChar'>>;
 
 /**
  * Whether `text` is `n`'s reading: its value, or the same but for outer space — uiautomator's label is read trimmed
@@ -71,19 +71,58 @@ const isReading = (n: ReadingNode, text: string): boolean => typeof n.value === 
  * not its own `placeholder` (WDA's `placeholderValue`, an empty field's). A reading of `*` or `·` alone is one too: a
  * mask or typed text, the dump does not say, and its bullets say the same length. A Material password field hidden
  * reads its plain text so (measured, the A163 amendment), and its hint while empty, which the dump does not tell apart
- * (A144); idb gives an empty secure field's placeholder as its value, named nowhere. A label that is not the reading
- * (iOS's accessibility label, unless it equals the reading) is the app's own words.
+ * (A144); idb gives an empty secure field's placeholder as its value, named nowhere
+ * (adapters/ios-tree-source.ts#idbSecure). A label that is not the reading (iOS's accessibility label, unless it equals
+ * the reading) is the app's own words.
  */
 export const isSecureReadingWithNoBullet = (n: ReadingNode, text: string): boolean =>
   n.role === INPUT_ROLE && n.secure === true && isReading(n, text) && text !== '' && !hasBullet(text) && text !== n.placeholder;
 
 /**
  * Whether averi never prints `text` on `n` as read: an input's reading masked in part (`isPartlyMaskedReading`) or a
- * secure one with no bullet (`isSecureReadingWithNoBullet`). The one test (ADR 0043, the A189 amendment): every exit
- * that prints or matches a node's text asks it, and prints or matches such a reading as `allBullets` of it, or says it
- * by its length. The read tree keeps the reading as read.
+ * secure one with no bullet (`isSecureReadingWithNoBullet`), but not an empty field's placeholder that mixes words and
+ * bullets (`PIN ••••`, `placeholderReadingOf` `empty`): text the source names as the app's. The one test (ADR 0043, the
+ * A189 amendment): every exit that prints or matches a node's text asks it, and prints or matches such a reading as
+ * `allBullets` of it, or says it by its length. The read tree keeps the reading as read.
  */
-export const isMaskedReading = (n: ReadingNode, text: string): boolean => isPartlyMaskedReading(n, text) || isSecureReadingWithNoBullet(n, text);
+export const isMaskedReading = (n: ReadingNode, text: string): boolean =>
+  (isPartlyMaskedReading(n, text) || isSecureReadingWithNoBullet(n, text)) && placeholderReadingOf(n, text) !== 'empty';
+
+/**
+ * What a secure input's reading that equals its own named placeholder says (ADR 0043, the A192 amendment). Where the
+ * source says what it masks with (types.ts#UiNode.maskChar): `mask`, a placeholder of that character alone, which reads
+ * the same under as many typed ones; `empty`, any other, which no typed text was seen to read as. Where it does not:
+ * `text`, empty or holding that very text (a hidden Material field reads plain). Undefined, nothing claimed, for any other text: no
+ * secure input, no placeholder named, or one that is a mask, whole or in part, of a source that does not say its own.
+ */
+export function placeholderReadingOf(n: ReadingNode, text: string | null): 'empty' | 'mask' | 'text' | undefined {
+  if (n.role !== INPUT_ROLE || n.secure !== true || text === null || text !== n.placeholder || !isReading(n, text)) return undefined;
+  const { maskChar } = n;
+  if (maskChar !== undefined) return readsAsTyped(text, maskChar) ? 'mask' : 'empty';
+  return isMaskedValue(text) || isPartlyMaskedReading(n, text) ? undefined : 'text';
+}
+
+/**
+ * Whether a `placeholder` reads as so many typed characters may: made of the source's mask character alone, or, where
+ * the source names none (types.ts#UiNode.maskChar), a mask of any (`isMaskedValue`).
+ */
+export const readsAsTyped = (placeholder: string, maskChar: string | undefined): boolean =>
+  maskChar === undefined ? isMaskedValue(placeholder) : [...placeholder].every((c) => c === maskChar);
+
+/**
+ * What an assert that passes on `n`'s reading cannot tell (verify/assert.ts): `placeholderReadingOf`'s `text` or `mask`,
+ * and `mask` too for a placeholder that is a mask of a source that names none.
+ */
+export function untoldReadingOf(n: ReadingNode): 'mask' | 'text' | undefined {
+  const says = placeholderReadingOf(n, n.value ?? null);
+  if (says !== undefined) return says === 'empty' ? undefined : says;
+  const { value, placeholder } = n;
+  const isPlaceholder = n.role === INPUT_ROLE && n.secure === true && typeof value === 'string' && value === placeholder;
+  return isPlaceholder && readsAsTyped(value, n.maskChar) ? 'mask' : undefined;
+}
+
+/** What a reading equal to the placeholder may be where the tree cannot tell: an assert's and a fill's one wording. */
+export const EMPTY_OR_THAT_TEXT = 'empty, or holding that very text';
 
 /**
  * `text` on `n` as averi prints it: a masked reading (`isMaskedReading`) `allBullets`, its length kept; else as read.

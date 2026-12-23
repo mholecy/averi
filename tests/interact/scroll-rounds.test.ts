@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type Rect, type Stroke, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, type GestureBand, type Rect, type Stroke, type UiNode } from '../../src/adapters/types.js';
 import { ElementNotFoundError, describeTarget } from '../../src/interact/resolve.js';
 import { round, SETTLE_CONFIRM_READS, startRounds, type RoundRead, type RoundRules } from '../../src/interact/scroll-rounds.js';
 import { boundText, describeScrollResult, scrollFailure, WITHIN_REMEDY } from '../../src/interact/scroll-text.js';
@@ -723,7 +723,7 @@ describe('round — a fully: true stop flush with its clipping scroll container 
 
   it('iOS, a row cut by the bottom of a list flush with the screen (0,740 402x134): the probe touches down above the gesture band\'s line the frame tells (A201) — (201,820), not (201,847) in the home indicator zone', () => {
     const LIST: Rect = { x: 0, y: 740, width: 402, height: 134 };
-    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
     const row = (y: number, height: number, screen: UsableScreen): Row => ({ found: [match({ x: 0, y, width: 402, height }, 'row')], scroller: LIST, screen });
     const probeFrom = (screen: UsableScreen) => {
@@ -1320,7 +1320,7 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
 
   it('…but not one wholly under the status or the navigation band: the usable screen less its bands is where a swipe can reach', () => {
     const row = node({ role: 'other', rect: { x: 0, y: 0, width: 1080, height: 1100 } });
-    const run = (chips: Rect, bands: { statusBand?: number; navigationBand?: number; gestureBand?: number }) => {
+    const run = (chips: Rect, bands: { statusBand?: number; navigationBand?: number; gestureBand?: GestureBand }) => {
       const tree = node({ role: 'container', rect: { ...PAGE }, children: [node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: { ...PAGE }, children: [row] }), node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'horizontal', rect: { ...chips } })] });
       const screen = { box: PAGE, boxes: [PAGE], oriented: PAGE, from: 'device' as const, ...bands };
       return failureOf(play(RIGHT, [{ tree, screen }]), 'id:t').message;
@@ -1328,7 +1328,7 @@ describe('round — strokes drawn across the scroll view they went over (D59b)',
     expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, { navigationBand: 2088 })).toContain('the tree shows none that may scroll horizontally');
     expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, {})).toContain('the tree shows scrollable (0,2100 1080x120)');
     // iOS's home indicator zone, told as the gesture band (A201): a scroll view wholly in it is no way in either — a drag there goes home.
-    expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, { gestureBand: 2088 })).toContain('the tree shows none that may scroll horizontally');
+    expect(run({ x: 0, y: 2100, width: 1080, height: 120 }, { gestureBand: { upright: 2088, sideways: 382 } })).toContain('the tree shows none that may scroll horizontally');
     expect(run({ x: 0, y: 0, width: 1080, height: 60 }, { statusBand: 66 })).toContain('the tree shows none that may scroll horizontally');
     expect(run({ x: 0, y: 0, width: 1080, height: 60 }, {})).toContain('the tree shows scrollable (0,0 1080x60)');
   });
@@ -3442,7 +3442,7 @@ describe('round — the scroll views the strokes did not go over, before the tar
       node({ role: 'scrollable', clipsDescendants: true, scrollAxis: 'vertical', rect: upper, children: [node({ role: 'other', rect: { x: 0, y: 62, width: 402, height: 1400 } })] }),
       node({ role: 'scrollable', identifier: 'zone.strip', clipsDescendants: true, scrollAxis: 'vertical', rect: strip }),
     ] });
-    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
     const run = (screen: UsableScreen) => play({ ...IPHONE, direction: 'down', maxSwipes: 1, timeoutMs: 15_000 }, [{ tree, screen }, { tree, screen }]).outcome;
     expect(run(untold)).toMatchObject({ kind: 'bound', by: { of: 'maxSwipes', beside: { strokedOver: upper, others: [{ rect: strip }] } } });
@@ -3739,7 +3739,7 @@ describe('round — `within`, the scroll view named for the strokes until the ta
    * tells) is refused at the first read, before any swipe — not resolved and then refused `noRoom` by the plan.
    */
   it('iOS, a named carousel wholly in the home indicator zone (0,846 402x28, line 840): stopped before any swipe, `zone`, the line named; one partly above it is stroked as before', () => {
-    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
     const strip = (rect: Rect) =>
       node({ role: 'container', rect: IPHONE_BOX, children: [
@@ -3975,7 +3975,7 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
   it('iOS, a Button over all but the bottom 58 pt stroked sideways: the round plans in the frame less the home indicator\'s zone (A201) — the `clickable` stop, no stroke at y 840, the zone\'s top line, where a drag goes home', () => {
     const button = node({ role: 'button', identifier: 'app', rect: { x: 0, y: 56, width: 402, height: 760 } });
     const box: Rect = { x: 0, y: 0, ...IPHONE.screen };
-    const told: UsableScreen = { box, boxes: [box], oriented: box, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box, boxes: [box], oriented: box, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     for (const direction of ['right', 'left'] as const) {
       const played = play({ ...IPHONE, direction }, [{ over: [button], screen: told }]);
       expect(played.steps.map((s) => s.do)).toEqual(['stop']);
@@ -3989,14 +3989,35 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
   it('iOS, a list flush with the bottom (0,740 402x134) stroked down: the round hands the plan the gesture band\'s line (A201) — the stroke touches down at y 820, above the zone, not at 847, where the go-home drag starts', () => {
     const list: Rect = { x: 0, y: 740, width: 402, height: 134 };
     const row = (screen?: UsableScreen): Row => ({ found: [match({ x: 0, y: 900, width: 402, height: 44 })], scroller: list, ...(screen && { screen }) });
-    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
     expect(ends(play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [row(told), row(told)]))[0]?.from).toEqual({ x: 201, y: 820 });
     expect(ends(play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [row(untold), row(untold)]))[0]?.from).toEqual({ x: 201, y: 847 });
   });
 
+  it('iOS held sideways (874x402), the sideways band\'s line 382 read by every stroke (A219): a list flush with the bottom, the `zone` stop, a named `within`, the flush probe', () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    const untold: UsableScreen = { box: wide, boxes: [wide], oriented: wide, from: 'device', statusBand: 62 };
+    const told: UsableScreen = { ...untold, gestureBand: { upright: 840, sideways: 382 } };
+    const below = (list: Rect, screen: UsableScreen): Row => ({ found: [match({ x: 0, y: 420, width: 874, height: 44 })], scroller: list, screen });
+    const down = (list: Rect, screen: UsableScreen) => play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [below(list, screen), below(list, screen)]);
+    const flush: Rect = { x: 0, y: 302, width: 874, height: 100 };
+    expect(ends(down(flush, untold))[0]?.from).toEqual({ x: 437, y: 382 });
+    expect(ends(down(flush, told))[0]?.from).toEqual({ x: 437, y: 366 });
+    // 70 pt of the list above the line: no room for a stroke there.
+    const low: Rect = { x: 0, y: 312, width: 874, height: 90 };
+    expect(play({ ...IPHONE, direction: 'down' }, [below(low, told)]).outcome).toMatchObject({ kind: 'zone', swipes: 0, rect: low, line: 382 });
+    const strip: Rect = { x: 0, y: 384, width: 874, height: 18 };
+    const tree = node({ role: 'container', rect: wide, children: [node({ role: 'scrollable', identifier: 'strip', clipsDescendants: true, scrollAxis: 'horizontal', rect: strip })] });
+    expect(play({ ...IPHONE, direction: 'right', within: 'id:strip' }, [{ tree, screen: told }]).outcome).toMatchObject({ kind: 'within', swipes: 0, refused: { of: 'zone', rect: strip, line: 382 } });
+    const row = (y: number, height: number, screen: UsableScreen): Row => ({ found: [match({ x: 0, y, width: 874, height }, 'row')], scroller: flush, screen });
+    const probeFrom = (screen: UsableScreen) => ends(play({ ...IPHONE, fully: true, direction: 'down' }, [row(372, 30, screen), row(320, 44, screen), row(320, 44, screen)]))[0]?.from;
+    expect(probeFrom(untold)).toEqual({ x: 437, y: 382 });
+    expect(probeFrom(told)).toEqual({ x: 437, y: 366 });
+  });
+
   it('iOS, the target\'s own scroll view with no room above the gesture band\'s line: the `zone` stop (A201) — no stroke over the list behind it, nor the feed sideways', () => {
-    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };
     // A list 0,780 402x94 over a full-screen list, the target row below its fold in it, stroked down: 60 pt above the line.
     const inner: Rect = { x: 0, y: 780, width: 402, height: 94 };

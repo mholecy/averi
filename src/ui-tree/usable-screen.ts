@@ -1,4 +1,4 @@
-import { rectArea, usableSize, type DeviceAdapter, type DeviceScreen, type Rect, type UiNode } from '../adapters/types.js';
+import { rectArea, usableSize, type DeviceAdapter, type DeviceScreen, type GestureBand, type Rect, type UiNode } from '../adapters/types.js';
 import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, type ScreenSize } from './geometry.js';
 
 /**
@@ -81,8 +81,8 @@ export interface DeviceUsableScreen extends ScreenBoxes {
   readonly statusBand?: number;
   /** adapters/types.ts#DeviceScreen.navigationBand (the band's TOP line). */
   readonly navigationBand?: number;
-  /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP line): a stroke's alone. */
-  readonly gestureBand?: number;
+  /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP lines): a stroke's alone. */
+  readonly gestureBand?: GestureBand;
 }
 
 /** A window the tree vouches for stands in for the device's size: no band. */

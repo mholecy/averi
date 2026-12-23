@@ -20,7 +20,10 @@ cover — see "Amendment: React Native lists a view's content beside it" below. 
 keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below. Amended 2026-12-23 (backlog
 A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
 A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
-below.
+below. Amended 2026-12-23 (backlog A236): a tap names the control at the target's centre — see "Amendment: a tap names
+the control at the target's centre" below. Amended 2026-12-23 (backlog A230's iOS half): WebDriverAgent's run
+allows for a row's own nodes, and its visibility tells a wrapper from a cover — see "Amendment: WebDriverAgent's run of
+React Native's siblings" below.
 
 ## Context
 
@@ -54,6 +57,8 @@ The row is `ui-tree/draw-order.ts`'s `flatListReadingOrder`, and only the `targe
    applying to every WDA run in reading order, SwiftUI's and UIKit's too; the amendment "React Native's covers listed before
    the target" below): idb lists no bare View, and reads a cover above its flat list's top-bar line as the bar — the lab's
    rn-banner under idb: every tap `Tapped`, every colour assert passing on the cover. Remedy: `treeSource: wda`.
+   Nor does it list anything inside a View that is one accessibility element (`accessible`): the lab's rn-wrapper A is
+   `not found` under idb, its labelled wrapper listed alone (2026-12-23).
 5. **React Native's role-carrying container whose children all carry roles leaves LR4's lie on Android** (D75 round 1;
    numbered 2026-11-11, D85; the amendment "Android Views list children by location" below, its React Native role
    residual; NARROWED 2026-11-12 by A42a, the amendment "A View with a ViewGroup child hosts no provider" below): a View
@@ -67,7 +72,7 @@ The row is `ui-tree/draw-order.ts`'s `flatListReadingOrder`, and only the `targe
    marked since A42a — the lab's rn-banner-role (D77, captured live 2026-11-11 with every tap `Tapped` on the cover):
    every tap refused, every colour assert failing closed. No lab cell has the residual's shape.
 6. **A React Native wrapper that starts inside its content reads as drawn over it** (2026-12-22, A230; the lab's
-   rn-wrapper O): it lies whole in the target, as a badge or a banner would, so no question is asked and the refusal
+   rn-wrapper O, on Android; under WDA its visibility tells it): it lies whole in the target, as a badge or a banner would, so no question is asked and the refusal
    stands, saying it may be the element's own wrapper. See the A230 amendment.
 
 ## Amendment: covers listed before the target (2026-10-19, round 8)
@@ -86,7 +91,8 @@ container lists flat there too.
 
 - A listing is taken as in reading order where the parsers mark it (`UiNode.readingOrder`): idb on its flat list's
   root (`ios-tree-source.ts#markIdbDialect` — idb lists in reading order, this ADR); WDA on every node whose two or
-  more children's tops never decrease in the order listed (`wda-source.ts#markWdaDialect`). On WDA that is a SORT
+  more children's tops never decrease in the order listed (`wda-source.ts#markWdaDialect`; a row's own nodes allowed
+  for since 2026-12-23, the amendment "WebDriverAgent's run of React Native's siblings" below). On WDA that is a SORT
   CHECK, not a fact WDA states: most top-to-bottom layouts pass it, UIKit's (which lists in draw order) among them; a
   run listed out of top order is surely no reading order and keeps its order as draw order (Contacts' new-contact
   form, whose run lists an image at y 62 after a button at y 319). Android's trees are not marked.
@@ -867,8 +873,10 @@ rn-banner C. The tree lists a real cover and a wrapper alike, so no number separ
 to ask (`src/ui-tree/listed-beside.ts`); what the pixels must show is ADR 0024's A230 amendment. With no screenshot
 the refusal stands as before.
 
-**Only of a source measured to list so**: uiautomator's (`dialect.ts#TreeDialect.listsFlattenedBeside`). WDA's runs
-sorted by top hold SwiftUI's and UIKit's siblings too, and a labelled toast over a button had the wrapper's shape there.
+**Only of a source measured to list so**, each shape a property of the dialect (`dialect.ts#TreeDialect`): the wrapper's
+(`listsWrappersBeside`) is uiautomator's alone. WDA's runs sorted by top hold SwiftUI's and UIKit's siblings too, and a
+labelled toast over a button had the wrapper's shape there. The link's (`listsLinksBeside`) is WDA's too since
+2026-12-23 (the amendment "WebDriverAgent's run of React Native's siblings" below).
 
 - `ownWrapper`: a bare childless frame (`container`, `other`, labelled or not) of the target's nested reading-order run
   that holds it to within 2 tree units.
@@ -891,8 +899,7 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
 - **A narrow row whose own link holds the row's centre stays refused**: a tap on the row would press the link.
 - **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
-- **Under WDA the refusals stay.** Nothing is asked there: no iOS capture of the two cells exists. The bug note has the
-  command.
+- **Under WDA a wrapper is not asked about**: where its visibility does not tell it from a cover, the refusal stands.
 - **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) was not this
   amendment's: closed by A231, the next amendment.
 
@@ -980,7 +987,7 @@ fuzz of 17,160 targets in left-to-right runs, painted in random order: 69 moved 
 with no eyes and with truthful ones alike; 39 more refusals with no eyes, 13 with truthful ones.
 
 Rejected: asking the eyes before a tap is moved. It doubled the fuzz's screenshots and gave more wrong taps in all: told
-over X, T is tapped at its centre, where a control its content rule excuses may lie (backlog A236).
+over X, T is tapped at its centre, where a control its content rule excuses may lie (the next amendment).
 
 Residuals:
 
@@ -995,4 +1002,99 @@ Residuals:
   was moved onto the Pressable. The refusal names it: target it itself (skill/references/troubleshooting.md).
 - **A small control scrolled whole beneath a pinned button** is kept off too, though the button is drawn over it: the moved
   tap has less room, or is refused. A refusal beats a wrong tap.
-- **A control over the target's centre**, excused as its content, is still tapped: backlog A236.
+- **A control over the target's centre**, excused as its content, is still tapped, and named since A236 (the next
+  amendment).
+
+## Amendment: a tap names the control at the target's centre (2026-12-23, backlog A236)
+
+A tap goes to the target's centre. Where a control inside the target lies there, the tap may fire that control and not
+the target, and the reply said a plain `Tapped`. For a wrapper round its one control that is what the caller meant; for
+the lab's `bottom_navigation` it is a press of Search.
+
+**Decision.** The tap stays at the centre, and the reply names the control it lands on
+(draw-order.ts#Exposure.centreControl). What it says depends on whether the target takes a tap itself, enabled and
+clickable or a control by its role (tap-judgement.ts#LandsOn):
+
+- it takes none: the fact alone, "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it: the tap
+  went to that". No doubt and no advice: a caller who tapped a wrapper for its one control would read them as a miss, and
+  tap again. The last clause is left out where the tree does not tell that much: the control is not marked clickable (WDA
+  and idb mark none), or another node that takes a tap at the centre, and does not hold the control, is listed before it
+  in a run marked in reading order, so may be the one on top;
+- it takes one: "…inside it, and either may have taken the tap; to press the target itself, tap x/y clear of that".
+
+The control is the last node in the walk, of the target's descendants and what the rows excuse over it, that takes a tap
+and holds the centre. It is named only if it is enabled, has a label or an id, lies whole in the target without being its
+frame to within a pixel, is a descendant or a sibling in a run marked in reading order, and is neither covered at that
+point nor drawn elsewhere by its own scroll view. Otherwise the reply stays plain, and names no control beneath it: the
+tap does not land on that one. Passed over, as if not there: a node WDA says is not shown, one a screenshot saw beneath
+the target, and the unnamed, not clickable node Compose lists for a control's role inside the clickable that carries it.
+No screenshot and no further read is made. A flow says it in the tap's own trace line, with no `⚠` and no advice. A fill
+says nothing of it.
+
+Measured on the 269 committed trees (103 uiautomator, 80 WDA, 66 idb, 20 snapshots): none holds the backlog row's shape,
+a clickable sibling. Of the taps on every target with an id or a label but the root, 55 name a control, each a
+descendant, and in none does the target take a tap itself. Nine more would name one that a cover hides there
+(rn-banner-role, rn-rtl, rn-wrapper clipped). Golden 0 of 1926 changed.
+
+Rejected:
+
+- **Moving the tap off the control**: a wrapper round its one control is tapped for that control, and would miss it.
+- **Refusing**: the same taps would fail, and the tree cannot show that they are wrong.
+- **Leaving the reply as it was**: the caller cannot tell a press of Search from a press of the bar.
+
+Residuals:
+
+- **Not proven live**: which of the two fires was not measured, and no lab cell was added (it needs both apps rebuilt and
+  captured). The sibling shape is held by synthetic dumps only.
+- **An unnamed or disabled control on top** keeps the reply plain, also where a named one lies round it or beneath it.
+- **A row its scroll view does not draw at the centre** keeps the reply plain too, even over a control that is there.
+- **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named,
+  and one that is the target gets the fact alone.
+- **An Android view that takes touches without being clickable** (a gesture handler) reads as taking none: "the tap went
+  to that" may then be wrong.
+- **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.
+
+## Amendment: WebDriverAgent's run of React Native's siblings (2026-12-23, backlog A230's iOS half)
+
+### Context
+
+The owner's measurement run captured rn-wrapper and rn-row on iOS 27.0
+(docs/truth/live-records/ios-measure/a230/). WDA lists React Native's wrapper, cover and link beside their target too, by
+the frame's top. It was wrong both ways:
+
+- rn-wrapper K, V and I, each under a real cover, were `Tapped`, and their colour asserts passed on the cover. The
+  list had lost its `readingOrder` mark: `V.cover` starts at 730, after B's 736, further right in the same row. Unmarked,
+  a cover listed first covers nothing. And a cover that holds its target whole reads as the target's wrapper.
+- rn-row T, B, W and L, with nothing over them, failed their colour asserts: the row's link was a cover, and nobody asked.
+
+### Decision
+
+1. **A run stays sorted where a node of the same row starts less than 8 pt higher than the one before it and further
+   right** (`wda-source.ts#listedAfter`): WDA lists one row's nodes from left to right. Of the same row is a node that
+   lies beside the one before it, with no column in common (rn-wrapper B and `V.cover`), or the row's link (rn-row; without
+   this half its links are not asked about). Measured: 6 pt in both cells. Anything else that starts a little above the
+   node it lies on ends the order, and the run is drawn as listed: a button over its background, a plain View centred on
+   one, a see-through layer over a row, a status bar's parts.
+
+   WDA gives the link no role or trait of its own: `Other`, `traits` empty. What tells it (`wda-source.ts#linkOf`): a
+   structural node that is an accessibility element with a label, in the row's columns, the two middles level to within a
+   point; and its row a childless frame with no label that holds another node of the run whole, its title.
+2. **WDA's visibility tells a sibling frame that hides the target from one that does not**
+   (`src/ui-tree/frame-shown.ts`; ADR 0019's amendment of this day has the rule and its guards).
+3. **The link is asked about under WDA too** (`dialect.ts#TreeDialect`, `listsLinksBeside`), the wrapper is not. The
+   pixels are judged as on Android (ADR 0024's A230 amendment).
+
+idb is left as it is: it lists no bare View (residual 4), so none of the covers of rn-wrapper is in its tree.
+
+Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 of the 1926 golden checks changed.
+
+### Residuals
+
+- **M passes under its real cover**, as on Android (ADR 0024, residual 8); the reply names the cover. S stays refused.
+- **Rows the slack leaves out**: one whose link starts 8 pt or more above it, and one laid from right to left, whose next
+  node lies further left. Either ends the run's order, and a cover listed before its target anywhere in that run reads
+  clear, as K, V and I did.
+- **The slack is a number measured on two cells.** A labelled accessible View that is no link, laid out as one on a row
+  that holds its title, reads as one: the pair's order is then asked of a screenshot.
+- **rn-row is not in the golden corpus on iOS**: its P is faded at the top (the record's index.txt). It waits for a
+  capture of the moved cell; the replays run on the record until then (tests/verify/eyes-listed-beside-wda.test.ts).

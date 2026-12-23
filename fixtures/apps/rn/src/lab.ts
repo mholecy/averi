@@ -58,6 +58,7 @@ interface LabState {
   scale: number;
   density?: number;
   frames: Record<string, Rect>;
+  scrollViews?: Record<string, Rect>;
   events: LabEvent[];
   fields?: Record<string, FieldState>;
   focus?: string | null;
@@ -117,6 +118,12 @@ export class Lab {
     const was = this.state.frames[tag];
     if (was !== undefined && was.x === f.x && was.y === f.y && was.width === f.width && was.height === f.height) return;
     this.state.frames[tag] = f;
+    this.write();
+  }
+
+  /** A scroll view's clip on the screen, taken as `frame` takes a view's (scripts/truth/schema.ts#LabState.scrollViews). */
+  scrollView(id: string, r: Rect) {
+    this.state.scrollViews = { ...this.state.scrollViews, [id]: toState(r) };
     this.write();
   }
 

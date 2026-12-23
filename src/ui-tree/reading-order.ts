@@ -42,7 +42,12 @@ export interface ReadingOrderAbout {
    * order only.
    */
   readonly drawn: (p: Placed) => boolean;
+  /** The frames that hold the target whole and hide it, by the source's visibility (frame-shown.ts#FramesOver). */
+  readonly hiding: ReadonlySet<Placed>;
 }
+
+/** What of it places the target in its listing alone, with no word on what draws. */
+type ListingAbout = Omit<ReadingOrderAbout, 'drawn' | 'hiding'>;
 
 /**
  * Whether the tree's source lists `parent`'s children in READING order (`UiNode.readingOrder`: idb's flat list, a WDA
@@ -58,7 +63,7 @@ function listsInReadingOrder(parent: UiNode): boolean {
  * childless node the app named is drawn unless it wraps a sibling (placed.ts#FRAME_EXCUSES `structural`: React
  * Native's flattened views). Only on a tree with `ancestry`, the caller's reading of its dialect
  * (dialect.ts#TreeDialect): its `ancestry` for the draw order, which leaves out idb's flat list, whose listing is its
- * own (ADR 0015); the narrower `listsFlattenedBeside` for listed-beside.ts's shapes.
+ * own (ADR 0015); the narrower `listsWrappersBeside` and `listsLinksBeside` for listed-beside.ts's shapes.
  */
 export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: boolean): boolean {
   return ancestry && listsInReadingOrder(parent.node);
@@ -124,11 +129,11 @@ export function readingOrderOf(
  * Whether the target is a flat list's own chrome: its top bar (before `contentFrom`, ADR 0004) or its bottom chrome,
  * drawn over the content they overlap wherever listed.
  */
-const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: Omit<ReadingOrderAbout, 'drawn'>): boolean =>
+const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: ListingAbout): boolean =>
   !ancestry && (target.at < contentFrom || bottomChrome.has(target));
 
 /** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
-const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
+export const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
 
 /**
  * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap
@@ -139,7 +144,7 @@ const takesTap = (node: UiNode): boolean => node.clickable === true || isInterac
  * row counts as pinned, and a control on that row takes its tap.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
  */
-export function controlsOn(order: readonly Placed[], about: Omit<ReadingOrderAbout, 'drawn'>, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
+export function controlsOn(order: readonly Placed[], about: ListingAbout, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
   const { target } = about;
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return [];
   const drawnOver = flatListChrome(about) || pinnedTargets().has(target);
@@ -212,7 +217,8 @@ function headingsOver(order: readonly Placed[], target: Placed): Placed[] {
  *   (`exposure`'s `tapAt`): W `51,690 300x40` listed before C `51,700 300x120` under a pinned
  *   Continue `0,740`, had C's tap moved to (201,720), on W.
  * A peer held whole by the target, or holding it whole, is no peer: before or after, it is the control's own wrapper or
- * its own content (the draw order's own-content rule excuses the latter listed after it, `ownContentOf`).
+ * its own content (the draw order's own-content rule excuses the latter listed after it, `ownContentOf`) — but a frame
+ * holding it whole that hides it by the source's word (`ReadingOrderAbout.hiding`), which is one.
  * A heading listed before it is none (`headings`): it is drawn over it (`headingsOver`).
  * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
  *
@@ -231,7 +237,7 @@ function peersOf(
   seen: SeenOrder | undefined,
   headings: ReadonlySet<Placed>,
 ): ReadingOrder {
-  const { target, ancestry, contentFrom, bottomChrome, drawn } = about;
+  const { target, ancestry, contentFrom, bottomChrome, drawn, hiding } = about;
   const t = target.node;
   if (flatListChrome(about)) return NO_READING_ORDER;
   // A control's peers are controls, either side of it. In a NESTED run in reading order (`listsNestedReadingOrder`:
@@ -254,7 +260,7 @@ function peersOf(
       p.parent === target.parent &&
       !headings.has(p) &&
       (ancestry ? !pinnedTargets().has(p) : p.at >= contentFrom && !bottomChrome.has(p)) &&
-      overlapsApart(p, target) &&
+      (overlapsApart(p, target) || hiding.has(p)) &&
       peerOf(p),
   );
   if (peers.length === 0) return NO_READING_ORDER;

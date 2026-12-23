@@ -194,7 +194,7 @@ export async function resolveClearOfKeyboard(adapter: KeyboardAdapter, target: T
 }
 
 /** The guard's answer: the look the tap goes to, with what its judgement aimed at. */
-function clearOf(r: ClearedLook, { point, moved, liesOn }: Aim): ResolvedClear {
+function clearOf(r: ClearedLook, { point, moved, liesOn, landsOn }: Aim): ResolvedClear {
   return {
     node: r.node,
     note: liesOn === undefined || r.note === undefined ? (liesOn ?? r.note) : `${r.note}; ${liesOn}`,
@@ -202,6 +202,7 @@ function clearOf(r: ClearedLook, { point, moved, liesOn }: Aim): ResolvedClear {
     point,
     ...(moved !== undefined && { moved }),
     ...(liesOn !== undefined && { liesOn }),
+    ...(landsOn !== undefined && { landsOn }),
     tree: r.look.tree,
   };
 }

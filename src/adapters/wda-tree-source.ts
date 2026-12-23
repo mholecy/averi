@@ -1,10 +1,13 @@
 import { errorMessage } from '../util/error-message.js';
 import { WdaServer, type WdaServerOptions } from './wda.js';
-import { parseWdaSourceValue } from './wda-source.js';
+import { appUnderSpringBoard, parseWdaSourceValue } from './wda-source.js';
 import { alertInWda } from './ios-system-alert.js';
 import { WDA_TYPEABLE } from './ios-typing.js';
 import type { ApplicationLabel, IosTreeSource } from './ios-tree-source.js';
-import type { SystemAlert, UiNode } from './types.js';
+import { FOREGROUND_WAIT_MS, type SystemAlert, type UiNode } from './types.js';
+import { monotonicNow } from '../util/clock.js';
+import { formatSeconds } from '../util/duration.js';
+import { sleep } from '../util/sleep.js';
 
 /**
  * The cadence at which two WebDriverAgent `/source` reads may prove an element holds still (ADR 0040): 300 ms, measured
@@ -12,6 +15,17 @@ import type { SystemAlert, UiNode } from './types.js';
  * uncensored settles over 60 trials — M1a, M1b, M2 20 each).
  */
 export const WDA_SETTLE_CADENCE_MS = 300;
+
+/** The pause before `/source` is read again after SpringBoard's tree with an app's card filling the screen (read). */
+const SPRINGBOARD_REREAD_MS = 200;
+
+/**
+ * How long after its last wrong answer a spent wait still counts for a read that starts then (WdaTreeSource.read).
+ * Longer than a caller's pause before it tries again (500 ms at most: interact/resolve.ts#DEFAULT_POLL_MS), with room
+ * for a loaded host. Counted to the read's start, so a slow `/source` does not make a retry wait again. Past it the
+ * caller has moved on, and a wrong tree is a new event.
+ */
+const SPENT_WAIT_KEPT_MS = 2_000;
 
 /**
  * Whether a start before a launch may begin (ADR 0046's A41d amendment): WebDriverAgent's build is cached — a check
@@ -73,15 +87,63 @@ export class WdaTreeSource implements IosTreeSource {
    */
   private failedAsk: { generation: number; error: unknown } | undefined;
 
+  /**
+   * The last wait `read` spent whole on SpringBoard's tree: the WDA start and the app's card it was for, its first
+   * wrong answer and its last. A wrong answer for the same two fails at once in a read
+   * started within SPENT_WAIT_KEPT_MS of the last.
+   */
+  private spentWait: { generation: number | undefined; bundleId: string; since: number; last: number } | undefined;
+
   constructor(opts: WdaServerOptions) {
     this.udid = opts.udid;
     this.server = new WdaServer(opts);
   }
 
+  /**
+   * One `/source`, as a tree. WebDriverAgent can answer SpringBoard's tree while an app's card fills the screen, its
+   * first read after a start above all (A237, ADR 0046's A237 amendment). Such an answer
+   * (wda-source.ts#appUnderSpringBoard) is read again for up to FOREGROUND_WAIT_MS, then the read fails: every
+   * `absent:` would pass on it. A caller that tries again soon after is not made to wait again (`spentWait`). The
+   * first other tree says on stderr when it came.
+   */
   async read(): Promise<UiNode> {
-    const payload = await this.guarded(() => this.server.source());
-    this.failedAsk = undefined; // WDA answered a read: the launch's wait may ask it again
-    return parseWdaSourceValue(payload);
+    const started = monotonicNow();
+    let wait: { generation: number | undefined; since: number } | undefined;
+    for (;;) {
+      const payload = await this.guarded(() => this.server.source());
+      this.failedAsk = undefined; // WDA answered a read: the launch's wait may ask it again
+      const now = monotonicNow();
+      const generation = this.server.upGeneration();
+      const kept = this.spentWait;
+      const counts = kept?.generation === generation && started - (kept?.last ?? 0) <= SPENT_WAIT_KEPT_MS;
+      const spent = counts ? kept : undefined;
+      const app = appUnderSpringBoard(payload);
+      if (app === undefined) {
+        this.spentWait = undefined;
+        const first = wait ?? spent;
+        if (first !== undefined) {
+          console.error(
+            "averi: WebDriverAgent read SpringBoard's tree though an app's card filled the screen; " +
+              `another tree came ${formatSeconds(now - first.since)} after the first such read`,
+          );
+        }
+        return parseWdaSourceValue(payload);
+      }
+      if (wait === undefined || wait.generation !== generation) {
+        wait = { generation, since: spent?.bundleId === app.bundleId ? spent.since : now };
+      }
+      if (now + SPRINGBOARD_REREAD_MS >= wait.since + FOREGROUND_WAIT_MS) {
+        this.spentWait = { ...wait, last: now, bundleId: app.bundleId };
+        const name = app.label === null ? app.bundleId : `${app.label} (${app.bundleId})`;
+        throw new Error(
+          `WebDriverAgent read SpringBoard's tree for ${formatSeconds(now - wait.since)}, though the card of ${name} ` +
+            'fills the screen — it says nothing about the app, so it was not used\n' +
+            'Read again, or take a screenshot, which still works. If it repeats, `pkill -f WebDriverAgentRunner`: the next ' +
+            'read starts WebDriverAgent again, and just after a start it may meet the same tree once more',
+        );
+      }
+      await sleep(SPRINGBOARD_REREAD_MS);
+    }
   }
 
   /**

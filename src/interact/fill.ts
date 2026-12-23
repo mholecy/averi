@@ -21,7 +21,7 @@ import { fillFailureText, focusTapNote } from './fill-text.js';
 import { heldText, measuredClear, shownText, type FieldRead, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
 import { fieldRefetch } from './fill-refetch.js';
 import { clearStep, startClear } from './fill-clear.js';
-import { heldCountOf, postFocusReadOf } from './fill-landing.js';
+import { appendProvenBy, heldCountOf, postFocusReadOf } from './fill-landing.js';
 import { retypesTail, typeAndConfirm } from './fill-type.js';
 
 /** Measured 2026-08-05: the keyboard needs about this long to come up after the focus tap. */
@@ -333,6 +333,7 @@ export async function fillField(
         resolvedValue: node.value,
         before: shownBeforeTyping,
         placeholder,
+        ...(node.maskChar !== undefined && { maskChar: node.maskChar }),
         held: counted.held,
         pollMs,
         field: current ?? node,
@@ -355,6 +356,7 @@ export async function fillField(
       retyped = typed.again.flatMap((a) => (a.kind === 'tail' ? [a.length] : []));
       reformatted = typed.reformatted;
       focusUnread = typed.focusUnread;
+      maskedAppend ??= appendProvenBy(typed.observed, { value, clear: clear === true, before: shownBeforeTyping, placeholder });
     }
     readBack =
       typed.kind === 'not-taken'

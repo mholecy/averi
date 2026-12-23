@@ -1601,7 +1601,26 @@
         "android-rn-averi_lab-api33/rn-row.xml W colour",
         "android-rn-averi_lab-api33/rn-row.xml L colour"
       ],
-      "remark": "Two consumer reports (React Native 0.86, Fabric), captured in the lab 2026-12-22 (averi_lab, API 33): a View with a testID lists its content beside it, so a header 1 or 2 px past its own wrapper (rn-wrapper H, L, D) was refused as overlapped by it (B, a transparent header, too), and a row under a link taller than it, or 1 px below it (rn-row H, T, B, W, L), failed its colour assert and fully: true. The eyes are asked of both shapes (ADR 0015's and ADR 0024's A230 amendments): these rows green, 0 of the 1860 earlier checks changed. O of the wrapper and S of the row stay red by decision (react-native.known.ts). WDA not captured."
+      "remark": "Two consumer reports (React Native 0.86, Fabric), captured in the lab 2026-12-22 (averi_lab, API 33): a View with a testID lists its content beside it, so a header 1 or 2 px past its own wrapper (rn-wrapper H, L, D) was refused as overlapped by it (B, a transparent header, too), and a row under a link taller than it, or 1 px below it (rn-row H, T, B, W, L), failed its colour assert and fully: true. The eyes are asked of both shapes (ADR 0015's and ADR 0024's A230 amendments): these rows green, 0 of the 1860 earlier checks changed. O of the wrapper and S of the row stay red by decision (react-native.known.ts). Under WDA the row's half (rn-row.wda.json T, B, W and L colour, failed: drawn over the element) is fixed by e97d975: a further pair of this entry once rn-row is captured into tests/fixtures/truth/ios-rn-iphone17-ios27; its wrapper half is A230-WDA."
+    },
+    {
+      "n": "A230-WDA",
+      "note": "2026-12-23-lab-ios-wda-taps-a-react-native-target-under-a-cover-that-holds-it-whole.md",
+      "status": "calibrate",
+      "fix": [
+        "e97d975"
+      ],
+      "verified": "golden",
+      "defect": "^(Tapped|passed on #(263238|BFAEE0|1F2933)): ",
+      "checks": [
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json K tap",
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json K colour",
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json V tap",
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json V colour",
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json I tap",
+        "ios-rn-iphone17-ios27/rn-wrapper.wda.json I colour"
+      ],
+      "remark": "The owner's iOS capture of rn-wrapper (2026-12-23): K, V and I, each under a later sibling that holds it whole (opaque; a white scrim; white with an icon), were Tapped and passed their colour asserts on the cover. The run had lost its reading-order mark to V.cover, listed after B and 6 pt higher, and a frame that holds its target whole reads as React Native's wrapper of it. Fixed by e97d975 (ADR 0015's amendment on WebDriverAgent's run; ADR 0019's on a sibling frame's visibility): the six rows green, 0 of the 1926 earlier checks changed. The six idb rows stay red as ADR 0015 residual 4 (idb lists no bare View)."
     }
   ],
   "excluded": [

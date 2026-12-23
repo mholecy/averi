@@ -11,8 +11,9 @@ import type { ReplyKind } from './replies.js';
  * lab-notes.test.ts ties them to docs/bugs and calibration.json. A forms case is filed alike (D31): a fill verdict
  * names its rule (live-forms.ts#holds — `loud-untouched`, `loud-changed`, `fill-claim`, `failed-holds`) and rests on
  * the case's last reply; an ensure case (batch-3; live-ensure.ts's classes — `held-early`, `held-late`, …) on its one
- * reply. A LOUD fails no run, so a known LOUD that reads another rule or kind is marked NOT known and no more;
- * tests/truth/live-rejudge.test.ts holds the committed records to their marks.
+ * reply. A LOUD fails no run but one, so a known LOUD that reads another rule or kind is marked NOT known and no more;
+ * tests/truth/live-rejudge.test.ts holds the committed records to their marks. The one is this checkout's run of the
+ * React Native app on Android (live-cases.ts#summarize): a LOUD not listed here fails it, as a MISMATCH does.
  *
  * Its contract is weaker than ADR 0020 §4's in two ways, on purpose. The strokes are not pinned: a device's timing
  * moves how many a scroll_until sends, run to run. And a case on the device can pass by chance of timing: so live.ts
@@ -28,11 +29,12 @@ import type { ReplyKind } from './replies.js';
  * `visible` in all six — ok in four, a stop-claim in two: the timing moved the outcome, not the kind (its entry since
  * struck off); LV5's case likewise (ios-vis-2725e76.json and ios-scroll-bounded-wda-2725e76-*.json, three runs at
  * b71cbbb's src): `refused` where it is not reached, ok in two. A run that reads another kind for a known case marks it
- * NOT known, naming both: refile it. It fails the run only when that case is a MISMATCH (a LOUD fails none).
+ * NOT known, naming both: refile it. It fails the run only when that case is a MISMATCH, or a LOUD of the one run above.
  */
 
 /** LE2's rest, accepted — the static KNOWN's own wording (tests/differential/golden/edges.known.ts). */
 const IDB_RN_COVER = 'residual:ADR 0015 residual 4 — idb lists no bare React Native View, and reads a cover above its top-bar line as the bar';
+const RN_OFFSET_WRAPPER = 'residual:ADR 0015 residual 6 — a React Native wrapper that starts inside its content reads as drawn over it';
 const IDB_NO_SCROLL_VIEW = 'residual:ADR 0010 residual 5 — idb lists no scroll view: the tap, the plain stop and the strokes are judged on the screen alone';
 const BLUR = 'residual:ADR 0018 residual 9 — an in-window overlay idb or a reading-order run does not show is not seen';
 const NOT_YET_IN_TREE = 'residual:ADR 0018 residual 6 — a target not yet in the tree is stroked for';
@@ -116,6 +118,9 @@ export const LIVE_KNOWN: Readonly<Record<string, KnownLive>> = Object.fromEntrie
   // excusing a scroll view grown on its leading edge alone would also excuse a sheet's list dismissed over a host list,
   // which no Android presented dump lists to test. The entry stays until that row reopens.
   ...each('android uiautomator', ['scrolled:views-edge-collapse'], EDGE_COLLAPSE, 'scroll-called-changed', 'refused'),
+  // rn-wrapper's O (the React Native app): refused under its own wrapper, the reply saying it may be one
+  // (docs/truth/live-records/a231-cut-edges/index.txt, runs 1 and 3).
+  ...each('android uiautomator', ['tap:rn-wrapper.O'], RN_OFFSET_WRAPPER, 'tap-refused', 'refused'),
   // iOS, idb: no scroll view listed (LE2, docs/bugs/2026-10-16-lab-ios-idb-lists-no-scroll-view-rows-past-its-clip-read-as-drawn.md),
   // partly fixed by round 14's 11daf08 — ADR 0010's residual 5 the rest. P.fully and S.fully no longer claim a stop:
   // the eyes see the clip line, the stop fails after two strokes over the screen — P's touching down below `lower`,

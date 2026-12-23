@@ -29,6 +29,12 @@ const clock = () => new Date(2026, 10, 11, 10, 15, 0);
 const GROUP_CASES: Record<string, string[]> = { chooser: ['lc1', 'lc2'], forms: ['f1'], visibility: ['v1', 'v2', 'v3'], ensure: ['e1'], carousel: ['c1', 'c2'] };
 /** live.ts's other Android groups (A22), outside the chooser's window, in the batch's order. */
 const OUTSIDE = ['forms', 'visibility', 'ensure', 'carousel'];
+/** The React Native block and what live.ts is asked for it: every group outside the chooser's window, of that app. */
+const RN = 'react-native';
+const RN_GROUPS = OUTSIDE.join(',');
+/** The cases the fake table holds of the React Native app. */
+const RN_CASES = ['rn1', 'rn2'];
+const idsOf = (group: string): string[] => (group === RN ? RN_CASES : GROUP_CASES[group]);
 
 /** What a fake live.ts run does: its exit and its rejudge's, and a change to the lab while it runs. */
 interface LiveScript {
@@ -57,14 +63,14 @@ class RunSeam extends FakeSeam {
   protected answer(cmd: string, args: readonly string[], options: StartOptions): Answer | undefined {
     if (cmd === process.execPath && args.some((a) => a.endsWith('live.ts'))) {
       const at = (flag: string) => args[args.indexOf(flag) + 1];
-      const group = at('--groups');
+      const group = at('--groups') === RN_GROUPS ? RN : at('--groups');
       const script = this.live[group] ?? {};
-      if (args.includes('--rejudge')) return rejudgeWith(args, script.rejudge ?? { code: 0, out: summaryOf(GROUP_CASES[group]), failures: [] });
+      if (args.includes('--rejudge')) return rejudgeWith(args, script.rejudge ?? { code: 0, out: summaryOf(idsOf(group)), failures: [] });
       this.asked.set(at('--record'), group);
       script.during?.(this.world);
       if (script.noRecord === true) return { code: script.code ?? 0, out: '', err: '' };
       writeFileSync(at('--record'), '{"results":[]}');
-      return { code: script.code ?? 0, out: `${script.logLine === undefined ? '' : `${script.logLine}\n`}${summaryOf(GROUP_CASES[group])}`, err: '' };
+      return { code: script.code ?? 0, out: `${script.logLine === undefined ? '' : `${script.logLine}\n`}${summaryOf(idsOf(group))}`, err: '' };
     }
     if (cmd === 'adb' && args.slice(2).join(' ') === 'emu avd name' && ++this.guardReads > this.guardAnswers) {
       return { code: 1, out: '', err: 'error: no emulator' };
@@ -80,7 +86,7 @@ const summaryOf = (ids: readonly string[]) => [`${LIVE_GOLDEN_HEADER} ${ids.leng
 
 const table: LiveTable = async () =>
   ({
-    selectCases: async (s) => s.groups.flatMap((g) => GROUP_CASES[g] ?? []).filter((id) => s.only === undefined || s.only.includes(id)).map((id) => ({ id })),
+    selectCases: async (s) => (s.app === RN ? RN_CASES : s.groups.flatMap((g) => GROUP_CASES[g] ?? [])).filter((id) => s.only === undefined || s.only.includes(id)).map((id) => ({ id })),
     catalogOf: async () => ({ cells: [{ id: 'open' }] }),
   }) satisfies LiveCases;
 
@@ -91,15 +97,18 @@ let seam: RunSeam;
 let world: LabWorld;
 const printed: string[] = [];
 const noWait = async () => {};
+/** The Node the run is on, as it is told. */
+let node: string;
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'batch-lab-run-')));
   repo = join(root, 'repo');
   out = join(root, 'out');
-  mkdirSync(join(repo, 'fixtures', 'apps', 'android'), { recursive: true });
+  for (const app of ['android', 'rn/android']) mkdirSync(join(repo, 'fixtures', 'apps', app), { recursive: true });
   writeFileSync(join(repo, 'fixtures', 'apps', 'cells.json'), CATALOG);
   world = labWorld({ dir: root });
   seam = new RunSeam(world);
   printed.length = 0;
+  node = '22.13.0';
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -111,9 +120,10 @@ const dirOf = (block: string) => join(out, block, `run-${ID}`);
 const summary = () => readFileSync(join(dirOf('meta'), 'summary.txt'), 'utf8').split('\n').slice(0, -1);
 const io = () => ({ fs: nodeFs, seam, terminal: (t: string) => void printed.push(t), clock, pid: 4242, table, graceMs: 5 });
 const go = (argv: readonly string[] = [], env: Record<string, string> = {}): Promise<number> =>
-  labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL, ...argv], env, io: io(), wait: noWait });
+  labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL, ...argv], env, io: io(), wait: noWait, node });
 /** The live.ts calls, by their groups (`--rejudge` ones left out). */
-const liveGroups = () => seam.words.filter((w) => w.includes('live.ts') && !w.includes('--rejudge')).map((w) => w.split(' ')[w.split(' ').indexOf('--groups') + 1]);
+const liveGroups = () =>
+  seam.words.filter((w) => w.includes('live.ts') && !w.includes('--rejudge')).map((w) => (w.includes(`--app ${RN} --groups ${RN_GROUPS} `) ? RN : w.split(' ')[w.split(' ').indexOf('--groups') + 1]));
 const outText = () => readFileSync(join(dirOf('meta'), 'lab-run.out'), 'utf8');
 /** A dirty state file an earlier run of the chooser block left. */
 const dirtyState = (): string => {
@@ -129,24 +139,26 @@ describe('lab-run.ts: a clean run, the blocks\' order and the lab block', () => 
     expect(await go()).toBe(0);
     const s = summary();
     const apk = join(dirOf('lab'), 'installed.apk');
-    expect(s.slice(0, 4)).toEqual([
+    expect(s.slice(0, 5)).toEqual([
       '======== SUMMARY',
       "OK checkout: main's HEAD aaaaaaaa, clean",
       `LAB android: OK — averi_lab emulator ${LAB_SERIAL}; this run's build installed under JDK 17: ${join(root, 'jdk17')} (from java_home); the APK's assets/cells.json is main's (pulled: ${apk}); handlers: averilab://shared/open 2, averilab://cell/open 1`,
       'LAB handlers: OK — handlers as expected: averilab://shared/open 2, averilab://cell/open 1',
+      `LAB android-rn: OK — averi_lab emulator ${LAB_SERIAL}; the React Native app built from the checkout under test under JDK 17: ${join(root, 'jdk17')} (from java_home) and installed; the APK on the device is the one built (pulled: ${join(dirOf('lab'), 'installed-rn.apk')})`,
     ]);
-    const after = s.slice(4);
+    const after = s.slice(5);
     expect(after[0]).toBe('lab check: PASS — every lab need met: android, handlers (each one\'s LAB line above)');
     expect(after[1]).toMatch(/^chooser check before: OK — chooser no; preferred read \(1 user\); lab entries 0 \(defaults 0, last-chosen 0\)$/);
     expect(after[2]).toMatch(/^chooser check after: OK — chooser no; preferred read \(1 user\); lab entries 0 /);
     expect(after[3]).toMatch(/^chooser verdict: PASS — android-chooser: main's rejudge exit 0 \(# Live golden: 2 cases, 2 ok\)$/);
-    expect(after.slice(4, 8)).toEqual([
+    expect(after.slice(4, 9)).toEqual([
       "forms verdict: PASS — android-forms: main's rejudge exit 0 (# Live golden: 1 cases, 1 ok)",
       "visibility verdict: PASS — android-visibility: main's rejudge exit 0 (# Live golden: 3 cases, 3 ok)",
       "ensure verdict: PASS — android-ensure: main's rejudge exit 0 (# Live golden: 1 cases, 1 ok)",
       "carousel verdict: PASS — android-carousel: main's rejudge exit 0 (# Live golden: 2 cases, 2 ok)",
+      "react-native verdict: PASS — android-react-native: main's rejudge exit 0 (# Live golden: 2 cases, 2 ok)",
     ]);
-    expect(after[8]).toBe('RESTORE: none — everything dirty was put back and verified');
+    expect(after[9]).toBe('RESTORE: none — everything dirty was put back and verified');
     // Built from this checkout, after the guard: the build's own call after the emulator's AVD was read.
     expect(callAt('assembleDebug')).toBeGreaterThan(callAt('emu avd name'));
     // The device's order: the --check before, the chooser group's run, the --check after; then the other groups.
@@ -156,7 +168,7 @@ describe('lab-run.ts: a clean run, the blocks\' order and the lab block', () => 
     const forms = callAt('--groups forms');
     expect([before, chooser, check, forms].every((n) => n >= 0)).toBe(true);
     expect(before < chooser && chooser < check && check < forms).toBe(true);
-    expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
+    expect(liveGroups()).toEqual(['chooser', ...OUTSIDE, RN]);
     // Each group outside the window its own block: its own folder, `.cases`, record and rejudge, of that group alone.
     for (const g of OUTSIDE) {
       expect(JSON.parse(readFileSync(join(dirOf(g), `android-${g}.cases`), 'utf8'))).toEqual({ platform: 'android', app: 'native', sources: ['uiautomator'], cases: [], groups: [g] });
@@ -264,9 +276,9 @@ describe('--groups: a selection, as ONLY= is — every block stays the batch\'s'
   });
 
   it.each([
-    [['--groups', 'dismissal'], "--groups names 'dismissal', which is no group of lab-run (chooser, forms, visibility, ensure, carousel)"],
-    [['--groups'], '--groups needs a value (chooser, forms, visibility, ensure, carousel, or several joined by commas)'],
-    [['--groups', '--udid'], '--groups needs a value (chooser, forms, visibility, ensure, carousel, or several joined by commas)'],
+    [['--groups', 'dismissal'], "--groups names 'dismissal', which is no group of lab-run (chooser, forms, visibility, ensure, carousel, react-native)"],
+    [['--groups'], '--groups needs a value (chooser, forms, visibility, ensure, carousel, react-native, or several joined by commas)'],
+    [['--groups', '--udid'], '--groups needs a value (chooser, forms, visibility, ensure, carousel, react-native, or several joined by commas)'],
     [['--groups', 'forms', '--groups', 'chooser'], '--groups is given twice'],
   ])('%j is refused: exit 2, nothing done', async (argv, why) => {
     expect(await go(argv)).toBe(2);
@@ -311,7 +323,7 @@ describe('--groups: a selection, as ONLY= is — every block stays the batch\'s'
     [['--groups', 'chooser,forms'], { ONLY: 'lab' }, 'ONLY=lab --groups chooser,forms'],
   ])('%j with %j selects no live group: refused up front, named, exit 2, nothing done', async (argv, env, said) => {
     expect(await go(argv, env)).toBe(LAB_RUN_EXIT.nothingDone);
-    expect(printed.join('')).toContain(`${said} selects no live group of lab-run (chooser, forms, visibility, ensure, carousel): a standing run that runs none proves nothing`);
+    expect(printed.join('')).toContain(`${said} selects no live group of lab-run (chooser, forms, visibility, ensure, carousel, react-native): a standing run that runs none proves nothing`);
     expect(seam.words).toEqual([]);
   });
 
@@ -331,6 +343,100 @@ describe('--groups: a selection, as ONLY= is — every block stays the batch\'s'
       expect(onlyWith(['chooser'], 'forms,nope', LAB_RUN_STANDING)).toEqual({ why: expect.stringContaining('ONLY=forms,nope and --groups chooser leave no block of lab-run to run') });
       expect(onlyWith(['chooser', 'forms'], 'nope', LAB_RUN_STANDING)).toEqual({ why: expect.stringContaining('ONLY=nope and --groups chooser,forms leave no block') });
     });
+  });
+});
+
+describe('the React Native block: last, its app built, installed and proven for it alone', () => {
+  const rnDir = () => join(repo, 'fixtures/apps/rn');
+  const lineOf = (label: string) => summary().find((l) => l.startsWith(`${label}:`));
+
+  it('one live run of that app over every group but the chooser, after every native block; its app built only then', async () => {
+    expect(await go()).toBe(0);
+    expect(liveGroups().at(-1)).toBe(RN);
+    const record = join(dirOf(RN), 'android-react-native.json');
+    expect(seam.words.filter((w) => w.includes(record))).toEqual([
+      `node --import tsx ${join(repo, 'scripts/truth/live.ts')} --serial ${LAB_SERIAL} --app react-native --groups ${RN_GROUPS} --record ${record}`,
+      `node --import tsx ${join(repo, 'scripts/truth/live.ts')} --rejudge ${record} --groups ${RN_GROUPS} --failures ${join(dirOf(RN), 'android-react-native.rejudge.json')}`,
+    ]);
+    expect(JSON.parse(readFileSync(join(dirOf(RN), 'android-react-native.cases'), 'utf8'))).toEqual({ platform: 'android', app: RN, sources: ['uiautomator'], cases: [], groups: OUTSIDE });
+    expect(outText()).toContain(`== react-native live android-react-native (bound ${KNOBS.counts.B_LIVE.default} s; log: `);
+    const order = ['--groups carousel --record', 'npm ci', 'assembleRelease', 'rn/android/gradlew --stop', 'app-release.apk', 'cmp ', '--app react-native'].map((t) => callAt(t));
+    expect(order.every((n) => n >= 0)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('its app: the lockfile\'s packages installed anew, the JS bundled again whatever Gradle holds', async () => {
+    mkdirSync(join(rnDir(), 'node_modules/react-native'), { recursive: true });
+    expect(await go(['--groups', RN])).toBe(0);
+    expect(seam.words.filter((w) => w.startsWith('npm '))).toEqual(['npm ci --prefer-offline --no-audit --no-fund']);
+    expect(seam.words.filter((w) => w.includes('assembleRelease'))).toEqual([`${join(rnDir(), 'android/gradlew')} --console=plain :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease`]);
+  });
+
+  it('--groups react-native: its run alone; the native app neither built nor installed', async () => {
+    expect(await go(['--groups', RN])).toBe(0);
+    expect(liveGroups()).toEqual([RN]);
+    expect(seam.words.some((w) => w.includes('assembleDebug') || w.includes('query-activities'))).toBe(false);
+    expect(summary().filter((l) => / verdict: /.test(l))).toEqual(["react-native verdict: PASS — android-react-native: main's rejudge exit 0 (# Live golden: 2 cases, 2 ok)"]);
+  });
+
+  it('a run without it never touches the React Native app', async () => {
+    expect(await go(['--groups', 'forms'])).toBe(0);
+    expect(seam.words.some((w) => w.startsWith('npm ') || w.includes('/rn/'))).toBe(false);
+  });
+
+  it.each([
+    ['npm', /npm ci failed \(exit 1; .*rn-build\.log\)/],
+    ['gradlew', /the React Native build failed \(exit 1; .*rn-build\.log\)/],
+    ['no-apk', /left no APK at .*app-release\.apk/],
+    ['install', /not installed \(adb install -r: exit 1 adb: failed to install/],
+    ['missing', /not installed \(pm path\)/],
+    ['pull', /not pulled \(exit 1 adb: error/],
+    ['other-apk', /the APK on the device is not the one built/],
+    ['cmp', /not compared \(cmp: exit 2 cmp: EOF\)/],
+  ] as const)('%s: that block alone INCONCLUSIVE, no live run of it, every native verdict kept; exit 3', async (rnFails, why) => {
+    fresh({ rnFails });
+    // An app from an earlier run is on the device: it is never used in place of this run's.
+    world.st.rnApk = 'AN OLDER RN APK';
+    if (rnFails === 'missing') world.st.rnApk = undefined;
+    expect(await go()).toBe(LAB_RUN_EXIT.unproven);
+    expect(lineOf('react-native verdict')).toMatch(/^react-native verdict: INCONCLUSIVE — android-rn: /);
+    expect(lineOf('react-native verdict')).toMatch(why);
+    expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
+    for (const g of ['chooser', ...OUTSIDE]) expect(lineOf(`${g} verdict`)).toMatch(/: PASS — /);
+    expect(lineOf('lab check')).toMatch(/: PASS — /);
+  });
+
+  it('HEAD and main both moved during the native blocks: no app of another commit built; that block alone INCONCLUSIVE, exit 3', async () => {
+    seam.live.carousel = { during: () => void (seam.head = 'b'.repeat(40)) };
+    expect(await go()).toBe(LAB_RUN_EXIT.unproven);
+    expect(lineOf('react-native verdict')).toBe("react-native verdict: INCONCLUSIVE — android-rn: the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun");
+    expect(seam.words.some((w) => w.startsWith('npm ') || w.includes('assembleRelease'))).toBe(false);
+    expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
+    for (const g of ['chooser', ...OUTSIDE]) expect(lineOf(`${g} verdict`)).toMatch(/: PASS — /);
+  });
+
+  it.each([[[]], [['--groups', RN]], [['--groups', `forms,${RN}`]]])('a Node React Native does not take, %j: refused before any block, exit 2, nothing done', async (argv) => {
+    node = '22.12.0';
+    expect(await go(argv)).toBe(LAB_RUN_EXIT.nothingDone);
+    expect(printed.join('')).toContain('node 22.12.0: the React Native app builds under node 22.13 or newer');
+    expect(seam.words).toEqual([]);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('that Node without the block asked for: the run goes', async () => {
+    node = '22.12.0';
+    expect(await go(['--groups', 'forms'])).toBe(0);
+    expect(liveGroups()).toEqual(['forms']);
+  });
+
+  it('an abort during its build: both apps\' Gradle daemons stopped', async () => {
+    seam.hang = 'assembleRelease';
+    const done = go();
+    await until(() => seam.words.some((w) => w.includes('assembleRelease')));
+    seam.handlers!.signal('SIGINT');
+    expect(await done).toBe(LAB_RUN_EXIT.interrupted);
+    expect(seam.words.filter((w) => w.endsWith('gradlew --stop'))).toEqual(['android', 'rn/android'].map((d) => `${join(repo, 'fixtures/apps', d, 'gradlew')} --stop`));
+    expect(outText()).toContain("lab android-rn: the Gradle daemon stopped at the run's end (its build was cut short)");
   });
 });
 
@@ -446,7 +552,7 @@ describe('the --check before: read only, in its own words; only a default goes t
     expect(readFileSync(join(out, 'RESTORE.txt'), 'utf8')).toContain(
       `adb -s ${LAB_SERIAL} uninstall dev.averi.lab && adb -s ${LAB_SERIAL} install ${join(dirOf('lab'), 'installed.apk')} (clears it; wipes the lab's data); then: adb -s ${LAB_SERIAL} shell dumpsys package preferred`,
     );
-    expect(liveGroups()).toEqual(OUTSIDE);
+    expect(liveGroups()).toEqual([...OUTSIDE, RN]);
     // Read only: no reinstall, no key pressed.
     expect(world.calls.some((c) => / (uninstall|shell input) /.test(c))).toBe(false);
     expect(existsSync(join(dirOf('chooser'), 'state.json'))).toBe(false);
@@ -460,7 +566,7 @@ describe('the --check before: read only, in its own words; only a default goes t
     expect(s).toContain('RESTORE: none — everything dirty was put back and verified');
     expect(existsSync(join(out, 'RESTORE.txt'))).toBe(false);
     expect(world.calls.some((c) => c.includes('keyevent'))).toBe(false);
-    expect(liveGroups()).toEqual(OUTSIDE);
+    expect(liveGroups()).toEqual([...OUTSIDE, RN]);
   });
 
   it('the preferred block unread before the run: ERROR, no RESTORE; exit 3', async () => {

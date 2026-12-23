@@ -1,12 +1,13 @@
 import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, STRUCTURAL_ROLES, type DrawnOverStrip, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
-import { emptyFrame, FRAME_EXCUSES, fillsScreen, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
+import { framesOver, NO_FRAMES_OVER, unshownInside, type FramesOver } from './frame-shown.js';
+import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
+import { controlsOn, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -308,6 +309,13 @@ export const MIN_TAP_PIECE_FRACTION = 0.06;
 
 export const minTapPiece = (screen: { readonly width: number; readonly height: number }): number => Math.round(MIN_TAP_PIECE_FRACTION * Math.min(screen.width, screen.height));
 
+/** The control a tap at a target's centre lands on (`Exposure.centreControl`). */
+export interface CentreControl {
+  readonly node: UiNode;
+  /** Another node that takes a tap at the centre, not round it, is listed before it in reading order: which of the two is on top is not told. */
+  readonly untold?: true;
+}
+
 /** What `exposure` found: the target against what is drawn over it inside the judged box. */
 export interface Exposure {
   /** The fraction of `node`'s area inside `within` and under no cover (0 for a node of no area) — `visibleFractionInViewport` less the covers. */
@@ -342,7 +350,8 @@ export interface Exposure {
   readonly largest?: Rect;
   /**
    * The peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`) and meet what
-   * shows of it, which the pieces `largest` is chosen from are cut clear of — in the list's order; empty when none meets it. Covers or not: one that is no cover
+   * shows of it, which the pieces `largest` is chosen from are cut clear of — in the list's order; empty when none meets it. With its centre
+   * covered, the frames shown over it while it is not (frame-shown.ts#FramesOver) after them. Covers or not: one that is no cover
    * (it holds no part of its centre) still counts in `shows`, so a sentence quoting `largest` names these.
    */
   readonly aimedClearOf: readonly UiNode[];
@@ -375,6 +384,15 @@ export interface Exposure {
    * Judged in the same pass as `covers`, no second walk.
    */
   readonly centreExcused: readonly UiNode[];
+  /**
+   * The control inside it that a tap at its clear centre lands on: of what lies in the node, or over it excused by the
+   * rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
+   * says is not shown or a screenshot saw beneath the node. Undefined where that one is disabled, has no label and no id
+   * to name it by, is not whole in the node or is of its frame, is covered there itself, or is neither a descendant nor a
+   * sibling in a run listed in reading order.
+   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
+   */
+  readonly centreControl?: CentreControl;
   /**
    * The nodes listed after it — or listed before it and judged with them, as for `centreExcused` — that meet what
    * shows of it and that the `target` column excused as SEEN CLEAR (the `seenClear` row: a screenshot showed them
@@ -424,6 +442,10 @@ interface SeenFor extends Seen {
   readonly labelOverhang: number;
   /** What the target's listing, given in reading order, says of its order against its siblings (reading-order.ts#readingOrderOf): the break never excuses its `coversAfter`. */
   readonly readingOrder: ReadingOrder;
+  /** The sibling frames over the target by the source's flags (frame-shown.ts#framesOver), found on first use. */
+  readonly framesOver: () => FramesOver;
+  /** The frame lies in the target and is not shown, by the source's flags (frame-shown.ts#unshownInside). */
+  readonly unshown: (p: Placed) => boolean;
   /** The order a screenshot saw (`drawOrder`'s `orderSeen`), when the caller looked: the `seenClear` row's evidence. */
   readonly orderSeen: SeenOrder | undefined;
 }
@@ -692,14 +714,16 @@ const NOT_DRAWN = {
    * uiautomator's in location order), a LEAF the app named (an
    * identifier) is drawn — React Native's View with a testID and nothing in it, a cover over the target (lab note LR3,
    * rn-banner's `C.cover`) — unless it holds a sibling of its own whole: WDA flattens an RN View's content into its
-   * siblings (myport's `login_username_field`). Elsewhere a named leaf stays excused (placed.ts#FRAME_EXCUSES).
+   * siblings (myport's `login_username_field`). WDA's visibility of a leaf and its sibling target goes
+   * first where it tells them apart (frame-shown.ts): a leaf that hides the target draws, one not shown inside it does
+   * not. Elsewhere a named leaf stays excused (placed.ts#FRAME_EXCUSES).
    * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md
    * docs/bugs/2026-10-09-ios-wda-cell-background-and-textfield-scroll-bar-read-as-covers.md
    * docs/bugs/2026-10-19-lab-ios-wda-lists-react-native-views-by-their-frames-top-not-in-draw-order.md
    */
   structural: {
     drawnOver: ({ node }) => STRUCTURAL_ROLES.has(node.role) && node.children.length === 0 && !node.label && !node.value,
-    target: (placed, about) => frameExcused('structural', placed, about),
+    target: (placed, about) => !about.framesOver().hiding.has(placed) && (about.unshown(placed) || frameExcused('structural', placed, about)),
   },
 
   /**
@@ -1630,7 +1654,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   const screen = screenOf(tree);
   const screenArea = rectArea(screen);
   const seen: Seen = { screenArea };
-  const { ancestry, padsTouchTargets, listsFlattenedBeside } = dialectOf(tree);
+  const { ancestry, padsTouchTargets, listsWrappersBeside, tellsClicks } = dialectOf(tree);
   const minPiece = minTapPiece(screen);
   const overhang = labelOverhang(screen);
   const order = walkOf(tree);
@@ -1699,17 +1723,22 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       padsTouchTargets,
       labelOverhang: overhang,
       orderSeen,
+      unshown: (p: Placed) => unshownInside(order, p, target, ancestry),
     };
     // Whether a sibling listed either side of the target draws over it, for the listing's untold peers
     // (reading-order.ts#peersOf): the `target` column's rows but `onTarget` (`PEER_ROWS`), judged with no reading order
     // of its own — the order is what is being asked — and the target field's own floating label excused (`ownLabelOf`,
     // ADR 0014's relation the other way round).
-    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER };
+    // The frames over it are found with the same rows, judged with none found: a node past the run is no such frame.
+    let found: FramesOver | undefined;
+    const framesOverTarget = (): FramesOver => (found ??= framesOver(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
+    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, framesOver: framesOverTarget };
     const drawn = (p: Placed): boolean => !ownLabelOf(p, target, overhang) && drawsAsPeer(p, unordered);
     return {
       ...base,
+      framesOver: framesOverTarget,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding }, pinnedTargets, orderSeen));
       },
     };
   };
@@ -1777,6 +1806,30 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     return laterFor(places, about)
       .filter((p) => (wholeScreen(p) ? where(screen) : where(p.node.rect) && surface(p) !== undefined && drawsOverTarget(p, about)))
       .at(-1)?.node;
+  };
+
+  /**
+   * An unnamed node marked not clickable, whatever holds it: Compose lists a control's role so, inside the clickable
+   * that carries it. Not a slider, which takes touches so marked.
+   */
+  const roleOnly = (n: UiNode): boolean => tellsClicks && n.role !== 'slider' && n.clickable !== true && !n.label && !n.identifier;
+
+  /** `Exposure.centreControl` of `target`, whose `centre` nothing covers; `excused`: what the rows excuse over it. */
+  const centreControlOf = (target: Placed, centre: Point, excused: readonly Placed[]): CentreControl | undefined => {
+    const takesTapThere = ({ node: n }: Placed): boolean => takesTap(n) && containsPoint(n.rect, centre);
+    const landing = [...order.slice(target.at + 1, target.end), ...excused]
+      .filter((p) => takesTapThere(p) && !p.node.hidden && !roleOnly(p.node) && orderSeen?.between(target.node, p.node)?.seen !== 'over')
+      .at(-1);
+    if (landing === undefined) return undefined;
+    const { node } = landing;
+    const besideInReadingOrder = landing.parent === target.parent && landing.parent?.node.readingOrder === true;
+    if (!within(landing, target) && !besideInReadingOrder) return undefined;
+    if (node.disabled || !(node.label || node.identifier)) return undefined;
+    if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
+    // Covered there itself, it is not what the tap lands on.
+    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
+    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && holderOf(landing, p)?.node.readingOrder === true);
+    return { node, ...(untold && { untold }) };
   };
 
   const api: DrawOrder = {
@@ -1854,16 +1907,18 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
           reach: { ...c.reach },
           order: { kind: peers?.unordered.has(c.placed) === true ? 'untold' : peers?.seenOver.has(c.placed) === true ? 'seenOver' : 'drawn' },
           presented: c.wholeScreen || about?.over.surface(c.placed) !== undefined,
-          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node, screenArea) && { mayBeWrapper: true as const }),
+          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsWrappersBeside, node, c.node, screenArea) && { mayBeWrapper: true as const }),
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);
       const meetsWhatShows = (p: Placed): boolean => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined);
-      // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on top is not told.
-      const aimedClearOf = (peers?.listedBefore ?? []).filter(meetsWhatShows);
       const centre = tapPoint(node);
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
+      // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on
+      // top is not told; nor under a frame shown over a target that is not (frame-shown.ts#framesOver), cover or not.
+      const mayLieOver = new Set([...(peers?.listedBefore ?? []), ...(centreCover === undefined ? [] : (about?.framesOver().frames ?? []))]);
+      const aimedClearOf = [...mayLieOver].filter(meetsWhatShows);
       // Nor on a control the rows excuse as the target's content: it takes the tap itself.
       const aimedOffControls =
         about === undefined || (onCentre && centreCover === undefined)
@@ -1872,6 +1927,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
       const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];
+      const centreControl = about === undefined || !onCentre || centreCover !== undefined ? undefined : centreControlOf(about.target, centre, met.map((c) => c.placed));
       const seenClear = about === undefined ? [] : met.filter((c) => !c.draws && NOT_DRAWN.seenClear.target(c.placed, about)).map((c) => c.node);
       const tappable = largestRect(aimable.filter((r) => r.width >= minPiece && r.height >= minPiece));
       const tapAt: Exposure['tapAt'] =
@@ -1888,6 +1944,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         aimedOffControls: aimedOffControls.map((p) => p.node),
         ...(centreCover !== undefined && { centreCover }),
         centreExcused,
+        ...(centreControl !== undefined && { centreControl }),
         seenClear,
         ...(tapAt !== undefined && { tapAt }),
         minPiece,

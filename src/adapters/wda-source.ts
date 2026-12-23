@@ -1,6 +1,7 @@
 import { IOS_ROLE_MAP, iosRoleOf, normalizeIosElement } from './ios-node.js';
 import { attachFieldErrors } from './field-errors.js';
-import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, sameRect, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type PresentationKind, type Rect, type TypedPresentationKind, type UiNode } from './types.js';
+import { SPRINGBOARD_LABEL } from './ios-system-alert.js';
+import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, rectWithin, sameRect, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type PresentationKind, type Rect, type TypedPresentationKind, type UiNode } from './types.js';
 
 /**
  * Parser for WebDriverAgent's sessionless `GET /source?format=json` — the
@@ -97,19 +98,22 @@ const PRESENTATIONS: readonly (readonly [string, TypedPresentationKind])[] = [
  * and `nativeFrame` also exist; ignore them). `isVisible`/`isEnabled` are
  * "1"/"0" strings; invisible nodes are KEPT — iOS keeps off-screen nodes in
  * its tree and the assert layer relies on that (see `absent` in flow/config).
- * `isVisible` is read for four purposes: whether a `Keyboard` is on screen
+ * This parser reads `isVisible` for whether a `Keyboard` is on screen
  * (keyboardMarks); with `isAccessible`, which subtrees are
  * HIDDEN (`hiddenRoots`, `UiNode.hidden`); whether a cell's content is
- * PARKED (`parkedIn`); and which layers and in-window backdrops are
+ * PARKED (`parkedIn`); which layers and in-window backdrops are
  * PRESENTED (`presentedScreen`; `inWindowBackdrops`, with `isAccessible`
- * too). The normalized node carries neither flag itself, but for `isEnabled`
- * "0" (or 0): it is marked `disabled` (UiNode.disabled, D66; the `NotEnabled`
+ * too); and whether an app-switcher card shows content (`showsOwn`). The normalized node carries both flags as
+ * `sourceVisible` and `sourceAccessible`, for draw order (types.ts#UiNode.sourceVisible); `linkOf` reads the second. An
+ * `isEnabled` of "0" (or 0) marks it `disabled` (UiNode.disabled, D66; the `NotEnabled`
  * trait, which agrees in both captures, is not read).
  * `placeholderValue` is the text XCUITest says the field shows while empty;
  * WDA's `value` of an EMPTY field is that same text (measured 2026-10-09,
  * iPhone 17 / iOS 27.0, Contacts "New Contact": `textfield id:Company value
  * 'Company'`), so it is carried as the node's `placeholder` (UiNode) and fill
- * counts a value equal to it as empty.
+ * counts a value equal to it as empty. A secure field's too, and it stays the placeholder while the value reads bullets
+ * (iOS 27.0, docs/truth/live-records/ios-measure/a192); one of bullets reads the same as so many typed characters
+ * (ui-tree/masked-value.ts#placeholderReadingOf).
  */
 interface WdaElement {
   type?: string;
@@ -149,11 +153,41 @@ export function parseWdaSourceValue(value: unknown): UiNode {
   return markWdaDialect(tree);
 }
 
+/** The app switcher's window in SpringBoard's tree; it lists every app as a card. */
+const SWITCHER_WINDOW = /^SBSwitcherWindow:/;
+/** An app's card in it: `card:dev.averi.lab:sceneID:dev.averi.lab-default`. */
+const APP_CARD = /^card:(.+?):sceneID:/;
+
+/**
+ * The app whose card fills the screen when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR
+ * 0046's A237 amendment). Three facts of the payload, no words of iOS's: its root is labelled as SpringBoard's; the app
+ * switcher's window holds a card that fills the screen (by area, so a turned screen counts; the open switcher's cards
+ * are smaller); and nothing labelled or valued is visible outside that window. So the home screen (no card), a system
+ * alert and the Notification Centre are SpringBoard's own, and undefined. An app's tree costs the label's comparison.
+ */
+export function appUnderSpringBoard(payload: unknown): { label: string | null; bundleId: string } | undefined {
+  const root = unwrapEnvelope(payload);
+  if (root.label !== SPRINGBOARD_LABEL) return undefined;
+  const isSwitcher = (el: WdaElement): boolean => SWITCHER_WINDOW.test(el.rawIdentifier ?? '');
+  const switcher = firstIn(root, isSwitcher);
+  const screen = usableRect(root.rect);
+  if (switcher === undefined || screen === undefined) return undefined;
+  const fills = (rect: Rect | undefined): boolean =>
+    rect !== undefined && rectArea(rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION;
+  const card = firstIn(switcher, (el) => APP_CARD.test(el.rawIdentifier ?? '') && fills(el.rect));
+  if (card === undefined) return undefined;
+  const showsOwn = (el: WdaElement): boolean =>
+    !isSwitcher(el) && ((!isZero(el.isVisible) && Boolean(el.label || el.value)) || (el.children ?? []).some(showsOwn));
+  if ((root.children ?? []).some(showsOwn)) return undefined;
+  return { label: card.label ?? null, bundleId: APP_CARD.exec(card.rawIdentifier!)![1] };
+}
+
 /**
  * The WDA source's dialect, marked on its tree: on its root, every frame as laid out, a scroll view's content past its
- * frame too (UiNode.unclippedFrames); and on every node whose two or more children's tops never decrease in the order
- * listed, that run listed in READING order (UiNode.readingOrder) — SwiftUI's: the lab's in-screen menu lists its six
- * buttons `A 110, B 290, K 380, W 448, C 470, D 650` as siblings of one `Other`, W drawn over C by `zIndex`. A run
+ * frame too (UiNode.unclippedFrames); and on every node whose two or more children are listed by their tops, that run
+ * listed in READING order (UiNode.readingOrder) — SwiftUI's: the lab's in-screen menu lists its six
+ * buttons `A 110, B 290, K 380, W 448, C 470, D 650` as siblings of one `Other`, W drawn over C by `zIndex`. "By their
+ * tops" allows for one row's nodes, listed left to right though a later one starts a little higher (`listedAfter`). A run
  * listed out of that order is not reading order, so its order is kept as draw order. Siblings of the SAME top in such a
  * run are listed in draw order, which only `inWindowBackdrops` reads (its doc, ADR 0018's "an in-window backdrop");
  * the reading-order cover rule keeps that tie untold. THE marks: the parser sets
@@ -164,10 +198,49 @@ export function parseWdaSourceValue(value: unknown): UiNode {
 export function markWdaDialect<T extends UiNode>(tree: T): T {
   tree.unclippedFrames = true;
   for (const node of everyNode(tree)) {
-    const tops = node.children.map((child) => child.rect.y);
-    if (tops.length >= 2 && tops.every((top, i) => i === 0 || top >= tops[i - 1])) node.readingOrder = true;
+    const run = node.children;
+    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child, run[i - 1], run))) node.readingOrder = true;
   }
   return tree;
+}
+
+/**
+ * How much higher than the node listed before it a node of the same row may start, in points (`listedAfter`). Measured on
+ * React Native's: 6 (rn-wrapper's `V.cover`, beside B; the lab's rn-row, a 44-pt link centred on its 32-pt row).
+ */
+const ROW_TOP_SLACK = 8;
+
+/**
+ * `next` may follow `before` in `run`, a listing by tops: it starts no higher; or less than ROW_TOP_SLACK higher and
+ * further right, in the same ROW — beside it, or its link (`linkOf`). Any other node that starts a little above the one
+ * it lies on (a button over its background, a layer over a row) ends the order, and the run is kept as drawn.
+ */
+function listedAfter(next: UiNode, before: UiNode, run: readonly UiNode[]): boolean {
+  const { rect } = next;
+  if (rect.y >= before.rect.y) return true;
+  if (before.rect.y - rect.y >= ROW_TOP_SLACK || rect.x <= before.rect.x) return false;
+  return rect.x >= before.rect.x + before.rect.width || linkOf(next, before, run);
+}
+
+/**
+ * `link` is laid out as the link of `row`: in its columns, their middles level to within a point. WDA gives a link no role
+ * or trait of its own (the lab's rn-row: type `Other`, `traits` empty); what tells it is that it is an accessibility
+ * element with a label, and that the row is a bare childless frame holding another node of the run whole, its title.
+ */
+function linkOf(link: UiNode, row: UiNode, run: readonly UiNode[]): boolean {
+  const middle = ({ rect }: UiNode): number => rect.y + rect.height / 2;
+  const right = ({ rect }: UiNode): number => rect.x + rect.width;
+  return (
+    STRUCTURAL_ROLES.has(link.role) &&
+    Boolean(link.label) &&
+    link.sourceAccessible === true &&
+    right(link) <= right(row) &&
+    Math.abs(middle(link) - middle(row)) <= 1 &&
+    STRUCTURAL_ROLES.has(row.role) &&
+    !row.label &&
+    row.children.length === 0 &&
+    run.some((n) => n !== row && rectWithin(n.rect, row.rect))
+  );
 }
 
 function unwrapEnvelope(value: unknown): WdaElement {
@@ -225,6 +298,9 @@ const SECURE_BY_TYPE: ReadonlyMap<string, boolean> = new Map([
   ['TextView', false],
 ]);
 
+/** What a secure field reads for each typed character (types.ts#UiNode.maskChar). */
+const SECURE_MASK = '•';
+
 /**
  * WDA's scroll-view types (`parkedIn`): the ones the role map makes `scrollable`. `WDA_SCROLLERS` in
  * scripts/truth/truth.ts copies it for the harness's own reading of a raw tree (tests/truth/truth.test.ts holds the
@@ -245,9 +321,12 @@ function toUiNode(el: WdaElement, marks: SourceMarks, inherited: Inherited): UiN
   if (hidden) node.hidden = true;
   if (/\bHeader\b/.test(el.traits ?? '')) node.heading = true;
   if (isZero(el.isEnabled)) node.disabled = true;
+  if (isOne(el.isVisible) || isZero(el.isVisible)) node.sourceVisible = isOne(el.isVisible);
+  if (isOne(el.isAccessible) || isZero(el.isAccessible)) node.sourceAccessible = isOne(el.isAccessible);
   // WDA names a secure field by its type (types.ts#UiNode.secure): the lab's PIN is a `SecureTextField`.
   const secure = el.type === undefined ? undefined : SECURE_BY_TYPE.get(el.type);
   if (secure !== undefined) node.secure = secure;
+  if (secure === true) node.maskChar = SECURE_MASK;
   // A table scrolls vertically only (UITableView); a `ScrollView` or `CollectionView` may scroll either way, and its
   // type says nothing — its content's extent may (types.ts#UiNode.scrollAxis, ui-tree/scroll-containers.ts#scrollAxis).
   if (el.type === 'Table') node.scrollAxis = 'vertical';
@@ -586,7 +665,7 @@ function presentedScreen(window: WdaElement, appWindow: boolean): WdaElement | u
  *   `isVisible="0"` — WDA's own word that the screen beneath is covered, as over a sheet (blur-menu-unhidden; one
  *   lab cell, no app measured).
  * Why "listed after, at the same origin" is "drawn over": a run of siblings not in reading order is listed in draw
- * order already (`markWdaDialect`); in a run listed in READING order (tops never decreasing: ADR 0015, the order of
+ * order already (`markWdaDialect`); in a run listed in READING order (by their tops, `listedAfter`: ADR 0015, the order of
  * overlapping siblings untold), siblings of the SAME top are still listed in the order they are DRAWN, whatever order
  * they are declared in — measured (iPhone 17 simulator,
  * iOS 27.0, WDA 16.1.7, tests/fixtures/truth/ios-iphone17-ios27): blur-menu-grouped (declared card, backdrop, screen

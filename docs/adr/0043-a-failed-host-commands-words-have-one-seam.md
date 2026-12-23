@@ -14,7 +14,8 @@ subject's partly masked input reading by its length too, and node-words names th
 plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's reading with no bullet is printed all
 bullets too, and every selector and assert matches a masked reading as printed. Amended 2026-12-11 (A166): an idb tree
 read that failed says what failed first. Amended 2026-12-12 (A214): appinfo's failing stderr recorded on a device, the
-shape A208 assumed. Amended 2026-12-22 (A229): a failure whose cause averi knows starts with a headline.
+shape A208 assumed. Amended 2026-12-22 (A229): a failure whose cause averi knows starts with a headline. Amended
+2026-12-23 (A192, iOS): a secure field reads empty where its source names the placeholder; idb's stays masked.
 
 ## Context
 
@@ -383,6 +384,63 @@ Golden changes 12 checks on purpose, all on the two idb form captures: ten `snap
 printed `••••••••`, and the note's line) and the two `values leak` replies (their excuse counts); and adds nine, the
 `bare sentinels leak` of the nine captures with a secure field and asked rows (Android and iOS idb and wda, form-basic,
 form-errors and form-prefilled), each green.
+
+## Amendment: an empty secure field on iOS is told by a named placeholder, never by a missing bullet (2026-12-23, backlog A192, the iOS half)
+
+Measured (docs/truth/live-records/ios-measure/a192, iPhone 17, iOS 27.0; SwiftUI, UIKit and React Native, the same in
+all three), the value and WebDriverAgent's `placeholderValue`:
+
+| Placeholder | empty, focused or not | `7391` typed, at once and 3 s later |
+| --- | --- | --- |
+| `Password` | idb `Password`; WDA `Password`, named `Password` | idb `••••`; WDA `••••`, named `Password` |
+| none | idb `''`; WDA `null`, named `''` | idb `••••`; WDA `••••`, named `''` |
+| `••••` | idb `••••`; WDA `••••`, named `••••` | the same, in every attribute |
+
+The committed captures of real and lab forms agree: every filled secure value is bullets, every other one the
+placeholder or nothing.
+
+Decided:
+
+- **WebDriverAgent** (`auto`'s first choice): a secure value equal to the named placeholder is the empty field's. It is
+  printed, and found by that text, as before; an assert's content line now says so, `"Password" (its placeholder, shown
+  while the field is empty)` (`ui-tree/masked-value.ts#placeholderReadingOf`). The parser marks such a field with the
+  character it masks with, `•` in every typed field recorded (`adapters/types.ts#UiNode.maskChar`, not printed), so a
+  placeholder of any other text is an empty field's: `****` too, and `PIN ••••`, which was printed all bullets. A value
+  that is not the placeholder and has no bullet, or some, stays masked, so nothing is printed there but the text the
+  source names as the placeholder.
+- **idb** names no placeholder, and its reading stays masked (`adapters/ios-tree-source.ts#idbSecure`). That a reading
+  with no bullet is the placeholder is true of every state measured, but it is an inference from what a mask looks like,
+  the one Material's hidden field broke on Android (A163). Not measured on iOS: a password iOS suggests, which it shows
+  in the field; autofill; a show-password toggle; an app's own accessibility value; the first character alone while iOS
+  may still show it (only four at once were typed). The note beneath `ui_snapshot` says on an idb tree that
+  `app.ios.treeSource: wda` names the placeholder, once.
+- **Android** marks no mask character: Material's hidden field reads its plain text, which may equal its hint. Where a
+  dump names the hint (API 34, unmeasured), a value equal to it is said `(its placeholder: empty, or holding that very
+  text)`, a fill's wording; of a hint of bullets that line claims nothing. That holds whichever way the measurement falls, and no
+  reply says such a field is empty: an assert that passes only by that reading says the tree cannot tell (a pass by
+  the field's own label does not; a placeholder of bullets is said so under WebDriverAgent too), and a fill's
+  masked mismatch over a hint of bullets says it held `0 or 4`. One verdict still rests on lengths: typed without clear
+  onto a hint of N bullets that was N characters, with exactly N keys dropped, reads as landed (WebDriverAgent too).
+  What is printed, matched and masked there is unchanged.
+- **A placeholder of `•` alone** keeps its reading. Where WebDriverAgent names it, `ui_snapshot`'s note and the content
+  line say that the field may be empty or hold as many typed characters. Under idb nothing shows that there is a
+  question. A fill counts such a field as empty; typing without clear onto characters it did hold now carries the
+  append warning, read off the landed reading, longer than the typing (`interact/fill-landing.ts#appendProvenBy`). A
+  reading that is still the placeholder is `NOT verified`, as before, whatever the length typed.
+
+Rejected: the idb parser naming a secure reading with no bullet the `placeholder`. Tried, golden's leak judge fails five
+checks: the three idb forms' `bare sentinels leak`, a typed secret read with no bullet and printed, and two `values
+leak`. Restricting it to an unfocused field or to two characters and more leaves the suggested password and the app's
+own value open. Rejected too: rewriting an empty field's `value` to null, which would lose it to `text:"Password"` and
+to every selector written against today's tree.
+
+Residuals: an empty idb secure field is not told empty nor found by its placeholder (select it by id, or use
+WebDriverAgent); one device, one iOS version; a field that masks with another character is unmeasured. The append
+warning is read off lengths, on Android too, where a dump names a hint of bullets. What would settle idb: the
+unmeasured states above, recorded.
+
+Golden changes ten checks, the `snapshot` replies of idb's form-basic and form-errors: the note's added line.
+`tests/adapters/secure-placeholder-ios.test.ts` reads the recorded dumps.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)
 

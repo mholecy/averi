@@ -199,9 +199,10 @@ describe('usableScreen — the system bands, the device\'s only', () => {
   });
 
   it('carries the device\'s gesture band (iOS\'s home indicator zone) beside its status band', async () => {
-    const got = await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62, gestureBand: 840 }), { tree: undefined });
-    expect(got).toMatchObject({ from: 'device', statusBand: 62, gestureBand: 840 });
-    expect(await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62 }), { tree: undefined })).not.toHaveProperty('gestureBand');
+    const got = await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } }), { tree: undefined });
+    expect(got).toMatchObject({ from: 'device', statusBand: 62, gestureBand: { upright: 840, sideways: 382 } });
+    const without = await usableScreen(device(screen(), { width: 402, height: 874, statusBand: 62 }), { tree: undefined });
+    expect(without).not.toHaveProperty('gestureBand');
   });
 
   it('none when the size could not be read and the tree\'s window stands in', async () => {

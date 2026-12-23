@@ -27,7 +27,9 @@ const NESTED: TreeDialect = {
   cutsAtScreen: false,
   cutsAtLater: true,
   padsTouchTargets: false,
-  listsFlattenedBeside: false,
+  listsLinksBeside: false,
+  listsWrappersBeside: false,
+  tellsClicks: false,
   judgesPresentations: false,
 };
 
@@ -36,12 +38,12 @@ describe('dialectOf — the root marks, read once', () => {
     expect(dialectOf(idb())).toEqual({ ...NESTED, ancestry: false, cutsAtLater: false, topLayerOnly: 'idb' });
   });
 
-  it("WDA's tree: frames unclipped, presented layers judged (its payload carries the visibility flags), nothing cut at a later node", () => {
-    expect(dialectOf(wda())).toEqual({ ...NESTED, framesUnclipped: true, cutsAtLater: false, judgesPresentations: true });
+  it("WDA's tree: frames unclipped, a row's link listed beside it and no wrapper asked about, presented layers judged (its payload carries the visibility flags), nothing cut at a later node", () => {
+    expect(dialectOf(wda())).toEqual({ ...NESTED, framesUnclipped: true, cutsAtLater: false, listsLinksBeside: true, judgesPresentations: true });
   });
 
   it("uiautomator's tree: cut at the screen and at a later node, touch targets padded, the active window only — which may hide the screen", () => {
-    expect(dialectOf(uiautomator())).toEqual({ ...NESTED, cutsAtScreen: true, padsTouchTargets: true, listsFlattenedBeside: true, activeWindow: 'mayHide' });
+    expect(dialectOf(uiautomator())).toEqual({ ...NESTED, cutsAtScreen: true, padsTouchTargets: true, listsLinksBeside: true, listsWrappersBeside: true, tellsClicks: true, activeWindow: 'mayHide' });
   });
 
   it("the window manager's word that the window is the screen alone (window-mark.ts) is read as such", () => {

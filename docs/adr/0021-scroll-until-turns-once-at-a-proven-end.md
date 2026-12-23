@@ -842,7 +842,8 @@ screen's own scroll view, the one drawn largest (`scroll-read.ts#mainScrollerOf`
    evidence, and the strokes would run to maxSwipes. Left out, the strokes go over the screen box and two unchanged
    trees end the call, as before A178 (tests/interact/scroll-end-turn.test.ts pins it for an empty table listed with
    its wrapper and two indicators, and that an Android dump with nothing clipping, an empty RecyclerView's, still ends
-   so).
+   so). Since A188 (2026-12-23) wrappers of nothing that run on past the frame are content along the axis they run on: a list of bare
+   rows is stroked along it and ends on decision 1's proof (ADR 0010's A188 amendment).
 3. The first residual under "Consequences and residuals" (a lazy list resting on a row boundary, one untaken stroke a
    false proof) now applies to absent targets under WDA too, where the two-stroke stop held them before.
 

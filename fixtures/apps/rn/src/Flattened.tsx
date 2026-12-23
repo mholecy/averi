@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
+import { Dimensions, Platform, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type HostInstance } from 'react-native';
 import type { Cell, Lab, Target } from './lab';
 import { useFrame } from './slot';
 
@@ -15,6 +15,12 @@ const STEP = 84;
 const TOP = 56;
 /** The rows' panel starts here, as a bottom sheet's scroll body does. */
 const PANEL_TOP = 48;
+/**
+ * How far rn-row's rows start below their place. iOS fades a scroll view's content out under the status bar (its
+ * scroll-edge effect), some 62 pt down on the lab's iPhone 17: a row there does not show its own colour, which the
+ * capture asks of it (scripts/truth/schema.ts#DRAWN).
+ */
+const ROWS_DOWN = Platform.OS === 'ios' ? 24 : 0;
 const WIDTH = 340;
 const INK = '#1F2933';
 
@@ -106,6 +112,7 @@ type Rows = Map<string, HostInstance>;
 export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   const rows = useRef<Rows>(new Map()).current;
   const isRows = cell.id === 'rn-row';
+  const top = isRows ? TOP - PANEL_TOP + ROWS_DOWN : TOP;
   // A touch that ends on a row, or on what the row holds in the JSX, is the row's `tap`; one on a cover is nobody's.
   const onTouchEnd = (e: GestureResponderEvent) => {
     for (const [tag, row] of rows) if ((row as unknown as { contains(node: unknown): boolean }).contains(e.target)) lab.event('tap', tag);
@@ -113,9 +120,9 @@ export function FlattenedScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   return (
     <View style={styles.screen}>
       <ScrollView testID={`lab.${cell.id}.list`} style={isRows ? styles.panel : styles.list} onTouchEnd={onTouchEnd}>
-        <View style={{ height: TOP + STEP * (1 + Math.max(...cell.targets.map((t) => t.slot))) }}>
+        <View style={{ height: TOP + (isRows ? ROWS_DOWN : 0) + STEP * (1 + Math.max(...cell.targets.map((t) => t.slot))) }}>
           {cell.targets.map((t) => (
-            <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: TOP + STEP * t.slot - (isRows ? PANEL_TOP : 0) }, !isRows && thirdOf(t.tag)]}>
+            <View key={t.tag} style={[styles.place, { left: (Dimensions.get('screen').width - WIDTH) / 2, top: top + STEP * t.slot }, !isRows && thirdOf(t.tag)]}>
               {isRows ? <LinkRow cell={cell} target={t} lab={lab} rows={rows} /> : <Wrapped cell={cell} target={t} lab={lab} />}
             </View>
           ))}

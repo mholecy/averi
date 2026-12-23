@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { everyNode, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, type GestureBand, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { AfterDismissalTap, KeyboardWithoutDismissal, type KeyboardDismissal } from '../../src/interact/keyboard.js';
 import { AVERIS_OWN, configuredStrategies, nextMove, type DismissalGround } from '../../src/interact/keyboard-dismissal.js';
@@ -153,7 +153,7 @@ function screenWith(content: UiNode[], after: UiNode[] = [], band: Rect = BAND):
   return { tree, target };
 }
 /** Averi's own strategies on `tree`: the drag's from/to, or every skip line. */
-async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 & { gestureBand?: number } = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
+async function dragOn({ tree, target }: { tree: UiNode; target: UiNode }, viewport: typeof IPHONE_17 & { gestureBand?: GestureBand } = IPHONE_17): Promise<{ from: Point; to: Point } | readonly string[]> {
   const fake = new FakeAdapter({ s: tree }, 's');
   fake.keyboard = undefined;
   fake.viewportSize = viewport;
@@ -199,7 +199,16 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
     const { tree, target } = screenWith([], [], { x: 0, y: 860, width: 402, height: 14 });
     target.rect = { x: 20, y: 862, width: 362, height: 10 };
     expect(await dragOn({ tree, target })).toEqual({ from: { x: 201, y: 846 }, to: { x: 201, y: 726 } });
-    expect(await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: 840 })).toEqual({ from: { x: 201, y: 830 }, to: { x: 201, y: 710 } });
+    expect(await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: { upright: 840, sideways: 382 } })).toEqual({ from: { x: 201, y: 830 }, to: { x: 201, y: 710 } });
+  });
+
+  it('held sideways, never in the zone there (A219): above the sideways band\'s line 382', async () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    const target = node({ role: 'textfield', identifier: 'low', rect: { x: 20, y: 393, width: 834, height: 8 } });
+    const scroller = node({ role: 'scrollable', rect: wide, children: [target] });
+    const tree = node({ role: 'container', rect: wide, children: [node({ role: 'container', rect: wide, children: [scroller] }), bandNode({ x: 0, y: 392, width: 874, height: 10 })] });
+    expect((await dragOn({ tree, target }) as { from: Point }).from).toEqual({ x: 437, y: 382 });
+    expect((await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: { upright: 840, sideways: 382 } }) as { from: Point }).from).toEqual({ x: 437, y: 374 });
   });
 
   it('a screen full of controls above the keyboard: no point, and the skip line says so', async () => {

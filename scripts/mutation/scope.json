@@ -33,7 +33,7 @@
     "group": "interact",
     "tests": ["tests/interact/fill-landing.test.ts"],
     "floor": 96,
-    "baseline": "97.43 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 428 mutants, 416 killed, 1 timeout, 11 survived — A28's run with fill-refetch.ts and fill-type.ts read the same. v1.0.0's Gate A had it at 99.53 % (docs/releases/v1.0.0/mutate.log.txt), and A28's alone run at 98.83 %: in both, mutants only fill-landing.test.ts's small-alphabet sweep reaches were counted killed when the sweep passed vitest's 5 s test timeout on a loaded host (ADR 0038's A98 amendment). The floor stays at 96, 1.43 under this score"
+    "baseline": "97.03 % on 2026-12-23 (A192: `orHeld` and `appendProvenBy`, a masked count a placeholder may explain, tested directly; `npm run mutate -- --group interact --force --mutate` its changed modules, cold, 12 s at load 12, on 71f1044f): 471 mutants, 456 killed, 1 timeouts counted killed, 14 survived. The floor stays"
   },
   "src/interact/fill-type.ts": {
     "group": "interact",
@@ -73,27 +73,27 @@
   },
   "src/ui-tree/draw-order.ts": {
     "group": "draw-order",
-    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
+    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts", "tests/interact/control-at-centre.test.ts"],
     "floor": 89,
-    "baseline": "91.06 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group draw-order --force --mutate src/ui-tree/draw-order.ts` at d38ce706, cold, 54 s): 962 mutants, 871 killed, 5 timeouts counted killed, 85 survived, 1 without coverage. The floor stays"
+    "baseline": "91.44 % on 2026-12-23 (A230's WebDriverAgent half, A236's centreControlOf; `npm run mutate -- --group draw-order --force --mutate` its changed modules, cold, 113 s at load 39.85, on 0e47ae1b): 1087 mutants, 974 killed, 20 timeouts counted killed, 92 survived, 1 without coverage. The floor stays"
   },
   "src/ui-tree/dialect.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/dialect.test.ts"],
     "floor": 95,
-    "baseline": "100 % on 2026-11-13 (A45 review round 1) on direct kills: 42 mutants, 42 killed by tests/ui-tree/dialect.test.ts alone, 0 timeouts, 0 survived (a one-off Stryker run mutating dialect.ts with only that test file, cold). In the cold group run (`npm run mutate -- --group core --force`, 419 s at load 4 → 19) it reads 100 % as 20 killed and 22 timeouts: every reader asks the dialect, so a wrong field hangs a scroll loop in another suite before dialect.test.ts reports. The core and scene group runs stayed at their floors. Floor 95 (the row's bar)"
+    "baseline": "100.00 % on 2026-12-23 (A188's bare lists, A219's sideways band, A230's two dialect marks; `npm run mutate -- --group core --force --mutate` its changed modules, cold, 63 s at load 24.41, on 0e47ae1b): 56 mutants, 56 killed, 0 survived. The floor stays"
   },
   "src/ui-tree/geometry.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/geometry*.test.ts"],
     "floor": 95,
-    "baseline": "97.36 % on 2026-12-12 (A221's triage of A201's survivor; `npm run mutate -- --group core --force`, cold, 509 s, on main 0221ee29): 683 mutants, 661 killed, 4 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and gestureLine's `top === undefined` made false, equivalent (an undefined top fails both comparisons after it and is returned as it is; the guard narrows the type)"
+    "baseline": "97.17 % on 2026-12-23 (A188's bare lists, A219's sideways band, A230's two dialect marks; `npm run mutate -- --group core --force --mutate` its changed modules, cold, 63 s at load 24.41, on 0e47ae1b): 672 mutants, 653 killed, 19 survived. The floor stays"
   },
   "src/ui-tree/scroll-clips.ts": {
     "group": "core",
     "tests": ["tests/ui-tree/scroll-clips*.test.ts"],
     "floor": 91,
-    "baseline": "93.84 % on 2026-12-12 (A193: core split into core, draw-order, interact and adapters; the A178 and A186 mainScrollViews code since the 93.14 % entry, 525 → 584 mutants; `npm run mutate -- --group core --force`, cold, 91 s at load 15–24, on fix/a193): 584 mutants, 548 killed, 36 survived, 0 timeouts, 0 without coverage. Six were timeouts under the loaded single core run and survive now, all equivalent: clipsOf's walk storing a chain only when it is not empty (`chain.length > 0` made true or `>= 0`: cutChain reads an absent chain as `[]`, the same as an empty one stored) and a parent only when the clipping chain below is not empty (`below.length > 0` made true or `>= 0`: a node with an empty chain has no flush edge, so judged returns before the parent loop, and that loop stops at an ancestor whose chain is empty, which one stored parent more does not reach), and withinOf's memo (`drawn === undefined` made true: the same walk redone per call, cost only; `within !== undefined` made true: an undefined stored is read back as undefined) — as the two equivalents of the walk scrollViewsOf shares with drawnIn the 93.14 % entry names. Floor 90 → 91, two under the score's whole number"
+    "baseline": "93.80 % on 2026-12-23 (A188's bare lists, A219's sideways band, A230's two dialect marks; `npm run mutate -- --group core --force --mutate` its changed modules, cold, 63 s at load 24.41, on 0e47ae1b): 597 mutants, 560 killed, 37 survived. The floor stays"
   },
   "src/ui-tree/selectors.ts": {
     "group": "core",
@@ -121,15 +121,15 @@
   },
   "src/ui-tree/standing.ts": {
     "group": "scene",
-    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
+    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts", "tests/interact/control-at-centre.test.ts"],
     "floor": 93,
-    "baseline": "94.94 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group scene --force --mutate src/ui-tree/reading-order.ts,src/ui-tree/standing.ts` at d38ce706, cold, 169 s): 1107 mutants, 1051 killed, 50 survived, 6 without coverage. The floor stays"
+    "baseline": "95.45 % on 2026-12-23 (A230's WebDriverAgent half, A236's control at the centre; `npm run mutate -- --group scene --force --mutate` its changed modules, cold, 217 s at load 36.58, on 0e47ae1b): 1120 mutants, 1061 killed, 8 timeouts counted killed, 45 survived, 6 without coverage. The floor stays. The timeouts are the load's: the same earlier run read 94.91 % with none"
   },
   "src/ui-tree/reading-order.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
     "floor": 86,
-    "baseline": "91.11 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group scene --force --mutate src/ui-tree/reading-order.ts,src/ui-tree/standing.ts` at d38ce706, cold, 169 s): 225 mutants, 189 killed, 16 timeouts counted killed, 20 survived. The floor stays"
+    "baseline": "94.71 % on 2026-12-23 (A230's WebDriverAgent half, A236's control at the centre; `npm run mutate -- --group scene --force --mutate` its changed modules, cold, 217 s at load 36.58, on 0e47ae1b): 227 mutants, 196 killed, 19 timeouts counted killed, 12 survived. The floor stays. The timeouts are the load's: an hour earlier, before a rename, `--concurrency 12` at load 23 read 91.19 % with 6 of them, the figure to compare with"
   },
   "src/ui-tree/later-edges.ts": {
     "group": "scene",
@@ -137,11 +137,17 @@
     "floor": 95,
     "baseline": "97.28 % on 2026-12-02 (round w1c at close, its tests unchanged; A102's scene changes beside it; `npm run mutate -- --group scene --force`, cold, 140 s): 147 mutants, 143 killed, 4 survived. The floor stays"
   },
+  "src/ui-tree/frame-shown.ts": {
+    "group": "scene",
+    "tests": ["tests/verify/eyes-listed-beside-wda.test.ts"],
+    "floor": 90,
+    "baseline": "92.70 % on 2026-12-23 (joined; A230's WebDriverAgent half, A236's control at the centre; `npm run mutate -- --group scene --force --mutate` its changed modules, cold, 217 s at load 36.58, on 0e47ae1b): 137 mutants, 127 killed, 9 survived, 1 without coverage. Floor 90, two under the score's whole number"
+  },
   "src/ui-tree/listed-beside.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/listed-beside.test.ts"],
     "floor": 97,
-    "baseline": "99.50 % on 2026-12-23 (A230, joined: the shapes React Native lists beside a target, each rule bound from both sides, and the words that name one; tests/verify/eyes-listed-beside.test.ts, whose pngs took the group to 435 s, is left out; `npm run mutate -- --group scene --force`, cold, 170 s): 201 mutants, 200 killed, 1 survived, equivalent — nestedRunOf's `parent !== undefined` made true (only the tree's root has no parent, and no target is it), 0 without coverage. Floor two under the score's whole number"
+    "baseline": "99.51 % on 2026-12-23 (A230's WebDriverAgent half, A236's control at the centre; `npm run mutate -- --group scene --force --mutate` its changed modules, cold, 217 s at load 36.58, on 0e47ae1b): 206 mutants, 205 killed, 1 survived. The floor stays"
   },
   "src/ui-tree/remedy-text.ts": {
     "group": "scene",
@@ -339,7 +345,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/lab-emu.test.ts"],
     "floor": 98,
-    "baseline": "99.74 % on 2026-11-11 (T20a code review: its readers and hand lines imported from ../chooser-readers.ts, the handler query handlersArgv; cold, 243 s): 389 mutants, 1 survived, 3 timeouts — the same equivalent"
+    "baseline": "99.74 % on 2026-12-23 (A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 389 mutants, 385 killed, 3 timeouts counted killed, 1 survived. The floor stays"
   },
   "scripts/truth/batch/runner-lines.ts": {
     "group": "batch",
@@ -357,7 +363,7 @@
     "group": "batch",
     "tests": ["tests/truth/batch/runner.test.ts"],
     "floor": 97,
-    "baseline": "99.46 % on 2026-11-11 (A21: BatchResult, the setExitCode backstop; cold, `--group core --force --mutate`): 551 mutants, 0 survived, 3 without coverage"
+    "baseline": "99.10 % on 2026-12-23 (A234: the run's commit handed to needs and blocks, tested directly; `npm run mutate -- --group batch --force --mutate` its changed modules, cold, 16 s at load 10, on 71f1044f): 554 mutants, 549 killed, 2 survived, 3 without coverage. The floor stays"
   },
   "scripts/truth/batch/lab-lines.ts": {
     "group": "lab",
@@ -375,19 +381,25 @@
     "group": "lab",
     "tests": ["tests/truth/batch/android-lab.test.ts", "tests/truth/batch/lab-batch.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-11-05 (T2b-1: chooserStretch passes one cleanup label to both paths; cold): 181 mutants, 0 survived"
+    "baseline": "100.00 % on 2026-12-23 (A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 181 mutants, 181 killed, 0 survived. The floor stays"
+  },
+  "scripts/truth/batch/android-rn.ts": {
+    "group": "lab",
+    "tests": ["tests/truth/batch/android-rn.test.ts"],
+    "floor": 93,
+    "baseline": "95.56 % on 2026-12-23 (joined; A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 135 mutants, 129 killed, 4 survived, 2 without coverage, 1 runtime error not counted. Floor 93, two under the score's whole number"
   },
   "scripts/truth/batch/lab-build.ts": {
     "group": "lab",
     "tests": ["tests/truth/batch/lab-build.test.ts", "tests/truth/batch/lab-batch.test.ts"],
     "floor": 98,
-    "baseline": "100 % on 2026-12-23 (A188's measurement run: the catalog's check and the iOS build taken out as staleCatalog and buildIosApp, the destination a parameter; `npm run mutate -- --group lab --force`, cold, 344 s): 319 mutants, 0 survived"
+    "baseline": "99.70 % on 2026-12-23 (A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 336 mutants, 335 killed, 1 survived. The floor stays"
   },
   "scripts/truth/batch/lab-run.ts": {
     "group": "lab",
     "tests": ["tests/truth/batch/lab-run.test.ts"],
     "floor": 93,
-    "baseline": "95.60 % on 2026-12-01 (A98: the chooser block's own open refused after its needs were met, B_BUILD carried to the Android build's bound, and leftLine's tail at index 0 (`at < 0` as `at <= 0`, which T24's baseline in the ledger called equivalent: no real line starts with its tail, a synthetic one does; T24 had the B_BUILD bound untested and `!opened.ok` unreachable under the fakes), killed by tests/truth/batch/lab-run.test.ts; `npm run mutate -- --group lab --force`, cold, alone, 299 s at load 4 → 10, on test/a98-mutation-batch-group a5196811): 183 mutants, 174 killed, 3 survived, 5 without coverage, 1 runtime error — v1.0.0's Gate A had it at 93.41 %, 0.41 over its floor. What is left cannot be killed through labRun: the chooser block's no-APK guard (its condition and two strings, 4 mutants: the android need's check sets the pulled APK before any block it lets run), ACCEPTED's empty list given an entry no preferred block holds, and the CLI entry (3). The floor stays"
+    "baseline": "95.02 % on 2026-12-23 (A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 201 mutants, 191 killed, 5 survived, 5 without coverage, 1 runtime error not counted. The floor stays"
   },
   "scripts/truth/batch/lab-run-ios.ts": {
     "group": "lab",
@@ -399,7 +411,7 @@
     "group": "lab",
     "tests": ["tests/truth/batch/standing.test.ts", "tests/truth/batch/lab-run.test.ts", "tests/truth/batch/lab-run-ios.test.ts"],
     "floor": 97,
-    "baseline": "99.00 % on 2026-12-01 (A98, unchanged since A34's code review; the same A98 lab run): 301 mutants, 296 killed, 2 timeouts (counted killed), 2 survived, 1 without coverage — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays"
+    "baseline": "99.01 % on 2026-12-23 (A234: the React Native block, its need and the Gradle build it shares; `npm run mutate -- --group lab --force --mutate` its changed modules, cold, 82 s at load 6 to 11, on aa62f647): 304 mutants, 299 killed, 2 timeouts counted killed, 2 survived, 1 without coverage. The floor stays"
   },
   "scripts/release/pack-files.ts": {
     "group": "lab",

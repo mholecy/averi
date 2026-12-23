@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { UiNode } from '../../src/adapters/types.js';
 import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
@@ -47,13 +48,29 @@ describe('swipe response line', () => {
     );
   });
 
-  it('gestureZoneNote: a start at or below iOS\'s gesture band, in portrait — none above it, with no band, or in landscape (A201)', () => {
-    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
-    expect(gestureZoneNote({ x: 201, y: 850 }, iphone)).toBe("the start (201,850) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
-    expect(gestureZoneNote({ x: 201, y: 840 }, iphone)).toBeDefined();
-    expect(gestureZoneNote({ x: 201, y: 839 }, iphone)).toBeUndefined();
-    expect(gestureZoneNote({ x: 201, y: 850 }, { width: 402, height: 874 })).toBeUndefined();
-    expect(gestureZoneNote({ x: 201, y: 850 }, { width: 874, height: 402, gestureBand: 840 })).toBeUndefined();
+  const up = (x: number, y: number) => ({ from: { x, y }, to: { x, y: y - 200 } });
+
+  it('gestureZoneNote: a start at or below iOS\'s gesture band, in portrait — none above it or with no band (A201)', () => {
+    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
+    expect(gestureZoneNote(up(201, 850), iphone)).toBe("the start (201,850) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
+    expect(gestureZoneNote(up(201, 840), iphone)).toBeDefined();
+    expect(gestureZoneNote(up(201, 839), iphone)).toBeUndefined();
+    expect(gestureZoneNote(up(201, 850), { width: 402, height: 874 })).toBeUndefined();
+  });
+
+  it('gestureZoneNote: held sideways, the sideways band — told by the size, or by a coordinate past the upright screen\'s width; a stroke that fits it upright gets none (A219)', () => {
+    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
+    const right = { from: { x: 437, y: 390 }, to: { x: 437, y: 200 } };
+    expect(gestureZoneNote(right, iphone)).toBe("the start (437,390) lies in iOS's home-indicator zone (y ≥ 382), where iOS may take the drag as a system gesture");
+    expect(gestureZoneNote({ from: { x: 100, y: 382 }, to: { x: 700, y: 390 } }, iphone)).toBeDefined();
+    expect(gestureZoneNote({ from: { x: 437, y: 381 }, to: { x: 437, y: 200 } }, iphone)).toBeUndefined();
+    expect(gestureZoneNote(up(201, 390), iphone)).toBeUndefined();
+    expect(gestureZoneNote(up(201, 390), { ...iphone, width: 874, height: 402 })).toContain('(y ≥ 382)');
+    expect(gestureZoneNote(right, { width: 402, height: 874 })).toBeUndefined();
+    // A height the sideways screen does not have, at either end: the screen is upright, the stroke running off its side.
+    expect(gestureZoneNote({ from: { x: 50, y: 600 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
+    expect(gestureZoneNote({ from: { x: 50, y: 390 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
+    expect(gestureZoneNote({ from: { x: 50, y: 860 }, to: { x: 420, y: 860 } }, iphone)).toContain('(y ≥ 840)');
   });
 
   describe('sideGestureNote: a start in an Android side gesture inset moving mainly inward — the back gesture\'s shape (A228)', () => {
@@ -139,11 +156,11 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   /** The measured idb empty tree, normalized: a 0×0 root with one empty other child. */
   const emptyTree = () => node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] });
   const pinScreen = () => screen(el({ role: 'button', label: 'Forgot PIN?' }), el({ role: 'text', label: 'Enter your PIN' }));
-  const match = (selector: string, ...matched: unknown[]) => ({ selector, matched });
+  const match = (selector: string, ...matched: Omit<UiNode, 'children'>[]) => ({ selector, matched });
 
   it('says nothing when the selector matched, whatever the tree', () => {
-    expect(snapshotNote(pinScreen(), { match: match('role:button', {}) })).toBeUndefined();
-    expect(snapshotNote(emptyTree(), { match: match('role:container', {}) })).toBeUndefined();
+    expect(snapshotNote(pinScreen(), { match: match('role:button', el({})) })).toBeUndefined();
+    expect(snapshotNote(emptyTree(), { match: match('role:container', el({})) })).toBeUndefined();
   });
 
   it('says nothing for an unfiltered tree that carries content', () => {
@@ -297,5 +314,24 @@ describe("ui_snapshot's note on a secure field read with no bullet (ADR 0043, th
     );
     expect(snapshotNote(screen(pw), { match: { selector: 'id:pw', matched: [pw] }, withNoBullet: [pw] })).toBe(LINE('textfield id:pw (0,40 100x10)', 8));
     expect(snapshotNote(screen(pw), { withNoBullet: [] })).toBeUndefined();
+  });
+
+  it('an idb tree: who names the placeholder is said once, after the fields', () => {
+    const [pw, pin] = [printed(), printed({ identifier: 'pin' })];
+    const idb = { ...screen(pw, pin), flatList: true as const };
+    expect(snapshotNote(idb, { withNoBullet: [pw, pin] })).toBe(
+      [LINE('textfield id:pw (0,40 100x10)', 8), LINE('textfield id:pin (0,40 100x10)', 8), 'idb names no placeholder; app.ios.treeSource: wda names it apart'].join('\n'),
+    );
+    expect(snapshotNote(idb, { withNoBullet: [] })).toBeUndefined();
+  });
+
+  it('a placeholder of the mask character is said of the listed fields alone', () => {
+    const dots = (identifier: string) => printed({ identifier, label: null, value: '••••', placeholder: '••••', maskChar: '•' });
+    const [a, b] = [dots('a'), dots('b')];
+    const line = (id: string) => `textfield id:${id} (0,40 100x10): its placeholder is 4 bullets, so it reads the same empty or holding 4 typed characters — the tree cannot tell which`;
+    expect(snapshotNote(screen(a, b))).toBe([line('a'), line('b')].join('\n'));
+    expect(snapshotNote(screen(a, b), { match: { selector: 'id:b', matched: [b] } })).toBe(line('b'));
+    const one = printed({ identifier: 'one', label: null, value: '•', placeholder: '•', maskChar: '•' });
+    expect(snapshotNote(screen(one))).toBe('textfield id:one (0,40 100x10): its placeholder is 1 bullet, so it reads the same empty or holding 1 typed character — the tree cannot tell which');
   });
 });

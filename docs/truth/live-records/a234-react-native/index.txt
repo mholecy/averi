@@ -1,0 +1,3 @@
+A234: every Android case of the lab's React Native app, averi_lab (Android 13, API 33), 2026-12-23, main 68ea54b7.
+node --import tsx scripts/truth/live.ts --app react-native --serial emulator-5556 --groups forms,visibility,ensure,carousel --record android-rn.json
+53 cases in 7 min 24 s: 51 ok, 1 loud (tap:rn-wrapper.O, filed in live-known.ts), 1 mismatch (rfe3, expected by design).

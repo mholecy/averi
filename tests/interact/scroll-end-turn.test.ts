@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, type Rect, type UiNode, type ScrollAxis } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import type { RoundRules } from '../../src/interact/scroll-rounds.js';
 import { describeScrollResult } from '../../src/interact/scroll-text.js';
@@ -86,7 +86,7 @@ describe('the end proof — the tree lists where a scroll view\'s content ends (
 
   it('strokedContent asks it of the scroll view the last stroke SENT went over, the edge the stroke\'s direction brings content in through', () => {
     const scene = sceneOf(CAPTURE);
-    const facts = { tree: CAPTURE, scene, mainScroller: mainScrollerOf(CAPTURE, scene, () => false) };
+    const facts = { tree: CAPTURE, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(CAPTURE, scene, () => false, along) };
     const f = [...everyNode(CAPTURE)].find((n) => n.identifier === F);
     const seen = seeRead(startStrokes(), { facts, keyboard: undefined, target: f });
     const plan = planStroke(seen, { kind: 'full', toward: 'up', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: f } });
@@ -203,6 +203,72 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
       'failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, '
         + 'or the swipes were not taken)',
     );
+  });
+
+  it('a target not in the tree over a list of rows that name nothing (A188): stroked inside the list, which ends the '
+    + 'call at its end', () => {
+    // React Native's bare rows as the lab measured them, the content `up` points on.
+    const listed = (up: number): Row => {
+      const tree = parseWdaSource(readFileSync(new URL('../../docs/truth/live-records/ios-measure/a188/rn-bare-rows.wda.json', import.meta.url), 'utf8'));
+      const list = [...everyNode(tree)].find((n) => n.role === 'scrollable')!;
+      const move = (n: UiNode): void => {
+        n.rect = { ...n.rect, y: n.rect.y - up };
+        n.children.forEach(move);
+      };
+      move(list.children[0]);
+      return { tree, found: [] };
+    };
+    const end = 2305 - 751;
+    const played = play({ ...IPHONE, direction: 'down', maxSwipes: 6 }, [listed(0), listed(800), listed(end), listed(end)]);
+    // The list is 0,124 402x751: over the screen box the strokes would run 201,699 → 201,175.
+    const stroke = { from: { x: 201, y: 724 }, to: { x: 201, y: 274 } };
+    expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []))).toEqual([stroke, stroke, stroke]);
+    expect(failureOf(played, 'id:"nope"').message).toContain('ending at its bottom — content exhausted');
+  });
+
+  it('a blank scroll view behind a list that names its rows does not take its strokes (A188): a full-screen pager of '
+    + 'blank pages, or a full-screen vertical one', () => {
+    const screen: Rect = { x: 0, y: 0, width: 402, height: 874 };
+    const frame = (rect: Rect): UiNode => node({ role: 'container', rect });
+    const pager = node({ role: 'scrollable', rect: screen, children: [0, 1, 2].map((i) => frame({ ...screen, x: i * 402 })) });
+    const page = node({ role: 'scrollable', rect: screen, children: [frame({ ...screen, height: 3000 })] });
+    const rows = Array.from({ length: 30 }, (_, i) => node({ role: 'text', label: `Row ${i}`, rect: { x: 0, y: 300 + i * 50, width: 402, height: 50 } }));
+    const list = node({ role: 'scrollable', rect: { x: 0, y: 300, width: 402, height: 500 }, children: rows });
+    for (const behind of [pager, page]) {
+      const tree = node({ role: 'container', unclippedFrames: true, rect: screen, children: [behind, list] });
+      const row: Row = { tree, found: [] };
+      const played = play({ ...IPHONE, direction: 'down', maxSwipes: 2 }, [row, row, row]);
+      const strokes = played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []));
+      const over = { from: { x: 201, y: 700 }, to: { x: 201, y: 400 } };
+      expect(strokes).toEqual([over, over]);
+    }
+  });
+
+  it('a scroll view of bare rows is stroked along its own axis only (A188): across it the strokes go over the screen '
+    + 'box, never refused', () => {
+    const screen: Rect = { x: 0, y: 0, width: 402, height: 874 };
+    const bare = (rect: Rect, content: Rect): UiNode => node({ role: 'scrollable', rect, children: [node({ role: 'container', rect: content })] });
+    const carousel = (y: number, height: number) => bare({ x: 0, y, width: 402, height }, { x: 0, y, width: 1400, height });
+    const list = bare({ x: 0, y: 600, width: 402, height: 200 }, { x: 0, y: 600, width: 402, height: 2000 });
+    // As WDA lists UIKit's table of bare rows: nothing but a scroll bar.
+    const frame = { x: 0, y: 300, width: 402, height: 574 };
+    const table = node({ role: 'scrollable', scrollAxis: 'vertical', rect: frame, children: [
+      node({ role: 'container', label: 'Vertical scroll bar, 3 pages', value: '0 %', rect: { x: 369, y: 300, width: 30, height: 540 },
+        children: [node({ role: 'container', rect: { x: 396, y: 800, width: 3, height: 7 } })] }),
+    ] });
+    const strokes = (children: UiNode[], direction: 'down' | 'right') => {
+      const row: Row = { tree: node({ role: 'container', unclippedFrames: true, rect: screen, children }), found: [] };
+      const played = play({ ...IPHONE, direction, maxSwipes: 1 }, [row, row]);
+      return played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []));
+    };
+    const down = { from: { x: 201, y: 699 }, to: { x: 201, y: 175 } };
+    const right = { from: { x: 322, y: 437 }, to: { x: 80, y: 437 } };
+    expect(strokes([carousel(100, 150), table], 'down')).toEqual([down]);
+    expect(strokes([carousel(100, 150), table], 'right')).toEqual([{ from: { x: 322, y: 175 }, to: { x: 80, y: 175 } }]);
+    expect(strokes([list], 'right')).toEqual([right]);
+    // The larger carousel does not take the smaller list's strokes, nor the list the carousel's.
+    expect(strokes([carousel(100, 400), list], 'down')).toEqual([{ from: { x: 201, y: 760 }, to: { x: 201, y: 640 } }]);
+    expect(strokes([carousel(100, 150), list], 'right')).toEqual([{ from: { x: 322, y: 175 }, to: { x: 80, y: 175 } }]);
   });
 
   it('Android: a target not in the tree over an empty RecyclerView (uiautomator marks it `scrollable="false"`, so '

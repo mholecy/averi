@@ -123,11 +123,11 @@ export interface TreeFacts extends Look<Pick<RoundRead, 'ofKeyboard'>> {
   /**
    * The screen's own scroll view (`mainScrollerOf`), for a stroke while the target's own container is not known (it
    * has not been read yet): the largest clipping container where some node clips (Android; none where nothing clips),
-   * else the scroll view drawn largest on the screen, listing content, that no presented screen covers (WDA). Undefined
-   * when the tree has none, when a typed layer (an alert) is presented over the screen or listed alone, and on idb's
-   * flat list.
+   * else the scroll view drawn largest on the screen, listing content, that no presented screen covers (WDA), else the
+   * largest of bare rows that scrolls along `along`, the stroke's axis. Undefined when the tree has none, when a typed
+   * layer (an alert) is presented over the screen or listed alone, and on idb's flat list.
    */
-  mainScroller: Rect | undefined;
+  mainScroller(along: ScrollAxis): Rect | undefined;
   /**
    * A cheap fingerprint of the WHOLE tree (ui-tree/screen-identity.ts
    * #treeFingerprint) — every node's role, label, identifier, value and
@@ -170,7 +170,7 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
   // Told the order the eyes saw, on the read that asked them (`RoundRead.seen`): the same told look as the tap's (ui-tree/eyes.ts#judgedWithOrder).
   const look = seen === undefined ? lookAt(tree, { ofKeyboard }) : lookTold({ tree, reading: { ofKeyboard } }, seen);
   // The look's members through getters: derived on first use, as the look derives them (a spread would evaluate them).
-  let main: { readonly rect: Rect | undefined } | undefined;
+  const main = new Map<ScrollAxis, Rect | undefined>();
   return {
     tree,
     reading: look.reading,
@@ -180,9 +180,9 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
     get keyboard() {
       return look.keyboard;
     },
-    get mainScroller() {
-      main ??= { rect: mainScrollerOf(tree, look.scene, ofKeyboard) };
-      return main.rect;
+    mainScroller(along) {
+      if (!main.has(along)) main.set(along, mainScrollerOf(tree, look.scene, ofKeyboard, along));
+      return main.get(along);
     },
     fingerprint: treeFingerprint(tree),
     loading: showsProgress(tree),
@@ -201,11 +201,12 @@ function factsOf({ tree, ofKeyboard, seen }: Pick<RoundRead, 'tree' | 'ofKeyboar
  *   (presentation.ts#Presentation.topmost: an alert, an action sheet, a popover, a dialog), or the one it lists alone
  *   (presentation.ts#Presentation.alone: its root marked so), is a TYPED one, whose element takes every touch and is no
  *   list — the screen box then, and over a layer drawn over the screen the stroke guard's presented stop
- *   (stroke-plan.ts#planStroke's `hold`); none when none is left;
+ *   (stroke-plan.ts#planStroke's `hold`); none when none is left. The views that list content first, then those of bare
+ *   rows that scroll along `along`: one across the stroke is no main scroller, so it never refuses it (A188);
  * - `none` and `untold` (idb's flat list, which lists no scroll view): undefined.
- * Derived when first asked (`factsOf`'s getter): the scene's draw order, which the judgement asks for anyway.
+ * Derived when first asked along an axis (`factsOf`): the scene's draw order, which the judgement asks for anyway.
  */
-export function mainScrollerOf(tree: UiNode, scene: Pick<Scene, 'clips' | 'order'>, ofKeyboard: (node: UiNode) => boolean): Rect | undefined {
+export function mainScrollerOf(tree: UiNode, scene: Pick<Scene, 'clips' | 'order'>, ofKeyboard: (node: UiNode) => boolean, along: ScrollAxis): Rect | undefined {
   const answer = scene.clips.mainScrollViews(screenOf(tree), ofKeyboard);
   switch (answer.kind) {
     case 'clipping':
@@ -213,7 +214,7 @@ export function mainScrollerOf(tree: UiNode, scene: Pick<Scene, 'clips' | 'order
     case 'drawn': {
       const { topmost, alone } = scene.order.presentation;
       if ([topmost, alone].some((layer) => layer !== undefined && isTyped(layer.kind))) return undefined;
-      const main = answer.views.find((n) => scene.order.presentedOver(n) === undefined);
+      const main = [...answer.views, ...answer.bare.filter((v) => v.axis === along).map((v) => v.node)].find((n) => scene.order.presentedOver(n) === undefined);
       return main === undefined ? undefined : { ...main.rect };
     }
     case 'none':

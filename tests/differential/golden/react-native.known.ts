@@ -1,4 +1,4 @@
-import { ADB_STROKE, ANDROID_RN, IOS_RN, keys, type KnownFile } from './known.js';
+import { ADB_STROKE, ANDROID_RN, IDB_STROKE, IOS_RN, keys, type KnownFile } from './known.js';
 
 // The react-native family's ratchet (fixtures/apps/cells/react-native.json, round 7): rn-field, captured from the
 // React Native lab app (fixtures/apps/rn) on both platforms — calibration.json #18's field half. No known mismatch:
@@ -30,11 +30,19 @@ const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 // V and I, real covers, refused.
 // Red by decision: O, whose wrapper starts inside the header and so lies whole in it, is asked no question; S, a real
 // cover in its row's own colour, is refused on its colour, which truth measures as the row's.
+// rn-wrapper on iOS (captured 2026-12-23 by the owner's `npm run truth:measure:ios`): green under WDA — its visibility
+// tells K, V and I, held whole by a cover, from the wrappers (src/ui-tree/frame-shown.ts). Under idb nine rows stay red by
+// decision, the source's limit: idb lists no bare View, so K's, V's and I's covers are not there to see, nor A, whose
+// wrapper is one accessibility element. rn-row's capture is owed: P's top was blurred by the scroll edge in the measure
+// run (docs/truth/live-records/ios-measure/index.txt). Expected of it, 29 checks a source: under WDA, S's colour known as
+// on Android; under idb, every row of a target idb lists nothing of (`testID` rows are bare Views) known.
 // rn-rtl (backlog A232, captured 2026-12-23): a target and an opaque panel in a slot sorted right to left (K, N) or left to
 // right (C); the eyes tell K's and C's panel over its target and N's beneath. No known mismatch.
 const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
 const ROW = `${ANDROID_RN}/rn-row.xml`;
+const WRAPPER_IDB = `${IOS_RN}/rn-wrapper.idb.json`;
 const OFFSET_WRAPPER = 'residual:ADR 0015 residual 6 — a wrapper that starts inside its content reads as drawn over it';
+const IDB_VIEW_UNLISTED = 'residual:ADR 0015 residual 4 — idb lists no bare React Native View, and nothing inside an accessible one';
 const SAME_COLOUR_COVER = 'residual:ADR 0024 residual 8 — a cover in its row\'s own colour';
 
 export const reactNative: KnownFile = {
@@ -47,6 +55,13 @@ export const reactNative: KnownFile = {
     ...keys(WRAPPER, ['O'], ['tap'], { cls: 'not tapped', kind: 'refused', calls: [], note: 'refused under its own wrapper, the reply saying it may be one', as: OFFSET_WRAPPER }),
     ...keys(WRAPPER, ['O'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming its own wrapper, saying it may be one', as: OFFSET_WRAPPER }),
     ...keys(WRAPPER, ['O'], ['scroll_until'], { cls: 'stopped', kind: 'refused', calls: [ADB_STROKE, ADB_STROKE, 'adb shell input swipe 540 444 540 1110 667'], note: 'strokes to clear its own wrapper, then fails', as: OFFSET_WRAPPER }),
+    ...([['K', '201 674', '#263238'], ['V', '201 758', '#BFAEE0'], ['I', '318 758', '#1F2933']] as const).flatMap(([t, at, seen]) => [
+      [`${WRAPPER_IDB} ${t} tap`, { cls: 'Tapped', kind: 'Tapped' as const, calls: [`idb ui tap ${at}`], note: 'idb: the cover is not listed', as: IDB_VIEW_UNLISTED }] as const,
+      [`${WRAPPER_IDB} ${t} colour`, { cls: `passed on ${seen}`, kind: 'PASS' as const, calls: [], note: 'idb: the cover is not listed', as: IDB_VIEW_UNLISTED }] as const,
+    ]),
+    ...keys(WRAPPER_IDB, ['A'], ['tap'], { cls: 'not tapped', kind: 'not found', calls: [], note: 'idb: the target is not listed, its wrapper being one accessibility element', as: IDB_VIEW_UNLISTED }),
+    ...keys(WRAPPER_IDB, ['A'], ['colour'], { cls: 'failed', kind: 'not found', calls: [], note: 'idb: the target is not listed, its wrapper being one accessibility element', as: IDB_VIEW_UNLISTED }),
+    ...keys(WRAPPER_IDB, ['A'], ['scroll_until'], { cls: 'stopped', kind: 'not found', calls: [IDB_STROKE, IDB_STROKE], note: 'idb: the target is not listed, its wrapper being one accessibility element', as: IDB_VIEW_UNLISTED }),
     ...keys(ROW, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, seen drawn over the row by what it shows past the row\'s edge', as: SAME_COLOUR_COVER }),
   ]),
   counts: {
@@ -66,6 +81,8 @@ export const reactNative: KnownFile = {
     [`${IOS_RN}/rn-format-eager.wda.json`]: 9,
     [BANNER_IDB]: 6,
     [`${IOS_RN}/rn-banner.wda.json`]: 6,
+    [WRAPPER_IDB]: 30,
+    [`${IOS_RN}/rn-wrapper.wda.json`]: 30,
     // rn-spinner and rn-disabled (D37/D50, D66): no targets, no row — what each source spells is pinned in
     // tests/adapters/uiautomator-lab-disabled-spinner.test.ts (uiautomator) and
     // tests/adapters/ios-lab-disabled-spinner.test.ts (idb, WDA).

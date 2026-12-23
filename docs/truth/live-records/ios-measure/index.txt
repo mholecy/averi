@@ -12,5 +12,7 @@ a219-iphone-17   FAIL  Insets and drags read. insets.wda.json is SpringBoard's t
 a219-iphone-air  PASS
 a219-ipad-pro-11 FAIL  As a219-iphone-17.
 a219-ipad-mini   PASS  Insets only, no drags.
-a230             FAIL  Both cells captured whole under idb and WebDriverAgent. The verdict is rn-row's P, whose own text
-                       leaves 89.5 % of it in its colour, under the capture's 90 %.
+a230             FAIL  Both cells captured whole under idb and WebDriverAgent. The verdict is rn-row's P: 89.5 % of it shows
+                       its own colour, under the 95 % a capture asks of an open target (scripts/truth/schema.ts#DRAWN).
+                       The cause is not its text: iOS's scroll-edge effect fades its top 6 pt out under the status bar.
+                       The lab screen now starts the rows 24 pt lower on iOS; this record is from before that.

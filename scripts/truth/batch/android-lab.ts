@@ -28,7 +28,7 @@ export const HANDLER_URLS: readonly string[] = ['averilab://shared/open', 'averi
 /** The chooser's dirty window's name. */
 export const CHOOSER_WINDOW = 'D55 chooser';
 /** The lab emulator as the how names it (lab-device.ts#LAB_AVD). */
-const LAB_EMULATOR = `${LAB_AVD} emulator`;
+export const LAB_EMULATOR = `${LAB_AVD} emulator`;
 
 const countText = (n: number | { why: string }): string => (typeof n === 'number' ? `${n}` : `not read (${n.why})`);
 

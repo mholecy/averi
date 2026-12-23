@@ -62,7 +62,8 @@ export interface FillResult extends TapSaid {
   /**
    * The fill was legal but suspicious: a masked field already held `held`
    * characters after focus and `clear` is off — typing APPENDS, and the
-   * length rule cannot tell that from a correct fill (see `landed`).
+   * length rule cannot tell that from a correct fill (see `landed`). Counted from the landed reading instead where the
+   * field's placeholder is itself a mask (fill-landing.ts#appendProvenBy).
    */
   maskedAppend?: { held: number };
   /** The matched node's role (the one tapped, typed into and read back). */
@@ -394,12 +395,14 @@ export interface OtherInput {
  *   `typed 4 characters but the field shows 5` and no remedy (D53).
  * - `length`: none of these — the lengths are all that can be said (also
  *   a partly masked reading, `•••••t`, whose content is not comparable).
+ * - `masked`: `orHeld`, what the field may have held instead of `held`, its placeholder being a mask that reads the
+ *   same (`••••`; ADR 0043, the A192 amendment).
  * Still a FAILURE in every case: a field that shows `Hello` for `hello` does
  * not hold the value asked for (a case-sensitive login, a code), and a
  * case-insensitive pass would hide exactly that.
  */
 export type Difference =
-  | { kind: 'masked'; held?: number }
+  | { kind: 'masked'; held?: number; orHeld?: number }
   | { kind: 'masked-said-plain' }
   | { kind: 'case'; positions: number }
   | { kind: 'same-length'; positions: number }

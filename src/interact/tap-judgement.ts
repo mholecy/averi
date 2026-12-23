@@ -1,6 +1,8 @@
 import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
-import { coverText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import { coverText, nodeText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import type { CentreControl } from '../ui-tree/draw-order.js';
+import { takesTap } from '../ui-tree/reading-order.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
 import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
@@ -244,6 +246,25 @@ export interface Aim {
   moved?: string;
   /** What lies on the target that the eyes read as its own wrapper (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
   liesOn?: string;
+  /** The control inside the target that its centre lies on: the tap goes to the centre all the same, and says so. */
+  landsOn?: LandsOn;
+}
+
+/** What a tap says of the control its target's centre lies on (ui-tree/draw-order.ts#Exposure.centreControl). */
+export interface LandsOn {
+  readonly said: string;
+  /** The target takes a tap itself, so which of the two took it is not told. */
+  readonly targetTakesTap?: true;
+}
+
+/**
+ * `LandsOn` of `node`. Where the tap went is said only of a control its source marks clickable (WDA and idb mark none),
+ * with no other that may lie over it there (ui-tree/draw-order.ts#CentreControl.untold).
+ */
+function landsOnText(node: UiNode, centre: Point, { node: control, untold }: CentreControl): LandsOn {
+  const on = `its centre (${centre.x},${centre.y}) is on ${nodeText(control)} inside it`;
+  if (takesTap(node) && !node.disabled) return { said: `${on}, and either may have taken the tap`, targetTakesTap: true };
+  return { said: control.clickable === true && untold !== true ? `${on}: the tap went to that` : on };
 }
 
 /**
@@ -346,7 +367,11 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
       throw new ClippedRefusal(told.refusal(`${cut} — ${touchRemedyText(standing, keyboard)}`));
     }
     case 'reachable': {
-      if (standing.moved === undefined) return { point: standing.at };
+      if (standing.moved === undefined) {
+        const { centreControl } = standing.facts;
+        if (centreControl === undefined) return { point: standing.at };
+        return { point: standing.at, landsOn: landsOnText(told.node, centre, centreControl) };
+      }
       const { at: point, moved } = standing;
       const above = moved.aboveKeyboard ? ' above the soft keyboard' : '';
       return {

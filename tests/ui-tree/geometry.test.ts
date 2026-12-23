@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import type { UiNode } from '../../src/adapters/types.js';
-import { OPPOSITE_EDGE } from '../../src/ui-tree/geometry.js';
+import { OPPOSITE_EDGE, PIXEL_OVERLAP_SLACK, rectWithinSlack } from '../../src/ui-tree/geometry.js';
 import {
   absentFromViewport,
   containsPoint,
@@ -405,4 +405,21 @@ describe('OPPOSITE_EDGE: the side across a rect from each edge', () => {
   it('top and bottom, left and right, each the other', () => {
     expect(OPPOSITE_EDGE).toEqual({ top: 'bottom', bottom: 'top', left: 'right', right: 'left' });
   });
+});
+
+describe('rectWithinSlack — whole inside, but for what counts as no overlap (ADR 0002)', () => {
+  const outer = { x: 100, y: 200, width: 60, height: 40 };
+  const past = (by: number) => ({
+    left: { ...outer, x: outer.x - by, width: outer.width + by },
+    top: { ...outer, y: outer.y - by, height: outer.height + by },
+    right: { ...outer, width: outer.width + by },
+    bottom: { ...outer, height: outer.height + by },
+  });
+  it('the outer rect itself is', () => expect(rectWithinSlack(outer, outer)).toBe(true));
+  for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+    it(`past the ${edge} edge by the slack is; by a unit more is not`, () => {
+      expect(rectWithinSlack(past(PIXEL_OVERLAP_SLACK)[edge], outer)).toBe(true);
+      expect(rectWithinSlack(past(PIXEL_OVERLAP_SLACK + 1)[edge], outer)).toBe(false);
+    });
+  }
 });

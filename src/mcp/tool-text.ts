@@ -11,10 +11,12 @@
  * with — the flow engine may not import this layer.
  */
 
-import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
-import { charactersText } from '../util/count.js';
-import { rectText } from '../ui-tree/geometry.js';
+import { charactersText, countOf } from '../util/count.js';
+import { dialectOf } from '../ui-tree/dialect.js';
+import { gestureTopOn, rectText } from '../ui-tree/geometry.js';
+import { placeholderReadingOf } from '../ui-tree/masked-value.js';
 import { appHolderText, heldReadAdvice, holdsTheApp } from '../interact/app-holder-text.js';
 import { readAdviceLine } from '../ui-tree/miss.js';
 import type { Direction } from '../interact/swipe.js';
@@ -38,14 +40,18 @@ const adviceLine = (advice: string | undefined): string => (advice !== undefined
 /**
  * `Tapped <selector>`, then — when the tap went elsewhere than the centre
  * (interact/tap-judgement.ts#TapJudge.aim) — where and why, then the
- * resolution note in parentheses when there was one. And on its own line
+ * resolution note in parentheses when there was one, and the control inside
+ * the target that the tap landed on (tap-judgement.ts#Aim.landsOn) — with how
+ * to tap the target itself, when it takes a tap. And on its own line
  * below (warnLine), `⚠ <DISABLED_TAP>` when the tapped node is marked disabled
  * (adapters/types.ts#UiNode.disabled, D66): the tap was sent all the same.
  * Unmarked, the reply is one line. `tapped` is what interact/tap.ts#tapElement
  * returned, passed whole.
  */
-export const tapText = (selector: string, { note, moved, disabled }: TapMarks): string =>
-  `Tapped ${selector}${moved ? ` ${moved}` : ''}${note ? ` (${note})` : ''}` + warnLine(disabled === true ? DISABLED_TAP : undefined);
+export function tapText(selector: string, { note, moved, landsOn, disabled }: TapMarks): string {
+  const said = [note, landsOn?.said, landsOn?.targetTakesTap && 'to press the target itself, tap x/y clear of that'].filter(Boolean).join('; ');
+  return `Tapped ${selector}${moved ? ` ${moved}` : ''}${said ? ` (${said})` : ''}` + warnLine(disabled === true ? DISABLED_TAP : undefined);
+}
 
 /**
  * `Typed N characters` — type_text without a selector: the focused field
@@ -67,13 +73,15 @@ export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string
   warnLine(swipe.note);
 
 /**
- * A raw swipe's note when its start lies in iOS's home-indicator zone (types.ts#DeviceScreen.gestureBand, a portrait
- * line): the swipe is sent as asked, but iOS may take it as going home or switching apps. Undefined elsewhere, and on
- * a screen with no band told.
+ * A raw swipe's note when its start lies in iOS's home-indicator zone (ui-tree/geometry.ts#gestureTopOn): the swipe is
+ * sent as asked, but iOS may take it as going home or switching apps. No tree is read for it and the size is the
+ * upright screen's, so the screen is taken as held sideways only by an x past the upright width with both ends at
+ * heights the sideways screen has; any other stroke is judged upright, and gets none in the sideways zone. Undefined elsewhere, and with no band told.
  */
-export function gestureZoneNote(from: Point, screen: DeviceScreen): string | undefined {
-  const top = screen.gestureBand;
-  if (top === undefined || screen.height <= screen.width || from.y < top) return undefined;
+export function gestureZoneNote({ from, to }: Stroke, screen: DeviceScreen): string | undefined {
+  const turned = screen.height > screen.width && Math.max(from.x, to.x) > screen.width && Math.max(from.y, to.y) < screen.width;
+  const top = gestureTopOn(screen, turned ? { width: screen.height, height: screen.width } : screen);
+  if (top === undefined || from.y < top) return undefined;
   return `the start (${from.x},${from.y}) lies in iOS's home-indicator zone (y ≥ ${top}), where iOS may take the drag as a system gesture`;
 }
 
@@ -130,7 +138,7 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  * A filter's selector together with what it matched, so the two cannot disagree (a selector and a separate count would
  * be a clump).
  */
-type SnapshotMatch = { readonly selector: string; readonly matched: readonly unknown[] };
+type SnapshotMatch = { readonly selector: string; readonly matched: readonly Omit<UiNode, 'children'>[] };
 
 /**
  * ui_snapshot's SECOND text block, after the JSON — or nothing. The array
@@ -166,13 +174,18 @@ type SnapshotMatch = { readonly selector: string; readonly matched: readonly unk
  * Beneath it, a line per field of `withNoBullet` (ADR 0043, the A189 amendment): a printed node whose secure reading
  * had no bullet (ui-tree/masked-value.ts#maskedTree collects them), named by its role, id and rect, never its text —
  * secure, printed as so many bullets, and that an empty field reads its hint so (a classic Android EditText's, A144;
- * idb's placeholder), so the length may be the hint's. Nothing at all: undefined.
+ * idb's placeholder), so the length may be the hint's; on an idb tree, once after them, that WebDriverAgent names the placeholder. Then a
+ * line per listed field whose placeholder is its source's mask character alone, which reads the same empty or typed into
+ * (ui-tree/masked-value.ts#placeholderReadingOf, the A192 amendment). Nothing at all: undefined.
  */
 export const snapshotNote = (
   tree: UiNode,
   { match, withNoBullet = [] }: { readonly match?: SnapshotMatch; readonly withNoBullet?: readonly UiNode[] } = {},
 ): string | undefined => {
-  const lines = [treeNote(tree, match), ...withNoBullet.map(secureLine)].filter((l): l is string => l !== undefined);
+  const viaIdb = withNoBullet.length > 0 && dialectOf(tree).topLayerOnly === 'idb';
+  const listed = match?.matched ?? [...everyNode(tree)];
+  const eitherWay = listed.filter((n) => placeholderReadingOf(n, n.value) === 'mask');
+  const lines = [treeNote(tree, match), ...withNoBullet.map(secureLine), viaIdb ? IDB_NAMES_NONE : undefined, ...eitherWay.map(eitherLine)].filter((l): l is string => l !== undefined);
   return lines.length === 0 ? undefined : lines.join('\n');
 };
 
@@ -181,12 +194,23 @@ export const snapshotNote = (
  */
 function secureLine(n: UiNode): string {
   const count = (n.value ?? '').length;
-  const field = `${n.role}${n.identifier === null ? '' : ` id:${n.identifier}`} (${rectText(n.rect)})`;
   return (
-    `${field}: secure but read with no bullet, so printed as ${count} bullet${count === 1 ? '' : 's'} — an empty field reads its hint this way ` +
+    `${fieldWords(n)}: secure but read with no bullet, so printed as ${count} bullet${count === 1 ? '' : 's'} — an empty field reads its hint this way ` +
     `(a classic Android EditText; idb its placeholder), so ${count} may be the hint's length rather than a typed one`
   );
 }
+
+/** Beneath an idb tree's `secureLine`s: which source would tell. */
+const IDB_NAMES_NONE = 'idb names no placeholder; app.ios.treeSource: wda names it apart';
+
+/** A secure field whose placeholder is its source's mask, as `snapshotNote` says it: empty or typed into, one reading. */
+function eitherLine(n: Omit<UiNode, 'children'>): string {
+  const count = (n.value ?? '').length;
+  return `${fieldWords(n)}: its placeholder is ${countOf(count, 'bullet')}, so it reads the same empty or holding ${countOf(count, 'typed character')} — the tree cannot tell which`;
+}
+
+/** A field in `snapshotNote`'s lines: its role, id and rect, never its text. */
+const fieldWords = (n: Omit<UiNode, 'children'>): string => `${n.role}${n.identifier === null ? '' : ` id:${n.identifier}`} (${rectText(n.rect)})`;
 
 /** `snapshotNote`'s first part: the bare tree's ⚠, or the miss's count, or undefined. */
 function treeNote(tree: UiNode, match?: SnapshotMatch): string | undefined {

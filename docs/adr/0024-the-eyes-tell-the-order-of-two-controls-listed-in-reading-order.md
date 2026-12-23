@@ -8,7 +8,7 @@ trigger for the order question (below, "WHEN"). Amended 2026-10-23 (round 1023, 
 ("Amendment 2026-10-23"). Amended 2026-11-09 (D75, lab note LR4): the order question is asked on Android too — see "Amendment
 2026-11-09" below. Amended 2026-11-11 (A30): the verbs that ask the eyes require them — see "Amendment 2026-11-11"
 below. Amended 2026-12-22 (A230): a target's own wrapper and a row's own link, listed beside it, are asked about — see
-"Amendment 2026-12-22" below.
+"Amendment 2026-12-22" below; the link under WebDriverAgent too since 2026-12-23, in the same amendment.
 
 ## Context
 
@@ -336,3 +336,13 @@ Residuals:
 
 Golden over the corpus: 0 of the 1860 earlier checks changed. Of the two new cells' 59, H, L, D and B of the
 wrapper and H, T, B, W and L of the row pass; K of each, V and I are refused; O's three rows and S's colour are known.
+
+**Under WebDriverAgent (2026-12-23).** The link is asked about there too, the wrapper not (ADR 0015's amendment
+"WebDriverAgent's run of React Native's siblings"). `judgeLink` is unchanged: on the lab's rn-row (iOS 27.0, 3 px per
+point) T, B, W and L pass, the reply naming the link; K and S are refused; M is misread and named, as above. A target
+with an untold cover that holds it whole (rn-wrapper K, V, I) asks nothing: it shows no band to be known by, and that
+cover stands whatever the others are.
+
+Screenshots over the golden corpus: 464 before, 458 after: the colour asserts on K, V and I, which passed on their cover's
+pixels, now fail with none taken. rn-row, not in the corpus yet, adds 15: two for each colour assert of its seven rows with
+a link or a cover on them, one for K's tap.

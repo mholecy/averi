@@ -15,7 +15,8 @@ import { exitText, failedCall, nameInLine } from './words.js';
  * row: a stale cells.json builds nothing); the iOS build (xcodegen, xcodebuild) and the Android build
  * (`gradlew assembleDebug` under JDK 17: `jdk17Of` in lab-lines.ts, T23), each a bounded step logged in the lab folder,
  * its product's cells.json main's; then `gradlew --stop`, after every Android build: the Gradle daemon leaves the
- * call's group by design, so S2's group kill cannot reach it. xcodebuild needs no pkill: its group ends with it (S2).
+ * call's group by design, so S2's group kill cannot reach it (gradleProject, the React Native app's too:
+ * android-rn.ts). xcodebuild needs no pkill: its group ends with it (S2).
  * The devices' needs (ios-lab.ts, android-lab.ts) install this run's build (`built`) before their cells check; and
  * `labBlock` is the `lab` block — `ONLY=lab` runs just its needs.
  */
@@ -59,10 +60,7 @@ export interface LabBuild {
   android: BuildRef;
   /** Each build that was asked and failed: `<need>: <why>`. */
   failures(): string[];
-  /**
-   * The run's last step: `gradlew --stop` when an Android build was started and its own stop did not succeed (an abort
-   * or a failed stop).
-   */
+  /** The run's last step: the Android build's (GradleProject). */
   lastly: LastStep;
 }
 
@@ -141,7 +139,67 @@ export interface GradleCall {
 const gradleStop = (run: Run, g: GradleCall): Promise<CallResult> => run(g.gradlew, ['--stop'], { secs: GRADLE_STOP_SECS, cwd: g.cwd, env: g.env, log: g.log });
 
 /** A step's failure in words, naming its log: past its bound, its group was ended (bounded.ts). */
-const failedText = (what: string, r: CallResult, log: string): string => `${what} (${r.timedOut ? `past its bound, exit ${r.code} — its process group ended` : exitText(r)}; ${log})`;
+export const failedText = (what: string, r: CallResult, log: string): string => `${what} (${r.timedOut ? `past its bound, exit ${r.code} — its process group ended` : exitText(r)}; ${log})`;
+
+/** What a Gradle build came to: the JDK it ran under (jdkLine), with the lookup's warning; or why it did not build. */
+export type GradleBuilt = { ok: true; jdk: string; warning?: string } | { ok: false; why: string };
+
+/** One lab app's Gradle project: its build, and the run's last step that stops a daemon the build could not. */
+export interface GradleProject {
+  /** Built under JDK 17, bounded, logged; then `gradlew --stop`, whatever the build did. `env`: over the config's. */
+  build(c: NeedCtx, env?: NodeJS.ProcessEnv): Promise<GradleBuilt>;
+  /** `gradlew --stop` when a build was started and its own stop did not succeed (an abort or a failed stop). */
+  lastly: LastStep;
+}
+
+/**
+ * The Gradle project at `dir` of the checkout, built by `args`; `name` is what its lines call it (`lab android`),
+ * `failed` how a failed build is said. Each project stops its own daemon: `--stop` reaches only its Gradle's version.
+ */
+export function gradleProject(o: { name: string; dir: string; args: readonly string[]; log: string; failed: string; secs: number; jvms: readonly string[] }): GradleProject {
+  /** The build's call, once started, until its own --stop returned: what the last step stops. */
+  let gradle: { call: GradleCall; why: string } | undefined;
+  return {
+    async build(c, env = {}) {
+      // JAVA_HOME, else java_home, else the JVM folder (T23: java_home finds none inside the agent's sandbox).
+      const checked = await jdk17Of({
+        javaHomeEnv: c.config.env.JAVA_HOME,
+        javaHome: () => c.bounded(JAVA_HOME, ['-v', '17'], { secs: JAVA_HOME_SECS }),
+        jvms: o.jvms,
+        list: (d) => c.fs.list(d),
+        release: (home) => c.fs.read(join(home, 'release')),
+        javac: (home) => c.fs.exists(join(home, 'bin', 'javac')),
+      });
+      if ('why' in checked) return { ok: false, why: checked.why };
+      const cwd = join(c.config.repo, o.dir);
+      const log = join(c.labDir, o.log);
+      // The SDK the config names (runner-lines.ts#configOf: ANDROID_HOME, else the one under the home folder).
+      const call: GradleCall = {
+        gradlew: join(cwd, 'gradlew'),
+        cwd,
+        env: { ...c.config.env, ...env, JAVA_HOME: checked.home, ...(c.config.androidHome !== undefined && { ANDROID_HOME: c.config.androidHome }) },
+        log,
+      };
+      gradle = { call, why: 'its build was cut short' };
+      const build = await c.bounded(call.gradlew, ['--console=plain', ...o.args], { secs: o.secs, cwd, env: call.env, log });
+      // After every build, whatever it did: the daemon leaves the call's group by design (S2), so it is stopped by name.
+      const stop = await gradleStop(c.bounded, call);
+      // Only a stop that succeeded clears it: one cut or failed leaves the daemon to the last step, its reason kept for
+      // the step's line.
+      gradle = failedCall(stop) ? { call, why: `its --stop failed: ${exitText(stop)}` } : undefined;
+      if (failedCall(stop)) c.step('WARN', `${o.name}: gradlew --stop: ${exitText(stop)} — the Gradle daemon may still be running`);
+      if (failedCall(build)) return { ok: false, why: failedText(o.failed, build, log) };
+      // A source passed over (JAVA_HOME not a JDK 17, java_home failing) is said: the build ran, but not where asked.
+      return { ok: true, jdk: jdkLine(checked), ...(checked.warning !== undefined && { warning: checked.warning }) };
+    },
+    async lastly({ run, step }) {
+      if (gradle === undefined) return;
+      const stop = await gradleStop(run, gradle.call);
+      if (failedCall(stop)) step('WARN', `${o.name}: gradlew --stop at the run's end: ${exitText(stop)} — the Gradle daemon may still be running`);
+      else step('NOTE', `${o.name}: the Gradle daemon stopped at the run's end (${gradle.why})`);
+    },
+  };
+}
 
 /** main's catalog checked against the checkout under test (`catalog.ts --check`): why nothing may be built, or undefined. */
 export async function staleCatalog(c: NeedCtx): Promise<string | undefined> {
@@ -183,8 +241,7 @@ export function labBuild(o: { secs?: number; jvms?: readonly string[] } = {}): L
   let catalog: Promise<string | undefined> | undefined;
   const built: { ios?: string; android?: string } = {};
   const failed = new Map<string, string>();
-  /** The Android build's call, once started, until its own --stop returned: what the last step stops. */
-  let gradle: { call: GradleCall; why: string } | undefined;
+  const gradle = gradleProject({ name: 'lab android', dir: 'fixtures/apps/android', args: ['assembleDebug'], log: 'android-build.log', failed: 'the Android build failed', secs, jvms });
   /** The Android build's JDK, once it was met (jdkLine): the device's line names it. */
   let jdk: string | undefined;
   const catalogFresh = (c: NeedCtx): Promise<string | undefined> => (catalog ??= staleCatalog(c));
@@ -204,41 +261,17 @@ export function labBuild(o: { secs?: number; jvms?: readonly string[] } = {}): L
   const android = async (c: NeedCtx): Promise<NeedResult> => {
     const stale = await catalogFresh(c);
     if (stale !== undefined) return { ok: false, why: stale };
-    // JAVA_HOME, else java_home, else the JVM folder (T23: java_home finds none inside the agent's sandbox).
-    const checked = await jdk17Of({
-      javaHomeEnv: c.config.env.JAVA_HOME,
-      javaHome: () => c.bounded(JAVA_HOME, ['-v', '17'], { secs: JAVA_HOME_SECS }),
-      jvms,
-      list: (d) => c.fs.list(d),
-      release: (home) => c.fs.read(join(home, 'release')),
-      javac: (home) => c.fs.exists(join(home, 'bin', 'javac')),
-    });
-    if ('why' in checked) return { ok: false, why: checked.why };
-    const cwd = join(c.config.repo, 'fixtures/apps/android');
-    const log = join(c.labDir, 'android-build.log');
-    // The SDK the config names (runner-lines.ts#configOf: ANDROID_HOME, else the one under the home folder).
-    const env = { ...c.config.env, JAVA_HOME: checked.home, ...(c.config.androidHome !== undefined && { ANDROID_HOME: c.config.androidHome }) };
-    const gradlew = join(cwd, 'gradlew');
-    const call: GradleCall = { gradlew, cwd, env, log };
-    gradle = { call, why: 'its build was cut short' };
-    const build = await c.bounded(gradlew, ['--console=plain', 'assembleDebug'], { secs, cwd, env, log });
-    // After every build, whatever it did: the daemon leaves the call's group by design (S2), so it is stopped by name.
-    const stop = await gradleStop(c.bounded, call);
-    // Only a stop that succeeded clears it: one cut or failed leaves the daemon to the last step, its reason kept for
-    // the step's line.
-    gradle = failedCall(stop) ? { call, why: `its --stop failed: ${exitText(stop)}` } : undefined;
-    if (failedCall(stop)) c.step('WARN', `lab android: gradlew --stop: ${exitText(stop)} — the Gradle daemon may still be running`);
-    if (failedCall(build)) return { ok: false, why: failedText('the Android build failed', build, log) };
+    const build = await gradle.build(c);
+    if (!build.ok) return build;
     const apk = join(c.config.repo, APK_PATH);
     if (!c.fs.exists(apk)) return { ok: false, why: `the Android build exited 0 but left no APK at ${nameInLine(apk)}` };
     const cells = await c.bounded('unzip', ['-p', apk, CELLS_ENTRY], { secs: UNZIP_SECS });
     const why = cellsWhy(failedCall(cells) ? undefined : cells.out, catalogText(c), 'the built APK');
     if (why !== undefined) return { ok: false, why };
     built.android = apk;
-    jdk = jdkLine(checked);
+    jdk = build.jdk;
     const how = `built from the checkout under test (${nameInLine(apk)}) under ${jdk}; its ${CELLS_ENTRY} main's; the Gradle daemon stopped`;
-    // A source passed over (JAVA_HOME not a JDK 17, java_home failing) is said: the build ran, but not where asked.
-    return checked.warning === undefined ? { ok: true, how } : { ok: true, how, warning: checked.warning };
+    return build.warning === undefined ? { ok: true, how } : { ok: true, how, warning: build.warning };
   };
 
   const stillThere = (product: () => string | undefined) => async (c: NeedCtx): Promise<NeedResult> => {
@@ -278,12 +311,7 @@ export function labBuild(o: { secs?: number; jvms?: readonly string[] } = {}): L
     ios: { ensure: iosOnce, built: () => built.ios },
     android: { ensure: androidOnce, built: () => built.android, builtUnder: () => jdk },
     failures: () => [...failed].map(([need, why]) => `${need}: ${why}`),
-    async lastly({ run, step }) {
-      if (gradle === undefined) return;
-      const stop = await gradleStop(run, gradle.call);
-      if (failedCall(stop)) step('WARN', `lab android: gradlew --stop at the run's end: ${exitText(stop)} — the Gradle daemon may still be running`);
-      else step('NOTE', `lab android: the Gradle daemon stopped at the run's end (${gradle.why})`);
-    },
+    lastly: gradle.lastly,
   };
 }
 

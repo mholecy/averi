@@ -52,6 +52,8 @@ Amended 2026-12-11 (A168: ui-tree/miss.ts, keyboard-cover.ts and node-words.ts j
 `reading`; screen-identity.ts's floor raised by A161 — see the A168 amendment at the end).
 Amended 2026-12-12 (A207: util/error-message.ts joined the `reading` group — see the A207 amendment at the end).
 Amended 2026-12-23 (A230: ui-tree/listed-beside.ts joined the `scene` group — see the A230 amendment at the end).
+Amended 2026-12-23 (A230, A234: ui-tree/frame-shown.ts joined the `scene` group and scripts/truth/batch/android-rn.ts
+the `lab` group — see the last amendment).
 
 ## Context
 
@@ -2440,3 +2442,15 @@ scope: that same suite is its only test.
 
 Measured cold (`npm run mutate -- --group scene --force`, 170 s): **listed-beside.ts 99.50 %** (201 mutants, 1 survived,
 equivalent); floor 97. The group's other modules hold their floors.
+
+## Amendment: frame-shown.ts joins the scene group, android-rn.ts the lab group (2026-12-23, backlog A230, A234)
+
+src/ui-tree/frame-shown.ts (what WebDriverAgent's visibility tells of a frame beside a target) decides between a refusal
+and a tap under a cover, so its tests are guarded: held by tests/verify/eyes-listed-beside-wda.test.ts, 92.70 %, floor
+90. scripts/truth/batch/android-rn.ts (the React Native app's need in Gate B) is held by
+tests/truth/batch/android-rn.test.ts, 95.56 %, floor 93.
+
+A scoped test may read a record only if `stryker.config.mjs` copies it into the sandbox: without
+`fixtures/apps/rn/package-lock.json` and `docs/truth/live-records/ios-measure/` the `lab` and `core` groups failed
+before their first mutant, though every test passed in the checkout. A test that starts to read a new record runs its
+group once.
