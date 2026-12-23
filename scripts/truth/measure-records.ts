@@ -52,10 +52,11 @@ function measuredIn(dir: string): { missing: number; readings: number } {
   return { missing: Infinity, readings: 0 };
 }
 
-/** `keep`, unless `to` holds a record with less missing, or with more read: that one is left, and why. */
+/** `keep`, unless `to` holds a record with less missing or, as much missing, with more read: that one is left, and why. */
 export function keepBetter(from: string, to: string, subs: readonly Sub[]): { files: number } | { left: string } {
   const [now, had] = [measuredIn(from), measuredIn(to)];
-  if (now.missing <= had.missing && now.readings >= had.readings) return { files: keep(from, to, subs) };
+  const poorer = now.missing === had.missing ? now.readings < had.readings : now.missing > had.missing;
+  if (!poorer) return { files: keep(from, to, subs) };
   const said = (m: typeof now) => (m.missing === Infinity ? 'cut short' : `${m.missing} missing, ${m.readings} read`);
   return { left: `the earlier record left (${said(had)}), this run's being poorer (${said(now)})` };
 }

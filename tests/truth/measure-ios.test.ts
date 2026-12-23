@@ -298,6 +298,11 @@ describe('the records kept in the repo', () => {
       expect(keepBetter(run('cut', 'other.json', {}), to, [])).toHaveProperty('left');
       expect(JSON.parse(readFileSync(join(to, 'answer.json'), 'utf8'))).toEqual({ missing: [], readings: [1, 2, 3] });
       expect(keepBetter(good, to, [])).toEqual({ files: 1 });
+      // What is missing counts first, how many were read only between equals.
+      const full = join(dir, 'full');
+      expect(keepBetter(run('nine', 'answer.json', { missing: Array(9).fill('x'), readings: Array(9).fill(1) }), full, [])).toEqual({ files: 1 });
+      expect(keepBetter(run('eight', 'answer.json', { missing: ['x'], readings: Array(8).fill(1) }), full, [])).toEqual({ files: 1 });
+      expect(keepBetter(join(dir, 'nine'), full, [])).toHaveProperty('left');
       // A capture's word is its manifest.
       const cap = join(dir, 'cap');
       expect(keepBetter(run('c1', 'manifest.json', { captures: [1, 2] }), cap, [])).toEqual({ files: 1 });
