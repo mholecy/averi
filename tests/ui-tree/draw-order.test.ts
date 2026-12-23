@@ -1102,7 +1102,7 @@ describe('exposure — what of a target shows, and where a tap on it goes', () =
         expect(tagged(order.exposure(swift, IPHONE).covers)).toEqual([{ node: row0, order: 'untold', presented: false }]);
         // …and the screenshot sees row_0 under the chooser's row: nothing covers it, tapped at its centre.
         const HEX = { overlap: '#FFFFFF', own: '#FFFFFF', other: '#F5F5F5' };
-        expect(drawOrder(tree, seenOrderOf(swift, [{ peer: row0, seen: 'over', ...HEX }])).exposure(swift, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 201, y: 479 }, moved: false } });
+        expect(drawOrder(tree, seenOrderOf(swift, [{ peer: row0, as: 'order', seen: 'over', ...HEX }])).exposure(swift, IPHONE)).toMatchObject({ covers: [], shows: 1, tapAt: { point: { x: 201, y: 479 }, moved: false } });
       });
 
       it('…where the break falls: for row_own at filter_icon (358 < 397) — date_header_0 (399) and row_0 (435), listed before it, would cover; for row_swift at once', () => {
@@ -2273,7 +2273,7 @@ describe('exposure — a stranger, no area, a piece of exactly minPiece, what th
     const tree = uiNode({ role: 'container', rect: SCREEN_400, children: [target, words, cover, clear] });
     const eyes: SeenOrder = {
       ownWrappers: () => [],
-      between: (a, b) => (a === target && b === clear ? { seen: 'clear', overlap: '#1E88E5', beside: '#E53935' } : undefined),
+      between: (a, b) => (a === target && b === clear ? { as: 'margin', seen: 'clear', overlap: '#1E88E5', beside: '#E53935' } : undefined),
     };
     const seen = drawOrder(tree, eyes).exposure(target, SCREEN_400);
     expect(coverNodes(seen.covers)).toEqual([cover]);

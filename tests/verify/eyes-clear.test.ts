@@ -45,14 +45,14 @@ describe('judgeClear — the overlap against the control\'s own rows beside the 
     const { tree, png } = capture(`${TRUTH}form-keyboard`);
     const q = questionOf(tree, 'lab.form-keyboard.street');
     expect(q.pairs.map((p) => p.overlap)).toEqual([{ x: 55, y: 860, width: 175, height: 6 }]);
-    expect(seenOf(png, q)).toEqual([{ seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
+    expect(seenOf(png, q)).toEqual([{ as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
   });
 
   it("k7's stop, the same pair at 693–699: clear", () => {
     const { tree, png } = capture('android-lab-form-keyboard-k7-stop');
     const q = questionOf(tree, 'lab.form-keyboard.street');
     expect(q.pairs.map((p) => p.overlap)).toEqual([{ x: 55, y: 693, width: 175, height: 6 }]);
-    expect(seenOf(png, q)).toEqual([{ seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
+    expect(seenOf(png, q)).toEqual([{ as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
   });
 
   describe('form-errors, name ← its error text, an 11-px band (491–502)', () => {
@@ -63,7 +63,7 @@ describe('judgeClear — the overlap against the control\'s own rows beside the 
 
     it('as captured: clear', () => {
       expect(overlap).toEqual({ x: 55, y: 491, width: 440, height: 11 });
-      expect(seenOf(png, q)).toEqual([{ seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
+      expect(seenOf(png, q)).toEqual([{ as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
     });
 
     it('a 1-px dark line of ink across the band: under — the strict count, not a share of a line', () => {
@@ -71,7 +71,7 @@ describe('judgeClear — the overlap against the control\'s own rows beside the 
     });
 
     it('the band painted #F2F2F7 over the white (a text background): under', () => {
-      expect(seenOf(painted(png, overlap, [0xf2, 0xf2, 0xf7]), q)).toEqual([{ seen: 'under', overlap: '#F2F2F7', own: '#FFFFFF', other: '#F2F2F7' }]);
+      expect(seenOf(painted(png, overlap, [0xf2, 0xf2, 0xf7]), q)).toEqual([{ as: 'margin', seen: 'under', overlap: '#F2F2F7', own: '#FFFFFF', other: '#F2F2F7' }]);
     });
 
     it('the rows beside it striped: no plain colour to compare with — untold', () => {

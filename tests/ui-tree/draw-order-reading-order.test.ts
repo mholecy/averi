@@ -64,10 +64,10 @@ describe('a control listed after a target, past a reading-order break, that hold
     const t = await tree('after', 600);
     const [o, cont] = [byId(t, 'lab.scroll-bounded.O'), byId(t, 'lab.scroll-bounded.continue')];
     const HEX = { overlap: '#1E88E5', own: '#1E88E5', other: '#E53935' };
-    expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, seen: 'over', ...HEX }])).exposure(o, IPHONE).covers).toEqual([]);
+    expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'over', ...HEX }])).exposure(o, IPHONE).covers).toEqual([]);
     // …for every question of O, not only the tap's: the break excuses a peer seen under (`coversAfter` keeps none).
-    expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, seen: 'over', ...HEX }])).coversOf(o, IPHONE)).toEqual([]);
-    const over = drawOrder(t, seenOrderOf(o, [{ peer: cont, seen: 'under', ...HEX }])).exposure(o, IPHONE);
+    expect(drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'over', ...HEX }])).coversOf(o, IPHONE)).toEqual([]);
+    const over = drawOrder(t, seenOrderOf(o, [{ peer: cont, as: 'order', seen: 'under', ...HEX }])).exposure(o, IPHONE);
     expect(tagged(over.covers)).toEqual([{ node: cont, order: 'seenOver', presented: false }]);
   });
 
@@ -295,7 +295,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const t = await tree();
     const w = byId(t, 'lab.blur-menu.W');
     const c = byId(t, 'lab.blur-menu.C');
-    const seen = drawOrder(t, seenOrderOf(w, [{ peer: c, seen: 'over', ...HEX }])).exposure(w, IPHONE);
+    const seen = drawOrder(t, seenOrderOf(w, [{ peer: c, as: 'order', seen: 'over', ...HEX }])).exposure(w, IPHONE);
     expect(seen.covers).toEqual([]);
     expect(seen.aimedClearOf).toEqual([]);
     expect(seen.shows).toBe(1);
@@ -306,7 +306,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const t = await tree();
     const w = byId(t, 'lab.blur-menu.W');
     const c = byId(t, 'lab.blur-menu.C');
-    const seen = drawOrder(t, seenOrderOf(w, [{ peer: c, seen: 'over', ...HEX }])).exposure(c, IPHONE);
+    const seen = drawOrder(t, seenOrderOf(w, [{ peer: c, as: 'order', seen: 'over', ...HEX }])).exposure(c, IPHONE);
     expect(tagged(seen.covers)).toEqual([{ node: w, order: 'seenOver', presented: false }]);
     expect(seen.centreCover?.node).toBe(w);
     expect(seen.tapAt).toBeUndefined();
@@ -316,7 +316,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const t = await tree();
     const w = byId(t, 'lab.blur-menu.W');
     const c = byId(t, 'lab.blur-menu.C');
-    const order = drawOrder(t, seenOrderOf(c, [{ peer: w, seen: 'over', ...HEX }]));
+    const order = drawOrder(t, seenOrderOf(c, [{ peer: w, as: 'order', seen: 'over', ...HEX }]));
     expect(tagged(order.exposure(w, IPHONE).covers)).toEqual([{ node: c, order: 'seenOver', presented: false }]);
     expect(order.exposure(c, IPHONE)).toMatchObject({ covers: [], tapAt: { point: { x: 201, y: 502 }, moved: false } });
   });
@@ -325,7 +325,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const t = await tree();
     const w = byId(t, 'lab.blur-menu.W');
     const c = byId(t, 'lab.blur-menu.C');
-    const untold: OrderSeen[] = [{ peer: c, seen: 'untold', why: 'the two look alike (ΔE 3.10)' }];
+    const untold: OrderSeen[] = [{ peer: c, as: 'order', seen: 'untold', why: 'the two look alike (ΔE 3.10)' }];
     const told = drawOrder(t, seenOrderOf(w, untold)).exposure(w, IPHONE);
     const listed = drawOrder(t).exposure(w, IPHONE);
     expect(told).toEqual(listed);
@@ -351,8 +351,8 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const seen: SeenOrder = {
       ownWrappers: () => [],
       between(a, b) {
-        if (b === t && ofPeer.has(a)) return { seen: ofPeer.get(a)!, ...HEX };
-        if (a === t && ofPeer.has(b)) return { seen: flip[ofPeer.get(b)!], ...HEX };
+        if (b === t && ofPeer.has(a)) return { as: 'order', seen: ofPeer.get(a)!, ...HEX };
+        if (a === t && ofPeer.has(b)) return { as: 'order', seen: flip[ofPeer.get(b)!], ...HEX };
         return undefined;
       },
     };
@@ -370,8 +370,8 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const seen: SeenOrder = {
       ownWrappers: () => [],
       between(a, b) {
-        if (a === p1 && b === t) return { seen: 'under', ...HEX };
-        if (a === t && b === p1) return { seen: 'over', ...HEX };
+        if (a === p1 && b === t) return { as: 'order', seen: 'under', ...HEX };
+        if (a === t && b === p1) return { as: 'order', seen: 'over', ...HEX };
         return undefined;
       },
     };

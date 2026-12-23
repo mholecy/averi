@@ -5,7 +5,7 @@ import { containsPoint } from './geometry.js';
 import { nodeText, type QuotedNode } from './node-words.js';
 import { wrapsSibling } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
-import type { OrderSeen } from './seen-order.js';
+import type { OrderSeen, SeenAs } from './seen-order.js';
 import { tapPoint } from './selectors.js';
 
 /**
@@ -123,16 +123,16 @@ function liesOnRow(link: Rect, row: Rect, overhang: number): boolean {
  */
 export interface OwnContent<N = UiNode> {
   readonly node: N;
-  readonly as: 'link' | 'wrapper';
+  readonly as: Extract<SeenAs, 'link' | 'wrapper'>;
 }
 
 /**
- * What of `seen` was read as the target's own, a misread being possible: a link seen `clear` (seen-order.ts#PairSeen's
- * `link`), with its text once, by the text; a wrapper (`wrapper`).
+ * What of `seen` was read as the target's own (seen-order.ts#SeenAs), a misread being possible: a link seen `clear`,
+ * with its text once, by the text; a wrapper.
  */
 export function ownContent(seen: readonly OrderSeen[]): OwnContent[] {
-  const links = seen.filter((s) => s.seen === 'clear' && s.link === true).map((s) => s.peer);
-  const wrappers = seen.filter((s) => s.seen === 'over' && s.wrapper === true).map((s) => s.peer);
+  const links = seen.filter((s) => s.as === 'link' && s.seen === 'clear').map((s) => s.peer);
+  const wrappers = seen.filter((s) => s.as === 'wrapper').map((s) => s.peer);
   return [
     ...links.filter((l) => !links.some((other) => l.children.includes(other))).map((node) => ({ node, as: 'link' as const })),
     ...wrappers.map((node) => ({ node, as: 'wrapper' as const })),

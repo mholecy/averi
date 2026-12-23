@@ -277,7 +277,7 @@ describe('scroll_until — fully: true on a field under a text in its touch marg
 
   it('the eyes cannot tell (no screenshot): the cover stands, said why', async () => {
     const fake = await afterBack(pngOf([]));
-    const blind: Eyes = { fully: async () => ({ sees: 'own' }), order: async (q) => q.pairs.map(({ peer }) => ({ peer, seen: 'untold', why: 'the screenshot failed: offline' })) };
+    const blind: Eyes = { fully: async () => ({ sees: 'own' }), order: async (q) => q.pairs.map(({ peer }) => ({ peer, as: 'margin', seen: 'untold', why: 'the screenshot failed: offline' })) };
     const failure = (await scrollUntilVisible(fake, PHONE, { ...FAST, fully: true, eyes: blind }).catch((e: unknown) => e)) as Error;
     expect(failure.message).toContain('drawn over it — 99% of it shows — a screenshot could not tell whether it draws over it (the screenshot failed: offline)');
   });
@@ -324,10 +324,10 @@ describe('scroll_until — what was seen of a margin text, kept across the reads
         const seen = answers[asked.length - 1] ?? 'clear';
         return q.pairs.map(({ peer }) =>
           seen === 'clear'
-            ? { peer, seen, overlap: '#FFFFFF', beside: '#FFFFFF' }
+            ? { peer, as: 'margin', seen, overlap: '#FFFFFF', beside: '#FFFFFF' }
             : seen === 'untold'
-              ? { peer, seen, why: 'it is not one colour beside the text' }
-              : { peer, seen, overlap: '#1E1E1E', own: '#FFFFFF', other: '#1E1E1E' },
+              ? { peer, as: 'margin', seen, why: 'it is not one colour beside the text' }
+              : { peer, as: 'margin', seen, overlap: '#1E1E1E', own: '#FFFFFF', other: '#1E1E1E' },
         );
       },
     };

@@ -51,7 +51,7 @@ const interop = (inner: string) =>
       </node>`);
 
 /** The eyes' answer for `tag` against `peer`, from the target's side. */
-const eyes = (target: UiNode, peer: UiNode, seen: 'over' | 'under') => seenOrderOf(target, [{ peer, seen, overlap: '#263238', own: '#43A047', other: '#263238' }]);
+const eyes = (target: UiNode, peer: UiNode, seen: 'over' | 'under') => seenOrderOf(target, [{ peer, as: 'order', seen, overlap: '#263238', own: '#43A047', other: '#263238' }]);
 /** Each target's centre, as averi taps it when nothing covers it: the views twin's (127 + 952) / 2 = 539.5, rounded to 540. */
 const CENTRE = { T: { x: 540, y: 391 }, U: { x: 540, y: 886 }, C: { x: 540, y: 1381 } } as const;
 

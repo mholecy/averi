@@ -216,7 +216,7 @@ export function reachesPoint({ edge, depth }: SurfaceFinding, region: Rect, poin
  * excuses the cover (draw-order.ts's `seenClear` row); `under` or `untold` keep it — the eyes excuse a cover the tree's
  * order TELLS, so only on that strict match. The tap never asks it: the text holds no part of the target's centre
  * (marginText's rule 3), so no tap standing is covered by one. A LINK LYING ON A ROW is asked likewise
- * (listed-beside.ts#linkOnRow, its rule 4 the centre's), judged by verify/eyes.ts#judgeLink. One capture, unsettled for the tap and the stop: a frame
+ * (listed-beside.ts#linkOnRow, its rule 4 the centre's), judged by verify/listed-beside.ts#judgeLink. One capture, unsettled for the tap and the stop: a frame
  * mid-animation reads a blend, which the judge cannot tell — the safe side.
  *
  * WHAT is asked (`PairQuestion`): per `unordered` cover of the target (a `peer`), where the two overlap and where each

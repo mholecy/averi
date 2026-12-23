@@ -284,7 +284,7 @@ export async function judgeTap(adapter: Pick<DeviceAdapter, 'viewport'>, target:
       // A cut by a node drawn after it: whether the soft keyboard is up, which its remedy names (touch-remedy.ts) — the reading's line, asked on that path only.
       const line = standing.kind === 'cut' && standing.cut.by !== undefined ? await look.keyboard.readingLine() : undefined;
       const aim = tapOutcome(standing, told, () => ({ judged: judgedScreen(on, look.tree) }), keyboardUp(line, look.reading.remedy));
-      const own = ownContent(standing.facts.marginSeen ?? []).map(ownContentText);
+      const own = ownContent(standing.facts.peersSeen ?? []).map(ownContentText);
       return own.length === 0 ? aim : { ...aim, liesOn: own.join('; ') };
     },
   });

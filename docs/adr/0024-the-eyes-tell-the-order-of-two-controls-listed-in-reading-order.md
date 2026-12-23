@@ -273,7 +273,7 @@ React Native lists a view's content beside it (ADR 0015's A230 amendment, which 
 eyes are asked about both, through the questions they had. One screenshot, asked only where averi refused before: a
 stop, a tap or an assert that passed without one still takes none.
 
-**The wrapper (`OrderPair.wrapper`, `verify/eyes.ts#judgeWrapper`).** Item 3's opacity guard reads a band in the colour
+**The wrapper (`OrderPair.wrapper`, `verify/listed-beside.ts#judgeWrapper`).** Item 3's opacity guard reads a band in the colour
 around it as a control that may draw nothing, and answers `untold`. For this shape that is the evidence sought. The
 first condition is that all of the peer's bands and all that lies around it are one colour, the ground (90 % within
 ΔE 1). Ink in the overlap is not enough: a white cover with an icon, or a scrim, shows some. So the target itself must

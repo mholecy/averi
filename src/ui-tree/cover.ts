@@ -109,7 +109,7 @@ export function marginBand(target: Rect, text: Rect): { readonly edge: 'top' | '
 
 /**
  * The least width of the target's own rows beside a margin text (`marginText`'s rule 4, ui-tree/eyes.ts#ClearPair's
- * `beside`), in tree units: the judge's least readable strip (verify/eyes.ts's FLANK_MIN_PX, 4 png px) at Android's one
+ * `beside`), in tree units: the judge's least readable strip (verify/region-colours.ts's FLANK_MIN_PX, 4 png px) at Android's one
  * png pixel per tree unit — the only source whose trees `marginText` holds of.
  */
 export const MARGIN_BESIDE_MIN = 4;

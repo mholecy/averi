@@ -6,7 +6,7 @@ import type { UiNode } from '../adapters/types.js';
  * docs/adr/0015-flat-list-reading-order-break.md, amended), or whether a text laid in a control's touch margin paints
  * anything over it there (cover.ts#marginText; docs/adr/0026-a-text-in-a-controls-touch-margin-is-judged-by-the-eyes.md),
  * or whether a link lying on a row is its own content (listed-beside.ts#linkOnRow; ADR 0024, its A230 amendment).
- * The eyes' second question answers both (ui-tree/eyes.ts#Eyes.order, judged by verify/eyes.ts#judgeOrder); this module
+ * The eyes' second question answers all three (ui-tree/eyes.ts#Eyes.order, judged by verify/eyes.ts#judgeOrder); this module
  * holds the answer as the draw order takes it — an INPUT of the pure draw order (draw-order.ts#drawOrder's `orderSeen`),
  * so the draw order stays synchronous and replayable, and a tree-only caller, which hands in none, keeps the listing's
  * order.
@@ -28,16 +28,25 @@ import type { UiNode } from '../adapters/types.js';
  *   under the peer's ink, and the peer shows no surface of its own past the node's edge;
  * - `untold`: the screenshot could not tell (`why`: the two look alike, a band shows the screen's own colour, no
  *   screenshot…) — the listing's order stands, and the sentence says why.
- * The colours are hexes, as the sentences and tests quote them. `wrapper`: seen over a peer read as the node's own
- * wrapper (verify/eyes.ts#judgeWrapper) — some covers pass that rule too, so the replies name the peer. `link`: the pair
- * was asked as a row's link
- * (ui-tree/eyes.ts#ClearPair's `link`), so the sentences name it as one, not as a text in a touch margin.
+ * The colours are hexes, as the sentences and tests quote them.
  */
-export type PairSeen = { readonly link?: true } & (
-  | { readonly seen: 'over' | 'under'; readonly overlap: string; readonly own: string; readonly other: string; readonly wrapper?: true }
+export type Seen =
+  | { readonly seen: 'over' | 'under'; readonly overlap: string; readonly own: string; readonly other: string }
   | { readonly seen: 'clear'; readonly overlap: string; readonly beside: string }
-  | { readonly seen: 'untold'; readonly why: string }
-);
+  | { readonly seen: 'untold'; readonly why: string };
+
+/**
+ * What the peer was judged AS, which the sentences name it by:
+ * - `order`: one of two controls the listing does not order (ui-tree/eyes.ts#OrderPair);
+ * - `wrapper`: the node's own wrapper, painting nothing (verify/listed-beside.ts#judgeWrapper), said only with `over` —
+ *   some covers pass that rule too, so the replies name the peer;
+ * - `margin`: a text in the node's touch margin (cover.ts#marginText);
+ * - `link`: a row's link (listed-beside.ts#linkOnRow).
+ */
+export type SeenAs = 'order' | 'wrapper' | 'margin' | 'link';
+
+/** What was seen of a pair (`Seen`), and as what the peer was judged. */
+export type PairSeen = Seen & { readonly as: SeenAs };
 
 /** One answer of the eyes' order question: the peer, and what was seen of the node against it (`PairSeen`). */
 export type OrderSeen = { readonly peer: UiNode } & PairSeen;
@@ -45,7 +54,7 @@ export type OrderSeen = { readonly peer: UiNode } & PairSeen;
 /** The order seen, as the draw order asks it: what was seen of `node` against `other`, from `node`'s side — undefined for a pair not looked at. */
 export interface SeenOrder {
   between(node: UiNode, other: UiNode): PairSeen | undefined;
-  /** The peers read as `node`'s own wrapper (`PairSeen`'s `wrapper`): no cover, but what a reply names. */
+  /** The peers read as `node`'s own wrapper (`SeenAs`): no cover, but what a reply names. */
   ownWrappers(node: UiNode): readonly OrderSeen[];
 }
 
@@ -57,7 +66,7 @@ export function seenOrderOf(node: UiNode, seen: readonly OrderSeen[]): SeenOrder
       if (b === node) return flipped(withoutPeer(seen.find((s) => s.peer === a)));
       return undefined;
     },
-    ownWrappers: (asked) => (asked === node ? seen.filter((s) => s.seen === 'over' && s.wrapper === true) : []),
+    ownWrappers: (asked) => (asked === node ? seen.filter((s) => s.as === 'wrapper') : []),
   };
 }
 
@@ -75,5 +84,5 @@ const withoutPeer = (s: OrderSeen | undefined): PairSeen | undefined => {
 const flipped = (s: PairSeen | undefined): PairSeen | undefined => {
   if (s === undefined || s.seen === 'untold') return s;
   if (s.seen === 'clear') return undefined;
-  return { seen: s.seen === 'over' ? 'under' : 'over', overlap: s.overlap, own: s.other, other: s.own };
+  return { as: 'order', seen: s.seen === 'over' ? 'under' : 'over', overlap: s.overlap, own: s.other, other: s.own };
 };

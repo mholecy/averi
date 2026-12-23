@@ -98,7 +98,7 @@ describe('a later-listed control over the target\'s centre in a classic run: dra
   it('marked, the eyes seeing A over B: no cover — A is tapped at its centre', () => {
     const t = parseDump(OVERLAP);
     const [a, b] = at(t);
-    const seen = seenOrderOf(a, [{ peer: b, seen: 'over', overlap: '#1E88E5', own: '#1E88E5', other: '#E53935' }]);
+    const seen = seenOrderOf(a, [{ peer: b, as: 'order', seen: 'over', overlap: '#1E88E5', own: '#1E88E5', other: '#E53935' }]);
     const exposure = drawOrder(t, seen).exposure(a, PHONE);
     expect(exposure.covers).toEqual([]);
     expect(exposure.tapAt).toEqual({ point: { x: 290, y: 1100 }, moved: false });

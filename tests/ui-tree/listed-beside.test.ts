@@ -138,15 +138,15 @@ describe('ownContent: what the sentences name of what was read as content', () =
     const text = node({ role: 'text', label: 'Clear', rect: rect(0, 0, 10, 10) });
     const l = node({ role: 'container', label: 'Clear', rect: rect(0, 0, 20, 20), children: [text] });
     const other = node({ role: 'text', label: 'Title', rect: rect(0, 0, 10, 10) });
-    const clear = { seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' } as const;
-    expect(ownContent([{ peer: l, ...clear, link: true }, { peer: text, ...clear, link: true }, { peer: other, ...clear }])).toEqual([{ node: text, as: 'link' }]);
-    expect(ownContent([{ peer: l, ...clear, link: true }])).toEqual([{ node: l, as: 'link' }]);
-    expect(ownContent([{ peer: l, seen: 'untold', why: 'x', link: true }])).toEqual([]);
+    const clear = { as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' } as const;
+    expect(ownContent([{ peer: l, ...clear, as: 'link' }, { peer: text, ...clear, as: 'link' }, { peer: other, ...clear }])).toEqual([{ node: text, as: 'link' }]);
+    expect(ownContent([{ peer: l, ...clear, as: 'link' }])).toEqual([{ node: l, as: 'link' }]);
+    expect(ownContent([{ peer: l, as: 'link', seen: 'untold', why: 'x' }])).toEqual([]);
   });
   it('a wrapper; a peer the target is simply drawn over is not named', () => {
     const w = node({ role: 'container', identifier: 'h.slot', rect: rect(0, 0, 10, 10) });
-    const over = { peer: w, seen: 'over', overlap: '#141414', own: '#141414', other: '#FFFFFF' } as const;
-    expect(ownContent([{ ...over, wrapper: true }])).toEqual([{ node: w, as: 'wrapper' }]);
+    const over = { peer: w, as: 'order', seen: 'over', overlap: '#141414', own: '#141414', other: '#FFFFFF' } as const;
+    expect(ownContent([{ ...over, as: 'wrapper' }])).toEqual([{ node: w, as: 'wrapper' }]);
     expect(ownContent([over])).toEqual([]);
   });
 });

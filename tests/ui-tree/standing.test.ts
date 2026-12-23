@@ -1663,12 +1663,12 @@ describe('Scene.standing — a text in a control\'s touch margin, seen clear or 
 
   it('told the eyes saw the overlap clear: reachable for `fully`, the ocr and the colour assert — the facts keep what was seen', async () => {
     const t = await afterBack();
-    const scene = told(t, { seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' });
+    const scene = told(t, { as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' });
     const phone = byId(t, PHONE);
     const fully = scene.standing(phone, PIXEL, FULLY);
     expect(fully.kind).toBe('reachable');
     expect(fully.facts.covers).toEqual([]);
-    expect(fully.facts.marginSeen).toEqual([{ peer: byId(t, VS_TITLE), seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
+    expect(fully.facts.peersSeen).toEqual([{ peer: byId(t, VS_TITLE), as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }]);
     expect(scene.standing(phone, PIXEL, OCR(phone)).kind).toBe('reachable');
     expect(scene.standing(phone, PIXEL, COLOUR(phone)).kind).toBe('reachable');
   });
@@ -1676,19 +1676,19 @@ describe('Scene.standing — a text in a control\'s touch margin, seen clear or 
   it('told the eyes saw it drawn over, or could not tell: covered, the answer kept in the facts', async () => {
     const t = await afterBack();
     const phone = byId(t, PHONE);
-    for (const seen of [{ seen: 'under', overlap: '#000000', own: '#FFFFFF', other: '#000000' }, { seen: 'untold', why: 'no plain strip beside it' }] as const) {
+    for (const seen of [{ as: 'margin', seen: 'under', overlap: '#000000', own: '#FFFFFF', other: '#000000' }, { as: 'margin', seen: 'untold', why: 'no plain strip beside it' }] as const) {
       const fully = told(t, seen).standing(phone, PIXEL, FULLY);
       expect(said(fully)).toMatchObject({ kind: 'covered', cover: VS_TITLE });
-      expect(fully.facts.marginSeen).toEqual([{ peer: byId(t, VS_TITLE), ...seen }]);
+      expect(fully.facts.peersSeen).toEqual([{ peer: byId(t, VS_TITLE), ...seen }]);
     }
   });
 
   it('told the eyes saw another pair only: covered as by the tree alone, and nothing seen in the facts', async () => {
     const t = await afterBack();
     const phone = byId(t, PHONE);
-    const fully = sceneOf(t, seenOrderOf(phone, [{ peer: t, seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }])).standing(phone, PIXEL, FULLY);
+    const fully = sceneOf(t, seenOrderOf(phone, [{ peer: t, as: 'margin', seen: 'clear', overlap: '#FFFFFF', beside: '#FFFFFF' }])).standing(phone, PIXEL, FULLY);
     expect(said(fully)).toMatchObject({ kind: 'covered', cover: VS_TITLE });
-    expect('marginSeen' in fully.facts).toBe(false);
+    expect('peersSeen' in fully.facts).toBe(false);
   });
 });
 

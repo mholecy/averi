@@ -77,15 +77,15 @@ describe('D84: A and A2, drawn over the later-listed B and B2 — refused unseen
     const t = await dump();
     const target = byId(t, cell(a));
     const answer = judgeOrder(PNG.sync.read(await file('views-drawn-over.png')), 1, questionOf(t, target)!);
-    expect(answer).toEqual([{ peer: byId(t, cell(b)), seen: 'over', overlap: own, own, other: expect.any(String) }]);
+    expect(answer).toEqual([{ peer: byId(t, cell(b)), as: 'order', seen: 'over', overlap: own, own, other: expect.any(String) }]);
     const e = exposureOf(t, target, answer);
     expect(e.covers).toEqual([]);
     expect(e.tapAt).toEqual({ point: { x, y }, moved: false });
   });
 
   it.each([
-    ['untold', { seen: 'untold', why: 'the two look alike' }, 'untold'],
-    ['under', { seen: 'under', overlap: '#E53935', own: '#1E88E5', other: '#E53935' }, 'seenOver'],
+    ['untold', { as: 'order', seen: 'untold', why: 'the two look alike' }, 'untold'],
+    ['under', { as: 'order', seen: 'under', overlap: '#E53935', own: '#1E88E5', other: '#E53935' }, 'seenOver'],
   ] as const)('the eyes answering %s: B stays a cover — refused', async (_n, seen, order) => {
     const t = await dump();
     const [a, b] = [byId(t, cell('A')), byId(t, cell('B'))];
@@ -149,21 +149,21 @@ describe('D84 negatives at the cell\'s geometry: the later-listed B is lifted on
 
   it('B translucent or drawing nothing (A\'s colour through it, the screen\'s around B past A): untold — B stays a cover', async () => {
     const { answer, covers, b, tapAt } = await judged(frame([[A_RECT, BLUE]]));
-    expect(answer).toEqual([{ peer: b, seen: 'untold', why: 'the other shows the colour around it #FFFFFF beside the overlap: it may draw nothing there' }]);
+    expect(answer).toEqual([{ peer: b, as: 'order', seen: 'untold', why: 'the other shows the colour around it #FFFFFF beside the overlap: it may draw nothing there' }]);
     expect(covers).toEqual([{ node: b, order: 'untold', presented: false }]);
     expect(tapAt).toBeUndefined();
   });
 
   it('B the same colour as A: untold — B stays a cover', async () => {
     const { answer, covers, b } = await judged(frame([[B_RECT, BLUE], [A_RECT, BLUE]]));
-    expect(answer).toEqual([{ peer: b, seen: 'untold', why: expect.stringMatching(/^the two look alike/) }]);
+    expect(answer).toEqual([{ peer: b, as: 'order', seen: 'untold', why: expect.stringMatching(/^the two look alike/) }]);
     expect(covers).toEqual([{ node: b, order: 'untold', presented: false }]);
   });
 
   it('the overlap a blend of the two (B half transparent over A): untold — B stays a cover', async () => {
     const blend: Rgb = [130, 97, 141];
     const { answer, covers, b } = await judged(frame([[B_RECT, RED], [A_RECT, BLUE], [OVERLAP, blend]]));
-    expect(answer).toEqual([{ peer: b, seen: 'untold', why: expect.stringMatching(/^the overlap shows neither/) }]);
+    expect(answer).toEqual([{ peer: b, as: 'order', seen: 'untold', why: expect.stringMatching(/^the overlap shows neither/) }]);
     expect(covers).toEqual([{ node: b, order: 'untold', presented: false }]);
   });
 
@@ -188,8 +188,8 @@ describe('D84 negatives at the cell\'s geometry: the later-listed B is lifted on
     const [a, b, layer] = [byId(t, cell('A')), byId(t, cell('B')), byId(t, 'lab.layer')];
     const answer = judgeOrder(frame([[B_RECT, RED], [A_RECT, BLUE]]), 1, questionOf(t, a)!);
     expect(answer).toEqual([
-      { peer: b, seen: 'untold', why: 'no part of the other shows beside the overlap' },
-      { peer: layer, seen: 'untold', why: 'no part of it shows beside the overlap' },
+      { peer: b, as: 'order', seen: 'untold', why: 'no part of the other shows beside the overlap' },
+      { peer: layer, as: 'order', seen: 'untold', why: 'no part of it shows beside the overlap' },
     ]);
     const e = exposureOf(t, a, answer);
     expect(tagged(e.covers)).toEqual([
@@ -231,7 +231,7 @@ describe('D84: a later-listed sibling clear of the target\'s centre stays the dr
     const t = await withCorner();
     const [a, corner] = [byId(t, cell('A')), byId(t, 'lab.corner')];
     for (const seen of ['over', 'under'] as const) {
-      const e = exposureOf(t, a, [{ peer: corner, seen, overlap: '#1E88E5', own: '#1E88E5', other: '#000000' }]);
+      const e = exposureOf(t, a, [{ peer: corner, as: 'order', seen, overlap: '#1E88E5', own: '#1E88E5', other: '#000000' }]);
       expect(tagged(e.covers)).toEqual([
         { node: byId(t, cell('B')), order: 'untold', presented: false },
         { node: corner, order: 'drawn', presented: false },

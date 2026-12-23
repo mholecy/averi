@@ -66,7 +66,7 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     ['D', '#D81B60'],
   ])('%s, a pixel or two past its wrapper: the wrapper shows only the screen around it, the overlap the header — seen on top of its wrapper, tapped at its centre', async (tag, own) => {
     const { t, target, seen, told } = await looked('rn-wrapper', tag, 'tap');
-    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.slot`), seen: 'over', overlap: own, own, other: '#FFFFFF', wrapper: true }]);
+    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.slot`), as: 'wrapper', seen: 'over', overlap: own, own, other: '#FFFFFF' }]);
     expect(told.covers).toEqual([]);
     expect(told.tapAt).toEqual({ point: rectCentre(target.rect), moved: false });
   });
@@ -77,13 +77,13 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     ['I', 'the screen\'s own white, with an icon no node is listed for'],
   ])('%s, a cover at the same two frames, %s: untold, still covered', async (tag) => {
     const { t, seen, told } = await looked('rn-wrapper', tag, 'tap');
-    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.cover`), seen: 'untold', why: expect.any(String) }]);
+    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.cover`), as: 'order', seen: 'untold', why: expect.any(String) }]);
     expect(told.tapAt).toBeUndefined();
   });
 
   it('B, a transparent header on the white screen: on top by its title alone', async () => {
     const { t, seen, told } = await looked('rn-wrapper', 'B', 'tap');
-    expect(seen).toEqual([{ peer: byId(t, 'lab.rn-wrapper.B.slot'), seen: 'over', overlap: '#1F2933', own: '#1F2933', other: '#FFFFFF', wrapper: true }]);
+    expect(seen).toEqual([{ peer: byId(t, 'lab.rn-wrapper.B.slot'), as: 'wrapper', seen: 'over', overlap: '#1F2933', own: '#1F2933', other: '#FFFFFF' }]);
     expect(told.covers).toEqual([]);
   });
 
@@ -147,7 +147,7 @@ describe('rn-row: a row the dump lists its own link beside', () => {
   ])('%s: the row\'s colour runs on under the link, and past the row the link shows the screen — clear, its content', async (tag, own) => {
     const { seen, told } = await looked('rn-row', tag, 'fully');
     expect(seen.length).toBeGreaterThan(0);
-    for (const s of seen) expect(s).toMatchObject({ seen: 'clear', overlap: own, beside: own, link: true });
+    for (const s of seen) expect(s).toMatchObject({ as: 'link', seen: 'clear', overlap: own, beside: own });
     expect(coverNodes(told.covers)).toEqual([]);
   });
 
@@ -329,7 +329,7 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
 
   it('nothing over it: the target\'s own colour runs on under the wrapper — on top, marked as told of a wrapper', () => {
     const { seen, stands } = paintedRun(kids([title()]), 't', 'tap', [[T, PURPLE]]);
-    expect(seen).toEqual([{ peer: expect.anything(), seen: 'over', overlap: '#8E24AA', own: '#8E24AA', other: '#FFFFFF', wrapper: true }]);
+    expect(seen).toEqual([{ peer: expect.anything(), as: 'wrapper', seen: 'over', overlap: '#8E24AA', own: '#8E24AA', other: '#FFFFFF' }]);
     expect(stands.kind).toBe('reachable');
   });
 
@@ -393,7 +393,7 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
       ['the same, a fifth of it white', [], [[T, PURPLE], [[240, 415, 280, 80], WHITE]]],
       ['a purple one, its text laid out past the overlap', [node({ role: 'text', label: 'Notes', rect: at([90, 540, 300, 49]) })], [[T, PURPLE]]],
     ])('%s: on top', (_what, children, fills) => {
-      expect(paintedRun(kids(children), 't', 'tap', fills).seen).toMatchObject([{ seen: 'over', wrapper: true }]);
+      expect(paintedRun(kids(children), 't', 'tap', fills).seen).toMatchObject([{ as: 'wrapper', seen: 'over' }]);
     });
     it('the colour told of the bordered row is its text\'s, not the border\'s', () => {
       expect(paintedRun(kids([title()]), 't', 'tap', [[T, WHITE], ...letters(100, 450, 9), border]).seen).toMatchObject([{ own: '#141414', other: '#FFFFFF' }]);
@@ -406,7 +406,7 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
   describe('a target drawn in the screen\'s own colour: only its listed text can show it', () => {
     it('its text shows: on top', () => {
       const { seen, stands } = paintedRun(kids([title()]), 't', 'tap', letters(100, 450, 9));
-      expect(seen).toMatchObject([{ seen: 'over', own: '#141414', other: '#FFFFFF', wrapper: true }]);
+      expect(seen).toMatchObject([{ as: 'wrapper', seen: 'over', own: '#141414', other: '#FFFFFF' }]);
       expect(stands.kind).toBe('reachable');
     });
     it.each<[string, UiNode[], readonly Fill[]]>([
@@ -428,7 +428,7 @@ it('a target seen past the peer nowhere (its band under another cover): nothing 
   const { q } = paintedRun([node({ role: 'container', identifier: 'cover', rect: at([73, 391, 935, 137]) }), node({ role: 'button', identifier: 't', rect: at([73, 408, 935, 121]), children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] })], 't', 'tap', []);
   if (q?.asks !== 'order') throw new Error('asks which is on top');
   const png = PNG.sync.read(painted(PNG.sync.write(new PNG({ width: 1080, height: 2220 })), [[PHONE, WHITE], ...letters(100, 450, 9).map(([r, c]) => [at(r), c] as const)]));
-  expect(judgeOrder(png, 1, q)).toMatchObject([{ seen: 'over', wrapper: true }]);
+  expect(judgeOrder(png, 1, q)).toMatchObject([{ as: 'wrapper', seen: 'over' }]);
   expect(judgeOrder(png, 1, { ...q, pairs: q.pairs.map((p) => ({ ...p, nodeBands: [] })) })).toMatchObject([{ seen: 'untold' }]);
 });
 

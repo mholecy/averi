@@ -162,8 +162,8 @@ export function scrollResult(o: Extract<ScrollOutcome, { kind: 'visible' }>): Sc
         ? { state: 'unlocated' }
         : undefined;
   const by = facts.covers.at(-1)?.node;
-  const seenClear = (facts.marginSeen ?? []).filter((m) => m.seen === 'clear' && m.link !== true).map(({ peer }) => ({ by: quoted(peer), ...marginBand(judged.node.rect, peer.rect) }));
-  const content = ownContent(facts.marginSeen ?? []);
+  const seenClear = (facts.peersSeen ?? []).filter((m) => m.as === 'margin' && m.seen === 'clear').map(({ peer }) => ({ by: quoted(peer), ...marginBand(judged.node.rect, peer.rect) }));
+  const content = ownContent(facts.peersSeen ?? []);
   return {
     swipes: o.swipes,
     visible: facts.visible,
@@ -198,12 +198,12 @@ function underText({ judged, cover }: { readonly judged: Judged; readonly cover:
   const clause = coverClause(cover, { of: 'touch', ...(cover === facts.centreCover && { centre: tapPoint(judged.node) }) });
   if (cover.order.kind === 'overlaid') return clause;
   // A text in its touch margin (ADR 0026) or a link on it the eyes looked at: what they saw, which kept the cover.
-  const looked = facts.marginSeen?.find((m) => m.peer === cover.node);
+  const looked = facts.peersSeen?.find((m) => m.peer === cover.node);
   const eyes =
     looked?.seen === 'untold'
       ? ` — a screenshot could not tell whether it draws over it (${looked.why})`
       : looked?.seen === 'under'
-        ? ` — a screenshot shows it drawn over ${looked.link === true ? 'it' : `its ${marginBandText(judged.node.rect, cover.node.rect)}`}`
+        ? ` — a screenshot shows it drawn over ${looked.as === 'link' ? 'it' : `its ${marginBandText(judged.node.rect, cover.node.rect)}`}`
         : '';
   return `${clause} — ${percent(facts.shows)}% of it shows${eyes}`;
 }
