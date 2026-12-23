@@ -33,6 +33,7 @@ import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
+import { EMPTY_OR_THAT_TEXT, placeholderReadingOf } from '../ui-tree/masked-value.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
 /**
@@ -255,13 +256,23 @@ export const PIXEL_ASSERT_TIMEOUT_MS = 12_000;
  * the assert's own subject (ui-tree/node-words.ts#subjectWords, the `subject` policy of ADR 0043's A54, A103 and A147
  * amendments): quoted, value included, except a reading averi never prints as read
  * (ui-tree/masked-value.ts#isMaskedReading: an input's reading masked in part, a secure one's with no bullet, the A189
- * amendment), said by its length; other nodes are said by ui-tree/node-words.ts#listedText.
+ * amendment), said by its length; other nodes are said by ui-tree/node-words.ts#listedText. A secure input's value that
+ * is its named placeholder is said to be it (ui-tree/masked-value.ts#placeholderReadingOf, the A192 amendment).
  */
 function contentWords(n: UiNode): string {
   const sole = n.label ?? n.value;
-  if (n.label === null || n.value === null || n.value === n.label) return subjectWords(n, sole);
-  return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)})`;
+  const reading = placeholderReadingOf(n, n.value);
+  const placeholder = reading === undefined ? '' : ` (${PLACEHOLDER_WORDS[reading]})`;
+  if (n.label === null || n.value === null || n.value === n.label) return `${subjectWords(n, sole)}${placeholder}`;
+  return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)}${placeholder})`;
 }
+
+/** What `contentWords` adds to a secure input's value that is its placeholder. */
+const PLACEHOLDER_WORDS = {
+  empty: 'its placeholder, shown while the field is empty',
+  mask: 'its placeholder, or as many typed characters: the tree cannot tell',
+  text: `its placeholder: ${EMPTY_OR_THAT_TEXT}`,
+} as const;
 
 export interface VerifierOptions {
   baselineDir?: string;

@@ -110,7 +110,9 @@ const PRESENTATIONS: readonly (readonly [string, TypedPresentationKind])[] = [
  * WDA's `value` of an EMPTY field is that same text (measured 2026-10-09,
  * iPhone 17 / iOS 27.0, Contacts "New Contact": `textfield id:Company value
  * 'Company'`), so it is carried as the node's `placeholder` (UiNode) and fill
- * counts a value equal to it as empty.
+ * counts a value equal to it as empty. A secure field's too, and it stays the placeholder while the value reads bullets
+ * (iOS 27.0, docs/truth/live-records/ios-measure/a192); one of bullets reads the same as so many typed characters
+ * (ui-tree/masked-value.ts#placeholderReadingOf).
  */
 interface WdaElement {
   type?: string;
@@ -253,6 +255,9 @@ const SECURE_BY_TYPE: ReadonlyMap<string, boolean> = new Map([
   ['TextView', false],
 ]);
 
+/** What a secure field reads for each typed character (types.ts#UiNode.maskChar). */
+const SECURE_MASK = '•';
+
 /**
  * WDA's scroll-view types (`parkedIn`): the ones the role map makes `scrollable`. `WDA_SCROLLERS` in
  * scripts/truth/truth.ts copies it for the harness's own reading of a raw tree (tests/truth/truth.test.ts holds the
@@ -276,6 +281,7 @@ function toUiNode(el: WdaElement, marks: SourceMarks, inherited: Inherited): UiN
   // WDA names a secure field by its type (types.ts#UiNode.secure): the lab's PIN is a `SecureTextField`.
   const secure = el.type === undefined ? undefined : SECURE_BY_TYPE.get(el.type);
   if (secure !== undefined) node.secure = secure;
+  if (secure === true) node.maskChar = SECURE_MASK;
   // A table scrolls vertically only (UITableView); a `ScrollView` or `CollectionView` may scroll either way, and its
   // type says nothing — its content's extent may (types.ts#UiNode.scrollAxis, ui-tree/scroll-containers.ts#scrollAxis).
   if (el.type === 'Table') node.scrollAxis = 'vertical';

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { UiNode } from '../../src/adapters/types.js';
 import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
@@ -156,11 +157,11 @@ describe('ui_snapshot note (2026-10-06: `[]` right after launch_app was indistin
   /** The measured idb empty tree, normalized: a 0×0 root with one empty other child. */
   const emptyTree = () => node({ role: 'container', rect: ZERO, children: [node({ role: 'other', rect: ZERO })] });
   const pinScreen = () => screen(el({ role: 'button', label: 'Forgot PIN?' }), el({ role: 'text', label: 'Enter your PIN' }));
-  const match = (selector: string, ...matched: unknown[]) => ({ selector, matched });
+  const match = (selector: string, ...matched: Omit<UiNode, 'children'>[]) => ({ selector, matched });
 
   it('says nothing when the selector matched, whatever the tree', () => {
-    expect(snapshotNote(pinScreen(), { match: match('role:button', {}) })).toBeUndefined();
-    expect(snapshotNote(emptyTree(), { match: match('role:container', {}) })).toBeUndefined();
+    expect(snapshotNote(pinScreen(), { match: match('role:button', el({})) })).toBeUndefined();
+    expect(snapshotNote(emptyTree(), { match: match('role:container', el({})) })).toBeUndefined();
   });
 
   it('says nothing for an unfiltered tree that carries content', () => {
@@ -314,5 +315,22 @@ describe("ui_snapshot's note on a secure field read with no bullet (ADR 0043, th
     );
     expect(snapshotNote(screen(pw), { match: { selector: 'id:pw', matched: [pw] }, withNoBullet: [pw] })).toBe(LINE('textfield id:pw (0,40 100x10)', 8));
     expect(snapshotNote(screen(pw), { withNoBullet: [] })).toBeUndefined();
+  });
+
+  it('an idb tree: who names the placeholder is said once, after the fields', () => {
+    const [pw, pin] = [printed(), printed({ identifier: 'pin' })];
+    const idb = { ...screen(pw, pin), flatList: true as const };
+    expect(snapshotNote(idb, { withNoBullet: [pw, pin] })).toBe(
+      [LINE('textfield id:pw (0,40 100x10)', 8), LINE('textfield id:pin (0,40 100x10)', 8), 'idb names no placeholder; app.ios.treeSource: wda names it apart'].join('\n'),
+    );
+    expect(snapshotNote(idb, { withNoBullet: [] })).toBeUndefined();
+  });
+
+  it('a placeholder of the mask character is said of the listed fields alone', () => {
+    const dots = (identifier: string) => printed({ identifier, label: null, value: '••••', placeholder: '••••', maskChar: '•' });
+    const [a, b] = [dots('a'), dots('b')];
+    const line = (id: string) => `textfield id:${id} (0,40 100x10): its placeholder is 4 bullets, so it reads the same empty or holding 4 typed characters — the tree cannot tell which`;
+    expect(snapshotNote(screen(a, b))).toBe([line('a'), line('b')].join('\n'));
+    expect(snapshotNote(screen(a, b), { match: { selector: 'id:b', matched: [b] } })).toBe(line('b'));
   });
 });

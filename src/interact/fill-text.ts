@@ -50,6 +50,7 @@
 
 import { INPUT_ROLE } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
+import { EMPTY_OR_THAT_TEXT } from '../ui-tree/masked-value.js';
 import { charactersText, countOf } from '../util/count.js';
 import type { Difference, EqualCount, FillFailure, FillResult, LostWhy, Reformat, SentAgain } from './fill-facts.js';
 import { judgeFill, type Caveat, type FillVerdict, type Reason, type Sent } from './fill-verdict.js';
@@ -226,7 +227,7 @@ const REASON_SENTENCE: SentenceTable<Reason> = {
   lost: (r) => `the field could not be found again${LOST_WHY_TEXT[r.why]}`,
   'clear-unmeasured': (r) => `clear sent no delete — a role ${r.role} node's length is not the field's`,
   // The placeholder's own text is never said: it may be the typed value.
-  placeholder: () => "the field shows exactly its placeholder's text — empty, or holding that very text; the tree cannot tell which",
+  placeholder: () => `the field shows exactly its placeholder's text — ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`,
   // Both causes named: the tree cannot tell an empty field showing its hint
   // from a field that ignores deletes (fill-facts.ts#ClearFacts, `end` `unchanged`).
   'clear-unchanged': (r) =>

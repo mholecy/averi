@@ -14,7 +14,9 @@
 import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
+import { dialectOf } from '../ui-tree/dialect.js';
 import { gestureTopOn, rectText } from '../ui-tree/geometry.js';
+import { placeholderReadingOf } from '../ui-tree/masked-value.js';
 import { appHolderText, heldReadAdvice, holdsTheApp } from '../interact/app-holder-text.js';
 import { readAdviceLine } from '../ui-tree/miss.js';
 import type { Direction } from '../interact/swipe.js';
@@ -132,7 +134,7 @@ export const deepLinkText = (platform: Platform, url: string, answer: AppHolder)
  * A filter's selector together with what it matched, so the two cannot disagree (a selector and a separate count would
  * be a clump).
  */
-type SnapshotMatch = { readonly selector: string; readonly matched: readonly unknown[] };
+type SnapshotMatch = { readonly selector: string; readonly matched: readonly Omit<UiNode, 'children'>[] };
 
 /**
  * ui_snapshot's SECOND text block, after the JSON — or nothing. The array
@@ -168,13 +170,18 @@ type SnapshotMatch = { readonly selector: string; readonly matched: readonly unk
  * Beneath it, a line per field of `withNoBullet` (ADR 0043, the A189 amendment): a printed node whose secure reading
  * had no bullet (ui-tree/masked-value.ts#maskedTree collects them), named by its role, id and rect, never its text —
  * secure, printed as so many bullets, and that an empty field reads its hint so (a classic Android EditText's, A144;
- * idb's placeholder), so the length may be the hint's. Nothing at all: undefined.
+ * idb's placeholder), so the length may be the hint's; on an idb tree, once after them, that WebDriverAgent names the placeholder. Then a
+ * line per listed field whose placeholder is its source's mask character alone, which reads the same empty or typed into
+ * (ui-tree/masked-value.ts#placeholderReadingOf, the A192 amendment). Nothing at all: undefined.
  */
 export const snapshotNote = (
   tree: UiNode,
   { match, withNoBullet = [] }: { readonly match?: SnapshotMatch; readonly withNoBullet?: readonly UiNode[] } = {},
 ): string | undefined => {
-  const lines = [treeNote(tree, match), ...withNoBullet.map(secureLine)].filter((l): l is string => l !== undefined);
+  const viaIdb = withNoBullet.length > 0 && dialectOf(tree).topLayerOnly === 'idb';
+  const listed = match?.matched ?? [...everyNode(tree)];
+  const eitherWay = listed.filter((n) => placeholderReadingOf(n, n.value) === 'mask');
+  const lines = [treeNote(tree, match), ...withNoBullet.map(secureLine), viaIdb ? IDB_NAMES_NONE : undefined, ...eitherWay.map(eitherLine)].filter((l): l is string => l !== undefined);
   return lines.length === 0 ? undefined : lines.join('\n');
 };
 
@@ -183,12 +190,24 @@ export const snapshotNote = (
  */
 function secureLine(n: UiNode): string {
   const count = (n.value ?? '').length;
-  const field = `${n.role}${n.identifier === null ? '' : ` id:${n.identifier}`} (${rectText(n.rect)})`;
   return (
-    `${field}: secure but read with no bullet, so printed as ${count} bullet${count === 1 ? '' : 's'} — an empty field reads its hint this way ` +
+    `${fieldWords(n)}: secure but read with no bullet, so printed as ${count} bullet${count === 1 ? '' : 's'} — an empty field reads its hint this way ` +
     `(a classic Android EditText; idb its placeholder), so ${count} may be the hint's length rather than a typed one`
   );
 }
+
+/** Beneath an idb tree's `secureLine`s: which source would tell. */
+const IDB_NAMES_NONE = 'idb names no placeholder; app.ios.treeSource: wda names it apart';
+
+/** A secure field whose placeholder is its source's mask, as `snapshotNote` says it: empty or typed into, one reading. */
+function eitherLine(n: Omit<UiNode, 'children'>): string {
+  const count = (n.value ?? '').length;
+  const [bullets, characters] = count === 1 ? ['bullet', 'character'] : ['bullets', 'characters'];
+  return `${fieldWords(n)}: its placeholder is ${count} ${bullets}, so it reads the same empty or holding ${count} typed ${characters} — the tree cannot tell which`;
+}
+
+/** A field in `snapshotNote`'s lines: its role, id and rect, never its text. */
+const fieldWords = (n: Omit<UiNode, 'children'>): string => `${n.role}${n.identifier === null ? '' : ` id:${n.identifier}`} (${rectText(n.rect)})`;
 
 /** `snapshotNote`'s first part: the bare tree's ⚠, or the miss's count, or undefined. */
 function treeNote(tree: UiNode, match?: SnapshotMatch): string | undefined {

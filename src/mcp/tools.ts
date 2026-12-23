@@ -176,18 +176,18 @@ const assertsInput = z
 const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a));
 
 /**
- * What `ui_snapshot` prints of a tree or of its matches: the nodes as JSON, but for `"secure": false`, `frameworkId`
- * and `clickable`. A plain input says `false` (types.ts#UiNode.secure) so that a fill may skip its post-focus re-read;
- * to the agent, a mark that every plain field of an Android form would repeat is noise, and absent and `false` ask the
- * same of it. `true` is printed, as `heading` is. `frameworkId` (types.ts#UiNode.frameworkId) is screen identity's
- * mark, on the decor of every Android read: the agent selects by the identifier, which it leaves as it was.
- * `clickable` (types.ts#UiNode.clickable) is the bare rule's mark and the stroke plan's: it tells the agent nothing a
- * tap acts on, since a tap is sent whatever the dump says of clicking, and it would add a line to every clickable node
- * of an Android read.
+ * What `ui_snapshot` prints of a tree or of its matches: the nodes as JSON, but for `"secure": false`, `frameworkId`,
+ * `clickable` and `maskChar` (types.ts#UiNode.maskChar: the note and an assert say what follows from it). A plain input
+ * says `false` (types.ts#UiNode.secure) so that a fill may skip its post-focus re-read; to the agent, a mark that every
+ * plain field of an Android form would repeat is noise, and absent and `false` ask the same of it. `true` is printed,
+ * as `heading` is. `frameworkId` (types.ts#UiNode.frameworkId) is screen identity's mark, on the decor of every Android
+ * read: the agent selects by the identifier, which it leaves as it was. `clickable` (types.ts#UiNode.clickable) is the
+ * bare rule's mark and the stroke plan's: it tells the agent nothing a tap acts on, since a tap is sent whatever the
+ * dump says of clicking, and it would add a line to every clickable node of an Android read.
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
   const unprinted = (key: string, v: unknown): boolean =>
-    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable';
+    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' || key === 'maskChar';
   return JSON.stringify(value, (key, v: unknown) => (unprinted(key, v) ? undefined : v), 2);
 }
 
@@ -414,7 +414,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
         `A filter that matches nothing returns [] plus a second text block: the tree's size and roles, or a ⚠ that the tree is bare (${BARE_TREE_CONTENTS}) — still loading, stuck on a rendered screen, or a presented layer listed alone (close it): compare with screenshot, and never read the element as absent from a bare tree. ` +
         `Does not wait (but for one re-read); to wait for an element, assert polls (${ASSERT_BUDGET} by default; set "timeout" in the spec). ` +
         'iOS: an id: that finds nothing is often idb, which drops some ids (RN text, containers) — set app.ios.treeSource: wda and retry, or ask by text:/label:. ' +
-        'An EMPTY textfield\'s "value" is often its placeholder; a node whose "placeholder" equals its value is an empty field. ' +
+        'An EMPTY textfield\'s "value" is often its placeholder; a node whose "placeholder" equals its value is an empty field (a placeholder of bullets: or as many typed characters). ' +
         'Marks: "presentation" ("alert", "actionSheet", "popover", "screen", "backdrop"; on an Android root "dialog"/"screen") — a layer presented over the screen, covering everything beneath it: targets there are refused until it is closed; ' +
         '"hidden": true (iOS wda) — listed but not shown (a tab bar a pushed screen hides), no cover; role "keyboard" (iOS wda) — the band where a tap is refused, while "ofKeyboard": true nodes are the keyboard\'s own, tappable UI; ' +
         '"heading": true (iOS) — drawn over the nodes listed after it that it overlaps (a pinned section header); "secure": true — a masked input, its value bullets, as printed and matched; "readingOrder": true — children listed by location, not draw order; "cutBounds" (Android) — the rect as dumped, cut by a node drawn after it ("rect" is what averi judges). ' +
