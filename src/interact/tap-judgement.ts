@@ -73,7 +73,9 @@ import { touchRemedyText } from './touch-remedy.js';
  * node of the tree is drawn over it there — then the centre of the largest
  * piece of it nothing is drawn over, when both its sides reach the minimum
  * (ui-tree/draw-order.ts#exposure, its rows and MIN_TAP_PIECE_FRACTION),
- * said in `moved`; else a CoveredRefusal naming the cover. Judged in the
+ * said in `moved`; else a CoveredRefusal naming the cover. In a run listed in
+ * reading order that piece is clear, too, of what in the target takes a tap of
+ * its own (draw-order.ts#Exposure.aimedOffControls). Judged in the
  * screen box that holds the centre, less the system bands, so a moved tap
  * never lands on the status bar or the navigation bar (the tree's root rect,
  * or the node's own, when there is no screen — fail open, as there).
@@ -355,8 +357,11 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
     case 'covered': {
       const above = standing.aboveKeyboard ? ' above the soft keyboard' : '';
       const minPiece = standing.facts.minPiece;
-      // What shows less what a tap is never aimed at: the controls listed before it in reading order that overlap it.
-      const clear = standing.clearOf === undefined ? '' : ` clear of ${standing.clearOf.map((n) => coverText(n)).join(' and ')}, listed before it in reading order`;
+      // What shows less what a tap is never aimed at: the controls listed before it in reading order that overlap it, and the siblings on it that take a tap of their own.
+      const named = (nodes: readonly UiNode[]): string => nodes.map((n) => coverText(n)).join(' and ');
+      const before = standing.clearOf === undefined ? [] : [`${named(standing.clearOf)}, listed before it in reading order`];
+      const controls = standing.offControls === undefined ? [] : [`${named(standing.offControls)}, which would take the tap`];
+      const clear = [...before, ...controls].map((c) => ` clear of ${c}`).join(',');
       const shows =
         standing.largest === undefined
           ? `nothing of it shows${above}${clear}`

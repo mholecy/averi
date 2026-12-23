@@ -18,7 +18,9 @@ provider; see "Amendment: a View with a ViewGroup child hosts no provider" below
 React Native lists a view's content beside it, and a screenshot is asked whether a wrapper or a link listed so is a
 cover — see "Amendment: React Native lists a view's content beside it" below. Amended 2026-12-23 (backlog A231): a run
 keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below. Amended 2026-12-23 (backlog
-A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below.
+A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
+A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
+below.
 
 ## Context
 
@@ -949,7 +951,39 @@ Residual, a weaker guard: two siblings side by side in one stripe, neither holdi
 one direction or the other however they are listed. A run of such a pair that AOSP did not sort (an unrecognised node
 provider's, a translated child's) is now always marked. It costs a screenshot, or a refusal where the eyes cannot tell;
 and, as D75's residual says, a later-listed cover the draw order told may be lifted where the eyes misjudge.
-It can also move a right tap onto a wrong control: with X `[510,550][960,610]`, T `[360,450][810,710]` and B
+It could also move a right tap onto a wrong control: with X `[510,550][960,610]`, T `[360,450][810,710]` and B
 `[360,450][760,560]` listed so, all clickable, T unmarked is tapped at its clear centre (585,580); marked, and the eyes
-not telling, at (585,500), on B. The mirrored left-to-right run did so before A232: the flaw is in moved taps, backlog
-A235.
+not telling, it went to (585,500), on B. The mirrored left-to-right run did so before A232. Closed by A235, the next
+amendment.
+
+## Amendment: a moved tap keeps off a control in the target (2026-12-23, backlog A235)
+
+B, in the run above, lies whole in T, so it is no peer (reading-order.ts#overlapsApart), and the own-content rule
+(draw-order.ts#NOT_DRAWN's `onTarget`) excuses it as a cover: a clickable ViewGroup, React Native's Pressable with no
+role, has a container's role. The piece T's tap moved to was chosen with B left in it. The eyes are not asked of a tap
+that finds a piece (ui-tree/eyes.ts#pairQuestion), so no screenshot stopped it.
+
+**Decision.** In a run marked in reading order, a tap moved off a covered centre keeps off every sibling on the target
+that takes a tap of its own: clickable, or a control by its role (draw-order.ts#Exposure.aimedOffControls), whichever
+side it is listed. Where no piece is left the refusal stands, naming the cover as before, and what would take the tap.
+A text, or a View that takes no click, stays the target's content. A tap at a clear centre does not change.
+
+WDA and idb carry no clickable flag, so there only the roles count: a Pressable listed as a plain `Other` is not kept
+off.
+
+Measured: no committed dump shows the bug (90 uiautomator, 78 WDA and 58 idb trees); golden 0 changed. A synthetic
+fuzz of 17,160 targets in left-to-right runs, painted in random order: 69 moved taps on another sibling before, 25 after,
+with no eyes and with truthful ones alike; 39 more refusals with no eyes, 13 with truthful ones.
+
+Rejected: asking the eyes before a tap is moved. It doubled the fuzz's screenshots and gave more wrong taps in all: told
+over X, T is tapped at its centre, where a control its content rule excuses may lie (backlog A236).
+
+Residuals:
+
+- **The 25 left**: in each, T lies whole inside another sibling, painted over it. A sibling that holds the target whole is
+  read as its wrapper, at the centre and at a moved point alike; kept off, it would leave nothing of T, and no row in a
+  clickable card could have its tap moved.
+- **The target's own field or button listed beside it** (draw-order.ts's `ownField`, `ownControl` rows) is kept off too:
+  a tap moved off a covered centre may miss it, or be refused.
+- **A control listed inside the target, its child**, is not kept off: this rule is of siblings.
+- **A control over the target's centre**, excused as its content, is still tapped: backlog A236.

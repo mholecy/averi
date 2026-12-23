@@ -338,7 +338,7 @@ export interface Exposure {
    *   docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md).
    */
   readonly covers: readonly Cover[];
-  /** The largest uncovered piece of it inside `within` (a rectangle of the subtraction's pieces, not the largest empty rectangle; the first of equals) that a tap may be aimed at — clear, too, of the peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`); undefined when nothing of it shows. What a refusal quotes. */
+  /** The largest uncovered piece of it inside `within` (a rectangle of the subtraction's pieces, not the largest empty rectangle; the first of equals) that a tap may be aimed at — clear, too, of the peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`), and of `aimedOffControls`; undefined when nothing of it shows. What a refusal quotes. */
   readonly largest?: Rect;
   /**
    * The peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`) and meet what
@@ -346,6 +346,15 @@ export interface Exposure {
    * (it holds no part of its centre) still counts in `shows`, so a sentence quoting `largest` names these.
    */
   readonly aimedClearOf: readonly UiNode[];
+  /**
+   * The siblings that take a tap of their own (`takesTap`) and are no cover of it, the target's own content by the rows,
+   * which the pieces are cut clear of too: a tap moved onto one would press it, not the target. Only in a run listed in
+   * reading order and only where its centre is not clear (covered, or outside `within`: a keyboard line cuts it), the one
+   * case a tap is moved in; not one that holds the target
+   * whole or has its frame, nor one a screenshot saw under it. In the list's order; empty when none meets what shows.
+   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
+   */
+  readonly aimedOffControls: readonly UiNode[];
   /** The cover drawn on top at its centre (`tapPoint`, the point a tap presses), when the centre lies inside `within` under one — cover.ts#coverAtPoint of the centre. What the tap's chrome check and `scroll_until`'s stop ask. */
   readonly centreCover?: Cover;
   /**
@@ -442,6 +451,9 @@ const repeats = (node: UiNode, target: UiNode): boolean => {
   const own = [target.label, target.placeholder, target.value].filter((t): t is string => typeof t === 'string' && t !== '');
   return [node.label, node.value].some((t) => t !== null && own.includes(t));
 };
+
+/** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
+const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
 
 const siblingOf = (placed: Placed, target: Placed): placed is Placed & { readonly parent: Placed } => placed.parent !== undefined && placed.parent === target.parent;
 
@@ -1851,11 +1863,27 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const area = rectArea(node.rect);
       // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on top is not told.
       const aimedClearOf = (peers?.listedBefore ?? []).filter((p) => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined));
-      const aimable = aimedClearOf.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
-      const largest = largestRect(aimable);
       const centre = tapPoint(node);
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
+      // Nor on a control the rows excuse as the target's content: it takes the tap itself.
+      const run = about?.target.parent;
+      const aimedOffControls =
+        (onCentre && centreCover === undefined) || run?.node.readingOrder !== true
+          ? []
+          : order.filter(
+              (p) =>
+                p.parent === run &&
+                p.node !== node &&
+                takesTap(p.node) &&
+                !rectWithin(node.rect, p.node.rect) &&
+                !sameRectWithinPixel(node.rect, p.node.rect) &&
+                peers?.seenUnder.has(p) !== true &&
+                !aimedClearOf.includes(p) &&
+                pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined),
+            );
+      const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
+      const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];
       const seenClear = about === undefined ? [] : met.filter((c) => !c.draws && NOT_DRAWN.seenClear.target(c.placed, about)).map((c) => c.node);
       const tappable = largestRect(aimable.filter((r) => r.width >= minPiece && r.height >= minPiece));
@@ -1870,6 +1898,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         covers,
         ...(largest !== undefined && { largest: { ...largest } }),
         aimedClearOf: aimedClearOf.map((p) => p.node),
+        aimedOffControls: aimedOffControls.map((p) => p.node),
         ...(centreCover !== undefined && { centreCover }),
         centreExcused,
         seenClear,

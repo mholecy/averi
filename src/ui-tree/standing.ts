@@ -617,9 +617,10 @@ type TouchKind =
   | { readonly kind: 'cut'; readonly cut: Cut; readonly minPiece: number }
   /**
    * `largest` (the tap's): the largest piece nothing is drawn over, under the minimum — cut clear, too, of `clearOf`, the
-   * controls listed before it in reading order a tap is never aimed at (draw-order.ts#Exposure.aimedClearOf; absent when none cuts it); `aboveKeyboard`: judged above a keyboard line.
+   * controls listed before it in reading order a tap is never aimed at (draw-order.ts#Exposure.aimedClearOf; absent when none cuts it), and of `offControls`, the siblings on it
+   * that take a tap of their own (draw-order.ts#Exposure.aimedOffControls; absent likewise); `aboveKeyboard`: judged above a keyboard line.
    */
-  | { readonly kind: 'covered'; readonly cover: Cover; readonly largest?: Rect; readonly clearOf?: readonly UiNode[]; readonly aboveKeyboard: boolean }
+  | { readonly kind: 'covered'; readonly cover: Cover; readonly largest?: Rect; readonly clearOf?: readonly UiNode[]; readonly offControls?: readonly UiNode[]; readonly aboveKeyboard: boolean }
   /** `line`: the keyboard line its centre lies under (`Scene`'s contract says when a verb is stopped by it). */
   | { readonly kind: 'underKeyboard'; readonly line: KeyboardLine };
 
@@ -1372,7 +1373,7 @@ function tapStanding(judged: Judged, place: PointPlace, chosen: Rect, boxes: rea
     const over = seen.centreCover;
     if (over === undefined) return undefined;
     const piece = within === frame ? seen : scene.order.exposure(node, within);
-    if (piece.tapAt === undefined) return { facts, kind: 'covered', cover: over, ...(piece.largest !== undefined && { largest: piece.largest }), ...(piece.aimedClearOf.length > 0 && { clearOf: piece.aimedClearOf }), aboveKeyboard };
+    if (piece.tapAt === undefined) return { facts, kind: 'covered', cover: over, ...(piece.largest !== undefined && { largest: piece.largest }), ...(piece.aimedClearOf.length > 0 && { clearOf: piece.aimedClearOf }), ...(piece.aimedOffControls.length > 0 && { offControls: piece.aimedOffControls }), aboveKeyboard };
     if (!piece.tapAt.moved) return { facts, kind: 'reachable', at: piece.tapAt.point };
     return { facts, kind: 'reachable', at: piece.tapAt.point, moved: { piece: piece.tapAt.piece, cover: over, aboveKeyboard } };
   };
