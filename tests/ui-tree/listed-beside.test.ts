@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
 import type { Cover } from '../../src/ui-tree/cover.js';
-import { linkOnRow, offsetWrapper, ownContent, ownWrapper } from '../../src/ui-tree/listed-beside.js';
+import { linkOnRow, mayBeWrapper, ownContent, ownWrapper } from '../../src/ui-tree/listed-beside.js';
 import { node } from '../helpers/fake.js';
 
 // The shapes alone (ui-tree/listed-beside.ts), each bound from both sides; what the pixels then say:
@@ -112,11 +112,11 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
   });
 });
 
-describe('offsetWrapper: a bare named sibling on the target\'s own columns', () => {
+describe('mayBeWrapper: a bare sibling that holds the target, or a named one on its own columns', () => {
   // rn-wrapper's O: the wrapper starts 11 px below the header's top.
   const target = node({ role: 'button', identifier: 'o', rect: rect(73, 1529, 935, 121) });
   const slot = (r: Rect, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'o.slot', rect: r, ...more });
-  const asked = (peer: UiNode, { beside = true, marked = true } = {}) => offsetWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer);
+  const asked = (peer: UiNode, { beside = true, marked = true } = {}) => mayBeWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer);
   const AT = rect(73, 1540, 935, 110);
 
   it('on its columns to within 2 units each side: it may be; 3 off: not', () => {
@@ -125,7 +125,16 @@ describe('offsetWrapper: a bare named sibling on the target\'s own columns', () 
     expect(asked(slot(rect(76, 1540, 932, 110))), 'the left').toBe(false);
     expect(asked(slot(rect(73, 1540, 932, 110))), 'the right').toBe(false);
   });
-  it('unnamed, with content of its own, or in no nested run in reading order: not', () => {
+  it('holding it to within 2 units, padded past its columns, named or not: it may be', () => {
+    const padded = rect(40, 1500, 1000, 200);
+    expect(asked(slot(padded))).toBe(true);
+    expect(asked(slot(padded, { identifier: undefined, label: 'Notes' }))).toBe(true);
+    expect(asked(slot(rect(40, 1531, 1000, 200), { identifier: undefined }))).toBe(true);
+    expect(asked(slot(rect(40, 1532, 1000, 200), { identifier: undefined }))).toBe(false);
+    expect(asked(slot(padded, { role: 'text' }))).toBe(false);
+    expect(asked(slot(padded), { beside: false })).toBe(false);
+  });
+  it('unnamed and not holding it, with content of its own, or in no nested run in reading order: not', () => {
     expect(asked(slot(AT, { identifier: undefined }))).toBe(false);
     expect(asked(slot(AT, { role: 'text' }))).toBe(false);
     expect(asked(slot(AT), { beside: false })).toBe(false);

@@ -27,7 +27,7 @@ export interface Cover {
   readonly reach: Rect;
   readonly order: CoverOrder;
   readonly presented: boolean;
-  /** Set when it may be the target's own wrapper, listed beside it (listed-beside.ts#offsetWrapper): the sentence says so. */
+  /** Set when it may be the target's own wrapper, listed beside it (listed-beside.ts#mayBeWrapper): the sentence says so. */
   readonly mayBeWrapper?: true;
 }
 

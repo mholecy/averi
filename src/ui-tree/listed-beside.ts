@@ -21,8 +21,8 @@ import { tapPoint } from './selectors.js';
  * - `ownWrapper`: a bare childless frame that holds the target — a pair whose order the listing does not tell;
  * - `linkOnRow`: a later sibling lying on a childless row — a cover whose order the listing does tell.
  *
- * Also how the replies name what was read as content (`ownContent`, `ownContentText`), and the clause for a wrapper no
- * question is asked of (`offsetWrapper`).
+ * Also how the replies name what was read as content (`ownContent`, `ownContentText`), and when a refusal says that the
+ * cover may be a wrapper (`mayBeWrapper`).
  */
 
 /**
@@ -80,7 +80,7 @@ export interface OwnWrapper {
  * when it is none.
  */
 export function ownWrapper(tree: UiNode, node: UiNode, peer: UiNode): OwnWrapper | undefined {
-  if (!bareFrame(peer) || !wrapsSibling(peer, node, ROUNDING)) return undefined;
+  if (!bareFrame(peer) || !holds(peer, node)) return undefined;
   const run = nestedRunOf(tree, node);
   if (run === undefined || !run.children.includes(peer)) return undefined;
   const texts = [...everyNode(node)].filter((n) => n !== node && n.role === 'text' && Boolean(n.label?.trim()));
@@ -151,14 +151,16 @@ const READ_AS: Readonly<Record<OwnContent['as'], string>> = {
 export const ownContentText = ({ node, as }: OwnContent<QuotedNode>): string => `${nodeText(node)} lies on it, read as ${READ_AS[as]}`;
 
 /**
- * `peer` may be `node`'s wrapper though it does not hold it: a bare frame the app NAMED, in the same nested run (`run`,
- * their parent), on the same columns to within ROUNDING — a header pulled up past its wrapper's edge by a negative
- * margin (the lab's rn-wrapper O). `besideListed`: the tree's `listsFlattenedBeside`. No question is asked of it; the
- * sentence says it may be (cover.ts#Cover.mayBeWrapper).
+ * `peer` may be `node`'s own wrapper, for the refusal to say so (cover.ts#Cover.mayBeWrapper): a bare frame of the same
+ * nested run (`run`, their parent) that holds it (`ownWrapper`'s shape, asked of the eyes, or refused for want of a
+ * screenshot), or that the app NAMED and that lies on its columns to within ROUNDING — a header pulled up past its
+ * wrapper's edge by a negative margin (the lab's rn-wrapper O), of which nothing is asked. `besideListed`: the tree's
+ * `listsFlattenedBeside`.
  */
-export const offsetWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode): boolean =>
-  listsNestedReadingOrder({ node: run }, besideListed) &&
-  bareFrame(peer) &&
-  Boolean(peer.identifier) &&
-  Math.abs(peer.rect.x - node.rect.x) <= ROUNDING &&
-  Math.abs(peer.rect.x + peer.rect.width - node.rect.x - node.rect.width) <= ROUNDING;
+export const mayBeWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode): boolean =>
+  listsNestedReadingOrder({ node: run }, besideListed) && bareFrame(peer) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));
+
+/** `wrapper` holds `node` to within ROUNDING. */
+const holds = (wrapper: UiNode, node: UiNode): boolean => wrapsSibling(wrapper, node, ROUNDING);
+
+const onColumnsOf = ({ rect: a }: UiNode, { rect: b }: UiNode): boolean => Math.abs(a.x - b.x) <= ROUNDING && Math.abs(a.x + a.width - b.x - b.width) <= ROUNDING;

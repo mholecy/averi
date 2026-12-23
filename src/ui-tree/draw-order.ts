@@ -5,7 +5,7 @@ import { emptyFrame, FRAME_EXCUSES, fillsScreen, isScrollIndicator, itemless, pl
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
-import { offsetWrapper } from './listed-beside.js';
+import { mayBeWrapper } from './listed-beside.js';
 import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
@@ -1845,7 +1845,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
           reach: { ...c.reach },
           order: { kind: peers?.unordered.has(c.placed) === true ? 'untold' : peers?.seenOver.has(c.placed) === true ? 'seenOver' : 'drawn' },
           presented: c.wholeScreen || about?.over.surface(c.placed) !== undefined,
-          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && offsetWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node) && { mayBeWrapper: true as const }),
+          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node) && { mayBeWrapper: true as const }),
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);

@@ -869,7 +869,7 @@ sorted by top hold SwiftUI's and UIKit's siblings too, and a labelled toast over
   at most 6 dp past it above and below; never over the row's centre. So
   what a tap on the row presses does not change. The density being untold, the 6 dp are 6/360 of the screen's shorter
   side, 18 px of 1080, and at most a sixth of the link's own height: the share alone is 13 dp on a tablet 800 dp wide.
-- `offsetWrapper`: a bare named frame on the target's own columns that does not hold it (O). It is asked nothing. The
+- `mayBeWrapper`: a bare named frame on the target's own columns that does not hold it (O). It is asked nothing. The
   refusal says React Native may list an element's own wrapper beside it.
 
 The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wrapsSibling`), with slack 0 and 2.
