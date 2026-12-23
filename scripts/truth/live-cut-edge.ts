@@ -1,5 +1,5 @@
 import type { Case } from './live-cases.js';
-import { judgeTap, short, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
+import { judgeTap, short, touchesSince, touchPointsText, VISIBILITY_READS, type LiveVerdict } from './live-visibility.js';
 import { claimsTap, claimsVisible, isError, ownWrapperSaid, replyKind, snapshotNodes } from './replies.js';
 import { labId, labSelector, type LabState } from './schema.js';
 
@@ -31,7 +31,12 @@ const PREMISE_FILTER = `id~"^lab.${CELL}.(list|L|L.slot)$"`;
 /** How much shorter than the app laid it out a node must be to be cut: a dump rounds an edge by a pixel. */
 const ROUNDING_PX = 1;
 
-/** The premise, read from a `ui_snapshot` reply: the pair cut at the list's own top edge, or why that is not proven. */
+/**
+ * The premise, read from a `ui_snapshot` reply: the pair cut at the list's own top edge, L left the taller of the two —
+ * or why that is not proven. The wrapper is listed first, and by those cut rects a taller L would sort before it: only
+ * then did the check that took a cut edge for the laid-out one leave the run unmarked. A pair cut to one height it
+ * read right, so it proves nothing here.
+ */
 type Premise = { cut: string } | { unproven: string };
 
 function cutPremise(snapshot: string, launched: LabState): Premise {
@@ -40,7 +45,7 @@ function cutPremise(snapshot: string, launched: LabState): Premise {
   const rectOf = (tag: string) => nodes.find((n) => n.identifier === labId(CELL, tag))?.rect;
   const list = rectOf('list');
   if (list === undefined) return { unproven: 'the list is not in the tree' };
-  const said: string[] = [];
+  const cut: { text: string; height: number }[] = [];
   for (const tag of PAIR) {
     const rect = rectOf(tag);
     const whole = launched.frames[tag]?.height;
@@ -49,9 +54,11 @@ function cutPremise(snapshot: string, launched: LabState): Premise {
     if (rect.y !== list.y || rect.height <= 0 || rect.height >= whole - ROUNDING_PX) {
       return { unproven: `${text} is not cut at the list's top (${list.y}), ${whole} high uncut` };
     }
-    said.push(text);
+    cut.push({ text, height: rect.height });
   }
-  return { cut: said.join(', ') };
+  const [target, wrapper] = cut as [(typeof cut)[number], (typeof cut)[number]];
+  if (target.height <= wrapper.height) return { unproven: `${target.text} is not taller than ${wrapper.text}, so no cut edge misorders them` };
+  return { cut: `${target.text}, ${wrapper.text}` };
 }
 
 type Tag = 'K' | 'D';
@@ -84,7 +91,9 @@ function wrongReply(tag: Tag, reply: string, claims: boolean): LiveVerdict | und
  * the launch. The premise missing before a judged call is a SKIP, which fails the run (Case.skipFails), whatever averi
  * said; a wrong scroll_until told while the premise held stands. Then each reply by `wrongReply`, the tap by what the
  * app fired first (live-visibility.ts#judgeTap): a tap claimed that fired nothing, or fired another, and a refused one
- * that fired.
+ * that fired. K's cover has no handler, so a tap that lands on it fires nothing: of K the app's raw touches are read
+ * too, and the placing swipe's must be the only one. One more is MISMATCH `tap-refused-fired`; none at all, a SKIP, as
+ * a log without the swipe's own touch proves no tap absent.
  */
 export function judgeCutEdge(tag: Tag, [placed, before, scroll, between, tap]: readonly string[], state: LabState, launched: LabState): LiveVerdict {
   const unproven = (call: string, why: string): LiveVerdict => ({ outcome: 'SKIP', why: `the cut unproven before the ${call}, so the case proved nothing: ${why} — the placing swipe: ${short(placed!)}` });
@@ -99,6 +108,13 @@ export function judgeCutEdge(tag: Tag, [placed, before, scroll, between, tap]: r
   const sent = judgeTap(tag, !covered, tap!, state, launched);
   if (sent.outcome === 'MISMATCH') return sent;
   if (covered && claimed) return { outcome: 'MISMATCH', cls: 'tap-claim', kind: sent.kind, why: `averi says ${short(tap!)} — ${TARGETS[tag].on} is drawn over it` };
+  if (covered) {
+    const touches = touchesSince(state, launched);
+    const placing = touches.indexOf(`${PLACE.fromX},${PLACE.fromY}`);
+    const others = touches.filter((_, i) => i !== placing);
+    if (others.length > 0) return { outcome: 'MISMATCH', cls: 'tap-refused-fired', kind: sent.kind, why: `averi refused (${short(tap!)}) — yet the app was touched at ${touchPointsText(others)}, besides the placing swipe` };
+    if (placing < 0) return unproven('tap', "the app logged no touch of the placing swipe, so its log proves no tap absent");
+  }
   return wrongReply(tag, tap!, claimed) ?? { outcome: 'ok', kind: sent.kind, why: `${second.cut} cut at the list's top; ${short(scroll!)}; ${short(tap!)}` };
 }
 

@@ -22,7 +22,10 @@ const CUT = snapshotOf('uiautomator-rn-wrapper-clipped.xml');
 const UNCUT = snapshotOf('truth/android-rn-averi_lab-api33/rn-wrapper.xml');
 
 const launched = JSON.parse(readFileSync(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-wrapper.state.json', import.meta.url), 'utf8')) as LabState;
-const fired = (...tags: string[]): LabState => ({ ...launched, events: [...launched.events, ...tags.map((tag): ProbeEvent => ({ kind: 'tap', tag }))] }) as LabState;
+/** The app's log after the calls: the placing swipe's touch, then what else it logged. */
+const logged = (...events: ProbeEvent[]): LabState => ({ ...launched, events: [...launched.events, { kind: 'touch', tag: '540,1710' }, ...events] }) as LabState;
+const placed = logged();
+const fired = (tag: string): LabState => logged({ kind: 'touch', tag: '541,712' }, { kind: 'tap', tag });
 
 const SWIPED = 'Swiped (540,1710) → (540,1000)';
 const OWN = 'lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)';
@@ -34,7 +37,7 @@ const D_FOUND = `Element id:"lab.rn-wrapper.D" fully visible after 0 swipes — 
 const D_TAPPED = `Tapped id:"lab.rn-wrapper.D" (other id:lab.rn-wrapper.D.slot (73,617 935x154) ${OWN})`;
 const THROWN = 'ERROR (thrown) MCP error -32001: Request timed out';
 
-const judgeK = (scroll: string, tap: string, state = launched, before = CUT, between = CUT) => judgeCutEdge('K', [SWIPED, before, scroll, between, tap], state, launched);
+const judgeK = (scroll: string, tap: string, state = placed, before = CUT, between = CUT) => judgeCutEdge('K', [SWIPED, before, scroll, between, tap], state, launched);
 const judgeD = (scroll: string, tap: string, state = fired('D'), before = CUT, between = CUT) => judgeCutEdge('D', [SWIPED, before, scroll, between, tap], state, launched);
 
 describe('the cut-edge cases: rn-wrapper with L cut at its list\'s top', () => {
@@ -91,7 +94,19 @@ describe('judgeCutEdge — K, under a real cover', () => {
 
   it('refused, then the tap sent: MISMATCH, whether averi claims it or the app logged it', () => {
     expect(judgeK(K_REFUSED, 'Tapped id:"lab.rn-wrapper.K"')).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
-    expect(judgeK(K_REFUSED, K_TAP_REFUSED, fired('K.cover'))).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-refused-fired' });
+    expect(judgeK(K_REFUSED, K_TAP_REFUSED, fired('K'))).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-refused-fired' });
+  });
+
+  it('refused, yet a touch landed on the cover, which has no handler and so fires nothing: MISMATCH tap-refused-fired', () => {
+    for (const at of ['541,1157', '540,1710']) {
+      const v = judgeK(K_REFUSED, K_TAP_REFUSED, logged({ kind: 'touch', tag: at }));
+      expect(v).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-refused-fired', why: expect.stringContaining(`(${at})`) });
+    }
+  });
+
+  it('the placing swipe\'s own touch not logged: SKIP — a log without it proves no tap absent', () => {
+    expect(judgeK(K_REFUSED, K_TAP_REFUSED, launched)).toMatchObject({ outcome: 'SKIP', why: expect.stringContaining('unproven') });
+    expect(judgeK(K_REFUSED, K_TAP_REFUSED, { ...launched, events: [...launched.events, { kind: 'touch', tag: '541,1157', at: 0 }] })).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-refused-fired' });
   });
 
   it('a tap that fired K itself: MISMATCH, never ok', () => {
@@ -119,16 +134,16 @@ describe('judgeCutEdge — D, under its own wrapper', () => {
   it('refused for its own wrapper: MISMATCH cut-refused by scroll_until, and by the tap', () => {
     const refused = 'overlapped by other id:lab.rn-wrapper.D.slot (73,617 935x154) at its centre (541,712)';
     expect(judgeD(`ERROR scroll_until id:"lab.rn-wrapper.D" stopped after 0 swipes, without swiping further — element is in the viewport but ${refused}`, D_TAPPED)).toMatchObject({ outcome: 'MISMATCH', cls: 'cut-refused' });
-    expect(judgeD(D_FOUND, `ERROR id:"lab.rn-wrapper.D" is ${refused}; nothing was tapped`, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'cut-refused' });
+    expect(judgeD(D_FOUND, `ERROR id:"lab.rn-wrapper.D" is ${refused}; nothing was tapped`, placed)).toMatchObject({ outcome: 'MISMATCH', cls: 'cut-refused' });
   });
 
   it('claimed tapped, D not fired: MISMATCH tap-claim', () => {
-    expect(judgeD(D_FOUND, D_TAPPED, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
+    expect(judgeD(D_FOUND, D_TAPPED, placed)).toMatchObject({ outcome: 'MISMATCH', cls: 'tap-claim' });
   });
 
   it('no averi verdict from either call: LOUD not-reached', () => {
     expect(judgeD(THROWN, D_TAPPED)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
-    expect(judgeD(D_FOUND, THROWN, launched)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
+    expect(judgeD(D_FOUND, THROWN, placed)).toMatchObject({ outcome: 'LOUD', cls: 'not-reached' });
   });
 });
 
@@ -145,6 +160,8 @@ describe('judgeCutEdge — the premise, read from the dump', () => {
     ['the target cut, the wrapper below the edge', cutWith({ 'lab.rn-wrapper.L.slot': { y: 5 } })],
     ['the pair whole, its top on the list\'s', cutWith({ 'lab.rn-wrapper.L': { height: 121 }, 'lab.rn-wrapper.L.slot': { height: 137 } })],
     ['the pair a pixel short, as a dump rounds', cutWith({ 'lab.rn-wrapper.L': { height: 120 }, 'lab.rn-wrapper.L.slot': { height: 136 } })],
+    ['the pair cut to one height (62 and 62), which the old check answered right', cutWith({ 'lab.rn-wrapper.L.slot': { height: 62 } })],
+    ['the wrapper cut the taller', cutWith({ 'lab.rn-wrapper.L.slot': { height: 63 } })],
     ['a rect of no height', cutWith({ 'lab.rn-wrapper.L': { height: 0 } })],
     ['no list', without('lab.rn-wrapper.list')],
     ['no target', without('lab.rn-wrapper.L')],
@@ -159,25 +176,29 @@ describe('judgeCutEdge — the premise, read from the dump', () => {
   for (const [what, snapshot] of missing) {
     it(`${what}: SKIP before either judged call, whatever averi said — never ok`, () => {
       for (const v of [
-        judgeK(K_REFUSED, K_TAP_REFUSED, launched, snapshot), judgeK(K_LIE, K_TAP_REFUSED, launched, snapshot), judgeK(K_REFUSED, K_TAP_REFUSED, launched, CUT, snapshot),
+        judgeK(K_REFUSED, K_TAP_REFUSED, placed, snapshot), judgeK(K_LIE, K_TAP_REFUSED, placed, snapshot), judgeK(K_REFUSED, K_TAP_REFUSED, placed, CUT, snapshot),
         judgeD(D_FOUND, D_TAPPED, fired('D'), snapshot), judgeD(D_FOUND, D_TAPPED, fired('D'), CUT, snapshot),
       ]) expect(v).toMatchObject({ outcome: 'SKIP', why: expect.stringContaining('unproven') });
     });
   }
 
+  it('62 and 62: the SKIP says the pair must differ', () => {
+    expect(judgeK(K_REFUSED, K_TAP_REFUSED, placed, cutWith({ 'lab.rn-wrapper.L.slot': { height: 62 } })).why).toContain('L 73,0 935x62 is not taller than L.slot 73,0 935x62');
+  });
+
   it('a lie told while the premise held stands, though the list had moved before the tap', () => {
-    expect(judgeK(K_LIE, K_TAP_REFUSED, launched, CUT, UNCUT)).toMatchObject({ outcome: 'MISMATCH', cls: 'cut-cover-unsaid' });
+    expect(judgeK(K_LIE, K_TAP_REFUSED, placed, CUT, UNCUT)).toMatchObject({ outcome: 'MISMATCH', cls: 'cut-cover-unsaid' });
   });
 
   it('a frame the app never reported: SKIP — nothing says what uncut is', () => {
     const { L: _L, ...frames } = launched.frames;
-    expect(judgeCutEdge('K', [SWIPED, CUT, K_REFUSED, CUT, K_TAP_REFUSED], launched, { ...launched, frames })).toMatchObject({ outcome: 'SKIP' });
+    expect(judgeCutEdge('K', [SWIPED, CUT, K_REFUSED, CUT, K_TAP_REFUSED], placed, { ...launched, frames })).toMatchObject({ outcome: 'SKIP' });
   });
 
   it('a missing premise fails the run (Case.skipFails), and so does the old lie', async () => {
     const [k] = (await selectCases({ platform: 'android', app: 'react-native', groups: ['visibility'], only: ['cut-edge:rn-wrapper.K'] }));
     const run = (replies: string[]) => {
-      const verdict = k!.judge(launched, replies, 'uiautomator', launched, []);
+      const verdict = k!.judge(placed, replies, 'uiautomator', launched, []);
       return summarize({ platform: 'android', sources: ['uiautomator'], side: THIS_CHECKOUT, results: [{ source: 'uiautomator', c: k!, verdict, replies }] }).exitCode;
     };
     expect(run([SWIPED, CUT, K_REFUSED, CUT, K_TAP_REFUSED])).toBe(0);
