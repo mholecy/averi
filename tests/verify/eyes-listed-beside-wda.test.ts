@@ -3,7 +3,7 @@ import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { scrollUntilVisible } from '../../src/interact/scroll.js';
+import { describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { pairQuestion } from '../../src/ui-tree/eyes.js';
@@ -106,6 +106,27 @@ describe('rn-row under WDA: a row and the link listed beside it', () => {
     const r = await colour('rn-row', tag, own);
     expect(r.pass).toBe(true);
     expect(JSON.stringify(r)).toContain(`(${at}) lies on it, read as its own content`);
+  });
+
+  const scroll = async (tag: string) => {
+    const fake = await fakeOf('rn-row');
+    return scrollUntilVisible(fake, `id:"lab.rn-row.${tag}"`, { fully: true, maxSwipes: 2, timeoutMs: 2_000, settleMs: 1, eyes: eyesOn(fake) });
+  };
+  it.each([
+    ['T', '292,218 67x44'],
+    ['B', '292,304 67x32'],
+    ['W', '112,386 67x44'],
+    ['L', '292,470 67x44'],
+  ])('%s: scroll_until with fully finds it whole, no swipe, the reply naming the link', async (tag, at) => {
+    const said = describeScrollResult(await scroll(tag));
+    expect(said).toContain('fully visible after 0 swipes');
+    expect(said).toContain(`(${at}) lies on it, read as its own content`);
+  });
+  it.each([
+    ['K', '39,638 144x44'],
+    ['S', '119,722 68x44'],
+  ])('%s, under a real cover: scroll_until with fully refuses, naming it', async (tag, at) => {
+    await expect(scroll(tag)).rejects.toThrow(at);
   });
 
   it('S, a real cover in the row\'s own colour: refused, told by what it shows past the row', async () => {

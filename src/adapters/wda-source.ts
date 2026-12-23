@@ -1,7 +1,7 @@
 import { IOS_ROLE_MAP, iosRoleOf, normalizeIosElement } from './ios-node.js';
 import { attachFieldErrors } from './field-errors.js';
 import { SPRINGBOARD_LABEL } from './ios-system-alert.js';
-import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, sameRect, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type PresentationKind, type Rect, type TypedPresentationKind, type UiNode } from './types.js';
+import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, rectWithin, sameRect, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type PresentationKind, type Rect, type TypedPresentationKind, type UiNode } from './types.js';
 
 /**
  * Parser for WebDriverAgent's sessionless `GET /source?format=json` — the
@@ -98,13 +98,14 @@ const PRESENTATIONS: readonly (readonly [string, TypedPresentationKind])[] = [
  * and `nativeFrame` also exist; ignore them). `isVisible`/`isEnabled` are
  * "1"/"0" strings; invisible nodes are KEPT — iOS keeps off-screen nodes in
  * its tree and the assert layer relies on that (see `absent` in flow/config).
- * `isVisible` is read for four purposes: whether a `Keyboard` is on screen
+ * This parser reads `isVisible` for whether a `Keyboard` is on screen
  * (keyboardMarks); with `isAccessible`, which subtrees are
  * HIDDEN (`hiddenRoots`, `UiNode.hidden`); whether a cell's content is
- * PARKED (`parkedIn`); and which layers and in-window backdrops are
+ * PARKED (`parkedIn`); which layers and in-window backdrops are
  * PRESENTED (`presentedScreen`; `inWindowBackdrops`, with `isAccessible`
- * too). The normalized node carries neither flag itself, but for `isEnabled`
- * "0" (or 0): it is marked `disabled` (UiNode.disabled, D66; the `NotEnabled`
+ * too); and whether an app-switcher card shows content (`showsOwn`). The normalized node carries both flags as
+ * `sourceVisible` and `sourceAccessible`, for draw order (types.ts#UiNode.sourceVisible); `linkOf` reads the second. An
+ * `isEnabled` of "0" (or 0) marks it `disabled` (UiNode.disabled, D66; the `NotEnabled`
  * trait, which agrees in both captures, is not read).
  * `placeholderValue` is the text XCUITest says the field shows while empty;
  * WDA's `value` of an EMPTY field is that same text (measured 2026-10-09,
@@ -229,8 +230,6 @@ function listedAfter(next: UiNode, before: UiNode, run: readonly UiNode[]): bool
 function linkOf(link: UiNode, row: UiNode, run: readonly UiNode[]): boolean {
   const middle = ({ rect }: UiNode): number => rect.y + rect.height / 2;
   const right = ({ rect }: UiNode): number => rect.x + rect.width;
-  const bottom = ({ rect }: UiNode): number => rect.y + rect.height;
-  const inRow = (n: UiNode): boolean => n.rect.x >= row.rect.x && right(n) <= right(row) && n.rect.y >= row.rect.y && bottom(n) <= bottom(row);
   return (
     STRUCTURAL_ROLES.has(link.role) &&
     Boolean(link.label) &&
@@ -240,7 +239,7 @@ function linkOf(link: UiNode, row: UiNode, run: readonly UiNode[]): boolean {
     STRUCTURAL_ROLES.has(row.role) &&
     !row.label &&
     row.children.length === 0 &&
-    run.some((n) => n !== row && inRow(n))
+    run.some((n) => n !== row && rectWithin(n.rect, row.rect))
   );
 }
 

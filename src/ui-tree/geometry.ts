@@ -1,4 +1,4 @@
-import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, rectText, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode, type GestureBand } from '../adapters/types.js';
+import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, rectWithin, rectText, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode, type GestureBand } from '../adapters/types.js';
 
 /**
  * Geometry questions asked of a normalized UI tree, independent of what the
@@ -504,12 +504,12 @@ export function visibleFractionInViewport(
 }
 
 /**
- * `rectArea`, `rectCentre`, `rectsOverlap`, `rectIntersection`, `sameRect`, `sameRectWithinPixel` and
+ * `rectArea`, `rectCentre`, `rectsOverlap`, `rectIntersection`, `rectWithin`, `sameRect`, `sameRectWithinPixel` and
  * `sameSizeWithinPixel` live beside `Rect` in adapters/types.ts — the idb tree source, the WDA parser (its keyboard
- * band test, wda-source.ts#isTextEcho) and the system-alert and chooser judges (a button's centre) need them and may
- * not import this layer — and are re-exported here, where the rect arithmetic's callers look for them.
+ * band test, wda-source.ts#isTextEcho; a row's title, wda-source.ts#linkOf) and the system-alert and chooser judges
+ * (a button's centre) need them and may not import this layer — and are re-exported here, where the rect arithmetic's callers look for them.
  */
-export { rectArea, rectCentre, rectIntersection, rectsOverlap, sameRect, sameRectWithinPixel, sameSizeWithinPixel };
+export { rectArea, rectCentre, rectIntersection, rectsOverlap, rectWithin, sameRect, sameRectWithinPixel, sameSizeWithinPixel };
 
 /**
  * Is the point inside the rect — left and top inclusive, right and bottom
@@ -519,16 +519,6 @@ export { rectArea, rectCentre, rectIntersection, rectsOverlap, sameRect, sameRec
  */
 export function containsPoint(rect: Rect, point: Point): boolean {
   return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height;
-}
-
-/**
- * Does `inner` lie wholly inside `outer` — edges included. The rect-in-rect
- * companion of `containsPoint`; draw-order.ts#drawnOverAt asks it so that a
- * wrapper whose rect holds the whole stroke container is not named as what
- * the stroke touched down on.
- */
-export function rectWithin(inner: Rect, outer: Rect): boolean {
-  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 }
 
 /**

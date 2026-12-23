@@ -1731,14 +1731,14 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     // ADR 0014's relation the other way round).
     // The frames over it are found with the same rows, judged with none found: a node past the run is no such frame.
     let found: FramesOver | undefined;
-    const over = (): FramesOver => (found ??= framesOver(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
-    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, framesOver: over };
+    const framesOverTarget = (): FramesOver => (found ??= framesOver(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
+    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, framesOver: framesOverTarget };
     const drawn = (p: Placed): boolean => !ownLabelOf(p, target, overhang) && drawsAsPeer(p, unordered);
     return {
       ...base,
-      framesOver: over,
+      framesOver: framesOverTarget,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: over().hiding }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding }, pinnedTargets, orderSeen));
       },
     };
   };

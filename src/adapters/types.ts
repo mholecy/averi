@@ -263,6 +263,16 @@ export function sameSizeWithinPixel(a: Rect, b: Rect): boolean {
 }
 
 /**
+ * Does `inner` lie wholly inside `outer` — edges included. The rect-in-rect
+ * companion of ui-tree/geometry.ts's `containsPoint`;
+ * ui-tree/draw-order.ts#drawnOverAt asks it so that a wrapper whose rect holds the whole stroke container is not named as what
+ * the stroke touched down on.
+ */
+export function rectWithin(inner: Rect, outer: Rect): boolean {
+  return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
+}
+
+/**
  * Do two rects share any area at all? Positive area only: rects that merely
  * touch along an edge or at a corner — `a` ending at y=1285 where `b` begins —
  * do not overlap, and neither does a zero-area rect with anything. The
@@ -647,9 +657,9 @@ export interface UiNode {
    * row W `51,448`, drawn on top by `zIndex`, is listed BEFORE the row C `51,470` it is drawn over, in idb's flat list
    * and in WDA's one `Other` alike). Set by the idb parser on its flat list's root (adapters/ios-tree-source.ts#
    * markIdbDialect: idb lists in reading order, docs/adr/0015-flat-list-reading-order-break.md) and by the WDA parser on
-   * every node whose two or more children are listed by their tops, a row's nodes left to right (adapters/wda-source.ts#
-   * markWdaDialect). On WDA it is a SORT CHECK, not a fact WDA states: most top-to-bottom layouts pass it, UIKit's (which
-   * lists in draw order) included; a run listed out of top order is surely no reading order and keeps its order as draw
+   * every node whose two or more children are listed by their tops, one row's nodes left to right though a later one
+   * starts a few points higher (adapters/wda-source.ts#markWdaDialect). On WDA it is a SORT CHECK, not a fact WDA
+   * states: most top-to-bottom layouts pass it, UIKit's (which lists in draw order) included; a run listed out of that order is surely no reading order and keeps its order as draw
    * order (Contacts' new-contact form, tests/fixtures/wda-capture-contacts-new-contact.json: its run lists an image at
    * y 62 after a button at y 319). It answers one question: which of two overlapping nodes of such a run is drawn on
    * top is not told (cover.ts#CoverOrder's `untold`) — two controls, or, in a nested run, a sibling listed before any
@@ -664,8 +674,9 @@ export interface UiNode {
    */
   readingOrder?: true;
   /**
-   * Whether the source says the node is VISIBLE: WDA's `isVisible` (adapters/wda-source.ts#toUiNode). Read of a pair of
-   * siblings only, a childless frame and what it lies over or in (ui-tree/frame-shown.ts): one node's flag
+   * Whether the source says the node is VISIBLE: WDA's `isVisible` (adapters/wda-source.ts#toUiNode). Draw order
+   * reads it of a childless frame and the sibling target it lies over or in, where the two differ, and of the nodes
+   * that may cover the one not visible and so explain its flag (ui-tree/frame-shown.ts): one node's flag
    * alone tells neither what it draws nor where (docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md). ABSENT is unknown:
    * a payload without the flags, every other source, a `ui_snapshot` capture — not printed there
    * (mcp/tools.ts#snapshotJson).
@@ -673,8 +684,9 @@ export interface UiNode {
   sourceVisible?: boolean;
   /**
    * Whether the source says the node is an ACCESSIBILITY ELEMENT: WDA's `isAccessible` (adapters/wda-source.ts#toUiNode),
-   * kept with `sourceVisible` and read beside it only: React Native lists nothing of such an element's beside it
-   * (ui-tree/frame-shown.ts#framesOver). ABSENT, and not printed, as `sourceVisible` is.
+   * read of a target beside `sourceVisible`, since React Native lists nothing of such an element's beside it
+   * (ui-tree/frame-shown.ts#framesOver), and of a row's link (adapters/wda-source.ts#linkOf). ABSENT, and not
+   * printed, as `sourceVisible` is.
    */
   sourceAccessible?: boolean;
   /**

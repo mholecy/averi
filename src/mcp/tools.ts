@@ -175,6 +175,9 @@ const assertsInput = z
 
 const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a));
 
+/** The marks of a node `ui_snapshot` never prints, whatever they say (`snapshotJson` has the reasons). */
+const UNPRINTED: ReadonlySet<string> = new Set<keyof UiNode>(['frameworkId', 'clickable', 'maskChar', 'sourceVisible', 'sourceAccessible']);
+
 /**
  * What `ui_snapshot` prints of a tree or of its matches: the nodes as JSON, but for `"secure": false`, `frameworkId`,
  * `clickable`, `maskChar` (types.ts#UiNode.maskChar: the note and an assert say what follows from it) and
@@ -188,8 +191,7 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
  * of an Android read.
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
-  const unprinted = (key: string, v: unknown): boolean =>
-    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' || key === 'maskChar' || key === 'sourceVisible' || key === 'sourceAccessible';
+  const unprinted = (key: string, v: unknown): boolean => (key === 'secure' && v === false) || UNPRINTED.has(key);
   return JSON.stringify(value, (key, v: unknown) => (unprinted(key, v) ? undefined : v), 2);
 }
 
