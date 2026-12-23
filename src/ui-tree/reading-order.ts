@@ -46,6 +46,9 @@ export interface ReadingOrderAbout {
   readonly hiding: ReadonlySet<Placed>;
 }
 
+/** What of it places the target in its listing alone, with no word on what draws. */
+type ListingAbout = Omit<ReadingOrderAbout, 'drawn' | 'hiding'>;
+
 /**
  * Whether the tree's source lists `parent`'s children in READING order (`UiNode.readingOrder`: idb's flat list, a WDA
  * run sorted by top), not in draw order — a mark of the node, not of the tree's root (those are ui-tree/dialect.ts's).
@@ -126,7 +129,7 @@ export function readingOrderOf(
  * Whether the target is a flat list's own chrome: its top bar (before `contentFrom`, ADR 0004) or its bottom chrome,
  * drawn over the content they overlap wherever listed.
  */
-const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: Omit<ReadingOrderAbout, 'drawn' | 'hiding'>): boolean =>
+const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: ListingAbout): boolean =>
   !ancestry && (target.at < contentFrom || bottomChrome.has(target));
 
 /** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
@@ -141,7 +144,7 @@ export const takesTap = (node: UiNode): boolean => node.clickable === true || is
  * row counts as pinned, and a control on that row takes its tap.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
  */
-export function controlsOn(order: readonly Placed[], about: Omit<ReadingOrderAbout, 'drawn' | 'hiding'>, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
+export function controlsOn(order: readonly Placed[], about: ListingAbout, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
   const { target } = about;
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return [];
   const drawnOver = flatListChrome(about) || pinnedTargets().has(target);

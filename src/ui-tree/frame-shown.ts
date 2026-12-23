@@ -1,6 +1,6 @@
-import { KEYBOARD_ROLE, STRUCTURAL_ROLES, type Rect } from '../adapters/types.js';
+import { KEYBOARD_ROLE, type Rect } from '../adapters/types.js';
 import { containsPoint, rectWithin, subtract } from './geometry.js';
-import { ROUNDING } from './listed-beside.js';
+import { bareFrame, ROUNDING } from './listed-beside.js';
 import { wrapsSibling, type Placed } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import { tapPoint } from './selectors.js';
@@ -12,7 +12,7 @@ import { tapPoint } from './selectors.js';
  * where only one thing explains them. Asked of a childless structural frame against a sibling target only; where the
  * flags are alike, unsaid, or explained by something else too, they say nothing, and the shapes judge alone
  * (placed.ts#FRAME_EXCUSES).
- * docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md (its amendment of 2026-12-23)
+ * docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md (its amendment "a sibling frame's visibility and the target's")
  */
 
 /** `frame` is a childless structural node beside `target`, in a nested run in reading order. */
@@ -21,11 +21,10 @@ const besideInRun = (frame: Placed, target: Placed, ancestry: boolean): boolean 
   frame.parent !== undefined &&
   frame.parent === target.parent &&
   listsNestedReadingOrder(frame.parent, ancestry) &&
-  STRUCTURAL_ROLES.has(frame.node.role) &&
-  frame.node.children.length === 0;
+  bareFrame(frame.node);
 
-/** `others` together lie over all of `rect`, to within strips ROUNDING wide: they alone explain that a node there is not visible. */
-const over = (rect: Rect, others: readonly Placed[]): boolean =>
+/** `others` together cover all of `rect`, to within strips ROUNDING wide: they alone explain that a node there is not visible. */
+const coverAllOf = (rect: Rect, others: readonly Placed[]): boolean =>
   others.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), [rect]).every(({ width, height }) => Math.min(width, height) <= ROUNDING);
 
 /**
@@ -41,7 +40,7 @@ export const unshownInside = (order: readonly Placed[], frame: Placed, target: P
   target.node.sourceVisible === true &&
   besideInRun(frame, target, ancestry) &&
   rectWithin(frame.node.rect, target.node.rect) &&
-  !over(frame.node.rect, inRunOf(order, target).filter((p) => p !== target && p !== frame && p.node.sourceVisible === true));
+  !coverAllOf(frame.node.rect, inRunOf(order, target).filter((p) => p !== target && p !== frame && p.node.sourceVisible === true));
 
 /** What the run of `target` lists, at any depth. */
 const inRunOf = (order: readonly Placed[], { parent }: Placed): readonly Placed[] => (parent === undefined ? [] : order.slice(parent.at + 1, parent.end));
@@ -75,7 +74,7 @@ export function framesOver(order: readonly Placed[], target: Placed, ancestry: b
   let clipped = !containsPoint(order[0].node.rect, centre);
   for (let p: Placed | undefined = target.scroller; p !== undefined; p = p.scroller) clipped ||= !containsPoint(p.node.rect, centre);
   const past = order.filter((p) => p.node.sourceVisible !== false && (p.node.role === KEYBOARD_ROLE || (p.at >= parent.end && draws(p))));
-  const explained = clipped || over(node.rect, [...shown.filter((p) => !frames.has(p)), ...past]);
+  const explained = clipped || coverAllOf(node.rect, [...shown.filter((p) => !frames.has(p)), ...past]);
   return { frames, hiding: explained ? new Set() : frames };
 }
 

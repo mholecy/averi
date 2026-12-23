@@ -26,7 +26,10 @@ import { tapPoint } from './selectors.js';
 
 /**
  * How far a view mounted beside its layout parent may end past it by rounding alone, in tree units. Measured on the lab's rn-wrapper: 1 px (H, L), 2 px
- * through three more Views (D). Also how near a frame's size and what lies over it are read (frame-shown.ts).
+ * through three more Views (D), all on Android. Under WDA frame-shown.ts reads a frame's size and what lies over it as
+ * near, in points, though no such overrun was measured there: the captures of rn-wrapper and rn-row list whole points and
+ * every wrapper ends where its content does. WDA rounds each origin and size on its own, a point's difference
+ * (adapters/types.ts#sameRectWithinPixel); the second point is an allowance.
  */
 export const ROUNDING = 2;
 
@@ -62,7 +65,7 @@ function nestedRunOf(tree: UiNode, node: UiNode, lists: 'listsWrappersBeside' | 
 }
 
 /** A frame that draws through nothing the tree lists: structural (labelled or not), and childless. */
-const bareFrame = (n: UiNode): boolean => STRUCTURAL_ROLES.has(n.role) && n.children.length === 0;
+export const bareFrame = (n: UiNode): boolean => STRUCTURAL_ROLES.has(n.role) && n.children.length === 0;
 
 /**
  * What the judge reads the ink of a target in its own wrapper by: `others`, the rects of the run's other nodes, whose

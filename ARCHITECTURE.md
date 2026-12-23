@@ -115,7 +115,7 @@ The only layer that knows platform commands: one interface, `adapters/types.ts#D
 differs per platform, and their words may name a platform when the fact's kind says so.
 
 `adapters/types.ts` also holds what every layer shares about a tree: `UiNode` (§3), `Rect` and the rect primitives an
-adapter needs and may not import from above (`rectArea`, `sameRect`, `rectsOverlap`, `usableSize`, `Point`, `Stroke`,
+adapter needs and may not import from above (`rectArea`, `sameRect`, `rectsOverlap`, `rectWithin`, `usableSize`, `Point`, `Stroke`,
 re-exported by `ui-tree/geometry.ts`), the one pre-order walk `adapters/types.ts#everyNode`, `KEYBOARD_ROLE`,
 `STRUCTURAL_ROLES`, `PresentationKind`, and the ports wired at the composition root (`DrawnOverStrip`).
 
