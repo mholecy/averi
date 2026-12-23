@@ -1,5 +1,5 @@
 import { resolveClearOfKeyboard, type GuardOptions } from './keyboard.js';
-import type { KeyboardAdapter } from './keyboard-model.js';
+import type { KeyboardAdapter, TapSaid } from './keyboard-model.js';
 import type { Target } from './resolve.js';
 
 /**
@@ -24,11 +24,8 @@ export type TapOptions = GuardOptions;
  */
 export const DISABLED_TAP = 'The tree marks the target disabled, the tap may do nothing; read again before relying on it.';
 
-export interface Tapped {
+export interface Tapped extends TapSaid {
   note?: string;
-  /** The keyboard guard's sentence alone, for a caller that prints no notes (the flow trace's `⚠ tap`). */
-  keyboardHidden?: string;
-  moved?: string;
   /** The tapped node's own mark (adapters/types.ts#UiNode.disabled). */
   disabled?: true;
 }
@@ -79,7 +76,7 @@ export type TapMarks = Pick<Tapped, 'note' | 'moved' | 'disabled'>;
  * docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md
  */
 export async function tapElement(adapter: TapAdapter, target: Target, opts: TapOptions): Promise<Tapped> {
-  const { note, keyboardHidden, point, moved, node } = await resolveClearOfKeyboard(adapter, target, opts);
+  const { note, keyboardHidden, point, moved, liesOn, node } = await resolveClearOfKeyboard(adapter, target, opts);
   await adapter.tap(point.x, point.y);
-  return { note, keyboardHidden, moved, disabled: node.disabled };
+  return { note, keyboardHidden, moved, liesOn, disabled: node.disabled };
 }

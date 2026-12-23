@@ -58,9 +58,9 @@ function readAt({ dx = 0, dy = 0, peerDy = dy, listDy = 0, grown = 0, marked = t
   return { question: { asks: 'clear', tree, node: field, pairs: [pairOf(title), pairOf(hint)] }, facts: judged.facts, best: judged.best, title, hint };
 }
 
-const UNDER = { seen: 'under', overlap: '#202020', own: '#ffffff', other: '#202020' } as const;
-const CLEAR = { seen: 'clear', overlap: '#ffffff', beside: '#ffffff' } as const;
-const UNTOLD = { seen: 'untold', why: 'it is not one colour beside the text' } as const;
+const UNDER = { as: 'margin', seen: 'under', overlap: '#202020', own: '#ffffff', other: '#202020' } as const;
+const CLEAR = { as: 'margin', seen: 'clear', overlap: '#ffffff', beside: '#ffffff' } as const;
+const UNTOLD = { as: 'margin', seen: 'untold', why: 'it is not one colour beside the text' } as const;
 type Answer = typeof UNDER | typeof CLEAR | typeof UNTOLD;
 
 /** The memo after the eyes answered `title` and `hint` as given on the read at `at` (from an empty memo). */

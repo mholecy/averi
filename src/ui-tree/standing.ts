@@ -452,12 +452,13 @@ export interface StandingFacts {
   /** draw-order.ts#Exposure's: what the `target` column excused at the centre — no cover, but what a tap there may press. */
   readonly centreExcused: readonly UiNode[];
   /**
-   * What a screenshot showed of the nodes the eyes were asked about as texts in its touch margin (cover.ts#marginText,
-   * ui-tree/eyes.ts#ClearPair), from the scene's order seen: each one the draw order excused as seen `clear`
-   * (draw-order.ts#Exposure.seenClear), then each cover whose order the tree tells (`drawn`) that the eyes saw drawn
-   * over it or could not tell — what the sentences say the eyes decided. Absent when none.
+   * What a screenshot showed of the peers the sentences say the eyes decided, each with what it was judged as
+   * (ui-tree/seen-order.ts#SeenAs), from the scene's order seen: the texts in its touch margin and the links on it the
+   * draw order excused as seen `clear` (draw-order.ts#Exposure.seenClear), then those the eyes saw drawn over it or
+   * could not tell (covers whose order the tree tells, `drawn`), then the peers read as its own wrapper
+   * (ui-tree/seen-order.ts#SeenOrder.ownWrappers). Absent when none.
    */
-  readonly marginSeen?: readonly OrderSeen[];
+  readonly peersSeen?: readonly OrderSeen[];
   readonly shows: number;
   /** The least piece a tap may be aimed at (draw-order.ts#Exposure.minPiece); absent when the frame leaves nothing to judge. */
   readonly minPiece?: number;
@@ -1193,15 +1194,16 @@ function cutByLater({ node, later }: Judged, minPiece: number): Cut | undefined 
   return undefined;
 }
 
-/** `StandingFacts.marginSeen` of `node`'s exposure `seen`, as a spread: the nodes seen clear, then the told covers the eyes looked at. */
-function marginSeenOf({ orderSeen }: Scene, node: UiNode, seen: Exposure): { marginSeen?: readonly OrderSeen[] } {
+/** `StandingFacts.peersSeen` of `node`'s exposure `seen`, as a spread: the nodes seen clear, then the told covers the eyes looked at, then the peers read as its own wrapper. */
+function peersSeenOf({ orderSeen }: Scene, node: UiNode, seen: Exposure): { peersSeen?: readonly OrderSeen[] } {
   if (orderSeen === undefined) return {};
   const told = [...seen.seenClear, ...seen.covers.filter((c) => c.order.kind === 'drawn').map((c) => c.node)];
-  const marginSeen = told.flatMap((peer): OrderSeen[] => {
+  const peersSeen = told.flatMap((peer): OrderSeen[] => {
     const pair = orderSeen.between(node, peer);
     return pair === undefined ? [] : [{ peer, ...pair }];
   });
-  return marginSeen.length === 0 ? {} : { marginSeen };
+  peersSeen.push(...orderSeen.ownWrappers(node));
+  return peersSeen.length === 0 ? {} : { peersSeen };
 }
 
 function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: judgeSliver = true } = {}): { facts: StandingFacts; seen: Exposure } {
@@ -1219,7 +1221,7 @@ function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: j
     covers: seen.covers,
     ...(seen.centreCover !== undefined && { centreCover: seen.centreCover }),
     centreExcused: seen.centreExcused,
-    ...marginSeenOf(scene, node, seen),
+    ...peersSeenOf(scene, node, seen),
     shows: seen.shows,
     minPiece: seen.minPiece,
     ...(sliver !== undefined && { sliver }),

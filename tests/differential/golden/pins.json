@@ -35,6 +35,22 @@
     "PASS  element id:\"lab.scroll-sticky-cut.R\" fill within dE00 8 of #00897B — sampled #00897B (dominant, 100% of region) vs expected #00897B → dE00 0.00 ≤ 8; scale 1.000",
     "appAlive: true"
   ],
+  "android-rn-averi_lab-api33/rn-row.xml S colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.S\" fill within dE00 8 of #5E35B1 — text \"Zrušiť filter\" (315,2022 187x49) is drawn over the element (element 73,2002 440x88) — the capture would show it, not the element; scroll_until the element with `fully: true` first and re-run; failing closed, color unchecked",
+    "appAlive: true"
+  ],
+  "android-rn-averi_lab-api33/rn-wrapper.xml O colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-wrapper.O\" fill within dE00 8 of #6D4C41 — other id:lab.rn-wrapper.O.slot (73,1540 935x110) is drawn over the element (element 73,1529 935x121) (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — the capture would show it, not the element; scroll_until the element with `fully: true` first and re-run; failing closed, color unchecked",
+    "appAlive: true"
+  ],
+  "android-rn-averi_lab-api33/rn-wrapper.xml O scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-wrapper.O\" failed after 3 swipes — element is in the viewport but under other id:lab.rn-wrapper.O.slot (73,1540 935x110) at its centre (541,1590), drawn over it (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 9% of it shows — and the content is exhausted: swiping down no longer moves it, nor does swiping up. The app draws that over it at the end of the content — a layout defect (no clearance for a pinned bar?), not a scroll that needs more swipes. Last rect {\"x\":73,\"y\":1529,\"width\":935,\"height\":121} in a 1080x2220 viewport"
+  ],
+  "android-rn-averi_lab-api33/rn-wrapper.xml O tap": [
+    "ERROR id:\"lab.rn-wrapper.O\" is under other id:lab.rn-wrapper.O.slot (73,1540 935x110) at its centre (541,1590), drawn over it (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot); only a 935x11 part of it shows, under the 65x65 a tap may be moved to — scroll_until it first; nothing was tapped"
+  ],
   "ios-iphone17-ios27/alert-dim.idb.json A scroll_until": [
     "ERROR scroll_until id:\"lab.alert-dim.A\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.alert-dim.A\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
   ],

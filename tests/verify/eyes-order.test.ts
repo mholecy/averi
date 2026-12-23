@@ -87,7 +87,7 @@ describe('the order question — asked of a standing covered by a cover the list
   it('a standing judged again on what the eyes saw asks nothing again — untold, said why', async () => {
     const t = parseIdbDescribeAll((await file('blur-menu.idb.json')).toString('utf8'));
     const w = byId(t, 'lab.blur-menu.W');
-    const seen = seenOrderOf(w, [{ peer: byId(t, 'lab.blur-menu.C'), seen: 'untold', why: 'the two look alike (ΔE 3.10)' }]);
+    const seen = seenOrderOf(w, [{ peer: byId(t, 'lab.blur-menu.C'), as: 'order', seen: 'untold', why: 'the two look alike (ΔE 3.10)' }]);
     const standing = sceneOf(t, seen).standing(w, USABLE, { of: 'tap' });
     expect(standing).toMatchObject({ kind: 'covered', remedy: { of: 'unordered', why: 'the two look alike (ΔE 3.10)' } });
     expect(pairQuestion(t, w, standing)).toBeUndefined();
@@ -139,13 +139,13 @@ describe('the judge over the lab captures — W is drawn over C', () => {
   ])('%s.png: asked of C, C is seen under W', async (cell, json, prefix) => {
     const t = parseIdbDescribeAll((await file(json)).toString('utf8'));
     const q = questionOf(t, `${prefix}.C`)!;
-    expect(judgeOrder(await png(`${cell}.png`), 3, q)).toEqual([{ peer: byId(t, `${prefix}.W`), seen: 'under', overlap: '#00897B', own: '#347937', other: '#00897B' }]);
+    expect(judgeOrder(await png(`${cell}.png`), 3, q)).toEqual([{ peer: byId(t, `${prefix}.W`), as: 'order', seen: 'under', overlap: '#00897B', own: '#347937', other: '#00897B' }]);
   });
 
   it('blur-menu.png: asked of W, W is seen over C', async () => {
     const t = parseIdbDescribeAll((await file('blur-menu.idb.json')).toString('utf8'));
     const q = questionOf(t, 'lab.blur-menu.W')!;
-    expect(judgeOrder(await png('blur-menu.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.blur-menu.C'), seen: 'over', overlap: '#00897B', own: '#00897B', other: '#347937' }]);
+    expect(judgeOrder(await png('blur-menu.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.blur-menu.C'), as: 'order', seen: 'over', overlap: '#00897B', own: '#00897B', other: '#347937' }]);
   });
 
   it('eyesOn: one screenshot, scaled against the tree, the same answer', async () => {
@@ -162,7 +162,7 @@ describe('the judge over the lab captures — W is drawn over C', () => {
     const t = parseIdbDescribeAll((await file('blur-menu.idb.json')).toString('utf8'));
     const q = questionOf(t, 'lab.blur-menu.W')!;
     const eyes = eyesOn({ screenshot: async () => { throw new Error('device offline\nmore'); }, viewport: async () => ({ width: 402, height: 874 }) });
-    expect(await eyes.order(q)).toEqual([{ peer: byId(t, 'lab.blur-menu.C'), seen: 'untold', why: 'the screenshot failed: device offline' }]);
+    expect(await eyes.order(q)).toEqual([{ peer: byId(t, 'lab.blur-menu.C'), as: 'order', seen: 'untold', why: 'the screenshot failed: device offline' }]);
     const garbage = eyesOn({ screenshot: async () => Buffer.from('not a png'), viewport: async () => ({ width: 402, height: 874 }) });
     expect((await garbage.order(q))[0]).toMatchObject({ seen: 'untold', why: expect.stringMatching(/^the screenshot did not decode: /) });
   });
@@ -447,7 +447,7 @@ describe('the order question over a control listed after the row, past the break
       [{ x: 51, y: 656, width: 300, height: 28 }, RED],
     ]);
     const answer = judgeOrder(img, 1, stopQuestion(t)!);
-    expect(answer).toEqual([{ peer: cont, seen: 'under', overlap: '#1E88E5', own: '#E53935', other: '#1E88E5' }]);
+    expect(answer).toEqual([{ peer: cont, as: 'order', seen: 'under', overlap: '#1E88E5', own: '#E53935', other: '#1E88E5' }]);
     const standing = sceneOf(t, seenOrderOf(o, answer)).standing(o, USABLE, { of: 'stop' });
     expect(standing).toMatchObject({ kind: 'covered', cover: { node: cont, order: { kind: 'seenOver' } }, remedy: { of: 'seenOver' } });
   });
@@ -481,11 +481,11 @@ describe('the judge over the lab captures — where the eyes cannot tell, on rea
         ],
       },
     ]);
-    expect(judgeOrder(await png('chooser-over-list.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.chooser-over-list.R'), seen: 'untold', why: WHITE_AROUND }]);
+    expect(judgeOrder(await png('chooser-over-list.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.chooser-over-list.R'), as: 'order', seen: 'untold', why: WHITE_AROUND }]);
   });
 
   it('scroll-bounded-footer.png: asked of O (the plain stop), Continue is untold — O is drawn nowhere, the screen beside is white', async () => {
     const { t, q } = await stopOf('scroll-bounded-footer', 'lab.scroll-bounded-footer.O', 'stop');
-    expect(judgeOrder(await png('scroll-bounded-footer.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.scroll-bounded-footer.continue'), seen: 'untold', why: WHITE_AROUND }]);
+    expect(judgeOrder(await png('scroll-bounded-footer.png'), 3, q)).toEqual([{ peer: byId(t, 'lab.scroll-bounded-footer.continue'), as: 'order', seen: 'untold', why: WHITE_AROUND }]);
   });
 });

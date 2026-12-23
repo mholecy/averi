@@ -51,6 +51,7 @@ Amended 2026-12-11 (A195: util/user-regex.ts joined the `ocr-fold` group — see
 Amended 2026-12-11 (A168: ui-tree/miss.ts, keyboard-cover.ts and node-words.ts joined the run in a group of their own,
 `reading`; screen-identity.ts's floor raised by A161 — see the A168 amendment at the end).
 Amended 2026-12-12 (A207: util/error-message.ts joined the `reading` group — see the A207 amendment at the end).
+Amended 2026-12-23 (A230: ui-tree/listed-beside.ts joined the `scene` group — see the A230 amendment at the end).
 
 ## Context
 
@@ -2427,3 +2428,15 @@ it when one read the other's empty, not yet written file. The lock is released w
 or an interrupt, and on SIGINT or SIGTERM between groups (scripts/mutation/lock.ts#releaseOnExit). The heartbeat is a
 wall-clock date, the one clock two processes share: a wall clock stepped by more than 60 s makes a live holder look
 stale until its next beat.
+
+## Amendment: listed-beside.ts joins the scene group (2026-12-23, backlog A230)
+
+src/ui-tree/listed-beside.ts (when a node React Native lists beside a target may be its own wrapper or link, and how a
+reply names one) joins the run in **the `scene` group**, beside the draw order's other shape rules, held by
+tests/ui-tree/listed-beside.test.ts. Its pixel suite, tests/verify/eyes-listed-beside.test.ts, is left out: with it the
+cold group took 435 s against 166 without, and what it alone killed (the two sentences, a row's exact left edge, a
+search past the first container) the module's own tests now ask. Its judge, src/verify/listed-beside.ts, is not in
+scope: that same suite is its only test.
+
+Measured cold (`npm run mutate -- --group scene --force`, 170 s): **listed-beside.ts 99.50 %** (201 mutants, 1 survived,
+equivalent); floor 97. The group's other modules hold their floors.

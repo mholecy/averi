@@ -22,3 +22,17 @@ export const errorAfterHeadline = (error: Error): string | undefined => {
   const said = error.message.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '');
   return said.length === 0 ? undefined : said.join(' ');
 };
+
+/**
+ * `e` saying `line` too, on a last line of its own: the same error, so its class, its fields and what its message left
+ * out (a typed text, ADR 0043) stay. The header V8 wrote into `stack` at construction is extended as the message is.
+ * Anything but an Error comes back as it is.
+ */
+export function endingWith(e: unknown, line: string): unknown {
+  if (!(e instanceof Error)) return e;
+  const was = e.message;
+  const said = `${was}\n${line}`;
+  e.message = said;
+  e.stack = e.stack?.replace(was, () => said);
+  return e;
+}

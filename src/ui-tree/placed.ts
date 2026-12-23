@@ -175,8 +175,14 @@ const holdsWhole = (node: UiNode, target: Placed, screenArea: number): boolean =
  * content, as any wrapper.
  */
 function flattenedWrapper(node: UiNode, parent: Placed | undefined): boolean {
-  return parent !== undefined && parent.node.children.some((c) => c !== node && rectArea(c.rect) > 0 && rectWithin(c.rect, node.rect));
+  return parent !== undefined && parent.node.children.some((c) => wrapsSibling(node, c));
 }
+
+/** `node` holds `sibling`, another node of some area, whole — or, given `slack`, to within that many tree units past each of its edges. */
+export const wrapsSibling = (node: UiNode, sibling: UiNode, slack = 0): boolean => {
+  const { x, y, width, height } = node.rect;
+  return sibling !== node && rectArea(sibling.rect) > 0 && rectWithin(sibling.rect, { x: x - slack, y: y - slack, width: width + 2 * slack, height: height + 2 * slack });
+};
 
 /** The three frame rows of draw order's `target` column (`FRAME_EXCUSES`) the shape adapter may take back. */
 export type FrameRow = 'structural' | 'screenSizedHost' | 'contentFramed';

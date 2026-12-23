@@ -5,6 +5,7 @@ import { isUntold } from '../ui-tree/scroll-clips.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes, type PairQuestion } from '../ui-tree/eyes.js';
 import { lookOn, type Look } from '../ui-tree/look.js';
+import { ownContent, ownContentText, type OwnContent } from '../ui-tree/listed-beside.js';
 import type { OrderSeen } from '../ui-tree/seen-order.js';
 import { treeFingerprint } from '../ui-tree/screen-identity.js';
 import { findBySpec } from '../ui-tree/selectors.js';
@@ -385,6 +386,10 @@ interface PixelMiss {
   covered?: true;
 }
 
+/** `verdict`, a pass saying what lies on the element that the eyes read as its own (ui-tree/listed-beside.ts#ownContent): measured with it, so a misread shows. */
+const namingContent = (verdict: PollVerdict, content: readonly OwnContent[]): PollVerdict =>
+  verdict.pass && content.length > 0 ? { ...verdict, detail: `${verdict.detail ?? ''} — ${content.map(ownContentText).join('; ')}` } : verdict;
+
 /** A verdict the round words as a `PollVerdict`, as the poll's round (poll-verdict.ts#asRound), its detail a miss that names no cover. */
 const pixelRound = (verdict: PollVerdict | undefined): RoundVerdict<PixelMiss> | undefined => {
   const round = asRound(verdict);
@@ -574,7 +579,14 @@ export async function pollPixels(
     // listing does not order, ADR 0024) before the standing is decided, else after it — never a second one.
     let captured: Promise<TreeFrame> | undefined;
     const capture = (): Promise<TreeFrame> => (captured ??= captureFrame(adapter, { tree, deadline, region: rect }));
-    const eyes: OrderEyes = { order: (question) => orderOnCapture(question, memory.keptOrder(tree), capture) };
+    let content: readonly OwnContent[] = [];
+    const eyes: OrderEyes = {
+      order: async (question) => {
+        const seen = await orderOnCapture(question, memory.keptOrder(tree), capture);
+        content = ownContent(seen);
+        return seen;
+      },
+    };
     const over = await overElement(adapter, look, found[0], { ...(spec.reads !== undefined && { reads: spec.reads }), glyphs: spec.glyphs === true, judgedOn, eyes });
     if (over !== undefined) return memory.coveredMiss(over);
     // Nothing over the element — no keyboard (or no oracle), no cover, no band: an earlier covered miss is no longer the truth.
@@ -598,7 +610,7 @@ export async function pollPixels(
     const blends = spec.glyphs === true ? undefined : blendsUntold(look, found[0], measured, region);
     if (blends !== undefined) return pixelRound({ pass: false, detail: failClosed(blends, unchecked) });
     // A verdict marked final ends the poll at once, as a refused capture does.
-    return pixelRound(await measure({ rect: region, shot, measured }));
+    return pixelRound(namingContent(await measure({ rect: region, shot, measured }), content));
   };
   // Each round is timed from the start of its read, for the timeout wording: pollTree's observer sets this before every
   // predicate call, so the initial value only satisfies definite assignment.

@@ -27,10 +27,9 @@ import type { Judged, TreeFacts } from './scroll-read.js';
  *
  * The target's scroll view is its nearest CLIPPING ancestor in the read (the first of
  * ui-tree/scroll-clips.ts#Clips.cutChain), undefined when the tree marks none — then nothing is carried. The clip chain
- * on purpose, not the scroll views a stroke moves it in (`Clips.scrollViewsOf`): a margin question is posed only on a
- * tree whose source pads touch targets (ui-tree/cover.ts#marginText, ADR 0026 rule 1(1): Compose's), where a scroll
- * view that clips nothing is one whose content fits, so no stroke carries the pair in it; on iOS none is posed, and the
- * memo stays empty.
+ * on purpose, not the scroll views a stroke moves it in (`Clips.scrollViewsOf`): on Android, the one source the
+ * question was measured on, a scroll view that clips nothing is one whose content fits, so no stroke carries the pair in
+ * it. A link on a row (ui-tree/listed-beside.ts#linkOnRow) is kept by the same rules as a text in the touch margin.
  *
  * The interface, which is also the test surface (tests/interact/margin-memo.test.ts): `startMargin` (the call's memo
  * before its first read), `seeMargin` (once a read that poses a clear question), `carriedCover` (once a `fully: true`

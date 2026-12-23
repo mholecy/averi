@@ -137,6 +137,12 @@
     "floor": 95,
     "baseline": "97.28 % on 2026-12-02 (round w1c at close, its tests unchanged; A102's scene changes beside it; `npm run mutate -- --group scene --force`, cold, 140 s): 147 mutants, 143 killed, 4 survived. The floor stays"
   },
+  "src/ui-tree/listed-beside.ts": {
+    "group": "scene",
+    "tests": ["tests/ui-tree/listed-beside.test.ts"],
+    "floor": 97,
+    "baseline": "99.50 % on 2026-12-23 (A230, joined: the shapes React Native lists beside a target, each rule bound from both sides, and the words that name one; tests/verify/eyes-listed-beside.test.ts, whose pngs took the group to 435 s, is left out; `npm run mutate -- --group scene --force`, cold, 170 s): 201 mutants, 200 killed, 1 survived, equivalent — nestedRunOf's `parent !== undefined` made true (only the tree's root has no parent, and no target is it), 0 without coverage. Floor two under the score's whole number"
+  },
   "src/ui-tree/remedy-text.ts": {
     "group": "scene",
     "tests": ["tests/ui-tree/presented-remedy.test.ts", "tests/interact/touch-remedy.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/adapters/idb-presented-layer.test.ts", "tests/adapters/android-presented-window.test.ts"],

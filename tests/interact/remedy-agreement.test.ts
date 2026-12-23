@@ -813,7 +813,7 @@ describe('one remedy for a target under a cover a screenshot saw drawn over it �
   it('a screenshot that could not tell: the order untold, said why, no screenshot advised again', async () => {
     const [[, tree]] = await trees();
     const w = byId(tree, 'lab.blur-menu.W');
-    const untold: Order = async (q) => q.pairs.map(({ peer }) => ({ peer, seen: 'untold', why: 'the two look alike (ΔE 3.10)' }));
+    const untold: Order = async (q) => q.pairs.map(({ peer }) => ({ peer, as: 'order', seen: 'untold', why: 'the two look alike (ΔE 3.10)' }));
     const remedy = orderRemedyText({ of: 'unordered', why: 'the two look alike (ΔE 3.10)' }, 'touch');
     expect(remedy).toContain('a screenshot could not tell either (the two look alike (ΔE 3.10))');
     expect(remedy).not.toContain('see a screenshot');

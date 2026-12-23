@@ -60,7 +60,7 @@ describe('rn-banner under uiautomator: each cover, listed before its target, is 
   it.each(['T', 'U', 'C'] as const)('%s, its cover seen drawn over it: covered by it at its centre, nothing tapped', async (tag) => {
     const t = await android();
     const [target, cover] = at(t, tag);
-    const seen = seenOrderOf(target, [{ peer: cover, seen: 'under', overlap: '#263238', own: COLOUR[tag], other: '#263238' }]);
+    const seen = seenOrderOf(target, [{ peer: cover, as: 'order', seen: 'under', overlap: '#263238', own: COLOUR[tag], other: '#263238' }]);
     const exposure = drawOrder(t, seen).exposure(target, PHONE);
     expect(tagged(exposure.covers)).toEqual([{ node: cover, order: 'seenOver', presented: false }]);
     expect(exposure.centreCover?.node).toBe(cover);

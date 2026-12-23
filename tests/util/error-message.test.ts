@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorAfterHeadline, errorHeadline } from '../../src/util/error-message.js';
+import { endingWith, errorAfterHeadline, errorHeadline } from '../../src/util/error-message.js';
 
 describe('errorHeadline', () => {
   it('is the first line of an Error message, the lines beneath it dropped', () => {
@@ -27,5 +27,26 @@ describe('errorAfterHeadline', () => {
   it('is undefined when there are none, or only blank ones', () => {
     expect(errorAfterHeadline(new Error('cause'))).toBeUndefined();
     expect(errorAfterHeadline(new Error('cause\n  \n'))).toBeUndefined();
+  });
+});
+
+describe('endingWith', () => {
+  it('the same error, the line its message\'s last, in the header of its stack too', () => {
+    const e = new RangeError('cause\nadvice');
+    const frames = e.stack!.slice(e.stack!.indexOf('\n    at '));
+    expect(endingWith(e, "costs $& and $'")).toBe(e);
+    expect(e.message).toBe("cause\nadvice\ncosts $& and $'");
+    expect(e.stack).toBe(`RangeError: ${e.message}${frames}`);
+  });
+
+  it('an error with no stack: its message all the same', () => {
+    const e = new Error('cause');
+    e.stack = undefined;
+    expect((endingWith(e, 'line') as Error).message).toBe('cause\nline');
+    expect(e.stack).toBeUndefined();
+  });
+
+  it('a thrown value that is no Error, as it is', () => {
+    expect(endingWith('plain', 'line')).toBe('plain');
   });
 });

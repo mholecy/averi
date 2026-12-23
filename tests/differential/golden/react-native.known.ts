@@ -1,4 +1,4 @@
-import { ANDROID_RN, IOS_RN, type KnownFile } from './known.js';
+import { ADB_STROKE, ANDROID_RN, IOS_RN, keys, type KnownFile } from './known.js';
 
 // The react-native family's ratchet (fixtures/apps/cells/react-native.json, round 7): rn-field, captured from the
 // React Native lab app (fixtures/apps/rn) on both platforms — calibration.json #18's field half. No known mismatch:
@@ -24,6 +24,17 @@ const BANNER_IDB = `${IOS_RN}/rn-banner.idb.json`;
 const BANNER_ANDROID = `${ANDROID_RN}/rn-banner.xml`;
 const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 
+// rn-wrapper and rn-row (backlog A230, captured 2026-12-22): a target in its own `testID` wrapper, and a `testID` row
+// with its own link, which React Native mounts beside each other (ADR 0015's A230 amendment). H, L, D and B of the
+// wrapper and H, T, B, W and L of the row are the eyes' to tell, green on the captured frame; K of each and the wrapper's
+// V and I, real covers, refused.
+// Red by decision: O, whose wrapper starts inside the header and so lies whole in it, is asked no question; S, a real
+// cover in its row's own colour, is refused on its colour, which truth measures as the row's.
+const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
+const ROW = `${ANDROID_RN}/rn-row.xml`;
+const OFFSET_WRAPPER = 'residual:ADR 0015 residual 6 — a wrapper that starts inside its content reads as drawn over it';
+const SAME_COLOUR_COVER = 'residual:ADR 0024 residual 8 — a cover in its row\'s own colour';
+
 export const reactNative: KnownFile = {
   family: 'react-native',
   known: Object.fromEntries([
@@ -31,6 +42,10 @@ export const reactNative: KnownFile = {
       [`${BANNER_IDB} ${t} tap`, { cls: 'Tapped', kind: 'Tapped' as const, calls: [`idb ui tap 201 ${({ T: 142, U: 322, C: 502 } as const)[t]}`], note: 'idb: the cover is not listed, or read as the top bar', as: IDB_COVER_UNSEEN }] as const,
       [`${BANNER_IDB} ${t} colour`, { cls: 'passed on #263238', kind: 'PASS' as const, calls: [], note: 'idb: the cover is not listed, or read as the top bar', as: IDB_COVER_UNSEEN }] as const,
     ]),
+    ...keys(WRAPPER, ['O'], ['tap'], { cls: 'not tapped', kind: 'refused', calls: [], note: 'refused under its own wrapper, the reply saying it may be one', as: OFFSET_WRAPPER }),
+    ...keys(WRAPPER, ['O'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming its own wrapper, saying it may be one', as: OFFSET_WRAPPER }),
+    ...keys(WRAPPER, ['O'], ['scroll_until'], { cls: 'stopped', kind: 'refused', calls: [ADB_STROKE, ADB_STROKE, 'adb shell input swipe 540 444 540 1110 667'], note: 'strokes to clear its own wrapper, then fails', as: OFFSET_WRAPPER }),
+    ...keys(ROW, ['S'], ['colour'], { cls: 'failed', kind: 'FAIL', calls: [], note: 'fails closed naming the cover, seen drawn over the row by what it shows past the row\'s edge', as: SAME_COLOUR_COVER }),
   ]),
   counts: {
     [`${ANDROID_RN}/rn-field.xml`]: 11,
@@ -38,6 +53,8 @@ export const reactNative: KnownFile = {
     [`${ANDROID_RN}/rn-format-eager.xml`]: 9,
     [BANNER_ANDROID]: 6,
     [BANNER_ROLE]: 6,
+    [WRAPPER]: 30,
+    [ROW]: 29,
     [`${IOS_RN}/rn-field.idb.json`]: 11,
     [`${IOS_RN}/rn-field.wda.json`]: 11,
     [`${IOS_RN}/rn-format.idb.json`]: 9,

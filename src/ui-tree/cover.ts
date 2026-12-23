@@ -27,6 +27,8 @@ export interface Cover {
   readonly reach: Rect;
   readonly order: CoverOrder;
   readonly presented: boolean;
+  /** Set when it may be the target's own wrapper, listed beside it (listed-beside.ts#mayBeWrapper): the sentence says so. */
+  readonly mayBeWrapper?: true;
 }
 
 /**
@@ -107,7 +109,7 @@ export function marginBand(target: Rect, text: Rect): { readonly edge: 'top' | '
 
 /**
  * The least width of the target's own rows beside a margin text (`marginText`'s rule 4, ui-tree/eyes.ts#ClearPair's
- * `beside`), in tree units: the judge's least readable strip (verify/eyes.ts's FLANK_MIN_PX, 4 png px) at Android's one
+ * `beside`), in tree units: the judge's least readable strip (verify/region-colours.ts's FLANK_MIN_PX, 4 png px) at Android's one
  * png pixel per tree unit — the only source whose trees `marginText` holds of.
  */
 export const MARGIN_BESIDE_MIN = 4;
@@ -130,11 +132,19 @@ export type CoverGrammar = { readonly of: 'touch'; readonly centre?: Point } | {
  * - `untold`: overlapping it, which is drawn on top not told (`ORDER_UNTOLD`);
  * - `seenOver`: drawn over it, as a screenshot shows (`SEEN_OVER`);
  * - `drawn`: drawn over it — `under <cover> at its centre (x,y), drawn over it` in the touch's.
+ * One that may be the target's own wrapper (`Cover.mayBeWrapper`) is said to, after the clause: `MAY_BE_WRAPPER`.
  * A cover has one order, so the precedence among the orders is each judgement's rule, not this switch's: found first,
  * else overlaid — the `fully` stop names the overlaid cover only where the exposure found none, the pixel assert only
  * where no cover paints a pixel (standing.ts#fullyStanding, #pixelStanding).
  */
 export function coverClause(cover: Cover, grammar: CoverGrammar): string {
+  return `${orderClause(cover, grammar)}${cover.mayBeWrapper === true ? ` ${MAY_BE_WRAPPER}` : ''}`;
+}
+
+/** Why a cover may be none, and how to tell: the tree of React Native (listed-beside.ts) lists the two alike. */
+const MAY_BE_WRAPPER = "(React Native may list an element's own wrapper beside it: compare the two in ui_snapshot)";
+
+function orderClause(cover: Cover, grammar: CoverGrammar): string {
   const { node, reach, order } = cover;
   const atCentre = grammar.of === 'touch' && grammar.centre !== undefined ? ` at its centre (${grammar.centre.x},${grammar.centre.y})` : '';
   const element = grammar.of === 'pixel' ? `the element ${grammar.at}` : 'it';

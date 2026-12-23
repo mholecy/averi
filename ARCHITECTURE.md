@@ -174,7 +174,8 @@ question:
   walk, and the frame predicates both draw order and presentation ask), `cover.ts` (`Cover`: one record per node drawn
   over a target, with its order — drawn, untold, seen over, overlaid — and words), `reading-order.ts` (what a listing
   in reading order says of a target's order, ADR 0015), `seen-order.ts` (the order the eyes saw, an input of the pure
-  draw order, never a dependency).
+  draw order, never a dependency), `listed-beside.ts` (a target's own wrapper or link that React Native lists beside it:
+  when to ask the eyes, and how a reply names what they read as the target's own; ADR 0015's A230 amendment).
 - **Presentation** — `presentation.ts` (`presentationOf`): which layer is presented over a target or a point, and on
   what evidence — the source's marks where it judged them (`byMarks`; on idb's flat list a marked backdrop covers what
   is listed after it, `PresentedOver.coversAhead`), else the shape fallback (`byShape`), ADR 0018;
@@ -193,8 +194,9 @@ question:
   shape, `flatListKeyboardBand`, ADR 0006, ADR 0007), `keyboard-cover.ts` (`readKeyboard`: THE one reading — the
   adapter's oracle when it has one, else the tree; composes the oracle's calls in one order, owns the input method's
   veto), `keyboard-position.ts` (`KeyboardPosition`: where the keyboard lies on one look, its line merged once).
-- **The eyes** — `eyes.ts`: the questions a screenshot answers where the tree cannot (`Eyes.fully`, `Eyes.order`, the
-  margin text's `ClearPair`) and `judgedWithOrder`, the one judge-ask-judge cycle. The judge is verify's.
+- **The eyes** — `eyes.ts`: the questions a screenshot answers where the tree cannot (`Eyes.fully`, `Eyes.order`, whose
+  `ClearPair` is a margin text's or a row link's) and `judgedWithOrder`, the one judge-ask-judge cycle. The judge is
+  verify's.
 
 Vocabulary: **standing** — where a node stands for what a verb means to do with it; **`Standing`** /
 **`PixelStanding`** — that answer, and, not reachable, its **`Remedy`**; **`Purpose`** — `stop`, `fully`, `tap`,
@@ -281,7 +283,8 @@ Asserts, the layout contract, rect/colour/text parity, OCR and screenshot diffin
   (`ciede2000.ts`), `text-parity.ts`, `contribution.ts` (what one leg contributes), `table.ts` (column mechanics only;
   deliberately not a reporting framework).
 - **The eyes' judge** — `eyes.ts` (`eyesOn`: one screenshot per question, judged; handed into the verbs at the
-  composition roots, required by their options).
+  composition roots, required by their options), `listed-beside.ts` (the judges of a target's own wrapper and of a row's
+  link), `region-colours.ts` (what colours a region of a screenshot shows: the leaf both judge by).
 
 Vocabulary: **settled** — two identical consecutive captures; **scale** — tree units to PNG pixels; **fail closed** —
 a check not done reads as a failure, never a pass; **baseline** — a stored screenshot a diff compares against;

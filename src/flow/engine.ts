@@ -8,7 +8,7 @@ import { describeScrollResult, scrollUntilVisible, stopHedges } from '../interac
 import { WithinRefusedError } from '../interact/within.js';
 import { eyesOn } from '../verify/eyes.js';
 import { swipeScreen } from '../interact/swipe.js';
-import { dismissKeyboard, KeyboardGuardError, type DismissResult } from '../interact/keyboard.js';
+import { dismissKeyboard, KeyboardGuardError, type DismissResult, type TapSaid } from '../interact/keyboard.js';
 import { DISABLED_TAP, tapElement, type TapOptions } from '../interact/tap.js';
 import { describeElementSpec, selectorOnly, type ElementSpec } from '../ui-tree/element-spec.js';
 import {
@@ -1741,9 +1741,10 @@ export class FlowEngine {
    *   the line the trace would show a bare timeout. The same path carries the
    *   refusal when the two keyboard sources would not agree ("…; nothing
    *   sent") — any KeyboardGuardError, its `traceLine`.
-   * A step that met no keyboard logs nothing here.
+   * Beside the keyboard's lines: a tap that went off the target's centre, and what lies on the target. A step with
+   * none of the three (interact/keyboard-model.ts#TapSaid) logs nothing here.
    */
-  private async tracingDismissal<T extends { keyboardHidden?: string; moved?: string }>(
+  private async tracingDismissal<T extends TapSaid>(
     action: '⚠ tap' | '⚠ fill',
     what: string,
     run: () => Promise<T>,
@@ -1754,6 +1755,8 @@ export class FlowEngine {
     // over it (interact/tap-judgement.ts#TapJudge.aim): said like
     // the keyboard's line — the author's next step may depend on where.
     if (result.moved !== undefined) this.log(action, movedTapText(what, result.moved));
+    // Something lies on the target that a screenshot read as its own wrapper (tap-judgement.ts#Aim.liesOn): a misread must show.
+    if (result.liesOn !== undefined) this.log(action, `${what}: ${result.liesOn}`);
     return result;
   }
 

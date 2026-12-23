@@ -923,6 +923,41 @@
       "targets": []
     },
     {
+      "id": "rn-wrapper",
+      "family": "react-native",
+      "layer": "none",
+      "targets": [
+        { "tag": "P", "color": "#43A047", "slot": 0, "declared": "open" },
+        { "tag": "H", "color": "#8E24AA", "slot": 1, "declared": "open" },
+        { "tag": "L", "color": "#FB8C00", "slot": 2, "declared": "open" },
+        { "tag": "A", "color": "#3949AB", "slot": 3, "declared": "open" },
+        { "tag": "N", "color": "#00897B", "slot": 4, "declared": "open" },
+        { "tag": "D", "color": "#D81B60", "slot": 5, "declared": "open" },
+        { "tag": "O", "color": "#6D4C41", "slot": 6, "declared": "open" },
+        { "tag": "K", "color": "#C0CA33", "slot": 7, "declared": "covered" },
+        { "tag": "B", "color": "#FFFFFF", "slot": 8, "declared": "open" },
+        { "tag": "V", "color": "#5E35B1", "slot": 8, "declared": "covered" },
+        { "tag": "I", "color": "#E53935", "slot": 8, "declared": "covered" }
+      ]
+    },
+    {
+      "id": "rn-row",
+      "family": "react-native",
+      "layer": "none",
+      "targets": [
+        { "tag": "P", "color": "#43A047", "slot": 0, "declared": "open" },
+        { "tag": "H", "color": "#8E24AA", "slot": 1, "declared": "open" },
+        { "tag": "T", "color": "#FB8C00", "slot": 2, "declared": "open" },
+        { "tag": "B", "color": "#3949AB", "slot": 3, "declared": "open" },
+        { "tag": "W", "color": "#00897B", "slot": 4, "declared": "open" },
+        { "tag": "L", "color": "#D81B60", "slot": 5, "declared": "open" },
+        { "tag": "N", "color": "#6D4C41", "slot": 6, "declared": "open" },
+        { "tag": "K", "color": "#C0CA33", "slot": 7, "declared": "covered" },
+        { "tag": "S", "color": "#5E35B1", "slot": 8, "declared": "open" },
+        { "tag": "M", "color": "#546E7A", "slot": 8, "declared": "open" }
+      ]
+    },
+    {
       "id": "held-no",
       "family": "held",
       "layer": "none",

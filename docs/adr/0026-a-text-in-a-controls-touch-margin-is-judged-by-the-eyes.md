@@ -78,7 +78,7 @@ their relation, and rule 8, the cover carried with it ends the call — residual
 4. **One row** (`draw-order.ts`'s NOT_DRAWN `seenClear`, the `target` column): a node the order seen calls `clear` of
    the target draws nothing over it. So `exposure`, `paintsOver` and their readers — the `fully` stop, the plain stop,
    the pixel assert — agree. Beside the reading-order `seenUnder` filter, not instead of it. What it excused is reported
-   (`Exposure.seenClear`), and the standing carries what the eyes saw of margin texts (`StandingFacts.marginSeen`).
+   (`Exposure.seenClear`), and the standing carries what the eyes saw of margin texts (`StandingFacts.peersSeen`).
 5. **Who asks**, by ADR 0024's cycle: `scroll_until`'s round (`ask order`) and the pixel assert (on the frame it
    captures anyway: zero extra captures; a `clear` answer, like `over`, is never kept across poll rounds — each round's
    unlock rests on its own frame). The tap never asks (rule 3: no tap standing is covered by a margin text). A caller

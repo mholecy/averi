@@ -28,7 +28,7 @@ import { judgeTap, type Aim } from './tap-judgement.js';
  * says is its own module (keyboard-window.ts, keyboard-in-tree.ts). The
  * failures callers catch are the classes re-exported below.
  */
-export { KeyboardGuardError, type DismissOptions, type DismissResult, type GuardOptions, type KeyboardDismissal, type ResolvedClear } from './keyboard-model.js';
+export { KeyboardGuardError, type DismissOptions, type DismissResult, type GuardOptions, type KeyboardDismissal, type ResolvedClear, type TapSaid } from './keyboard-model.js';
 export { AfterKeyboardDismissal, KeyboardStateDisagreement } from './keyboard-window.js';
 export { AfterDismissalTap, KeyboardWithoutDismissal } from './keyboard-in-tree.js';
 
@@ -194,13 +194,14 @@ export async function resolveClearOfKeyboard(adapter: KeyboardAdapter, target: T
 }
 
 /** The guard's answer: the look the tap goes to, with what its judgement aimed at. */
-function clearOf(r: ClearedLook, { point, moved }: Aim): ResolvedClear {
+function clearOf(r: ClearedLook, { point, moved, liesOn }: Aim): ResolvedClear {
   return {
     node: r.node,
-    note: r.note,
+    note: liesOn === undefined || r.note === undefined ? (liesOn ?? r.note) : `${r.note}; ${liesOn}`,
     ...(r.keyboardHidden !== undefined && { keyboardHidden: r.keyboardHidden }),
     point,
     ...(moved !== undefined && { moved }),
+    ...(liesOn !== undefined && { liesOn }),
     tree: r.look.tree,
   };
 }

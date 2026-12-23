@@ -15,6 +15,7 @@
  */
 
 import type { Rect, UiNode } from '../adapters/types.js';
+import type { TapSaid } from './keyboard-model.js';
 
 /**
  * What a field HOLDS, as opposed to what it SHOWS: a reading exactly equal
@@ -55,13 +56,9 @@ export interface NearbyInput {
  * floating-label `text` node on iOS idb, with nothing cleared and nothing
  * typed (docs/bugs/2026-10-08-ios-fill-unverified-reports-filled-and-cleared.md).
  */
-export interface FillResult {
-  /** How the field was chosen when several nodes matched (see resolveNow). */
+export interface FillResult extends TapSaid {
+  /** How the field was chosen when several nodes matched (see resolveNow), and what is said of its focus tap (`TapSaid`, `moved` too: `focus tap <moved>`). */
   note?: string;
-  /** The soft keyboard covered the field and was hidden before the focus tap (keyboard.ts: `back`, or a configured dismissal tapped) — the sentence, also in `note`. */
-  keyboardHidden?: string;
-  /** The focus tap went elsewhere than the field's centre, a node of the app being drawn over it (tap-judgement.ts#TapJudge.aim) — the clause, also in `note` as `focus tap <moved>`. */
-  moved?: string;
   /**
    * The fill was legal but suspicious: a masked field already held `held`
    * characters after focus and `clear` is off — typing APPENDS, and the

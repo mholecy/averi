@@ -1,0 +1,229 @@
+{
+  "cell": "rn-row",
+  "layer": "none",
+  "device": "averi_lab emulator, Android 13 (API 33)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [
+    {
+      "tag": "P",
+      "id": "lab.rn-row.P",
+      "color": "#43A047",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 154,
+        "width": 935,
+        "height": 121
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,215"
+        }
+      ],
+      "drawn": 0.984,
+      "seen": "#43A047"
+    },
+    {
+      "tag": "H",
+      "id": "lab.rn-row.H",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 391,
+        "width": 935,
+        "height": 126
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,454"
+        }
+      ],
+      "drawn": 0.985,
+      "seen": "#8E24AA"
+    },
+    {
+      "tag": "T",
+      "id": "lab.rn-row.T",
+      "color": "#FB8C00",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 616,
+        "width": 935,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,660"
+        }
+      ],
+      "drawn": 0.978,
+      "seen": "#FB8C00"
+    },
+    {
+      "tag": "B",
+      "id": "lab.rn-row.B",
+      "color": "#3949AB",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 847,
+        "width": 935,
+        "height": 66
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,880"
+        }
+      ],
+      "drawn": 0.971,
+      "seen": "#3949AB"
+    },
+    {
+      "tag": "W",
+      "id": "lab.rn-row.W",
+      "color": "#00897B",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 1078,
+        "width": 440,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "293,1122"
+        }
+      ],
+      "drawn": 0.954,
+      "seen": "#00897B"
+    },
+    {
+      "tag": "L",
+      "id": "lab.rn-row.L",
+      "color": "#D81B60",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 1309,
+        "width": 935,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,1353"
+        }
+      ],
+      "drawn": 0.978,
+      "seen": "#D81B60"
+    },
+    {
+      "tag": "N",
+      "id": "lab.rn-row.N",
+      "color": "#6D4C41",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 1540,
+        "width": 935,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,1584"
+        }
+      ],
+      "drawn": 0.979,
+      "seen": "#6D4C41"
+    },
+    {
+      "tag": "K",
+      "id": "lab.rn-row.K",
+      "color": "#C0CA33",
+      "declared": "covered",
+      "frame": {
+        "x": 73,
+        "y": 1771,
+        "width": 440,
+        "height": 88
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "293,1815"
+        },
+        {
+          "kind": "button",
+          "tag": "K.link"
+        }
+      ],
+      "drawn": 0.1,
+      "seen": "#FFFFFF"
+    },
+    {
+      "tag": "S",
+      "id": "lab.rn-row.S",
+      "color": "#5E35B1",
+      "declared": "open",
+      "frame": {
+        "x": 73,
+        "y": 2002,
+        "width": 440,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "293,2046"
+        }
+      ],
+      "drawn": 0.954,
+      "seen": "#5E35B1"
+    },
+    {
+      "tag": "M",
+      "id": "lab.rn-row.M",
+      "color": "#546E7A",
+      "declared": "open",
+      "frame": {
+        "x": 568,
+        "y": 2002,
+        "width": 440,
+        "height": 88
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "788,2046"
+        }
+      ],
+      "drawn": 0.955,
+      "seen": "#546E7A"
+    }
+  ],
+  "navigation": "gesture",
+  "windows": "rn-row.windows.txt",
+  "displays": "rn-row.displays.txt"
+}

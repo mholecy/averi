@@ -11,14 +11,14 @@ import { readTreeOrMiss } from '../ui-tree/read-tree.js';
 import { unreadWords, withReadAdvice } from '../ui-tree/miss.js';
 import { screenIdentity } from '../ui-tree/screen-identity.js';
 import { soleIdOf } from '../ui-tree/selectors.js';
-import { errorMessage } from '../util/error-message.js';
+import { endingWith, errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
 import { resolveClearOfKeyboard } from './keyboard.js';
 import type { TapOptions } from './tap.js';
 import { describeTarget, type Target } from './resolve.js';
 import { assertTypeable } from './type-text.js';
 import { fillFailureText, focusTapNote } from './fill-text.js';
-import { heldText, measuredClear, shownText, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
+import { heldText, measuredClear, shownText, type FieldRead, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
 import { fieldRefetch } from './fill-refetch.js';
 import { clearStep, startClear } from './fill-clear.js';
 import { heldCountOf, postFocusReadOf } from './fill-landing.js';
@@ -158,7 +158,7 @@ export async function fillField(
   refuseUntypeable();
   const { clear } = opts;
   const pollMs = opts.valuePollMs ?? opts.pollMs ?? DEFAULT_VALUE_POLL_MS;
-  const { node, note: resolutionNote, keyboardHidden, point, moved, tree: resolvedIn } = await resolveClearOfKeyboard(adapter, target, opts);
+  const { node, note: resolutionNote, keyboardHidden, point, moved, liesOn, tree: resolvedIn } = await resolveClearOfKeyboard(adapter, target, opts);
   // Again after the resolution, before the focus tap: what an adapter types can change with its first read — iOS
   // `treeSource: auto` falls back to idb there (A41a, ADR 0046), and a value only WebDriverAgent types is then refused
   // with nothing tapped or cleared. Pure, so free where nothing changed.
@@ -201,12 +201,23 @@ export async function fillField(
     resolve: opts,
     chosen: node,
     ...(focus.count === 'unread' && { resolvedOn: screenIdentity(resolvedIn) }),
-    unreadable: (e) => rereadFailed(describeTarget(target), e),
+    unreadable: (e) => rereadFailed(describeTarget(target), e, liesOn),
   });
+  // An error that is not this fill's own once the focus tap went out — the device's while typing or clearing, a read no
+  // wait cures — says what lay on the field too (`liesOn`), as `fillFailureText` does in the fill's own.
+  const naming = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (e) {
+      throw liesOn === undefined || e instanceof FillValueFailure ? e : endingWith(e, liesOn);
+    }
+  };
   const startTyping = async (text: string): Promise<void> => {
     field.typingStarts();
-    await adapter.typeText(text);
+    await naming(() => adapter.typeText(text));
   };
+  const readField = (): Promise<FieldRead> => naming(field.read);
+  const deleteBack = (count: number): Promise<void> => naming(() => adapter.clearText(count));
   await adapter.tap(point.x, point.y);
   await sleep(DEFAULT_FOCUS_DELAY_MS); // focus + keyboard — a constant, not an option: tests mock util/sleep
 
@@ -222,7 +233,7 @@ export async function fillField(
   // into, after a clear or onto plain text, stands once focus moved it). A field lost on that read keeps its pre-tap
   // node.
   let current: UiNode | undefined = node;
-  if (focus.reads) current = (await field.read()).node ?? node;
+  if (focus.reads) current = (await readField()).node ?? node;
   // What a typing without a clear starts from — the count and the earlier text — is the field the table counts from
   // (fill-landing.ts#HeldFrom): as read after focus where that is `after-focus`, else as resolved before the tap. A
   // value typed onto plain text by any selector but a sole `id` reads after focus, yet its count and earlier text are a
@@ -250,13 +261,13 @@ export async function fillField(
     // wait — and hands back what the next read saw, in that order.
     let next = clearStep(startClear(placeholder), { value: current?.value ?? null });
     while (next.step.do === 'delete' || next.step.do === 'reread') {
-      if (next.step.do === 'delete') await adapter.clearText(next.step.count);
+      if (next.step.do === 'delete') await deleteBack(next.step.count);
       else await sleep(pollMs);
-      const read = await field.read();
+      const read = await readField();
       current = read.node;
       next = clearStep(next.state, read.node === undefined ? { lost: read.lost } : { value: read.node.value });
     }
-    if (next.step.do === 'fail') throw failure(next.step.failure);
+    if (next.step.do === 'fail') throw failure(next.step.failure, liesOn);
     clearResult = next.step.facts;
   }
 
@@ -287,7 +298,7 @@ export async function fillField(
     let tree = field.lastTree();
     if (tree === undefined) {
       // Through the seam (D39, ADR 0036): a miss stays a hint, a read no wait cures stops the fill as it came.
-      const read = await readTreeOrMiss(adapter);
+      const read = await naming(() => readTreeOrMiss(adapter));
       if (read.tree === undefined) return { input: 'unread' };
       tree = read.tree;
     }
@@ -308,8 +319,8 @@ export async function fillField(
     const typed = await typeAndConfirm(
       {
         type: startTyping,
-        wipe: (count) => adapter.clearText(count),
-        read: field.read,
+        wipe: deleteBack,
+        read: readField,
         screen: () => field.lastTree() ?? resolvedIn,
         // What the field showed is the adapter's to act on (iOS: the first key alone into this app from now on, D24);
         // an adapter without the method learns nothing.
@@ -338,7 +349,7 @@ export async function fillField(
         notInput: wrong === undefined ? undefined : { role: node.role, input: wrong.input },
         ...(typed.again.length > 0 && { again: typed.again }),
         ...(typed.elsewhere !== undefined && { elsewhere: typed.elsewhere }),
-      });
+      }, liesOn);
     }
     if (typed.kind === 'landed') {
       retyped = typed.again.flatMap((a) => (a.kind === 'tail' ? [a.length] : []));
@@ -363,6 +374,7 @@ export async function fillField(
     note,
     keyboardHidden,
     moved,
+    liesOn,
     maskedAppend,
     role: node.role,
     typed: value.length,
@@ -394,7 +406,7 @@ export async function fillField(
  * `did-not-land` failures and the `refused` one alone. Also unmarked: an error
  * thrown by the focus tap's `adapter.tap`, or by `adapter.typeText` or
  * `adapter.clearText` (a device error while typing — the known gap: the
- * field may hold partial text), and an AmbiguityRefusal from a re-read's
+ * field may hold partial text; it says what lay on the field all the same), and an AmbiguityRefusal from a re-read's
  * resolveNow mid-fill (fill-refetch.ts: a second match appearing).
  */
 export class FillValueFailure extends Error {
@@ -407,9 +419,9 @@ export class FillValueFailure extends Error {
   }
 }
 
-/** A fill's error: its words are fill-text.ts's, like every fill sentence. */
-function failure(f: FillFailure): Error {
-  return new FillValueFailure(fillFailureText(f), 'did-not-land');
+/** A fill's error: its words are fill-text.ts's, like every fill sentence. `liesOn`: FillResult's, the focus tap having gone to the field it lies on. */
+function failure(f: FillFailure, liesOn: string | undefined): Error {
+  return new FillValueFailure(fillFailureText(f, liesOn), 'did-not-land');
 }
 
 /**
@@ -418,7 +430,7 @@ function failure(f: FillFailure): Error {
  * its `cause`, of the same message, so a flow's `optional:` skip and its failing run say the advice once
  * (ui-tree/miss.ts#readAdviceCarried).
  */
-function rereadFailed(target: string, readError: Error): Error {
-  const unread = withReadAdvice(fillFailureText({ code: 'reread-failed', target, read: unreadWords(readError) }), readError);
+function rereadFailed(target: string, readError: Error, liesOn: string | undefined): Error {
+  const unread = withReadAdvice(fillFailureText({ code: 'reread-failed', target, read: unreadWords(readError) }, liesOn), readError);
   return new FillValueFailure(unread.message, 'did-not-land', { cause: unread });
 }

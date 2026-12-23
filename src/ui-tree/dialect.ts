@@ -52,6 +52,13 @@ export interface TreeDialect {
    */
   readonly padsTouchTargets: boolean;
   /**
+   * The source lists what React Native FLATTENED beside its layout parent, so a target's own wrapper or a row's own link
+   * reads as a sibling over it, and the shapes of listed-beside.ts may be asked of a run. Derived from uiautomator's mark
+   * (`paddedTouchTargets`), the one source it was measured on: WDA's run sorted by top may hold the same (ADR 0015's
+   * A230 amendment), but no capture shows it, and a cover there keeps its refusal.
+   */
+  readonly listsFlattenedBeside: boolean;
+  /**
    * The source when it lists only the TOP LAYER (`TopLayerOnlySource`: idb's flat list, `flatList`), else absent: a
    * target missing from it may lie beneath a layer or the keyboard it does not list, and strokes may land on one.
    */
@@ -89,6 +96,7 @@ export function dialectOf(tree: UiNode): TreeDialect {
     cutsAtScreen: tree.boundsCutAtScreen === true,
     cutsAtLater: ancestry && !framesUnclipped,
     padsTouchTargets: tree.paddedTouchTargets === true,
+    listsFlattenedBeside: tree.paddedTouchTargets === true,
     ...(!ancestry && { topLayerOnly: 'idb' as const }),
     ...(tree.activeWindowOnly === true && { activeWindow: tree.windowAlone === true ? ('screenAlone' as const) : ('mayHide' as const) }),
     judgesPresentations: tree.presentationsJudged === true,

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, Keyboard, Pressable, StyleSheet, Text, TextInput, View, type HostInstance } from 'react-native';
+import { FLATTENED, FlattenedScreen } from './Flattened';
 import { formatted, type FieldFormat } from './format';
 import type { Cell, Lab, Target } from './lab';
 
@@ -51,6 +52,8 @@ import type { Cell, Lab, Target } from './lab';
 //
 // `rn-spinner` (backlog D37/D50) and `rn-disabled` (backlog D66): no targets, a static screen (StaticScreen) — React
 // Native's spinner, and a Pressable it disables beside its enabled twin, as each tree source spells them.
+//
+// `rn-wrapper` and `rn-row` (backlog A230): src/Flattened.tsx.
 
 export const SLOT = { width: 300, height: 64 };
 const slotTop = (slot: number) => 142 + 180 * slot - SLOT.height / 2;
@@ -75,8 +78,8 @@ const SPINNER = 'rn-spinner';
 /** The cell of a disabled Pressable and its enabled twin (D66). */
 const DISABLED = 'rn-disabled';
 
-/** The fields of a cell: one per target (none in rn-banner and rn-banner-role, whose targets are no fields). */
-export const fieldsOf = (cell: Cell) => (isBanner(cell) ? [] : cell.targets.map((t) => t.tag));
+/** The fields of a cell: one per target (none in the rn-banner cells, rn-wrapper and rn-row, whose targets are no fields). */
+export const fieldsOf = (cell: Cell) => (isBanner(cell) || FLATTENED.includes(cell.id) ? [] : cell.targets.map((t) => t.tag));
 
 /** Reports a view's frame on the screen once it is laid out (and again whenever its layout changes). */
 function useFrame(lab: Lab, tag: string) {
@@ -102,6 +105,7 @@ export function ReactNativeScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
     };
   }, [lab]);
   if (cell.id === SPINNER || cell.id === DISABLED) return <StaticScreen cell={cell} lab={lab} />;
+  if (FLATTENED.includes(cell.id)) return <FlattenedScreen cell={cell} lab={lab} />;
   const width = Dimensions.get('screen').width;
   return (
     <View style={styles.screen}>

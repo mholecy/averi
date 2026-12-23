@@ -56,10 +56,11 @@ function listsInReadingOrder(parent: UiNode): boolean {
  * Whether `parent` lists its children in reading order in a NESTED tree (`listsInReadingOrder`, and no flat list): WDA's
  * run sorted by top, or uiautomator's classic run in AOSP's location order (lab note LR4) — where a sibling listed before a target may be drawn over it whatever it is (`peersOf`), and a
  * childless node the app named is drawn unless it wraps a sibling (placed.ts#FRAME_EXCUSES `structural`: React
- * Native's flattened views). Only on a tree with `ancestry` (the caller's, dialect.ts#TreeDialect): not idb's flat
- * list, whose listing is its own (ADR 0015).
+ * Native's flattened views). Only on a tree with `ancestry`, the caller's reading of its dialect
+ * (dialect.ts#TreeDialect): its `ancestry` for the draw order, which leaves out idb's flat list, whose listing is its
+ * own (ADR 0015); the narrower `listsFlattenedBeside` for listed-beside.ts's shapes.
  */
-export function listsNestedReadingOrder(parent: Placed, ancestry: boolean): boolean {
+export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: boolean): boolean {
   return ancestry && listsInReadingOrder(parent.node);
 }
 

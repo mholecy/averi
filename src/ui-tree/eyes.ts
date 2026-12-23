@@ -2,6 +2,7 @@ import { rectIntersection, type Point, type Rect, type UiNode } from '../adapter
 import { axisOfEdge, EDGES, sameRectWithinPixel, type Edge } from './geometry.js';
 import { isUntold } from './scroll-clips.js';
 import { marginText, MARGIN_BESIDE_MIN } from './cover.js';
+import { linkOnRow, ownWrapper, type OwnWrapper } from './listed-beside.js';
 import { lookTold, type Look, type LookReading } from './look.js';
 import { seenOrderOf, type OrderSeen, type SeenOrder } from './seen-order.js';
 import type { FlushNeighbour } from './later-edges.js';
@@ -11,9 +12,10 @@ import { judgedScreen, type UsableScreen } from './usable-screen.js';
 /**
  * THE EYES — two questions a screenshot answers where the tree cannot, one capture each: does a surface the tree does
  * not list lie over a `fully visible` claim's edge, or a clip line cut it (`Eyes.fully`, below), and which of two
- * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin paints
- * anything over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first question's section). A third is asked only of a frame the colour assert captures anyway — whether its region reads
- * as the screen beside it, on a tree that tells no drawn frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
+ * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin, or a link
+ * lying on a row, paints a surface over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first
+ * question's section). A third is asked only of a frame the colour assert captures anyway — whether its region reads as
+ * the screen beside it, on a tree that tells no drawn frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
  *
  * THE EYES CONFIRM A FULLY CLAIM: the question a `fully visible` stop asks of the screenshot before it is claimed, and
  * the answer — the interface of the concept, here below interact/ (which asks) and verify/ (which looks:
@@ -105,9 +107,9 @@ export type EyesAnswer =
 
 /**
  * The eyes: two questions, each answered from one screenshot (verify/eyes.ts#eyesOn) — `fully`, a `fully visible`
- * claim's flush edges; `order`, which of two controls listed in reading order is drawn on top, or whether a text in a
- * control's touch margin paints over it (`pairQuestion`), one answer per pair, never throwing (a failed screenshot is
- * every pair `untold`, said why).
+ * claim's flush edges; `order`, which of two controls listed in reading order is drawn on top (one that may be the
+ * other's own wrapper among them), or whether a text in a control's touch margin, or a link lying on a row, covers it
+ * (`pairQuestion`), one answer per pair, never throwing (a failed screenshot is every pair `untold`, said why).
  */
 export interface Eyes {
   readonly fully: (question: EyesQuestion) => Promise<EyesAnswer>;
@@ -214,7 +216,8 @@ export function reachesPoint({ edge, depth }: SurfaceFinding, region: Rect, poin
  * overlap within EYES_SAME_DE of the target's own rows beside the text, at most OWN_PIXELS_MAX points' worth of strays)
  * excuses the cover (draw-order.ts's `seenClear` row); `under` or `untold` keep it — the eyes excuse a cover the tree's
  * order TELLS, so only on that strict match. The tap never asks it: the text holds no part of the target's centre
- * (marginText's rule 3), so no tap standing is covered by one. One capture, unsettled for the tap and the stop: a frame
+ * (marginText's rule 3), so no tap standing is covered by one. A LINK LYING ON A ROW is asked likewise
+ * (listed-beside.ts#linkOnRow, its rule 4 the centre's), judged by verify/listed-beside.ts#judgeLink. One capture, unsettled for the tap and the stop: a frame
  * mid-animation reads a blend, which the judge cannot tell — the safe side.
  *
  * WHAT is asked (`PairQuestion`): per `unordered` cover of the target (a `peer`), where the two overlap and where each
@@ -282,28 +285,39 @@ export interface OrderPair {
   readonly peerAround: readonly AroundStrip[];
   /** The screen beside the two on the overlap's rows — left of both, right of both: what a band showing the screen's own colour is told by (a control that may draw nothing there). */
   readonly beside: readonly Rect[];
+  /** Set when the peer may be the target's own wrapper (listed-beside.ts#ownWrapper): the judge first asks whether the peer paints anything at all. */
+  readonly wrapper?: OwnWrapper;
 }
 
 /**
  * One text the eyes are asked whether it paints anything over the target where they overlap (cover.ts#marginText), in
  * tree units: `overlap` the two's intersection in the standing's frame; `beside` the target's own rows of the overlap,
  * left and right of the text inside the target, each at least MARGIN_BESIDE_MIN wide — what the overlap must match.
+ * Or, with `link`, one node of a link lying on a row (listed-beside.ts#linkOnRow): `overlap` and `beside` are the
+ * LINK's box against the row, for its text too, and `link` its strips past the row's top and bottom edges.
  */
 export interface ClearPair {
   readonly peer: UiNode;
   readonly overlap: Rect;
   readonly beside: readonly Rect[];
+  readonly link?: { readonly past: readonly PastStrip[] };
+}
+
+/** Where a link reaches past its row's top or bottom edge (`strip`), and the screen beside it there, over the row's own columns (`outside`): a link that paints a surface of its own shows it in the strip. */
+export interface PastStrip {
+  readonly strip: Rect;
+  readonly outside: readonly Rect[];
 }
 
 /**
  * The question the eyes are asked of one target's pairs (`Eyes.order`, `pairQuestion`): its tree (the png's scale is
  * derived against it, verify/capture.ts#measuredFrameFor), the target and its pairs — every pair of one kind, as one
- * standing asks it: which of two controls listed in reading order is on top (`OrderQuestion`), or whether texts in its
- * touch margin paint over it (`ClearQuestion`).
+ * standing asks it: which of two controls listed in reading order is on top (`OrderQuestion`), or whether the texts in
+ * its touch margin and the links lying on it cover it (`ClearQuestion`).
  */
 export type PairQuestion = OrderQuestion | ClearQuestion;
 
-/** Which of the target and each peer the listing does not order is drawn on top (ADR 0024). */
+/** Which of the target and each peer the listing does not order is drawn on top, a peer that may be the target's own wrapper among them (`OrderPair.wrapper`; ADR 0024). */
 export interface OrderQuestion {
   readonly asks: 'order';
   readonly tree: UiNode;
@@ -311,7 +325,7 @@ export interface OrderQuestion {
   readonly pairs: readonly OrderPair[];
 }
 
-/** Whether each text in the target's touch margin paints anything over it (ADR 0026). */
+/** Whether each text in the target's touch margin paints anything over it (ADR 0026), and each link lying on it a surface of its own (`ClearPair.link`; ADR 0024, its A230 amendment). */
 export interface ClearQuestion {
   readonly asks: 'clear';
   readonly tree: UiNode;
@@ -322,7 +336,7 @@ export interface ClearQuestion {
 /**
  * The question `standing` of `node` asks the eyes — when it is `covered` with remedy `unordered` (a cover the listing
  * does not order, ui-tree/standing.ts#Remedy) and not yet looked at (no `why`), the order pairs; when it is `covered`
- * with remedy `scroll` and every cover is a margin text (`clearQuestion`), the clear pairs — or undefined: every other
+ * with remedy `scroll` and every cover is a margin text or a link on a row (`clearQuestion`), the clear pairs — or undefined: every other
  * standing asks nothing. Its pairs are judged in its frame (`facts.screen`).
  */
 export function pairQuestion(tree: UiNode, node: UiNode, standing: Standing | PixelStanding): PairQuestion | undefined {
@@ -354,37 +368,56 @@ export function pairQuestion(tree: UiNode, node: UiNode, standing: Standing | Pi
       { x: frame.x, y: overlap.y, width: left - frame.x, height: overlap.height },
       { x: right, y: overlap.y, width: frame.x + frame.width - right, height: overlap.height },
     ].filter((r) => r.width > 0 && r.height > 0);
-    return [{ peer, overlap, nodeBands: nodeBands.map((b) => b.band), peerBands: peerBands.map((b) => b.band), nodeAround: aroundOf(nodeBands), peerAround: aroundOf(peerBands), beside }];
+    const wrapper = ownWrapper(tree, node, peer);
+    return [{ ...(wrapper !== undefined && { wrapper }), peer, overlap, nodeBands: nodeBands.map((b) => b.band), peerBands: peerBands.map((b) => b.band), nodeAround: aroundOf(nodeBands), peerAround: aroundOf(peerBands), beside }];
   });
   return pairs.length === 0 ? undefined : { tree, node, asks: 'order', pairs };
 }
 
 /**
  * The clear question of a `covered` stand of `node` (`ClearPair`): one pair per cover, when every cover of `facts` is a
- * margin text (cover.ts#marginText) whose overlap and own rows beside it lie in the frame — else undefined: a cover the
- * eyes cannot be asked about stands, and with it the standing, so asking of the rest would cost a screenshot for nothing.
+ * margin text (cover.ts#marginText) or a node of a link on the row `node` is (listed-beside.ts#linkOnRow), whose overlap
+ * and own rows beside it lie in the frame — else undefined: a cover the eyes cannot be asked about stands, and with it
+ * the standing, so asking of the rest would cost a screenshot for nothing.
  */
 function clearQuestion(tree: UiNode, node: UiNode, facts: Standing['facts']): ClearQuestion | undefined {
-  const frame = facts.screen;
-  const t = node.rect;
   const pairs: ClearPair[] = [];
   for (const cover of facts.covers) {
-    if (!marginText(cover, node, tree)) return undefined;
-    const c = cover.node.rect;
-    const both = rectIntersection(t, c);
-    const overlap = both === undefined ? undefined : rectIntersection(both, frame);
-    if (overlap === undefined) return undefined;
-    const beside = [
-      { x: t.x, y: overlap.y, width: c.x - t.x, height: overlap.height },
-      { x: c.x + c.width, y: overlap.y, width: t.x + t.width - (c.x + c.width), height: overlap.height },
-    ].flatMap((r) => {
-      const on = rectIntersection(r, frame);
-      return on === undefined || on.width < MARGIN_BESIDE_MIN ? [] : [on];
-    });
-    if (beside.length === 0) return undefined;
-    pairs.push({ peer: cover.node, overlap, beside });
+    const link = linkOnRow(tree, node, cover, facts.screen);
+    if (link === undefined && !marginText(cover, node, tree)) return undefined;
+    const over = overlapBeside(node.rect, (link ?? cover.node).rect, facts.screen);
+    if (over === undefined) return undefined;
+    pairs.push({ peer: cover.node, ...over, ...(link !== undefined && { link: { past: pastRow(node.rect, link.rect, facts.screen) } }) });
   }
   return pairs.length === 0 ? undefined : { tree, node, asks: 'clear', pairs };
+}
+
+/** Where `over` lies over `target` in `frame`, and the target's own rows beside it, each at least MARGIN_BESIDE_MIN wide; undefined when either is missing. */
+function overlapBeside(target: Rect, over: Rect, frame: Rect): { readonly overlap: Rect; readonly beside: readonly Rect[] } | undefined {
+  const both = rectIntersection(target, over);
+  const overlap = both === undefined ? undefined : rectIntersection(both, frame);
+  if (overlap === undefined) return undefined;
+  const beside = flanks(target, over, overlap, frame).filter((r) => r.width >= MARGIN_BESIDE_MIN);
+  return beside.length === 0 ? undefined : { overlap, beside };
+}
+
+/** `target`'s columns left and right of `over`, on the rows of `rows`, in `frame`. */
+const flanks = (target: Rect, over: Rect, rows: Rect, frame: Rect): Rect[] =>
+  [
+    { x: target.x, y: rows.y, width: over.x - target.x, height: rows.height },
+    { x: over.x + over.width, y: rows.y, width: target.x + target.width - (over.x + over.width), height: rows.height },
+  ].flatMap((r) => rectIntersection(r, frame) ?? []);
+
+/** The strips of `link` past `row`'s top and bottom edges (`PastStrip`), in `frame`. */
+function pastRow(row: Rect, link: Rect, frame: Rect): PastStrip[] {
+  const rowBottom = row.y + row.height;
+  return [
+    { ...link, height: row.y - link.y },
+    { ...link, y: rowBottom, height: link.y + link.height - rowBottom },
+  ].flatMap((r) => {
+    const strip = r.height <= 0 ? undefined : rectIntersection(r, frame);
+    return strip === undefined ? [] : [{ strip, outside: flanks(row, link, strip, frame) }];
+  });
 }
 
 /**
