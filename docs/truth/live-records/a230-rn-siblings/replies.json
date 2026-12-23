@@ -40,7 +40,7 @@
    {
     "kind": "tap",
     "tag": "H",
-    "at": 1797979665.923
+    "at": 1797983719.606
    }
   ]
  },
@@ -85,7 +85,7 @@
    {
     "kind": "tap",
     "tag": "L",
-    "at": 1797979728.59
+    "at": 1797983783.856
    }
   ]
  },
@@ -130,7 +130,7 @@
    {
     "kind": "tap",
     "tag": "D",
-    "at": 1797979784.39
+    "at": 1797983840.806
    }
   ]
  },
@@ -144,7 +144,7 @@
    "selector": "id:\"lab.rn-wrapper.O\"",
    "direction": "up"
   },
-  "reply": "Element id:\"lab.rn-wrapper.O\" fully visible after 2 swipes",
+  "reply": "Element id:\"lab.rn-wrapper.O\" fully visible after 4 swipes",
   "events": []
  },
  {
@@ -158,7 +158,7 @@
    "direction": "up",
    "fully": true
   },
-  "reply": "Element id:\"lab.rn-wrapper.O\" fully visible after 2 swipes",
+  "reply": "Element id:\"lab.rn-wrapper.O\" fully visible after 4 swipes",
   "events": []
  },
  {
@@ -176,6 +176,51 @@
  {
   "app": "react-native",
   "cell": "rn-wrapper",
+  "tag": "B",
+  "what": "up",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.B\"",
+   "direction": "up"
+  },
+  "reply": "Element id:\"lab.rn-wrapper.B\" fully visible after 2 swipes — other id:lab.rn-wrapper.B.slot (73,1079 291x137) lies on it, read as its own wrapper because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "B",
+  "what": "up fully",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.B\"",
+   "direction": "up",
+   "fully": true
+  },
+  "reply": "Element id:\"lab.rn-wrapper.B\" fully visible after 2 swipes — other id:lab.rn-wrapper.B.slot (73,1084 291x137) lies on it, read as its own wrapper because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "B",
+  "what": "tap",
+  "tool": "tap",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.B\""
+  },
+  "reply": "Tapped id:\"lab.rn-wrapper.B\" (other id:lab.rn-wrapper.B.slot (73,2008 291x137) lies on it, read as its own wrapper because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same))",
+  "events": [
+   {
+    "kind": "tap",
+    "tag": "B",
+    "at": 1797983967.489
+   }
+  ]
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
   "tag": "K",
   "what": "up",
   "tool": "scroll_until",
@@ -183,7 +228,7 @@
    "selector": "id:\"lab.rn-wrapper.K\"",
    "direction": "up"
   },
-  "reply": "Element id:\"lab.rn-wrapper.K\" fully visible after 2 swipes",
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.K\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.K.cover (73,844 935x137) at its centre (541,922), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":73,\"y\":861,\"width\":935,\"height\":121} in a 1080x2220 viewport",
   "events": []
  },
  {
@@ -197,7 +242,7 @@
    "direction": "up",
    "fully": true
   },
-  "reply": "Element id:\"lab.rn-wrapper.K\" fully visible after 2 swipes",
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.K\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.K.cover (73,859 935x137) at its centre (541,937), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":73,\"y\":876,\"width\":935,\"height\":121} in a 1080x2220 viewport",
   "events": []
  },
  {
@@ -210,6 +255,84 @@
    "selector": "id:\"lab.rn-wrapper.K\""
   },
   "reply": "ERROR id:\"lab.rn-wrapper.K\" is overlapped by other id:lab.rn-wrapper.K.cover (73,1777 935x137) at its centre (541,1855), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot); only a 935x1 part of it shows, under the 65x65 a tap may be moved to — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates; nothing was tapped",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "V",
+  "what": "up",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.V\"",
+   "direction": "up"
+  },
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.V\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.V.cover (394,1082 292x137) at its centre (540,1160), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":394,\"y\":1099,\"width\":292,\"height\":121} in a 1080x2220 viewport",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "V",
+  "what": "up fully",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.V\"",
+   "direction": "up",
+   "fully": true
+  },
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.V\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.V.cover (394,1085 292x137) at its centre (540,1163), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":394,\"y\":1102,\"width\":292,\"height\":121} in a 1080x2220 viewport",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "V",
+  "what": "tap",
+  "tool": "tap",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.V\""
+  },
+  "reply": "ERROR id:\"lab.rn-wrapper.V\" is overlapped by other id:lab.rn-wrapper.V.cover (394,2008 292x137) at its centre (540,2086), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot); only a 292x1 part of it shows, under the 65x65 a tap may be moved to — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates; nothing was tapped",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "I",
+  "what": "up",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.I\"",
+   "direction": "up"
+  },
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.I\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.I.cover (716,1081 292x137) at its centre (862,1159), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":716,\"y\":1098,\"width\":292,\"height\":121} in a 1080x2220 viewport",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "I",
+  "what": "up fully",
+  "tool": "scroll_until",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.I\"",
+   "direction": "up",
+   "fully": true
+  },
+  "reply": "ERROR scroll_until id:\"lab.rn-wrapper.I\" stopped after 2 swipes, without swiping further — element is in the viewport but overlapped by other id:lab.rn-wrapper.I.cover (716,1078 292x137) at its centre (862,1156), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot) — 1% of it shows; no further swipe was sent — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates. Last rect {\"x\":716,\"y\":1095,\"width\":292,\"height\":121} in a 1080x2220 viewport",
+  "events": []
+ },
+ {
+  "app": "react-native",
+  "cell": "rn-wrapper",
+  "tag": "I",
+  "what": "tap",
+  "tool": "tap",
+  "args": {
+   "selector": "id:\"lab.rn-wrapper.I\""
+  },
+  "reply": "ERROR id:\"lab.rn-wrapper.I\" is overlapped by other id:lab.rn-wrapper.I.cover (716,2008 292x137) at its centre (862,2086), the two listed in reading order: which is drawn on top is not told (React Native may list an element's own wrapper beside it: compare the two in ui_snapshot); only a 292x1 part of it shows, under the 65x65 a tap may be moved to — no scroll tells which is on top: a screenshot could not tell either (no part of it shows beside the overlap) — if the other is drawn over it (a menu, a popover), close it first; if it is the one on top, tap it by coordinates; nothing was tapped",
   "events": []
  },
  {
@@ -253,7 +376,7 @@
    {
     "kind": "tap",
     "tag": "H",
-    "at": 1797979956.839
+    "at": 1797984199.39
    }
   ]
  },
@@ -298,7 +421,7 @@
    {
     "kind": "tap",
     "tag": "T",
-    "at": 1797980018.558
+    "at": 1797984261.689
    }
   ]
  },
@@ -343,7 +466,7 @@
    {
     "kind": "tap",
     "tag": "B",
-    "at": 1797980080.122
+    "at": 1797984323.856
    }
   ]
  },
@@ -388,7 +511,7 @@
    {
     "kind": "tap",
     "tag": "W",
-    "at": 1797980141.722
+    "at": 1797984385.741
    }
   ]
  },
@@ -402,7 +525,7 @@
    "selector": "id:\"lab.rn-row.L\"",
    "direction": "up"
   },
-  "reply": "Element id:\"lab.rn-row.L\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (800,132 175x11), drawn over it — 81% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
+  "reply": "Element id:\"lab.rn-row.L\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (800,132 175x15), drawn over it — 81% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
   "events": []
  },
  {
@@ -433,7 +556,7 @@
    {
     "kind": "tap",
     "tag": "L",
-    "at": 1797980200.656
+    "at": 1797984444.858
    }
   ]
  },
@@ -447,7 +570,7 @@
    "selector": "id:\"lab.rn-row.K\"",
    "direction": "up"
   },
-  "reply": "ERROR scroll_until id:\"lab.rn-row.K\" failed after 15396ms (timeout 15000ms; 4 swipes sent; 5 tree reads took 10130ms, the last 1943ms) — element reached the viewport but stayed under text \"Zrušiť filter\" (128,1791 330x49) at its centre (293,1815), drawn over it — 10% of it shows (last rect {\"x\":73,\"y\":1771,\"width\":440,\"height\":88})",
+  "reply": "ERROR scroll_until id:\"lab.rn-row.K\" failed after 15509ms (timeout 15000ms; 4 swipes sent; 5 tree reads took 10232ms, the last 1957ms) — element reached the viewport but stayed under text \"Zrušiť filter\" (128,1791 330x49) at its centre (293,1815), drawn over it — 10% of it shows (last rect {\"x\":73,\"y\":1771,\"width\":440,\"height\":88})",
   "events": []
  },
  {
@@ -461,7 +584,7 @@
    "direction": "up",
    "fully": true
   },
-  "reply": "ERROR scroll_until id:\"lab.rn-row.K\" failed after 15455ms (timeout 15000ms; 4 swipes sent; 5 tree reads took 10150ms, the last 1954ms) — element reached the viewport but stayed under text \"Zrušiť filter\" (128,1791 330x49) at its centre (293,1815), drawn over it — 10% of it shows (last rect {\"x\":73,\"y\":1771,\"width\":440,\"height\":88})",
+  "reply": "ERROR scroll_until id:\"lab.rn-row.K\" failed after 15506ms (timeout 15000ms; 4 swipes sent; 5 tree reads took 10214ms, the last 1962ms) — element reached the viewport but stayed under text \"Zrušiť filter\" (128,1791 330x49) at its centre (293,1815), drawn over it — 10% of it shows (last rect {\"x\":73,\"y\":1771,\"width\":440,\"height\":88})",
   "events": []
  },
  {
@@ -486,7 +609,7 @@
    "selector": "id:\"lab.rn-row.S\"",
    "direction": "up"
   },
-  "reply": "Element id:\"lab.rn-row.S\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (315,797 187x49), drawn over it — 57% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
+  "reply": "Element id:\"lab.rn-row.S\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (315,799 187x49), drawn over it — 57% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
   "events": []
  },
  {
@@ -500,7 +623,7 @@
    "direction": "up",
    "fully": true
   },
-  "reply": "ERROR scroll_until id:\"lab.rn-row.S\" failed after 3 swipes (the text drawn over it moved with it, both by 0,1225 since a screenshot saw it there: it scrolls with the element, so no swipe brings the element out from under it) — element reached the viewport but stayed under text \"Zrušiť filter\" (315,2022 187x49), drawn over it — 57% of it shows — a screenshot shows it drawn over it (last rect {\"x\":73,\"y\":2002,\"width\":440,\"height\":88})",
+  "reply": "ERROR scroll_until id:\"lab.rn-row.S\" failed after 3 swipes (the text drawn over it moved with it, both by 0,1229 since a screenshot saw it there: it scrolls with the element, so no swipe brings the element out from under it) — element reached the viewport but stayed under text \"Zrušiť filter\" (315,2022 187x49), drawn over it — 57% of it shows — a screenshot shows it drawn over it (last rect {\"x\":73,\"y\":2002,\"width\":440,\"height\":88})",
   "events": []
  },
  {
@@ -517,7 +640,7 @@
    {
     "kind": "tap",
     "tag": "S",
-    "at": 1797980328.823
+    "at": 1797984572.072
    }
   ]
  },
@@ -531,7 +654,7 @@
    "selector": "id:\"lab.rn-row.M\"",
    "direction": "up"
   },
-  "reply": "Element id:\"lab.rn-row.M\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (810,816 187x49), drawn over it — 57% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
+  "reply": "Element id:\"lab.rn-row.M\" visible after 2 swipes — PARTLY UNDER text \"Zrušiť filter\" (810,796 187x49), drawn over it — 57% of it shows, its centre clear. A rect assert or screenshot on this element will measure what is drawn over it too",
   "events": []
  },
  {
@@ -545,7 +668,7 @@
    "direction": "up",
    "fully": true
   },
-  "reply": "Element id:\"lab.rn-row.M\" fully visible after 2 swipes — text \"Zrušiť filter\" (810,800 187x49) lies on it, read as its own content (React Native lists a row's link beside the row)",
+  "reply": "Element id:\"lab.rn-row.M\" fully visible after 2 swipes — text \"Zrušiť filter\" (810,813 187x49) lies on it, read as its own content (React Native lists a row's link beside the row)",
   "events": []
  },
  {
@@ -562,7 +685,7 @@
    {
     "kind": "tap",
     "tag": "M",
-    "at": 1797980383.856
+    "at": 1797984627.357
    }
   ]
  },
@@ -724,7 +847,7 @@
    {
     "kind": "tap",
     "tag": "A",
-    "at": 1797980519.973
+    "at": 1797984878.248
    }
   ]
  },
