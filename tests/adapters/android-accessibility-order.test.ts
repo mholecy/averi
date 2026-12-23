@@ -97,6 +97,8 @@ describe('compareByLocation: two equal edges on the parent\'s own edge decide no
     told(r(120, 100, 180, 130), r(120, 110, 180, 140)); // top
     told(r(120, 150, 160, 200), r(120, 150, 180, 190)); // bottom: the taller first
     told(r(120, 100, 160, 140), r(110, 150, 150, 200)); // one stripe above the other
+    told(r(120, 100, 160, 100), r(110, 130, 150, 160)); // wholly out above, the other whole
+    told(r(120, 130, 160, 160), r(110, 200, 150, 200)); // wholly out below, the other whole
   });
 
   it('EQUAL edges off the parent\'s edge still hand on to the next', () => {
@@ -150,6 +152,16 @@ describe('parseUiautomatorXml marks a parent whose children are listed in locati
     <node class="android.widget.TextView" text="Title" bounds="[40,100][1040,200]"/>
     <node class="android.widget.TextView" text="Forgot password?" bounds="[380,1180][700,1240]"/>
     <node class="android.widget.Button" text="LOG IN" bounds="[40,1150][1040,1280]"/>
+  </node>
+</hierarchy>`);
+    expect(t.readingOrder).toBeUndefined();
+  });
+
+  it('…nor one whose equal left edges lie on each other but not on the PARENT\'s edge: nothing there is cut, so the lower one listed first is out of order', () => {
+    const t = parseDump(`<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]">
+    <node class="android.widget.TextView" text="Lower" bounds="[40,400][1040,700]"/>
+    <node class="android.widget.TextView" text="Higher" bounds="[40,300][1040,600]"/>
   </node>
 </hierarchy>`);
     expect(t.readingOrder).toBeUndefined();
