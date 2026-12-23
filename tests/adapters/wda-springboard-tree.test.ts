@@ -51,9 +51,11 @@ async function setup(...payloads: unknown[]) {
   const spawner = fakeSpawn();
   let reads = 0;
   let dead = 0;
+  let sourceMs = 0;
   const fetcher = fakeFetch((url, req) => {
     if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length && spawner.spawns.length > dead ? { status: 200, body: WDA_STATUS } : 'refused';
     if (opensSession(url, req)) return SESSION_OPENED;
+    vi.advanceTimersByTime(sourceMs);
     const body = payloads[Math.min(reads++, payloads.length - 1)];
     if (body !== DIES) return { status: 200, body };
     dead = spawner.spawns.length;
@@ -65,7 +67,7 @@ async function setup(...payloads: unknown[]) {
   const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   await source.bringUp();
   resetSleeps(); // the start's own pauses
-  return { source, reads: () => reads, said };
+  return { source, reads: () => reads, said, slow: (ms: number) => { sourceMs = ms; } };
 }
 
 describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A237)', () => {
@@ -157,8 +159,13 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect(reads()).toBe(4);
   });
 
-  it('verify/capture.ts#readTreeWithRetry: five attempts cost one wait', async () => {
-    const { source, reads } = await setup(...wrong(1));
+  it.each([
+    [0, 15],
+    [2_000, 3],
+    [10_000, 2],
+  ])('verify/capture.ts#readTreeWithRetry: five attempts cost one wait, each /source taking %i ms', async (ms, waited) => {
+    const { source, reads, slow } = await setup(...wrong(1));
+    slow(ms);
     const png = PNG.sync.write(paint({ width: 402, height: 874 }, [128, 128, 128], []));
     const frame = await captureFrame(
       {
@@ -171,8 +178,7 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     );
     const error = expect.stringMatching(/after 5 attempts: WebDriverAgent read SpringBoard's tree/) as unknown;
     expect(frame).toMatchObject({ measured: { error } });
-    expect(reads()).toBe(15 + 4);
-    expect(sleeps.filter((ms) => ms === 200)).toEqual(WHOLE_WAIT);
+    expect(reads()).toBe(waited + 4); // the first attempt's wait, then one read each
   });
 
   it('what it guards: handed on, that tree answers `absent:` of the app\'s own text with yes', () => {
