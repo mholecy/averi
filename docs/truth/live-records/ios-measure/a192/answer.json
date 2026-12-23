@@ -1,0 +1,2051 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a192",
+ "question": "Which attribute of the raw idb (and WDA) node tells an empty secure field from a typed one, a placeholder of four bullets included?",
+ "missing": [],
+ "readings": [
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "swiftui-word",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "AXValue": "Password",
+     "subrole": "AXSecureTextField",
+     "frame": {
+      "x": 16,
+      "height": 34,
+      "y": 79,
+      "width": 370
+     },
+     "role_description": "secure text field",
+     "role": "AXTextField",
+     "help": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-word",
+     "pid": 2525,
+     "AXFrame": "{{16, 79}, {370, 34}}",
+     "content_required": false,
+     "custom_actions": [],
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXLabel": null,
+     "title": null,
+     "type": "TextField"
+    },
+    "focused": {
+     "AXValue": "Password",
+     "subrole": "AXSecureTextField",
+     "frame": {
+      "x": 16,
+      "height": 34,
+      "y": 79,
+      "width": 370
+     },
+     "role_description": "secure text field",
+     "role": "AXTextField",
+     "help": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-word",
+     "pid": 2525,
+     "AXFrame": "{{16, 79}, {370, 34}}",
+     "content_required": false,
+     "custom_actions": [],
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXLabel": null,
+     "title": null,
+     "type": "TextField"
+    },
+    "typed": {
+     "AXFrame": "{{16, 79}, {370, 34}}",
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-word",
+     "pid": 2525,
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "help": null,
+     "frame": {
+      "x": 16,
+      "y": 79,
+      "height": 34,
+      "width": 370
+     },
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "custom_actions": [],
+     "AXValue": "••••",
+     "title": null,
+     "subrole": "AXSecureTextField"
+    },
+    "settled": {
+     "AXValue": "••••",
+     "subrole": "AXSecureTextField",
+     "frame": {
+      "x": 16,
+      "height": 34,
+      "y": 79,
+      "width": 370
+     },
+     "role_description": "secure text field",
+     "role": "AXTextField",
+     "help": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-word",
+     "pid": 2525,
+     "AXFrame": "{{16, 79}, {370, 34}}",
+     "content_required": false,
+     "custom_actions": [],
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXLabel": null,
+     "title": null,
+     "type": "TextField"
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 79}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-word",
+     "traits": "",
+     "frame": "{{16, 79}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-word",
+     "rect": {
+      "y": 79,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 79}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-word",
+     "traits": "",
+     "frame": "{{16, 79}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-word",
+     "rect": {
+      "y": 79,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 79}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-word",
+     "traits": "",
+     "frame": "{{16, 79}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-word",
+     "rect": {
+      "y": 79,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 79}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-word",
+     "traits": "",
+     "frame": "{{16, 79}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-word",
+     "rect": {
+      "y": 79,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "swiftui-dots",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "role_description": "secure text field",
+     "AXUniqueId": "lab.secure-fields.swiftui-dots",
+     "type": "TextField",
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "title": null,
+     "subrole": "AXSecureTextField",
+     "AXLabel": null,
+     "frame": {
+      "height": 34,
+      "width": 370,
+      "x": 16,
+      "y": 125
+     },
+     "custom_actions": [],
+     "AXFrame": "{{16, 125}, {370, 34}}",
+     "enabled": true,
+     "pid": 2525,
+     "content_required": false
+    },
+    "focused": {
+     "type": "TextField",
+     "title": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-dots",
+     "AXLabel": null,
+     "frame": {
+      "height": 34,
+      "x": 16,
+      "width": 370,
+      "y": 125
+     },
+     "subrole": "AXSecureTextField",
+     "AXFrame": "{{16, 125}, {370, 34}}",
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "content_required": false,
+     "pid": 2525
+    },
+    "typed": {
+     "role_description": "secure text field",
+     "AXUniqueId": "lab.secure-fields.swiftui-dots",
+     "type": "TextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "title": null,
+     "subrole": "AXSecureTextField",
+     "AXLabel": null,
+     "frame": {
+      "height": 34,
+      "width": 370,
+      "x": 16,
+      "y": 125
+     },
+     "custom_actions": [],
+     "AXFrame": "{{16, 125}, {370, 34}}",
+     "enabled": true,
+     "pid": 2525,
+     "content_required": false
+    },
+    "settled": {
+     "type": "TextField",
+     "title": null,
+     "AXUniqueId": "lab.secure-fields.swiftui-dots",
+     "AXLabel": null,
+     "frame": {
+      "height": 34,
+      "x": 16,
+      "width": 370,
+      "y": 125
+     },
+     "subrole": "AXSecureTextField",
+     "AXFrame": "{{16, 125}, {370, 34}}",
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "content_required": false,
+     "pid": 2525
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 125}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-dots",
+     "traits": "",
+     "frame": "{{16, 125}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-dots",
+     "rect": {
+      "y": 125,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 125}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-dots",
+     "traits": "",
+     "frame": "{{16, 125}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-dots",
+     "rect": {
+      "y": 125,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 125}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-dots",
+     "traits": "",
+     "frame": "{{16, 125}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-dots",
+     "rect": {
+      "y": 125,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 125}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-dots",
+     "traits": "",
+     "frame": "{{16, 125}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-dots",
+     "rect": {
+      "y": 125,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "swiftui-none",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "AXValue": "",
+     "AXUniqueId": "lab.secure-fields.swiftui-none",
+     "custom_actions": [],
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "frame": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     },
+     "pid": 2525,
+     "title": null,
+     "AXFrame": "{{16, 171}, {370, 34}}",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "role_description": "secure text field",
+     "help": null,
+     "AXLabel": null,
+     "type": "TextField",
+     "enabled": true
+    },
+    "focused": {
+     "AXValue": "",
+     "AXUniqueId": "lab.secure-fields.swiftui-none",
+     "custom_actions": [],
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "frame": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     },
+     "pid": 2525,
+     "title": null,
+     "AXFrame": "{{16, 171}, {370, 34}}",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "role_description": "secure text field",
+     "help": null,
+     "AXLabel": null,
+     "type": "TextField",
+     "enabled": true
+    },
+    "typed": {
+     "help": null,
+     "type": "TextField",
+     "content_required": false,
+     "AXUniqueId": "lab.secure-fields.swiftui-none",
+     "AXValue": "••••",
+     "frame": {
+      "height": 34,
+      "x": 16,
+      "y": 171,
+      "width": 370
+     },
+     "AXLabel": null,
+     "title": null,
+     "enabled": true,
+     "AXFrame": "{{16, 171}, {370, 34}}",
+     "role_description": "secure text field",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "pid": 2525,
+     "subrole": "AXSecureTextField",
+     "role": "AXTextField"
+    },
+    "settled": {
+     "AXValue": "••••",
+     "AXUniqueId": "lab.secure-fields.swiftui-none",
+     "custom_actions": [],
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "frame": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     },
+     "pid": 2525,
+     "title": null,
+     "AXFrame": "{{16, 171}, {370, 34}}",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "role_description": "secure text field",
+     "help": null,
+     "AXLabel": null,
+     "type": "TextField",
+     "enabled": true
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 171}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-none",
+     "traits": "",
+     "frame": "{{16, 171}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-none",
+     "rect": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 171}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-none",
+     "traits": "",
+     "frame": "{{16, 171}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-none",
+     "rect": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 171}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-none",
+     "traits": "",
+     "frame": "{{16, 171}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-none",
+     "rect": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 171}, {370, 34}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.swiftui-none",
+     "traits": "",
+     "frame": "{{16, 171}, {370, 34}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.swiftui-none",
+     "rect": {
+      "y": 171,
+      "x": 16,
+      "width": 370,
+      "height": 34
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "uikit-word",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "AXFrame": "{{16, 216}, {370, 36}}",
+     "content_required": false,
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "Password",
+     "help": null,
+     "pid": 2525,
+     "role_description": "secure text field",
+     "title": null,
+     "type": "TextField",
+     "AXLabel": null,
+     "AXUniqueId": "lab.secure-fields.uikit-word",
+     "enabled": true,
+     "role": "AXTextField",
+     "custom_actions": [],
+     "frame": {
+      "x": 16,
+      "y": 216,
+      "width": 370,
+      "height": 36
+     },
+     "subrole": "AXSecureTextField"
+    },
+    "focused": {
+     "role": "AXTextField",
+     "AXLabel": null,
+     "help": null,
+     "custom_actions": [],
+     "AXFrame": "{{16, 216}, {370, 36}}",
+     "title": null,
+     "enabled": true,
+     "frame": {
+      "y": 216,
+      "height": 36,
+      "x": 16,
+      "width": 370
+     },
+     "type": "TextField",
+     "role_description": "secure text field",
+     "pid": 2525,
+     "AXUniqueId": "lab.secure-fields.uikit-word",
+     "AXValue": "Password",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ]
+    },
+    "typed": {
+     "AXFrame": "{{16, 216}, {370, 36}}",
+     "content_required": false,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "••••",
+     "help": null,
+     "pid": 2525,
+     "role_description": "secure text field",
+     "title": null,
+     "type": "TextField",
+     "AXLabel": null,
+     "AXUniqueId": "lab.secure-fields.uikit-word",
+     "enabled": true,
+     "role": "AXTextField",
+     "custom_actions": [],
+     "frame": {
+      "x": 16,
+      "y": 216,
+      "width": 370,
+      "height": 36
+     },
+     "subrole": "AXSecureTextField"
+    },
+    "settled": {
+     "role": "AXTextField",
+     "AXLabel": null,
+     "help": null,
+     "custom_actions": [],
+     "AXFrame": "{{16, 216}, {370, 36}}",
+     "title": null,
+     "enabled": true,
+     "frame": {
+      "y": 216,
+      "height": 36,
+      "x": 16,
+      "width": 370
+     },
+     "type": "TextField",
+     "role_description": "secure text field",
+     "pid": 2525,
+     "AXUniqueId": "lab.secure-fields.uikit-word",
+     "AXValue": "••••",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ]
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 216}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-word",
+     "traits": "",
+     "frame": "{{16, 216}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-word",
+     "rect": {
+      "y": 216,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 216}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-word",
+     "traits": "",
+     "frame": "{{16, 216}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-word",
+     "rect": {
+      "y": 216,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 216}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-word",
+     "traits": "",
+     "frame": "{{16, 216}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-word",
+     "rect": {
+      "y": 216,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 216}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-word",
+     "traits": "",
+     "frame": "{{16, 216}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-word",
+     "rect": {
+      "y": 216,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "uikit-dots",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "frame": {
+      "x": 16,
+      "height": 36,
+      "y": 262,
+      "width": 370
+     },
+     "AXFrame": "{{16, 262}, {370, 36}}",
+     "pid": 2525,
+     "title": null,
+     "help": null,
+     "AXLabel": null,
+     "subrole": "AXSecureTextField",
+     "enabled": true,
+     "AXUniqueId": "lab.secure-fields.uikit-dots",
+     "AXValue": "••••",
+     "role_description": "secure text field",
+     "type": "TextField",
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "content_required": false,
+     "custom_actions": []
+    },
+    "focused": {
+     "frame": {
+      "x": 16,
+      "height": 36,
+      "y": 262,
+      "width": 370
+     },
+     "AXFrame": "{{16, 262}, {370, 36}}",
+     "pid": 2525,
+     "title": null,
+     "help": null,
+     "AXLabel": null,
+     "subrole": "AXSecureTextField",
+     "enabled": true,
+     "AXUniqueId": "lab.secure-fields.uikit-dots",
+     "AXValue": "••••",
+     "role_description": "secure text field",
+     "type": "TextField",
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "content_required": false,
+     "custom_actions": []
+    },
+    "typed": {
+     "AXFrame": "{{16, 262}, {370, 36}}",
+     "content_required": false,
+     "AXValue": "••••",
+     "enabled": true,
+     "subrole": "AXSecureTextField",
+     "pid": 2525,
+     "role": "AXTextField",
+     "AXUniqueId": "lab.secure-fields.uikit-dots",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "type": "TextField",
+     "custom_actions": [],
+     "title": null,
+     "role_description": "secure text field",
+     "help": null,
+     "frame": {
+      "y": 262,
+      "width": 370,
+      "height": 36,
+      "x": 16
+     },
+     "AXLabel": null
+    },
+    "settled": {
+     "frame": {
+      "x": 16,
+      "height": 36,
+      "y": 262,
+      "width": 370
+     },
+     "AXFrame": "{{16, 262}, {370, 36}}",
+     "pid": 2525,
+     "title": null,
+     "help": null,
+     "AXLabel": null,
+     "subrole": "AXSecureTextField",
+     "enabled": true,
+     "AXUniqueId": "lab.secure-fields.uikit-dots",
+     "AXValue": "••••",
+     "role_description": "secure text field",
+     "type": "TextField",
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "content_required": false,
+     "custom_actions": []
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 262}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-dots",
+     "traits": "",
+     "frame": "{{16, 262}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-dots",
+     "rect": {
+      "y": 262,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 262}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-dots",
+     "traits": "",
+     "frame": "{{16, 262}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-dots",
+     "rect": {
+      "y": 262,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 262}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-dots",
+     "traits": "",
+     "frame": "{{16, 262}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-dots",
+     "rect": {
+      "y": 262,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 262}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-dots",
+     "traits": "",
+     "frame": "{{16, 262}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-dots",
+     "rect": {
+      "y": 262,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "native",
+   "cell": "secure-fields",
+   "tag": "uikit-none",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "enabled": true,
+     "AXUniqueId": "lab.secure-fields.uikit-none",
+     "role": "AXTextField",
+     "frame": {
+      "y": 308,
+      "width": 370,
+      "height": 36,
+      "x": 16
+     },
+     "subrole": "AXSecureTextField",
+     "AXValue": "",
+     "type": "TextField",
+     "AXFrame": "{{16, 308}, {370, 36}}",
+     "pid": 2525,
+     "help": null,
+     "custom_actions": [],
+     "content_required": false,
+     "title": null,
+     "role_description": "secure text field",
+     "AXLabel": null
+    },
+    "focused": {
+     "AXFrame": "{{16, 308}, {370, 36}}",
+     "role": "AXTextField",
+     "AXUniqueId": "lab.secure-fields.uikit-none",
+     "pid": 2525,
+     "frame": {
+      "x": 16,
+      "height": 36,
+      "y": 308,
+      "width": 370
+     },
+     "help": null,
+     "enabled": true,
+     "subrole": "AXSecureTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "title": null,
+     "custom_actions": [],
+     "AXValue": "",
+     "role_description": "secure text field"
+    },
+    "typed": {
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "enabled": true,
+     "AXUniqueId": "lab.secure-fields.uikit-none",
+     "role": "AXTextField",
+     "frame": {
+      "y": 308,
+      "width": 370,
+      "height": 36,
+      "x": 16
+     },
+     "subrole": "AXSecureTextField",
+     "AXValue": "••••",
+     "type": "TextField",
+     "AXFrame": "{{16, 308}, {370, 36}}",
+     "pid": 2525,
+     "help": null,
+     "custom_actions": [],
+     "content_required": false,
+     "title": null,
+     "role_description": "secure text field",
+     "AXLabel": null
+    },
+    "settled": {
+     "AXFrame": "{{16, 308}, {370, 36}}",
+     "role": "AXTextField",
+     "AXUniqueId": "lab.secure-fields.uikit-none",
+     "pid": 2525,
+     "frame": {
+      "x": 16,
+      "height": 36,
+      "y": 308,
+      "width": 370
+     },
+     "help": null,
+     "enabled": true,
+     "subrole": "AXSecureTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "title": null,
+     "custom_actions": [],
+     "AXValue": "••••",
+     "role_description": "secure text field"
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{16, 308}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-none",
+     "traits": "",
+     "frame": "{{16, 308}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-none",
+     "rect": {
+      "y": 308,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{16, 308}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-none",
+     "traits": "",
+     "frame": "{{16, 308}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-none",
+     "rect": {
+      "y": 308,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{16, 308}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-none",
+     "traits": "",
+     "frame": "{{16, 308}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-none",
+     "rect": {
+      "y": 308,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{16, 308}, {370, 36}}",
+     "label": "",
+     "rawIdentifier": "lab.secure-fields.uikit-none",
+     "traits": "",
+     "frame": "{{16, 308}, {370, 36}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.secure-fields.uikit-none",
+     "rect": {
+      "y": 308,
+      "x": 16,
+      "width": 370,
+      "height": 36
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "react-native",
+   "cell": "rn-secure",
+   "tag": "rn-word",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "AXFrame": "{{17, 81}, {368, 42}}",
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "AXUniqueId": "lab.rn-secure.rn-word",
+     "pid": 4654,
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "help": null,
+     "frame": {
+      "x": 17,
+      "y": 81,
+      "height": 42,
+      "width": 368
+     },
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "custom_actions": [],
+     "AXValue": "Password",
+     "title": null,
+     "subrole": "AXSecureTextField"
+    },
+    "focused": {
+     "AXFrame": "{{17, 81}, {368, 42}}",
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "AXUniqueId": "lab.rn-secure.rn-word",
+     "pid": 4654,
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "help": null,
+     "frame": {
+      "x": 17,
+      "y": 81,
+      "height": 42,
+      "width": 368
+     },
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "custom_actions": [],
+     "AXValue": "Password",
+     "title": null,
+     "subrole": "AXSecureTextField"
+    },
+    "typed": {
+     "AXValue": "••••",
+     "subrole": "AXSecureTextField",
+     "frame": {
+      "x": 17,
+      "height": 42,
+      "y": 81,
+      "width": 368
+     },
+     "role_description": "secure text field",
+     "role": "AXTextField",
+     "help": null,
+     "AXUniqueId": "lab.rn-secure.rn-word",
+     "pid": 4654,
+     "AXFrame": "{{17, 81}, {368, 42}}",
+     "content_required": false,
+     "custom_actions": [],
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXLabel": null,
+     "title": null,
+     "type": "TextField"
+    },
+    "settled": {
+     "AXFrame": "{{17, 81}, {368, 42}}",
+     "type": "TextField",
+     "content_required": false,
+     "AXLabel": null,
+     "AXUniqueId": "lab.rn-secure.rn-word",
+     "pid": 4654,
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "help": null,
+     "frame": {
+      "x": 17,
+      "y": 81,
+      "height": 42,
+      "width": 368
+     },
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "custom_actions": [],
+     "AXValue": "••••",
+     "title": null,
+     "subrole": "AXSecureTextField"
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{17, 81}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-word",
+     "traits": "",
+     "frame": "{{17, 81}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-word",
+     "rect": {
+      "y": 81,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{17, 81}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-word",
+     "traits": "",
+     "frame": "{{17, 81}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "Password",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-word",
+     "rect": {
+      "y": 81,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{17, 81}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-word",
+     "traits": "",
+     "frame": "{{17, 81}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-word",
+     "rect": {
+      "y": 81,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{17, 81}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-word",
+     "traits": "",
+     "frame": "{{17, 81}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "Password",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-word",
+     "rect": {
+      "y": 81,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "react-native",
+   "cell": "rn-secure",
+   "tag": "rn-dots",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "type": "TextField",
+     "title": null,
+     "AXUniqueId": "lab.rn-secure.rn-dots",
+     "AXLabel": null,
+     "frame": {
+      "height": 42,
+      "x": 17,
+      "width": 368,
+      "y": 137
+     },
+     "subrole": "AXSecureTextField",
+     "AXFrame": "{{17, 137}, {368, 42}}",
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "content_required": false,
+     "pid": 4654
+    },
+    "focused": {
+     "role_description": "secure text field",
+     "AXUniqueId": "lab.rn-secure.rn-dots",
+     "type": "TextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "title": null,
+     "subrole": "AXSecureTextField",
+     "AXLabel": null,
+     "frame": {
+      "height": 42,
+      "width": 368,
+      "x": 17,
+      "y": 137
+     },
+     "custom_actions": [],
+     "AXFrame": "{{17, 137}, {368, 42}}",
+     "enabled": true,
+     "pid": 4654,
+     "content_required": false
+    },
+    "typed": {
+     "type": "TextField",
+     "title": null,
+     "AXUniqueId": "lab.rn-secure.rn-dots",
+     "AXLabel": null,
+     "frame": {
+      "height": 42,
+      "x": 17,
+      "width": 368,
+      "y": 137
+     },
+     "subrole": "AXSecureTextField",
+     "AXFrame": "{{17, 137}, {368, 42}}",
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "role_description": "secure text field",
+     "enabled": true,
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "content_required": false,
+     "pid": 4654
+    },
+    "settled": {
+     "role_description": "secure text field",
+     "AXUniqueId": "lab.rn-secure.rn-dots",
+     "type": "TextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "AXValue": "••••",
+     "help": null,
+     "role": "AXTextField",
+     "title": null,
+     "subrole": "AXSecureTextField",
+     "AXLabel": null,
+     "frame": {
+      "height": 42,
+      "width": 368,
+      "x": 17,
+      "y": 137
+     },
+     "custom_actions": [],
+     "AXFrame": "{{17, 137}, {368, 42}}",
+     "enabled": true,
+     "pid": 4654,
+     "content_required": false
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{17, 137}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-dots",
+     "traits": "",
+     "frame": "{{17, 137}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-dots",
+     "rect": {
+      "y": 137,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{17, 137}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-dots",
+     "traits": "",
+     "frame": "{{17, 137}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-dots",
+     "rect": {
+      "y": 137,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{17, 137}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-dots",
+     "traits": "",
+     "frame": "{{17, 137}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-dots",
+     "rect": {
+      "y": 137,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{17, 137}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-dots",
+     "traits": "",
+     "frame": "{{17, 137}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "••••",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-dots",
+     "rect": {
+      "y": 137,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "emptyFromTypedBy": [],
+    "byFocusAlone": []
+   }
+  },
+  {
+   "app": "react-native",
+   "cell": "rn-secure",
+   "tag": "rn-none",
+   "typedText": "7391",
+   "model": "7391",
+   "idb": {
+    "empty": {
+     "help": null,
+     "type": "TextField",
+     "content_required": false,
+     "AXUniqueId": "lab.rn-secure.rn-none",
+     "AXValue": "",
+     "frame": {
+      "height": 42,
+      "x": 17,
+      "y": 193,
+      "width": 368
+     },
+     "AXLabel": null,
+     "title": null,
+     "enabled": true,
+     "AXFrame": "{{17, 193}, {368, 42}}",
+     "role_description": "secure text field",
+     "traits": [
+      "TextEntry",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "pid": 4654,
+     "subrole": "AXSecureTextField",
+     "role": "AXTextField"
+    },
+    "focused": {
+     "help": null,
+     "type": "TextField",
+     "content_required": false,
+     "AXUniqueId": "lab.rn-secure.rn-none",
+     "AXValue": "",
+     "frame": {
+      "height": 42,
+      "x": 17,
+      "y": 193,
+      "width": 368
+     },
+     "AXLabel": null,
+     "title": null,
+     "enabled": true,
+     "AXFrame": "{{17, 193}, {368, 42}}",
+     "role_description": "secure text field",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "pid": 4654,
+     "subrole": "AXSecureTextField",
+     "role": "AXTextField"
+    },
+    "typed": {
+     "AXValue": "••••",
+     "AXUniqueId": "lab.rn-secure.rn-none",
+     "custom_actions": [],
+     "role": "AXTextField",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "frame": {
+      "y": 193,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     },
+     "pid": 4654,
+     "title": null,
+     "AXFrame": "{{17, 193}, {368, 42}}",
+     "content_required": false,
+     "subrole": "AXSecureTextField",
+     "role_description": "secure text field",
+     "help": null,
+     "AXLabel": null,
+     "type": "TextField",
+     "enabled": true
+    },
+    "settled": {
+     "help": null,
+     "type": "TextField",
+     "content_required": false,
+     "AXUniqueId": "lab.rn-secure.rn-none",
+     "AXValue": "••••",
+     "frame": {
+      "height": 42,
+      "x": 17,
+      "y": 193,
+      "width": 368
+     },
+     "AXLabel": null,
+     "title": null,
+     "enabled": true,
+     "AXFrame": "{{17, 193}, {368, 42}}",
+     "role_description": "secure text field",
+     "traits": [
+      "TextEntry",
+      "IsEditing",
+      "SecureTextField",
+      "Scrollable",
+      "TextOperationsAvailable"
+     ],
+     "custom_actions": [],
+     "pid": 4654,
+     "subrole": "AXSecureTextField",
+     "role": "AXTextField"
+    },
+    "emptyFromTypedBy": [
+     "AXValue"
+    ],
+    "byFocusAlone": [
+     "traits"
+    ]
+   },
+   "wda": {
+    "empty": {
+     "customActions": null,
+     "nativeFrame": "{{17, 193}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-none",
+     "traits": "",
+     "frame": "{{17, 193}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-none",
+     "rect": {
+      "y": 193,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "focused": {
+     "customActions": null,
+     "nativeFrame": "{{17, 193}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-none",
+     "traits": "",
+     "frame": "{{17, 193}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": null,
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-none",
+     "rect": {
+      "y": 193,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "typed": {
+     "customActions": null,
+     "nativeFrame": "{{17, 193}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-none",
+     "traits": "",
+     "frame": "{{17, 193}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-none",
+     "rect": {
+      "y": 193,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "settled": {
+     "customActions": null,
+     "nativeFrame": "{{17, 193}, {368, 42}}",
+     "label": "",
+     "rawIdentifier": "lab.rn-secure.rn-none",
+     "traits": "",
+     "frame": "{{17, 193}, {368, 42}}",
+     "isVisible": "1",
+     "type": "SecureTextField",
+     "value": "••••",
+     "isEnabled": "1",
+     "placeholderValue": "",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.rn-secure.rn-none",
+     "rect": {
+      "y": 193,
+      "x": 17,
+      "width": 368,
+      "height": 42
+     }
+    },
+    "emptyFromTypedBy": [
+     "value"
+    ],
+    "byFocusAlone": []
+   }
+  }
+ ]
+}

@@ -1,0 +1,285 @@
+{
+ "value": {
+  "customActions": null,
+  "nativeFrame": "{{0, 0}, {402, 874}}",
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "frame": "{{0, 0}, {402, 874}}",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 0}, {402, 874}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 0}, {402, 874}}",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 0}, {402, 874}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 0}, {402, 874}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 0}, {402, 874}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 0}, {402, 874}}",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 79}, {370, 34}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.swiftui-word",
+              "traits": "",
+              "frame": "{{16, 79}, {370, 34}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": "Password",
+              "isEnabled": "1",
+              "placeholderValue": "Password",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.swiftui-word",
+              "rect": {
+               "y": 79,
+               "x": 16,
+               "width": 370,
+               "height": 34
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 125}, {370, 34}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.swiftui-dots",
+              "traits": "",
+              "frame": "{{16, 125}, {370, 34}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": "••••",
+              "isEnabled": "1",
+              "placeholderValue": "••••",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.swiftui-dots",
+              "rect": {
+               "y": 125,
+               "x": 16,
+               "width": 370,
+               "height": 34
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 171}, {370, 34}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.swiftui-none",
+              "traits": "",
+              "frame": "{{16, 171}, {370, 34}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": null,
+              "isEnabled": "1",
+              "placeholderValue": "",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.swiftui-none",
+              "rect": {
+               "y": 171,
+               "x": 16,
+               "width": 370,
+               "height": 34
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 216}, {370, 36}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.uikit-word",
+              "traits": "",
+              "frame": "{{16, 216}, {370, 36}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": "Password",
+              "isEnabled": "1",
+              "placeholderValue": "Password",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.uikit-word",
+              "rect": {
+               "y": 216,
+               "x": 16,
+               "width": 370,
+               "height": 36
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 262}, {370, 36}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.uikit-dots",
+              "traits": "",
+              "frame": "{{16, 262}, {370, 36}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": "••••",
+              "isEnabled": "1",
+              "placeholderValue": "••••",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.uikit-dots",
+              "rect": {
+               "y": 262,
+               "x": 16,
+               "width": 370,
+               "height": 36
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{16, 308}, {370, 36}}",
+              "label": "",
+              "rawIdentifier": "lab.secure-fields.uikit-none",
+              "traits": "",
+              "frame": "{{16, 308}, {370, 36}}",
+              "isVisible": "1",
+              "type": "SecureTextField",
+              "value": null,
+              "isEnabled": "1",
+              "placeholderValue": "",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.secure-fields.uikit-none",
+              "rect": {
+               "y": 308,
+               "x": 16,
+               "width": 370,
+               "height": 36
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "isNativeAccessibilityElement": "0",
+  "isFocused": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "F6009A31-5F95-48C6-9E0F-0BD0F21163CC"
+}

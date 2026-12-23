@@ -1,0 +1,226 @@
+{
+  "cell": "rn-row",
+  "layer": "none",
+  "device": "averi-lab measure iPhone 17 (20261223052606274-96286) simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [
+    {
+      "tag": "P",
+      "id": "lab.rn-row.P",
+      "color": "#43A047",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 56
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,78.0"
+        }
+      ],
+      "drawn": 0.895,
+      "seen": "#43A047"
+    },
+    {
+      "tag": "H",
+      "id": "lab.rn-row.H",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "height": 46,
+        "width": 340,
+        "x": 31,
+        "y": 142
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,165.0"
+        }
+      ],
+      "drawn": 0.986,
+      "seen": "#8E24AA"
+    },
+    {
+      "tag": "T",
+      "id": "lab.rn-row.T",
+      "color": "#FB8C00",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 340,
+        "x": 31,
+        "y": 224
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,240.0"
+        }
+      ],
+      "drawn": 0.979,
+      "seen": "#FB8C00"
+    },
+    {
+      "tag": "B",
+      "id": "lab.rn-row.B",
+      "color": "#3949AB",
+      "declared": "open",
+      "frame": {
+        "height": 24,
+        "width": 340,
+        "x": 31,
+        "y": 308
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,320.0"
+        }
+      ],
+      "drawn": 0.973,
+      "seen": "#3949AB"
+    },
+    {
+      "tag": "W",
+      "id": "lab.rn-row.W",
+      "color": "#00897B",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 160,
+        "x": 31,
+        "y": 392
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "111.0,408.0"
+        }
+      ],
+      "drawn": 0.957,
+      "seen": "#00897B"
+    },
+    {
+      "tag": "L",
+      "id": "lab.rn-row.L",
+      "color": "#D81B60",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 340,
+        "x": 31,
+        "y": 476
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,492.0"
+        }
+      ],
+      "drawn": 0.979,
+      "seen": "#D81B60"
+    },
+    {
+      "tag": "N",
+      "id": "lab.rn-row.N",
+      "color": "#6D4C41",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 340,
+        "x": 31,
+        "y": 560
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,576.0"
+        }
+      ],
+      "drawn": 0.98,
+      "seen": "#6D4C41"
+    },
+    {
+      "tag": "K",
+      "id": "lab.rn-row.K",
+      "color": "#C0CA33",
+      "declared": "covered",
+      "frame": {
+        "height": 32,
+        "width": 160,
+        "x": 31,
+        "y": 644
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "111.0,660.0"
+        },
+        {
+          "kind": "button",
+          "tag": "K.link"
+        }
+      ],
+      "drawn": 0.1,
+      "seen": "#FFFFFF"
+    },
+    {
+      "tag": "S",
+      "id": "lab.rn-row.S",
+      "color": "#5E35B1",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 160,
+        "x": 31,
+        "y": 728
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "111.0,744.0"
+        }
+      ],
+      "drawn": 0.956,
+      "seen": "#5E35B1"
+    },
+    {
+      "tag": "M",
+      "id": "lab.rn-row.M",
+      "color": "#546E7A",
+      "declared": "open",
+      "frame": {
+        "height": 32,
+        "width": 160,
+        "x": 211,
+        "y": 728
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "291.0,744.0"
+        }
+      ],
+      "drawn": 0.957,
+      "seen": "#546E7A"
+    }
+  ]
+}

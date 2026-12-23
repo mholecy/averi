@@ -1,0 +1,16 @@
+The owner's `npm run truth:measure:ios` on main 5a2e861d, 2026-12-23, iOS 27.0 (scripts/truth/batch/lab-measure-ios.ts).
+answer.json is each leg's answer; the trees and screenshots beside it are what it was read from. Left out: the screenshot
+after each a219 drag, its outcome is in answer.json. The verdicts, and what a FAIL was worth:
+
+a188             FAIL  The app did not report rn-bare-rows' list, so the leg gave no reading; rn-bare-rows.wda.json, read by
+                       hand, answers the question: WebDriverAgent lists the ScrollView [0,124 402x751] with 24 unnamed
+                       `Other` rows of 370x89 and no content. The UIKit table and the SwiftUI list have none of their rows
+                       listed, only scroll bars.
+a192             PASS  A placeholder word, or none: the value tells empty from typed, in idb and WebDriverAgent alike.
+                       A placeholder of four bullets: no attribute of either differs from four typed characters.
+a219-iphone-17   FAIL  Insets and drags read. insets.wda.json is SpringBoard's tree, not the app's.
+a219-iphone-air  PASS
+a219-ipad-pro-11 FAIL  As a219-iphone-17.
+a219-ipad-mini   PASS  Insets only, no drags.
+a230             FAIL  Both cells captured whole under idb and WebDriverAgent. The verdict is rn-row's P, whose own text
+                       leaves 89.5 % of it in its colour, under the capture's 90 %.

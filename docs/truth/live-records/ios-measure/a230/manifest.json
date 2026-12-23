@@ -1,0 +1,52 @@
+{
+  "platform": "ios",
+  "app": "AveriLabRN",
+  "device": "averi-lab measure iPhone 17 (20261223052606274-96286) simulator, iOS 27.0",
+  "note": "Ground truth: the iOS react-native lab app (fixtures/apps/rn), captured by scripts/truth/capture.ts",
+  "captures": [
+    {
+      "file": "rn-wrapper.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-wrapper.png",
+      "truth": "rn-wrapper.truth.json"
+    },
+    {
+      "file": "rn-wrapper.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-wrapper.png",
+      "truth": "rn-wrapper.truth.json"
+    },
+    {
+      "file": "rn-row.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
+    },
+    {
+      "file": "rn-row.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
+    }
+  ]
+}

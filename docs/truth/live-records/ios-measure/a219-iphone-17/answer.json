@@ -1,0 +1,557 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a219",
+ "question": "What is this device's bottom safe-area inset upright and on its side, and does an injected drag that starts in it leave the app?",
+ "missing": [
+  "insets wda tree: does not show the cell"
+ ],
+ "readings": [
+  {
+   "cell": "insets",
+   "held": "upright",
+   "turnedBy": "the app",
+   "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 34,
+    "left": 0,
+    "right": 0,
+    "top": 62
+   },
+   "tabledPortraitBottom": 34,
+   "drags": [
+    {
+     "driver": "idb",
+     "name": "up-above",
+     "from": [
+      201,
+      828
+     ],
+     "to": [
+      201,
+      578
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       828
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-above",
+     "from": [
+      322,
+      828
+     ],
+     "to": [
+      80,
+      828
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       828
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "up-middle",
+     "from": [
+      201,
+      857
+     ],
+     "to": [
+      201,
+      607
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       857
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-middle",
+     "from": [
+      322,
+      857
+     ],
+     "to": [
+      80,
+      857
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       857
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "up-edge",
+     "from": [
+      201,
+      871
+     ],
+     "to": [
+      201,
+      621
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       871
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-edge",
+     "from": [
+      322,
+      871
+     ],
+     "to": [
+      80,
+      871
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       871
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-above",
+     "from": [
+      201,
+      828
+     ],
+     "to": [
+      201,
+      578
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       828
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-above",
+     "from": [
+      322,
+      828
+     ],
+     "to": [
+      80,
+      828
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       828
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-middle",
+     "from": [
+      201,
+      857
+     ],
+     "to": [
+      201,
+      607
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       857
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-middle",
+     "from": [
+      322,
+      857
+     ],
+     "to": [
+      80,
+      857
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       857
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-edge",
+     "from": [
+      201,
+      871
+     ],
+     "to": [
+      201,
+      621
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       201,
+       871
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-edge",
+     "from": [
+      322,
+      871
+     ],
+     "to": [
+      80,
+      871
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       322,
+       871
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "cell": "insets-landscape",
+   "held": "sideways",
+   "turnedBy": "the app",
+   "screen": {
+    "height": 402,
+    "width": 874,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 62,
+    "right": 62,
+    "top": 0
+   },
+   "tabledPortraitBottom": 34,
+   "drags": [
+    {
+     "driver": "idb",
+     "name": "up-above",
+     "from": [
+      437,
+      370
+     ],
+     "to": [
+      437,
+      169
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       370
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-above",
+     "from": [
+      699,
+      370
+     ],
+     "to": [
+      175,
+      370
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       370
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "up-middle",
+     "from": [
+      437,
+      392
+     ],
+     "to": [
+      437,
+      191
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       392
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-middle",
+     "from": [
+      699,
+      392
+     ],
+     "to": [
+      175,
+      392
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       392
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "up-edge",
+     "from": [
+      437,
+      399
+     ],
+     "to": [
+      437,
+      198
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       399
+      ]
+     ]
+    },
+    {
+     "driver": "idb",
+     "name": "sideways-edge",
+     "from": [
+      699,
+      399
+     ],
+     "to": [
+      175,
+      399
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       399
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-above",
+     "from": [
+      437,
+      370
+     ],
+     "to": [
+      437,
+      169
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       370
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-above",
+     "from": [
+      699,
+      370
+     ],
+     "to": [
+      175,
+      370
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       370
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-middle",
+     "from": [
+      437,
+      392
+     ],
+     "to": [
+      437,
+      191
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       392
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-middle",
+     "from": [
+      699,
+      392
+     ],
+     "to": [
+      175,
+      392
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       392
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "up-edge",
+     "from": [
+      437,
+      399
+     ],
+     "to": [
+      437,
+      198
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       437,
+       399
+      ]
+     ]
+    },
+    {
+     "driver": "wda",
+     "name": "sideways-edge",
+     "from": [
+      699,
+      399
+     ],
+     "to": [
+      175,
+      399
+     ],
+     "outcome": "stayed, touch seen",
+     "front": "dev.averi.lab",
+     "leftApp": false,
+     "touches": [
+      [
+       699,
+       399
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
