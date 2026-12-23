@@ -18,7 +18,7 @@ import { domainLabels, type ProtectedRead } from './batch/ios-defaults.js';
 import { dismissOpenIn, health, IosSim, killLabWda, endCompanion, WDA_EXIT_WAIT_MS } from './batch/ios-lab.js';
 import { LSOF_ARGV, portOf, wdaKillPatterns } from './batch/lab-lines.js';
 import { nodeProcess } from './batch/proc.js';
-import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT, pause } from './lab-device.js';
+import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, LAB_WDA_PORT, pause, simulatorsOf } from './lab-device.js';
 
 /**
  * The device batch for backlog rows A216, A218 and A214 on the lab simulator (scripts/truth/lab-device.ts's guard: an
@@ -176,13 +176,9 @@ async function endWda(run: Run, udid: string): Promise<string | undefined> {
 
 async function a214(run: Run, udid: string, out: string): Promise<boolean> {
   phase = 'a214';
-  const list = JSON.parse((await run('xcrun', ['simctl', 'list', 'devices', '-j'])).out) as { devices: Record<string, { udid: string; deviceTypeIdentifier?: string }[]> };
-  let runtime: string | undefined;
-  let deviceType: string | undefined;
-  for (const [rt, ds] of Object.entries(list.devices)) {
-    const d = ds.find((x) => x.udid === udid);
-    if (d !== undefined) [runtime, deviceType] = [rt, d.deviceTypeIdentifier];
-  }
+  const listed = async () => simulatorsOf((await run('xcrun', ['simctl', 'list', 'devices', '-j'])).out);
+  const lab = (await listed()).find((d) => d.udid === udid);
+  const [runtime, deviceType] = [lab?.runtime, lab?.deviceTypeIdentifier];
   if (runtime === undefined || deviceType === undefined) {
     say(`A214: FAIL — the lab simulator's runtime or device type not read`);
     return false;
@@ -196,8 +192,7 @@ async function a214(run: Run, udid: string, out: string): Promise<boolean> {
   }
   const result: Record<string, unknown> = { throwaway: { name, udid: thr, runtime, deviceType } };
   try {
-    const state = JSON.parse((await run('xcrun', ['simctl', 'list', 'devices', '-j'])).out) as { devices: Record<string, { udid: string; state: string }[]> };
-    result.throwawayState = Object.values(state.devices).flat().find((d) => d.udid === thr)?.state;
+    result.throwawayState = (await listed()).find((d) => d.udid === thr)?.state;
     const raw: unknown[] = [];
     for (const bundle of [LAB, 'com.apple.mobilesafari']) {
       for (let i = 0; i < 2; i++) {
@@ -220,8 +215,7 @@ async function a214(run: Run, udid: string, out: string): Promise<boolean> {
     result.bootedMissingBundle = { code: missing.code, ms: Math.round(performance.now() - s), stdout: missing.out, stderr: missing.err };
   } finally {
     const del = await run('xcrun', ['simctl', 'delete', thr]);
-    const after = JSON.parse((await run('xcrun', ['simctl', 'list', 'devices', '-j'])).out) as { devices: Record<string, { udid: string }[]> };
-    const gone = !Object.values(after.devices).flat().some((d) => d.udid === thr);
+    const gone = !(await listed()).some((d) => d.udid === thr);
     result.deleted = { code: del.code, err: del.err, gone };
     writeJson(out, 'a214/a214.json', result);
   }

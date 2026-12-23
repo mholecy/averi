@@ -622,6 +622,17 @@ describe('O: the wrapper starts inside the header, so its own order tells it on 
     expect(r.pass).toBe(false);
     expect(r.detail).toContain(`is drawn over the element (element 73,1529 935x121) ${MAY_BE_WRAPPER} — `);
   });
+  it('a labelled layer that fills the screen is refused without it; a labelled panel at the header\'s corner keeps it', () => {
+    const coversOf = (layer: Rect) => {
+      const header = node({ role: 'button', identifier: 't', rect: at([0, 0, 1080, 160]) });
+      const peer = node({ role: 'container', label: 'Loading', rect: layer });
+      const t = node({ role: 'application', rect: PHONE, paddedTouchTargets: true, children: [node({ role: 'scrollable', rect: PHONE, readingOrder: true, children: [header, peer] })] });
+      return drawOrder(t).exposure(header, PHONE).covers.map((c) => [c.node === peer, c.order.kind, c.mayBeWrapper]);
+    };
+    expect(coversOf(PHONE)).toEqual([[true, 'drawn', undefined]]);
+    expect(coversOf(at([0, 0, 1080, 1998])), '90 % of the screen').toEqual([[true, 'drawn', undefined]]);
+    expect(coversOf(at([0, 0, 1080, 1997]))).toEqual([[true, 'drawn', true]]);
+  });
   it('and the row\'s link, no wrapper, is not said to be one', async () => {
     const fake = await fakeOf('rn-row');
     const r = await new Verifier(fake, { pollMs: 300 }).assert({ element: { id: 'lab.rn-row.K' }, color: { expected: '#C0CA33' }, timeout: '1s' });

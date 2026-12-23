@@ -124,7 +124,7 @@ describe('mayBeWrapper: a bare sibling that holds the target, or a named one on 
   // rn-wrapper's O: the wrapper starts 11 px below the header's top.
   const target = node({ role: 'button', identifier: 'o', rect: rect(73, 1529, 935, 121) });
   const slot = (r: Rect, more: Partial<UiNode> = {}) => node({ role: 'container', identifier: 'o.slot', rect: r, ...more });
-  const asked = (peer: UiNode, { beside = true, marked = true } = {}) => mayBeWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer);
+  const asked = (peer: UiNode, { beside = true, marked = true } = {}) => mayBeWrapper(node({ role: 'scrollable', rect: SCREEN, ...(marked && { readingOrder: true as const }), children: [target, peer] }), beside, target, peer, SCREEN.width * SCREEN.height);
   const AT = rect(73, 1540, 935, 110);
 
   it('on its columns to within 2 units each side: it may be; 3 off: not', () => {
