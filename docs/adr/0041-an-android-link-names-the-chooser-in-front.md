@@ -1019,5 +1019,6 @@ refusal of a tap is judged LOUD: averi said it did not tap, so it is no false cl
 counted and fails nothing. For the React Native app it is the very shape of the regression the block is there to catch,
 so a LOUD that is accepted is filed by name: today `tap:rn-wrapper.O` (ADR 0015 residual 6).
 
-**Not yet proven on the device.** The block has run over fakes only. Its first run in Gate B gives its time and shows
-whether any other case is LOUD.
+**Proven on the device by hand, not yet in the gate.** On averi_lab its 53 cases took 7 min 24 s, `tap:rn-wrapper.O` the
+only LOUD, and the record judged by the rule above passes (docs/truth/live-records/a234-react-native/). The need's own
+build, install and byte comparison have run over fakes only.
