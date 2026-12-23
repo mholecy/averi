@@ -1,0 +1,243 @@
+{
+  "cell": "rn-wrapper",
+  "layer": "none",
+  "device": "averi-lab measure iPhone 17 (20261223052606274-96286) simulator, iOS 27.0",
+  "screen": {
+    "width": 402,
+    "height": 874
+  },
+  "scale": 3,
+  "targets": [
+    {
+      "tag": "P",
+      "id": "lab.rn-wrapper.P",
+      "color": "#43A047",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 60
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,82.0"
+        }
+      ],
+      "drawn": 0.992,
+      "seen": "#43A047"
+    },
+    {
+      "tag": "H",
+      "id": "lab.rn-wrapper.H",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 148
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,170.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#8E24AA"
+    },
+    {
+      "tag": "L",
+      "id": "lab.rn-wrapper.L",
+      "color": "#FB8C00",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 232
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,254.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#FB8C00"
+    },
+    {
+      "tag": "A",
+      "id": "lab.rn-wrapper.A",
+      "color": "#3949AB",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 316
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,338.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#3949AB"
+    },
+    {
+      "tag": "N",
+      "id": "lab.rn-wrapper.N",
+      "color": "#00897B",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 400
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,422.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#00897B"
+    },
+    {
+      "tag": "D",
+      "id": "lab.rn-wrapper.D",
+      "color": "#D81B60",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 490
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,512.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#D81B60"
+    },
+    {
+      "tag": "O",
+      "id": "lab.rn-wrapper.O",
+      "color": "#6D4C41",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 556
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,578.0"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#6D4C41"
+    },
+    {
+      "tag": "K",
+      "id": "lab.rn-wrapper.K",
+      "color": "#C0CA33",
+      "declared": "covered",
+      "frame": {
+        "height": 44,
+        "width": 340,
+        "x": 31,
+        "y": 652
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,674.0"
+        }
+      ],
+      "drawn": 0,
+      "seen": "#263238"
+    },
+    {
+      "tag": "B",
+      "id": "lab.rn-wrapper.B",
+      "color": "#FFFFFF",
+      "declared": "open",
+      "frame": {
+        "height": 44,
+        "width": 106,
+        "x": 31,
+        "y": 736
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "84.0,758.0"
+        }
+      ],
+      "drawn": 0.958,
+      "seen": "#FFFFFF"
+    },
+    {
+      "tag": "V",
+      "id": "lab.rn-wrapper.V",
+      "color": "#5E35B1",
+      "declared": "covered",
+      "frame": {
+        "height": 44,
+        "width": 106,
+        "x": 148,
+        "y": 736
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "201.0,758.0"
+        }
+      ],
+      "drawn": 0,
+      "seen": "#BFAEE0"
+    },
+    {
+      "tag": "I",
+      "id": "lab.rn-wrapper.I",
+      "color": "#E53935",
+      "declared": "covered",
+      "frame": {
+        "height": 44,
+        "width": 106,
+        "x": 265,
+        "y": 736
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "318.0,758.0"
+        }
+      ],
+      "drawn": 0,
+      "seen": "#1F2933"
+    }
+  ]
+}

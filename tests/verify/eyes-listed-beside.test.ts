@@ -449,7 +449,7 @@ it('a target seen past the peer nowhere (its band under another cover): nothing 
   expect(judgeOrder(png, 1, { ...q, pairs: q.pairs.map((p) => ({ ...p, nodeBands: [] })) })).toMatchObject([{ seen: 'untold' }]);
 });
 
-describe('under WDA neither shape is asked: nothing was measured there', () => {
+describe('under WDA the wrapper is not asked about, its visibility tells it; a link on a row is', () => {
   it('a labelled toast over a button a point past it: refused, no wrapper question', () => {
     const toast = [27, 145, 340, 49] as const;
     const button = [27, 151, 340, 44] as const;
@@ -464,9 +464,16 @@ describe('under WDA neither shape is asked: nothing was measured there', () => {
     expect(said(run({ paddedTouchTargets: true }))).toEqual([true]);
     expect(said(run({ unclippedFrames: true }))).toEqual([undefined]);
   });
-  it('a link on a row: no question', () => {
+  // Five points of the link lie below the row: white there, the screen, it is the row's; orange, a cover's own surface.
+  it.each([
+    ['the screen past the row: its content', [], 'clear', 'reachable'],
+    ['the row\'s colour past the row: a cover', [[[290, 205, 60, 37], ORANGE]], 'under', 'covered'],
+  ] as const)('a link on a row, %s', (_what, link, seenAs, kind) => {
     const kids = [node({ role: 'container', identifier: 'row', label: 'r', rect: at([27, 205, 340, 32]) }), node({ role: 'container', label: 'New', rect: at([290, 205, 60, 37]) })];
-    expect(paintedRun(kids, 'row', 'fully', [[[27, 205, 340, 32], ORANGE]], { wda: true }).q).toBeUndefined();
+    const { q, seen, stands } = paintedRun(kids, 'row', 'fully', [[[27, 205, 340, 32], ORANGE], ...link], { wda: true });
+    expect(q?.asks).toBe('clear');
+    expect(seen).toMatchObject([{ as: 'link', seen: seenAs }]);
+    expect(stands.kind).toBe(kind);
   });
 });
 

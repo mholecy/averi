@@ -295,6 +295,6 @@ describe('over the committed captures', () => {
         if ([...everyNode(n)].includes(control)) beneath += 1;
       }
     }
-    expect({ trees: trees.length, named, beneath, targetTakesTap }).toEqual({ trees: 269, named: 55, beneath: 55, targetTakesTap: 0 });
+    expect({ trees: trees.length, named, beneath, targetTakesTap }).toEqual({ trees: 271, named: 55, beneath: 55, targetTakesTap: 0 });
   });
 });

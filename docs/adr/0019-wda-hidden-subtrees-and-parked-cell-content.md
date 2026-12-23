@@ -13,6 +13,9 @@ Amended 2026-10-18 (round 7, task A2, orchestrator's decision under the owner's 
 the scrolled case, as narrowly as the evidence allows"): Decision 2's scroll-view shape is the PARKED FRAME, inside the
 scroll view at rest or wholly above it at its left edge once it has scrolled (see "Amendment: the parked frame of a
 scrolled table" below).
+Amended 2026-12-23 (backlog A230): of a target and a childless frame listed beside it, WDA's visibility tells a cover from
+a wrapper — see "Amendment: a sibling frame's visibility and the target's" below. Decision 1's "a target's own flags are
+never read" holds everywhere else.
 
 ## Context
 
@@ -232,6 +235,38 @@ with and without the 62-pt status band and a keyboard band (5 572 taps, 5 572 pi
 
 No target that was tapped is refused now but the parked ones (refused off screen), and no presented surface of a
 target on screen was lost.
+
+## Amendment: a sibling frame's visibility and the target's (2026-12-23, backlog A230)
+
+React Native lists a View's content beside it (ADR 0015's A230 amendment), so a wrapper of the target and a cover over it
+can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-records/ios-measure/a230/), `isVisible`:
+
+| variant | the frame beside the target | the target |
+| --- | --- | --- |
+| K, V, I: a real cover | 1 | 0 |
+| O: a wrapper that starts inside its content | 0 | 1 |
+
+> In a nested run in reading order, a childless structural frame and a sibling target:
+> - a VISIBLE frame that holds the INVISIBLE target whole hides it: a cover, its order untold;
+> - an INVISIBLE frame that lies whole in the VISIBLE target draws nothing over it: no cover.
+>
+> Flags alike, or not said, decide nothing. (`src/ui-tree/frame-shown.ts`)
+
+- **Two flags that disagree, never one.** Residual 2 stands: `isVisible="0"` alone is no geometric truth.
+- **The order stays untold**, so a screenshot that shows the target on top still lifts the refusal (ADR 0024). A tap on K,
+  V or I costs that one screenshot.
+- **The first half does not apply where something else says why the target is invisible** (`hidingFrames`): its centre is
+  off the screen or past a scroll view that holds it; it is under the keyboard's band, or under a node past the run that
+  draws there; or it is a toolbar with nothing in it. Without this, two captures got a false cover: myport's login
+  button under the keyboard's bar, its card's footer visible above the bar, and Contacts' empty `Toolbar`.
+- **`ui_snapshot` does not print the flag** (`UiNode.sourceVisible`), so a tree replayed from its output has none, and
+  neither half applies there.
+
+Rejected: reading the flag of any node, or of the target alone — the captures above that show it `0` for a drawn node.
+
+Residuals: a target hidden by something WDA does not list, or lists with no name, whose visible wrapper lies beside it is
+refused naming the wrapper; the refusal is right, the name is not. rn-wrapper's `O.slot`, itself asked for as a target, is
+now refused under O, which is drawn over it.
 
 ## Residuals accepted
 

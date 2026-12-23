@@ -41,7 +41,8 @@ const viaIdb = (r: RawIosElement): UiNode => parseIdbDescribeAll(JSON.stringify(
 const viaWda = (r: RawIosElement): UiNode => parseWdaSourceValue({ type: 'Window', children: [asWda(r)] }).children[0];
 
 /**
- * `wda`: what WDA's node says beyond the shared vocabulary. The one such fact is `secure` (types.ts#UiNode.secure):
+ * `wda`: what WDA's node says beyond the shared vocabulary and its visibility (types.ts#UiNode.sourceVisible, `asWda`'s
+ * `1`). The one such fact is `secure` (types.ts#UiNode.secure):
  * WDA's type says it (a `TextField` is plain), while idb's says nothing without the traits `asIdb` does not spell.
  */
 const CASES: { name: string; raw: RawIosElement; expected: Omit<UiNode, 'children'>; wda?: Partial<UiNode> }[] = [
@@ -111,9 +112,16 @@ describe('iOS node normalization — one owner, pinned through BOTH tree sources
       expect(viaIdb(raw)).toEqual({ ...expected, children: [] });
     });
     it(`wda: ${name}`, () => {
-      expect(viaWda(raw)).toEqual({ ...expected, ...wda, children: [] });
+      expect(viaWda(raw)).toEqual({ ...expected, ...wda, sourceVisible: true, children: [] });
     });
   }
+
+  it("wda: its visibility is kept as said, and absent where it is not said", () => {
+    const said = (isVisible?: string) => parseWdaSourceValue({ type: 'Window', children: [{ type: 'Other', isVisible }] }).children[0];
+    expect(said('0').sourceVisible).toBe(false);
+    expect(said('1').sourceVisible).toBe(true);
+    expect('sourceVisible' in said()).toBe(false);
+  });
 
   it('every type in the shared role map lands on the same role through both sources', () => {
     for (const [type, role] of Object.entries(IOS_ROLE_MAP)) {

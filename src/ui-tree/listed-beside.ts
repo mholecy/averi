@@ -12,8 +12,8 @@ import { tapPoint } from './selectors.js';
  * LISTED BESIDE: what an app laid out as one inside the other, and the tree lists as siblings, so that a target's own
  * wrapper, or a row's own link, reads as a node drawn over it. Why React Native's tree does, and what was measured:
  * docs/adr/0015-flat-list-reading-order-break.md, its A230 amendment. Two shapes, each the tree's SUSPICION alone, asked
- * only in a nested run in reading order (reading-order.ts#listsNestedReadingOrder) of a source measured to list so
- * (dialect.ts#TreeDialect.listsFlattenedBeside); a real cover can have either, so neither excuses anything: the eyes are
+ * only in a nested run in reading order (reading-order.ts#listsNestedReadingOrder) of a source measured to list that shape
+ * so (dialect.ts#TreeDialect: `listsWrappersBeside`, `listsLinksBeside`); a real cover can have either, so neither excuses anything: the eyes are
  * asked (ui-tree/eyes.ts#pairQuestion) and judge the pixels (verify/listed-beside.ts), and with no screenshot the
  * refusal stands.
  *
@@ -44,11 +44,11 @@ const LINK_OVERHANG = 6 / 360;
 const LINK_OVERHANG_OF_LINK = 1 / 6;
 
 /**
- * The nested run in reading order that lists `node`, in `tree` (its root), of a source that lists flattened views
- * beside; undefined when what lists it is none.
+ * The nested run in reading order that lists `node`, in `tree` (its root), of a source that lists the shape asked about
+ * (`lists`) beside; undefined when what lists it is none.
  */
-function nestedRunOf(tree: UiNode, node: UiNode): UiNode | undefined {
-  const { listsFlattenedBeside } = dialectOf(tree);
+function nestedRunOf(tree: UiNode, node: UiNode, lists: 'listsWrappersBeside' | 'listsLinksBeside'): UiNode | undefined {
+  const beside = dialectOf(tree)[lists];
   const listing = (n: UiNode): UiNode | undefined => {
     if (n.children.includes(node)) return n;
     for (const c of n.children) {
@@ -58,7 +58,7 @@ function nestedRunOf(tree: UiNode, node: UiNode): UiNode | undefined {
     return undefined;
   };
   const parent = listing(tree);
-  return parent !== undefined && listsNestedReadingOrder({ node: parent }, listsFlattenedBeside) ? parent : undefined;
+  return parent !== undefined && listsNestedReadingOrder({ node: parent }, beside) ? parent : undefined;
 }
 
 /** A frame that draws through nothing the tree lists: structural (labelled or not), and childless. */
@@ -79,7 +79,7 @@ export interface OwnWrapper {
  */
 export function ownWrapper(tree: UiNode, node: UiNode, peer: UiNode): OwnWrapper | undefined {
   if (!bareFrame(peer) || !holds(peer, node)) return undefined;
-  const run = nestedRunOf(tree, node);
+  const run = nestedRunOf(tree, node, 'listsWrappersBeside');
   if (run === undefined || !run.children.includes(peer)) return undefined;
   const texts = [...everyNode(node)].filter((n) => n !== node && n.role === 'text' && Boolean(n.label?.trim()));
   const others = run.children.filter((c) => c !== node && c !== peer);
@@ -98,7 +98,7 @@ export function ownWrapper(tree: UiNode, node: UiNode, peer: UiNode): OwnWrapper
  */
 export function linkOnRow(tree: UiNode, row: UiNode, cover: Cover, screen: Rect): UiNode | undefined {
   if (cover.order.kind !== 'drawn' || cover.presented || row.children.length > 0) return undefined;
-  const siblings = nestedRunOf(tree, row)?.children ?? [];
+  const siblings = nestedRunOf(tree, row, 'listsLinksBeside')?.children ?? [];
   const isIt = (c: UiNode): boolean => c === cover.node || (c.children.includes(cover.node) && isTextLeaf(cover.node));
   const link = siblings.slice(siblings.indexOf(row) + 1).find(isIt);
   if (link === undefined || !(STRUCTURAL_ROLES.has(link.role) || isTextLeaf(link))) return undefined;
@@ -153,7 +153,7 @@ export const ownContentText = ({ node, as }: OwnContent<QuotedNode>): string => 
  * nested run (`run`, their parent) that holds it (`ownWrapper`'s shape, asked of the eyes, or refused for want of a
  * screenshot), or that the app NAMED and that lies on its columns to within ROUNDING — a header pulled up past its
  * wrapper's edge by a negative margin (the lab's rn-wrapper O), of which nothing is asked. Never one that fills the
- * screen (`screenArea`, placed.ts#fillsScreen): a loading layer, say. `besideListed`: the tree's `listsFlattenedBeside`.
+ * screen (`screenArea`, placed.ts#fillsScreen): a loading layer, say. `besideListed`: the tree's `listsWrappersBeside`.
  */
 export const mayBeWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode, screenArea: number): boolean =>
   listsNestedReadingOrder({ node: run }, besideListed) && bareFrame(peer) && !fillsScreen(peer.rect, screenArea) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));

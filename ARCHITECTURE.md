@@ -175,7 +175,9 @@ question:
   over a target, with its order — drawn, untold, seen over, overlaid — and words), `reading-order.ts` (what a listing
   in reading order says of a target's order, ADR 0015), `seen-order.ts` (the order the eyes saw, an input of the pure
   draw order, never a dependency), `listed-beside.ts` (a target's own wrapper or link that React Native lists beside it:
-  when to ask the eyes, and how a reply names what they read as the target's own; ADR 0015's A230 amendment).
+  when to ask the eyes, and how a reply names what they read as the target's own; ADR 0015's A230 amendment),
+  `frame-shown.ts` (what WebDriverAgent's visibility says of a target and a frame listed beside it: a cover or a
+  wrapper; ADR 0019).
 - **Presentation** — `presentation.ts` (`presentationOf`): which layer is presented over a target or a point, and on
   what evidence — the source's marks where it judged them (`byMarks`; on idb's flat list a marked backdrop covers what
   is listed after it, `PresentedOver.coversAhead`), else the shape fallback (`byShape`), ADR 0018;

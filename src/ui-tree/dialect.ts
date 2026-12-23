@@ -52,12 +52,18 @@ export interface TreeDialect {
    */
   readonly padsTouchTargets: boolean;
   /**
-   * The source lists what React Native FLATTENED beside its layout parent, so a target's own wrapper or a row's own link
-   * reads as a sibling over it, and the shapes of listed-beside.ts may be asked of a run. Derived from uiautomator's mark
-   * (`paddedTouchTargets`), the one source it was measured on: WDA's run sorted by top may hold the same (ADR 0015's
-   * A230 amendment), but no capture shows it, and a cover there keeps its refusal.
+   * The source lists a row's own LINK beside the row, as React Native mounts it, so the eyes may be asked whether a link
+   * on a row is its content (listed-beside.ts#linkOnRow). Derived from the marks of the two sources measured on the lab's
+   * rn-row: uiautomator's (`paddedTouchTargets`) and WDA's (`unclippedFrames`).
    */
-  readonly listsFlattenedBeside: boolean;
+  readonly listsLinksBeside: boolean;
+  /**
+   * The source lists a target's own WRAPPER beside it and says nothing else of the two, so the eyes may be asked whether
+   * it paints anything (listed-beside.ts#ownWrapper). uiautomator's, by its mark (`paddedTouchTargets`). Not WDA's: a
+   * wrapper there holds its content whole, in whole points, and WDA's visibility tells it from a cover
+   * (frame-shown.ts).
+   */
+  readonly listsWrappersBeside: boolean;
   /** The source says which nodes take a click (types.ts#UiNode.clickable): uiautomator, by its mark; WDA and idb do not. */
   readonly tellsClicks: boolean;
   /**
@@ -98,7 +104,8 @@ export function dialectOf(tree: UiNode): TreeDialect {
     cutsAtScreen: tree.boundsCutAtScreen === true,
     cutsAtLater: ancestry && !framesUnclipped,
     padsTouchTargets: tree.paddedTouchTargets === true,
-    listsFlattenedBeside: tree.paddedTouchTargets === true,
+    listsLinksBeside: tree.paddedTouchTargets === true || framesUnclipped,
+    listsWrappersBeside: tree.paddedTouchTargets === true,
     tellsClicks: tree.paddedTouchTargets === true,
     ...(!ancestry && { topLayerOnly: 'idb' as const }),
     ...(tree.activeWindowOnly === true && { activeWindow: tree.windowAlone === true ? ('screenAlone' as const) : ('mayHide' as const) }),

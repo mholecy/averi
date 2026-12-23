@@ -645,7 +645,7 @@ export interface UiNode {
    * row W `51,448`, drawn on top by `zIndex`, is listed BEFORE the row C `51,470` it is drawn over, in idb's flat list
    * and in WDA's one `Other` alike). Set by the idb parser on its flat list's root (adapters/ios-tree-source.ts#
    * markIdbDialect: idb lists in reading order, docs/adr/0015-flat-list-reading-order-break.md) and by the WDA parser on
-   * every node whose two or more children's tops never decrease in the order listed (adapters/wda-source.ts#
+   * every node whose two or more children are listed by their tops, a row's nodes left to right (adapters/wda-source.ts#
    * markWdaDialect). On WDA it is a SORT CHECK, not a fact WDA states: most top-to-bottom layouts pass it, UIKit's (which
    * lists in draw order) included; a run listed out of top order is surely no reading order and keeps its order as draw
    * order (Contacts' new-contact form, tests/fixtures/wda-capture-contacts-new-contact.json: its run lists an image at
@@ -661,6 +661,14 @@ export interface UiNode {
    * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
    */
   readingOrder?: true;
+  /**
+   * Whether the source says the node is VISIBLE: WDA's `isVisible` (adapters/wda-source.ts#toUiNode). Read of a pair of
+   * siblings only, a childless frame and what it lies over or in (ui-tree/frame-shown.ts): one node's flag
+   * alone tells neither what it draws nor where (docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md). ABSENT is unknown:
+   * a payload without the flags, every other source, a `ui_snapshot` capture — not printed there
+   * (mcp/tools.ts#snapshotJson).
+   */
+  sourceVisible?: boolean;
   /**
    * Set on a node its source marks an accessibility HEADING — the Header trait (idb's `traits` containing `Header`,
    * adapters/ios-tree-source.ts#idbTree; WDA's `traits` naming `Header`, adapters/wda-source.ts#toUiNode). SwiftUI
