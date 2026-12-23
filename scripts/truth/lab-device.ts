@@ -276,12 +276,20 @@ export class IosLab implements LabDevice {
     }
   }
 
+  /**
+   * idb's raw `ui describe-all --json` list. Its first read on a freshly booted simulator can fail ("No translation
+   * object returned"): one retry.
+   */
+  async describeAll(): Promise<string> {
+    const read = () => this.idb('ui', 'describe-all', '--json');
+    return (await read().catch(async () => (await pause(2_000), read()))).stdout;
+  }
+
   /** WDA's raw `/source?format=json` body and idb's raw `ui describe-all --json` list. */
   async trees(): Promise<RawTree[]> {
     this.wdaServer ??= this.wda();
     const source = await this.wdaServer.source();
-    // idb's first read on a freshly booted simulator can fail ("No translation object returned"): one retry.
-    const idb = (await this.idb('ui', 'describe-all', '--json').catch(async () => (await pause(2_000), this.idb('ui', 'describe-all', '--json')))).stdout;
+    const idb = await this.describeAll();
     return [
       { source: 'wda', suffix: '.wda.json', payload: JSON.stringify(source, null, 1) + '\n' },
       { source: 'idb', suffix: '.idb.json', payload: idb },

@@ -17,14 +17,18 @@ import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
  * One leg of the owner's iOS measurement on one fresh simulator (batch/lab-measure-ios.ts creates it, installs the lab
  * apps and calls this). Raw readings go beside `answer.json`, which says what they hold in the question's own terms:
  *
+ * - `drivers`: one cell launched and read by both, so that a WebDriverAgent or idb that does not work here is known
+ *   before the long builds and legs; it builds the lab's WebDriverAgent when there is none.
  * - `a188`: the WDA and idb trees of the lists of bare rows (native bare-rows, bare-rows-uikit; rn-bare-rows), and
  *   whether src/ui-tree/scroll-clips.ts#Clips.mainScrollViews leaves each list out as empty.
  * - `a192`: every secure field's raw idb and WDA node empty, focused, typed and 3 s later (native secure-fields,
- *   rn-secure), and the attributes whose value tells empty from typed.
+ *   rn-secure), and the attributes whose value tells empty from typed, focused or not.
  * - `a219`: the window's safe area upright and on its side, beside what src/adapters/ios-screen-bands.ts tables, and
- *   where drags that touch down in the bottom inset go, by idb and by WebDriverAgent.
+ *   what became of drags that touch down in the bottom inset, by idb and by WebDriverAgent (DragOutcome).
  *
- *   node --import tsx scripts/truth/measure-ios.ts --leg a188 --udid <scratch simulator> --out <dir>
+ * A tree counts only when it shows the cell (treesOf): one of another screen is missing, never a reading.
+ *
+ *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219 --udid <scratch simulator> --out <dir>
  *        [--apps native,react-native] [--no-drags]
  *
  * Exit 0: the leg measured everything it was asked (its answer may be any); 1: something is missing (`missing`).
@@ -37,7 +41,7 @@ export interface MeasureWda {
   /** `POST /session/<ours><route>`: its status. */
   post(route: string, body: unknown): Promise<number>;
 }
-export type MeasureLab = Pick<IosLab, 'launch' | 'state' | 'trees' | 'tap' | 'idb' | 'screenshot' | 'close'>;
+export type MeasureLab = Pick<IosLab, 'launch' | 'state' | 'trees' | 'describeAll' | 'tap' | 'idb' | 'screenshot' | 'close'>;
 
 export interface Leg {
   lab(app: LabApp): MeasureLab;
@@ -72,9 +76,53 @@ export function rawNode(tree: unknown, id: string): Record<string, unknown> | un
   return undefined;
 }
 
+const RETRY_MS = 2000;
+/** `f`, asked once more when it throws: a simulator's first launch and first WebDriverAgent start can fail cold. */
+const twice = <T>(leg: Leg, f: () => Promise<T>): Promise<T> => f().catch(async () => (await leg.wait(RETRY_MS), f()));
+
+/** Whether a raw tree lists a node named `text` whole. */
+const names = (tree: unknown, text: string): boolean => [...rawNodes(tree)].some((n) => [n.AXLabel, n.label, n.name, n.value].includes(text));
+/** Whether a raw tree lists a node the lab identifies as `cell`'s. */
+const identifies = (tree: unknown, cell: string): boolean => [...rawNodes(tree)].some((n) => [n.AXUniqueId, n.rawIdentifier, n.name].some((id) => typeof id === 'string' && id.startsWith(labId(cell, ''))));
+
+/**
+ * Both trees of the screen, and which of them do not show it (`shows`), read a second time when one does not: idb's
+ * list can come empty, and WebDriverAgent's be SpringBoard's, with the app up.
+ */
+async function treesOf(leg: Leg, lab: MeasureLab, shows: (tree: unknown) => boolean): Promise<{ trees: RawTree[]; off: string | undefined }> {
+  const read = async () => {
+    const trees = await lab.trees();
+    const off = trees.filter((t) => !shows(JSON.parse(t.payload))).map((t) => t.source);
+    return { trees, off: off.length === 0 ? undefined : `the ${off.join(' and ')} tree${off.length > 1 ? 's do' : ' does'} not show the cell` };
+  };
+  const first = await twice(leg, read);
+  if (first.off === undefined) return first;
+  await leg.wait(RETRY_MS);
+  return read();
+}
+
+async function drivers(leg: Leg): Promise<Answer> {
+  const answer: Answer = { leg: 'drivers', question: 'Do idb and WebDriverAgent both read the lab app on this simulator?', missing: [], readings: [] };
+  const lab = leg.lab('native');
+  const cell = 'insets';
+  await attempt(answer, cell, async () => {
+    await twice(leg, () => lab.launch(cell));
+    const { trees, off } = await treesOf(leg, lab, (t) => names(t, cell));
+    for (const t of trees) leg.write(`${cell}${t.suffix}`, t.payload);
+    if (off !== undefined) throw new Error(off);
+    answer.readings.push({ cell, trees: trees.map((t) => t.source) });
+  });
+  await lab.close();
+  return answer;
+}
+
 // ------------------------------------------------------------------------------------------------ A188
 
 export const BARE_CELLS: Record<LabApp, readonly string[]> = { native: ['bare-rows', 'bare-rows-uikit'], 'react-native': ['rn-bare-rows'] };
+/** The one text of each of those cells, over its list. */
+const BARE_TITLE = 'Bare rows';
+/** How far a scroll view's edge may lie from where the app says its list's is. */
+const SAME_EDGE = 4;
 
 /** What averi makes of a WDA tree's scroll views: each as listed, what lies under it, and the ones its rule keeps. */
 export function scrollViewsIn(source: unknown, screen: Rect) {
@@ -91,18 +139,31 @@ export function scrollViewsIn(source: unknown, screen: Rect) {
   });
 }
 
+/** What averi makes of the app's own list: WDA's scroll view in its place left out as empty, kept, or none there. */
+function listAnswer(list: Rect, views: ReturnType<typeof scrollViewsIn>): string {
+  const near = (a: number, b: number) => Math.abs(a - b) <= SAME_EDGE;
+  const same = (r: Rect | undefined) => r !== undefined && near(r.x, list.x) && near(r.y, list.y) && near(r.x + r.width, list.x + list.width) && near(r.y + r.height, list.y + list.height);
+  const at = views.filter((v) => same(v.rect));
+  if (at.length === 0) return 'no scroll view matches';
+  return at.every((v) => v.leftOutAsEmpty) ? 'left out as empty' : 'kept';
+}
+
 async function a188(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
   const answer: Answer = { leg: 'a188', question: 'Does WDA list a list of bare unnamed rows so that Clips.mainScrollViews leaves it out as empty?', missing: [], readings: [] };
   for (const app of apps) {
     const lab = leg.lab(app);
     for (const cell of BARE_CELLS[app]) {
       await attempt(answer, cell, async () => {
-        const state = await lab.launch(cell);
-        const trees = await lab.trees();
+        const state = await twice(leg, () => lab.launch(cell));
+        const { trees, off } = await treesOf(leg, lab, (t) => names(t, BARE_TITLE));
         for (const t of trees) leg.write(`${cell}${t.suffix}`, t.payload);
         leg.write(`${cell}.state.json`, json(state));
         leg.write(`${cell}.png`, await lab.screenshot());
-        answer.readings.push({ app, cell, appSaysListAt: state.scrollViews?.list ?? null, wdaScrollViews: scrollViewsIn(payloadOf(trees, 'wda'), state.screen) });
+        if (off !== undefined) throw new Error(off);
+        const list = state.scrollViews?.list;
+        if (list === undefined) throw new Error('the app reports no list');
+        const wdaScrollViews = scrollViewsIn(payloadOf(trees, 'wda'), state.screen);
+        answer.readings.push({ app, cell, list: listAnswer(list, wdaScrollViews), appSaysListAt: list, wdaScrollViews });
       });
     }
     await lab.close();
@@ -143,10 +204,11 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
     const lab = leg.lab(app);
     const { cell, tags } = SECURE_CELLS[app];
     await attempt(answer, cell, async () => {
-      const state = await lab.launch(cell);
+      const state = await twice(leg, () => lab.launch(cell));
       const read = async (keep?: string) => {
-        const trees = await lab.trees();
+        const { trees, off } = await treesOf(leg, lab, (t) => identifies(t, cell));
         if (keep !== undefined) for (const t of trees) leg.write(`${cell}.${keep}${t.suffix}`, t.payload);
+        if (off !== undefined) throw new Error(off);
         return { idb: payloadOf(trees, 'idb'), wda: payloadOf(trees, 'wda') };
       };
       const empty = await read('empty');
@@ -172,7 +234,10 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
             const nodes = { empty: rawNode(empty[tree], id), focused: rawNode(focused[tree], id), typed: rawNode(typed[tree], id), settled: rawNode(settled[tree], id) };
             const lost = Object.entries(nodes).filter(([, n]) => n === undefined).map(([when]) => when);
             if (lost.length > 0) answer.missing.push(`${cell} ${tag}: no ${tree} node when ${lost.join(', ')}`);
-            return { ...nodes, emptyFromTypedBy: toldApartBy(nodes.empty ?? {}, nodes.settled ?? {}) };
+            // The typed field has the focus: what also sets it apart from the empty one that has it is the text's doing.
+            const apart = toldApartBy(nodes.empty ?? {}, nodes.settled ?? {});
+            const apartFocused = toldApartBy(nodes.focused ?? {}, nodes.settled ?? {});
+            return { ...nodes, emptyFromTypedBy: apart.filter((k) => apartFocused.includes(k)), byFocusAlone: apart.filter((k) => !apartFocused.includes(k)) };
           };
           answer.readings.push({ app, cell, tag, typedText: SECRET, model, idb: of('idb'), wda: of('wda') });
           if (model !== SECRET) answer.missing.push(`${cell} ${tag}: the model holds ${JSON.stringify(model)}, not the text typed`);
@@ -227,6 +292,11 @@ export function idbPointOf(screen: Pick<Rect, 'width' | 'height'>, sent: XY, see
   return ways.find((k) => near(k.seenAt(sent), seen))?.sentFor;
 }
 
+/** What an injected drag did, by the app in front after it and the touch the app logged, if any. */
+export type DragOutcome = 'left the app' | 'stayed, touch seen' | 'stayed, touch seen elsewhere' | 'stayed, no touch';
+/** How far from where a drag was sent the app may see it touch down. */
+const TOUCH_SLOP = 2;
+
 const touchesOf = (s: LabState | undefined): string[] => (s?.events ?? []).filter((e) => e.kind === 'touch').map((e) => e.tag);
 
 const wdaDrag = (d: Drag) => ({
@@ -254,7 +324,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const sideways = cell === 'insets-landscape';
       let turnedBy = 'the app';
       const launch = async (): Promise<LabState> => {
-        const s = await lab.launch(cell);
+        const s = await twice(leg, () => lab.launch(cell));
         if (!sideways || s.screen.width > s.screen.height) return s;
         // An iPad may not turn for an app alone: WebDriverAgent turns the device.
         turnedBy = 'WebDriverAgent';
@@ -265,12 +335,19 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const state = await launch();
       const { screen, safeArea } = state;
       const held = screen.width > screen.height ? 'sideways' : 'upright';
-      leg.write(`${cell}.wda.json`, json(await leg.wda.source()));
-      leg.write(`${cell}.idb.json`, (await lab.idb('ui', 'describe-all', '--json')).stdout);
-      leg.write(`${cell}.png`, await lab.screenshot());
       const band = iosGestureBand(screen);
       const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, tabledPortraitBottom: band === undefined ? 0 : Math.max(screen.width, screen.height) - band, drags: [] as unknown[] };
+      // The insets are the app's own word: kept before the device is asked anything more.
       answer.readings.push(reading);
+      const dump = (source: 'wda' | 'idb', read: () => Promise<string>) =>
+        attempt(answer, `${cell} ${source} tree`, async () => {
+          const payload = await read();
+          leg.write(`${cell}.${source}.json`, payload);
+          if (!names(JSON.parse(payload), cell)) throw new Error('does not show the cell');
+        });
+      await dump('wda', async () => json(await twice(leg, () => leg.wda.source())));
+      await dump('idb', () => lab.describeAll());
+      await attempt(answer, `${cell} screenshot`, async () => leg.write(`${cell}.png`, await lab.screenshot()));
       if (held !== (sideways ? 'sideways' : 'upright')) throw new Error(`the screen is held ${held}`);
       if (safeArea === undefined) throw new Error('the app reports no safe area');
       if (!withDrags) return;
@@ -293,9 +370,21 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
             const front = await leg.wda.front();
             const touches = touchesOf(await lab.state()).slice(had);
             const leftApp = front !== bundle;
-            reading.drags.push({ driver, ...d, front, leftApp, touches });
-            if (leftApp) leg.write(`${cell}.${driver}.${d.name}.png`, await lab.screenshot());
-            if (leftApp) await launch();
+            const at = touches[0]?.split(',').map(Number);
+            const delivered = at !== undefined && Math.abs(at[0] - d.from[0]) <= TOUCH_SLOP && Math.abs(at[1] - d.from[1]) <= TOUCH_SLOP;
+            const outcome: DragOutcome = leftApp ? 'left the app' : at === undefined ? 'stayed, no touch' : delivered ? 'stayed, touch seen' : 'stayed, touch seen elsewhere';
+            reading.drags.push({ driver, ...d, outcome, front, leftApp, touches });
+            const control = d.name.endsWith('-above');
+            const what = `${cell} ${driver} ${d.name}`;
+            // Without its control a drag from the inset says nothing: it may never have been injected, or elsewhere.
+            if (at !== undefined && !delivered) answer.missing.push(`${what}: sent from ${d.from.join(',')}, seen at ${at.join(',')}`);
+            else if (control && at === undefined) answer.missing.push(`${what}: the app saw no touch of the control drag sent from ${d.from.join(',')}`);
+            try {
+              if (leftApp || !control) leg.write(`${cell}.${driver}.${d.name}.png`, await lab.screenshot());
+            } finally {
+              // What a drag the app saw nothing of, or one upwards, left over the app (an iPad's Dock) is not the next one's.
+              if (leftApp || at === undefined || d.name.startsWith('up-')) await launch();
+            }
           });
         }
       }
@@ -307,7 +396,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
 
 /** The leg `name` run whole: its answer, written as `answer.json` too. */
 export async function measure(name: string, leg: Leg, o: { apps: readonly LabApp[]; drags: boolean }): Promise<Answer> {
-  const legs: Record<string, () => Promise<Answer>> = { a188: () => a188(leg, o.apps), a192: () => a192(leg, o.apps), a219: () => a219(leg, o.drags) };
+  const legs: Record<string, () => Promise<Answer>> = { drivers: () => drivers(leg), a188: () => a188(leg, o.apps), a192: () => a192(leg, o.apps), a219: () => a219(leg, o.drags) };
   const run = legs[name];
   if (run === undefined) throw new Error(`no leg ${name} (${Object.keys(legs).join(', ')})`);
   const answer = await run();
@@ -337,7 +426,7 @@ function realWda(udid: string): MeasureWda & { shutdown(): Promise<void> } {
 async function main(): Promise<number> {
   const { values } = parseArgs({ options: { leg: { type: 'string' }, udid: { type: 'string' }, out: { type: 'string' }, apps: { type: 'string', default: 'native' }, 'no-drags': { type: 'boolean', default: false } } });
   const { leg, udid, out } = values;
-  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg a188|a192|a219 --udid <scratch simulator> --out <dir> [--apps native,react-native] [--no-drags]');
+  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg drivers|a188|a192|a219 --udid <scratch simulator> --out <dir> [--apps native,react-native] [--no-drags]');
   const list = JSON.parse((await promisify(execFile)('xcrun', ['simctl', 'list', 'devices', '-j'], { maxBuffer: 64 << 20 })).stdout) as { devices: Record<string, { udid: string; name: string }[]> };
   const refused = notScratch(udid, Object.values(list.devices).flat().find((d) => d.udid === udid)?.name);
   if (refused !== undefined) throw new Error(`refused: ${refused}`);
