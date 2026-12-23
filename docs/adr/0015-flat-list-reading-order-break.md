@@ -873,13 +873,15 @@ sorted by top hold SwiftUI's and UIKit's siblings too, and a labelled toast over
   side, 18 px of 1080, and at most a sixth of the link's own height: the share alone is 13 dp on a tablet 800 dp wide.
 - `mayBeWrapper`: when a refusal says React Native may list an element's own wrapper beside it. Any cover of
   `ownWrapper`'s shape, and a bare named frame on the target's own columns that does not hold it (O), of which nothing is
-  asked.
+  asked; never one that fills the screen (`placed.ts#fillsScreen`), as a loading layer does (A233).
 
 The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wrapsSibling`), with slack 0 and 2.
 
 ### Residuals
 
 - **O stays refused**: its wrapper lies whole in the header, as a badge or a banner would.
+- **A small labelled toast that shares the target's corner, or ends 1 px short of it, is said to be maybe its wrapper**:
+  it has a labelled wrapper's shape (rn-wrapper L). The refusal is right; only its hint misleads.
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
 - **A narrow row whose own link holds the row's centre stays refused**: a tap on the row would press the link.
 - **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
