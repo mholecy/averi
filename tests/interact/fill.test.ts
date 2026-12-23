@@ -1804,6 +1804,13 @@ describe('fillField — a field that shows its hint or placeholder as its value 
         await expect(fillField(masking(dots('••••'), 0), { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: undefined });
       });
 
+      it('a dropped key: the error does not say the field held nothing, the tree could not tell', async () => {
+        await expect(fillField(masking(dots('••••'), 0, 1), { id: 'pw' }, 'secret', FAST)).rejects.toThrow(
+          'fill: typed 6 characters but the field shows 5 (masked field — compared by length; it held 0 or 4 after focus, its placeholder reading the same)',
+        );
+        await expect(fillField(masking(dots('••••'), 0, 1), { id: 'pw' }, 'secret', { ...FAST, clear: true })).rejects.toThrow('but the field shows 5 (masked field — compared by length)');
+      });
+
       it('four characters held already: the reading outgrows the typing, so the append is said', async () => {
         await expect(fillField(masking(dots('••••'), 4), { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: { held: 4 } });
       });

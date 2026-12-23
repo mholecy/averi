@@ -13,7 +13,7 @@
 
 import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
-import { charactersText } from '../util/count.js';
+import { charactersText, countOf } from '../util/count.js';
 import { dialectOf } from '../ui-tree/dialect.js';
 import { gestureTopOn, rectText } from '../ui-tree/geometry.js';
 import { placeholderReadingOf } from '../ui-tree/masked-value.js';
@@ -206,8 +206,7 @@ const IDB_NAMES_NONE = 'idb names no placeholder; app.ios.treeSource: wda names 
 /** A secure field whose placeholder is its source's mask, as `snapshotNote` says it: empty or typed into, one reading. */
 function eitherLine(n: Omit<UiNode, 'children'>): string {
   const count = (n.value ?? '').length;
-  const [bullets, characters] = count === 1 ? ['bullet', 'character'] : ['bullets', 'characters'];
-  return `${fieldWords(n)}: its placeholder is ${count} ${bullets}, so it reads the same empty or holding ${count} typed ${characters} — the tree cannot tell which`;
+  return `${fieldWords(n)}: its placeholder is ${countOf(count, 'bullet')}, so it reads the same empty or holding ${countOf(count, 'typed character')} — the tree cannot tell which`;
 }
 
 /** A field in `snapshotNote`'s lines: its role, id and rect, never its text. */

@@ -350,7 +350,9 @@ function againText(again: readonly SentAgain[]): string {
  * which characters or where.
  */
 const DIFFERENCE_TEXT: { [K in Difference['kind']]: (d: Extract<Difference, { kind: K }>) => string } = {
-  masked: ({ held }) => ` (masked field — compared by length${held === undefined ? '' : `; it held ${held} after focus`})`,
+  masked: ({ held, orHeld }) =>
+    ` (masked field — compared by length${held === undefined ? '' : `; it held ${held}${orHeld === undefined ? '' : ` or ${orHeld}`} after focus`}` +
+    `${orHeld === undefined ? '' : ', its placeholder reading the same'})`,
   'masked-said-plain': () =>
     ' (masked field, though its source said it is plain: what it held after focus was not read, so only the typed length passes — retry with clear: true)',
   case: ({ positions }) =>

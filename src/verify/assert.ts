@@ -267,6 +267,9 @@ function contentWords(n: UiNode): string {
   return `${subjectWords(n, n.label)} (value ${subjectWords(n, n.value)}${placeholder})`;
 }
 
+/** What a pass says that rests on a secure field's placeholder alone (`planElement`). */
+const PASSED_ON_PLACEHOLDER = `the text found is the field's placeholder: ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`;
+
 /** What `contentWords` adds to a secure input's value that is its placeholder. */
 const PLACEHOLDER_WORDS = {
   empty: 'its placeholder, shown while the field is empty',
@@ -467,6 +470,15 @@ export class Verifier {
       if (text !== undefined) return found.some((n) => textsOf(n).includes(text));
       return found.some((n) => error === undefined || n.error === error);
     };
+    // Whether a pass on a text rests on secure fields alone whose reading is their placeholder, or that very text held,
+    // where the source does not say which (ui-tree/masked-value.ts#placeholderReadingOf `text`): the pass says so.
+    const onPlaceholderAlone = (found: readonly UiNode[]): boolean => {
+      const untold = (n: UiNode): boolean => placeholderReadingOf(n, n.value) === 'text';
+      if (exactText === undefined && pattern === undefined) return false;
+      if (!found.some(untold)) return false;
+      const shows = (n: UiNode): boolean => (text !== undefined ? textsOf(n).includes(text) : pattern === undefined || pattern.some(textsOf(n)));
+      return found.filter(shows).every(untold);
+    };
     // Which literal string was expected to be SOMEONE's whole label — the only
     // kind of miss a containment hint explains. A `match` is already a regex
     // (containment is what it does), and an `error` assert is about a
@@ -482,7 +494,7 @@ export class Verifier {
       this.treePoll<ElementMiss>(
         (tree) => {
           const found = findBySpec(tree, element);
-          if (anyContentMatches(found)) return { pass: true };
+          if (anyContentMatches(found)) return onPlaceholderAlone(found) ? { pass: true, detail: PASSED_ON_PLACEHOLDER } : { pass: true };
           if (found.length === 0) return undefined;
           // The element is there but says the wrong thing — worth reporting at
           // the deadline, not worth ending the poll for.
