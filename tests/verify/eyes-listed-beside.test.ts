@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Rect, UiNode } from '../../src/adapters/types.js';
+import { ExecError } from '../../src/adapters/exec.js';
+import { PersistentReadError, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { markWdaDialect } from '../../src/adapters/wda-source.js';
 import { describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
 import type { ScrollUntilResult } from '../../src/interact/scroll-text.js';
@@ -11,6 +12,7 @@ import { tapText } from '../../src/mcp/tool-text.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { pairQuestion, type PairQuestion } from '../../src/ui-tree/eyes.js';
 import { rectCentre } from '../../src/ui-tree/geometry.js';
+import { ownContent } from '../../src/ui-tree/listed-beside.js';
 import { seenOrderOf, type OrderSeen } from '../../src/ui-tree/seen-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { Verifier } from '../../src/verify/assert.js';
@@ -18,6 +20,7 @@ import { eyesOn, judgeOrder } from '../../src/verify/eyes.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { byId, coverNodes } from '../helpers/covers.js';
+import { typingExecError } from '../helpers/exec-error.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
 import { usableOf } from '../helpers/pixels.js';
@@ -85,6 +88,20 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     const { t, seen, told } = await looked('rn-wrapper', 'B', 'tap');
     expect(seen).toEqual([{ peer: byId(t, 'lab.rn-wrapper.B.slot'), as: 'wrapper', seen: 'over', overlap: '#1F2933', own: '#1F2933', other: '#FFFFFF' }]);
     expect(told.covers).toEqual([]);
+  });
+
+  // An outlined button: the line that sticks out has the title's own colour, yet the title's antialiased pixels, between
+  // that colour and the white, still show it.
+  it.each([
+    ['at its bottom', [[73, 2143, 291, 3]]],
+    ['on all four sides', [[73, 2143, 291, 3], [73, 2025, 291, 3], [73, 2025, 3, 121], [361, 2025, 3, 121]]],
+  ] as const)('B with a border in its title\'s colour, %s: on top, the wrapper named', async (_where, border) => {
+    const png = painted(await pngOf('rn-wrapper'), border.map(([x, y, width, height]) => [{ x, y, width, height }, [0x1f, 0x29, 0x33]] as const));
+    const { t, seen, told } = await looked('rn-wrapper', 'B', 'tap', png);
+    const slot = byId(t, 'lab.rn-wrapper.B.slot');
+    expect(seen).toMatchObject([{ peer: slot, as: 'wrapper', seen: 'over', other: '#FFFFFF' }]);
+    expect(told.covers).toEqual([]);
+    expect(ownContent(seen)).toEqual([{ node: slot, as: 'wrapper' }]);
   });
 
   const SLOT_H = { x: 73, y: 391, width: 935, height: 137 };
@@ -530,24 +547,61 @@ describe('what the verbs say', () => {
     expect(r).toMatchObject({ pass: true });
     expect(r.detail).toContain(` — ${LAID}`);
   });
-  // A fill that did not land says what lay on the field its focus tap went to: a misread there would be why.
-  it.each<[string, string, (fake: FakeAdapter, field: UiNode) => void]>([
-    ['the text shown is not the text typed', ' but the field shows 5', (fake, field) => void (fake.typeText = async () => void (field.value = 'other'))],
-    ['the clear left the text', 'fill: field still shows ', (fake, field) => ((field.value = 'a long text'), void (fake.clearText = async () => void (field.value = field.value!.slice(1))))],
-    ['the field could not be read again', 'fill: could not re-read ', (fake) => void (fake.tap = async () => void (fake.uiTree = async () => Promise.reject(new Error('adb: device offline'))))],
-  ])('a fill that fails, %s: names it', async (_what, says, breaks) => {
-    const field = node({ role: 'textfield', identifier: 'f', rect: at([73, 408, 935, 121]), value: '', children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] });
+  const LAID_ON_F = "container id:f.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View's wrapper beside it)";
+  /** A fill of `f`, a `role` in its own wrapper, once `breaks` has broken the device: its error. */
+  const failedFill = async (role: UiNode['role'], breaks: (fake: FakeAdapter, field: UiNode) => void, value = '1', clear = true): Promise<Error> => {
+    const field = node({ role, identifier: 'f', rect: at([73, 408, 935, 121]), value: '', children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] });
     const wrapper = node({ role: 'container', identifier: 'f.slot', rect: at([73, 391, 935, 137]) });
     const list = node({ role: 'scrollable', rect: PHONE, readingOrder: true, children: [wrapper, field] });
     const fake = new FakeAdapter({ s: node({ role: 'application', rect: PHONE, paddedTouchTargets: true, children: [list] }) }, 's');
     fake.viewportSize = { width: 1080, height: 2220 };
     fake.nextScreenshot = painted(PNG.sync.write(new PNG({ width: 1080, height: 2220 })), [[PHONE, WHITE], ...letters(100, 450, 9).map(([r, c]) => [at(r), c] as const)]);
     breaks(fake, field);
-    const failed = await fillField(fake, { id: 'f' }, '1', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000, clear: true }).catch((e: unknown) => e);
+    return (await fillField(fake, { id: 'f' }, value, { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000, clear }).catch((e: unknown) => e)) as Error;
+  };
+  // A fill that did not land says what lay on the field its focus tap went to: a misread there would be why.
+  it.each<[string, string, (fake: FakeAdapter, field: UiNode) => void]>([
+    ['the text shown is not the text typed', ' but the field shows 5', (fake, field) => void (fake.typeText = async () => void (field.value = 'other'))],
+    ['the clear left the text', 'fill: field still shows ', (fake, field) => ((field.value = 'a long text'), void (fake.clearText = async () => void (field.value = field.value!.slice(1))))],
+    ['the field could not be read again', 'fill: could not re-read ', (fake) => void (fake.tap = async () => void (fake.uiTree = async () => Promise.reject(new Error('adb: device offline'))))],
+  ])('a fill that fails, %s: names it', async (_what, says, breaks) => {
+    const failed = await failedFill('textfield', breaks);
     expect(failed).toBeInstanceOf(FillValueFailure);
-    expect((failed as Error).message).toContain(says);
-    const [first] = (failed as Error).message.split('\n');
-    expect(first!.split('; container id:f.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)')).toEqual([expect.any(String), '']);
+    expect(failed.message).toContain(says);
+    const [first] = failed.message.split('\n');
+    expect(first!.split(`; ${LAID_ON_F}`)).toEqual([expect.any(String), '']);
+  });
+  // So does the device's own error while it types or clears, and the read that would name the input meant: the class, its
+  // fields and the typed text's mask (ADR 0043) as they came, the sentence its last line, in the stack too.
+  it.each<[string, (fake: FakeAdapter, field: UiNode, e: Error) => void]>([
+    ['typing', (fake, _field, e) => void (fake.typeText = async () => Promise.reject(e))],
+    ['clearing', (fake, field, e) => ((field.value = 'old'), void (fake.clearText = async () => Promise.reject(e)))],
+    ['wiping what a first typing left', (fake, field, e) => {
+      fake.typeText = async () => {
+        field.value = 'other';
+        fake.clearText = async () => Promise.reject(e);
+      };
+    }],
+  ])('a device error while %s: names it, and stays the error it was', async (_what, breaks) => {
+    const e = typingExecError('adb', ['shell', 'input', 'text', 's3cret'], [3], 1, 'error: device offline');
+    const was = e.message;
+    const failed = await failedFill('textfield', (fake, field) => breaks(fake, field, e), 's3cret');
+    expect(failed).toBeInstanceOf(ExecError);
+    expect(failed).toMatchObject({ exitCode: 1, stderr: 'error: device offline', message: `${was}\n${LAID_ON_F}` });
+    expect(failed.stack).toContain(`${was}\n${LAID_ON_F}\n`);
+    expect(`${failed.message}${failed.stack}`).not.toContain('s3cret');
+  });
+  // `1` typed: the read-back finds the wedge; nothing typed: the read that would name the input meant does.
+  it.each([['the field', '1'], ['the input meant', '']])('a read of %s that no wait cures: names it, and stays terminal', async (_what, value) => {
+    const wedged = new PersistentReadError('idb: the accessibility service is wedged');
+    const failed = await failedFill('button', (fake) => void (fake.typeText = async () => void (fake.uiTree = async () => Promise.reject(wedged))), value, false);
+    expect(failed).toBe(wedged);
+    expect(failed.message).toBe(`idb: the accessibility service is wedged\n${LAID_ON_F}`);
+  });
+  it('nothing on the field: the device\'s error as it came', async () => {
+    const fake = await fakeOf('rn-wrapper');
+    fake.typeText = async () => Promise.reject(new Error('adb: device offline'));
+    await expect(fillField(fake, { id: 'lab.rn-wrapper.P' }, '1', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).rejects.toThrow(/^adb: device offline$/);
   });
   it('a stop that claims less than all of it names it too', () => {
     const slot = { node: { role: 'container', identifier: 'b.slot', rect: at([73, 2008, 291, 137]) }, as: 'wrapper' } as const;

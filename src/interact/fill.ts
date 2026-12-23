@@ -11,14 +11,14 @@ import { readTreeOrMiss } from '../ui-tree/read-tree.js';
 import { unreadWords, withReadAdvice } from '../ui-tree/miss.js';
 import { screenIdentity } from '../ui-tree/screen-identity.js';
 import { soleIdOf } from '../ui-tree/selectors.js';
-import { errorMessage } from '../util/error-message.js';
+import { endingWith, errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
 import { resolveClearOfKeyboard } from './keyboard.js';
 import type { TapOptions } from './tap.js';
 import { describeTarget, type Target } from './resolve.js';
 import { assertTypeable } from './type-text.js';
 import { fillFailureText, focusTapNote } from './fill-text.js';
-import { heldText, measuredClear, shownText, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
+import { heldText, measuredClear, shownText, type FieldRead, type FillFailure, type FillResult, type NearbyInput, type ReadBack } from './fill-facts.js';
 import { fieldRefetch } from './fill-refetch.js';
 import { clearStep, startClear } from './fill-clear.js';
 import { heldCountOf, postFocusReadOf } from './fill-landing.js';
@@ -203,10 +203,21 @@ export async function fillField(
     ...(focus.count === 'unread' && { resolvedOn: screenIdentity(resolvedIn) }),
     unreadable: (e) => rereadFailed(describeTarget(target), e, liesOn),
   });
+  // An error that is not this fill's own once the focus tap went out — the device's while typing or clearing, a read no
+  // wait cures — says what lay on the field too (`liesOn`), as `fillFailureText` does in the fill's own.
+  const naming = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (e) {
+      throw liesOn === undefined || e instanceof FillValueFailure ? e : endingWith(e, liesOn);
+    }
+  };
   const startTyping = async (text: string): Promise<void> => {
     field.typingStarts();
-    await adapter.typeText(text);
+    await naming(() => adapter.typeText(text));
   };
+  const readField = (): Promise<FieldRead> => naming(field.read);
+  const deleteBack = (count: number): Promise<void> => naming(() => adapter.clearText(count));
   await adapter.tap(point.x, point.y);
   await sleep(DEFAULT_FOCUS_DELAY_MS); // focus + keyboard — a constant, not an option: tests mock util/sleep
 
@@ -222,7 +233,7 @@ export async function fillField(
   // into, after a clear or onto plain text, stands once focus moved it). A field lost on that read keeps its pre-tap
   // node.
   let current: UiNode | undefined = node;
-  if (focus.reads) current = (await field.read()).node ?? node;
+  if (focus.reads) current = (await readField()).node ?? node;
   // What a typing without a clear starts from — the count and the earlier text — is the field the table counts from
   // (fill-landing.ts#HeldFrom): as read after focus where that is `after-focus`, else as resolved before the tap. A
   // value typed onto plain text by any selector but a sole `id` reads after focus, yet its count and earlier text are a
@@ -250,9 +261,9 @@ export async function fillField(
     // wait — and hands back what the next read saw, in that order.
     let next = clearStep(startClear(placeholder), { value: current?.value ?? null });
     while (next.step.do === 'delete' || next.step.do === 'reread') {
-      if (next.step.do === 'delete') await adapter.clearText(next.step.count);
+      if (next.step.do === 'delete') await deleteBack(next.step.count);
       else await sleep(pollMs);
-      const read = await field.read();
+      const read = await readField();
       current = read.node;
       next = clearStep(next.state, read.node === undefined ? { lost: read.lost } : { value: read.node.value });
     }
@@ -287,7 +298,7 @@ export async function fillField(
     let tree = field.lastTree();
     if (tree === undefined) {
       // Through the seam (D39, ADR 0036): a miss stays a hint, a read no wait cures stops the fill as it came.
-      const read = await readTreeOrMiss(adapter);
+      const read = await naming(() => readTreeOrMiss(adapter));
       if (read.tree === undefined) return { input: 'unread' };
       tree = read.tree;
     }
@@ -308,8 +319,8 @@ export async function fillField(
     const typed = await typeAndConfirm(
       {
         type: startTyping,
-        wipe: (count) => adapter.clearText(count),
-        read: field.read,
+        wipe: deleteBack,
+        read: readField,
         screen: () => field.lastTree() ?? resolvedIn,
         // What the field showed is the adapter's to act on (iOS: the first key alone into this app from now on, D24);
         // an adapter without the method learns nothing.
@@ -395,7 +406,7 @@ export async function fillField(
  * `did-not-land` failures and the `refused` one alone. Also unmarked: an error
  * thrown by the focus tap's `adapter.tap`, or by `adapter.typeText` or
  * `adapter.clearText` (a device error while typing — the known gap: the
- * field may hold partial text), and an AmbiguityRefusal from a re-read's
+ * field may hold partial text; it says what lay on the field all the same), and an AmbiguityRefusal from a re-read's
  * resolveNow mid-fill (fill-refetch.ts: a second match appearing).
  */
 export class FillValueFailure extends Error {
