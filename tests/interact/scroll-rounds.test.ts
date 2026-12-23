@@ -3995,6 +3995,27 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     expect(ends(play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [row(untold), row(untold)]))[0]?.from).toEqual({ x: 201, y: 847 });
   });
 
+  it('iOS held sideways (874x402), the sideways band\'s line 382 read by every stroke (A219): a list flush with the bottom, the `zone` stop, a named `within`, the flush probe', () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    const untold: UsableScreen = { box: wide, boxes: [wide], oriented: wide, from: 'device', statusBand: 62, gestureBand: 840 };
+    const told: UsableScreen = { ...untold, sidewaysGestureBand: 382 };
+    const below = (list: Rect, screen: UsableScreen): Row => ({ found: [match({ x: 0, y: 420, width: 874, height: 44 })], scroller: list, screen });
+    const down = (list: Rect, screen: UsableScreen) => play({ ...IPHONE, direction: 'down', maxSwipes: 1 }, [below(list, screen), below(list, screen)]);
+    const flush: Rect = { x: 0, y: 302, width: 874, height: 100 };
+    expect(ends(down(flush, untold))[0]?.from).toEqual({ x: 437, y: 382 });
+    expect(ends(down(flush, told))[0]?.from).toEqual({ x: 437, y: 366 });
+    // 70 pt of the list above the line: no room for a stroke there.
+    const low: Rect = { x: 0, y: 312, width: 874, height: 90 };
+    expect(play({ ...IPHONE, direction: 'down' }, [below(low, told)]).outcome).toMatchObject({ kind: 'zone', swipes: 0, rect: low, line: 382 });
+    const strip: Rect = { x: 0, y: 384, width: 874, height: 18 };
+    const tree = node({ role: 'container', rect: wide, children: [node({ role: 'scrollable', identifier: 'strip', clipsDescendants: true, scrollAxis: 'horizontal', rect: strip })] });
+    expect(play({ ...IPHONE, direction: 'right', within: 'id:strip' }, [{ tree, screen: told }]).outcome).toMatchObject({ kind: 'within', swipes: 0, refused: { of: 'zone', rect: strip, line: 382 } });
+    const row = (y: number, height: number, screen: UsableScreen): Row => ({ found: [match({ x: 0, y, width: 874, height }, 'row')], scroller: flush, screen });
+    const probeFrom = (screen: UsableScreen) => ends(play({ ...IPHONE, fully: true, direction: 'down' }, [row(372, 30, screen), row(320, 44, screen), row(320, 44, screen)]))[0]?.from;
+    expect(probeFrom(untold)).toEqual({ x: 437, y: 382 });
+    expect(probeFrom(told)).toEqual({ x: 437, y: 366 });
+  });
+
   it('iOS, the target\'s own scroll view with no room above the gesture band\'s line: the `zone` stop (A201) — no stroke over the list behind it, nor the feed sideways', () => {
     const told: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62, gestureBand: 840 };
     const untold: UsableScreen = { box: IPHONE_BOX, boxes: [IPHONE_BOX], oriented: IPHONE_BOX, from: 'device', statusBand: 62 };

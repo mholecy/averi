@@ -231,7 +231,15 @@ describe('clearForStrokes — a portrait box less both system bands and the gest
     expect(clearForStrokes(box, { navigationBand: 2100, gestureBand: 2154 })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
   });
 
-  it('portrait only, `shape` as clearOfSystemBands: a landscape box keeps the zone; a box cut from the portrait screen is cut by it', () => {
+  it('a landscape box is cut by the sideways gesture band alone (A219): no upright band is read there, nor the sideways one upright', () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    const bands = { statusBand: 62, gestureBand: 380, sidewaysGestureBand: 382 };
+    expect(clearForStrokes(wide, bands)).toEqual({ x: 0, y: 0, width: 874, height: 382 });
+    expect(clearForStrokes({ x: 100, y: 200, width: 300, height: 202 }, bands, wide)).toEqual({ x: 100, y: 200, width: 300, height: 182 });
+    expect(clearForStrokes(phone, { sidewaysGestureBand: 382 })).toEqual(phone);
+  });
+
+  it('the upright bands portrait only, `shape` as clearOfSystemBands: a landscape box keeps the zone; a box cut from the portrait screen is cut by it', () => {
     const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
     expect(clearForStrokes(wide, { statusBand: 62, gestureBand: 380 })).toEqual(wide);
     expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 }, phone)).toEqual({ x: 0, y: 500, width: 402, height: 340 });
@@ -247,7 +255,16 @@ describe('gestureLine — the gesture band\'s top line where it cuts a portrait 
     expect([gestureLine(box, { gestureBand: 62 }), gestureLine(box, { gestureBand: 874 }), gestureLine(box, { gestureBand: 900 }), gestureLine(box, {}), gestureLine(box, undefined)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
-  it('portrait only, by `shape`: a landscape box draws no line; a wide box cut from the portrait screen does', () => {
+  it('on a landscape box the sideways band\'s line (A219); a square one draws none', () => {
+    const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
+    const bands = { gestureBand: 380, sidewaysGestureBand: 382 };
+    expect(gestureLine(wide, bands)).toBe(382);
+    expect(gestureLine({ x: 0, y: 382, width: 874, height: 20 }, bands, wide)).toBeUndefined();
+    expect(gestureLine({ x: 0, y: 0, width: 402, height: 402 }, bands)).toBeUndefined();
+    expect(gestureLine({ x: 0, y: 0, width: 402, height: 874 }, { sidewaysGestureBand: 382 })).toBeUndefined();
+  });
+
+  it('the upright line portrait only, by `shape`: a landscape box draws no line; a wide box cut from the portrait screen does', () => {
     expect(gestureLine({ x: 0, y: 0, width: 874, height: 402 }, { gestureBand: 380 })).toBeUndefined();
     const strip: Rect = { x: 0, y: 740, width: 402, height: 134 };
     expect(gestureLine(strip, { gestureBand: 840 })).toBeUndefined();

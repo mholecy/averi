@@ -16,6 +16,7 @@ gesture insets are not kept out of a stroke's touch-down; none in the corpus lie
 Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zone left the app; A201's keep-out stays (below).
 Amended 2026-12-12 (A228): a raw `swipe` moving inward from Android's side gesture insets gets the ⚠ note iOS's zone gets (below).
 Amended 2026-12-23 (A188): on WDA a list of rows that name nothing is a main scroller when its frames run on past it (below).
+Amended 2026-12-23 (A219): on iOS the home indicator's zone is told for a screen held sideways too; the drags measured in it change no rule (below).
 
 ## Context
 
@@ -1509,8 +1510,8 @@ would lie clear of the zone: the Button ending at 793–815 had its line at 817�
 lane is MIN_PRESS_LANE wide on every side. None in the sweep. Closed by A223 (below). (5) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
 off inside it (a finger moving down over a list flush with the bottom), which iOS is not known to take as a system
 gesture — the go-home drag starts in the zone; on the lab simulator three such lift-offs reached the app (A218, below). A `within` naming a scroll view wholly in the zone is
-resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line is drawn; a stroke on a landscape iPhone may
-still touch down in its 21-pt zone. Gate C owed with D90's.
+resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line was drawn; closed by A219
+(below), which measured the zone there at 20 pt. Gate C owed with D90's.
 
 ## Amendment: A221, A223 — a `within` in the zone refused up front; a lane the zone's line ends (2026-12-12)
 
@@ -1713,7 +1714,8 @@ they speak of the simulator (`src/adapters/types.ts#DeviceScreen`,
 `src/interact/keyboard-dismissal.ts#blankPoint`). The lift-off rows confirm A201's rule reads touch-downs only: a stroke
 lifting off in the zone reached the app.
 
-**Residuals.** (1) The zone for a drag on a real device, and on another runtime, is not measured. The probe's A218 part
+**Residuals.** (1) The zone for a drag on a real device, and on another runtime, is not measured (A219, below, adds two
+devices and the sideways screen, on the same iOS 27.0). The probe's A218 part
 reruns as is on any simulator. (2) Reopen relaxing the line if the `zone` stop or the ⚠ note is met on a real app's
 tree. The relaxed rule would be a touch-down allowed down to the screen's bottom, `StrokeAsk.gestureTop` unset; it
 would need the same drags to stay in the app on every runtime averi supports, and a check before each stroke. A rule
@@ -1832,3 +1834,42 @@ empty table's wrapper lies at its frame and is still left out.
 
 **Residuals.** A UIKit table of bare rows is still left out: nothing in the tree tells it from an empty one. A bare list
 that passes its frame by less than a quarter, with no row wholly past it, is left out too. Not run live: Gate C owed.
+
+## Amendment: A219 — the home indicator's zone on a screen held sideways (2026-12-23)
+
+**Context.** A201's residual (6): the zone was told for the upright screen only, so a stroke on a screen held sideways
+could touch down in it.
+
+**Measured** by the owner's run on four fresh simulators, iOS 27.0 (docs/truth/live-records/ios-measure/a219-*). The
+insets are the lab app's own word:
+
+| Simulator | Size | Bottom inset upright | Sideways |
+| --- | --- | --- | --- |
+| iPhone 17 | 402x874 | 34 | 20 |
+| iPhone Air | 420x912 | 34 | 20 |
+| iPad Pro 11 (M5) | 834x1210 | 20 | 20 |
+| iPad mini (A17 Pro) | 744x1133 | 20 | 20 |
+
+The upright values are the ones A201 tabled (the Air's was the default for an unknown size; it is now tabled).
+
+**The drags.** 72 injected drags (idb and WebDriverAgent, both ways up, the first three simulators), starting above the
+zone, in its middle and 3 pt off the edge, upwards and sideways: none left the app, and the app saw each touch where it
+was sent. This says that injected input did not trigger the system's gesture on iOS 27.0. It says nothing of a finger or of
+another iOS version, both unmeasured. The band is for strokes: a planned stroke that went home would be a silent
+wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the app's, as before.
+
+**Decision.** `src/adapters/types.ts#DeviceScreen` carries `sidewaysGestureBand` beside `gestureBand`
+(`src/adapters/ios-screen-bands.ts#iosSidewaysGestureBand`: the shorter side less 20; 382 on the iPhone 17), for every
+tabled size with a home indicator: the measured ones and their class. A size not tabled gets none, as before.
+`src/ui-tree/geometry.ts#gestureTopOn` picks the line by the shape of the screen box: upright, sideways, or none on a
+square one. So every reader follows: the planned stroke, the probe, the `zone` stop, `within`, the scroll views named
+beside, and the keyboard-dismissal drag. No press lane is searched there still (D90's residual 7): the system bands are
+read upright only.
+
+A raw `swipe` reads no tree, so its ⚠ note takes the screen as sideways only when a coordinate lies past the upright
+width.
+
+**Residuals.** (1) Sizes other than the four are taken by class; Apple published 21 for earlier iOS versions, a point
+more. (2) A raw swipe in the sideways zone whose coordinates all fit the upright screen gets no note. (3) An upright
+screen whose tree reads sideways (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs) gets the sideways line;
+its box is wrong already. (4) No planned stroke has been run on a sideways simulator.

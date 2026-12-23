@@ -19,8 +19,8 @@
  * Android reports its own, read off the device rather than a table
  * (android-wm.ts#parseStatusBand).
  *
- * And its GESTURE BAND at the bottom (`iosGestureBand`), by the same kind of
- * table: the home indicator's zone, which the strokes averi plans keep out
+ * And its GESTURE BAND at the bottom (`iosGestureBand`, held sideways
+ * `iosSidewaysGestureBand`), by the same kind of table: the home indicator's zone, which the strokes averi plans keep out
  * of and a tap does not (types.ts#DeviceScreen.gestureBand).
  */
 
@@ -42,10 +42,11 @@
  * The other sizes are Apple's published insets for the iPhones of those
  * sizes, NOT measured here (where two models share a size and differ — the
  * 375x812 X and 12 mini, 44 and 50; the 414x896 XS Max and XR, 44 and 48 —
- * the smaller). Not in it, stated: the iPhone Air (420x912) and every iPad —
- * no inset for them is on record in the repo or in the simulator runtime's
- * device profiles (which carry the screen size, not the safe area) — so
- * they get `IOS_MIN_STATUS_BAND`.
+ * the smaller). Not in it, stated: the iPhone Air (420x912) and every iPad,
+ * which get `IOS_MIN_STATUS_BAND`. The lab app has since reported their top
+ * insets, iOS 27.0: 68 on the Air, 32 on the 11-inch iPad Pro (M5) and the
+ * iPad mini (docs/truth/live-records/ios-measure/a219-*); where the bar's own
+ * hit area ends there is not probed, and they are not carried yet.
  */
 const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
   '402x874': 62,
@@ -95,14 +96,15 @@ const portraitKey = (screen: { width: number; height: number }): string => `${Ma
  * button; 20 on every iPad without one; 0 on those with one, which have no
  * home indicator. The 402x874 iPhone 17's 34 was read off the lab simulator
  * (docs/truth/band-probes-2026-10-16.md: safe area top 62, bottom 34); the
- * others are NOT measured here. The iPhones' insets are Apple's published
- * ones. The iPads' sizes are those of Apple's Human Interface Guidelines
+ * lab app reported the same 34, 34 on the iPhone Air (420x912), and 20 on the
+ * 11-inch iPad Pro (M5, 834x1210) and the iPad mini (744x1133), iOS 27.0
+ * (docs/truth/live-records/ios-measure/a219-*); the others are NOT measured
+ * here. The iPhones' insets are Apple's published ones. The iPads' sizes are those of Apple's Human Interface Guidelines
  * (Layout, its device screen dimensions), and 20 the bottom inset UIKit
- * gives a portrait iPad with a home indicator, as published, not read off
- * a simulator: 744x1133 the iPad mini (6th generation on); 820x1180 the
+ * gives a portrait iPad with a home indicator, as published: 744x1133 the iPad mini (6th generation on); 820x1180 the
  * 10.9- and 11-inch iPad Air (4th generation on) and the iPad (10th
  * generation on); 834x1194 the 11-inch iPad Pro (1st to 4th generation);
- * 834x1210 the 11-inch iPad Pro (M4); 1024x1366 the 12.9-inch iPad Pro (3rd
+ * 834x1210 the 11-inch iPad Pro (M4 on); 1024x1366 the 12.9-inch iPad Pro (3rd
  * generation on) and the 13-inch iPad Air; 1032x1376 the 13-inch iPad Pro
  * (M4). With a home button, 0: 768x1024 (the 9.7-inch iPads and the iPad
  * mini to its 5th generation), 810x1080 (the iPad, 7th to 9th generation),
@@ -114,6 +116,7 @@ const portraitKey = (screen: { width: number; height: number }): string => `${Ma
  */
 const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
   '402x874': 34,
+  '420x912': 34,
   '440x956': 34,
   '393x852': 34,
   '430x932': 34,
@@ -137,7 +140,7 @@ const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
 
 /**
  * The home-indicator inset for a portrait screen of a size the table does
- * not hold (the iPhone Air, 420x912; a model newer than the table): 34 pt,
+ * not hold (a model newer than the table): 34 pt,
  * the largest any iOS device has in portrait, so a planned stroke never
  * touches down in a home indicator it was not told of. The band costs a
  * stroke only room: the stroke is drawn above its line, and one with no
@@ -152,12 +155,32 @@ export const IOS_GESTURE_BAND_INSET = 34;
  * The gesture band of a screen of this size held upright: the TOP line of
  * its home indicator's zone, the portrait height less `IOS_SAFE_AREA_BOTTOMS`
  * (else `IOS_GESTURE_BAND_INSET`); undefined for a home-button iPhone or
- * iPad, which has none. A portrait line: a landscape box reads no band
- * (ui-tree/geometry.ts#clearOfSystemBands, ui-tree/geometry.ts#gestureLine),
- * so landscape's 21-pt inset is not tabled — a residual: a stroke on a
- * landscape iPhone may still touch down in its zone.
+ * iPad, which has none. A line of the upright screen alone; held sideways it
+ * is `iosSidewaysGestureBand`'s.
  */
 export function iosGestureBand(screen: { width: number; height: number }): number | undefined {
   const inset = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)] ?? IOS_GESTURE_BAND_INSET;
   return inset > 0 ? Math.max(screen.width, screen.height) - inset : undefined;
+}
+
+/**
+ * The bottom safe-area inset of a screen held SIDEWAYS, in points, on every
+ * device with a home indicator: 20 on all four measured, iOS 27.0 — the iPhone
+ * 17 (402x874) and Air (420x912), the 11-inch iPad Pro (M5, 834x1210) and the
+ * iPad mini (744x1133), as the lab app reported it
+ * (docs/truth/live-records/ios-measure/a219-*). Taken for the other tabled
+ * sizes with an indicator, not measured there. Residual: Apple published 21
+ * for the iPhones of earlier iOS versions, a point more.
+ */
+const IOS_SIDEWAYS_INSET = 20;
+
+/**
+ * The gesture band of a screen of this size held sideways: the TOP line of its
+ * home indicator's zone there, the shorter side less `IOS_SIDEWAYS_INSET`
+ * (382 on the 402x874 iPhone 17). Undefined with a home button, and for a size
+ * `IOS_SAFE_AREA_BOTTOMS` does not hold: no stroke is kept off a zone guessed.
+ */
+export function iosSidewaysGestureBand(screen: { width: number; height: number }): number | undefined {
+  const upright = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)] ?? 0;
+  return upright > 0 ? Math.min(screen.width, screen.height) - IOS_SIDEWAYS_INSET : undefined;
 }

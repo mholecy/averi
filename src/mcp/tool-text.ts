@@ -11,10 +11,10 @@
  * with — the flow engine may not import this layer.
  */
 
-import { everyNode, type AppHolder, type DeviceScreen, type Platform, type Point, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText } from '../util/count.js';
-import { rectText } from '../ui-tree/geometry.js';
+import { gestureTopOn, rectText } from '../ui-tree/geometry.js';
 import { appHolderText, heldReadAdvice, holdsTheApp } from '../interact/app-holder-text.js';
 import { readAdviceLine } from '../ui-tree/miss.js';
 import type { Direction } from '../interact/swipe.js';
@@ -67,13 +67,15 @@ export const swipeText = (swipe: Stroke & { direction?: Direction; note?: string
   warnLine(swipe.note);
 
 /**
- * A raw swipe's note when its start lies in iOS's home-indicator zone (types.ts#DeviceScreen.gestureBand, a portrait
- * line): the swipe is sent as asked, but iOS may take it as going home or switching apps. Undefined elsewhere, and on
- * a screen with no band told.
+ * A raw swipe's note when its start lies in iOS's home-indicator zone (ui-tree/geometry.ts#gestureTopOn): the swipe is
+ * sent as asked, but iOS may take it as going home or switching apps. No tree is read for it and the size is the
+ * upright screen's, so the screen is known to be held sideways only by a coordinate past the upright width; a stroke
+ * that fits upright is judged so, and gets none in the sideways zone. Undefined elsewhere, and with no band told.
  */
-export function gestureZoneNote(from: Point, screen: DeviceScreen): string | undefined {
-  const top = screen.gestureBand;
-  if (top === undefined || screen.height <= screen.width || from.y < top) return undefined;
+export function gestureZoneNote({ from, to }: Stroke, screen: DeviceScreen): string | undefined {
+  const turned = screen.height > screen.width && Math.max(from.x, to.x) > screen.width;
+  const top = gestureTopOn(screen, turned ? { width: screen.height, height: screen.width } : screen);
+  if (top === undefined || from.y < top) return undefined;
   return `the start (${from.x},${from.y}) lies in iOS's home-indicator zone (y ≥ ${top}), where iOS may take the drag as a system gesture`;
 }
 

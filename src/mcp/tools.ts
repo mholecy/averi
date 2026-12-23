@@ -530,7 +530,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
       const note = adapter.sideGestureInsets !== undefined
         ? await adapter.sideGestureInsets(stroke).then((insets) => insets && sideGestureNote(stroke, insets), () => undefined)
         : adapter.platform === 'ios'
-          ? await adapter.viewport().then((screen) => gestureZoneNote(stroke.from, screen), () => undefined)
+          ? await adapter.viewport().then((screen) => gestureZoneNote(stroke, screen), () => undefined)
           : undefined;
       return text(swipeText({ ...stroke, ...(note !== undefined && { note }) }));
     },
