@@ -1,6 +1,7 @@
-import React, { useRef } from 'react';
-import { Dimensions, Pressable, StyleSheet, View, type HostInstance } from 'react-native';
+import React from 'react';
+import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import type { Cell, Lab, Target } from './lab';
+import { SLOT, slotTop, useFrame } from './slot';
 
 // The react-native family's `rn-rtl` (backlog A232), Android only: a target and an opaque panel over or under its
 // centre, in a slot View whose `direction` the cell sets itself. React Native hands each View its own direction
@@ -18,18 +19,9 @@ const PAIRS: Record<string, { direction: 'ltr' | 'rtl'; under?: true }> = {
 };
 
 export const RTL = 'rn-rtl';
-const WIDTH = 300;
-const HEIGHT = 64;
 /** How far the slot reaches past its target on each side. */
 const AROUND = { x: 36, y: 20 };
-const PANEL = { left: 20, top: -10, width: WIDTH, height: 52 };
-
-/** Reports a view's frame on the screen once it is laid out. */
-function useFrame(lab: Lab, tag: string) {
-  const ref = useRef<HostInstance>(null);
-  const onLayout = () => ref.current?.measureInWindow((x, y, width, height) => lab.frame(tag, { x, y, width, height }));
-  return { ref, onLayout };
-}
+const PANEL = { left: 20, top: -10, width: SLOT.width, height: 52 };
 
 export function RtlScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   return (
@@ -48,8 +40,8 @@ function Pair({ cell, target, lab }: { cell: Cell; target: Target; lab: Lab }) {
   const name = under === true ? 'under' : 'cover';
   const panelFrame = useFrame(lab, `${target.tag}.${name}`);
   const panel = <View testID={`${id}.${name}`} ref={panelFrame.ref} onLayout={panelFrame.onLayout} style={styles.panel} />;
-  const left = (Dimensions.get('screen').width - WIDTH) / 2 - AROUND.x;
-  const top = 142 + 180 * target.slot - HEIGHT / 2 - AROUND.y;
+  const left = (Dimensions.get('screen').width - SLOT.width) / 2 - AROUND.x;
+  const top = slotTop(target.slot) - AROUND.y;
   return (
     <View testID={`${id}.slot`} collapsable={false} style={[styles.slot, { direction, left, top }]}>
       {under === true && panel}
@@ -61,7 +53,7 @@ function Pair({ cell, target, lab }: { cell: Cell; target: Target; lab: Lab }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  slot: { position: 'absolute', width: WIDTH + 2 * AROUND.x, height: HEIGHT + 2 * AROUND.y },
-  target: { position: 'absolute', left: AROUND.x, top: AROUND.y, width: WIDTH, height: HEIGHT },
+  slot: { position: 'absolute', width: SLOT.width + 2 * AROUND.x, height: SLOT.height + 2 * AROUND.y },
+  target: { position: 'absolute', left: AROUND.x, top: AROUND.y, width: SLOT.width, height: SLOT.height },
   panel: { position: 'absolute', left: AROUND.x + PANEL.left, top: AROUND.y + PANEL.top, width: PANEL.width, height: PANEL.height, backgroundColor: '#263238' },
 });

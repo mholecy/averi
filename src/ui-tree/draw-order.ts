@@ -385,8 +385,9 @@ export interface Exposure {
   /**
    * Where a tap on it goes: its centre (`tapPoint`) when that lies inside
    * `within` under no cover (no `centreCover`) — `moved: false`; else the
-   * centre (`rectCentre`) of the largest uncovered piece whose sides are
-   * both at least `minPiece` — `moved: true`, with that `piece`; undefined
+   * centre (`rectCentre`) of the largest uncovered piece, cut clear of
+   * `aimedClearOf` and `aimedOffControls` too, whose sides are both at least
+   * `minPiece` — `moved: true`, with that `piece`; undefined
    * when no piece is that large.
    */
   readonly tapAt?: { readonly point: Point; readonly moved: false } | { readonly point: Point; readonly moved: true; readonly piece: Rect };
@@ -1857,8 +1858,9 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);
+      const meetsWhatShows = (p: Placed): boolean => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined);
       // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on top is not told.
-      const aimedClearOf = (peers?.listedBefore ?? []).filter((p) => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined));
+      const aimedClearOf = (peers?.listedBefore ?? []).filter(meetsWhatShows);
       const centre = tapPoint(node);
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
@@ -1866,9 +1868,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const aimedOffControls =
         about === undefined || (onCentre && centreCover === undefined)
           ? []
-          : controlsOn(order, about, pinnedTargets).filter(
-              (p) => peers?.seenUnder.has(p) !== true && !aimedClearOf.includes(p) && pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined),
-            );
+          : controlsOn(order, about, pinnedTargets).filter((p) => peers?.seenUnder.has(p) !== true && !aimedClearOf.includes(p) && meetsWhatShows(p));
       const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
       const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];

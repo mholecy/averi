@@ -73,7 +73,7 @@
   },
   "src/ui-tree/draw-order.ts": {
     "group": "draw-order",
-    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-untold-peer.test.ts"],
+    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
     "floor": 89,
     "baseline": "91.78 % on 2026-12-12 (A193: the group of its own after core's split; direct tests in its own files kill what only tests now in other groups killed — keyboardOf's own rows and sharesRow (tests/ui-tree/draw-order-paints-over.test.ts), and in tests/ui-tree/draw-order.test.ts the tab bar's three-item least and an item of no width, a node listed twice, a peer listed before the tab items ordered before them, `exposure` of a node the tree does not hold (nested and flat), of a node of no area, a piece exactly minPiece wide or high, and its `seenClear` list against a fake SeenOrder; `npm run mutate -- --group draw-order --force`, cold, 46 s at load 15, on fix/a193): 925 mutants, 846 killed, 3 timeouts (counted killed — 91.46 % without them), 76 survived, 0 without coverage. Of the mutants that were timeouts under the loaded core run and survived the split's first run, three are equivalent: targets' memo check emptied to true (asTarget builds the same facts again: cost only), bottomChrome's `keyboard?.keys ?? []` filled with a string (a timeout here; the set is only asked `has` of a Placed, never iterated) and seenClear's `about === undefined` made false (with no target `met` is empty, so the filter never runs). Floor 84 → 89, two under the score's whole number"
   },
@@ -121,13 +121,13 @@
   },
   "src/ui-tree/standing.ts": {
     "group": "scene",
-    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts"],
+    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
     "floor": 93,
     "baseline": "95.18 % on 2026-12-02 (round w1c at close, A102: inStopFrame clamped with aboveLine; `npm run mutate -- --group scene --force`, cold, 140 s): 1099 mutants, 1044 killed, 2 timeouts counted killed, 47 survived, 6 without coverage. The floor stays"
   },
   "src/ui-tree/reading-order.ts": {
     "group": "scene",
-    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts"],
+    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
     "floor": 86,
     "baseline": "89.25 % on 2026-12-02 (round w1c at close, A102: peersOf gates `before` on all peers; `npm run mutate -- --group scene --force`, cold, 140 s): 186 mutants, 157 killed, 9 timeouts counted killed, 20 survived. The floor stays"
   },

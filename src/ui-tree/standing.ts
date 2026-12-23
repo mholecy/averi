@@ -190,8 +190,10 @@ import { failsOpen, judgedScreen, type UsableScreen } from './usable-screen.js';
  *   - the tap (`{ of: 'tap' }`) judges in the box that holds the centre (the
  *     first box when none does), less the system bands, so a moved tap is
  *     never aimed into one. A cover over the centre moves the tap to the
- *     centre of the largest piece of the node nothing is drawn over, when
- *     both its sides reach the minimum (draw-order.ts#Exposure.tapAt) —
+ *     centre of the largest piece of the node nothing is drawn over, clear
+ *     too of the siblings a moved tap keeps off (draw-order.ts
+ *     #Exposure.aimedClearOf, #Exposure.aimedOffControls), when both its
+ *     sides reach the minimum (draw-order.ts#Exposure.tapAt) —
  *     `reachable`, `moved`; else `covered`, with the largest piece. The
  *     piece is chosen above `keyboardTop` when given: a moved tap is never
  *     aimed under the keyboard. The tap asks with the tree's own line first
@@ -602,7 +604,7 @@ type Remedied<K extends { readonly kind: string }, M> = K extends { readonly kin
 
 /** The touch kinds, before the remedy is decided (`remedied`). */
 type TouchKind =
-  /** `at`: the point a tap presses — the centre, or (`moved`, the tap's) the centre of the largest uncovered `piece`, `cover` being over the centre, chosen above a keyboard line when one applied. */
+  /** `at`: the point a tap presses — the centre, or (`moved`, the tap's) the centre of the largest uncovered `piece`, clear too of the siblings a moved tap keeps off (draw-order.ts#Exposure.tapAt), `cover` being over the centre, chosen above a keyboard line when one applied. */
   | { readonly kind: 'reachable'; readonly at: Point; readonly moved?: { readonly piece: Rect; readonly cover: Cover; readonly aboveKeyboard: boolean } }
   /**
    * `visible`: the most of the node inside any box judged, of what is drawn there. `scroller`: its centre lies on the

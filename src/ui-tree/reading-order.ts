@@ -1,5 +1,5 @@
 import { sameRectWithinPixel, type UiNode } from '../adapters/types.js';
-import { containsPoint, overlapsPastSlack, rectWithin } from './geometry.js';
+import { containsPoint, overlapsPastSlack, rectWithin, rectWithinSlack } from './geometry.js';
 import type { Placed } from './placed.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import type { SeenOrder } from './seen-order.js';
@@ -15,12 +15,12 @@ import type { SeenOrder } from './seen-order.js';
  * pinned section header), a control whose order against it the listing does not tell (`peersOf`), or, in a nested run
  * (`listsNestedReadingOrder`: WDA's, uiautomator's classic run), any sibling listed before or after it that draws
  * there, whose order is not told either (React Native's covers, lab note LR3; a sibling listed after, D84) — which
- * covers' order is not told, which siblings a moved tap must keep clear of, and which controls listed AFTER it stay
+ * covers' order is not told, which siblings a moved tap must keep clear of (`listedBefore`, `controlsOn`), and which controls listed AFTER it stay
  * covers past the draw order's reading-order break (`coversAfter`). It knows nothing of the draw order's rows,
  * presented layers or reaches.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendments, "covers listed before the target", "a heading
  * listed before", "a control past the break that holds the centre", "React Native's covers listed before the
- * target" and "D84 — a sibling listed after the target, of any kind")
+ * target", "D84 — a sibling listed after the target, of any kind" and "a moved tap keeps off a control in the target")
  * docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
  */
 
@@ -133,26 +133,29 @@ const takesTap = (node: UiNode): boolean => node.clickable === true || isInterac
 /**
  * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap
  * moved off its centre may not be aimed (draw-order.ts#Exposure.aimedOffControls), a cover of it or not. Each overlaps
- * it past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding it whole nor of its frame (its wrapper). None unless the run
+ * it as no wrapper of it (`overlapsUnwrapped`). None unless the run
  * is listed in reading order. For a target drawn over what it overlaps, one pinned at the screen's bottom
- * (`pinnedTargets`) or a flat list's chrome, only those lying whole on it: both are told by place alone, so a list's last
+ * (`pinnedTargets`) or a flat list's chrome, only those lying whole on it, to within the slack (geometry.ts#rectWithinSlack): both are told by place alone, so a list's last
  * row counts as pinned, and a control on that row takes its tap.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
  */
 export function controlsOn(order: readonly Placed[], about: Omit<ReadingOrderAbout, 'drawn'>, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
   const { target } = about;
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return [];
-  const t = target.node.rect;
   const drawnOver = flatListChrome(about) || pinnedTargets().has(target);
-  return order.filter(
-    ({ parent, node }) => parent === target.parent && node !== target.node && takesTap(node) && overlapsPastSlack(node.rect, t) && !rectWithin(t, node.rect) && !sameRectWithinPixel(t, node.rect) && (!drawnOver || rectWithin(node.rect, t)),
-  );
+  const on = (p: Placed): boolean => overlapsUnwrapped(p, target) && (!drawnOver || rectWithinSlack(p.node.rect, target.node.rect));
+  return order.filter((p) => p.parent === target.parent && takesTap(p.node) && on(p));
+}
+
+/** Whether `p` overlaps `target` past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding it whole nor of its frame (its own wrapper; the target itself). */
+function overlapsUnwrapped(p: Placed, target: Placed): boolean {
+  const [a, t] = [p.node.rect, target.node.rect];
+  return overlapsPastSlack(a, t) && !rectWithin(t, a) && !sameRectWithinPixel(a, t);
 }
 
 /** Whether `p` overlaps `target` past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding the other whole nor of its frame (a node's own wrapper, its own title, its own content). */
 function overlapsApart(p: Placed, target: Placed): boolean {
-  const [a, t] = [p.node.rect, target.node.rect];
-  return overlapsPastSlack(a, t) && !rectWithin(t, a) && !rectWithin(a, t) && !sameRectWithinPixel(a, t);
+  return overlapsUnwrapped(p, target) && !rectWithin(p.node.rect, target.node.rect);
 }
 
 /**

@@ -192,6 +192,18 @@ describe('a target pinned at the screen\'s bottom is kept off no row reaching pa
     expect((await aimAt(tree)).point).toEqual({ x: 920, y: 2103 + dy });
   });
 
+  it.each([['1 px', 39, 2019], ['the slack, 2 px', 38, 2018]])('one lying on it but for %s past its corner is kept off too', async (_, left, top) => {
+    const button = 'class="android.widget.Button" text="x"';
+    const tree = dump([['B', `[${left},${top}][500,2170]`], ['T', '[40,2020][1040,2180]', button], ['X', '[510,2026][800,2190]', button]], '[0,0][1080,2220]');
+    expect(byId(tree, 'run').readingOrder).toBe(true);
+    expect((await aimAt(tree)).point).toEqual({ x: 920, y: 2103 });
+  });
+
+  it('one reaching past it by more than the slack is what it is drawn over: not kept off', () => {
+    const tree = dump([['B', '[37,2024][500,2170]'], ['T', '[40,2020][1040,2180]', 'class="android.widget.Button" text="x"']], '[0,0][1080,2220]');
+    expect(drawOrder(tree).exposure(byId(tree, 'T'), { ...BOX, height: 2090 }).aimedOffControls).toEqual([]);
+  });
+
   it('the price: a small control scrolled whole beneath a pinned button moves the tap elsewhere, or refuses it', () => {
     /** Where Continue's tap goes with a 60x50 control beneath it at each of `xs`, listed before it. */
     const tapWith = (...xs: number[]) => {
