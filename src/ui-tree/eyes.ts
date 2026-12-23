@@ -1,5 +1,5 @@
 import { rectIntersection, type Point, type Rect, type UiNode } from '../adapters/types.js';
-import { axisOfEdge, EDGES, sameRectWithinPixel, type Edge } from './geometry.js';
+import { axisOfEdge, EDGES, rectWithin, sameRectWithinPixel, type Edge } from './geometry.js';
 import { isUntold } from './scroll-clips.js';
 import { marginText, MARGIN_BESIDE_MIN } from './cover.js';
 import { linkOnRow, ownWrapper, type OwnWrapper } from './listed-beside.js';
@@ -335,7 +335,8 @@ export interface ClearQuestion {
 
 /**
  * The question `standing` of `node` asks the eyes — when it is `covered` with remedy `unordered` (a cover the listing
- * does not order, ui-tree/standing.ts#Remedy) and not yet looked at (no `why`), the order pairs; when it is `covered`
+ * does not order, ui-tree/standing.ts#Remedy) and not yet looked at (no `why`), the order pairs, unless one such cover
+ * holds the target whole, which no screenshot tells; when it is `covered`
  * with remedy `scroll` and every cover is a margin text or a link on a row (`clearQuestion`), the clear pairs — or undefined: every other
  * standing asks nothing. Its pairs are judged in its frame (`facts.screen`).
  */
@@ -371,7 +372,10 @@ export function pairQuestion(tree: UiNode, node: UiNode, standing: Standing | Pi
     const wrapper = ownWrapper(tree, node, peer);
     return [{ ...(wrapper !== undefined && { wrapper }), peer, overlap, nodeBands: nodeBands.map((b) => b.band), peerBands: peerBands.map((b) => b.band), nodeAround: aroundOf(nodeBands), peerAround: aroundOf(peerBands), beside }];
   });
-  return pairs.length === 0 ? undefined : { tree, node, asks: 'order', pairs };
+  // Under a peer that holds it whole no band of the target shows for the eyes to know it by: that cover stands, whatever
+  // they would see of the others.
+  if (pairs.length === 0 || pairs.some((p) => rectWithin(node.rect, p.peer.rect))) return undefined;
+  return { tree, node, asks: 'order', pairs };
 }
 
 /**

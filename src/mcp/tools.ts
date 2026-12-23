@@ -178,7 +178,8 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
 /**
  * What `ui_snapshot` prints of a tree or of its matches: the nodes as JSON, but for `"secure": false`, `frameworkId`,
  * `clickable`, `maskChar` (types.ts#UiNode.maskChar: the note and an assert say what follows from it) and
- * `sourceVisible` (types.ts#UiNode.sourceVisible: draw order's evidence, no answer to whether the agent can see a node). A plain input
+ * `sourceVisible` with `sourceAccessible` (types.ts#UiNode.sourceVisible: draw order's evidence, no answer to whether the
+ * agent can see a node). A plain input
  * says `false` (types.ts#UiNode.secure) so that a fill may skip its post-focus re-read; to the agent, a mark that every
  * plain field of an Android form would repeat is noise, and absent and `false` ask the same of it. `true` is printed,
  * as `heading` is. `frameworkId` (types.ts#UiNode.frameworkId) is screen identity's mark, on the decor of every Android
@@ -188,7 +189,7 @@ const parseAsserts = (raw: unknown[]) => raw.map((a) => assertSpecSchema.parse(a
  */
 function snapshotJson(value: UiNode | readonly Omit<UiNode, 'children'>[]): string {
   const unprinted = (key: string, v: unknown): boolean =>
-    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' || key === 'maskChar' || key === 'sourceVisible';
+    (key === 'secure' && v === false) || key === 'frameworkId' || key === 'clickable' || key === 'maskChar' || key === 'sourceVisible' || key === 'sourceAccessible';
   return JSON.stringify(value, (key, v: unknown) => (unprinted(key, v) ? undefined : v), 2);
 }
 

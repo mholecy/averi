@@ -116,11 +116,14 @@ describe('iOS node normalization — one owner, pinned through BOTH tree sources
     });
   }
 
-  it("wda: its visibility is kept as said, and absent where it is not said", () => {
-    const said = (isVisible?: string) => parseWdaSourceValue({ type: 'Window', children: [{ type: 'Other', isVisible }] }).children[0];
+  it("wda: its visibility, and whether it is an accessibility element, are kept as said, and absent where not said", () => {
+    const said = (isVisible?: string, isAccessible?: string) => parseWdaSourceValue({ type: 'Window', children: [{ type: 'Other', isVisible, isAccessible }] }).children[0];
     expect(said('0').sourceVisible).toBe(false);
     expect(said('1').sourceVisible).toBe(true);
     expect('sourceVisible' in said()).toBe(false);
+    expect(said('0', '1')).toMatchObject({ sourceVisible: false, sourceAccessible: true });
+    expect(said('1', '0')).toMatchObject({ sourceVisible: true, sourceAccessible: false });
+    expect('sourceAccessible' in said('1')).toBe(false);
   });
 
   it('every type in the shared role map lands on the same role through both sources', () => {

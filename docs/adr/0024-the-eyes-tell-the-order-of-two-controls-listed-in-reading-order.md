@@ -339,8 +339,10 @@ wrapper and H, T, B, W and L of the row pass; K of each, V and I are refused; O'
 
 **Under WebDriverAgent (2026-12-23).** The link is asked about there too, the wrapper not (ADR 0015's amendment
 "WebDriverAgent's run of React Native's siblings"). `judgeLink` is unchanged: on the lab's rn-row (iOS 27.0, 3 px per
-point) T, B, W and L pass, the reply naming the link; K and S are refused; M is misread and named, as above. A target a
-visible frame hides (rn-wrapper K, V, I) is asked the order question, and the screenshot does not lift it.
+point) T, B, W and L pass, the reply naming the link; K and S are refused; M is misread and named, as above. A target
+with an untold cover that holds it whole (rn-wrapper K, V, I) asks nothing: it shows no band to be known by, and that
+cover stands whatever the others are.
 
-Screenshots over the golden corpus: 464 before, 467 after, one more for the tap on each of K, V and I. rn-row, not in the
-corpus yet, adds 15: two for each colour assert of its seven rows with a link or a cover on them, one for K's tap.
+Screenshots over the golden corpus: 464 before, 458 after: the colour asserts on K, V and I, which passed on their cover's
+pixels, now fail with none taken. rn-row, not in the corpus yet, adds 15: two for each colour assert of its seven rows with
+a link or a cover on them, one for K's tap.
