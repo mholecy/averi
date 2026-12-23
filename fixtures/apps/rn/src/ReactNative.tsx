@@ -3,6 +3,7 @@ import { ActivityIndicator, Dimensions, Keyboard, Pressable, StyleSheet, Text, T
 import { FLATTENED, FlattenedScreen } from './Flattened';
 import { formatted, type FieldFormat } from './format';
 import type { Cell, Lab, Target } from './lab';
+import { RTL, RtlScreen } from './Rtl';
 
 // The react-native family (fixtures/apps/cells/react-native.json): React Native's own text fields, which neither
 // native lab app can build — calibration.json #18's field half (docs/bugs/2026-10-09-ios-wda-cell-background-and-
@@ -53,7 +54,7 @@ import type { Cell, Lab, Target } from './lab';
 // `rn-spinner` (backlog D37/D50) and `rn-disabled` (backlog D66): no targets, a static screen (StaticScreen) — React
 // Native's spinner, and a Pressable it disables beside its enabled twin, as each tree source spells them.
 //
-// `rn-wrapper` and `rn-row` (backlog A230): src/Flattened.tsx.
+// `rn-wrapper` and `rn-row` (backlog A230): src/Flattened.tsx. `rn-rtl` (backlog A232): src/Rtl.tsx.
 
 export const SLOT = { width: 300, height: 64 };
 const slotTop = (slot: number) => 142 + 180 * slot - SLOT.height / 2;
@@ -78,8 +79,8 @@ const SPINNER = 'rn-spinner';
 /** The cell of a disabled Pressable and its enabled twin (D66). */
 const DISABLED = 'rn-disabled';
 
-/** The fields of a cell: one per target (none in the rn-banner cells, rn-wrapper and rn-row, whose targets are no fields). */
-export const fieldsOf = (cell: Cell) => (isBanner(cell) || FLATTENED.includes(cell.id) ? [] : cell.targets.map((t) => t.tag));
+/** The fields of a cell: one per target (none in the rn-banner cells, rn-wrapper, rn-row and rn-rtl, whose targets are no fields). */
+export const fieldsOf = (cell: Cell) => (isBanner(cell) || FLATTENED.includes(cell.id) || cell.id === RTL ? [] : cell.targets.map((t) => t.tag));
 
 /** Reports a view's frame on the screen once it is laid out (and again whenever its layout changes). */
 function useFrame(lab: Lab, tag: string) {
@@ -106,6 +107,7 @@ export function ReactNativeScreen({ cell, lab }: { cell: Cell; lab: Lab }) {
   }, [lab]);
   if (cell.id === SPINNER || cell.id === DISABLED) return <StaticScreen cell={cell} lab={lab} />;
   if (FLATTENED.includes(cell.id)) return <FlattenedScreen cell={cell} lab={lab} />;
+  if (cell.id === RTL) return <RtlScreen cell={cell} lab={lab} />;
   const width = Dimensions.get('screen').width;
   return (
     <View style={styles.screen}>
