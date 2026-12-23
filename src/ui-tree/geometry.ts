@@ -586,24 +586,35 @@ export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; nav
 }
 
 /**
- * `box` less both system bands and the gesture band (`DeviceScreen.gestureBand`, iOS's home indicator zone, its TOP
+ * `box` less both system bands and the gesture band (`gestureTopOn`, iOS's home indicator zone, its TOP
  * line) — `clearOfSystemBands`, then the gesture band cut as `aboveNavigationBand` cuts its band, `shape` as there:
  * where a press lane may lie (interact/stroke-plan.ts#pressLane) and the bound names scroll views. A stroke's alone: a tap in the
- * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`.
+ * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`. On a landscape
+ * `shape` the gesture band alone is cut, the sideways one (`gestureTopOn`).
  */
-export function clearForStrokes(box: Rect, screen: { statusBand?: number; navigationBand?: number; gestureBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
-  return aboveNavigationBand(clearOfSystemBands(box, screen, shape), { navigationBand: screen?.gestureBand }, shape);
+export function clearForStrokes(box: Rect, screen: ({ statusBand?: number; navigationBand?: number } & GestureBands) | undefined, shape: { width: number; height: number } = box): Rect {
+  return cutBelow(clearOfSystemBands(box, screen, shape), gestureTopOn(screen, shape));
 }
 
+/** The home indicator zone's top line, by how the screen is held (adapters/types.ts#DeviceScreen). */
+interface GestureBands {
+  gestureBand?: number;
+  sidewaysGestureBand?: number;
+}
+
+/** The gesture band's top line on a screen of this shape: the upright one's, the sideways one's, none on a square. */
+export const gestureTopOn = (screen: GestureBands | undefined, shape: { width: number; height: number }): number | undefined =>
+  shape.height > shape.width ? screen?.gestureBand : shape.width > shape.height ? screen?.sidewaysGestureBand : undefined;
+
 /**
- * The gesture band's top line (`DeviceScreen.gestureBand`) where it cuts `box`: a stroke over `box` touches down above
+ * The gesture band's top line (`gestureTopOn`, by `shape`) where it cuts `box`: a stroke over `box` touches down above
  * it (interact/stroke-plan.ts#planStroke's cover line, the keyboard's rule). Undefined, as `aboveNavigationBand` leaves
- * its band uncut, when no band is told, `shape` is not portrait, or the line lies at or above the box's top or at or
+ * its band uncut, when no band is told for that shape, or the line lies at or above the box's top or at or
  * below its bottom.
  */
-export function gestureLine(box: Rect, screen: { gestureBand?: number } | undefined, shape: { width: number; height: number } = box): number | undefined {
-  const top = screen?.gestureBand;
-  if (top === undefined || top <= box.y || top >= box.y + box.height || shape.height <= shape.width) return undefined;
+export function gestureLine(box: Rect, screen: GestureBands | undefined, shape: { width: number; height: number } = box): number | undefined {
+  const top = gestureTopOn(screen, shape);
+  if (top === undefined || top <= box.y || top >= box.y + box.height) return undefined;
   return top;
 }
 
@@ -618,8 +629,12 @@ export function gestureLine(box: Rect, screen: { gestureBand?: number } | undefi
  * — is no band (fails open): `box` itself.
  */
 export function aboveNavigationBand(box: Rect, screen: { navigationBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
-  const top = screen?.navigationBand;
-  if (top === undefined || top <= box.y || shape.height <= shape.width) return box;
+  return shape.height <= shape.width ? box : cutBelow(box, screen?.navigationBand);
+}
+
+/** `box` ending at the line `top` when that lies higher than its bottom; `box` itself with no line, or one at or above its top. */
+function cutBelow(box: Rect, top: number | undefined): Rect {
+  if (top === undefined || top <= box.y) return box;
   return { ...box, height: Math.max(0, Math.min(box.y + box.height, top) - box.y) };
 }
 

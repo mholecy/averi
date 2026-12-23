@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
-import { iosGestureBand } from '../../src/adapters/ios-screen-bands.js';
+import { iosGestureBand, iosSidewaysGestureBand } from '../../src/adapters/ios-screen-bands.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { WdaServer } from '../../src/adapters/wda.js';
@@ -362,7 +362,8 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const { screen, safeArea } = state;
       const held = screen.width > screen.height ? 'sideways' : 'upright';
       const band = iosGestureBand(screen);
-      const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, tabledPortraitBottom: band === undefined ? 0 : Math.max(screen.width, screen.height) - band, drags: [] as unknown[] };
+      const sidewaysBand = iosSidewaysGestureBand(screen);
+      const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, tabledPortraitBottom: band === undefined ? 0 : Math.max(screen.width, screen.height) - band, tabledSidewaysBottom: sidewaysBand === undefined ? 0 : Math.min(screen.width, screen.height) - sidewaysBand, drags: [] as unknown[] };
       // The insets are the app's own word: kept before the device is asked anything more.
       answer.readings.push(reading);
       const dump = (source: 'wda' | 'idb', read: () => Promise<string>) =>

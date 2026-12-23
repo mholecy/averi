@@ -15,6 +15,8 @@ gesture insets are not kept out of a stroke's touch-down; none in the corpus lie
 (A227, measurement): an injected inward drag from a side inset is taken as back; still no side guard (below).
 Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zone left the app; A201's keep-out stays (below).
 Amended 2026-12-12 (A228): a raw `swipe` moving inward from Android's side gesture insets gets the ⚠ note iOS's zone gets (below).
+Amended 2026-12-23 (A188): on WDA a list of rows that name nothing is a main scroller when its frames run on past it (below).
+Amended 2026-12-23 (A219): on iOS the home indicator's zone is told for a screen held sideways too; the drags measured in it change no rule (below).
 
 ## Context
 
@@ -1241,9 +1243,9 @@ before.
 **Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
 drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own scroll
 view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the target is
-read: the screen box holds. A WDA list whose rows are bare unnamed `container`s with no content of their own would read
-as empty and be left out: none of the committed captures holds one. Gate C owed: the WDA strokes are unit- and
-golden-pinned only (an empty-state table among them).
+read: the screen box holds. A WDA list whose rows are bare unnamed `container`s with no content of their own read as
+empty and was left out: measured and closed by A188 (below). Gate C owed: the WDA strokes are unit- and golden-pinned
+only (an empty-state table among them).
 
 ## Amendment: D89 — the strokes before a read, measured (2026-12-11)
 
@@ -1479,8 +1481,8 @@ read by the strokes alone; the tap, the stop and the pixel assert keep `clearOfS
 | The keyboard-dismissal drag under a 14-pt bar at 860 | from y 846 | from y 830 |
 | Android, any | as D90 | unchanged (no `gestureBand`) |
 
-Landscape is not tabled (its bottom inset is 21 pt): the bands are read in portrait only, and on a box not taller than
-wide no line is drawn (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts (its gesture band describe),
+Landscape was not tabled here; A219 (below) measured its bottom inset, 20 pt, and draws the line there too. The system
+bands are still read in portrait only (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts (its gesture band describe),
 tests/interact/flush-check.test.ts, tests/interact/keyboard-dismissal.test.ts and tests/mcp/tool-text.test.ts; the
 rounds in tests/interact/scroll-rounds.test.ts, the reply in tests/mcp/tools.test.ts, the table in
 tests/adapters/ios.test.ts.
@@ -1508,8 +1510,8 @@ would lie clear of the zone: the Button ending at 793–815 had its line at 817�
 lane is MIN_PRESS_LANE wide on every side. None in the sweep. Closed by A223 (below). (5) The line is drawn for a touch-down in the zone only: a stroke that touches down above it may lift
 off inside it (a finger moving down over a list flush with the bottom), which iOS is not known to take as a system
 gesture — the go-home drag starts in the zone; on the lab simulator three such lift-offs reached the app (A218, below). A `within` naming a scroll view wholly in the zone is
-resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line is drawn; a stroke on a landscape iPhone may
-still touch down in its 21-pt zone. Gate C owed with D90's.
+resolved, and then refused `noRoom` by the plan; refused before any swipe since A221 (below). (6) Landscape: no line was drawn; closed by A219
+(below), which measured the zone there at 20 pt. Gate C owed with D90's.
 
 ## Amendment: A221, A223 — a `within` in the zone refused up front; a lane the zone's line ends (2026-12-12)
 
@@ -1712,7 +1714,8 @@ they speak of the simulator (`src/adapters/types.ts#DeviceScreen`,
 `src/interact/keyboard-dismissal.ts#blankPoint`). The lift-off rows confirm A201's rule reads touch-downs only: a stroke
 lifting off in the zone reached the app.
 
-**Residuals.** (1) The zone for a drag on a real device, and on another runtime, is not measured. The probe's A218 part
+**Residuals.** (1) The zone for a drag on a real device, and on another runtime, is not measured (A219, below, adds two
+devices and the sideways screen, on the same iOS 27.0). The probe's A218 part
 reruns as is on any simulator. (2) Reopen relaxing the line if the `zone` stop or the ⚠ note is met on a real app's
 tree. The relaxed rule would be a touch-down allowed down to the screen's bottom, `StrokeAsk.gestureTop` unset; it
 would need the same drags to stay in the app on every runtime averi supports, and a check before each stroke. A rule
@@ -1803,3 +1806,80 @@ note's line for "mainly sideways". Where between it and A227's vertical control 
 back is not measured. (3) An app's gesture exclusion rects (A220's (2)) hand part of an inset back. The note does not
 read them, and may then warn of a back that does not come. (4) A kept inset narrower than the device's present one
 (the back sensitivity raised since the read) misses a start between the two: no peek, no note.
+
+## Amendment: A188 — a WDA list of rows that name nothing (2026-12-23)
+
+**Context.** A178 leaves out a WDA scroll view that lists no content, and its residual was a list of bare rows. The
+owner's run measured three on iOS 27.0 (docs/truth/live-records/ios-measure/a188):
+
+| List | What WebDriverAgent lists in it |
+| --- | --- |
+| React Native ScrollView `0,124 402x751` | 24 unnamed `Other` rows, 370x89, in a wrapper `0,124 402x2305`; scroll bars |
+| SwiftUI ScrollView `0,114 402x760` | one unnamed frame `0,114 402x2297`; scroll bars |
+| UIKit Table `0,114 402x726` | scroll bars only |
+
+All three were left out, so the strokes went over the screen box.
+
+**Decision.** Unnamed frames count as content when they run on past the scroll view on one axis
+(`src/ui-tree/scroll-containers.ts#contentAxis`, the evidence `scrollAxis` already reads: a frame past the edge by a
+quarter of the view's side, or a same-sized sibling going on past it). So the first two lists are main scrollers. Their
+strokes move frames, and the end proof reads where the frames end, so the call ends as over any list (ADR 0021). Scroll
+indicators are left out of that evidence: `src/ui-tree/placed.ts#isScrollIndicator`'s shape with a name of its own, in
+any language, since an unnamed wrapper of bare rows has the same shape.
+
+A bare view ranks after every view that lists content, whatever its size, and by drawn area only among its own kind. It
+may be blank: ranked by area alone, a full-screen pager of three blank pages behind a named list `0,300 402x500` took
+the strokes the list had, and they were refused as `across`.
+
+- Not the bare rows themselves: rows that all fit have nowhere to scroll, and the screen box ends the call in two reads.
+- Not the scroll bars. The label's page count is words in the device's language. The thumb's frame is no substitute:
+  the table's vertical bar (3 pages) and horizontal bar (1 page) both list a 7-pt thumb.
+
+**Measured.** Over the 97 committed WDA trees (74 scroll views) exactly two answers change, the first two lists. The
+empty table's wrapper lies at its frame and is still left out.
+
+**Residuals.** A UIKit table of bare rows is still left out: nothing in the tree tells it from an empty one. A bare list
+that passes its frame by less than a quarter, with no row wholly past it, is left out too. On a
+screen whose real list is bare, a smaller view that names content (a chips row) is still the one stroked, as before.
+Not run live: Gate C owed.
+
+## Amendment: A219 — the home indicator's zone on a screen held sideways (2026-12-23)
+
+**Context.** A201's residual (6): the zone was told for the upright screen only, so a stroke on a screen held sideways
+could touch down in it.
+
+**Measured** by the owner's run on four fresh simulators, iOS 27.0 (docs/truth/live-records/ios-measure/a219-*). The
+insets are the lab app's own word:
+
+| Simulator | Size | Bottom inset upright | Sideways |
+| --- | --- | --- | --- |
+| iPhone 17 | 402x874 | 34 | 20 |
+| iPhone Air | 420x912 | 34 | 20 |
+| iPad Pro 11 (M5) | 834x1210 | 20 | 20 |
+| iPad mini (A17 Pro) | 744x1133 | 20 | 20 |
+
+The upright values are the ones A201 tabled (the Air's was the default for an unknown size; it is now tabled).
+
+**The drags.** 72 injected drags (idb and WebDriverAgent, both ways up, the first three simulators), starting above the
+zone, in its middle and 3 pt off the edge, upwards and sideways: none left the app, and the app saw each touch where it
+was sent. This says that injected input did not trigger the system's gesture on iOS 27.0. It says nothing of a finger or of
+another iOS version, both unmeasured. The band is for strokes: a planned stroke that went home would be a silent
+wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the app's, as before.
+
+**Decision.** `src/adapters/types.ts#DeviceScreen` carries `sidewaysGestureBand` beside `gestureBand`
+(`src/adapters/ios-screen-bands.ts#iosSidewaysGestureBand`: the shorter side less 20; 382 on the iPhone 17), for every
+tabled size with a home indicator: the measured ones and their class. A size not tabled gets 21, the largest
+published, as upright it gets 34: never less room than measured.
+`src/ui-tree/geometry.ts#gestureTopOn` picks the line by the shape of the screen box: upright, sideways, or none on a
+square one. So every reader follows: the planned stroke, the probe, the `zone` stop, `within`, the scroll views named
+beside, and the keyboard-dismissal drag. No press lane is searched there still (D90's residual 7): the system bands are
+read upright only.
+
+A raw `swipe` reads no tree, so its ⚠ note takes the screen as sideways only when an x lies past the upright width and
+both ends lie at heights the sideways screen has: (50,600) → (420,600) on the iPhone 17 is an upright stroke.
+
+**Residuals.** (1) Sizes other than the four are taken by class; Apple published 21 for earlier iOS versions, a point
+more. (2) A raw swipe in the sideways zone whose coordinates all fit the upright screen gets no note. (3) An upright
+screen whose tree reads sideways (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs) gets the sideways line;
+its box is wrong already. (4) An iPad split view: a 600x834 pane of the 834x1210 iPad held sideways reads upright, so
+its line is 1190 where the real one is 814, and a stroke there may touch down in the zone. (5) No planned stroke has been run on a sideways simulator.

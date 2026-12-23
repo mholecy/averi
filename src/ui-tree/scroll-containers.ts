@@ -170,18 +170,22 @@ function runsPast(frame: Rect, siblings: readonly UiNode[], axis: ScrollAxis): b
  * The axis `n`'s content runs on past its frame on, when it runs on past on one alone (`scrollAxis`): a node of its
  * content that STRADDLES the frame's edge (`straddles`), or one wholly past it that continues a sibling inside it
  * (`runsPast`). Not any node past the frame: a drawer at x −300, swipe-action buttons past a row's end or a page laid
- * beside a page that fits would read a vertical page horizontal.
+ * beside a page that fits would read a vertical page horizontal. Asked too of a scroll view that lists nothing but
+ * unnamed frames (scroll-clips.ts#Clips.mainScrollViews, A188): frames that run on are content. `aside`: the nodes that
+ * reader leaves out with their subtrees, its scroll indicators.
  */
-function contentAxis(n: UiNode): ScrollAxis | undefined {
+export function contentAxis(n: UiNode, aside: (c: UiNode, parent: UiNode) => boolean = () => false): ScrollAxis | undefined {
   const content: UiNode[] = [];
-  const families: (readonly UiNode[])[] = [n.children];
-  const read = (c: UiNode): void => {
-    if (rectArea(c.rect) > 0) content.push(c);
-    if (scrolls(c)) return;
-    families.push(c.children);
-    c.children.forEach(read);
+  const families: (readonly UiNode[])[] = [];
+  const readUnder = (parent: UiNode): void => {
+    const family = parent.children.filter((c) => !aside(c, parent));
+    families.push(family);
+    for (const c of family) {
+      if (rectArea(c.rect) > 0) content.push(c);
+      if (!scrolls(c)) readUnder(c);
+    }
   };
-  n.children.forEach(read);
+  readUnder(n);
   const runsOn = (axis: ScrollAxis): boolean => content.some((c) => straddles(n.rect, c.rect, axis)) || families.some((f) => runsPast(n.rect, f, axis));
   const pastX = runsOn('horizontal');
   const pastY = runsOn('vertical');

@@ -1445,8 +1445,8 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * 817–839; ADR 0010's A223 amendment). Of several lanes the one whose line
  * lies farthest from the screen's edges is taken, on a tie the right one (iOS's back swipe starts at the left edge)
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
- * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the bands are read
- * in portrait only (ui-tree/geometry.ts#clearForStrokes, a square box not portrait), so `usable` is the box whole
+ * the stroke (`StrokeRefusal`'s `clickable`). On a `box` not taller than wide no lane is searched: the system bands are
+ * read in portrait only (ui-tree/geometry.ts#clearOfSystemBands, a square box not portrait), so `usable` keeps them
  * there, and a lane could lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture
  * handle (y 1024).
  *

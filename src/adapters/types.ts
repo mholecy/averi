@@ -90,12 +90,21 @@ export interface DeviceScreen {
    * the flush check's (interact/stroke-plan.ts#aboveGestureLine; a press
    * lane, ui-tree/geometry.ts#clearForStrokes) and the keyboard-dismissal
    * drag (interact/keyboard-dismissal.ts#blankPoint). A raw `swipe` is sent
-   * as asked, with a warning when it starts there (mcp/tools.ts). In
-   * portrait only. Android's bottom band is `navigationBand`, which takes
+   * as asked, with a warning when it starts there (mcp/tools.ts). A line of
+   * the upright screen; `sidewaysGestureBand` is the turned one's. Android's bottom band is `navigationBand`, which takes
    * both, and every judgement reads.
    * Carried to ui-tree/usable-screen.ts#UsableScreen.
    */
   gestureBand?: number;
+  /**
+   * `gestureBand` of the screen held SIDEWAYS: the band's TOP edge down from
+   * the turned screen's top (ios-screen-bands.ts#iosSidewaysGestureBand; 382
+   * on the 402x874 iPhone 17), for the same strokes. Unset with a home button.
+   * Read only on a box wider than tall
+   * (ui-tree/geometry.ts#gestureLine): the device's size does not say how it
+   * is held, the tree's window does (ui-tree/usable-screen.ts#UsableScreen).
+   */
+  sidewaysGestureBand?: number;
 }
 
 /**

@@ -8,7 +8,7 @@ import { MIN_DRAG_MS } from '../../src/interact/swipe.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
-import { IOS_GESTURE_BAND_INSET, iosGestureBand } from '../../src/adapters/ios-screen-bands.js';
+import { IOS_GESTURE_BAND_INSET, iosGestureBand, iosSidewaysGestureBand } from '../../src/adapters/ios-screen-bands.js';
 import { FIRST_KEY_ALONE_MS, IDB_EMPTY_RETRY_MS, IosAdapter, PGREP_TIMEOUT_MS } from '../../src/adapters/ios.js';
 import { IDB_SETTLE_CADENCE_MS, IdbEmptyTreeError, IdbTreeSource, parseIdbDescribeAll, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
@@ -183,8 +183,8 @@ describe('IosAdapter interactions', () => {
       }),
     });
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(1);
   });
 
@@ -197,8 +197,8 @@ describe('IosAdapter interactions', () => {
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
     await expect(adapter.viewport()).rejects.toThrow(/no screen_dimensions/);
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 402, height_points: 874 } });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
   });
 
@@ -208,10 +208,10 @@ describe('IosAdapter interactions', () => {
     };
     const { fn, calls } = fakeExec(responses);
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
-    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840 });
+    expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 });
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 820, height_points: 1180 } });
-    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160 });
-    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160 });
+    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160, sidewaysGestureBand: 800 });
+    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: 1160, sidewaysGestureBand: 800 });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
   });
 
@@ -1503,9 +1503,31 @@ describe('iosGestureBand — the top line of the home indicator\'s zone, the por
     for (const size of [{ width: 768, height: 1024 }, { width: 810, height: 1080 }, { width: 1112, height: 834 }]) expect(iosGestureBand(size)).toBeUndefined();
   });
 
-  it('a size the table does not hold (the iPhone Air, 420x912): IOS_GESTURE_BAND_INSET, 34, the largest inset — never no band', () => {
+  it('a size the table does not hold (400x900): IOS_GESTURE_BAND_INSET, 34, the largest inset — never no band', () => {
     expect(IOS_GESTURE_BAND_INSET).toBe(34);
-    expect(iosGestureBand({ width: 420, height: 912 })).toBe(912 - IOS_GESTURE_BAND_INSET);
-    expect(iosGestureBand({ width: 912, height: 420 })).toBe(912 - IOS_GESTURE_BAND_INSET);
+    expect(iosGestureBand({ width: 400, height: 900 })).toBe(900 - IOS_GESTURE_BAND_INSET);
+    expect(iosGestureBand({ width: 900, height: 400 })).toBe(900 - IOS_GESTURE_BAND_INSET);
+  });
+});
+
+describe('iosSidewaysGestureBand — the same zone\'s top line on the screen held sideways (A219)', () => {
+  it('both bands lie at the bottom insets the lab app reported on the four measured simulators, iOS 27.0', () => {
+    for (const device of ['iphone-17', 'iphone-air', 'ipad-pro-11', 'ipad-mini']) {
+      const { readings } = JSON.parse(readFileSync(new URL(`../../docs/truth/live-records/ios-measure/a219-${device}/answer.json`, import.meta.url), 'utf8')) as {
+        readings: { held: string; screen: { width: number; height: number }; safeArea: { bottom: number } }[];
+      };
+      expect(readings.map((r) => r.held), device).toEqual(['upright', 'sideways']);
+      for (const { held, screen, safeArea } of readings) {
+        const band = held === 'upright' ? iosGestureBand(screen) : iosSidewaysGestureBand(screen);
+        expect(band, `${device} ${held}`).toBe(screen.height - safeArea.bottom);
+      }
+    }
+  });
+
+  it('the other sizes with a home indicator as the measured ones, 20 pt, whichever way the size is said; none with a home button; 21, the largest published, for a size not tabled', () => {
+    expect(iosSidewaysGestureBand({ width: 393, height: 852 })).toBe(373);
+    expect(iosSidewaysGestureBand({ width: 1366, height: 1024 })).toBe(1004);
+    for (const size of [{ width: 375, height: 667 }, { width: 768, height: 1024 }]) expect(iosSidewaysGestureBand(size)).toBeUndefined();
+    expect([iosSidewaysGestureBand({ width: 400, height: 900 }), iosSidewaysGestureBand({ width: 900, height: 400 })]).toEqual([379, 379]);
   });
 });
