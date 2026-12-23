@@ -1811,6 +1811,16 @@ describe('fillField — a field that shows its hint or placeholder as its value 
         await expect(fillField(masking(dots('••••'), 0, 1), { id: 'pw' }, 'secret', { ...FAST, clear: true })).rejects.toThrow('but the field shows 5 (masked field — compared by length)');
       });
 
+      it.each([
+        ['the mask the source names is another character: the field held nothing', '****', '•', 'it held 0 after focus)'],
+        ['the placeholder is that mask', '••••', '•', 'it held 0 or 4 after focus, its placeholder reading the same)'],
+        ['the source names no mask', '****', undefined, 'it held 0 or 4 after focus, its placeholder reading the same)'],
+      ])('a dropped key, %s', async (_case, placeholder, maskChar, held) => {
+        resetLayout();
+        const fake = new FakeAdapter({ form: screen(el({ role: 'textfield', identifier: 'pw', value: placeholder, placeholder, maskChar, secure: true })) }, 'form');
+        await expect(fillField(masking(fake, 0, 1), { id: 'pw' }, 'secret', FAST)).rejects.toThrow(`(masked field — compared by length; ${held}`);
+      });
+
       it('four characters held already: the reading outgrows the typing, so the append is said', async () => {
         await expect(fillField(masking(dots('••••'), 4), { id: 'pw' }, 'secret', FAST)).resolves.toMatchObject({ readBack: { kind: 'landed' }, maskedAppend: { held: 4 } });
       });
