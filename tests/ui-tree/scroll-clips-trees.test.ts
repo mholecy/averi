@@ -327,10 +327,10 @@ const clipsFor = (tree: UiNode) => {
 describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each dialect\'s own (A178)', () => {
   const fixture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(name, import.meta.url), 'utf8'));
   const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
-  /** The drawn views' rects, ranked (`drawn`: WDA's answer), or the answer's other kind. */
+  /** The drawn views' rects, ranked (`drawn`: WDA's answer), those of bare rows last, or the answer's other kind. */
   const ranked = (tree: UiNode, ofKeyboard: (n: UiNode) => boolean = () => false): readonly UiNode['rect'][] | string => {
     const views = clipsFor(tree).mainScrollViews(screenOf(tree), ofKeyboard);
-    return views.kind === 'drawn' ? views.views.map((v) => v.rect) : views.kind;
+    return views.kind === 'drawn' ? [...views.views, ...views.bare.map((v) => v.node)].map((v) => v.rect) : views.kind;
   };
   const r = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
   /** A row of content at the top of `rect`, 40 pt tall: what a scroll view that lists content holds. */

@@ -1102,8 +1102,8 @@ const overIn = (facts: Pick<TreeFacts, 'scene'>, rect: Rect): Rect[] | undefined
  * no read this round (`facts` undefined), the last plan's; once a read found the target, its scroll views — each cut by
  * what this read draws over it, or by what it carried, when this read has lost its rect — none when it was found in
  * none (the screen box); else the scroll view the caller named (`Memory.named`, D78) or, none named, the screen's main
- * scroll view (`TreeFacts.mainScroller`), then the scroll views nested in it — those the tree tells scroll along
- * `toward` first, then the rest, each largest first (its `ScrollAxes.nested`, text inputs left out:
+ * scroll view for a stroke `toward` (`TreeFacts.mainScroller`), then the scroll views nested in it — those the tree
+ * tells scroll along `toward` first, then the rest, each largest first (its `ScrollAxes.nested`, text inputs left out:
  * ui-tree/scroll-clips.ts#Clips.axesOf) — or none.
  * Told along before unknown: a chips row (a HorizontalScrollView) above a larger feed of unknown axis (a RecyclerView,
  * most likely vertical) is the one a sideways stroke is for.
@@ -1128,11 +1128,12 @@ function candidatesOf(m: Memory, facts: Pick<TreeFacts, 'scene' | 'mainScroller'
   if (m.target !== undefined) return m.target.map(refreshed);
   // The named scroll view (`within`, D78) in place of the main scroll view — this read's cut, or the one it was named
   // with when this read lost its rect — and the scroll views nested in it after it, as the main scroll view's.
+  const way = axisOf(toward);
+  const main = m.named === undefined ? facts.mainScroller(way) : undefined;
   let first: ScrollView;
   if (m.named !== undefined) first = refreshed(m.named);
-  else if (facts.mainScroller !== undefined) first = scrollViewOn(facts, facts.mainScroller);
+  else if (main !== undefined) first = scrollViewOn(facts, main);
   else return [];
-  const way = axisOf(toward);
   const nested = [...(first.axes?.nested ?? [])]
     .sort((a, b) => Number(b.axis === way) - Number(a.axis === way) || rectArea(b.rect) - rectArea(a.rect))
     .map(({ rect }) => scrollViewOn(facts, rect));

@@ -1,3 +1,5 @@
+import type { GestureBand } from './types.js';
+
 /**
  * The bands of an iOS screen, by its size: the status band at the top and the gesture band at the bottom.
  *
@@ -19,9 +21,9 @@
  * Android reports its own, read off the device rather than a table
  * (android-wm.ts#parseStatusBand).
  *
- * And its GESTURE BAND at the bottom (`iosGestureBand`, held sideways
- * `iosSidewaysGestureBand`), by the same kind of table: the home indicator's zone, which the strokes averi plans keep out
- * of and a tap does not (types.ts#DeviceScreen.gestureBand).
+ * And its GESTURE BAND at the bottom (`iosGestureBand`), by the same kind of
+ * table: the home indicator's zone, which the strokes averi plans keep out of
+ * and a tap does not (types.ts#DeviceScreen.gestureBand).
  */
 
 /**
@@ -43,10 +45,8 @@
  * sizes, NOT measured here (where two models share a size and differ — the
  * 375x812 X and 12 mini, 44 and 50; the 414x896 XS Max and XR, 44 and 48 —
  * the smaller). Not in it, stated: the iPhone Air (420x912) and every iPad,
- * which get `IOS_MIN_STATUS_BAND`. The lab app has since reported their top
- * insets, iOS 27.0: 68 on the Air, 32 on the 11-inch iPad Pro (M5) and the
- * iPad mini (docs/truth/live-records/ios-measure/a219-*); where the bar's own
- * hit area ends there is not probed, and they are not carried yet.
+ * which get `IOS_MIN_STATUS_BAND`: where the bar's hit area ends on them is
+ * not probed, and a band too deep would refuse taps on the app's own bar.
  */
 const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
   '402x874': 62,
@@ -152,18 +152,6 @@ const IOS_SAFE_AREA_BOTTOMS: Readonly<Record<string, number>> = {
 export const IOS_GESTURE_BAND_INSET = 34;
 
 /**
- * The gesture band of a screen of this size held upright: the TOP line of
- * its home indicator's zone, the portrait height less `IOS_SAFE_AREA_BOTTOMS`
- * (else `IOS_GESTURE_BAND_INSET`); undefined for a home-button iPhone or
- * iPad, which has none. A line of the upright screen alone; held sideways it
- * is `iosSidewaysGestureBand`'s.
- */
-export function iosGestureBand(screen: { width: number; height: number }): number | undefined {
-  const inset = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)] ?? IOS_GESTURE_BAND_INSET;
-  return inset > 0 ? Math.max(screen.width, screen.height) - inset : undefined;
-}
-
-/**
  * The bottom safe-area inset of a screen held SIDEWAYS, in points, on every
  * device with a home indicator: 20 on all four measured, iOS 27.0 — the iPhone
  * 17 (402x874) and Air (420x912), the 11-inch iPad Pro (M5, 834x1210) and the
@@ -182,13 +170,18 @@ const IOS_SIDEWAYS_INSET = 20;
 const IOS_SIDEWAYS_INSET_UNKNOWN = 21;
 
 /**
- * The gesture band of a screen of this size held sideways: the TOP line of its
- * home indicator's zone there, the shorter side less `IOS_SIDEWAYS_INSET`
- * (382 on the 402x874 iPhone 17), or less `IOS_SIDEWAYS_INSET_UNKNOWN` for a
- * size `IOS_SAFE_AREA_BOTTOMS` does not hold. Undefined with a home button.
+ * The gesture band of a screen of this size, whichever way round it is given:
+ * the TOP line of its home indicator's zone held upright, the longer side less
+ * `IOS_SAFE_AREA_BOTTOMS` (else `IOS_GESTURE_BAND_INSET`), and held sideways,
+ * the shorter side less `IOS_SIDEWAYS_INSET` (else
+ * `IOS_SIDEWAYS_INSET_UNKNOWN`): 840 and 382 on the 402x874 iPhone 17.
+ * Undefined for a home-button iPhone or iPad, which has none.
  */
-export function iosSidewaysGestureBand(screen: { width: number; height: number }): number | undefined {
-  const upright = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)];
-  if (upright === 0) return undefined;
-  return Math.min(screen.width, screen.height) - (upright === undefined ? IOS_SIDEWAYS_INSET_UNKNOWN : IOS_SIDEWAYS_INSET);
+export function iosGestureBand(screen: { width: number; height: number }): GestureBand | undefined {
+  const tabled = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)];
+  if (tabled === 0) return undefined;
+  return {
+    upright: Math.max(screen.width, screen.height) - (tabled ?? IOS_GESTURE_BAND_INSET),
+    sideways: Math.min(screen.width, screen.height) - (tabled === undefined ? IOS_SIDEWAYS_INSET_UNKNOWN : IOS_SIDEWAYS_INSET),
+  };
 }

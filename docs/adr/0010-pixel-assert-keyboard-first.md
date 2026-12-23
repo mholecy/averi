@@ -1426,7 +1426,7 @@ scroll view's or the row's middle, and a vertical one 0.2 of its box from the lo
 and so every list flush with the bottom 80 to 170 pt tall; the flush check's probe (`#planProbe`) the same.
 
 **Decision.** The zone is a fact of the iOS device, told by the adapter as its status band is: `DeviceScreen.gestureBand`
-(`src/adapters/types.ts#DeviceScreen`), the TOP line of the band at the bottom of the portrait screen where a drag is
+(`src/adapters/types.ts#DeviceScreen`; its `upright` line since A219), the TOP line of the band at the bottom of the portrait screen where a drag is
 the system's, `src/adapters/ios-screen-bands.ts#iosGestureBand` by the screen's size: the portrait height less the bottom
 safe-area inset — 34 pt on every iPhone without a home button (840 on the 402x874, the lab simulator's safe area as
 docs/truth/band-probes-2026-10-16.md records it), 20 on every iPad without one (744x1133, 820x1180, 834x1194,
@@ -1831,6 +1831,11 @@ A bare view ranks after every view that lists content, whatever its size, and by
 may be blank: ranked by area alone, a full-screen pager of three blank pages behind a named list `0,300 402x500` took
 the strokes the list had, and they were refused as `across`.
 
+Nor is it the main scroller of a stroke across it (`src/interact/scroll-read.ts#mainScrollerOf` is asked along the
+stroke's axis): with nothing named on the screen, a bare carousel `0,100 402x150` above a bare table `0,300 402x574`
+that lists its scroll bars alone refused every stroke down as `across`. The screen box takes that stroke, as with no
+main scroller. A view that lists content still refuses a stroke across it.
+
 - Not the bare rows themselves: rows that all fit have nowhere to scroll, and the screen box ends the call in two reads.
 - Not the scroll bars. The label's page count is words in the device's language. The thumb's frame is no substitute:
   the table's vertical bar (3 pages) and horizontal bar (1 page) both list a 7-pt thumb.
@@ -1866,8 +1871,8 @@ was sent. This says that injected input did not trigger the system's gesture on 
 another iOS version, both unmeasured. The band is for strokes: a planned stroke that went home would be a silent
 wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the app's, as before.
 
-**Decision.** `src/adapters/types.ts#DeviceScreen` carries `sidewaysGestureBand` beside `gestureBand`
-(`src/adapters/ios-screen-bands.ts#iosSidewaysGestureBand`: the shorter side less 20; 382 on the iPhone 17), for every
+**Decision.** `src/adapters/types.ts#DeviceScreen` carries `gestureBand` as two lines, `upright` (A201's) and `sideways`
+(`src/adapters/ios-screen-bands.ts#iosGestureBand`: the shorter side less 20; 382 on the iPhone 17), the latter for every
 tabled size with a home indicator: the measured ones and their class. A size not tabled gets 21, the largest
 published, as upright it gets 34: never less room than measured.
 `src/ui-tree/geometry.ts#gestureTopOn` picks the line by the shape of the screen box: upright, sideways, or none on a

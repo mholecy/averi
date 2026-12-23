@@ -20,7 +20,7 @@ const wda = (path: string): UiNode => parseWdaSource(read(path));
 const IOS_TRUTH = '../fixtures/truth/ios-iphone17-ios27/';
 const mainOf = (tree: UiNode): Rect | undefined => {
   const keys = keyboardSideNodes(tree);
-  return mainScrollerOf(tree, sceneOf(tree), (n) => keys.has(n));
+  return mainScrollerOf(tree, sceneOf(tree), (n) => keys.has(n), 'vertical');
 };
 const r = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 /** `tree` with no node marked hidden (`UiNode.hidden`): a read in which WDA did not report the presenting list hidden. */

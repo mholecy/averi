@@ -1,4 +1,4 @@
-import { rectArea, usableSize, type DeviceAdapter, type DeviceScreen, type Rect, type UiNode } from '../adapters/types.js';
+import { rectArea, usableSize, type DeviceAdapter, type DeviceScreen, type GestureBand, type Rect, type UiNode } from '../adapters/types.js';
 import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, type ScreenSize } from './geometry.js';
 
 /**
@@ -40,12 +40,12 @@ import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, typ
  *   whatever box the gesture uses.
  * - `box` — the first of `boxes`, the box a reply quotes: the panel as
  *   built, not `oriented`, when the turn is no evidence.
- * - `statusBand`, `navigationBand`, `gestureBand`, `sidewaysGestureBand` — the device's system bands
+ * - `statusBand`, `navigationBand`, `gestureBand` — the device's system bands
  *   (adapters/types.ts#DeviceScreen), carried only when the device's size
  *   is the screen (`from: 'device'`): with the tree's window standing in, no band (the
  *   judgements fail open, as the rest of that path does). The tap, the
  *   stop and the pixel assert judge the first two (standing.ts#Scene); only
- *   a planned stroke reads the gesture bands (geometry.ts#clearForStrokes,
+ *   a planned stroke reads the gesture band (geometry.ts#clearForStrokes,
  *   geometry.ts#gestureLine).
  *
  * Residuals:
@@ -81,10 +81,8 @@ export interface DeviceUsableScreen extends ScreenBoxes {
   readonly statusBand?: number;
   /** adapters/types.ts#DeviceScreen.navigationBand (the band's TOP line). */
   readonly navigationBand?: number;
-  /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP line): a stroke's alone. */
-  readonly gestureBand?: number;
-  /** adapters/types.ts#DeviceScreen.sidewaysGestureBand: `gestureBand` where `oriented` is wider than tall. */
-  readonly sidewaysGestureBand?: number;
+  /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP lines): a stroke's alone. */
+  readonly gestureBand?: GestureBand;
 }
 
 /** A window the tree vouches for stands in for the device's size: no band. */
@@ -93,7 +91,6 @@ export interface WindowUsableScreen extends ScreenBoxes {
   readonly statusBand?: undefined;
   readonly navigationBand?: undefined;
   readonly gestureBand?: undefined;
-  readonly sidewaysGestureBand?: undefined;
 }
 
 /** THE "no device screen" (`treeScreen`): the tree's own screen, no band, and whether a judgement fails open on it. */
@@ -108,7 +105,6 @@ export interface TreeUsableScreen extends ScreenBoxes {
   readonly statusBand?: undefined;
   readonly navigationBand?: undefined;
   readonly gestureBand?: undefined;
-  readonly sidewaysGestureBand?: undefined;
 }
 
 /**
@@ -158,7 +154,6 @@ export function usableScreenOf(device: DeviceScreen | undefined, size: ScreenSiz
       ...(device.statusBand !== undefined && { statusBand: device.statusBand }),
       ...(device.navigationBand !== undefined && { navigationBand: device.navigationBand }),
       ...(device.gestureBand !== undefined && { gestureBand: device.gestureBand }),
-      ...(device.sidewaysGestureBand !== undefined && { sidewaysGestureBand: device.sidewaysGestureBand }),
     };
   }
   if (size !== undefined && size.reliable && size.trustworthyHeight && usableSize(size)) {

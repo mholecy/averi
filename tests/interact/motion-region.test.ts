@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type Point, type Rect, type Stroke, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, type Point, type Rect, type Stroke, type UiNode, type ScrollAxis } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { heldBack, overRegion, regionOf, seeMotion, startLedger, type MotionLedger } from '../../src/interact/motion-ledger.js';
@@ -25,7 +25,7 @@ const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
 /** A tree's facts as the round derives them (scroll-read.ts#TreeFacts): its scene and its largest scroller. */
 const factsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
-  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, () => false) };
+  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, () => false, along) };
 };
 /** A WDA tree of `children` on the phone's screen. */
 const wdaScreen = (children: UiNode[]): UiNode => node({ role: 'container', unclippedFrames: true, rect: { ...PHONE }, children });
