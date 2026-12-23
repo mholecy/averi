@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
@@ -6,25 +7,14 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { byId, tagged } from '../helpers/covers.js';
 
 /**
- * The PREDICTIONS for backlog A232's lab cell rn-rtl (fixtures/apps/rn, Rtl.tsx), pinned before its capture (not
- * captured yet). The dump is SYNTHETIC: the cell's geometry on averi_lab (1080x2220, density 2.75), each view's offset in
- * its parent rounded half up, as React Native rounds it (slot left 28.5 px, so 29; panel 27.5 px down its slot, so 28);
- * each slot's children in the order AOSP's
- * ViewGroup.ViewLocationHolder sorts them under the slot's own direction — right to left the larger right edge first,
- * so K's and N's panel (right 1008) before its target (right 953); left to right the smaller left edge, so C (128)
- * before its panel (183). A capture whose order, marks or verdicts disagree is a finding, not a reason to edit these
- * pins; a bound 1 px off is rounding.
+ * Backlog A232's lab cell rn-rtl (fixtures/apps/rn, Rtl.tsx) as captured on averi_lab. AOSP's ViewGroup.ViewLocationHolder
+ * sorts each slot's children under the slot's own direction: right to left the larger right edge first, so K's and N's
+ * panel (right 1008) before its target (right 953); left to right the smaller left edge, so C (128) before its panel
+ * (183). These expectations were pinned on a synthetic dump before the capture, which gave the same order and bounds.
  */
 const PHONE = { x: 0, y: 0, width: 1080, height: 2220 };
 const ID = 'lab.rn-rtl';
-const view = (tag: string, bounds: string, more = '') => `<node class="android.view.ViewGroup" resource-id="${ID}.${tag}" bounds="${bounds}"${more}/>`;
-const slot = (tag: string, bounds: string, kids: string[]) => `<node class="android.view.ViewGroup" resource-id="${ID}.${tag}.slot" bounds="${bounds}">${kids.join('')}</node>`;
-const CLICKABLE = ' clickable="true"';
-const DUMP = `<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[0,0][1080,2220]">
-  ${slot('K', '[29,248][1052,534]', [view('K.cover', '[183,276][1008,419]'), view('K', '[128,303][953,479]', CLICKABLE)])}
-  ${slot('N', '[29,743][1052,1029]', [view('N.under', '[183,771][1008,914]'), view('N', '[128,798][953,974]', CLICKABLE)])}
-  ${slot('C', '[29,1238][1052,1524]', [view('C', '[128,1293][953,1469]', CLICKABLE), view('C.cover', '[183,1266][1008,1409]')])}
-</node></node></hierarchy>`;
+const DUMP = readFileSync(new URL('../fixtures/truth/android-rn-averi_lab-api33/rn-rtl.xml', import.meta.url), 'utf8');
 
 const node = (t: UiNode, tag: string) => byId(t, `${ID}.${tag}`);
 
@@ -33,6 +23,11 @@ const seen = (t: UiNode, tag: string, panel: string, as: 'over' | 'under') => se
 
 describe('rn-rtl: each slot is sorted by its own direction, so each is marked and its panel asked about', () => {
   const t = parseDump(DUMP);
+
+  it('right to left the panel is listed before its target, left to right after it', () => {
+    const listed = (tag: string) => node(t, `${tag}.slot`).children.map((c) => c.identifier);
+    expect(['K', 'N', 'C'].map(listed)).toEqual([[`${ID}.K.cover`, `${ID}.K`], [`${ID}.N.under`, `${ID}.N`], [`${ID}.C`, `${ID}.C.cover`]]);
+  });
 
   it('the right-to-left slots are marked as the left-to-right one is', () => {
     expect(['K', 'N', 'C'].map((tag) => node(t, `${tag}.slot`).readingOrder)).toEqual([true, true, true]);

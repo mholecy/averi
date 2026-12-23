@@ -945,8 +945,9 @@ Rejected:
   itself, and is wrong of an app without `supportsRtl`.
 
 Measured on the 102 committed dumps, none known to hold a right-to-left run: no mark gained or lost; golden 0 changed.
-**Not proven live**: the lab cell rn-rtl (fixtures/apps/rn/src/Rtl.tsx) is written and not captured yet. Its predictions
-stand on a synthetic dump (tests/ui-tree/draw-order-android-rtl.test.ts).
+On the lab cell rn-rtl (fixtures/apps/rn/src/Rtl.tsx; averi_lab, API 33) both directions are listed as predicted
+(tests/ui-tree/draw-order-android-rtl.test.ts). Live, K under its panel in a right-to-left slot: before, `Tapped` and
+nothing fired; now refused, its panel named (docs/truth/live-records/a232-right-to-left/).
 
 Residual, a weaker guard: two siblings side by side in one stripe, neither holding the other sideways, are sorted under
 one direction or the other however they are listed. A run of such a pair that AOSP did not sort (an unrecognised node

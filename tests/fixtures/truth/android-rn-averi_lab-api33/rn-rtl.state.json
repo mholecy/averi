@@ -1,0 +1,51 @@
+{
+  "cell": "rn-rtl",
+  "ready": true,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "density": 2.75,
+  "frames": {
+    "K": {
+      "x": 128,
+      "y": 303,
+      "width": 825,
+      "height": 176
+    },
+    "K.cover": {
+      "x": 183,
+      "y": 276,
+      "width": 825,
+      "height": 143
+    },
+    "N.under": {
+      "x": 183,
+      "y": 771,
+      "width": 825,
+      "height": 143
+    },
+    "N": {
+      "x": 128,
+      "y": 798,
+      "width": 825,
+      "height": 176
+    },
+    "C": {
+      "x": 128,
+      "y": 1293,
+      "width": 825,
+      "height": 176
+    },
+    "C.cover": {
+      "x": 183,
+      "y": 1266,
+      "width": 825,
+      "height": 143
+    }
+  },
+  "events": []
+}

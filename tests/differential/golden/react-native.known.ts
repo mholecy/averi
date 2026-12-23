@@ -30,6 +30,8 @@ const BANNER_ROLE = `${ANDROID_RN}/rn-banner-role.xml`;
 // V and I, real covers, refused.
 // Red by decision: O, whose wrapper starts inside the header and so lies whole in it, is asked no question; S, a real
 // cover in its row's own colour, is refused on its colour, which truth measures as the row's.
+// rn-rtl (backlog A232, captured 2026-12-23): a target and an opaque panel in a slot sorted right to left (K, N) or left to
+// right (C); the eyes tell K's and C's panel over its target and N's beneath. No known mismatch.
 const WRAPPER = `${ANDROID_RN}/rn-wrapper.xml`;
 const ROW = `${ANDROID_RN}/rn-row.xml`;
 const OFFSET_WRAPPER = 'residual:ADR 0015 residual 6 — a wrapper that starts inside its content reads as drawn over it';
@@ -55,6 +57,7 @@ export const reactNative: KnownFile = {
     [BANNER_ROLE]: 6,
     [WRAPPER]: 30,
     [ROW]: 29,
+    [`${ANDROID_RN}/rn-rtl.xml`]: 7,
     [`${IOS_RN}/rn-field.idb.json`]: 11,
     [`${IOS_RN}/rn-field.wda.json`]: 11,
     [`${IOS_RN}/rn-format.idb.json`]: 9,
