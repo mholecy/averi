@@ -584,6 +584,25 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     }
   });
 
+  it("a pass on an Android secure field's text that is its hint says the tree cannot tell what it holds (A192)", async () => {
+    const WORD = { role: 'textfield', identifier: 'pw', label: 'Password', value: 'Password', placeholder: 'Password', secure: true };
+    const HEDGE = "the text found is the field's placeholder: empty, or holding that very text; the tree cannot tell which";
+    const run = async (spec: Parameters<Verifier['assert']>[0], ...nodes: UiNode[]) => {
+      resetLayout();
+      const { pass, detail } = await new Verifier(new FakeAdapter({ s: screen(...nodes) }, 's'), FAST).assert(spec);
+      return [pass, detail];
+    };
+    for (const spec of [{ element: { id: 'pw' }, text: 'Password' }, { element: { id: 'pw' }, match: '^Pass' }, { element: { text: 'Password' } }]) {
+      expect(await run(spec, el(WORD))).toEqual([true, HEDGE]);
+      // A field whose source says its mask, and one said plain, read as they did.
+      expect(await run(spec, el({ ...WORD, maskChar: '•' }))).toEqual([true, undefined]);
+      expect(await run(spec, el({ ...WORD, secure: false }))).toEqual([true, undefined]);
+    }
+    // The element alone asked: nothing said of what it holds. Another node showing the text decides it by itself.
+    expect(await run({ element: { id: 'pw' } }, el(WORD))).toEqual([true, undefined]);
+    expect(await run({ element: { text: 'Password' } }, el(WORD), el({ role: 'text', label: 'Password' }))).toEqual([true, undefined]);
+  });
+
   it("says a hidden Android field's text that is its hint empty or holding it, and nothing of a plain or partly masked one (A192)", async () => {
     const said = async (over: Parameters<typeof el>[0]) => {
       resetLayout();

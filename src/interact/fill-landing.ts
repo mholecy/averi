@@ -354,7 +354,8 @@ function wholeLandingToo(held: string, e: TextExpectation): boolean {
  *    length lands). Before `unchanged` (A2): no reading of a field whose count was never read says more than that.
  * 1. `unchanged`: the reading is exactly what the field showed when typing began — whatever it is, bullets included
  *    (else such a field would be told "the app transformed the input").
- * 2. `masked`: bullets only, compared by length; `held` without clear.
+ * 2. `masked`: bullets only, compared by length; `held` without clear, and `orHeld` where the field showed a placeholder
+ *    that is itself a mask.
  * 3. `length` of a PARTLY masked reading (Android's show-the-last-character password field, `•••••t`): its content is
  *    not comparable either (hasBullet: • and ● only — `*` and `·` are ordinary text too).
  * 4. `dropped-tail` (D28): the held text is a strict prefix of what the field should hold, grouped by the field
@@ -381,7 +382,12 @@ function differenceOf(observed: string, e: Pick<Expectation, keyof TextExpectati
   const showsTypedCount = observed.length === value.length;
   if (bulletsSaidPlain(observed, e)) return { kind: 'masked-said-plain' };
   if (observed === e.before) return { kind: 'unchanged' };
-  if (isMaskedValue(observed)) return { kind: 'masked', held: clear ? undefined : heldCount(e) };
+  if (isMaskedValue(observed)) {
+    // Showing a placeholder that is a mask, the field held nothing or as many characters: the tree could not tell.
+    const { placeholder } = e;
+    const orHeld = !clear && placeholder !== undefined && e.before === placeholder && isMaskedValue(placeholder) ? placeholder.length : undefined;
+    return { kind: 'masked', held: clear ? undefined : heldCount(e), ...(orHeld !== undefined && { orHeld }) };
+  }
   if (hasBullet(observed)) return showsTypedCount ? { kind: 'length', equal: { why: 'partly-masked' } } : { kind: 'length' };
   const held = heldText(observed, e.placeholder);
   // D28: a reformatted strict prefix with some of the typing in it is a dropped tail, never "transformed".

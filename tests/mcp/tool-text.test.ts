@@ -332,5 +332,7 @@ describe("ui_snapshot's note on a secure field read with no bullet (ADR 0043, th
     const line = (id: string) => `textfield id:${id} (0,40 100x10): its placeholder is 4 bullets, so it reads the same empty or holding 4 typed characters — the tree cannot tell which`;
     expect(snapshotNote(screen(a, b))).toBe([line('a'), line('b')].join('\n'));
     expect(snapshotNote(screen(a, b), { match: { selector: 'id:b', matched: [b] } })).toBe(line('b'));
+    const one = printed({ identifier: 'one', label: null, value: '•', placeholder: '•', maskChar: '•' });
+    expect(snapshotNote(screen(one))).toBe('textfield id:one (0,40 100x10): its placeholder is 1 bullet, so it reads the same empty or holding 1 typed character — the tree cannot tell which');
   });
 });
