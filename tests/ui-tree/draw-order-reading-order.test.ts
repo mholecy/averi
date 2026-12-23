@@ -291,15 +291,32 @@ describe("the parsers mark a listing given in reading order (UiNode.readingOrder
       expect(marked(right(0, 730), { ...B, x: 148 }), 'a row laid right to left').toBeUndefined();
       expect(marked(right(0, 736), B), 'no higher: wherever it starts').toBe(true);
     });
-    it('or when it is no control and centred on it, as a link on its row; a button over its background is not', () => {
-      const link = (r: Partial<UiNode['rect']>): Partial<UiNode> => ({ rect: { x: 292, y: 218, width: 67, height: 44, ...r } });
-      expect(marked(link({})), 'rn-row T').toBe(true);
-      expect(marked(link({ height: 46 })), 'a point off the middle').toBe(true);
-      expect(marked(link({ height: 47 }))).toBeUndefined();
-      expect(marked(link({ y: 216, height: 48 })), '8 above').toBeUndefined();
-      expect(marked(link({ x: 31 })), 'not further right').toBeUndefined();
-      expect(marked({ ...link({}), role: 'button' })).toBeUndefined();
-      expect(marked({ role: 'button', rect: { x: 40, y: 295, width: 170, height: 60 } }, { x: 20, y: 300, width: 200, height: 60 })).toBeUndefined();
+    it('or when it is a link on a row: an accessibility element with a label, in the columns of a frame that holds another node whole, their middles level', () => {
+      const ROW: Partial<UiNode> = { rect: { x: 31, y: 224, width: 340, height: 32 }, identifier: 'row' };
+      const TITLE: Partial<UiNode> = { role: 'text', label: 'F', rect: { x: 43, y: 232, width: 8, height: 16 } };
+      const linked = (link: Partial<UiNode> = {}, r: Partial<UiNode['rect']> = {}, row: Partial<UiNode> = {}, title: Partial<UiNode> = {}) =>
+        markWdaDialect(node({ role: 'container', rect: IPHONE, children: [
+          node({ role: 'container', ...ROW, ...row }),
+          node({ role: 'container', label: 'Clear', sourceAccessible: true, rect: { x: 292, y: 218, width: 67, height: 44, ...r }, ...link }),
+          node({ ...TITLE, role: 'text', ...title }),
+        ] })).readingOrder;
+      expect(linked(), 'rn-row T').toBe(true);
+      expect(linked({}, { height: 46 }), 'a point off the middle').toBe(true);
+      expect(linked({}, { height: 47 })).toBeUndefined();
+      expect(linked({}, { y: 216, height: 48 }), '8 above').toBeUndefined();
+      expect(linked({}, { x: 31 }), 'not further right').toBeUndefined();
+      expect(linked({}, { x: 304 }), 'to the row\'s end').toBe(true);
+      expect(linked({}, { x: 305 }), 'past it').toBeUndefined();
+      expect(linked({ role: 'button' })).toBeUndefined();
+      expect(linked({ label: null }), 'a touch layer; the status bar\'s clock area').toBeUndefined();
+      expect(linked({ sourceAccessible: false })).toBeUndefined();
+      expect(linked({ sourceAccessible: undefined })).toBeUndefined();
+      expect(linked({}, {}, {}, { rect: { x: 43, y: 262, width: 8, height: 16 } }), 'a background with nothing in it').toBeUndefined();
+      for (const rect of [{ x: 30, y: 232, width: 8, height: 16 }, { x: 364, y: 232, width: 8, height: 16 }, { x: 43, y: 223, width: 8, height: 16 }, { x: 43, y: 241, width: 8, height: 16 }])
+        expect(linked({}, {}, {}, { rect }), `a title poking out: ${rect.x},${rect.y}`).toBeUndefined();
+      expect(linked({}, {}, { children: [node({ role: 'text', label: 'F', rect: { x: 43, y: 232, width: 8, height: 16 } })] }), 'a row that nests its content').toBeUndefined();
+      expect(linked({}, {}, { label: 'Row' }), 'a row with a label of its own').toBeUndefined();
+      expect(linked({}, {}, { role: 'button' })).toBeUndefined();
     });
   });
 });

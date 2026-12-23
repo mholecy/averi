@@ -198,7 +198,7 @@ export function markWdaDialect<T extends UiNode>(tree: T): T {
   tree.unclippedFrames = true;
   for (const node of everyNode(tree)) {
     const run = node.children;
-    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child, run[i - 1]))) node.readingOrder = true;
+    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child, run[i - 1], run))) node.readingOrder = true;
   }
   return tree;
 }
@@ -210,15 +210,38 @@ export function markWdaDialect<T extends UiNode>(tree: T): T {
 const ROW_TOP_SLACK = 8;
 
 /**
- * `next` may follow `before` in a listing by tops: it starts no higher; or less than ROW_TOP_SLACK higher and further
- * right, in the same ROW — beside it, or a link on it: no control, their middles level to within a point. A button that
- * starts a little above its own background is neither, so that run keeps its order as draw order.
+ * `next` may follow `before` in `run`, a listing by tops: it starts no higher; or less than ROW_TOP_SLACK higher and
+ * further right, in the same ROW — beside it, or its link (`linkOf`). Any other node that starts a little above the one
+ * it lies on (a button over its background, a layer over a row) ends the order, and the run is kept as drawn.
  */
-function listedAfter({ rect, role }: UiNode, { rect: before }: UiNode): boolean {
-  if (rect.y >= before.y) return true;
-  if (before.y - rect.y >= ROW_TOP_SLACK || rect.x <= before.x) return false;
-  const middle = (r: Rect): number => r.y + r.height / 2;
-  return rect.x >= before.x + before.width || (STRUCTURAL_ROLES.has(role) && Math.abs(middle(rect) - middle(before)) <= 1);
+function listedAfter(next: UiNode, before: UiNode, run: readonly UiNode[]): boolean {
+  const { rect } = next;
+  if (rect.y >= before.rect.y) return true;
+  if (before.rect.y - rect.y >= ROW_TOP_SLACK || rect.x <= before.rect.x) return false;
+  return rect.x >= before.rect.x + before.rect.width || linkOf(next, before, run);
+}
+
+/**
+ * `link` is laid out as the link of `row`: in its columns, their middles level to within a point. WDA gives a link no role
+ * or trait of its own (the lab's rn-row: type `Other`, `traits` empty); what tells it is that it is an accessibility
+ * element with a label, and that the row is a bare childless frame holding another node of the run whole, its title.
+ */
+function linkOf(link: UiNode, row: UiNode, run: readonly UiNode[]): boolean {
+  const middle = ({ rect }: UiNode): number => rect.y + rect.height / 2;
+  const right = ({ rect }: UiNode): number => rect.x + rect.width;
+  const bottom = ({ rect }: UiNode): number => rect.y + rect.height;
+  const inRow = (n: UiNode): boolean => n.rect.x >= row.rect.x && right(n) <= right(row) && n.rect.y >= row.rect.y && bottom(n) <= bottom(row);
+  return (
+    STRUCTURAL_ROLES.has(link.role) &&
+    Boolean(link.label) &&
+    link.sourceAccessible === true &&
+    right(link) <= right(row) &&
+    Math.abs(middle(link) - middle(row)) <= 1 &&
+    STRUCTURAL_ROLES.has(row.role) &&
+    !row.label &&
+    row.children.length === 0 &&
+    run.some((n) => n !== row && inRow(n))
+  );
 }
 
 function unwrapEnvelope(value: unknown): WdaElement {

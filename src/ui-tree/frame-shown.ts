@@ -1,6 +1,7 @@
-import { KEYBOARD_ROLE, sameRectWithinPixel, STRUCTURAL_ROLES, type Rect } from '../adapters/types.js';
+import { KEYBOARD_ROLE, STRUCTURAL_ROLES, type Rect } from '../adapters/types.js';
 import { containsPoint, rectWithin, subtract } from './geometry.js';
-import type { Placed } from './placed.js';
+import { ROUNDING } from './listed-beside.js';
+import { wrapsSibling, type Placed } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import { tapPoint } from './selectors.js';
 
@@ -23,17 +24,19 @@ const besideInRun = (frame: Placed, target: Placed, ancestry: boolean): boolean 
   STRUCTURAL_ROLES.has(frame.node.role) &&
   frame.node.children.length === 0;
 
-/** `others` together lie over all of `rect`: they alone explain that a node there is not visible. */
+/** `others` together lie over all of `rect`, to within strips ROUNDING wide: they alone explain that a node there is not visible. */
 const over = (rect: Rect, others: readonly Placed[]): boolean =>
-  others.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), [rect]).length === 0;
+  others.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), [rect]).every(({ width, height }) => Math.min(width, height) <= ROUNDING);
 
 /**
- * `frame` is not visible, lies whole in the visible `target`, and nothing else shown beside them lies over all of it: it
- * draws nothing over the target — a wrapper that starts inside its content (rn-wrapper O). With such a node it may be a
- * cover filled by its own content.
+ * `frame` is not visible, has no label, lies whole in the visible `target`, and nothing else shown beside them lies over
+ * all of it: it draws nothing over the target — a wrapper that starts inside its content (rn-wrapper O). With such a node
+ * it may be a cover filled by its own content; with a label it is content itself. Only the run is asked what hides it: a
+ * bare frame that draws and is hidden by something past the run, or unlisted, is taken for a wrapper.
  */
 export const unshownInside = (order: readonly Placed[], frame: Placed, target: Placed, ancestry: boolean): boolean =>
   frame.node.sourceVisible === false &&
+  !frame.node.label &&
   target.node.sourceVisible === true &&
   besideInRun(frame, target, ancestry) &&
   rectWithin(frame.node.rect, target.node.rect) &&
@@ -54,7 +57,7 @@ export interface FramesOver {
  * The frames over `target` (`FramesOver`): each visible, holding it whole and reaching beyond it, while the target is
  * an accessibility element (types.ts#UiNode.sourceAccessible) and not visible (rn-wrapper K, V, I). React Native lists
  * nothing of such an element's beside it, so the frame is no content of the target's — as O is of `O.slot`, a plain
- * View. A frame of the target's own size is not told from one.
+ * View. A frame that reaches beyond it by ROUNDING at most is not told from one.
  *
  * They hide it unless something else explains the flag, the frame then being maybe its own wrapper: the target's centre
  * lies off the screen or past a scroll view that holds it; or other visible nodes of the run, the keyboard, and nodes
@@ -65,7 +68,7 @@ export function framesOver(order: readonly Placed[], target: Placed, ancestry: b
   if (node.sourceVisible !== false || node.sourceAccessible !== true || parent === undefined) return NO_FRAMES_OVER;
   const run = inRunOf(order, target);
   const shown = run.filter((p) => p !== target && p.node.sourceVisible === true);
-  const frames = new Set(shown.filter((p) => besideInRun(p, target, ancestry) && rectWithin(node.rect, p.node.rect) && !sameRectWithinPixel(node.rect, p.node.rect)));
+  const frames = new Set(shown.filter((p) => besideInRun(p, target, ancestry) && rectWithin(node.rect, p.node.rect) && !wrapsSibling(node, p.node, ROUNDING)));
   if (frames.size === 0) return NO_FRAMES_OVER;
   const centre = tapPoint(node);
   let clipped = !containsPoint(order[0].node.rect, centre);
