@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { IOS_APP_PATH } from '../../../scripts/truth/batch/lab-build.js';
-import { buildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH } from '../../../scripts/truth/batch/lab-measure-ios.js';
+import { buildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS } from '../../../scripts/truth/batch/lab-measure-ios.js';
 import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { FakeSeam, labWorld, until, type Answer } from './lab-fakes.js';
 
@@ -22,6 +22,10 @@ class MeasureSeam extends FakeSeam {
   readonly sims = new Map([[OTHER, 'averi-lab iPhone 17']]);
   /** Exit 1 for a call whose words include one of these. */
   fails: string[] = [];
+  /** What a fake capture.ts leaves of each cell's trees. */
+  tree = (cell: string) => `[{"AXUniqueId":"lab.${cell}.P"}]`;
+  /** How many times port 8130 still answers once a leg has failed. */
+  held = 0;
   private made = 0;
   protected answer(cmd: string, args: readonly string[], options: StartOptions): Answer {
     const said = args.join(' ');
@@ -31,6 +35,12 @@ class MeasureSeam extends FakeSeam {
       mkdirSync(app, { recursive: true });
       writeFileSync(join(app, 'cells.json'), readFileSync(join(repo, 'fixtures/apps/cells.json')));
       expect(options.cwd).toContain('fixtures/apps');
+    }
+    if (cmd === 'curl') return this.held-- > 0 ? ok() : { code: 7, out: '', err: '' };
+    if (said.includes('capture.ts')) {
+      const out = args[args.indexOf('--out') + 1];
+      mkdirSync(out, { recursive: true });
+      for (const cell of RN_CELLS) for (const t of ['wda', 'idb']) writeFileSync(join(out, `${cell}.${t}.json`), this.tree(cell));
     }
     if (cmd !== 'xcrun') return ok();
     if (said.startsWith('simctl list runtimes')) return ok(JSON.stringify({ runtimes: [{ identifier: 'com.apple.CoreSimulator.SimRuntime.iOS-27-0', version: '27.0' }] }));
@@ -68,13 +78,15 @@ afterEach(() => {
 const go = (env: Record<string, string> = {}, argv: readonly string[] = []) =>
   labMeasureIos({ argv: ['--out', join(root, 'out'), '--repo', repo, ...argv], env, io: { fs: nodeFs, seam, terminal: (t: string) => void printed.push(t), clock: () => new Date(2026, 11, 23, 10, 0, 0), pid: 4242, graceMs: 5 }, wait: async () => {} });
 const summary = () => readFileSync(join(root, 'out/meta/run-20261223-100000-4242/summary.txt'), 'utf8').split('\n');
+const A219 = MEASURED_DEVICES.map((d) => d.leg);
+const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
 const verdicts = () => summary().filter((l) => / verdict: /.test(l)).map((l) => l.replace(/ — .*/, ''));
 const calls = (text: string) => seam.words.filter((w) => w.includes(text));
 
 describe('lab-measure-ios.ts', () => {
   it("every leg measured on simulators of the run, one per device; A230 skipped while its cells are not in the catalog; exit 0", async () => {
     expect(await go()).toBe(0);
-    expect(verdicts()).toEqual(['builds verdict: PASS', 'a188 verdict: PASS', 'a192 verdict: PASS', 'a219 verdict: PASS', 'a230 verdict: SKIP', 'records verdict: PASS']);
+    expect(verdicts()).toEqual(all());
     expect(summary().find((l) => l.startsWith('a230'))).toContain('the catalog has no rn-wrapper, rn-row');
     expect(calls('simctl create')).toHaveLength(1 + MEASURED_DEVICES.length);
     expect(calls('--leg a219').map((w) => w.includes('--no-drags'))).toEqual(MEASURED_DEVICES.map((d) => !d.drags));
@@ -91,7 +103,7 @@ describe('lab-measure-ios.ts', () => {
   it('a leg that fails stops no other; exit 1', async () => {
     seam.fails = ['--leg a188'];
     expect(await go()).toBe(1);
-    expect(verdicts()).toEqual(['builds verdict: PASS', 'a188 verdict: FAIL', 'a192 verdict: PASS', 'a219 verdict: PASS', 'a230 verdict: SKIP', 'records verdict: PASS']);
+    expect(verdicts()).toEqual(all({ a188: 'FAIL' }));
   });
 
   it('the React Native app does not build: the native cells are measured all the same, and the leg says what is missing', async () => {
@@ -102,10 +114,54 @@ describe('lab-measure-ios.ts', () => {
   });
 
   it('a device that does not boot is named and the next ones are measured', async () => {
-    seam.fails = ['simctl bootstatus SIM-1 '];
+    seam.fails = ['simctl bootstatus SIM-2 '];
     expect(await go({ ONLY: 'a219' })).toBe(1);
     expect(calls('--leg a219')).toHaveLength(MEASURED_DEVICES.length - 1);
-    expect(summary().find((l) => l.startsWith('a219'))).toContain('iPhone 17: simctl bootstatus iPhone 17');
+    expect(summary().find((l) => l.startsWith(A219[0]))).toContain('simctl bootstatus iPhone 17');
+  });
+
+  it('ONLY names one device of A219, or all of them by its row', async () => {
+    expect(await go({ ONLY: `${A219[1]},records` })).toBe(0);
+    expect(verdicts()).toEqual([`${A219[1]} verdict: PASS`, 'records verdict: PASS']);
+    expect(calls('--leg a219')).toHaveLength(1);
+    expect(calls('measure-records.ts')).toEqual([expect.stringMatching(new RegExp(`ios-measure ${A219[1]}=[^ ]+$`))]);
+  });
+
+  it('idb and WebDriverAgent are tried on the first simulator before the React Native build; failing, nothing more is built or measured', async () => {
+    expect(await go({ ONLY: 'builds' })).toBe(0);
+    const at = (text: string) => seam.words.findIndex((w) => w.includes(text));
+    expect(at('--leg drivers')).toBeGreaterThan(at('-scheme AveriLab '));
+    expect(at('--leg drivers')).toBeLessThan(at('AveriLabRN.xcworkspace'));
+    rmSync(join(root, 'out'), { recursive: true });
+    seam.words.length = 0;
+    seam.fails = ['--leg drivers'];
+    expect(await go()).toBe(3);
+    expect(calls('AveriLabRN')).toEqual([]);
+    expect(calls('--leg a')).toEqual([]);
+  });
+
+  it("a leg killed at its bound: that simulator's WebDriverAgent ended and its port seen refused before the next leg", async () => {
+    seam.fails = ['--leg a188'];
+    seam.held = 2;
+    await go({ ONLY: 'a188,a192' });
+    const from = seam.words.findIndex((w) => w.includes('--leg a188'));
+    const to = seam.words.findIndex((w) => w.includes('--leg a192'));
+    const between = seam.words.slice(from + 1, to).filter((w) => /^(pkill|curl)/.test(w));
+    expect(between).toEqual(['pkill -f xcodebuild .*id=SIM-1', 'pkill -f Devices/SIM-1/.*WebDriverAgentRunner', ...Array<unknown>(3).fill(expect.stringMatching(/^curl .*127\.0\.0\.1:8130\/status$/))]);
+  });
+
+  it('a port that never frees is said with the leg that left it', async () => {
+    seam.fails = ['--leg a188'];
+    seam.held = Infinity;
+    expect(await go({ ONLY: 'a188' })).toBe(1);
+    expect(summary().find((l) => l.startsWith('a188'))).toContain('port 8130 still answers');
+  });
+
+  it("a capture whose trees show none of the cell's own nodes fails", async () => {
+    catalog('{"cells":[{"id":"rn-wrapper"},{"id":"rn-row"}]}\n');
+    seam.tree = (cell) => (cell === 'rn-row' ? '[]' : `lab.${cell}.P`);
+    expect(await go({ ONLY: 'a230' })).toBe(1);
+    expect(summary().find((l) => l.startsWith('a230'))).toContain('rn-row.wda.json, rn-row.idb.json');
   });
 
   it('interrupted in a leg: its simulator ended, exit 130', async () => {
@@ -118,13 +174,21 @@ describe('lab-measure-ios.ts', () => {
     expect(calls('simctl delete')).toEqual(['xcrun simctl delete SIM-1']);
   });
 
-  it('ONLY=builds creates no simulator; a device given is refused before anything is done', async () => {
+  it('ONLY=builds leaves none of its one simulator; a device given is refused before anything is done', async () => {
     expect(await go({ ONLY: 'builds' })).toBe(0);
-    expect(calls('simctl create')).toEqual([]);
+    expect(calls('simctl create')).toHaveLength(1);
     seam.words.length = 0;
     expect(await go({}, ['--udid', 'X'])).toBe(2);
     expect(printed.join('')).toContain('on simulators it creates, and on no other');
     expect(seam.words.filter((w) => !w.startsWith('git '))).toEqual([]);
+  });
+
+  it("another measurement's simulator still listed is named, not touched, and may be running", async () => {
+    seam.sims.set('THEIRS', 'averi-lab measure iPhone 17 (theirs)');
+    expect(await go({ ONLY: 'builds' })).toBe(0);
+    expect(calls('THEIRS')).toEqual([]);
+    expect(printed.join('') + readFileSync(join(root, 'out/steps.log'), 'utf8')).toMatch(/another measurement.*running.*xcrun simctl delete THEIRS/);
+    seam.sims.delete('THEIRS');
   });
 
   it('buildSteps: npm and pods only when what is installed is not what the lock says', () => {

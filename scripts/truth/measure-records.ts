@@ -8,8 +8,8 @@ import { hostPaths, scrub, type Sub } from '../release/clean-log.js';
 
 /**
  * The owner's iOS measurement kept in the repo (batch/lab-measure-ios.ts's last block): each leg's folder of the run
- * copied to MEASURE_RECORDS/<leg>, in place of an earlier run's, every text scrubbed of host paths
- * (release/clean-log.ts) — a leg with no folder keeps what an earlier run left. An agent reads `answer.json` first.
+ * copied to MEASURE_RECORDS/<leg>, every text scrubbed of host paths (release/clean-log.ts), in place of an earlier
+ * run's unless that one measured more (keepBetter) — a leg with no folder keeps what an earlier run left. An agent reads `answer.json` first.
  *
  *   node --import tsx scripts/truth/measure-records.ts --to <records dir> <leg>=<dir> …
  */
@@ -36,6 +36,30 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
   return kept;
 }
 
+/** How much a leg's folder holds: what its answer, or its capture's manifest, says is missing and how many it read. */
+function measuredIn(dir: string): { missing: number; readings: number } {
+  const said = (file: string) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, unknown[] | undefined>;
+    } catch {
+      return undefined; // Not written: the leg was cut short, or it is the other kind.
+    }
+  };
+  const answer = said('answer.json');
+  if (answer !== undefined) return { missing: answer.missing?.length ?? 0, readings: answer.readings?.length ?? 0 };
+  const manifest = said('manifest.json');
+  if (manifest !== undefined) return { missing: manifest.failed?.length ?? 0, readings: manifest.captures?.length ?? 0 };
+  return { missing: Infinity, readings: 0 };
+}
+
+/** `keep`, unless `to` holds a record with less missing, or with more read: that one is left, and why. */
+export function keepBetter(from: string, to: string, subs: readonly Sub[]): { files: number } | { left: string } {
+  const [now, had] = [measuredIn(from), measuredIn(to)];
+  if (now.missing <= had.missing && now.readings >= had.readings) return { files: keep(from, to, subs) };
+  const said = (m: typeof now) => (m.missing === Infinity ? 'cut short' : `${m.missing} missing, ${m.readings} read`);
+  return { left: `the earlier record left (${said(had)}), this run's being poorer (${said(now)})` };
+}
+
 if (isMain(import.meta.url)) {
   const { values, positionals: legs } = parseArgs({ options: { to: { type: 'string' } }, allowPositionals: true });
   const { to } = values;
@@ -43,5 +67,8 @@ if (isMain(import.meta.url)) {
   const real = (p: string) => (existsSync(p) ? realpathSync(p) : p);
   const pairs = legs.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)] as const).filter(([, dir]) => existsSync(dir) && readdirSync(dir).length > 0);
   const subs = hostPaths({ repo: fileURLToPath(new URL('../..', import.meta.url)), tmp: tmpdir(), home: homedir(), real }, pairs.map(([leg, dir]) => [dir, `<${leg}>`] as const));
-  for (const [leg, dir] of pairs) console.log(`${leg}: ${keep(dir, join(to, leg), subs)} files`);
+  for (const [leg, dir] of pairs) {
+    const r = keepBetter(dir, join(to, leg), subs);
+    console.log(`${leg}: ${'files' in r ? `${r.files} files` : r.left}`);
+  }
 }

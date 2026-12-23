@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Run } from './batch/bounded.js';
-import { companionPattern, disconnectArgv } from './batch/lab-lines.js';
+import { companionPattern, disconnectArgv, wdaKillPatterns } from './batch/lab-lines.js';
 import { exitText, failedCall } from './batch/words.js';
 import { LAB_SIMULATOR_PREFIX, pause } from './lab-device.js';
 
@@ -62,6 +62,32 @@ export function registryUdids(file = '/tmp/idb/state'): string[] | undefined {
   }
 }
 
+/** How often, a second apart, the port is asked whether a WebDriverAgent that was ended still holds it. */
+const PORT_ASKS = 20;
+/** curl's exit when nothing listens. */
+const CURL_REFUSED = 7;
+
+/** One simulator's WebDriverAgent ended by that simulator's udid: its xcodebuild, then the runner inside it. */
+async function killWda(run: Run, udid: string): Promise<void> {
+  const [, runner] = wdaKillPatterns(udid);
+  for (const pattern of [`xcodebuild .*id=${udid}`, runner]) await run('pkill', ['-f', pattern], { secs: 10 });
+}
+
+/**
+ * After a leg that failed: its simulator's WebDriverAgent ended and MEASURE_WDA_PORT seen to refuse. A leg killed at
+ * its bound leaves its xcodebuild, a process group of its own, serving on the port, and every later leg would be
+ * refused there. Why the port is not free; undefined when it is.
+ */
+export async function endWda(run: Run, udid: string, wait: (ms: number) => Promise<unknown> = pause): Promise<string | undefined> {
+  await killWda(run, udid);
+  for (let asked = 0; asked < PORT_ASKS; asked++) {
+    const r = await run('curl', ['-s', '-o', '/dev/null', '-m', '2', `http://127.0.0.1:${MEASURE_WDA_PORT}/status`], { secs: 10 });
+    if (r.code === CURL_REFUSED) return undefined;
+    await wait(1000);
+  }
+  return `port ${MEASURE_WDA_PORT} still answers, so the legs after it will be refused there`;
+}
+
 export type Made = { ok: true; udid: string; name: string } | { ok: false; why: string };
 
 /** One run's simulators; `mark` tells them from another run's. */
@@ -99,14 +125,14 @@ export class ScratchSims {
 
   /**
    * This run's simulators ended — `only` one, or every one simctl lists under this run's mark (so one whose creation an
-   * interrupt cut short is found too): its WebDriverAgent's xcodebuild, its idb companion and registry entry, then the
+   * interrupt cut short is found too): its WebDriverAgent, its idb companion and registry entry, then the
    * simulator, deleted. Whys of what is left, each with the command that ends it by hand.
    */
   async end(run: Run, only?: string): Promise<{ ended: number; whys: string[] }> {
     const mine = (await listedSims(run)).filter((d) => d.name.startsWith(SCRATCH_PREFIX) && d.name.endsWith(`(${this.mark})`) && (only === undefined || d.udid === only));
     const whys: string[] = [];
     for (const { udid } of mine) {
-      await run('pkill', ['-f', `xcodebuild .*id=${udid}`], { secs: 10 });
+      await killWda(run, udid);
       await run('pkill', ['-f', companionPattern(udid)], { secs: 10 });
       await run('idb', disconnectArgv(udid), { secs: 10 });
       await run('xcrun', ['simctl', 'shutdown', udid]);

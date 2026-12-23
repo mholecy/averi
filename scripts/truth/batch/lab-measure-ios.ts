@@ -2,13 +2,13 @@ import { dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { LAB_APP } from '../lab-device.js';
 import { MEASURE_RECORDS } from '../measure-records.js';
-import { MEASURE_WDA_PORT, registryUdids, ScratchSims, SCRATCH_PREFIX, listedSims } from '../scratch-sims.js';
+import { endWda, MEASURE_WDA_PORT, registryUdids, ScratchSims, SCRATCH_PREFIX, listedSims } from '../scratch-sims.js';
 import type { LabApp } from '../schema.js';
 import type { Run } from './bounded.js';
 import { siblingDir } from './lab-a41-ios.js';
 import { IOS_APP_PATH } from './lab-build.js';
 import { CATALOG_PATH, cellsWhy } from './lab-lines.js';
-import { runBatch, type Block, type BlockCtx, type NeedCtx, type NeedSpec } from './runner.js';
+import { runBatch, type Block, type NeedCtx, type NeedSpec } from './runner.js';
 import { configOf, type NeedResult } from './runner-lines.js';
 import { selectBlocks } from './select.js';
 import { standingExitOf, type StandingExit, type StandingOptions } from './standing.js';
@@ -20,10 +20,14 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * block of its own, and one that fails stops no other:
  *
  * - `a188`, `a192`: scripts/truth/measure-ios.ts's legs on a fresh iPhone 17, native and React Native cells;
- * - `a219`: its leg on a fresh simulator per device (MEASURED_DEVICES), created and deleted in turn;
+ * - `a219-…`: its leg on a fresh simulator of each device (MEASURED_DEVICES), a block a device;
  * - `a230`: scripts/truth/capture.ts over the React Native cells rn-wrapper and rn-row — SKIP while the checkout's
  *   catalog has none (their branch not merged);
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
+ *
+ * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
+ * builds the lab's WebDriverAgent when there is none), then the long React Native build. Where the two do not work,
+ * nothing more is built or measured. A leg that fails has its simulator's WebDriverAgent ended before the next one.
  *
  * It takes no simulator from its caller: scripts/truth/scratch-sims.ts creates each, named for this run, and the run's
  * last step deletes whatever carries that name, on a Ctrl-C too. WebDriverAgent runs on MEASURE_WDA_PORT, so neither
@@ -32,27 +36,32 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  *
  *     npm run truth:measure:ios -- --out <dir outside the checkout>
  *
- * `ONLY=a188,records` runs those blocks; `ONLY=builds` builds the two lab apps and touches no simulator, so that a
- * later run finds them built. On main as committed (the checkout precondition). Exit 0: every block PASSed, or SKIPped
- * for its reason; 1 a FAIL; 2 refused; 3 unproven; 130 interrupted.
+ * `ONLY=a188,records` runs those blocks, `ONLY=a219` every device's, `ONLY=a219-iphone-air` one's; `ONLY=builds` leaves
+ * all built for a later run, its one simulator deleted. On main as committed (the checkout precondition). Exit 0: every
+ * block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven; 130 interrupted.
  */
 
-/** A219's devices: the simctl device type, and whether the drags run there or its insets are read alone. */
+/**
+ * A219's devices: the block and its record's folder (`leg`), the simctl device type, and whether the drags run there or
+ * its insets are read alone.
+ */
 export const MEASURED_DEVICES = [
-  { model: 'iPhone 17', type: 'iPhone-17', drags: true },
-  { model: 'iPhone Air', type: 'iPhone-Air', drags: true },
-  { model: 'iPad Pro 11-inch (M5)', type: 'iPad-Pro-11-inch-M5-12GB', drags: true },
-  { model: 'iPad mini (A17 Pro)', type: 'iPad-mini-A17-Pro', drags: false },
+  { leg: 'a219-iphone-17', model: 'iPhone 17', type: 'iPhone-17', drags: true },
+  { leg: 'a219-iphone-air', model: 'iPhone Air', type: 'iPhone-Air', drags: true },
+  { leg: 'a219-ipad-pro-11', model: 'iPad Pro 11-inch (M5)', type: 'iPad-Pro-11-inch-M5-12GB', drags: true },
+  { leg: 'a219-ipad-mini', model: 'iPad mini (A17 Pro)', type: 'iPad-mini-A17-Pro', drags: false },
 ] as const;
 const typeId = (type: string): string => `com.apple.CoreSimulator.SimDeviceType.${type}`;
 
 export const RN_CELLS = ['rn-wrapper', 'rn-row'] as const;
 export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release-iphonesimulator/AveriLabRN.app';
-export const LEGS = ['a188', 'a192', 'a219', 'a230'] as const;
-export type LegId = (typeof LEGS)[number];
+export const LEGS: readonly string[] = ['a188', 'a192', ...MEASURED_DEVICES.map((d) => d.leg), 'a230'];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
-/** Bounds in seconds: about three times a leg's expected length, and the builds' as lab-build.ts bounds one. */
-const LEG_SECS = { a188: 600, a192: 900, a219: 900, a230: 900 } as const;
+/**
+ * Bounds in seconds: about three times a leg's expected length, and the builds' as lab-build.ts bounds one; `drivers`
+ * holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes).
+ */
+const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900 } as const;
 const BUILD_SECS = 2400;
 const NODE_MAJOR = 22;
 
@@ -61,7 +70,10 @@ const BUILD_NEED: Record<LabApp, string> = { native: 'native-build', 'react-nati
 
 const tsx = (repo: string, script: string): string[] => ['--import', 'tsx', join(repo, 'scripts/truth', script)];
 
-/** The steps that build an app, in order: each a command, its folder in the checkout and whether it is needed now. */
+/**
+ * The steps that build an app, in order, each a command and its folder in the checkout. npm's and CocoaPods' installs
+ * are left out when what they install is there.
+ */
 export function buildSteps(app: LabApp, has: (path: string) => boolean, same: (a: string, b: string) => boolean): { cmd: string; args: string[]; cwd: string }[] {
   const generic = ['-destination', 'generic/platform=iOS Simulator'];
   if (app === 'native') {
@@ -110,8 +122,10 @@ function buildOnce(app: LabApp): (c: NeedCtx) => Promise<NeedResult> {
 const legDir = (blockDir: string): string => join(blockDir, 'readings');
 
 export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
-  const config = configOf(o.argv, o.env, o.repo);
-  const selected = selectBlocks(MEASURE_BLOCK_IDS, o.env.ONLY);
+  // The row's name stands for each of its devices' blocks.
+  const only = o.env.ONLY?.split(/[\s,]+/).flatMap((n) => (n === 'a219' ? MEASURED_DEVICES.map((d) => d.leg) : [n])).join(',');
+  const config = configOf(o.argv, only === undefined ? o.env : { ...o.env, ONLY: only }, o.repo);
+  const selected = selectBlocks(MEASURE_BLOCK_IDS, only);
   const wanted = selected.ok ? selected.wanted : [];
   const sims = new ScratchSims(`${(o.io?.clock ?? (() => new Date()))().toISOString().replace(/\D/g, '')}-${o.io?.pid ?? process.pid}`, o.wait);
   const registry = registryUdids();
@@ -132,35 +146,43 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     return made;
   };
 
+  /** A leg's script run on `udid`: why it is not whole, or undefined. Failed, its WebDriverAgent is ended. */
+  const script = async (c: NeedCtx, udid: string, args: readonly string[], secs: number, log: string): Promise<string | undefined> => {
+    const r = await c.bounded(process.execPath, args, { secs, cwd: c.config.repo, log });
+    if (!failedCall(r)) return undefined;
+    const held = await endWda(c.bounded, udid, o.wait);
+    return `${exitText(r)} (${log})${held === undefined ? '' : `; ${held}`}`;
+  };
+
+  /** measure-ios.ts run for one leg: why it is not whole, or undefined. */
+  const probe = async (c: NeedCtx, dir: string, leg: keyof typeof LEG_SECS, udid: string, extra: readonly string[] = []): Promise<string | undefined> => {
+    const out = legDir(dir);
+    const why = await script(c, udid, [...tsx(c.config.repo, 'measure-ios.ts'), '--leg', leg, '--udid', udid, '--out', out, ...extra], LEG_SECS[leg], join(dir, `${leg}.log`));
+    if (why === undefined) return undefined;
+    let missing: string[] = [];
+    try {
+      missing = (JSON.parse(c.fs.read(join(out, 'answer.json')) ?? '{}') as { missing?: string[] }).missing ?? [];
+    } catch {
+      // Cut short in its writing: the exit says the rest.
+    }
+    return `${missing.length > 0 ? `missing ${missing.length}, first: ${missing[0].replace(/[\r\n]+/g, ' ')}; ` : ''}${why}`;
+  };
+
   const needs: Record<string, NeedSpec> = {
     [BUILD_NEED.native]: { check: builds.native, alive: builds.native },
-    [BUILD_NEED['react-native']]: { check: builds['react-native'], alive: builds['react-native'] },
     [IPHONE]: {
       async check(c) {
         const made = await make(c.bounded, 'iPhone 17', 'iPhone-17');
         if (!made.ok) return made;
         iphone = made.udid;
-        return { ok: true, how: `${made.name} created and booted` };
+        const why = (await install(c, iphone, 'native')) ?? (await probe(c, c.labDir, 'drivers', iphone));
+        return why === undefined ? { ok: true, how: `${made.name} created and booted; idb and WebDriverAgent read the lab app` } : { ok: false, why: `idb and WebDriverAgent tried on ${made.name}: ${why}` };
       },
       async alive(c) {
         const r = await c.bounded('xcrun', ['simctl', 'bootstatus', iphone!]);
         return failedCall(r) ? { ok: false, why: `simctl bootstatus: ${exitText(r)}` } : { ok: true, how: 'booted' };
       },
     },
-  };
-
-  /** measure-ios.ts run for one leg: why it is not whole, or undefined. */
-  const probe = async (ctx: BlockCtx, leg: 'a188' | 'a192' | 'a219', udid: string, out: string, extra: readonly string[]): Promise<string | undefined> => {
-    const log = join(ctx.dir, `${leg}-${out.split('/').at(-1)}.log`);
-    const r = await ctx.bounded(process.execPath, [...tsx(ctx.config.repo, 'measure-ios.ts'), '--leg', leg, '--udid', udid, '--out', out, ...extra], { secs: LEG_SECS[leg], cwd: ctx.config.repo, log });
-    if (!failedCall(r)) return undefined;
-    let missing: string[] = [];
-    try {
-      missing = (JSON.parse(ctx.fs.read(join(out, 'answer.json')) ?? '{}') as { missing?: string[] }).missing ?? [];
-    } catch {
-      // Cut short in its writing: the exit says the rest.
-    }
-    return `${missing.length > 0 ? `missing ${missing.length}, first: ${missing[0].replace(/[\r\n]+/g, ' ')}` : exitText(r)} (${log})`;
   };
 
   /** A leg over both apps: the native cells needed, React Native's as far as that app builds. */
@@ -178,49 +200,44 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
         else whys.push(`${app}: ${why}`);
       }
       if (apps.length > 0) {
-        const why = await probe(ctx, id, iphone!, legDir(ctx.dir), ['--apps', apps.join(',')]);
+        const why = await probe(ctx, ctx.dir, id, iphone!, ['--apps', apps.join(',')]);
         if (why !== undefined) whys.push(why);
       }
       ctx.verdict(whys.length === 0 ? 'PASS' : 'FAIL', whys.length === 0 ? `${what}: ${join(legDir(ctx.dir), 'answer.json')}` : whys.join('; '));
     },
   });
 
-  const a219: Block = {
-    id: 'a219',
-    label: 'a219 verdict',
-    needs: [BUILD_NEED.native],
+  const a219 = MEASURED_DEVICES.map((d): Block => ({
+    id: d.leg,
+    label: `${d.leg} verdict`,
+    needs: [BUILD_NEED.native, IPHONE],
     noRecords: true,
     async run(ctx) {
-      const whys: string[] = [];
-      for (const d of MEASURED_DEVICES) {
-        ctx.print(`== a219 ${d.model} ==`);
-        const made = await make(ctx.bounded, d.model, d.type);
-        const why = made.ok ? ((await install(ctx, made.udid, 'native')) ?? (await probe(ctx, 'a219', made.udid, join(legDir(ctx.dir), d.type), d.drags ? [] : ['--no-drags']))) : made.why;
-        ctx.step(why === undefined ? 'OK' : 'FAIL', `a219 ${d.model}${why === undefined ? '' : `: ${why}`}`);
-        if (why !== undefined) whys.push(`${d.model}: ${why}`);
-        if (made.ok) await sims.end(ctx.bounded, made.udid);
-      }
-      ctx.verdict(whys.length === 0 ? 'PASS' : 'FAIL', whys.length === 0 ? `${MEASURED_DEVICES.length} devices measured: ${legDir(ctx.dir)}` : whys.join('; '));
+      const made = await make(ctx.bounded, d.model, d.type);
+      const why = made.ok ? ((await install(ctx, made.udid, 'native')) ?? (await probe(ctx, ctx.dir, 'a219', made.udid, d.drags ? [] : ['--no-drags']))) : made.why;
+      ctx.verdict(why === undefined ? 'PASS' : 'FAIL', why ?? `${d.model} measured: ${join(legDir(ctx.dir), 'answer.json')}`);
+      if (made.ok) await sims.end(ctx.bounded, made.udid);
     },
-  };
+  }));
 
   const a230: Block = {
     id: 'a230',
     label: 'a230 verdict',
-    needs: [],
+    needs: [BUILD_NEED.native, IPHONE],
     noRecords: true,
     async run(ctx) {
       const catalog = JSON.parse(ctx.fs.read(join(ctx.config.repo, CATALOG_PATH)) ?? '{"cells":[]}') as { cells: { id: string }[] };
       const absent = RN_CELLS.filter((id) => !catalog.cells.some((c) => c.id === id));
       if (absent.length > 0) return ctx.verdict('SKIP', `the catalog has no ${absent.join(', ')}: merge backlog A230's branch, then run ONLY=a230,records`);
-      const made = iphone === undefined ? await make(ctx.bounded, 'iPhone 17', 'iPhone-17') : { ok: true as const, udid: iphone };
-      if (!made.ok) return ctx.verdict('FAIL', made.why);
-      const unfit = await install(ctx, made.udid, 'react-native');
+      const unfit = await install(ctx, iphone!, 'react-native');
       if (unfit !== undefined) return ctx.verdict('FAIL', unfit);
-      const log = join(ctx.dir, 'capture.log');
-      const args = ['--udid', made.udid, '--app', 'react-native', '--cells', RN_CELLS.join(','), '--wda-port', String(MEASURE_WDA_PORT), '--out', legDir(ctx.dir)];
-      const r = await ctx.bounded(process.execPath, [...tsx(ctx.config.repo, 'capture.ts'), ...args], { secs: LEG_SECS.a230, cwd: ctx.config.repo, log });
-      ctx.verdict(failedCall(r) ? 'FAIL' : 'PASS', failedCall(r) ? `capture.ts: ${exitText(r)} (${log})` : `${RN_CELLS.join(' and ')} captured: ${legDir(ctx.dir)}`);
+      const dir = legDir(ctx.dir);
+      const args = ['--udid', iphone!, '--app', 'react-native', '--cells', RN_CELLS.join(','), '--wda-port', String(MEASURE_WDA_PORT), '--out', dir];
+      const why = await script(ctx, iphone!, [...tsx(ctx.config.repo, 'capture.ts'), ...args], LEG_SECS.a230, join(ctx.dir, 'capture.log'));
+      if (why !== undefined) return ctx.verdict('FAIL', `capture.ts: ${why}`);
+      // Each target of these cells is identified by its cell: a tree without one is of another screen.
+      const off = RN_CELLS.flatMap((cell) => ['wda', 'idb'].map((t) => [cell, `${cell}.${t}.json`])).filter(([cell, file]) => !ctx.fs.read(join(dir, file))?.includes(`lab.${cell}.`)).map(([, file]) => file);
+      ctx.verdict(off.length === 0 ? 'PASS' : 'FAIL', off.length === 0 ? `${RN_CELLS.join(' and ')} captured: ${dir}` : `the captured trees do not show their cell: ${off.join(', ')} (${dir})`);
     },
   };
 
@@ -239,12 +256,16 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   const buildsBlock: Block = {
     id: 'builds',
     label: 'builds verdict',
-    needs: Object.values(BUILD_NEED),
+    needs: [BUILD_NEED.native, IPHONE],
     noRecords: true,
-    run: async (ctx) => ctx.verdict('PASS', 'both lab apps built'),
+    // The long build last, inside the run: a need after a failed one is asked all the same.
+    async run(ctx) {
+      const rn = await builds['react-native'](ctx);
+      ctx.verdict(rn.ok ? 'PASS' : 'INCONCLUSIVE', rn.ok ? 'both lab apps built, idb and WebDriverAgent tried' : `React Native: ${rn.why}`);
+    },
   };
 
-  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), a219, a230, records];
+  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, records];
   const r = await runBatch({
     name: 'lab-measure-ios',
     blocks,
@@ -257,7 +278,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
         const { ended, whys } = await sims.end(run);
         step(whys.length === 0 ? 'NOTE' : 'WARN', `${ended} simulator(s) of this run deleted${whys.length === 0 ? '' : `; left: ${whys.join('; ')}`}`);
         const left = (await listedSims(run)).filter((d) => d.name.startsWith(SCRATCH_PREFIX));
-        if (left.length > 0) step('WARN', `simulators of a measurement still listed: ${left.map((d) => `xcrun simctl delete ${d.udid}`).join('; ')}`);
+        if (left.length > 0) step('WARN', `another measurement's simulators are listed — one may be running now; one left by a run that was killed is deleted by: ${left.map((d) => `xcrun simctl delete ${d.udid}`).join('; ')}`);
         const now = registryUdids();
         const lost = (registry ?? []).filter((u) => !(now ?? []).includes(u));
         if (lost.length > 0) step('WARN', `idb's registry no longer names ${lost.join(', ')}, which it did at the start (not this run's; idb starts a companion again at the next call)`);

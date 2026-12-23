@@ -325,8 +325,10 @@ goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outsi
 (`scripts/truth/batch/lab-measure-ios.ts`; today backlog A188, A192, A219 and A230's iOS half). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
-`answer.json` is read first. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds the lab apps ahead
-of it, and `ONLY=<leg>,records` repeats one leg. Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+`answer.json` is read first, and a poorer run never replaces a richer record. idb and WebDriverAgent are tried on the
+first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
+everything ahead of it, and `ONLY=<leg>,records` repeats one leg (`a219`, or one device of it, such as
+`a219-iphone-air`). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
