@@ -958,10 +958,12 @@ miss, so no `absent:` passes on it. The first other tree writes one stderr line:
 came.
 
 A caller that retries a failed read (`verify/capture.ts#readTreeWithRetry`, five attempts) pays the wait once. The
-source keeps a wait spent whole, and a wrong answer within `SPENT_WAIT_KEPT_MS` (2 s) of its last one fails at once. 2 s
-is longer than the longest pause before a retry (500 ms) plus one `/source` (0.9 to 1.25 s, D48's run). Past 2 s, for
-another app's card, or on a new WebDriverAgent start, the read waits whole again. A read that failed for another reason
-before its wait was spent keeps nothing.
+source keeps a wait spent whole, and a read started within `SPENT_WAIT_KEPT_MS` (2 s) of its last wrong answer fails at
+its first wrong one. 2 s is longer than the longest pause before a retry (500 ms). It is counted to the read's start, so
+a slow `/source` does not make the retry wait again. A read started later, one that meets another app's card, or one on
+a new WebDriverAgent start waits whole again. A read that failed for another reason before its wait was spent keeps
+nothing. Inside one read the wait is one, whatever the card: an app that changes during it does not start it again, so
+it stays bounded, and the error names the last card with the whole wait's time.
 
 The rule judges every read, so a restart in mid-session, `auto` once it chose WebDriverAgent, and a deep link as the
 first call need nothing of their own. An app's tree costs one comparison of the root's label.
@@ -976,7 +978,8 @@ first call need nothing of their own. An app's tree costs one comparison of the 
 
 **Residuals.**
 - How long the wrong tree lasts is unmeasured, so 3 s may be too short. The stderr line gives it from now on,
-  past the bound too when the reads follow within 2 s of each other. Otherwise nothing is written.
+  past the bound too when each read starts within 2 s of the last wrong answer. Otherwise nothing is written. When
+  WebDriverAgent was restarted inside the read, the line's time includes the restart and is not the wrong tree's.
 - The card filling the screen does not prove the app is in front and well: a dark lock screen, Siri or a hung app may
   give the same payload. The read is refused then too. A screenshot still works.
 - The remedy the error names restarts WebDriverAgent, and just after a start is when the wrong tree was recorded.

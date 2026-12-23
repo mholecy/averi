@@ -20,10 +20,10 @@ export const WDA_SETTLE_CADENCE_MS = 300;
 const SPRINGBOARD_REREAD_MS = 200;
 
 /**
- * How long after its last wrong answer a spent wait still counts for the next read (WdaTreeSource.read). Longer than a
- * caller's pause before it tries again (500 ms at most: interact/resolve.ts#DEFAULT_POLL_MS) plus one `/source` (0.9
- * to 1.25 s, D48's run). Past it the caller has moved on, and a wrong tree is a new event. A slower read only waits
- * again.
+ * How long after its last wrong answer a spent wait still counts for a read that starts then (WdaTreeSource.read).
+ * Longer than a caller's pause before it tries again (500 ms at most: interact/resolve.ts#DEFAULT_POLL_MS), with room
+ * for a loaded host. Counted to the read's start, so a slow `/source` does not make a retry wait again. Past it the
+ * caller has moved on, and a wrong tree is a new event.
  */
 const SPENT_WAIT_KEPT_MS = 2_000;
 
@@ -89,7 +89,8 @@ export class WdaTreeSource implements IosTreeSource {
 
   /**
    * The last wait `read` spent whole on SpringBoard's tree: the WDA start and the app's card it was for, its first
-   * wrong answer and its last. A wrong answer for the same two within SPENT_WAIT_KEPT_MS of the last fails at once.
+   * wrong answer and its last. A wrong answer for the same two fails at once in a read
+   * started within SPENT_WAIT_KEPT_MS of the last.
    */
   private spentWait: { generation: number | undefined; bundleId: string; since: number; last: number } | undefined;
 
@@ -106,6 +107,7 @@ export class WdaTreeSource implements IosTreeSource {
    * first other tree says on stderr when it came.
    */
   async read(): Promise<UiNode> {
+    const started = monotonicNow();
     let wait: { generation: number | undefined; since: number } | undefined;
     for (;;) {
       const payload = await this.guarded(() => this.server.source());
@@ -113,7 +115,8 @@ export class WdaTreeSource implements IosTreeSource {
       const now = monotonicNow();
       const generation = this.server.upGeneration();
       const kept = this.spentWait;
-      const spent = kept !== undefined && kept.generation === generation && now - kept.last <= SPENT_WAIT_KEPT_MS ? kept : undefined;
+      const counts = kept?.generation === generation && started - (kept?.last ?? 0) <= SPENT_WAIT_KEPT_MS;
+      const spent = counts ? kept : undefined;
       const app = appUnderSpringBoard(payload);
       if (app === undefined) {
         this.spentWait = undefined;
