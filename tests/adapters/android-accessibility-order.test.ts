@@ -50,19 +50,20 @@ describe('compareByLocation: the stripe comparator of ViewGroup.ViewLocationHold
   });
 });
 
+/** The parent whose edges may cut the children below, and what a pair says either way round: nothing, or which is first. */
+const P = r(100, 100, 200, 200);
+const hidden = (a: Rect, b: Rect): void => {
+  expect([sign(a, b, P), sign(b, a, P)]).toEqual([0, 0]);
+};
+const told = (first: Rect, second: Rect): void => {
+  expect([sign(first, second, P), sign(second, first, P)]).toEqual([-1, 1]);
+};
+
 /**
  * The dump cuts a child to its parent; AOSP sorted it whole. In each pair below, both edges that lie on the parent's own
  * edge may be cut there, so their being equal hides what decided the order: a tie, either way round.
  */
 describe('compareByLocation: two equal edges on the parent\'s own edge decide nothing', () => {
-  const P = r(100, 100, 200, 200);
-  const hidden = (a: Rect, b: Rect): void => {
-    expect([sign(a, b, P), sign(b, a, P)]).toEqual([0, 0]);
-  };
-  const told = (first: Rect, second: Rect): void => {
-    expect([sign(first, second, P), sign(second, first, P)]).toEqual([-1, 1]);
-  };
-
   it('the TOP: rn-wrapper\'s slot, cut to 61 px, listed before its header, cut to 62 — their tops, not their heights, decided', () => {
     const list = r(0, 0, 1080, 2220);
     expect(sign(r(73, 0, 1008, 61), r(73, 0, 1008, 62), list)).toBe(0);
@@ -91,8 +92,10 @@ describe('compareByLocation: two equal edges on the parent\'s own edge decide no
   it('two children wholly out past the RIGHT edge: the tops do not decide', () => {
     hidden(r(200, 120, 200, 160), r(200, 130, 200, 170));
   });
+});
 
-  it('UNEQUAL edges still decide, one of them on the parent\'s edge: the other is whole, and the cut one lies farther out yet', () => {
+describe('compareByLocation: every other pair of edges decides as uncut', () => {
+  it('UNEQUAL edges, one of them on the parent\'s edge: the cut only drew them together', () => {
     told(r(100, 130, 150, 170), r(110, 120, 150, 160)); // left
     told(r(120, 100, 180, 130), r(120, 110, 180, 140)); // top
     told(r(120, 150, 160, 200), r(120, 150, 180, 190)); // bottom: the taller first
@@ -101,7 +104,7 @@ describe('compareByLocation: two equal edges on the parent\'s own edge decide no
     told(r(120, 130, 160, 160), r(110, 200, 150, 200)); // wholly out below, the other whole
   });
 
-  it('EQUAL edges off the parent\'s edge still hand on to the next', () => {
+  it('EQUAL edges off the parent\'s edge hand on to the next', () => {
     told(r(120, 120, 160, 160), r(120, 130, 160, 170));
     told(r(120, 120, 160, 170), r(120, 120, 160, 160));
     told(r(120, 120, 170, 160), r(120, 120, 160, 160));
@@ -265,7 +268,7 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
     return a.x - b.x || a.y - b.y || b.height - a.height || b.width - a.width;
   };
   const PARENT = { left: 100, top: 100, right: 200, bottom: 200 };
-  /** The bounds a dump gives a child (View.mapRectFromViewToWindowCoords): each edge cut to the parent, inverted when it lies wholly out. */
+  /** The bounds a dump gives a child (View.mapRectFromViewToScreenCoords): each edge cut to the parent, inverted when it lies wholly out. */
   const cut = (q: Rect): string =>
     `[${Math.max(q.x, PARENT.left)},${Math.max(q.y, PARENT.top)}][${Math.min(q.x + q.width, PARENT.right)},${Math.min(q.y + q.height, PARENT.bottom)}]`;
   const parse = (kids: readonly Rect[]): UiNode =>

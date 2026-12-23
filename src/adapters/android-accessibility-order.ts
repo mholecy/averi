@@ -39,17 +39,23 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect): number {
  * reading-order rules (ui-tree/reading-order.ts: a sibling listed before a target that draws there is a cover whose
  * order the eyes tell; placed.ts's named leaf drawn) judge its overlapping children, not "listed later is drawn over".
  * A SORT CHECK, as the WDA parser's (wda-source.ts#markWdaDialect): a run of classic Views passes it, AOSP having
- * sorted it so, wherever its ancestors cut it (`compareByLocation`'s cut edge). Exceptions, which may fail it: a run
- * laid right to left; one a translation or a scale moved out of its layout order; and one with a child missing from the
- * dump (scrolled off) — AOSP's order is not transitive, so the missing child's two neighbours, each in order with it, may
- * compare the wrong way with each other. A run that fails, and any that passes by chance, is judged as the dump lists
- * it. Never a node in `provided` — the nodes whose
- * children a node provider lists (android-tree-dialect.ts#providesNodes: Compose's, under a plain View with no
- * ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a ViewGroup with no provider,
- * `addChildrenForAccessibility`): Compose lists its semantics children in composition order — scroll-sticky's R before
- * the header drawn over it, form-shared-id's field before the label drawn over its outline, which happens to be
- * location order — so its order is kept as draw order. Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md
- * (its amendment "Android Views list children by location")
+ * sorted it so, wherever its ancestors cut it (`compareByLocation`'s cut edge). A run that passes by chance is marked
+ * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. Classic runs that may fail:
+ * - one laid right to left;
+ * - one with a child a translation or a scale moved out of its layout order;
+ * - one with a child missing from the dump (scrolled off): AOSP's order is not transitive, so the missing child's two
+ *   neighbours, each in order with it, may compare the wrong way with each other;
+ * - one AOSP sorted by its fallback, COMPARISON_STRATEGY_LOCATION (no stripes), its sort having thrown on the stripe
+ *   comparator's intransitivity.
+ *
+ * Never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
+ * Compose's, under a plain View with no ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a
+ * ViewGroup with no provider, `addChildrenForAccessibility`): Compose lists its semantics children in composition order
+ * — scroll-sticky's R before the header drawn over it, form-shared-id's field before the label drawn over its outline,
+ * which happens to be location order — so its order is kept as draw order.
+ *
+ * Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md (its amendment "Android Views list children by
+ * location")
  */
 export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>): T {
   for (const node of everyNode(tree)) {
