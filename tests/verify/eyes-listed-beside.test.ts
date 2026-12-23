@@ -570,6 +570,7 @@ describe('what the verbs say', () => {
     expect(failed.message).toContain(says);
     const [first] = failed.message.split('\n');
     expect(first!.split(`; ${LAID_ON_F}`)).toEqual([expect.any(String), '']);
+    expect(failed.message.split(LAID_ON_F), 'once').toHaveLength(2);
   });
   // So does the device's own error while it types or clears, and the read that would name the input meant: the class, its
   // fields and the typed text's mask (ADR 0043) as they came, the sentence its last line, in the stack too.
