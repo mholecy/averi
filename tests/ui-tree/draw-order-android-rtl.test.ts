@@ -6,7 +6,7 @@ import { parseDump } from '../helpers/android-dumps.js';
 import { byId, tagged } from '../helpers/covers.js';
 
 /**
- * The PREDICTIONS for backlog A232's lab cell rn-rtl (fixtures/apps/rn, Rtl.tsx), pinned before its capture. The dump is
+ * The PREDICTIONS for backlog A232's lab cell rn-rtl (fixtures/apps/rn, Rtl.tsx), pinned before its capture (not captured yet). The dump is
  * SYNTHETIC: the cell's geometry on averi_lab (1080x2220, density 2.75), each slot's children in the order AOSP's
  * ViewGroup.ViewLocationHolder sorts them under the slot's own direction — right to left the larger right edge first,
  * so K's and N's panel (right 1007) before its target (right 953); left to right the smaller left edge, so C (128)
@@ -25,43 +25,30 @@ const DUMP = `<hierarchy rotation="0"><node class="android.widget.FrameLayout" b
 
 const node = (t: UiNode, tag: string) => byId(t, `${ID}.${tag}`);
 
-describe('rn-rtl today: a right-to-left run fails the left-to-right sort check and keeps its order as draw order', () => {
+/** The eyes' answer for `tag` against its panel, from the target's side. */
+const seen = (t: UiNode, tag: string, panel: string, as: 'over' | 'under') => seenOrderOf(node(t, tag), [{ peer: node(t, panel), as: 'order', seen: as, overlap: '#000001', own: '#000001', other: '#263238' }]);
+
+describe('rn-rtl: each slot is sorted by its own direction, so each is marked and its panel asked about', () => {
   const t = parseDump(DUMP);
 
-  it('the left-to-right slot is marked, the right-to-left ones are not', () => {
-    expect(['K', 'N', 'C'].map((tag) => node(t, `${tag}.slot`).readingOrder)).toEqual([undefined, undefined, true]);
+  it('the right-to-left slots are marked as the left-to-right one is', () => {
+    expect(['K', 'N', 'C'].map((tag) => node(t, `${tag}.slot`).readingOrder)).toEqual([true, true, true]);
   });
 
-  it('K, under a real cover listed first: no cover told, tapped at its centre, on the cover — the false clear', () => {
-    const e = drawOrder(t).exposure(node(t, 'K'), PHONE);
-    expect(e.covers).toEqual([]);
-    expect(e.tapAt).toEqual({ point: { x: 541, y: 391 }, moved: false });
-  });
-
-  it('C, the same cover in a left-to-right slot: refused', () => {
-    const e = drawOrder(t).exposure(node(t, 'C'), PHONE);
-    expect(tagged(e.covers).map((c) => c.node)).toEqual([node(t, 'C.cover')]);
-    expect(e.tapAt).toBeUndefined();
-  });
-});
-
-describe('rn-rtl once its right-to-left slots are marked (set by hand here): the eyes are asked', () => {
-  const t = parseDump(DUMP);
-  for (const tag of ['K', 'N']) node(t, `${tag}.slot`).readingOrder = true;
-  const seen = (tag: string, panel: string, as: 'over' | 'under') => seenOrderOf(node(t, tag), [{ peer: node(t, panel), as: 'order', seen: as, overlap: '#000001', own: '#000001', other: '#263238' }]);
-
-  it.each([['K', 'K.cover'], ['N', 'N.under']])('%s, no screenshot: %s an untold cover, refused', (tag, panel) => {
+  it.each([['K', 'K.cover'], ['N', 'N.under'], ['C', 'C.cover']])('%s, no screenshot: %s an untold cover, refused', (tag, panel) => {
     const e = drawOrder(t).exposure(node(t, tag), PHONE);
     expect(tagged(e.covers)).toEqual([{ node: node(t, panel), order: 'untold', presented: false }]);
     expect(e.tapAt).toBeUndefined();
   });
 
-  it('K, the eyes seeing the cover over it: refused', () => {
-    expect(drawOrder(t, seen('K', 'K.cover', 'under')).exposure(node(t, 'K'), PHONE).tapAt).toBeUndefined();
+  it.each([['K', 'K.cover'], ['C', 'C.cover']])('%s, the eyes seeing %s over it: refused', (tag, panel) => {
+    const e = drawOrder(t, seen(t, tag, panel, 'under')).exposure(node(t, tag), PHONE);
+    expect(tagged(e.covers)).toEqual([{ node: node(t, panel), order: 'seenOver', presented: false }]);
+    expect(e.tapAt).toBeUndefined();
   });
 
-  it('N, the eyes seeing it over the panel: tapped at its centre, no refusal for the mark', () => {
-    const e = drawOrder(t, seen('N', 'N.under', 'over')).exposure(node(t, 'N'), PHONE);
+  it('N, the eyes seeing it over the panel: tapped at its centre', () => {
+    const e = drawOrder(t, seen(t, 'N', 'N.under', 'over')).exposure(node(t, 'N'), PHONE);
     expect(e.tapAt).toEqual({ point: { x: 541, y: 886 }, moved: false });
   });
 });
