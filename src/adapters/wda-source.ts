@@ -156,7 +156,7 @@ const SWITCHER_WINDOW = /^SBSwitcherWindow:/;
 const APP_CARD = /^card:(.+?):sceneID:/;
 
 /**
- * The app in front when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR 0046's A237
+ * The app whose card fills the screen when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR 0046's A237
  * amendment). Three facts of the payload, no words of iOS's: its root is labelled as SpringBoard's; the app switcher's
  * window holds a card that fills the screen (by area, so a turned screen counts; the open switcher's cards are smaller);
  * and nothing labelled or valued is visible outside that window. So the home screen (no card), a system alert and the

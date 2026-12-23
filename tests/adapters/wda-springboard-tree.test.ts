@@ -65,15 +65,44 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect(findAll(tree, 'text:insets')).toHaveLength(1);
     expect(reads()).toBe(3);
     expect(sleeps).toEqual([200, 200]);
-    expect(said.mock.calls.flat().join('\n')).toMatch(/read SpringBoard's tree for 0\.4 s \(2 reads\) with dev\.averi\.lab in front/);
+    expect(said.mock.calls.flat().join('\n')).toMatch(/read SpringBoard's tree \(2 reads\) with dev\.averi\.lab's card .* came 0\.4 s after the first/);
   });
 
   it('the wrong tree to the bound: the read fails naming the app, so no `absent:` can pass on it', async () => {
     const { source, reads } = await setup(record(IPHONE));
     const began = performance.now();
-    await expect(source.read()).rejects.toThrow(/SpringBoard's tree.*AveriLab \(dev\.averi\.lab\) is in front/);
+    await expect(source.read()).rejects.toThrow(/^WebDriverAgent read SpringBoard's tree for .*the card of AveriLab \(dev\.averi\.lab\) fills the screen.*not used\nRead again, or take a screenshot/);
     expect(performance.now() - began).toBeLessThanOrEqual(FOREGROUND_WAIT_MS);
     expect(reads()).toBe(15);
+  });
+
+  it('the wait is paid once: later reads fail at their first wrong answer, and the right tree says when it came', async () => {
+    const wrong = Array.from({ length: 17 }, () => record(IPHONE));
+    const { source, reads, said } = await setup(...wrong, record('a219-iphone-air'), record(IPHONE), record('a219-iphone-air'));
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+    expect(reads()).toBe(15);
+    resetSleeps();
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+    expect(reads()).toBe(17);
+    expect(sleeps).toEqual([]);
+    expect((await source.read()).label).toBe('AveriLab');
+    expect(said.mock.calls.flat().join('\n')).toMatch(/\(17 reads\).* came 2\.8 s after/);
+    expect((await source.read()).label).toBe('AveriLab'); // a right tree ended the run: the next waits again
+    expect(sleeps).toEqual([200]);
+  });
+
+  it('a new WebDriverAgent start waits afresh, and counts its own wrong reads only', async () => {
+    const { source, reads, said } = await setup(...Array.from({ length: 16 }, () => record(IPHONE)), record('a219-iphone-air'));
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+    (source as unknown as { server: { stop(): void } }).server.stop();
+    await source.bringUp();
+    resetSleeps();
+    said.mockClear();
+    expect((await source.read()).label).toBe('AveriLab');
+    expect(reads()).toBe(17);
+    expect(sleeps).toEqual([200]);
+    expect(said.mock.calls.flat().join('\n')).toMatch(/\(1 read\)/);
   });
 
   it('what it guards: handed on, that tree answers `absent:` of the app\'s own text with yes', () => {
@@ -142,6 +171,14 @@ describe('appUnderSpringBoard — told by the app switcher\'s card, not by words
     Object.assign(own, shown);
     expect(appUnderSpringBoard(p)).toEqual(LAB); // listed but not visible: nothing is over the app
     own.isVisible = '1';
+    expect(appUnderSpringBoard(p)).toBeUndefined();
+  });
+
+  it('a card outside the app switcher\'s window is not the switcher\'s', () => {
+    const p = record(IPHONE);
+    const card = { ...cardOf(p), children: [] };
+    everyRaw(p.value).find((n) => n.rawIdentifier === 'SBSwitcherWindow:Main')!.children = [];
+    p.value.children!.push({ type: 'Window', isVisible: '0', children: [card] });
     expect(appUnderSpringBoard(p)).toBeUndefined();
   });
 
