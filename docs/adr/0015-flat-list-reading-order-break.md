@@ -881,7 +881,8 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 
 - **O stays refused**: its wrapper lies whole in the header, as a badge or a banner would.
 - **A small labelled toast that shares the target's corner, or ends 1 px short of it, is said to be maybe its wrapper**:
-  it has a labelled wrapper's shape (rn-wrapper L). The refusal is right; only its hint misleads.
+  it has a labelled wrapper's shape (rn-wrapper L). So is a loading layer under 90 % of the screen (between a
+  landscape screen's bars, above a keyboard) that holds the target. The refusal is right; only its hint misleads.
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
 - **A narrow row whose own link holds the row's centre stays refused**: a tap on the row would press the link.
 - **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
