@@ -29,14 +29,15 @@ const over = (rect: Rect, others: readonly Placed[]): boolean =>
   others.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), [rect]).every(({ width, height }) => Math.min(width, height) <= ROUNDING);
 
 /**
- * `frame` is not visible, has no label, lies whole in the visible `target`, and nothing else shown beside them lies over
+ * `frame` is not visible, has no label and no value, lies whole in the visible `target`, and nothing else shown beside them lies over
  * all of it: it draws nothing over the target — a wrapper that starts inside its content (rn-wrapper O). With such a node
- * it may be a cover filled by its own content; with a label it is content itself. Only the run is asked what hides it: a
+ * it may be a cover filled by its own content; with a label or a value it is content itself. Only the run is asked what hides it: a
  * bare frame that draws and is hidden by something past the run, or unlisted, is taken for a wrapper.
  */
 export const unshownInside = (order: readonly Placed[], frame: Placed, target: Placed, ancestry: boolean): boolean =>
   frame.node.sourceVisible === false &&
   !frame.node.label &&
+  !frame.node.value &&
   target.node.sourceVisible === true &&
   besideInRun(frame, target, ancestry) &&
   rectWithin(frame.node.rect, target.node.rect) &&

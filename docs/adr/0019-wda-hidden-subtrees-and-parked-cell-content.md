@@ -257,7 +257,8 @@ can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-
 > says nothing and the shapes judge as before. (`src/ui-tree/frame-shown.ts`)
 
 - **Two nodes' flags that disagree, never one.** Residual 2 stands: `isVisible="0"` alone is no geometric truth.
-- **A frame with a label of its own is content**, a banner say, never a wrapper: not excused, whatever hides it.
+- **A frame with a label or a value of its own is content**, a banner say, never a wrapper: not excused, whatever hides
+  it.
 - **What else explains the flag**: other visible nodes of the run — for the target also the keyboard and nodes past the
   run that draw there — when together they lie over ALL of the node, to within the 2 pt that React Native's frames round
   by (`listed-beside.ts#ROUNDING`). A target may be filled by its own button or image, and a frame may be a

@@ -242,6 +242,9 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
       expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' })] })).toEqual(['f drawn']);
       expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' })], root: [box({ rect: INSIDE })] })).toEqual(['f drawn']);
     });
+    it('with a value of its own (a gauge) it is content too', () => {
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ value: '50%' })] })).toEqual(['f drawn']);
+    });
     it('hidden by what else is shown over all of it, to within 2 points of rounding: it may be a cover filled by its content', () => {
       // The fill as an image, which no frame of its size wraps.
       const by = (...fill: Partial<UiNode['rect']>[]) => covers({ target: SHOWN, before: [], after: [hidden(), ...fill.map((r) => box({ role: 'image', identifier: 'i', rect: at(r, INSIDE), sourceVisible: true }))] }).includes('f drawn');
