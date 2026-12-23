@@ -679,6 +679,15 @@ export interface UiNode {
    */
   secure?: boolean;
   /**
+   * The character the source shows for each one typed into this secure input, where it is known for the source
+   * (adapters/wda-source.ts: `•`, in every typed field recorded, docs/truth/live-records/ios-measure/a192). With it a
+   * reading equal to the `placeholder` and not of this character alone is an empty field's
+   * (ui-tree/masked-value.ts#placeholderReadingOf). Absent where it is not: Android's Material field, hidden, reads its
+   * plain text. idb names no placeholder to compare, so carries none. Not printed by `ui_snapshot`
+   * (mcp/tools.ts#snapshotJson).
+   */
+  maskChar?: string;
+  /**
    * Set on every node of a HIDDEN SUBTREE of a WDA tree (adapters/wda-source.ts#hiddenRoots): a node of no structural
    * role (`STRUCTURAL_ROLES`: not WDA's `Other`, `Cell`, `Window`, … — a control, an image, a text, a scroll view, a
    * toolbar) that WDA reports `isVisible="0"` AND `isAccessible="0"`, whose every descendant is `isVisible="0"`, roots

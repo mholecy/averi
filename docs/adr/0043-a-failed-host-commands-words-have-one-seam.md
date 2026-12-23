@@ -402,15 +402,21 @@ Decided:
 
 - **WebDriverAgent** (`auto`'s first choice): a secure value equal to the named placeholder is the empty field's. It is
   printed, and found by that text, as before; an assert's content line now says so, `"Password" (its placeholder, shown
-  while the field is empty)` (`ui-tree/masked-value.ts#placeholderReadingOf`). A value that is not the placeholder and
-  has no bullet stays masked, so nothing is printed there but the text the source names as the placeholder.
+  while the field is empty)` (`ui-tree/masked-value.ts#placeholderReadingOf`). The parser marks such a field with the
+  character it masks with, `•` in every typed field recorded (`adapters/types.ts#UiNode.maskChar`, not printed), so a
+  placeholder of any other text is an empty field's: `****` too, and `PIN ••••`, which was printed all bullets. A value
+  that is not the placeholder and has no bullet, or some, stays masked, so nothing is printed there but the text the
+  source names as the placeholder.
 - **idb** names no placeholder, and its reading stays masked (`adapters/ios-tree-source.ts#idbSecure`). That a reading
   with no bullet is the placeholder is true of every state measured, but it is an inference from what a mask looks like,
   the one Material's hidden field broke on Android (A163). Not measured on iOS: a password iOS suggests, which it shows
   in the field; autofill; a show-password toggle; an app's own accessibility value; the first character alone while iOS
   may still show it (only four at once were typed). The note beneath `ui_snapshot` says on an idb tree that
-  `app.ios.treeSource: wda` names the placeholder.
-- **A placeholder of bullets** keeps its reading. Where WebDriverAgent names it, `ui_snapshot`'s note and the content
+  `app.ios.treeSource: wda` names the placeholder, once.
+- **Android** marks no mask character: Material's hidden field reads its plain text, which may equal its hint. Where a
+  dump names the hint (API 34, unmeasured), a value equal to it is said `(its placeholder: empty, or holding that very
+  text)`, a fill's wording; a hint of bullets claims nothing. What is printed, matched and masked there is unchanged.
+- **A placeholder of `•` alone** keeps its reading. Where WebDriverAgent names it, `ui_snapshot`'s note and the content
   line say that the field may be empty or hold as many typed characters. Under idb nothing shows that there is a
   question. A fill counts such a field as empty; typing without clear onto characters it did hold now carries the
   append warning, read off the landed reading, longer than the typing (`interact/fill-landing.ts#appendProvenBy`). A
@@ -423,10 +429,11 @@ own value open. Rejected too: rewriting an empty field's `value` to null, which 
 to every selector written against today's tree.
 
 Residuals: an empty idb secure field is not told empty nor found by its placeholder (select it by id, or use
-WebDriverAgent); one device, one iOS version; Android unchanged, its hint unmeasured (API 34). What would settle idb: the
+WebDriverAgent); one device, one iOS version; a field that masks with another character is unmeasured. The append
+warning is read off lengths, on Android too, where a dump names a hint of bullets. What would settle idb: the
 unmeasured states above, recorded.
 
-Golden changes ten checks, the `snapshot` replies of idb's form-basic and form-errors: the note's added clause.
+Golden changes ten checks, the `snapshot` replies of idb's form-basic and form-errors: the note's added line.
 `tests/adapters/secure-placeholder-ios.test.ts` reads the recorded dumps.
 
 ## Amendment: a command killed from outside is no timeout (2026-12-01, backlog A93)

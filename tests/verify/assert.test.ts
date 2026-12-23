@@ -584,6 +584,18 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     }
   });
 
+  it("says a hidden Android field's text that is its hint empty or holding it, and nothing of a plain or partly masked one (A192)", async () => {
+    const said = async (over: Parameters<typeof el>[0]) => {
+      resetLayout();
+      const pw = el({ role: 'textfield', identifier: 'pw', secure: true, ...over });
+      return (await new Verifier(new FakeAdapter({ s: screen(pw) }, 's'), FAST).assert({ element: { id: 'pw' }, text: 'other' })).detail;
+    };
+    const WORD = { label: 'Password', value: 'Password', placeholder: 'Password' };
+    expect(await said(WORD)).toBe('element found but content was: "Password" (its placeholder: empty, or holding that very text)');
+    expect(await said({ ...WORD, secure: false })).toBe('element found but content was: "Password"');
+    expect(await said({ label: '•••t', value: '•••t', placeholder: '•••t' })).toBe('element found but content was: <4 characters>');
+  });
+
   it("reads a secure input's reading with no bullet as printed: all bullets to compare, by its length to say (A189)", async () => {
     // A hidden Material password field: `password="true"` over its plain text, its label repeating it (the lab's
     // views-password-reveal). Its text is no oracle: an assert of it fails, by its length; its bullets pass.

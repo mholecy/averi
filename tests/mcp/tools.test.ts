@@ -1116,6 +1116,18 @@ describe('the config-optional tree tools (ui_snapshot, tap, type_text, scroll_un
     expect(await read(marked, 'id:content')).not.toContain('frameworkId');
   });
 
+  it("ui_snapshot prints no `maskChar` — the placeholder rule's mark (types.ts#UiNode.maskChar), not the agent's: the snapshot reads as before it", async () => {
+    const plain = node({ role: 'container', identifier: 'content', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } })] });
+    const marked = { ...plain, maskChar: '•' };
+    const read = async (tree: UiNode, filter?: string) => {
+      const { call } = await connect({ android: new FakeAdapter({ s: tree }, 's'), ios: home() });
+      return (await call('ui_snapshot', { platform: 'android', ...(filter !== undefined && { filter }) })).texts[0];
+    };
+    expect(await read(marked)).toBe(await read(plain));
+    expect(await read(marked)).not.toContain('maskChar');
+    expect(await read(marked, 'id:content')).not.toContain('maskChar');
+  });
+
   it("ui_snapshot prints no `clickable`, the bare rule's and the stroke plan's mark (types.ts#UiNode.clickable), on any node", async () => {
     const button = node({ role: 'button', identifier: 'ok', rect: { x: 0, y: 100, width: 1080, height: 120 } });
     const plain = node({ role: 'container', identifier: 'root', rect: { x: 0, y: 0, width: 1080, height: 2220 }, children: [button] });

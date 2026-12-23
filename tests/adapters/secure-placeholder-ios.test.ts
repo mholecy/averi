@@ -64,7 +64,7 @@ describe.each(FIELDS)('an iOS secure field, %s %s', (cell, kit) => {
     const word = fieldIn(printed, `${kit}-word`);
     expect(word.value).toBe('••••••••');
     expect(word).not.toHaveProperty('placeholder');
-    expect(snapshotNote(printed, { withNoBullet })).toContain('app.ios.treeSource: wda names the placeholder apart');
+    expect(snapshotNote(printed, { withNoBullet })).toContain('app.ios.treeSource: wda names');
   });
 
   it('a secret read with no bullet is printed and matched nowhere, in either source, one character long too', () => {
@@ -99,6 +99,30 @@ describe.each(FIELDS)('an iOS secure field, %s %s', (cell, kit) => {
     expect(await said('typed-in', 'word')).toBe('element found but content was: "••••"');
     for (const state of ['empty', 'typed-in'] as const) {
       expect(await said(state, 'dots')).toBe('element found but content was: "••••" (its placeholder, or as many typed characters: the tree cannot tell)');
+    }
+  });
+});
+
+describe('a secure field under WebDriverAgent, which masks with • (types.ts#UiNode.maskChar)', () => {
+  const rect = { x: 0, y: 40, width: 100, height: 10 };
+  const wda = (value: string, placeholderValue: string) =>
+    parseWdaSource(JSON.stringify({ value: { type: 'Window', rect, children: [{ type: 'SecureTextField', rawIdentifier: 'pw', value, placeholderValue, rect }] } }));
+  const said = async (t: UiNode) => (await new Verifier(new FakeAdapter({ s: t }, 's'), { pollMs: 1, timeoutMs: 5 }).assert({ element: { id: 'pw' }, text: 'other' })).detail;
+
+  it.each(['****', '····', '∙∙∙∙', '●●●●', 'PIN ••••'])('a placeholder %s, no run of • alone: the field is empty, printed and found by it, no ambiguity claimed', async (text) => {
+    const t = wda(text, text);
+    const { tree: printed } = maskedTree(t);
+    expect(fieldIn(printed, 'pw').value).toBe(text);
+    expect(findAll(t, `value:"${text}"`)).toHaveLength(1);
+    expect(snapshotNote(printed) ?? '').not.toContain('cannot tell');
+    expect(await said(t)).toBe(`element found but content was: ${JSON.stringify(text)} (its placeholder, shown while the field is empty)`);
+  });
+
+  it('a reading masked in part that is not the placeholder stays bullets, a placeholder of words and bullets named or not', () => {
+    for (const placeholder of ['PIN ••••', '']) {
+      const t = wda('PIN •••7', placeholder);
+      expect(fieldIn(maskedTree(t).tree, 'pw').value).toBe('••••••••');
+      expect(findAll(t, 'value:"PIN •••7"')).toEqual([]);
     }
   });
 });

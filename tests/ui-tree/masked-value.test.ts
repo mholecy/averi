@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseDump } from '../helpers/android-dumps.js';
-import { allBullets, hasBullet, isMaskedReading, isMaskedValue, isPartlyMaskedReading, isSecureReadingWithNoBullet, maskedTree, printedText } from '../../src/ui-tree/masked-value.js';
+import { allBullets, hasBullet, isMaskedReading, isMaskedValue, isPartlyMaskedReading, isSecureReadingWithNoBullet, maskedTree, placeholderReadingOf, printedText } from '../../src/ui-tree/masked-value.js';
 
 describe('masked-value — one owner for the mask characters', () => {
   it('isMaskedValue: a non-empty reading of mask characters only, any of • ● ∙ · *', () => {
@@ -123,5 +123,26 @@ describe('masked-value — a secure input read with no bullet (ADR 0043, the A18
       ['compose.shown', 'Secret42', 'Secret42'],
     ]);
     expect(collected.map((n) => n.identifier)).toEqual(['lab.views-password-reveal.view.empty', 'lab.views-password-reveal.view.hidden']);
+  });
+});
+
+describe("placeholderReadingOf — a secure input's reading that is its named placeholder (ADR 0043, the A192 amendment)", () => {
+  const rect = { x: 0, y: 0, width: 10, height: 10 };
+  const field = (text: string, more: Partial<UiNode> = {}): UiNode => ({ role: 'textfield', label: null, identifier: 'pw', value: text, rect, children: [], secure: true, placeholder: text, ...more });
+
+  it.each([
+    ['a source that says its mask, a word: empty', field('Password', { maskChar: '•' }), 'Password', 'empty'],
+    ['the mask character alone: empty, or as many typed characters', field('••••', { maskChar: '•' }), '••••', 'mask'],
+    ['another mask character: empty', field('****', { maskChar: '•' }), '****', 'empty'],
+    ['a source that says no mask, a word (a hidden Material field reads plain): empty, or that very text', field('Password'), 'Password', 'text'],
+    ['a source that says no mask, a mask: nothing claimed', field('••••'), '••••', undefined],
+    ['a source that says no mask, masked in part: nothing claimed', field('•••t'), '•••t', undefined],
+    ['an input said plain', field('Password', { secure: false, maskChar: '•' }), 'Password', undefined],
+    ['an input not said secure', field('Password', { secure: undefined, maskChar: '•' }), 'Password', undefined],
+    ['no input', field('Password', { role: 'text', maskChar: '•' }), 'Password', undefined],
+    ['a label that repeats the placeholder over a typed value', field('••••', { label: 'Password', placeholder: 'Password', maskChar: '•' }), 'Password', undefined],
+    ['a reading that is not the placeholder', field('Secret42', { placeholder: 'Password', maskChar: '•' }), 'Secret42', undefined],
+  ])('%s', (_case, n, text, says) => {
+    expect(placeholderReadingOf(n, text)).toBe(says);
   });
 });

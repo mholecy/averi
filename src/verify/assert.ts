@@ -33,7 +33,7 @@ import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
-import { placeholderReadingOf } from '../ui-tree/masked-value.js';
+import { EMPTY_OR_THAT_TEXT, placeholderReadingOf } from '../ui-tree/masked-value.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
 /**
@@ -269,8 +269,9 @@ function contentWords(n: UiNode): string {
 
 /** What `contentWords` adds to a secure input's value that is its placeholder. */
 const PLACEHOLDER_WORDS = {
-  placeholder: 'its placeholder, shown while the field is empty',
-  either: 'its placeholder, or as many typed characters: the tree cannot tell',
+  empty: 'its placeholder, shown while the field is empty',
+  mask: 'its placeholder, or as many typed characters: the tree cannot tell',
+  text: `its placeholder: ${EMPTY_OR_THAT_TEXT}`,
 } as const;
 
 export interface VerifierOptions {
