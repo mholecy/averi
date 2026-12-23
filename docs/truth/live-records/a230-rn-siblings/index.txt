@@ -1,15 +1,15 @@
-A230, live on averi_lab (Android 13, API 33, 1080x2220, gesture navigation), 2026-12-23, src at 8c69183f
-(after the review; every tap's outcome as the app's event log has it).
+A230, live on averi_lab (Android 13, API 33, 1080x2220, gesture navigation), 2026-12-23. rn-wrapper
+and rn-row T and M: src at a9be583d (after the second review); the rest: src at 8c69183f, whose answers there that
+commit does not touch. Every tap's outcome is as the app's event log has it.
 
 averi's own verbs in process, each on a fresh launch of the cell: `up` (scroll_until, up, after a scroll down to
 "Filler 20"), `up fully` (the same with fully: true), `tap`. replies.json: every call, its reply, and the events the lab
 app logged since the launch. rn-banner and views-drawn-over (the native lab app) have no filler rows: read where launched.
 
 cell                target     up                    up fully              tap
-rn-wrapper          H L D      fully visible         fully visible         Tapped
-rn-wrapper          O          fully visible *       fully visible *       refused, may be its own wrapper
-rn-wrapper          B          fully visible, the    fully visible, the    Tapped, the wrapper
+rn-wrapper          H L D B    fully visible, the    fully visible, the    Tapped, the wrapper
                                wrapper named (1)     wrapper named (1)     named (1)
+rn-wrapper          O          fully visible *       fully visible *       refused, may be its own wrapper
 rn-wrapper          K V I      refused               refused               refused
                     (covers)
 rn-row              H T B W L  visible, partly under fully visible, the    Tapped
@@ -24,9 +24,10 @@ views-drawn-over    B          refused, seen over    refused, seen over    refus
 
 *   Reached with the first rows clipped at the panel's top, where the run loses its reading-order mark: no order was
     asked (backlog A231).
-(1) Transparent on the white screen: told by its title alone.
+(1) Every pass under a wrapper names it. B is transparent on the white screen: told by its title.
 (2) A stop that passed before is not asked: no screenshot, the reply as before.
 (3) ADR 0024's stated residual: the cover, the row and the screen around them are one colour.
 
-Not run: chooser-over-list (an iOS cell; no idb or WDA call was made). Its R is pinned on the committed capture,
+Not run: a fill that fails with a wrapper named. No cell lists a text field beside its own wrapper; its error is pinned
+in tests/verify/eyes-listed-beside.test.ts. Nor chooser-over-list (an iOS cell; no idb or WDA call was made). Its R is pinned on the committed capture,
 tests/verify/eyes-listed-beside.test.ts.
