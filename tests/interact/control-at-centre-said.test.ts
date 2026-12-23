@@ -37,12 +37,14 @@ describe('a control inside the target over its centre, as each verb says it', ()
   });
 
   it('a tap on a target that takes none of its own: the fact alone, no advice', async () => {
-    const field = node({ role: 'textfield', identifier: 'amount', label: 'Amount', rect: { x: 100, y: 280, width: 200, height: 40 } });
-    const row = node({ role: 'container', identifier: 'row', rect: { x: 50, y: 200, width: 300, height: 200 }, children: [field] });
-    const reply = async (marks: Partial<UiNode>) => tapText('id:row', await tapElement(new FakeAdapter({ s: { ...screen(row), ...marks } }, 's'), 'id:row', FAST));
+    const reply = async (marks: Partial<UiNode>) => {
+      const field = node({ role: 'textfield', identifier: 'amount', label: 'Amount', rect: { x: 100, y: 280, width: 200, height: 40 }, ...marks });
+      const row = node({ role: 'container', identifier: 'row', rect: { x: 50, y: 200, width: 300, height: 200 }, children: [field] });
+      return tapText('id:row', await tapElement(new FakeAdapter({ s: screen(row) }, 's'), 'id:row', FAST));
+    };
     const fact = 'its centre (200,300) is on textfield "Amount" (100,280 200x40) inside it';
     expect(await reply({})).toBe(`Tapped id:row (${fact})`);
-    expect(await reply({ paddedTouchTargets: true })).toBe(`Tapped id:row (${fact}: the tap went to that)`);
+    expect(await reply({ clickable: true })).toBe(`Tapped id:row (${fact}: the tap went to that)`);
   });
 
   const run = async (step: string): Promise<{ action: string; detail?: string }[]> => {

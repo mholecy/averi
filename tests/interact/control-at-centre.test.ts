@@ -89,6 +89,53 @@ describe('a control inside the target over its centre: tapped at the centre, the
     expect((await aimAt(tree)).landsOn).toEqual({ said: 'its centre (500,600) is on button "Go" (400,550 300x100) inside it' });
   });
 
+  describe('where the tap went is said only as far as the dump tells', () => {
+    const control = view([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    const overlay = ['[350,500][750,700]', CLICKABLE] as const;
+    const ON_B = 'its centre (500,600) is on other id:B (400,550 300x100) inside it';
+    const said = async (tree: UiNode) => (await aimAt(plain(tree))).landsOn?.said;
+
+    it.each([
+      ['an unnamed one', view(overlay) + control],
+      ['a named one', view([overlay[0], `${CLICKABLE} resource-id="X"`]) + control],
+      ['one in a plain View', view([overlay[0], 'class="android.view.ViewGroup"'], view(overlay)) + control],
+      ['one beside the View that holds the control', view(overlay) + view(['[360,510][740,690]', 'class="android.view.ViewGroup"'], control)],
+    ])('%s that takes a tap there, listed before the control in reading order, may be on top: not said', async (_, inner) => {
+      const tree = dump(view(T, inner));
+      expect(byId(tree, 'T').readingOrder).toBe(true);
+      expect(await said(tree)).toBe(ON_B);
+    });
+
+    it('the same in draw order is beneath the control: said', async () => {
+      const tree = dump(view(T, view(overlay) + control));
+      for (const n of everyNode(tree)) delete n.readingOrder;
+      expect(await said(tree)).toBe(`${ON_B}: the tap went to that`);
+    });
+
+    it.each([
+      ['off the centre', view(['[120,420][300,500]', CLICKABLE]) + control],
+      ['that takes no tap', view([overlay[0], 'class="android.view.ViewGroup"']) + control],
+      ['round the control', view(overlay, control)],
+    ])('one listed before it %s: said', async (_, inner) => {
+      expect(await said(dump(view(T, inner)))).toBe(`${ON_B}: the tap went to that`);
+    });
+
+    it('one round the control whose own children are in reading order: said', async () => {
+      const tree = dump(view(T, view([overlay[0], `${CLICKABLE} resource-id="X"`], view(['[360,510][390,540]', 'class="android.view.View"']) + control)));
+      expect(byId(tree, 'X').readingOrder).toBe(true);
+      expect(await said(tree)).toBe(`${ON_B}: the tap went to that`);
+    });
+
+    it('a Button the dump marks not clickable: not said', async () => {
+      expect(await said(child([ON_CENTRE, 'class="android.widget.Button" clickable="false" text="Go"']))).toBe('its centre (500,600) is on button "Go" (400,550 300x100) inside it');
+    });
+  });
+
+  it('a named row over its own unnamed CheckBox, which the dump marks not clickable: the row', async () => {
+    const tree = dump(view(T, view([ON_CENTRE, `${CLICKABLE} resource-id="B"`], view(['[470,570][530,630]', 'class="android.widget.CheckBox" clickable="false"']))));
+    expect(await aimAt(tree)).toEqual(on('container id:B (400,550 300x100)'));
+  });
+
   it('a named Compose control over its own unnamed button, which the dump marks not clickable: the control', async () => {
     const tree = dump(view(T, view([ON_CENTRE, `${CLICKABLE} resource-id="B"`], view(['[400,560][700,640]', 'class="android.widget.Button"']))));
     expect(await aimAt(tree)).toEqual(on('container id:B (400,550 300x100)'));
@@ -115,6 +162,7 @@ describe('silent, the tap at the centre as before', () => {
     ['a disabled control', view([ON_CENTRE, `${CLICKABLE} enabled="false" resource-id="B"`])],
     ['a named one under a disabled one', named + view([ON_CENTRE, `${CLICKABLE} enabled="false" resource-id="C"`])],
     ['a named one under a later unnamed one', named + unnamed],
+    ['a named one under an unnamed slider, which takes touches though marked not clickable', named + view([ON_CENTRE, 'class="android.widget.SeekBar" clickable="false"'])],
     ['a named one under a later unnamed one reaching out of the target', named + view(['[300,500][950,700]', CLICKABLE])],
     ['a named one round an unnamed Button marked clickable', view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, 'class="android.widget.Button" clickable="true"']))],
     ['a named one round an unnamed one', view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, CLICKABLE]))],

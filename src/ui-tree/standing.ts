@@ -455,6 +455,8 @@ export interface StandingFacts {
   readonly centreExcused: readonly UiNode[];
   /** draw-order.ts#Exposure's: the control inside the node that a tap at its clear centre lands on — only where its scroll views draw it there. */
   readonly centreControl?: UiNode;
+  /** draw-order.ts#Exposure's, with `centreControl` only. */
+  readonly centreControlUntold?: true;
   /**
    * What a screenshot showed of the peers the sentences say the eyes decided, each with what it was judged as
    * (ui-tree/seen-order.ts#SeenAs), from the scene's order seen: the texts in its touch margin and the links on it the
@@ -1229,7 +1231,7 @@ function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: j
     covers: seen.covers,
     ...(seen.centreCover !== undefined && { centreCover: seen.centreCover }),
     centreExcused: seen.centreExcused,
-    ...(centreControl !== undefined && { centreControl }),
+    ...(centreControl !== undefined && { centreControl, ...(seen.centreControlUntold && { centreControlUntold: true as const }) }),
     ...peersSeenOf(scene, node, seen),
     shows: seen.shows,
     minPiece: seen.minPiece,

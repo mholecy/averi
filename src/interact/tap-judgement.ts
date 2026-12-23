@@ -1,7 +1,6 @@
 import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
 import { coverText, nodeText, outsideScrollViewText } from '../ui-tree/node-words.js';
-import { dialectOf } from '../ui-tree/dialect.js';
 import { takesTap } from '../ui-tree/reading-order.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
@@ -10,7 +9,7 @@ import type { Look, LookReading } from '../ui-tree/look.js';
 import type { KeyboardReading } from '../ui-tree/keyboard-cover.js';
 import { coverClause } from '../ui-tree/cover.js';
 import { presentedOr } from '../ui-tree/remedy-text.js';
-import { outsideItsScrollView, type Scene, type ScrollableRemedy, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
+import { outsideItsScrollView, type Scene, type ScrollableRemedy, type StandingFacts, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
 import { pinnedUnder, underSystemBar } from '../ui-tree/system-bar.js';
 import { judgedScreen, usableScreen, type UsableScreen } from '../ui-tree/usable-screen.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
@@ -253,15 +252,18 @@ export interface Aim {
 /** What a tap says of the control its target's centre lies on (ui-tree/draw-order.ts#Exposure.centreControl). */
 export interface LandsOn {
   readonly said: string;
-  /** The target takes a tap itself, so which of the two took it is not told; absent, the control is all there was to press, or the source does not tell. */
+  /** The target takes a tap itself, so which of the two took it is not told. */
   readonly targetTakesTap?: true;
 }
 
-/** `LandsOn` of `node`, a target in `tree` (its root): WDA and idb do not tell which nodes take a click, so a plain role there says nothing of where the tap went. */
-function landsOnText(node: UiNode, tree: UiNode, centre: Point, control: UiNode): LandsOn {
+/**
+ * `LandsOn` of `node`. Where the tap went is said only of a control its source marks clickable (WDA and idb mark none),
+ * with no other that may lie over it there (ui-tree/draw-order.ts#Exposure.centreControlUntold).
+ */
+function landsOnText(node: UiNode, { centre, centreControlUntold }: StandingFacts, control: UiNode): LandsOn {
   const on = `its centre (${centre.x},${centre.y}) is on ${nodeText(control)} inside it`;
   if (takesTap(node) && !node.disabled) return { said: `${on}, and either may have taken the tap`, targetTakesTap: true };
-  return { said: dialectOf(tree).tellsClicks ? `${on}: the tap went to that` : on };
+  return { said: control.clickable === true && centreControlUntold !== true ? `${on}: the tap went to that` : on };
 }
 
 /**
@@ -292,7 +294,7 @@ const offTheScreen = (s: TapStanding): s is OffTheScreen => (s.kind === 'offScre
 export async function judgeTap(adapter: Pick<DeviceAdapter, 'viewport'>, target: Target, { node, look }: TapLook, screen: UsableScreen | undefined, { sent, eyes }: TapAsks = {}): Promise<TapJudge> {
   const { scene } = look;
   const what = describeTarget(target);
-  const told: Told = { node, tree: look.tree, scene, remedy: look.reading.remedy, refusal: (finding: string): string => (sent === undefined ? `${what} is ${finding}; nothing was tapped` : `${what} was not tapped: after ${sent}, it is ${finding}`) };
+  const told: Told = { node, scene, remedy: look.reading.remedy, refusal: (finding: string): string => (sent === undefined ? `${what} is ${finding}; nothing was tapped` : `${what} was not tapped: after ${sent}, it is ${finding}`) };
   const judge = (on: UsableScreen | undefined, standings: TapStandings): TapJudge => ({
     screen: on,
     async aim() {
@@ -326,10 +328,9 @@ export async function judgeTap(adapter: Pick<DeviceAdapter, 'viewport'>, target:
 
 // ─── The outcome of a standing ───────────────────────────────────────────────
 
-/** What every outcome of a tap is told of the look: the node, its tree and its scene, the keyboard's remedy, and the refusal's headline (with `sent`). */
+/** What every outcome of a tap is told of the look: the node and its scene, the keyboard's remedy, and the refusal's headline (with `sent`). */
 interface Told {
   readonly node: UiNode;
-  readonly tree: UiNode;
   readonly scene: Scene;
   readonly remedy: KeyboardRemedy;
   readonly refusal: (finding: string) => string;
@@ -368,7 +369,7 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
       if (standing.moved === undefined) {
         const { centreControl } = standing.facts;
         if (centreControl === undefined) return { point: standing.at };
-        return { point: standing.at, landsOn: landsOnText(told.node, told.tree, centre, centreControl) };
+        return { point: standing.at, landsOn: landsOnText(told.node, standing.facts, centreControl) };
       }
       const { at: point, moved } = standing;
       const above = moved.aboveKeyboard ? ' above the soft keyboard' : '';

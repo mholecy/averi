@@ -1011,7 +1011,9 @@ clickable or a control by its role (tap-judgement.ts#LandsOn):
 
 - it takes none: the fact alone, "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it: the tap
   went to that". No doubt and no advice: a caller who tapped a wrapper for its one control would read them as a miss, and
-  tap again. WDA and idb do not tell which nodes take a click, so there the last clause is left out;
+  tap again. The last clause is left out where the tree does not tell that much: the control is not marked clickable (WDA
+  and idb mark none), or another node that takes a tap at the centre, and does not hold the control, is listed before it
+  in a run marked in reading order, so may be the one on top;
 - it takes one: "…inside it, and either may have taken the tap; to press the target itself, tap x/y clear of that".
 
 The control is the last node in the walk, of the target's descendants and what the rows excuse over it, that takes a tap
@@ -1019,7 +1021,7 @@ and holds the centre. It is named only if it is enabled, has a label or an id, l
 frame to within a pixel, is a descendant or a sibling in a run marked in reading order, and is neither covered at that
 point nor drawn elsewhere by its own scroll view. Otherwise the reply stays plain, and names no control beneath it: the
 tap does not land on that one. Passed over, as if not there: a node WDA says is not shown, one a screenshot saw beneath
-the target, and the unnamed, not clickable node Compose lists for a button's role inside the clickable that carries it.
+the target, and the unnamed, not clickable node Compose lists for a control's role inside the clickable that carries it.
 No screenshot and no further read is made. A flow says it in the tap's own trace line, with no `⚠` and no advice. A fill
 says nothing of it.
 
