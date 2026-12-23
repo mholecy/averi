@@ -524,16 +524,23 @@ function surfaceOf(png: RgbaImage, strips: readonly EdgeBounds[]): Rgb | undefin
 /** The least ink, in square tree units, that `judgeWrapper` takes for a text of the target's: past a few stray or antialiased pixels, less than one character. */
 const INK_MIN = 16;
 
+/** The most of the overlap the ground may fill where a target draws a surface of its own, and the most it may leave where one draws none (`judgeWrapper`'s rule 2). */
+const MINOR_SHARE = 0.25;
+
 /**
  * A TARGET IN ITS OWN WRAPPER (ui-tree/eyes.ts#OrderPair's `wrapper`): `over` when the peer paints nothing — each of
  * its bands beside the overlap, and everything around it, one colour, the GROUND (LINE_SHARE within EYES_SAME_DE) — and
  * the target is seen in the overlap. That ink shows there does not say so: a white cover with an icon, or a scrim, has
- * some. Where the target sticks out past the peer (`seamsOf`), its line there tells:
- * - drawn in a colour of its own, it runs on unchanged into the overlap's line beside it (`runsOn`), at every such side:
- *   a cover of any kind, see-through too, breaks it;
- * - drawn in the ground's (a transparent header, or a white one on white), a cover in that colour reads the same, so the
- *   target's own listed texts are asked: each shows ink at its rect, past `others`, which an opaque cover blanks
- *   (`byText`: a see-through one does not, nor one whose ink happens to lie there, so the replies name the peer).
+ * some. All of:
+ * 1. THE LINE PAST THE PEER, where the target sticks out (`seamsOf`): drawn in a colour of its own, it runs on unchanged
+ *    into the overlap's line beside it (`runsOn`), at every such side. A scrim breaks it; one line alone, a cover in the
+ *    same border, or see-through at its rim, does not. So also:
+ * 2. THE GROUND fills little of the overlap (the target draws a surface) or most of it (it draws none): MINOR_SHARE.
+ *    Between the two a panel lies on it.
+ * 3. EVERY TEXT of the target's listed in the overlap shows ink at its rect, past `others`: a cover in the ground's colour
+ *    blanks it. Where the ground fills most, ink in the line's own colour is none: a panel may end within the text's rect.
+ *    None listed: the line must be drawn and the ground fill little.
+ * Every such answer is marked (seen-order.ts#PairSeen's `wrapper`), so that the replies name the peer.
  * Undefined otherwise, and `judgePair`'s rules answer. Its opacity guard cannot tell a bare wrapper: it reads a band in
  * the colour around it as a peer that may draw nothing, which is what one is. Only of that shape: any childless peer
  * asked so, a white row over a white card would read as the card's content on top (the lab's chooser-over-list, a flat
@@ -546,18 +553,19 @@ function judgeWrapper(png: RgbaImage, scale: number, pair: OrderPair, bands: rea
   const ground = sampleDominant(png, [...bands])?.rgb;
   if (ground === undefined || ![...bands, ...around].every((b) => oneColour(png, b, ground))) return undefined;
   const seams = seamsOf(overlap, pair.nodeBands.flatMap((r) => pngRegion(r, scale, png) ?? []));
-  if (seams.length === 0) return undefined;
-  const over = (own: Rgb) => ({ seen: 'over' as const, overlap: rgbToHex(own), own: rgbToHex(own), other: rgbToHex(ground) });
   const drawn = seams.filter(({ past }) => !oneColour(png, past, ground));
-  if (drawn.length > 0) {
-    const own = sampleDominant(png, drawn.map(({ within }) => within))?.rgb;
-    return own !== undefined && drawn.every((seam) => runsOn(png, seam)) ? over(own) : undefined;
-  }
+  if (seams.length === 0 || !drawn.every((seam) => runsOn(png, seam))) return undefined;
+  const bare = nearShare(png, overlap, ground, EYES_SAME_DE);
+  if (bare > MINOR_SHARE && bare < 1 - MINOR_SHARE) return undefined;
   const others = pair.wrapper.others.flatMap((r) => pngRegion(r, scale, png) ?? []);
   const texts = pair.wrapper.texts.flatMap((r) => rectIntersection(r, pair.overlap) ?? []).flatMap((r) => pngRegion(r, scale, png) ?? []);
-  const inks = texts.map((t) => inkApart(png, t, ground, others));
-  const [first] = inks;
-  return first !== undefined && inks.every(({ count }) => count >= INK_MIN * scale * scale) ? { ...over(first.colour), byText: true } : undefined;
+  const line = sampleDominant(png, drawn.map(({ within }) => within))?.rgb;
+  const plain: [Rgb, ...Rgb[]] = bare <= MINOR_SHARE || line === undefined ? [ground] : [ground, line];
+  const inks = texts.map((t) => inkApart(png, t, plain, others));
+  const shown = inks.length > 0 ? inks.every(({ count }) => count >= INK_MIN * scale * scale) : bare <= MINOR_SHARE;
+  const own = inks[0]?.colour ?? line;
+  if (!shown || own === undefined) return undefined;
+  return { seen: 'over', overlap: rgbToHex(own), own: rgbToHex(own), other: rgbToHex(ground), wrapper: true };
 }
 
 /** Two one-pixel lines side by side where a node sticks out past an overlap: the last `within` it, the first `past` it. */
@@ -595,10 +603,10 @@ function pixelsOf(png: RgbaImage, bounds: EdgeBounds): Rgb[] {
   return out;
 }
 
-/** The pixels of `bounds` outside every one of `except` that lie further than EYES_APART_DE from `ground`: how many, and the commonest of their colours (`ground` when none). */
-function inkApart(png: RgbaImage, bounds: EdgeBounds, ground: Rgb, except: readonly EdgeBounds[]): { readonly colour: Rgb; readonly count: number } {
-  const kept = [...colourCounts(png, bounds, except)].filter(([rgb]) => distance(rgb, ground) > EYES_APART_DE);
-  const [colour] = kept.reduce<readonly [Rgb, number]>((best, c) => (c[1] > best[1] ? c : best), [ground, 0]);
+/** The pixels of `bounds` outside every one of `except` that lie further than EYES_APART_DE from every one of `plain`: how many, and the commonest of their colours (`plain`'s first when none). */
+function inkApart(png: RgbaImage, bounds: EdgeBounds, plain: readonly [Rgb, ...Rgb[]], except: readonly EdgeBounds[]): { readonly colour: Rgb; readonly count: number } {
+  const kept = [...colourCounts(png, bounds, except)].filter(([rgb]) => plain.every((p) => distance(rgb, p) > EYES_APART_DE));
+  const [colour] = kept.reduce<readonly [Rgb, number]>((best, c) => (c[1] > best[1] ? c : best), [plain[0], 0]);
   return { colour, count: kept.reduce((sum, [, n]) => sum + n, 0) };
 }
 

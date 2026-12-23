@@ -201,7 +201,7 @@ export async function fillField(
     resolve: opts,
     chosen: node,
     ...(focus.count === 'unread' && { resolvedOn: screenIdentity(resolvedIn) }),
-    unreadable: (e) => rereadFailed(describeTarget(target), e),
+    unreadable: (e) => rereadFailed(describeTarget(target), e, liesOn),
   });
   const startTyping = async (text: string): Promise<void> => {
     field.typingStarts();
@@ -256,7 +256,7 @@ export async function fillField(
       current = read.node;
       next = clearStep(next.state, read.node === undefined ? { lost: read.lost } : { value: read.node.value });
     }
-    if (next.step.do === 'fail') throw failure(next.step.failure);
+    if (next.step.do === 'fail') throw failure(next.step.failure, liesOn);
     clearResult = next.step.facts;
   }
 
@@ -338,7 +338,7 @@ export async function fillField(
         notInput: wrong === undefined ? undefined : { role: node.role, input: wrong.input },
         ...(typed.again.length > 0 && { again: typed.again }),
         ...(typed.elsewhere !== undefined && { elsewhere: typed.elsewhere }),
-      });
+      }, liesOn);
     }
     if (typed.kind === 'landed') {
       retyped = typed.again.flatMap((a) => (a.kind === 'tail' ? [a.length] : []));
@@ -408,9 +408,9 @@ export class FillValueFailure extends Error {
   }
 }
 
-/** A fill's error: its words are fill-text.ts's, like every fill sentence. */
-function failure(f: FillFailure): Error {
-  return new FillValueFailure(fillFailureText(f), 'did-not-land');
+/** A fill's error: its words are fill-text.ts's, like every fill sentence. `liesOn`: FillResult's, the focus tap having gone to the field it lies on. */
+function failure(f: FillFailure, liesOn: string | undefined): Error {
+  return new FillValueFailure(fillFailureText(f, liesOn), 'did-not-land');
 }
 
 /**
@@ -419,7 +419,7 @@ function failure(f: FillFailure): Error {
  * its `cause`, of the same message, so a flow's `optional:` skip and its failing run say the advice once
  * (ui-tree/miss.ts#readAdviceCarried).
  */
-function rereadFailed(target: string, readError: Error): Error {
-  const unread = withReadAdvice(fillFailureText({ code: 'reread-failed', target, read: unreadWords(readError) }), readError);
+function rereadFailed(target: string, readError: Error, liesOn: string | undefined): Error {
+  const unread = withReadAdvice(fillFailureText({ code: 'reread-failed', target, read: unreadWords(readError) }, liesOn), readError);
   return new FillValueFailure(unread.message, 'did-not-land', { cause: unread });
 }

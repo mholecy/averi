@@ -240,7 +240,7 @@ export interface Aim {
   point: Point;
   /** `at (201,767) — its centre (201,780) is under button "Continue to summary" (24,780 354x44), drawn over it; tapped the uncovered part 354x26`. */
   moved?: string;
-  /** What lies on the target that the eyes read as its own wrapper by its text alone (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
+  /** What lies on the target that the eyes read as its own wrapper (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
   liesOn?: string;
 }
 

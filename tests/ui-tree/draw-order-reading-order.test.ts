@@ -349,7 +349,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     ]);
     const flip = { over: 'under', under: 'over' } as const;
     const seen: SeenOrder = {
-      underByText: () => [],
+      ownWrappers: () => [],
       between(a, b) {
         if (b === t && ofPeer.has(a)) return { seen: ofPeer.get(a)!, ...HEX };
         if (a === t && ofPeer.has(b)) return { seen: flip[ofPeer.get(b)!], ...HEX };
@@ -368,7 +368,7 @@ describe('the order a screenshot saw, handed to the draw order', () => {
     const root = { ...node({ role: 'container', rect: IPHONE, children: [p1, p2, t] }), readingOrder: true as const };
     // The eyes answered of P1 only (seen under T); P2 is absent from the fake SeenOrder.
     const seen: SeenOrder = {
-      underByText: () => [],
+      ownWrappers: () => [],
       between(a, b) {
         if (a === p1 && b === t) return { seen: 'under', ...HEX };
         if (a === t && b === p1) return { seen: 'over', ...HEX };

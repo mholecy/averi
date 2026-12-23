@@ -127,12 +127,12 @@ export interface OwnContent<N = UiNode> {
 }
 
 /**
- * What of `seen` was read as the target's own, where the frame leaves a misread possible: a link seen `clear`
- * (seen-order.ts#PairSeen's `link`), with its text once, by the text; a wrapper told by the target's text alone (`byText`).
+ * What of `seen` was read as the target's own, a misread being possible: a link seen `clear` (seen-order.ts#PairSeen's
+ * `link`), with its text once, by the text; a wrapper (`wrapper`).
  */
 export function ownContent(seen: readonly OrderSeen[]): OwnContent[] {
   const links = seen.filter((s) => s.seen === 'clear' && s.link === true).map((s) => s.peer);
-  const wrappers = seen.filter((s) => s.seen === 'over' && s.byText === true).map((s) => s.peer);
+  const wrappers = seen.filter((s) => s.seen === 'over' && s.wrapper === true).map((s) => s.peer);
   return [
     ...links.filter((l) => !links.some((other) => l.children.includes(other))).map((node) => ({ node, as: 'link' as const })),
     ...wrappers.map((node) => ({ node, as: 'wrapper' as const })),
@@ -141,7 +141,7 @@ export function ownContent(seen: readonly OrderSeen[]): OwnContent[] {
 
 const READ_AS: Readonly<Record<OwnContent['as'], string>> = {
   link: "its own content (React Native lists a row's link beside the row)",
-  wrapper: "its own wrapper because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)",
+  wrapper: "its own wrapper (React Native lists a View's wrapper beside it)",
 };
 
 /**

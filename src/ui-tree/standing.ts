@@ -455,8 +455,8 @@ export interface StandingFacts {
    * What a screenshot showed of the nodes the eyes were asked about as texts in its touch margin (cover.ts#marginText)
    * or as a link on it (listed-beside.ts#linkOnRow; ui-tree/eyes.ts#ClearPair), from the scene's order seen: each one the draw order excused as seen `clear`
    * (draw-order.ts#Exposure.seenClear), then each cover whose order the tree tells (`drawn`) that the eyes saw drawn
-   * over it or could not tell, then each peer seen under it by its own text alone
-   * (ui-tree/seen-order.ts#SeenOrder.underByText) — what the sentences say the eyes decided. Absent when none.
+   * over it or could not tell, then each peer read as its own wrapper
+   * (ui-tree/seen-order.ts#SeenOrder.ownWrappers) — what the sentences say the eyes decided. Absent when none.
    */
   readonly marginSeen?: readonly OrderSeen[];
   readonly shows: number;
@@ -1194,7 +1194,7 @@ function cutByLater({ node, later }: Judged, minPiece: number): Cut | undefined 
   return undefined;
 }
 
-/** `StandingFacts.marginSeen` of `node`'s exposure `seen`, as a spread: the nodes seen clear, then the told covers the eyes looked at, then the peers seen under it by its text alone. */
+/** `StandingFacts.marginSeen` of `node`'s exposure `seen`, as a spread: the nodes seen clear, then the told covers the eyes looked at, then the peers read as its own wrapper. */
 function marginSeenOf({ orderSeen }: Scene, node: UiNode, seen: Exposure): { marginSeen?: readonly OrderSeen[] } {
   if (orderSeen === undefined) return {};
   const told = [...seen.seenClear, ...seen.covers.filter((c) => c.order.kind === 'drawn').map((c) => c.node)];
@@ -1202,7 +1202,7 @@ function marginSeenOf({ orderSeen }: Scene, node: UiNode, seen: Exposure): { mar
     const pair = orderSeen.between(node, peer);
     return pair === undefined ? [] : [{ peer, ...pair }];
   });
-  marginSeen.push(...orderSeen.underByText(node));
+  marginSeen.push(...orderSeen.ownWrappers(node));
   return marginSeen.length === 0 ? {} : { marginSeen };
 }
 

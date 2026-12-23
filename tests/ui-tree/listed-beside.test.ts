@@ -143,10 +143,10 @@ describe('ownContent: what the sentences name of what was read as content', () =
     expect(ownContent([{ peer: l, ...clear, link: true }])).toEqual([{ node: l, as: 'link' }]);
     expect(ownContent([{ peer: l, seen: 'untold', why: 'x', link: true }])).toEqual([]);
   });
-  it('a wrapper told by the target\'s text alone; one told by the target\'s own colour is not named', () => {
+  it('a wrapper; a peer the target is simply drawn over is not named', () => {
     const w = node({ role: 'container', identifier: 'h.slot', rect: rect(0, 0, 10, 10) });
     const over = { peer: w, seen: 'over', overlap: '#141414', own: '#141414', other: '#FFFFFF' } as const;
-    expect(ownContent([{ ...over, byText: true }])).toEqual([{ node: w, as: 'wrapper' }]);
+    expect(ownContent([{ ...over, wrapper: true }])).toEqual([{ node: w, as: 'wrapper' }]);
     expect(ownContent([over])).toEqual([]);
   });
 });

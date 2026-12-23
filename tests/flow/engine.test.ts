@@ -5047,7 +5047,7 @@ flows:
     expect(fake.screenshots).toHaveLength(1);
   });
 
-  it('rn-wrapper B, a header told over its own wrapper by its title alone: tapped, and a ⚠ tap line names the wrapper', async () => {
+  it('rn-wrapper B and H, headers read over their own wrappers: tapped, and a ⚠ tap line names each wrapper', async () => {
     const lab = (name: string) => readFile(new URL(`../fixtures/truth/android-rn-averi_lab-api33/${name}`, import.meta.url));
     const fake = new FakeAdapter({ s: parseDump((await lab('rn-wrapper.xml')).toString('utf8')) }, 's');
     fake.viewportSize = { width: 1080, height: 2220 };
@@ -5063,7 +5063,8 @@ flows:
 `);
     const trace = await FlowEngine.run(cfg, fake, FAST, { flow: 'wrapper' });
     const warned = trace.filter((t) => t.action === '⚠ tap');
-    expect(warned).toHaveLength(1);
+    expect(warned).toHaveLength(2);
+    expect(warned[1]?.detail).toContain('lab.rn-wrapper.H.slot (73,391 935x137) lies on it');
     expect(warned[0]?.detail).toMatch(/^id:"lab\.rn-wrapper\.B": other id:lab\.rn-wrapper\.B\.slot \(73,2008 291x137\) lies on it, read as its own wrapper/);
   });
 

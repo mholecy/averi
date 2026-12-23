@@ -5,6 +5,7 @@ import type { Rect, UiNode } from '../../src/adapters/types.js';
 import { markWdaDialect } from '../../src/adapters/wda-source.js';
 import { describeScrollResult, scrollUntilVisible } from '../../src/interact/scroll.js';
 import type { ScrollUntilResult } from '../../src/interact/scroll-text.js';
+import { fillField, FillValueFailure } from '../../src/interact/fill.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { tapText } from '../../src/mcp/tool-text.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
@@ -63,9 +64,9 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     ['H', '#8E24AA'],
     ['L', '#FB8C00'],
     ['D', '#D81B60'],
-  ])('%s, a pixel or two past its wrapper: the wrapper shows only the screen around it, the overlap the header — seen on top, tapped at its centre', async (tag, own) => {
+  ])('%s, a pixel or two past its wrapper: the wrapper shows only the screen around it, the overlap the header — seen on top of its wrapper, tapped at its centre', async (tag, own) => {
     const { t, target, seen, told } = await looked('rn-wrapper', tag, 'tap');
-    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.slot`), seen: 'over', overlap: own, own, other: '#FFFFFF' }]);
+    expect(seen).toEqual([{ peer: byId(t, `lab.rn-wrapper.${tag}.slot`), seen: 'over', overlap: own, own, other: '#FFFFFF', wrapper: true }]);
     expect(told.covers).toEqual([]);
     expect(told.tapAt).toEqual({ point: rectCentre(target.rect), moved: false });
   });
@@ -80,9 +81,9 @@ describe('rn-wrapper: a header the dump lists its own testID wrapper beside', ()
     expect(told.tapAt).toBeUndefined();
   });
 
-  it('B, a transparent header on the white screen: on top by its title alone, and marked so', async () => {
+  it('B, a transparent header on the white screen: on top by its title alone', async () => {
     const { t, seen, told } = await looked('rn-wrapper', 'B', 'tap');
-    expect(seen).toEqual([{ peer: byId(t, 'lab.rn-wrapper.B.slot'), seen: 'over', overlap: '#1F2933', own: '#1F2933', other: '#FFFFFF', byText: true }]);
+    expect(seen).toEqual([{ peer: byId(t, 'lab.rn-wrapper.B.slot'), seen: 'over', overlap: '#1F2933', own: '#1F2933', other: '#FFFFFF', wrapper: true }]);
     expect(told.covers).toEqual([]);
   });
 
@@ -205,7 +206,9 @@ const CONTENT = 'text "Zrušiť filter" (800,636 175x49) lies on it, read as its
 describe('scroll_until and the pixel asserts over them', () => {
   it('H, scroll_until: fully visible, one screenshot', async () => {
     const fake = await fakeOf('rn-wrapper');
-    expect(describeScrollResult(await scroll(fake, 'lab.rn-wrapper.H'))).toBe('fully visible after 0 swipes');
+    expect(describeScrollResult(await scroll(fake, 'lab.rn-wrapper.H'))).toBe(
+      'fully visible after 0 swipes — other id:lab.rn-wrapper.H.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)',
+    );
     expect(fake.screenshots).toHaveLength(1);
   });
 
@@ -324,9 +327,9 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
     }
   });
 
-  it('nothing over it: the target\'s own colour runs on under the wrapper — on top, nothing to name', () => {
+  it('nothing over it: the target\'s own colour runs on under the wrapper — on top, marked as told of a wrapper', () => {
     const { seen, stands } = paintedRun(kids([title()]), 't', 'tap', [[T, PURPLE]]);
-    expect(seen).toEqual([{ peer: expect.anything(), seen: 'over', overlap: '#8E24AA', own: '#8E24AA', other: '#FFFFFF' }]);
+    expect(seen).toEqual([{ peer: expect.anything(), seen: 'over', overlap: '#8E24AA', own: '#8E24AA', other: '#FFFFFF', wrapper: true }]);
     expect(stands.kind).toBe('reachable');
   });
 
@@ -363,10 +366,43 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
     expect(paintedRun(kids(), 't', 'tap', [[T, PURPLE], [[73, 408, 460, 120], WHITE]]).seen).toMatchObject([{ seen: 'untold' }]);
   });
 
+  // One line past the peer that runs on proves that line alone: what lies further in is asked too (A230's second review).
+  describe('the line past the cover running on into it', () => {
+    const GREY: Colour = [200, 200, 200];
+    const border: Fill = [[73, 526, 935, 3], GREY];
+    const bordered: Fill[] = [[COVER, WHITE], [[73, 525, 935, 3], GREY]];
+    const title118 = () => node({ role: 'text', label: 'Notes', rect: at([118, 445, 90, 36]) });
+    it.each<[string, UiNode[], readonly Fill[]]>([
+      ['a white row in a grey bottom border under a white cover in the same, its text blanked', [title()], [[T, WHITE], ...letters(100, 450, 9), border, ...bordered]],
+      ['the same, no text listed', [], [[T, WHITE], border, ...bordered]],
+      ['a purple target under that cover', [title()], [[T, PURPLE], border, ...bordered]],
+      ['the same, no text listed', [], [[T, PURPLE], border, ...bordered]],
+      ['a see-through layer, a white panel across its middle', [title()], [[T, PURPLE], [[73, 408, 935, 100], WHITE]]],
+      ['the same, no text listed', [], [[T, PURPLE], [[73, 408, 935, 100], WHITE]]],
+      ['a white panel over the centre, the text beside it seen', [title118()], [[T, PURPLE], [[240, 415, 600, 90], WHITE]]],
+      ['the same, no text listed', [], [[T, PURPLE], [[240, 415, 600, 90], WHITE]]],
+    ])('%s: refused', (_what, children, fills) => {
+      const { seen, stands } = paintedRun(kids(children), 't', 'tap', fills);
+      expect(seen).toMatchObject([{ seen: 'untold' }]);
+      expect(stands.kind).toBe('covered');
+    });
+    it.each<[string, UiNode[], readonly Fill[]]>([
+      ['a white row in a grey bottom border, its text shown', [title()], [[T, WHITE], ...letters(100, 450, 9), border]],
+      ['a purple one, no text listed', [], [[T, PURPLE]]],
+      ['the same, a fifth of it white', [], [[T, PURPLE], [[240, 415, 280, 80], WHITE]]],
+      ['a purple one, its text laid out past the overlap', [node({ role: 'text', label: 'Notes', rect: at([90, 540, 300, 49]) })], [[T, PURPLE]]],
+    ])('%s: on top', (_what, children, fills) => {
+      expect(paintedRun(kids(children), 't', 'tap', fills).seen).toMatchObject([{ seen: 'over', wrapper: true }]);
+    });
+    it('no line of its own past the cover and no text: refused, though it draws all the rest', () => {
+      expect(paintedRun(kids(), 't', 'tap', [[[73, 408, 935, 120], PURPLE]]).seen).toMatchObject([{ seen: 'untold' }]);
+    });
+  });
+
   describe('a target drawn in the screen\'s own colour: only its listed text can show it', () => {
-    it('its text shows: on top, marked as told by the text alone', () => {
+    it('its text shows: on top', () => {
       const { seen, stands } = paintedRun(kids([title()]), 't', 'tap', letters(100, 450, 9));
-      expect(seen).toMatchObject([{ seen: 'over', own: '#141414', other: '#FFFFFF', byText: true }]);
+      expect(seen).toMatchObject([{ seen: 'over', own: '#141414', other: '#FFFFFF', wrapper: true }]);
       expect(stands.kind).toBe('reachable');
     });
     it.each<[string, UiNode[], readonly Fill[]]>([
@@ -388,7 +424,7 @@ it('a target seen past the peer nowhere (its band under another cover): nothing 
   const { q } = paintedRun([node({ role: 'container', identifier: 'cover', rect: at([73, 391, 935, 137]) }), node({ role: 'button', identifier: 't', rect: at([73, 408, 935, 121]), children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] })], 't', 'tap', []);
   if (q?.asks !== 'order') throw new Error('asks which is on top');
   const png = PNG.sync.read(painted(PNG.sync.write(new PNG({ width: 1080, height: 2220 })), [[PHONE, WHITE], ...letters(100, 450, 9).map(([r, c]) => [at(r), c] as const)]));
-  expect(judgeOrder(png, 1, q)).toMatchObject([{ seen: 'over', byText: true }]);
+  expect(judgeOrder(png, 1, q)).toMatchObject([{ seen: 'over', wrapper: true }]);
   expect(judgeOrder(png, 1, { ...q, pairs: q.pairs.map((p) => ({ ...p, nodeBands: [] })) })).toMatchObject([{ seen: 'untold' }]);
 });
 
@@ -454,8 +490,21 @@ describe('what the verbs say', () => {
     await expect(scroll(fake, 'lab.rn-wrapper.K')).rejects.toThrow();
   });
 
+  const K_COVER = { x: 73, y: 1777, width: 935, height: 137 };
+  const YELLOW: Colour = [192, 202, 51];
+  it.each<[string, readonly (readonly [Rect, Colour])[]]>([
+    ['a white cover in the header\'s own grey border', [[K_COVER, WHITE], [{ x: 73, y: 1911, width: 935, height: 4 }, [200, 200, 200]]]],
+    ['a see-through layer, its white panel over the centre', [[K_COVER, WHITE], [{ x: 73, y: 1794, width: 935, height: 121 }, YELLOW], [{ x: 240, y: 1810, width: 600, height: 90 }, WHITE]]],
+    ['the same, its panel across the header', [[K_COVER, WHITE], [{ x: 73, y: 1894, width: 935, height: 21 }, YELLOW]]],
+  ])('K under %s: no tap, no stop', async (_what, fills) => {
+    const fake = await fakeOf('rn-wrapper', painted(await pngOf('rn-wrapper'), fills));
+    await expect(tapElement(fake, 'id:"lab.rn-wrapper.K"', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).rejects.toThrow('nothing was tapped');
+    expect(fake.taps).toEqual([]);
+    await expect(scroll(fake, 'lab.rn-wrapper.K')).rejects.toThrow();
+  });
+
   // B, as the reports' header is drawn: transparent on the screen's white, its title the only thing that shows.
-  const LAID = 'other id:lab.rn-wrapper.B.slot (73,2008 291x137) lies on it, read as its own wrapper because its text shows there (React Native lists a View\'s wrapper beside it; a see-through layer would read the same)';
+  const LAID = 'other id:lab.rn-wrapper.B.slot (73,2008 291x137) lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)';
   it('a header in the screen\'s own colour: the tap goes on and names what lies on it', async () => {
     const fake = await fakeOf('rn-wrapper');
     const tapped = await tapElement(fake, 'id:"lab.rn-wrapper.B"', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 });
@@ -477,13 +526,32 @@ describe('what the verbs say', () => {
     expect(r).toMatchObject({ pass: true });
     expect(r.detail).toContain(` — ${LAID}`);
   });
+  // A fill that did not land says what lay on the field its focus tap went to: a misread there would be why.
+  it.each<[string, string, (fake: FakeAdapter, field: UiNode) => void]>([
+    ['the text shown is not the text typed', ' but the field shows 5', (fake, field) => void (fake.typeText = async () => void (field.value = 'other'))],
+    ['the clear left the text', 'fill: field still shows ', (fake, field) => ((field.value = 'a long text'), void (fake.clearText = async () => void (field.value = field.value!.slice(1))))],
+    ['the field could not be read again', 'fill: could not re-read ', (fake) => void (fake.tap = async () => void (fake.uiTree = async () => Promise.reject(new Error('adb: device offline'))))],
+  ])('a fill that fails, %s: names it', async (_what, says, breaks) => {
+    const field = node({ role: 'textfield', identifier: 'f', rect: at([73, 408, 935, 121]), value: '', children: [node({ role: 'text', label: 'Notes', rect: at([90, 440, 300, 49]) })] });
+    const wrapper = node({ role: 'container', identifier: 'f.slot', rect: at([73, 391, 935, 137]) });
+    const list = node({ role: 'scrollable', rect: PHONE, readingOrder: true, children: [wrapper, field] });
+    const fake = new FakeAdapter({ s: node({ role: 'application', rect: PHONE, paddedTouchTargets: true, children: [list] }) }, 's');
+    fake.viewportSize = { width: 1080, height: 2220 };
+    fake.nextScreenshot = painted(PNG.sync.write(new PNG({ width: 1080, height: 2220 })), [[PHONE, WHITE], ...letters(100, 450, 9).map(([r, c]) => [at(r), c] as const)]);
+    breaks(fake, field);
+    const failed = await fillField(fake, { id: 'f' }, '1', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000, clear: true }).catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(FillValueFailure);
+    expect((failed as Error).message).toContain(says);
+    const [first] = (failed as Error).message.split('\n');
+    expect(first!.split('; container id:f.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View\'s wrapper beside it)')).toEqual([expect.any(String), '']);
+  });
   it('a stop that claims less than all of it names it too', () => {
     const slot = { node: { role: 'container', identifier: 'b.slot', rect: at([73, 2008, 291, 137]) }, as: 'wrapper' } as const;
-    expect(describeScrollResult({ swipes: 0, visible: 0.8, clipped: ['bottom'], ownContent: [slot] } as unknown as ScrollUntilResult)).toMatch(/b\.slot .* lies on it, read as its own wrapper because .*\. A rect assert/);
+    expect(describeScrollResult({ swipes: 0, visible: 0.8, clipped: ['bottom'], ownContent: [slot] } as unknown as ScrollUntilResult)).toMatch(/b\.slot .* lies on it, read as its own wrapper .*\. A rect assert/);
   });
-  it('H as captured, its own colour seen running on: nothing named', async () => {
+  it('H as captured, its own colour seen running on: named all the same', async () => {
     const fake = await fakeOf('rn-wrapper');
-    expect((await tapElement(fake, 'id:"lab.rn-wrapper.H"', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).liesOn).toBeUndefined();
+    expect((await tapElement(fake, 'id:"lab.rn-wrapper.H"', { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).liesOn).toContain('id:lab.rn-wrapper.H.slot (73,391 935x137) lies on it, read as its own wrapper');
   });
 });
 
