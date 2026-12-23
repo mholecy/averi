@@ -120,6 +120,33 @@ export function readingOrderOf(
   return { ...peers, before: [...headings, ...peers.before].sort((a, b) => a.at - b.at) };
 }
 
+/**
+ * Whether the target is a flat list's own chrome: its top bar (before `contentFrom`, ADR 0004) or its bottom chrome,
+ * drawn over the content they overlap wherever listed.
+ */
+const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: Omit<ReadingOrderAbout, 'drawn'>): boolean =>
+  !ancestry && (target.at < contentFrom || bottomChrome.has(target));
+
+/** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
+const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
+
+/**
+ * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap
+ * moved off its centre may not be aimed (draw-order.ts#Exposure.aimedOffControls), a cover of it or not. Each overlaps
+ * it past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding it whole nor of its frame (its wrapper). None unless the run
+ * is listed in reading order, and none for a target drawn over what it overlaps, as for its peers: one pinned at the
+ * screen's bottom (`pinnedTargets`) or a flat list's chrome.
+ * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
+ */
+export function controlsOn(order: readonly Placed[], about: Omit<ReadingOrderAbout, 'drawn'>, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
+  const { target } = about;
+  if (target.parent === undefined || !listsInReadingOrder(target.parent.node) || flatListChrome(about) || pinnedTargets().has(target)) return [];
+  const t = target.node.rect;
+  return order.filter(
+    ({ parent, node }) => parent === target.parent && node !== target.node && takesTap(node) && overlapsPastSlack(node.rect, t) && !rectWithin(t, node.rect) && !sameRectWithinPixel(t, node.rect),
+  );
+}
+
 /** Whether `p` overlaps `target` past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding the other whole nor of its frame (a node's own wrapper, its own title, its own content). */
 function overlapsApart(p: Placed, target: Placed): boolean {
   const [a, t] = [p.node.rect, target.node.rect];
@@ -201,7 +228,7 @@ function peersOf(
 ): ReadingOrder {
   const { target, ancestry, contentFrom, bottomChrome, drawn } = about;
   const t = target.node;
-  if (!ancestry && (target.at < contentFrom || bottomChrome.has(target))) return NO_READING_ORDER;
+  if (flatListChrome(about)) return NO_READING_ORDER;
   // A control's peers are controls, either side of it. In a NESTED run in reading order (`listsNestedReadingOrder`:
   // WDA's run sorted by top, SwiftUI's, UIKit's and React Native's alike, uiautomator's classic run in location order —
   // not idb's flat list) a sibling that draws over the target (`drawn`: the draw order's `target` column but its

@@ -965,7 +965,8 @@ that finds a piece (ui-tree/eyes.ts#pairQuestion), so no screenshot stopped it.
 
 **Decision.** In a run marked in reading order, a tap moved off a covered centre keeps off every sibling on the target
 that takes a tap of its own: clickable, or a control by its role (draw-order.ts#Exposure.aimedOffControls), whichever
-side it is listed. Where no piece is left the refusal stands, naming the cover as before, and what would take the tap.
+side it is listed (reading-order.ts#controlsOn: past the pixel slack, as the peers). Not for a target drawn over what it
+overlaps, one pinned at the screen's bottom or a flat list's chrome, as it has no peers either. Where no piece is left the refusal stands, naming the cover as before, and what would take the tap.
 A text, or a View that takes no click, stays the target's content. A tap at a clear centre does not change.
 
 WDA and idb carry no clickable flag, so there only the roles count: a Pressable listed as a plain `Other` is not kept
@@ -985,5 +986,8 @@ Residuals:
   clickable card could have its tap moved.
 - **The target's own field or button listed beside it** (draw-order.ts's `ownField`, `ownControl` rows) is kept off too:
   a tap moved off a covered centre may miss it, or be refused.
-- **A control listed inside the target, its child**, is not kept off: this rule is of siblings.
+- **A control listed inside the target, its child**, is not kept off: this rule is of siblings. Nor is a clickable
+  ViewGroup inside a plain sibling View lying on the target: a moved tap may still press it.
+- **A wrapper with a `testID` whose own Pressable is listed beside it**, its centre covered, is now refused where the tap
+  was moved onto the Pressable. The refusal names it: target it itself (skill/references/troubleshooting.md).
 - **A control over the target's centre**, excused as its content, is still tapped: backlog A236.

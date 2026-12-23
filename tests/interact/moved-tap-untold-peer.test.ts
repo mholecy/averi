@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type UiNode } from '../../src/adapters/types.js';
+import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
+import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { CoveredRefusal, judgeTap, type Aim } from '../../src/interact/tap-judgement.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import type { OrderEyes } from '../../src/ui-tree/eyes.js';
@@ -7,6 +10,8 @@ import { lookAt } from '../../src/ui-tree/look.js';
 import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { byId } from '../helpers/covers.js';
+import { iosTrees } from '../helpers/ios-trees.js';
+import { node } from '../helpers/fake.js';
 
 /**
  * A tap moved off a covered centre keeps off a sibling in the target that takes a tap of its own (backlog A235, ADR
@@ -110,6 +115,11 @@ describe('a tap moved off a covered centre keeps off a sibling in the target tha
     expect(e.tapAt).toBeUndefined();
   });
 
+  it.each([[2, ABOVE], [3, BELOW]])('a clickable sibling overlapping T by %i px (geometry.ts#PIXEL_OVERLAP_SLACK is 2): the tap at y %i', async (px, y) => {
+    // Kept off, B narrows the piece above X, so the one below is the larger.
+    expect((await aimAt(dump([['B', `[100,450][${270 + px},540]`], X, T]))).point.y).toBe(y);
+  });
+
   it('nothing in T: moved as before', async () => {
     expect((await aimAt(dump([X, T]))).point).toEqual({ x: 495, y: ABOVE });
   });
@@ -133,5 +143,43 @@ describe('a tap moved off a covered centre keeps off a sibling in the target tha
     const tree = dump([T, B]);
     expect(await aimAt(tree)).toEqual({ point: { x: 495, y: 580 } });
     expect(drawOrder(tree).exposure(byId(tree, 'T'), BOX).aimedOffControls).toEqual([]);
+  });
+});
+
+/**
+ * The lab's bar cells, a button added over the bar's centre, which leaves a part of Continue clear at its left. A target
+ * pinned at the screen's bottom is drawn over what scrolls under it (reading-order.ts#readingOrderOf), so the row under
+ * it takes no tap there.
+ */
+describe('a target pinned at the screen\'s bottom is not kept off the rows it is drawn over', () => {
+  const SCREEN_IOS = { x: 0, y: 0, width: 402, height: 874 };
+  const cell = (file: string): UiNode => {
+    const text = readFileSync(new URL(`../fixtures/truth/ios-iphone17-ios27/${file}`, import.meta.url), 'utf8');
+    return file.endsWith('.idb.json') ? parseIdbDescribeAll(text) : parseWdaSource(text);
+  };
+  /** What of `target` a tap may be moved to with a button laid over its centre as its sibling. */
+  const under = (tree: UiNode, target: UiNode, cover: Rect) => {
+    const run = [...everyNode(tree)].find((n) => n.children.includes(target))!;
+    expect(run.readingOrder).toBe(true);
+    run.children.push(node({ role: 'button', label: 'Undo', rect: cover }));
+    return drawOrder(tree).exposure(target, SCREEN_IOS);
+  };
+
+  it.each(['pinned-bar.wda.json', 'pinned-bar.idb.json', 'text-under-bar.wda.json', 'text-under-bar.idb.json'])('%s: Continue, tapped beside the button', (file) => {
+    const tree = cell(file);
+    const e = under(tree, [...everyNode(tree)].find((n) => n.identifier?.endsWith('.continue') === true)!, { x: 92, y: 779, width: 218, height: 34 });
+    expect(e.aimedOffControls).toEqual([]);
+    expect(e.tapAt).toEqual({ point: { x: 58, y: 796 }, moved: true, piece: { x: 24, y: 779, width: 68, height: 34 } });
+  });
+
+  // A flat list's chrome is told by its place, not by the pin: judged in a box that ends above its centre.
+  it('nor a flat list\'s chrome: idb\'s floating tab bar item over Target R, its Back button over a field scrolled up under it', async () => {
+    const above = (tree: UiNode, id: string) => {
+      const n = byId(tree, id);
+      return drawOrder(tree).exposure(n, { ...SCREEN_IOS, height: n.rect.y + n.rect.height / 2 - 2 });
+    };
+    const scrolled = (await iosTrees()).find(([file]) => file === 'idb-swift-form-scrolled-under-top-bar.json#1')![1];
+    expect(above(cell('tabbar-dense.idb.json'), 'lab.tabbar-dense.tab.cards').aimedOffControls).toEqual([]);
+    expect(above(scrolled, 'BackButton').aimedOffControls).toEqual([]);
   });
 });

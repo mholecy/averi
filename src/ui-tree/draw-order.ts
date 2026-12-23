@@ -6,7 +6,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
+import { controlsOn, NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -347,11 +347,10 @@ export interface Exposure {
    */
   readonly aimedClearOf: readonly UiNode[];
   /**
-   * The siblings that take a tap of their own (`takesTap`) and are no cover of it, the target's own content by the rows,
+   * The siblings on it that take a tap of their own (reading-order.ts#controlsOn) and are no cover of it, the target's own content by the rows,
    * which the pieces are cut clear of too: a tap moved onto one would press it, not the target. Only in a run listed in
    * reading order and only where its centre is not clear (covered, or outside `within`: a keyboard line cuts it), the one
-   * case a tap is moved in; not one that holds the target
-   * whole or has its frame, nor one a screenshot saw under it. In the list's order; empty when none meets what shows.
+   * case a tap is moved in; not one a screenshot saw under it. In the list's order; empty when none meets what shows.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
    */
   readonly aimedOffControls: readonly UiNode[];
@@ -451,9 +450,6 @@ const repeats = (node: UiNode, target: UiNode): boolean => {
   const own = [target.label, target.placeholder, target.value].filter((t): t is string => typeof t === 'string' && t !== '');
   return [node.label, node.value].some((t) => t !== null && own.includes(t));
 };
-
-/** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
-const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
 
 const siblingOf = (placed: Placed, target: Placed): placed is Placed & { readonly parent: Placed } => placed.parent !== undefined && placed.parent === target.parent;
 
@@ -1867,20 +1863,11 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
       // Nor on a control the rows excuse as the target's content: it takes the tap itself.
-      const run = about?.target.parent;
       const aimedOffControls =
-        (onCentre && centreCover === undefined) || run?.node.readingOrder !== true
+        about === undefined || (onCentre && centreCover === undefined)
           ? []
-          : order.filter(
-              (p) =>
-                p.parent === run &&
-                p.node !== node &&
-                takesTap(p.node) &&
-                !rectWithin(node.rect, p.node.rect) &&
-                !sameRectWithinPixel(node.rect, p.node.rect) &&
-                peers?.seenUnder.has(p) !== true &&
-                !aimedClearOf.includes(p) &&
-                pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined),
+          : controlsOn(order, about, pinnedTargets).filter(
+              (p) => peers?.seenUnder.has(p) !== true && !aimedClearOf.includes(p) && pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined),
             );
       const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
       const largest = largestRect(aimable);
