@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { Run } from './batch/bounded.js';
-import { companionPattern, disconnectArgv, wdaKillPatterns } from './batch/lab-lines.js';
+import { endCompanion } from './batch/ios-lab.js';
+import { pkillOf, wdaKillPatterns } from './batch/lab-lines.js';
 import { exitText, failedCall } from './batch/words.js';
-import { LAB_SIMULATOR_PREFIX, pause } from './lab-device.js';
+import { LAB_SIMULATOR_PREFIX, pause, simulatorsOf, type Simulator } from './lab-device.js';
 
 /**
  * The fresh simulators an owner's measurement creates, uses and deletes (batch/lab-measure-ios.ts): each named
@@ -21,10 +22,6 @@ export const MEASURE_WDA_PORT = 8130;
 /** What a boot needs after bootstatus before SpringBoard takes a launch. */
 const BOOT_SETTLE_MS = 5000;
 
-interface Listed {
-  udid: string;
-  name: string;
-}
 interface Runtime {
   identifier: string;
   version: string;
@@ -47,10 +44,10 @@ export function pickRuntime(runtimes: readonly Runtime[]): Runtime | undefined {
 }
 
 /** Every simulator simctl lists. */
-export async function listedSims(run: Run): Promise<Listed[]> {
+export async function listedSims(run: Run): Promise<Simulator[]> {
   const r = await run('xcrun', ['simctl', 'list', 'devices', '-j']);
   if (failedCall(r)) throw new Error(`simctl list devices: ${exitText(r)}`);
-  return Object.values((JSON.parse(r.out) as { devices: Record<string, Listed[]> }).devices).flat();
+  return simulatorsOf(r.out);
 }
 
 /** The udids idb's registry names; undefined when there is none to read. Read, never written. */
@@ -67,10 +64,15 @@ const PORT_ASKS = 20;
 /** curl's exit when nothing listens. */
 const CURL_REFUSED = 7;
 
-/** One simulator's WebDriverAgent ended by that simulator's udid: its xcodebuild, then the runner inside it. */
-async function killWda(run: Run, udid: string): Promise<void> {
+/** One simulator's WebDriverAgent ended by that simulator's udid: its xcodebuild, then the runner inside it. Whys of what failed. */
+async function killWda(run: Run, udid: string): Promise<string[]> {
   const [, runner] = wdaKillPatterns(udid);
-  for (const pattern of [`xcodebuild .*id=${udid}`, runner]) await run('pkill', ['-f', pattern], { secs: 10 });
+  const whys: string[] = [];
+  for (const pattern of [`xcodebuild .*id=${udid}`, runner]) {
+    const r = pkillOf(await run('pkill', ['-f', pattern], { secs: 10 }));
+    if ('why' in r) whys.push(r.why);
+  }
+  return whys;
 }
 
 /**
@@ -126,19 +128,20 @@ export class ScratchSims {
   /**
    * This run's simulators ended — `only` one, or every one simctl lists under this run's mark (so one whose creation an
    * interrupt cut short is found too): its WebDriverAgent, its idb companion and registry entry, then the
-   * simulator, deleted. Whys of what is left, each with the command that ends it by hand.
+   * simulator, deleted. `ended`: how many were deleted; `whys`: each step that failed, a simulator not deleted with the
+   * command that deletes it by hand.
    */
   async end(run: Run, only?: string): Promise<{ ended: number; whys: string[] }> {
     const mine = (await listedSims(run)).filter((d) => d.name.startsWith(SCRATCH_PREFIX) && d.name.endsWith(`(${this.mark})`) && (only === undefined || d.udid === only));
     const whys: string[] = [];
+    let ended = 0;
     for (const { udid } of mine) {
-      await killWda(run, udid);
-      await run('pkill', ['-f', companionPattern(udid)], { secs: 10 });
-      await run('idb', disconnectArgv(udid), { secs: 10 });
+      whys.push(...(await killWda(run, udid)), ...(await endCompanion({ run, udid })).whys);
       await run('xcrun', ['simctl', 'shutdown', udid]);
       const gone = await run('xcrun', ['simctl', 'delete', udid]);
       if (failedCall(gone)) whys.push(`${exitText(gone)} — by hand: xcrun simctl delete ${udid}`);
+      else ended++;
     }
-    return { ended: mine.length - whys.length, whys };
+    return { ended, whys };
   }
 }

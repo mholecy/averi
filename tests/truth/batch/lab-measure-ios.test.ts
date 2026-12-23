@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { IOS_APP_PATH } from '../../../scripts/truth/batch/lab-build.js';
-import { buildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS } from '../../../scripts/truth/batch/lab-measure-ios.js';
+import { rnBuildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS } from '../../../scripts/truth/batch/lab-measure-ios.js';
 import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { FakeSeam, labWorld, until, type Answer } from './lab-fakes.js';
 
@@ -24,6 +24,8 @@ class MeasureSeam extends FakeSeam {
   fails: string[] = [];
   /** What a fake capture.ts leaves of each cell's trees. */
   tree = (cell: string) => `[{"AXUniqueId":"lab.${cell}.P"}]`;
+  /** What a fake measure-records.ts prints. */
+  recorded = 'a188: 3 files\n';
   /** How many times port 8130 still answers once a leg has failed. */
   held = 0;
   private made = 0;
@@ -37,6 +39,7 @@ class MeasureSeam extends FakeSeam {
       expect(options.cwd).toContain('fixtures/apps');
     }
     if (cmd === 'curl') return this.held-- > 0 ? ok() : { code: 7, out: '', err: '' };
+    if (said.includes('measure-records.ts')) return ok(this.recorded);
     if (said.includes('capture.ts')) {
       const out = args[args.indexOf('--out') + 1];
       mkdirSync(out, { recursive: true });
@@ -89,6 +92,8 @@ describe('lab-measure-ios.ts', () => {
     expect(verdicts()).toEqual(all());
     expect(summary().find((l) => l.startsWith('a230'))).toContain('the catalog has no rn-wrapper, rn-row');
     expect(calls('simctl create')).toHaveLength(1 + MEASURED_DEVICES.length);
+    expect(summary().find((l) => l.startsWith('a219-ipad-mini'))).toContain('insets only, no drags');
+    expect(summary().find((l) => l.startsWith('a219-iphone-17'))).not.toContain('no drags');
     expect(calls('--leg a219').map((w) => w.includes('--no-drags'))).toEqual(MEASURED_DEVICES.map((d) => !d.drags));
     // Each app built once, whoever needs it.
     expect(seam.words.filter((w) => w.startsWith('xcodebuild'))).toHaveLength(2);
@@ -109,7 +114,7 @@ describe('lab-measure-ios.ts', () => {
   it('the React Native app does not build: the native cells are measured all the same, and the leg says what is missing', async () => {
     seam.fails = ['AveriLabRN.xcworkspace'];
     expect(await go({ ONLY: 'a188' })).toBe(1);
-    expect(calls('--leg a188')).toEqual([expect.stringMatching(/--apps native$/)]);
+    expect(calls('--leg a188')).toEqual([expect.stringMatching(/--apps native --unbuilt react-native$/)]);
     expect(summary().find((l) => l.startsWith('a188'))).toContain('react-native: xcodebuild -workspace');
   });
 
@@ -191,10 +196,22 @@ describe('lab-measure-ios.ts', () => {
     seam.sims.delete('THEIRS');
   });
 
-  it('buildSteps: npm and pods only when what is installed is not what the lock says', () => {
-    const cmds = (has: boolean, same: boolean) => buildSteps('react-native', () => has, () => same).map((s) => s.cmd);
+  it('an earlier record left in place is said, never a bare PASS', async () => {
+    seam.recorded = "a188: the earlier record left (0 missing, 3 read), this run's being poorer (1 missing, 2 read)\na192: 4 files\n";
+    expect(await go({ ONLY: 'a188,records' })).toBe(3);
+    expect(summary().find((l) => l.startsWith('records'))).toMatch(/^records verdict: WARN — not replaced: a188: the earlier record left .*; kept: a192: 4 files/);
+  });
+
+  it("main's catalog stale: nothing built, no simulator made", async () => {
+    seam.fails = ['catalog.ts --check'];
+    expect(await go({ ONLY: 'builds' })).toBe(2);
+    expect(summary().find((l) => l.startsWith('builds'))).toContain('nothing built');
+    expect(seam.words.filter((w) => /^xcodebuild|simctl create/.test(w))).toEqual([]);
+  });
+
+  it('rnBuildSteps: npm and pods only when what is installed is not what the lock says', () => {
+    const cmds = (has: boolean, same: boolean) => rnBuildSteps(() => has, () => same).map((s) => s.cmd);
     expect(cmds(true, true)).toEqual(['xcodebuild']);
     expect(cmds(false, false)).toEqual(['npm', 'pod', 'xcodebuild']);
-    expect(dirname(buildSteps('native', () => true, () => true)[0].cwd)).toBe('fixtures/apps');
   });
 });

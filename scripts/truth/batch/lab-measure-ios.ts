@@ -1,13 +1,13 @@
 import { dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { LAB_APP } from '../lab-device.js';
-import { MEASURE_RECORDS } from '../measure-records.js';
+import { LEFT, MEASURE_RECORDS } from '../measure-records.js';
 import { endWda, MEASURE_WDA_PORT, registryUdids, ScratchSims, SCRATCH_PREFIX, listedSims } from '../scratch-sims.js';
 import type { LabApp } from '../schema.js';
 import type { Run } from './bounded.js';
 import { siblingDir } from './lab-a41-ios.js';
-import { IOS_APP_PATH } from './lab-build.js';
-import { CATALOG_PATH, cellsWhy } from './lab-lines.js';
+import { BUILD_SECS, buildIosApp, IOS_APP_PATH, iosBuiltText, staleCatalog } from './lab-build.js';
+import { CATALOG_PATH } from './lab-lines.js';
 import { runBatch, type Block, type NeedCtx, type NeedSpec } from './runner.js';
 import { configOf, type NeedResult } from './runner-lines.js';
 import { selectBlocks } from './select.js';
@@ -58,34 +58,26 @@ export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release
 export const LEGS: readonly string[] = ['a188', 'a192', ...MEASURED_DEVICES.map((d) => d.leg), 'a230'];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
 /**
- * Bounds in seconds: about three times a leg's expected length, and the builds' as lab-build.ts bounds one; `drivers`
- * holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes).
+ * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes).
  */
 const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900 } as const;
-const BUILD_SECS = 2400;
 const NODE_MAJOR = 22;
 
 const IPHONE = 'iphone';
-const BUILD_NEED: Record<LabApp, string> = { native: 'native-build', 'react-native': 'rn-build' };
+const NATIVE_BUILD = 'native-build';
+/** Any simulator: the devices measured are not all there when the app is built. */
+const ANY_SIMULATOR = 'generic/platform=iOS Simulator';
 
 const tsx = (repo: string, script: string): string[] => ['--import', 'tsx', join(repo, 'scripts/truth', script)];
 
 /**
- * The steps that build an app, in order, each a command and its folder in the checkout. npm's and CocoaPods' installs
- * are left out when what they install is there.
+ * The steps that build the React Native app, in order, each a command and its folder in the checkout. npm's and
+ * CocoaPods' installs are left out when what they install is there.
  */
-export function buildSteps(app: LabApp, has: (path: string) => boolean, same: (a: string, b: string) => boolean): { cmd: string; args: string[]; cwd: string }[] {
-  const generic = ['-destination', 'generic/platform=iOS Simulator'];
-  if (app === 'native') {
-    const cwd = 'fixtures/apps/ios';
-    return [
-      { cmd: 'xcodegen', args: ['generate'], cwd },
-      { cmd: 'xcodebuild', args: ['-scheme', 'AveriLab', ...generic, '-derivedDataPath', 'build', 'build'], cwd },
-    ];
-  }
+export function rnBuildSteps(has: (path: string) => boolean, same: (a: string, b: string) => boolean): { cmd: string; args: string[]; cwd: string }[] {
   const cwd = 'fixtures/apps/rn';
   const ios = `${cwd}/ios`;
-  const release = ['-workspace', 'AveriLabRN.xcworkspace', '-scheme', 'AveriLabRN', '-configuration', 'Release', '-sdk', 'iphonesimulator', ...generic];
+  const release = ['-workspace', 'AveriLabRN.xcworkspace', '-scheme', 'AveriLabRN', '-configuration', 'Release', '-sdk', 'iphonesimulator', '-destination', ANY_SIMULATOR];
   return [
     ...(has(`${cwd}/node_modules/react-native/package.json`) ? [] : [{ cmd: 'npm', args: ['ci'], cwd }]),
     ...(same(`${ios}/Podfile.lock`, `${ios}/Pods/Manifest.lock`) ? [] : [{ cmd: 'pod', args: ['install'], cwd: ios }]),
@@ -93,28 +85,40 @@ export function buildSteps(app: LabApp, has: (path: string) => boolean, same: (a
   ];
 }
 
-const appPath = (app: LabApp): string => (app === 'native' ? IOS_APP_PATH : RN_APP_PATH);
+type Build = (c: NeedCtx) => Promise<NeedResult>;
 
-/** One app's build, run once for the run, whoever asks first. */
-function buildOnce(app: LabApp): (c: NeedCtx) => Promise<NeedResult> {
+const buildNative: Build = async (c) => {
+  const stale = await staleCatalog(c);
+  if (stale !== undefined) return { ok: false, why: stale };
+  const app = await buildIosApp(c, { destination: ANY_SIMULATOR, secs: BUILD_SECS });
+  return app.ok ? { ok: true, how: iosBuiltText(app.value) } : app;
+};
+
+const buildReactNative: Build = async (c) => {
+  if (Number(process.versions.node.split('.')[0]) < NODE_MAJOR) return { ok: false, why: `node ${process.versions.node}: the React Native app builds under node ${NODE_MAJOR} or newer — put one first on PATH` };
+  const at = (path: string) => join(c.config.repo, path);
+  const read = (path: string) => c.fs.read(at(path));
+  const log = join(c.labDir, 'rn-build.log');
+  // This node first: React Native's build phases find theirs on PATH; and CocoaPods needs a UTF-8 locale.
+  const env = { ...c.config.env, PATH: `${dirname(process.execPath)}:${c.config.env.PATH ?? ''}`, LANG: 'en_US.UTF-8' };
+  for (const s of rnBuildSteps((p) => c.fs.exists(at(p)), (a, b) => read(a) !== undefined && read(a) === read(b))) {
+    c.step('NOTE', `rn-build: ${s.cmd} ${s.args[0]}`);
+    const r = await c.bounded(s.cmd, s.args, { secs: BUILD_SECS, cwd: at(s.cwd), env, log });
+    if (failedCall(r)) return { ok: false, why: `${s.cmd} ${s.args[0]}: ${exitText(r)} (${log})` };
+  }
+  if (!c.fs.exists(at(RN_APP_PATH))) return { ok: false, why: `the build left no ${RN_APP_PATH} (${log})` };
+  return { ok: true, how: `built from the checkout under test (${RN_APP_PATH})` };
+};
+
+/** Each lab app: its product in the checkout and what builds it. */
+const APPS: Record<LabApp, { path: string; build: Build }> = {
+  native: { path: IOS_APP_PATH, build: buildNative },
+  'react-native': { path: RN_APP_PATH, build: buildReactNative },
+};
+
+/** A build run once for the run, whoever asks first. */
+function once(build: Build): Build {
   let run: Promise<NeedResult> | undefined;
-  const build = async (c: NeedCtx): Promise<NeedResult> => {
-    const { repo } = c.config;
-    const read = (p: string) => c.fs.read(join(repo, p));
-    if (app === 'react-native' && Number(process.versions.node.split('.')[0]) < NODE_MAJOR) return { ok: false, why: `node ${process.versions.node}: the React Native app builds under node ${NODE_MAJOR} or newer — put one first on PATH` };
-    const log = join(c.labDir, `${BUILD_NEED[app]}.log`);
-    // This node first: React Native's build phases find theirs on PATH; and CocoaPods needs a UTF-8 locale.
-    const env = { ...c.config.env, PATH: `${dirname(process.execPath)}:${c.config.env.PATH ?? ''}`, LANG: 'en_US.UTF-8' };
-    for (const s of buildSteps(app, (p) => c.fs.exists(join(repo, p)), (a, b) => read(a) !== undefined && read(a) === read(b))) {
-      c.step('NOTE', `${BUILD_NEED[app]}: ${s.cmd} ${s.args[0]}`);
-      const r = await c.bounded(s.cmd, s.args, { secs: BUILD_SECS, cwd: join(repo, s.cwd), env, log });
-      if (failedCall(r)) return { ok: false, why: `${s.cmd} ${s.args[0]}: ${exitText(r)} (${log})` };
-    }
-    const built = join(repo, appPath(app));
-    if (!c.fs.exists(built)) return { ok: false, why: `the build left no ${appPath(app)} (${log})` };
-    const stale = app === 'native' ? cellsWhy(c.fs.read(join(built, 'cells.json')), read(CATALOG_PATH), 'the built app') : undefined;
-    return stale === undefined ? { ok: true, how: `built from the checkout (${appPath(app)})` } : { ok: false, why: stale };
-  };
   return (c) => (run ??= build(c));
 }
 
@@ -129,14 +133,14 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   const wanted = selected.ok ? selected.wanted : [];
   const sims = new ScratchSims(`${(o.io?.clock ?? (() => new Date()))().toISOString().replace(/\D/g, '')}-${o.io?.pid ?? process.pid}`, o.wait);
   const registry = registryUdids();
-  const builds: Record<LabApp, (c: NeedCtx) => Promise<NeedResult>> = { native: buildOnce('native'), 'react-native': buildOnce('react-native') };
+  const builds: Record<LabApp, Build> = { native: once(APPS.native.build), 'react-native': once(APPS['react-native'].build) };
   let iphone: string | undefined;
 
   /** The app of this run's build put on `udid`; why not. */
   const install = async (c: NeedCtx, udid: string, app: LabApp): Promise<string | undefined> => {
     const built = await builds[app](c);
     if (!built.ok) return built.why;
-    const r = await c.bounded('xcrun', ['simctl', 'install', udid, join(c.config.repo, appPath(app))]);
+    const r = await c.bounded('xcrun', ['simctl', 'install', udid, join(c.config.repo, APPS[app].path)]);
     return failedCall(r) ? `simctl install ${LAB_APP[app].name}: ${exitText(r)}` : undefined;
   };
   const make = async (run: Run, model: string, type: string) => {
@@ -169,9 +173,12 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   };
 
   const needs: Record<string, NeedSpec> = {
-    [BUILD_NEED.native]: { check: builds.native, alive: builds.native },
+    [NATIVE_BUILD]: { check: builds.native, alive: builds.native },
     [IPHONE]: {
       async check(c) {
+        // The runner asks every need of a block, a failed one before it or not: no simulator for an app that is not there.
+        const app = await builds.native(c);
+        if (!app.ok) return app;
         const made = await make(c.bounded, 'iPhone 17', 'iPhone-17');
         if (!made.ok) return made;
         iphone = made.udid;
@@ -189,18 +196,22 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   const appsLeg = (id: 'a188' | 'a192', what: string): Block => ({
     id,
     label: `${id} verdict`,
-    needs: [BUILD_NEED.native, IPHONE],
+    needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
       const whys: string[] = [];
       const apps: LabApp[] = [];
+      const unbuilt: LabApp[] = [];
       for (const app of ['native', 'react-native'] as const) {
         const why = await install(ctx, iphone!, app);
         if (why === undefined) apps.push(app);
-        else whys.push(`${app}: ${why}`);
+        else {
+          unbuilt.push(app);
+          whys.push(`${app}: ${why}`);
+        }
       }
       if (apps.length > 0) {
-        const why = await probe(ctx, ctx.dir, id, iphone!, ['--apps', apps.join(',')]);
+        const why = await probe(ctx, ctx.dir, id, iphone!, ['--apps', apps.join(','), ...(unbuilt.length > 0 ? ['--unbuilt', unbuilt.join(',')] : [])]);
         if (why !== undefined) whys.push(why);
       }
       ctx.verdict(whys.length === 0 ? 'PASS' : 'FAIL', whys.length === 0 ? `${what}: ${join(legDir(ctx.dir), 'answer.json')}` : whys.join('; '));
@@ -210,20 +221,22 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
   const a219 = MEASURED_DEVICES.map((d): Block => ({
     id: d.leg,
     label: `${d.leg} verdict`,
-    needs: [BUILD_NEED.native, IPHONE],
+    needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
       const made = await make(ctx.bounded, d.model, d.type);
       const why = made.ok ? ((await install(ctx, made.udid, 'native')) ?? (await probe(ctx, ctx.dir, 'a219', made.udid, d.drags ? [] : ['--no-drags']))) : made.why;
-      ctx.verdict(why === undefined ? 'PASS' : 'FAIL', why ?? `${d.model} measured: ${join(legDir(ctx.dir), 'answer.json')}`);
-      if (made.ok) await sims.end(ctx.bounded, made.udid);
+      ctx.verdict(why === undefined ? 'PASS' : 'FAIL', why ?? `${d.model} measured${d.drags ? '' : ', insets only, no drags'}: ${join(legDir(ctx.dir), 'answer.json')}`);
+      if (!made.ok) return;
+      const { whys } = await sims.end(ctx.bounded, made.udid);
+      if (whys.length > 0) ctx.step('WARN', `${d.leg}: its simulator's end: ${whys.join('; ')}`);
     },
   }));
 
   const a230: Block = {
     id: 'a230',
     label: 'a230 verdict',
-    needs: [BUILD_NEED.native, IPHONE],
+    needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
       const catalog = JSON.parse(ctx.fs.read(join(ctx.config.repo, CATALOG_PATH)) ?? '{"cells":[]}') as { cells: { id: string }[] };
@@ -249,14 +262,19 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     async run(ctx) {
       const legs = LEGS.filter((l) => wanted.includes(l)).map((l) => `${l}=${legDir(siblingDir(ctx.dir, l))}`);
       const r = await ctx.bounded(process.execPath, [...tsx(ctx.config.repo, 'measure-records.ts'), '--to', join(ctx.config.repo, MEASURE_RECORDS), ...legs], { secs: 60, cwd: ctx.config.repo });
-      ctx.verdict(failedCall(r) ? 'FAIL' : 'PASS', failedCall(r) ? exitText(r) : `${MEASURE_RECORDS} (${r.out.trim().split('\n').join(', ') || 'no leg left a reading'})`);
+      if (failedCall(r)) return ctx.verdict('FAIL', exitText(r));
+      const said = r.out.split('\n').filter((l) => l !== '');
+      const left = said.filter((l) => l.includes(LEFT));
+      const kept = said.filter((l) => !left.includes(l)).join(', ') || 'none';
+      if (left.length > 0) return ctx.verdict('WARN', `not replaced: ${left.join(', ')}; kept: ${kept} (${MEASURE_RECORDS})`);
+      ctx.verdict('PASS', `${MEASURE_RECORDS} (${kept})`);
     },
   };
 
   const buildsBlock: Block = {
     id: 'builds',
     label: 'builds verdict',
-    needs: [BUILD_NEED.native, IPHONE],
+    needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     // The long build last, inside the run: a need after a failed one is asked all the same.
     async run(ctx) {
@@ -276,7 +294,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     lastly: [
       async ({ run, step }) => {
         const { ended, whys } = await sims.end(run);
-        step(whys.length === 0 ? 'NOTE' : 'WARN', `${ended} simulator(s) of this run deleted${whys.length === 0 ? '' : `; left: ${whys.join('; ')}`}`);
+        step(whys.length === 0 ? 'NOTE' : 'WARN', `${ended} simulator(s) of this run deleted${whys.length === 0 ? '' : `; not all ended: ${whys.join('; ')}`}`);
         const left = (await listedSims(run)).filter((d) => d.name.startsWith(SCRATCH_PREFIX));
         if (left.length > 0) step('WARN', `another measurement's simulators are listed — one may be running now; one left by a run that was killed is deleted by: ${left.map((d) => `xcrun simctl delete ${d.udid}`).join('; ')}`);
         const now = registryUdids();

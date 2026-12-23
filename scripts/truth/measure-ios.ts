@@ -6,10 +6,11 @@ import { iosGestureBand } from '../../src/adapters/ios-screen-bands.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { WdaServer } from '../../src/adapters/wda.js';
+import { emptyFrame, framesOnly } from '../../src/ui-tree/placed.js';
 import { clipsOf } from '../../src/ui-tree/scroll-clips.js';
 import { errorMessage } from '../../src/util/error-message.js';
 import { isMain } from '../is-main.js';
-import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, pause, type RawTree } from './lab-device.js';
+import { IosLab, LAB_APP, LAB_WDA_DERIVED_DATA, pause, runtimeName, simulatorsOf, type RawTree } from './lab-device.js';
 import { labId, type LabApp, type LabState, type Rect } from './schema.js';
 import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
 
@@ -20,16 +21,18 @@ import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
  * - `drivers`: one cell launched and read by both, so that a WebDriverAgent or idb that does not work here is known
  *   before the long builds and legs; it builds the lab's WebDriverAgent when there is none.
  * - `a188`: the WDA and idb trees of the lists of bare rows (native bare-rows, bare-rows-uikit; rn-bare-rows), and
- *   whether src/ui-tree/scroll-clips.ts#Clips.mainScrollViews leaves each list out as empty.
+ *   whether src/ui-tree/scroll-clips.ts#Clips.mainScrollViews leaves each list out as empty; not whole when no list
+ *   held a bare row, the thing the question is about.
  * - `a192`: every secure field's raw idb and WDA node empty, focused, typed and 3 s later (native secure-fields,
  *   rn-secure), and the attributes whose value tells empty from typed, focused or not.
  * - `a219`: the window's safe area upright and on its side, beside what src/adapters/ios-screen-bands.ts tables, and
  *   what became of drags that touch down in the bottom inset, by idb and by WebDriverAgent (DragOutcome).
  *
- * A tree counts only when it shows the cell (treesOf): one of another screen is missing, never a reading.
+ * A tree counts only when it shows the cell: one of another screen is missing, never a reading. `treesOf` reads both
+ * together and asks again; a219 reads each by itself, so that one failing leaves the other.
  *
  *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219 --udid <scratch simulator> --out <dir>
- *        [--apps native,react-native] [--no-drags]
+ *        [--apps native,react-native] [--unbuilt react-native] [--no-drags]
  *
  * Exit 0: the leg measured everything it was asked (its answer may be any); 1: something is missing (`missing`).
  */
@@ -50,9 +53,17 @@ export interface Leg {
   wait(ms: number): Promise<unknown>;
 }
 
+/** A simulator's model (its simctl device type) and OS, as simctl lists it. */
+export interface MeasuredDevice {
+  model: string;
+  runtime: string;
+}
+
 /** What a leg found: `missing` empty when it measured all it was asked. */
 export interface Answer {
   leg: string;
+  /** The simulator measured. */
+  device?: MeasuredDevice;
   question: string;
   missing: string[];
   readings: unknown[];
@@ -78,12 +89,12 @@ export function rawNode(tree: unknown, id: string): Record<string, unknown> | un
 
 const RETRY_MS = 2000;
 /** `f`, asked once more when it throws: a simulator's first launch and first WebDriverAgent start can fail cold. */
-const twice = <T>(leg: Leg, f: () => Promise<T>): Promise<T> => f().catch(async () => (await leg.wait(RETRY_MS), f()));
+const retryOnce = <T>(leg: Leg, f: () => Promise<T>): Promise<T> => f().catch(async () => (await leg.wait(RETRY_MS), f()));
 
 /** Whether a raw tree lists a node named `text` whole. */
-const names = (tree: unknown, text: string): boolean => [...rawNodes(tree)].some((n) => [n.AXLabel, n.label, n.name, n.value].includes(text));
+const listsText = (tree: unknown, text: string): boolean => [...rawNodes(tree)].some((n) => [n.AXLabel, n.label, n.name, n.value].includes(text));
 /** Whether a raw tree lists a node the lab identifies as `cell`'s. */
-const identifies = (tree: unknown, cell: string): boolean => [...rawNodes(tree)].some((n) => [n.AXUniqueId, n.rawIdentifier, n.name].some((id) => typeof id === 'string' && id.startsWith(labId(cell, ''))));
+const listsNodeOf = (tree: unknown, cell: string): boolean => [...rawNodes(tree)].some((n) => [n.AXUniqueId, n.rawIdentifier, n.name].some((id) => typeof id === 'string' && id.startsWith(labId(cell, ''))));
 
 /**
  * Both trees of the screen, and which of them do not show it (`shows`), read a second time when one does not: idb's
@@ -95,7 +106,7 @@ async function treesOf(leg: Leg, lab: MeasureLab, shows: (tree: unknown) => bool
     const off = trees.filter((t) => !shows(JSON.parse(t.payload))).map((t) => t.source);
     return { trees, off: off.length === 0 ? undefined : `the ${off.join(' and ')} tree${off.length > 1 ? 's do' : ' does'} not show the cell` };
   };
-  const first = await twice(leg, read);
+  const first = await retryOnce(leg, read);
   if (first.off === undefined) return first;
   await leg.wait(RETRY_MS);
   return read();
@@ -106,8 +117,8 @@ async function drivers(leg: Leg): Promise<Answer> {
   const lab = leg.lab('native');
   const cell = 'insets';
   await attempt(answer, cell, async () => {
-    await twice(leg, () => lab.launch(cell));
-    const { trees, off } = await treesOf(leg, lab, (t) => names(t, cell));
+    await retryOnce(leg, () => lab.launch(cell));
+    const { trees, off } = await treesOf(leg, lab, (t) => listsText(t, cell));
     for (const t of trees) leg.write(`${cell}${t.suffix}`, t.payload);
     if (off !== undefined) throw new Error(off);
     answer.readings.push({ cell, trees: trees.map((t) => t.source) });
@@ -123,6 +134,11 @@ export const BARE_CELLS: Record<LabApp, readonly string[]> = { native: ['bare-ro
 const BARE_TITLE = 'Bare rows';
 /** How far a scroll view's edge may lie from where the app says its list's is. */
 const SAME_EDGE = 4;
+/** A bare row's height in each of those cells. */
+const BARE_ROW = 88;
+const near = (a: number, b: number, slop: number): boolean => Math.abs(a - b) <= slop;
+/** A row as the question means it: an unnamed container of a row's height, with nothing but such frames in it. */
+const isBareRow = (n: UiNode): boolean => emptyFrame(n) && framesOnly(n) && n.rect !== undefined && near(n.rect.height, BARE_ROW, SAME_EDGE);
 
 /** What averi makes of a WDA tree's scroll views: each as listed, what lies under it, and the ones its rule keeps. */
 export function scrollViewsIn(source: unknown, screen: Rect) {
@@ -135,17 +151,19 @@ export function scrollViewsIn(source: unknown, screen: Rect) {
     const roles: Record<string, number> = {};
     for (const n of under) roles[n.role] = (roles[n.role] ?? 0) + 1;
     const named = under.filter((n: UiNode) => Boolean(n.label) || Boolean(n.identifier) || Boolean(n.value)).length;
-    return { rect: node.rect, nodesUnder: under.length, namedUnder: named, rolesUnder: roles, leftOutAsEmpty: !kept.includes(node) };
+    return { rect: node.rect, nodesUnder: under.length, namedUnder: named, rolesUnder: roles, bareRows: under.filter(isBareRow).length, leftOutAsEmpty: !kept.includes(node) };
   });
 }
 
-/** What averi makes of the app's own list: WDA's scroll view in its place left out as empty, kept, or none there. */
-function listAnswer(list: Rect, views: ReturnType<typeof scrollViewsIn>): string {
-  const near = (a: number, b: number) => Math.abs(a - b) <= SAME_EDGE;
-  const same = (r: Rect | undefined) => r !== undefined && near(r.x, list.x) && near(r.y, list.y) && near(r.x + r.width, list.x + list.width) && near(r.y + r.height, list.y + list.height);
+/** What averi makes of the app's own list, WDA's scroll view in its place, and how many bare rows WDA lists in it. */
+function listAnswer(list: Rect, views: ReturnType<typeof scrollViewsIn>): { list: string; bareRows: number } {
+  const same = (r: Rect | undefined) =>
+    r !== undefined && near(r.x, list.x, SAME_EDGE) && near(r.y, list.y, SAME_EDGE) && near(r.x + r.width, list.x + list.width, SAME_EDGE) && near(r.y + r.height, list.y + list.height, SAME_EDGE);
   const at = views.filter((v) => same(v.rect));
-  if (at.length === 0) return 'no scroll view matches';
-  return at.every((v) => v.leftOutAsEmpty) ? 'left out as empty' : 'kept';
+  const bareRows = Math.max(0, ...at.map((v) => v.bareRows));
+  if (at.length === 0) return { list: 'no scroll view matches', bareRows };
+  if (at.every((v) => v.nodesUnder === 0)) return { list: 'listed with nothing under it', bareRows };
+  return { list: at.every((v) => v.leftOutAsEmpty) ? 'left out as empty' : 'kept', bareRows };
 }
 
 async function a188(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
@@ -154,8 +172,8 @@ async function a188(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
     const lab = leg.lab(app);
     for (const cell of BARE_CELLS[app]) {
       await attempt(answer, cell, async () => {
-        const state = await twice(leg, () => lab.launch(cell));
-        const { trees, off } = await treesOf(leg, lab, (t) => names(t, BARE_TITLE));
+        const state = await retryOnce(leg, () => lab.launch(cell));
+        const { trees, off } = await treesOf(leg, lab, (t) => listsText(t, BARE_TITLE));
         for (const t of trees) leg.write(`${cell}${t.suffix}`, t.payload);
         leg.write(`${cell}.state.json`, json(state));
         leg.write(`${cell}.png`, await lab.screenshot());
@@ -163,11 +181,13 @@ async function a188(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
         const list = state.scrollViews?.list;
         if (list === undefined) throw new Error('the app reports no list');
         const wdaScrollViews = scrollViewsIn(payloadOf(trees, 'wda'), state.screen);
-        answer.readings.push({ app, cell, list: listAnswer(list, wdaScrollViews), appSaysListAt: list, wdaScrollViews });
+        answer.readings.push({ app, cell, ...listAnswer(list, wdaScrollViews), appSaysListAt: list, wdaScrollViews });
       });
     }
     await lab.close();
   }
+  const read = answer.readings as { bareRows: number }[];
+  if (read.length > 0 && read.every((x) => x.bareRows === 0)) answer.missing.push("no cell's list held a bare row (an unnamed container of a row's height): what the question asks about was not listed");
   return answer;
 }
 
@@ -204,9 +224,9 @@ async function a192(leg: Leg, apps: readonly LabApp[]): Promise<Answer> {
     const lab = leg.lab(app);
     const { cell, tags } = SECURE_CELLS[app];
     await attempt(answer, cell, async () => {
-      const state = await twice(leg, () => lab.launch(cell));
+      const state = await retryOnce(leg, () => lab.launch(cell));
       const read = async (keep?: string) => {
-        const { trees, off } = await treesOf(leg, lab, (t) => identifies(t, cell));
+        const { trees, off } = await treesOf(leg, lab, (t) => listsNodeOf(t, cell));
         if (keep !== undefined) for (const t of trees) leg.write(`${cell}.${keep}${t.suffix}`, t.payload);
         if (off !== undefined) throw new Error(off);
         return { idb: payloadOf(trees, 'idb'), wda: payloadOf(trees, 'wda') };
@@ -276,6 +296,10 @@ export function dragsOver(screen: Pick<Rect, 'width' | 'height'>, inset: number)
   ]);
 }
 
+/** How far from where a touch was sent the app may see it. */
+const TOUCH_SLOP = 2;
+const touchesAt = (a: XY, b: XY): boolean => near(a[0], b[0], TOUCH_SLOP) && near(a[1], b[1], TOUCH_SLOP);
+
 /**
  * How a point of the screen as held is said to idb, read from one tap: `sent` went to idb, the app saw it at `seen`.
  * idb may count from the upright screen whatever the app's orientation; undefined when no rotation explains the pair.
@@ -288,16 +312,18 @@ export function idbPointOf(screen: Pick<Rect, 'width' | 'height'>, sent: XY, see
     { seenAt: ([x, y]) => [w - y, x], sentFor: ([x, y]) => [y, w - x] },
     { seenAt: ([x, y]) => [w - x, h - y], sentFor: ([x, y]) => [w - x, h - y] },
   ];
-  const near = (a: XY, b: XY) => Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2;
-  return ways.find((k) => near(k.seenAt(sent), seen))?.sentFor;
+  return ways.find((k) => touchesAt(k.seenAt(sent), seen))?.sentFor;
 }
 
 /** What an injected drag did, by the app in front after it and the touch the app logged, if any. */
 export type DragOutcome = 'left the app' | 'stayed, touch seen' | 'stayed, touch seen elsewhere' | 'stayed, no touch';
-/** How far from where a drag was sent the app may see it touch down. */
-const TOUCH_SLOP = 2;
 
-const touchesOf = (s: LabState | undefined): string[] => (s?.events ?? []).filter((e) => e.kind === 'touch').map((e) => e.tag);
+/** Where each touch the app logged began, in order (a `touch` event's tag is `x,y`). */
+const touchesOf = (s: LabState | undefined): XY[] =>
+  (s?.events ?? []).filter((e) => e.kind === 'touch').map((e) => {
+    const [x, y] = e.tag.split(',').map(Number);
+    return [x, y];
+  });
 
 const wdaDrag = (d: Drag) => ({
   actions: [
@@ -324,7 +350,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const sideways = cell === 'insets-landscape';
       let turnedBy = 'the app';
       const launch = async (): Promise<LabState> => {
-        const s = await twice(leg, () => lab.launch(cell));
+        const s = await retryOnce(leg, () => lab.launch(cell));
         if (!sideways || s.screen.width > s.screen.height) return s;
         // An iPad may not turn for an app alone: WebDriverAgent turns the device.
         turnedBy = 'WebDriverAgent';
@@ -343,9 +369,9 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
         attempt(answer, `${cell} ${source} tree`, async () => {
           const payload = await read();
           leg.write(`${cell}.${source}.json`, payload);
-          if (!names(JSON.parse(payload), cell)) throw new Error('does not show the cell');
+          if (!listsText(JSON.parse(payload), cell)) throw new Error('does not show the cell');
         });
-      await dump('wda', async () => json(await twice(leg, () => leg.wda.source())));
+      await dump('wda', async () => json(await retryOnce(leg, () => leg.wda.source())));
       await dump('idb', () => lab.describeAll());
       await attempt(answer, `${cell} screenshot`, async () => leg.write(`${cell}.png`, await lab.screenshot()));
       if (held !== (sideways ? 'sideways' : 'upright')) throw new Error(`the screen is held ${held}`);
@@ -355,8 +381,8 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       const before = touchesOf(state).length;
       await lab.tap(...probe);
       await leg.wait(500);
-      const seen = touchesOf(await lab.state()).slice(before)[0]?.split(',').map(Number);
-      const forIdb = seen === undefined ? undefined : idbPointOf(screen, probe, [seen[0], seen[1]]);
+      const seen = touchesOf(await lab.state()).slice(before)[0];
+      const forIdb = seen === undefined ? undefined : idbPointOf(screen, probe, seen);
       if (forIdb === undefined) answer.missing.push(`${cell}: idb's drags — its tap at ${probe.join(',')} was seen at ${seen?.join(',') ?? 'no point'}`);
       for (const driver of forIdb === undefined ? (['wda'] as const) : (['idb', 'wda'] as const)) {
         for (const d of dragsOver(screen, safeArea.bottom)) {
@@ -370,8 +396,8 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
             const front = await leg.wda.front();
             const touches = touchesOf(await lab.state()).slice(had);
             const leftApp = front !== bundle;
-            const at = touches[0]?.split(',').map(Number);
-            const delivered = at !== undefined && Math.abs(at[0] - d.from[0]) <= TOUCH_SLOP && Math.abs(at[1] - d.from[1]) <= TOUCH_SLOP;
+            const at = touches[0] as XY | undefined;
+            const delivered = at !== undefined && touchesAt(at, d.from);
             const outcome: DragOutcome = leftApp ? 'left the app' : at === undefined ? 'stayed, no touch' : delivered ? 'stayed, touch seen' : 'stayed, touch seen elsewhere';
             reading.drags.push({ driver, ...d, outcome, front, leftApp, touches });
             const control = d.name.endsWith('-above');
@@ -394,12 +420,27 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
   return answer;
 }
 
+/** What each leg reads of an app: a leg run without that app misses every one of them. */
+const READ_OF: Record<string, ((app: LabApp) => readonly string[]) | undefined> = {
+  a188: (app) => BARE_CELLS[app],
+  a192: (app) => SECURE_CELLS[app].tags.map((tag) => `${SECURE_CELLS[app].cell} ${tag}`),
+};
+
+export interface MeasureOptions {
+  apps: readonly LabApp[];
+  /** Apps the leg reads that could not be built or installed: what they would have shown is missing. */
+  unbuilt?: readonly LabApp[];
+  drags: boolean;
+  device?: MeasuredDevice;
+}
+
 /** The leg `name` run whole: its answer, written as `answer.json` too. */
-export async function measure(name: string, leg: Leg, o: { apps: readonly LabApp[]; drags: boolean }): Promise<Answer> {
+export async function measure(name: string, leg: Leg, o: MeasureOptions): Promise<Answer> {
   const legs: Record<string, () => Promise<Answer>> = { drivers: () => drivers(leg), a188: () => a188(leg, o.apps), a192: () => a192(leg, o.apps), a219: () => a219(leg, o.drags) };
   const run = legs[name];
   if (run === undefined) throw new Error(`no leg ${name} (${Object.keys(legs).join(', ')})`);
-  const answer = await run();
+  const answer: Answer = { ...(o.device !== undefined && { device: o.device }), ...(await run()) };
+  for (const app of o.unbuilt ?? []) answer.missing.push(...(READ_OF[name]?.(app) ?? []).map((what) => `${what}: the ${app} app was not built and installed`));
   leg.write('answer.json', json(answer));
   return answer;
 }
@@ -424,19 +465,20 @@ function realWda(udid: string): MeasureWda & { shutdown(): Promise<void> } {
 }
 
 async function main(): Promise<number> {
-  const { values } = parseArgs({ options: { leg: { type: 'string' }, udid: { type: 'string' }, out: { type: 'string' }, apps: { type: 'string', default: 'native' }, 'no-drags': { type: 'boolean', default: false } } });
+  const { values } = parseArgs({ options: { leg: { type: 'string' }, udid: { type: 'string' }, out: { type: 'string' }, apps: { type: 'string', default: 'native' }, unbuilt: { type: 'string' }, 'no-drags': { type: 'boolean', default: false } } });
   const { leg, udid, out } = values;
-  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg drivers|a188|a192|a219 --udid <scratch simulator> --out <dir> [--apps native,react-native] [--no-drags]');
-  const list = JSON.parse((await promisify(execFile)('xcrun', ['simctl', 'list', 'devices', '-j'], { maxBuffer: 64 << 20 })).stdout) as { devices: Record<string, { udid: string; name: string }[]> };
-  const refused = notScratch(udid, Object.values(list.devices).flat().find((d) => d.udid === udid)?.name);
-  if (refused !== undefined) throw new Error(`refused: ${refused}`);
+  if (leg === undefined || udid === undefined || out === undefined) throw new Error('usage: measure-ios.ts --leg drivers|a188|a192|a219 --udid <scratch simulator> --out <dir> [--apps native,react-native] [--unbuilt react-native] [--no-drags]');
+  const sim = simulatorsOf((await promisify(execFile)('xcrun', ['simctl', 'list', 'devices', '-j'], { maxBuffer: 64 << 20 })).stdout).find((d) => d.udid === udid);
+  const refused = notScratch(udid, sim?.name);
+  if (refused !== undefined || sim === undefined) throw new Error(`refused: ${refused}`);
+  const device = { model: sim.deviceTypeIdentifier?.split('.').at(-1) ?? sim.name, runtime: runtimeName(sim.runtime) };
   mkdirSync(out, { recursive: true });
   const wda = realWda(udid);
   try {
     const answer = await measure(
       leg,
       { lab: (app) => new IosLab(udid, { app, wdaPort: MEASURE_WDA_PORT }), wda, wait: pause, write: (file, data) => writeFileSync(join(out, file), data) },
-      { apps: values.apps.split(',') as LabApp[], drags: !values['no-drags'] },
+      { apps: values.apps.split(',') as LabApp[], unbuilt: values.unbuilt?.split(',') as LabApp[] | undefined, drags: !values['no-drags'], device },
     );
     for (const m of answer.missing) console.error(`missing: ${m}`);
     return answer.missing.length === 0 ? 0 : 1;

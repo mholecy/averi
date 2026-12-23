@@ -285,8 +285,8 @@ final class Lab: ObservableObject {
         write()
     }
 
-    /// The screen as it is held now, and its safe area (Measured.swift#InsetsScreen): the one cell that may lie on its
-    /// side reports both, every other cell's screen is the one the process started on.
+    /// The screen as it is held now, and its safe area (Measured.swift#InsetsScreen, both its cells): one of
+    /// them lies on its side. Every other cell's screen is the one the process started on.
     func windowGeometry() {
         state.screen = Frame(UIScreen.main.bounds)
         write()

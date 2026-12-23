@@ -46,6 +46,21 @@ describe('the simulators of a measurement', () => {
   });
 });
 
+describe("a simulator's end that is not whole", () => {
+  it("a companion or its entry not ended is said, though the simulator is deleted; one not deleted, with the command", async () => {
+    const sims = new ScratchSims('mine');
+    const devices = { rt: [{ udid: 'MINE', name: sims.nameOf('iPhone 17') }] };
+    const failing = (what: string) =>
+      (async (cmd: string, args: readonly string[]) => {
+        const bad = `${cmd} ${args.join(' ')}`.includes(what);
+        return { code: bad ? 3 : 0, out: args[1] === 'list' ? JSON.stringify({ devices }) : '', err: bad ? 'refused' : '', timedOut: false };
+      }) as unknown as Run;
+    expect(await sims.end(failing('disconnect'))).toEqual({ ended: 1, whys: [expect.stringContaining('idb disconnect: exit 3 refused')] });
+    expect(await sims.end(failing('idb_companion'))).toEqual({ ended: 1, whys: ['pkill: exit 3 refused'] });
+    expect(await sims.end(failing('simctl delete'))).toEqual({ ended: 0, whys: ['exit 3 refused — by hand: xcrun simctl delete MINE'] });
+  });
+});
+
 describe('what a reading is made of', () => {
   it('toldApartBy: the attributes that differ, one only one node has among them; geometry and focus aside', () => {
     expect(toldApartBy({ AXValue: '••••', frame: { x: 0 }, isFocused: false, type: 'TextField' }, { AXValue: '••••', frame: { x: 1 }, isFocused: true, type: 'TextField', placeholder: 'x' })).toEqual(['placeholder']);
@@ -87,6 +102,8 @@ interface Fake {
   cold?: boolean;
   /** idb's reads of the screen fail. */
   noIdb?: boolean;
+  /** What the list holds: bare rows unless said, nothing, or rows with a name. */
+  rows?: 'none' | 'named';
   /** Where the app says its list is. */
   listAt?: typeof rect;
 }
@@ -110,7 +127,7 @@ function fakeLeg(o: Fake = {}) {
   const title = () => (s.cell.includes('bare') ? 'Bare rows' : s.cell);
   const wdaTree = () => {
     if (o.elsewhere) return { value: { type: 'Application', name: 'SpringBoard', rect, children: [] } };
-    const table = { type: 'Table', rect: list, children: [{ type: 'Cell', rect: { ...rect, y: 100, height: 80 }, children: [] }] };
+    const table = { type: 'Table', rect: list, children: o.rows === 'none' ? [] : [{ type: 'Cell', rect: { ...rect, y: 100, height: 88 }, ...(o.rows === 'named' ? { label: 'A row' } : {}), children: [] }] };
     return { value: { type: 'Application', rect, children: [{ type: 'StaticText', label: title(), rect }, table, ...nodes().map((n) => ({ type: 'SecureTextField', rawIdentifier: n.AXUniqueId, value: n.AXValue, rect }))] } };
   };
   const describeAll = async () => {
@@ -175,15 +192,35 @@ describe('the legs over a fake lab', () => {
     const a = await measure('a188', leg, { apps: ['native', 'react-native'], drags: true });
     expect(a.missing).toEqual([]);
     expect(a.readings).toHaveLength(3);
-    expect(a.readings[0]).toMatchObject({ cell: 'bare-rows', wdaScrollViews: [{ nodesUnder: 1, namedUnder: 0, leftOutAsEmpty: true }], list: 'left out as empty' });
+    expect(a.readings[0]).toMatchObject({ cell: 'bare-rows', wdaScrollViews: [{ nodesUnder: 1, namedUnder: 0, bareRows: 1, leftOutAsEmpty: true }], list: 'left out as empty', bareRows: 1 });
     expect([...files.keys()]).toEqual(expect.arrayContaining(['bare-rows.wda.json', 'bare-rows.idb.json', 'rn-bare-rows.wda.json', 'answer.json']));
     expect(JSON.parse(String(files.get('answer.json')))).toEqual(a);
   });
 
   it("a188: no scroll view of WDA's where the app's list is: said as the answer", async () => {
     const a = await measure('a188', fakeLeg({ listAt: { ...rect, y: 300, height: 100 } }).leg, { apps: ['react-native'], drags: true });
-    expect(a.missing).toEqual([]);
-    expect(a.readings).toEqual([expect.objectContaining({ list: 'no scroll view matches' })]);
+    expect(a.readings).toEqual([expect.objectContaining({ list: 'no scroll view matches', bareRows: 0 })]);
+    expect(a.missing).toEqual([expect.stringMatching(/^no cell's list held a bare row/)]);
+  });
+
+  it('a188: a list with nothing under it is not called left out as empty; with no bare row in any cell the leg is not whole', async () => {
+    const none = await measure('a188', fakeLeg({ rows: 'none' }).leg, { apps: ['native', 'react-native'], drags: true });
+    expect(none.readings).toHaveLength(3);
+    expect(none.readings[0]).toMatchObject({ list: 'listed with nothing under it', bareRows: 0 });
+    expect(none.missing).toEqual([expect.stringMatching(/^no cell's list held a bare row/)]);
+    const named = await measure('a188', fakeLeg({ rows: 'named' }).leg, { apps: ['native'], drags: true });
+    expect(named.readings[0]).toMatchObject({ list: 'kept', bareRows: 0 });
+    expect(named.missing).toHaveLength(1);
+  });
+
+  it("an app that was not built: what it would have shown is missing, field by field; the simulator's model and runtime in the answer", async () => {
+    const device = { model: 'iPhone-17', runtime: 'iOS 27.0' };
+    const { leg, files } = fakeLeg();
+    const a = await measure('a188', leg, { apps: ['native'], unbuilt: ['react-native'], drags: true, device });
+    expect(a.missing).toEqual(['rn-bare-rows: the react-native app was not built and installed']);
+    expect(JSON.parse(String(files.get('answer.json')))).toMatchObject({ device });
+    const b = await measure('a192', fakeLeg().leg, { apps: ['native'], unbuilt: ['react-native'], drags: true });
+    expect(b.missing).toEqual(['rn-word', 'rn-dots', 'rn-none'].map((t) => `rn-secure ${t}: the react-native app was not built and installed`));
   });
 
   it('trees of another screen are missing in every leg, never a reading', async () => {
