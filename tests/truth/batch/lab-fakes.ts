@@ -412,7 +412,8 @@ export abstract class FakeSeam implements ProcessSeam {
   private readonly ended = new Set<number>();
   constructor(
     public world: LabWorld,
-    private readonly head: string,
+    /** The commit HEAD and main both are: a test may move them while the run goes. */
+    public head: string,
   ) {}
   protected abstract answer(cmd: string, args: readonly string[], options: StartOptions): Answer | undefined;
   /** git for a clean main at the given head: the toplevel, the HEAD, and nothing else said. */

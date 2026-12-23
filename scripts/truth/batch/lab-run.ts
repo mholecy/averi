@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { adbLine, LAB_PACKAGE, PREFERRED_ARGV, type HandBase } from '../chooser-readers.js';
 import { androidLab, CHOOSER_WINDOW, HANDLER_URLS } from './android-lab.js';
-import { ANDROID_RN_NEED, androidRn } from './android-rn.js';
+import { ANDROID_RN_NEED, androidRn, oldNode } from './android-rn.js';
 import type { Asked } from './cases.js';
 import type { BatchFs } from './io.js';
 import { BUILD_SECS, labBlock, labBuild } from './lab-build.js';
@@ -55,7 +55,8 @@ import { verdictLine, type Verdict } from './words.js';
  * every release, by the agent on emulator-5554 or by the owner — the cleanup may uninstall and reinstall the lab app
  * (lab-emu.ts#clearLabEntry), a lab APK install the release allows. Everything it writes is under `--out`, apart from
  * the git-ignored build products and the React Native app's node_modules in the checkout. A run with no serial is
- * refused before anything is done; a serial that is not the lab AVD is refused by the lab guard (lab-device.ts, through
+ * refused before anything is done, and so is one of the `react-native` block under a Node its app does not build under
+ * (android-rn.ts#oldNode); a serial that is not the lab AVD is refused by the lab guard (lab-device.ts, through
  * each app's need, before anything is built: every block INCONCLUSIVE, nothing done to the device).
  *
  * The --check before speaks in its own words (it presses nothing). A lab default it finds is a FAIL with its hand
@@ -273,9 +274,12 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
   const native = LAB_RUN_GROUPS.some((g) => g !== REACT_NATIVE && wanted.includes(g));
   const lab = labBlock(native ? ['android', ...(wanted.includes('chooser') ? [HANDLERS_NEED] : [])] : [ANDROID_RN_NEED], { build });
   const blocks = [lab, chooser, ...OUTSIDE_GROUPS.map((g) => outside(g, 'android')), outside(REACT_NATIVE, ANDROID_RN_NEED)];
+  // Before anything is done: a Node too old would else be met only after every native block.
+  const old = wanted.includes(REACT_NATIVE) ? oldNode(o.node ?? process.versions.node) : undefined;
   return standingRun(o, LAB_RUN_STANDING, {
     blocks,
     wanted,
+    reasons: old === undefined ? [] : [old],
     needs: { ...build.needs, android: android.need, [HANDLERS_NEED]: android.handlersNeed(EXPECTED_HANDLERS), [ANDROID_RN_NEED]: rn.need },
     lastly: [build.lastly, rn.lastly],
     config,

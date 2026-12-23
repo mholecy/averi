@@ -4,7 +4,7 @@ import { LAB_EMULATOR, type AndroidLab } from './android-lab.js';
 import { freshIn } from './io.js';
 import { failedText, gradleProject, staleCatalog } from './lab-build.js';
 import { labInstalled } from './lab-emu.js';
-import { checkout } from './preconditions.js';
+import { checkout, shortSha } from './preconditions.js';
 import type { LastStep, NeedCtx, NeedSpec } from './runner.js';
 import type { NeedResult } from './runner-lines.js';
 import { exitText, failedCall, nameInLine } from './words.js';
@@ -30,8 +30,16 @@ export const NPM_CI_ARGS: readonly string[] = ['ci', '--prefer-offline', '--no-a
  * applies to the task before it.
  */
 export const RN_GRADLE_ARGS: readonly string[] = [':app:createBundleReleaseJsAndAssets', '--rerun', ':app:assembleRelease'];
-const NODE_MAJOR = 22;
+/** The oldest Node the locked React Native takes (its `engines` in fixtures/apps/rn/package-lock.json). */
+const NODE_FLOOR = { major: 22, minor: 13 };
 const PACKAGE = LAB_APP['react-native'].package;
+
+/** Why the app cannot build under this Node version, or undefined: asked before a batch does anything. */
+export function oldNode(version: string): string | undefined {
+  const [major, minor] = version.split('.').map(Number);
+  const { major: M, minor: m } = NODE_FLOOR;
+  return major > M || (major === M && minor >= m) ? undefined : `node ${version}: the React Native app builds under node ${M}.${m} or newer — put one first on PATH`;
+}
 
 export interface AndroidRn {
   need: NeedSpec;
@@ -39,9 +47,7 @@ export interface AndroidRn {
   lastly: LastStep;
 }
 
-/** `node`: the version running this, its major asked (a test's own). */
-export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: readonly string[]; node?: string }): AndroidRn {
-  const node = o.node ?? process.versions.node;
+export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: readonly string[] }): AndroidRn {
   const gradle = gradleProject({
     name: `lab ${ANDROID_RN_NEED}`,
     dir: 'fixtures/apps/rn/android',
@@ -57,12 +63,13 @@ export function androidRn(o: { open: AndroidLab['open']; secs: number; jvms: rea
     const opened = await o.open(c);
     if (!opened.ok) return opened;
     const emu = opened.value;
-    // Asked again: the native blocks before this one take most of an hour, and what is built is the checkout as it is now.
+    // Asked again: the native blocks before this one take most of an hour, and what is built is the checkout as it is
+    // now. HEAD and main may have moved together, so the commit is held to the run's own.
     const main = await checkout({ repo: c.config.repo, run: c.bounded, fs: c.fs });
     if (!main.ok) return no(main.why);
+    if (main.head !== c.head) return no(`the checkout's HEAD (${shortSha(main.head)}) is not the commit the run started on (${shortSha(c.head)}) — rerun`);
     const stale = await staleCatalog(c);
     if (stale !== undefined) return no(stale);
-    if (Number(node.split('.')[0]) < NODE_MAJOR) return no(`node ${node}: the React Native app builds under node ${NODE_MAJOR} or newer — put one first on PATH`);
     // This node first: React Native's build finds its own on PATH.
     const env = { PATH: `${dirname(process.execPath)}:${c.config.env.PATH ?? ''}` };
     const log = join(c.labDir, 'rn-build.log');

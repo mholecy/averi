@@ -82,7 +82,7 @@ export const KNOBS = {
 } as const;
 export type StandingKnobs = KnobValues<typeof KNOBS>;
 
-/** A standing batch's options (lab-run-ios.ts ignores `jvms`). */
+/** A standing batch's options (lab-run-ios.ts ignores `jvms` and `node`). */
 export interface StandingOptions {
   argv: readonly string[];
   env: Env;
@@ -93,6 +93,8 @@ export interface StandingOptions {
   wait?: (ms: number) => Promise<unknown>;
   /** The JVM folders the build's JDK lookup tries last (lab-lines.ts#jvmDirs by default; a test's own). */
   jvms?: readonly string[];
+  /** The Node version this runs on (lab-run.ts asks it for the React Native app's build; a test's own). */
+  node?: string;
 }
 
 /** The state file written clean, by hand: what a hand line ends with once the lab is proven put back. */
@@ -276,15 +278,16 @@ export function liveJudge(label: string, name: string): (j: BlockFiles) => Promi
  * A standing batch run through runBatch, its exit its own: runBatch's result as it returns it — refused or interrupted,
  * its exit; ended, the standing rule over its SUMMARY and the wanted blocks' labels (standingExitOf), set as the
  * seam's exit code too, over the runner's backstop (an unproven run's 3, not the runner's 0). A run whose device was
- * not given is refused (noDeviceReason). The process's exit is the CLI entry's.
+ * not given is refused (noDeviceReason), and so is one with a reason of the batch's own (`reasons`). The process's exit
+ * is the CLI entry's.
  */
 export async function standingRun<G extends string>(
   o: Pick<StandingOptions, 'io'>,
   st: Standing<G>,
-  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[] },
+  b: Pick<RunBatchOptions<typeof KNOBS>, 'needs' | 'lastly' | 'config'> & { blocks: readonly Block<StandingKnobs>[]; wanted: readonly string[]; reasons?: readonly string[] },
 ): Promise<StandingExit> {
   const given = b.config.ok && b.config.config[st.device] !== undefined;
-  const batchReasons = b.config.ok && !given ? [noDeviceReason(st)] : [];
+  const batchReasons = [...(b.config.ok && !given ? [noDeviceReason(st)] : []), ...(b.reasons ?? [])];
   const r = await runBatch({ name: st.batch, blocks: b.blocks, needs: b.needs, lastly: b.lastly, config: b.config, batchReasons, knobs: KNOBS, io: o.io });
   if (!('summary' in r)) return r.exit;
   const exit = standingExitOf(r.summary, b.blocks.filter((x) => b.wanted.includes(x.id)).map((x) => x.label));

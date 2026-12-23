@@ -97,6 +97,8 @@ let seam: RunSeam;
 let world: LabWorld;
 const printed: string[] = [];
 const noWait = async () => {};
+/** The Node the run is on, as it is told. */
+let node: string;
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'batch-lab-run-')));
   repo = join(root, 'repo');
@@ -106,6 +108,7 @@ beforeEach(() => {
   world = labWorld({ dir: root });
   seam = new RunSeam(world);
   printed.length = 0;
+  node = '22.13.0';
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -117,7 +120,7 @@ const dirOf = (block: string) => join(out, block, `run-${ID}`);
 const summary = () => readFileSync(join(dirOf('meta'), 'summary.txt'), 'utf8').split('\n').slice(0, -1);
 const io = () => ({ fs: nodeFs, seam, terminal: (t: string) => void printed.push(t), clock, pid: 4242, table, graceMs: 5 });
 const go = (argv: readonly string[] = [], env: Record<string, string> = {}): Promise<number> =>
-  labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL, ...argv], env, io: io(), wait: noWait });
+  labRun({ argv: ['--out', out, '--repo', repo, '--serial', LAB_SERIAL, ...argv], env, io: io(), wait: noWait, node });
 /** The live.ts calls, by their groups (`--rejudge` ones left out). */
 const liveGroups = () =>
   seam.words.filter((w) => w.includes('live.ts') && !w.includes('--rejudge')).map((w) => (w.includes(`--app ${RN} --groups ${RN_GROUPS} `) ? RN : w.split(' ')[w.split(' ').indexOf('--groups') + 1]));
@@ -401,6 +404,29 @@ describe('the React Native block: last, its app built, installed and proven for 
     expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
     for (const g of ['chooser', ...OUTSIDE]) expect(lineOf(`${g} verdict`)).toMatch(/: PASS — /);
     expect(lineOf('lab check')).toMatch(/: PASS — /);
+  });
+
+  it('HEAD and main both moved during the native blocks: no app of another commit built; that block alone INCONCLUSIVE, exit 3', async () => {
+    seam.live.carousel = { during: () => void (seam.head = 'b'.repeat(40)) };
+    expect(await go()).toBe(LAB_RUN_EXIT.unproven);
+    expect(lineOf('react-native verdict')).toBe("react-native verdict: INCONCLUSIVE — android-rn: the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun");
+    expect(seam.words.some((w) => w.startsWith('npm ') || w.includes('assembleRelease'))).toBe(false);
+    expect(liveGroups()).toEqual(['chooser', ...OUTSIDE]);
+    for (const g of ['chooser', ...OUTSIDE]) expect(lineOf(`${g} verdict`)).toMatch(/: PASS — /);
+  });
+
+  it.each([[[]], [['--groups', RN]], [['--groups', `forms,${RN}`]]])('a Node React Native does not take, %j: refused before any block, exit 2, nothing done', async (argv) => {
+    node = '22.12.0';
+    expect(await go(argv)).toBe(LAB_RUN_EXIT.nothingDone);
+    expect(printed.join('')).toContain('node 22.12.0: the React Native app builds under node 22.13 or newer');
+    expect(seam.words).toEqual([]);
+    expect(existsSync(out)).toBe(false);
+  });
+
+  it('that Node without the block asked for: the run goes', async () => {
+    node = '22.12.0';
+    expect(await go(['--groups', 'forms'])).toBe(0);
+    expect(liveGroups()).toEqual(['forms']);
   });
 
   it('an abort during its build: both apps\' Gradle daemons stopped', async () => {

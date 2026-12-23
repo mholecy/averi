@@ -124,10 +124,12 @@ export type Need = 'ios' | 'android' | (string & {});
 
 /**
  * What a need's check gets: bounded calls — each recorded in the lab folder's `<need>-calls.jsonl` (T2b, batch-13 gap 6;
- * runner-lines.ts#needCallLine) — the lab folder, the config, the run's fs, the steps.
+ * runner-lines.ts#needCallLine) — the commit the run started on (its checkout line's), the lab folder, the config, the
+ * run's fs, the steps.
  */
 export interface NeedCtx {
   bounded: Run;
+  head: string;
   labDir: string;
   config: BatchConfig;
   fs: BatchFs;
@@ -194,6 +196,8 @@ export interface BlockCtx<K = unknown> {
   readonly dir: string;
   /** The lab folder of this run. */
   readonly labDir: string;
+  /** The commit the run started on (NeedCtx's). */
+  readonly head: string;
   readonly config: BatchConfig;
   /** The run's fs (io.ts): the lab plumbing reads and writes through it. */
   readonly fs: BatchFs;
@@ -399,6 +403,8 @@ class BatchRun<K> {
   /** The blocks whose run returned: a `noRecords` block is complete only then. */
   private readonly finished = new Set<string>();
   private checkout: string | undefined;
+  /** The commit the checkout was shown at; empty until then, and no need is asked before. */
+  private startedOn = '';
   private readonly restoreFile: string;
   private readonly stepsFile: string;
 
@@ -484,6 +490,7 @@ class BatchRun<K> {
     const ck = await checkout(this.git);
     if (this.guard.interrupted) return lines;
     this.checkout = checkoutLine(ck);
+    if (ck.ok) this.startedOn = ck.head;
     // Failed, it is said once, as the checkout line: a NOTE step here, no ERROR line besides it in the SUMMARY.
     if (ck.ok) this.log.note(this.checkout);
     else this.log.step('NOTE', this.checkout.slice('ERROR '.length));
@@ -649,7 +656,7 @@ class BatchRun<K> {
       this.recordCall({ need, phase, at: timeOf(this.io.clock()), cmd, args, secs: call.secs, result });
       return result;
     };
-    return { bounded, labDir: this.dirs[LAB], config: this.config, fs: this.io.fs, step: (w, t) => this.log.step(w, t) };
+    return { bounded, head: this.startedOn, labDir: this.dirs[LAB], config: this.config, fs: this.io.fs, step: (w, t) => this.log.step(w, t) };
   }
 
   /** A need's call appended to its file — up to NEED_CALLS_MAX, then one line saying so; a write that fails, one NOTE. */
@@ -700,6 +707,7 @@ class BatchRun<K> {
       id: b.id,
       dir,
       labDir: this.dirs[LAB],
+      head: this.startedOn,
       config: this.config,
       fs: io.fs,
       knobs: this.knobs,

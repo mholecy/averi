@@ -126,19 +126,21 @@ check of the chooser's lab defaults before and after, then live.ts's other Andro
 Last comes the `react-native` block: one live run of the React Native lab app over the same groups, the chooser's left
 out (53 cases today: 14 forms, 39 visibility). It builds that app only then: `npm ci` in fixtures/apps/rn, the release
 APK under JDK 17 with the JS bundled again, `adb install -r`, and the APK pulled back and compared byte for byte with
-the one built. It needs Node 22 first on PATH and, for a package npm has not cached, the network. An app already
-installed is never used instead: whatever of this fails, the block is INCONCLUSIVE and the run exits 3, with every
-native block's verdict kept. `--groups react-native` runs that block alone, which leaves the native app as it is. A
-release needs the whole command at exit 0, not the two halves of it.
+the one built. It needs Node 22.13 or newer first on PATH (the whole run is refused at its start under an older one,
+exit 2, when this block is asked for) and, for a package npm has not cached, the network. The checkout must still be at
+the commit the run started on: do not move `main` while the gate runs. An app already installed is never used instead:
+whatever of this fails, the block is INCONCLUSIVE and the run exits 3, with every native block's verdict kept. `--groups
+react-native` runs that block alone, which leaves the native app as it is. A release needs the whole command at exit 0,
+not the two halves of it.
 
 The command bounds itself: each live run 1800 s (`B_LIVE`'s default, standing.ts's KNOBS), the visibility group 3000 s
-of its own (lab-run.ts's LIVE_SECS, backlog A34), each app's build 2400 s, `npm ci` 600 s. Setting `B_LIVE` bounds every
-other live run with it, and can only raise the visibility group's 3000 s: that group takes the larger of the two, so
-`B_LIVE=1800` leaves it at 3000 s and `B_LIVE=3600` raises it to 3600 s. Each call runs in a process group of its own,
-which a run past its bound has killed whole (the `adb` it started among it), and its block is INCONCLUSIVE; each live
-run's header in the run's output names its bound (`== visibility live android-visibility (bound 3000 s; log: …) ==`).
-After such an INCONCLUSIVE, `adb -s emulator-5554 shell echo ok` must answer before you report the run; if it does not,
-stop and tell the owner.
+of its own (lab-run.ts's LIVE_SECS, backlog A34), each app's build 2400 s, `npm ci` 600 s, each `adb install` 600 s.
+Setting `B_LIVE` bounds every other live run with it, and can only raise the visibility group's 3000 s: that group takes
+the larger of the two, so `B_LIVE=1800` leaves it at 3000 s and `B_LIVE=3600` raises it to 3600 s. Each call runs in a
+process group of its own, which a run past its bound has killed whole (the `adb` it started among it), and its block is
+INCONCLUSIVE; each live run's header in the run's output names its bound (`== visibility live android-visibility (bound
+3000 s; log: …) ==`). After such an INCONCLUSIVE, `adb -s emulator-5554 shell echo ok` must answer before you report the
+run; if it does not, stop and tell the owner.
 
 **Its wall time.** About 52 min at the pace of A22's first run on main (2026-11-11, docs/truth/live-records/a22-gate-b/,
 its load not recorded): the build and the chooser group a few minutes, `forms` about 12 min, `visibility` about 31 min

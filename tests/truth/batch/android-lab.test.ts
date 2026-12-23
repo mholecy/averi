@@ -34,7 +34,7 @@ afterEach(() => {
 
 const fresh = (o: Omit<WorldOptions, 'dir'> = {}) => (world = labWorld({ dir, ...o }));
 const config = (serial: string | null = LAB_SERIAL) => ({ out: join(dir, 'out'), repo: join(dir, 'repo'), env: {}, ...(serial === null ? {} : { serial }) });
-const needCtx = (run: Run = runOf(world), serial: string | null = LAB_SERIAL): NeedCtx => ({ bounded: run, labDir: join(dir, 'lab'), config: config(serial), fs: nodeFs, step: (w, t) => void steps.push(`${w} ${t}`) });
+const needCtx = (run: Run = runOf(world), serial: string | null = LAB_SERIAL): NeedCtx => ({ bounded: run, head: 'a'.repeat(40), labDir: join(dir, 'lab'), config: config(serial), fs: nodeFs, step: (w, t) => void steps.push(`${w} ${t}`) });
 const builtRef = (apk: string) => ({ ensure: async () => ({ ok: true as const, how: 'built' }), built: () => apk });
 type Spec = { check(c: NeedCtx): Promise<unknown>; alive(c: NeedCtx): Promise<unknown> };
 const settle = async () => {};
@@ -172,6 +172,7 @@ function blockCtx() {
     id: 'D55',
     dir: join(dir, 'D55'),
     labDir: join(dir, 'lab'),
+    head: 'a'.repeat(40),
     config: config(),
     fs: nodeFs,
     knobs: {},

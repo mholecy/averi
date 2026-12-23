@@ -21,6 +21,7 @@ Amended 2026-11-11 (A34: each live block of the standing lab batch a bound that 
 3000 s; implemented on `fix/a34-live-block-bounds`).
 Amended 2026-11-13 (A35: this ADR's display rule, display 0's block, becomes every `dumpsys window` read's, proven on a
 real two-display capture; a dump with no display 0 now reads nothing; implemented on `feat/a35-two-display`).
+Amended 2026-12-23 (A234: Gate B's last block drives the React Native lab app, and a LOUD not filed fails it).
 
 ## Context
 
@@ -1000,3 +1001,23 @@ disagree are still no answer, since one display prints one. Only their labels ch
   A27's survivors are now killed (the `focus === undefined || w === undefined` group, gone with the reader) and 3 new
   ones are equivalent (scripts/mutation/scope.json); the first run's `\d+` → `\d` survivor was not (a two-digit display
   id read as none, so as display 0's) and is killed by a window on display 12.
+
+## Amendment: Gate B drives the React Native app too (2026-12-23, A234)
+
+**Context.** Gate B drove the native lab app alone. React Native mounts views its own way (ADR 0015's A230 amendment),
+and a regression there, a tap refused under the target's own wrapper, passed the gate.
+
+**Decision.** `scripts/truth/batch/lab-run.ts` has one more block, `react-native`, the last: one live run of that app
+over every group outside the chooser's window, its cases picked by the app, under `B_LIVE`'s bound. Its need,
+`scripts/truth/batch/android-rn.ts`, builds and installs the app after the native blocks, only at the commit the run
+started on, and proves the APK on the device is the one built; an app already installed never stands in. Whatever of
+this fails leaves that block alone INCONCLUSIVE (exit 3), the native verdicts kept. A Node older than React Native takes
+is refused before any block.
+
+In that run a LOUD that live-known.ts does not file fails the gate (`scripts/truth/live-cases.ts#summarize`). A false
+refusal of a tap is judged LOUD: averi said it did not tap, so it is no false claim. In a native run a LOUD stays
+counted and fails nothing. For the React Native app it is the very shape of the regression the block is there to catch,
+so a LOUD that is accepted is filed by name: today `tap:rn-wrapper.O` (ADR 0015 residual 6).
+
+**Not yet proven on the device.** The block has run over fakes only. Its first run in Gate B gives its time and shows
+whether any other case is LOUD.

@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { androidLab } from '../../../scripts/truth/batch/android-lab.js';
-import { androidRn, CMP_SECS, NPM_CI_SECS, RN_APK_PATH } from '../../../scripts/truth/batch/android-rn.js';
+import { androidRn, CMP_SECS, NPM_CI_SECS, oldNode, RN_APK_PATH } from '../../../scripts/truth/batch/android-rn.js';
 import type { Run } from '../../../scripts/truth/batch/bounded.js';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { GRADLE_STOP_SECS } from '../../../scripts/truth/batch/lab-build.js';
@@ -31,19 +31,19 @@ afterEach(() => {
 });
 const fresh = (o: Omit<WorldOptions, 'dir'>) => (world = labWorld({ dir, ...o }));
 
-/** The world's calls, git answered for a checkout at `head` whose main is HEAD. */
-const lab = (head = HEAD) => {
+/** The world's calls, git answered for a checkout at `head` whose main is `main`. */
+const lab = (head = HEAD, main = HEAD) => {
   const run = runOf(world);
   const all: Run = async (cmd, args, call) => {
     if (cmd !== 'git') return run(cmd, args, call);
     const said = args.join(' ');
-    const out = said.includes('--show-toplevel') ? `${repo}\n` : said.includes('refs/heads/main') ? `${HEAD}\n` : said.includes('rev-parse') ? `${head}\n` : '';
+    const out = said.includes('--show-toplevel') ? `${repo}\n` : said.includes('refs/heads/main') ? `${main}\n` : said.includes('rev-parse') ? `${head}\n` : '';
     return { code: 0, timedOut: false, signal: null, out, err: '' };
   };
   return { run: all, seen: run.seen };
 };
-const ctx = (run: Run, env: Record<string, string> = {}): NeedCtx => ({ bounded: run, labDir: join(dir, 'lab'), config: { out: join(dir, 'out'), repo, env, serial: LAB_SERIAL, androidHome: '/sdk' }, fs: nodeFs, step: () => {} });
-const kit = (node?: string) => androidRn({ open: androidLab({ settle: async () => {} }).open, secs: 1234, jvms: [], ...(node !== undefined && { node }) });
+const ctx = (run: Run, env: Record<string, string> = {}): NeedCtx => ({ bounded: run, head: HEAD, labDir: join(dir, 'lab'), config: { out: join(dir, 'out'), repo, env, serial: LAB_SERIAL, androidHome: '/sdk' }, fs: nodeFs, step: () => {} });
+const kit = () => androidRn({ open: androidLab({ settle: async () => {} }).open, secs: 1234, jvms: [] });
 type Spec = { check(c: NeedCtx): Promise<{ ok: boolean; why?: string }>; alive(c: NeedCtx): Promise<unknown> };
 const need = (k: ReturnType<typeof kit>) => k.need as Spec;
 
@@ -103,9 +103,9 @@ describe('nothing installed or built where it may not be', () => {
     expect(built()).toEqual([]);
   });
 
-  it('a node older than the app builds under', async () => {
-    const { run } = lab();
-    expect(await need(kit('20.19.0')).check(ctx(run))).toEqual({ ok: false, why: 'node 20.19.0: the React Native app builds under node 22 or newer — put one first on PATH' });
+  it('main and the checkout both moved to another commit since the run began', async () => {
+    const { run } = lab('b'.repeat(40), 'b'.repeat(40));
+    expect(await need(kit()).check(ctx(run))).toEqual({ ok: false, why: "the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun" });
     expect(built()).toEqual([]);
   });
 
@@ -117,5 +117,18 @@ describe('nothing installed or built where it may not be', () => {
     const said: string[] = [];
     await k.lastly({ run, step: (w, t) => void said.push(`${w} ${t}`) });
     expect([world.calls.filter((c) => c.includes('gradlew')), said]).toEqual([[], []]);
+  });
+});
+
+describe('oldNode: a Node older than the locked React Native takes', () => {
+  it.each(['20.19.0', '21.99.0', '22.12.9'])('%s: why', (v) => {
+    expect(oldNode(v)).toBe(`node ${v}: the React Native app builds under node 22.13 or newer — put one first on PATH`);
+  });
+  it.each(['22.13.0', '22.24.0', '24.3.0', '26.0.0'])('%s: none', (v) => {
+    expect(oldNode(v)).toBeUndefined();
+  });
+  it('its floor is the lockfile\'s React Native\'s own', () => {
+    const lock = JSON.parse(readFileSync(new URL('../../../fixtures/apps/rn/package-lock.json', import.meta.url), 'utf8')) as { packages: Record<string, { engines?: { node?: string } }> };
+    expect(lock.packages['node_modules/react-native'].engines?.node).toMatch(/^\^22\.13\.0 /);
   });
 });
