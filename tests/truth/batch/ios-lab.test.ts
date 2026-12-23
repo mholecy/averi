@@ -63,7 +63,7 @@ async function simOf(run: Run = runOf(world)): Promise<IosSim> {
 }
 const config = (over: { udid?: string } = { udid: LAB_UDID }) => ({ out: join(dir, 'out'), repo: join(dir, 'repo'), env: {}, ...over });
 const steps: string[] = [];
-const needCtx = (run: Run = runOf(world), udid: string | null = LAB_UDID): NeedCtx => ({ bounded: run, labDir: join(dir, 'lab'), config: config(udid === null ? {} : { udid }), fs: nodeFs, step: (w, t) => void steps.push(`${w} ${t}`) });
+const needCtx = (run: Run = runOf(world), udid: string | null = LAB_UDID): NeedCtx => ({ bounded: run, head: 'a'.repeat(40), labDir: join(dir, 'lab'), config: config(udid === null ? {} : { udid }), fs: nodeFs, step: (w, t) => void steps.push(`${w} ${t}`) });
 beforeEach(() => void (steps.length = 0));
 const words = (from = 0) => world.calls.slice(from);
 /** A build need that was met with `app`, counting how often it is asked. */
@@ -80,6 +80,7 @@ function blockCtx(run: Run = runOf(world), id = 'D43') {
     id: 'D43',
     dir: join(dir, id),
     labDir: join(dir, 'lab'),
+    head: 'a'.repeat(40),
     config: config(),
     fs: nodeFs,
     knobs: {},

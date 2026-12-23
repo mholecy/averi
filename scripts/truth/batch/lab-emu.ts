@@ -174,10 +174,10 @@ export async function unreachable(emu: LabEmu): Promise<string | undefined> {
 }
 
 /** The lab installed, missing or unknown: `adb get-state` first — unreachable is unknown, and `pm path` is not asked. */
-export async function labInstalled(emu: LabEmu): Promise<Installed> {
+export async function labInstalled(emu: LabEmu, pkg = LAB_PACKAGE): Promise<Installed> {
   const why = await unreachable(emu);
   if (why !== undefined) return { state: 'unknown', why };
-  return installedOf(await emu.shell(['pm', 'path', LAB_PACKAGE]));
+  return installedOf(await emu.shell(['pm', 'path', pkg]));
 }
 
 /** The browser role holder (batch-9's read): API 33 says `Unknown command`, which is unread. */

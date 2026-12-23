@@ -832,8 +832,8 @@ export async function rejudgedResults(record: RunRecord, selection: RejudgeSelec
 
 // --- the summary: every case, a known one marked with its note (live-known.ts); exit 1 on an unknown MISMATCH, and on
 // a known case not intermittent that came out ok in a run of this checkout (fixed: strike it off), on a SKIP of a case
-// marked skipFails, on a case with no first state (T10), on a failing hedged ceiling, and on a stale chooser premise
-// (T20a) ---
+// marked skipFails, on a case with no first state (T10), on a LOUD not known in an Android React Native run, on a
+// failing hedged ceiling, and on a stale chooser premise (T20a) ---
 
 /**
  * What a run (or a rejudged record) reports: the summary's lines, as live.ts prints them; its failure reasons, as data
@@ -845,7 +845,8 @@ export interface Summary {
   /**
    * Each reason the run fails, in the summary's own words, in its order: the stale chooser premise (its line and hand
    * lines, ` | `-joined), each unknown MISMATCH (`MISMATCH <id>`), then the FIXED, the failing-SKIP and the NO FIRST
-   * STATE tallies and the hedged ceiling's MISMATCH line, whole. A LOUD, a SKIP or a known MISMATCH is none.
+   * STATE tallies, an Android React Native run's LOUD one, and the hedged ceiling's MISMATCH line, whole. A SKIP, a
+   * known MISMATCH, or a LOUD anywhere else is none.
    */
   failures: string[];
   exitCode: 0 | 1;
@@ -853,10 +854,12 @@ export interface Summary {
 
 /**
  * The summary of a run's results. `side`: the averi the run drove (THIS_CHECKOUT, or a `--side` checkout — a
- * calibration, never held to live-known.ts); `rejudgedFrom`: the record's path, when the results are a record's.
+ * calibration, never held to live-known.ts); `rejudgedFrom`: the record's path, when the results are a record's; `app`:
+ * the lab app the run drove (none: the native one).
  */
 export function summarize({
   platform,
+  app,
   sources,
   results,
   side,
@@ -865,6 +868,7 @@ export function summarize({
   premise,
 }: {
   platform: Platform;
+  app?: LabApp;
   sources: readonly Source[];
   results: readonly Result[];
   side: string;
@@ -890,6 +894,12 @@ export function summarize({
   const failingSkips = results.filter((r) => r.c.skipFails === true && r.verdict.outcome === 'SKIP');
   /** A case with no first state (T10, noFirstState): the lab app wrote none, nothing judged; the run fails on it. */
   const stateless = results.filter((r) => isStateless(r.verdict));
+  /**
+   * A LOUD live-known.ts does not file, in this checkout's run of the React Native app on Android: the run fails on it. A
+   * tap refused though it would have fired is a LOUD (live-visibility.ts#judgeTap), and so is what that app's covers
+   * read as when the eyes stop telling them (ADR 0015's A230 amendment): anywhere else it is counted alone.
+   */
+  const louds = ofThisCheckout && platform === 'android' && app === 'react-native' ? results.filter((r) => r.verdict.outcome === 'LOUD' && !isStateless(r.verdict) && known(r) === undefined) : [];
   /** The carousel group's ceiling on the hedged acceptance (live-carousel.ts#hedgedCeiling): its LOUD counts in the tally. */
   const ceiling = hedgedCeiling(results, ofThisCheckout);
   /** T15: the visibility group's hedged stops (live-visibility.ts#hedgedStops), counted once: the tally's line and each case's mark. */
@@ -928,6 +938,7 @@ export function summarize({
     fixed.length > 0 ? `FIXED, not intermittent — strike off live-known.ts: ${fixed.map((r) => `${r.source} ${r.c.id}`).join(', ')}` : undefined,
     failingSkips.length > 0 ? `SKIPPED where a skip proves nothing — the run fails: ${failingSkips.map((r) => `${r.source} ${r.c.id}`).join(', ')}` : undefined,
     stateless.length > 0 ? `NO FIRST STATE — the app wrote none, the run fails: ${stateless.map((r) => `${r.source} ${r.c.id}`).join(', ')}` : undefined,
+    louds.length > 0 ? `LOUD, not known — it fails an Android React Native run: ${louds.map((r) => `${r.source} ${r.c.id}`).join(', ')}` : undefined,
   ].filter((l) => l !== undefined);
   for (const l of tallies) lines.push(l, '');
   // An ok on a reply accepted under a residual (LiveVerdict.accepted): counted, per residual, against the runs of the
@@ -967,7 +978,7 @@ export function summarizeRecord(
   { sources, side, rejudgedFrom }: { sources: readonly Source[]; side: string; rejudgedFrom?: string },
 ): Summary {
   const labels = { device: record.deviceLabel, premise: record.chooserPremise };
-  return summarize({ platform: record.platform, sources, results, side, rejudgedFrom, ...labels });
+  return summarize({ platform: record.platform, app: record.app, sources, results, side, rejudgedFrom, ...labels });
 }
 
 /**

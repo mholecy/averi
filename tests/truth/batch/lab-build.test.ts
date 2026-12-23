@@ -36,6 +36,7 @@ afterEach(() => {
 const fresh = (o: Omit<WorldOptions, 'dir'> = {}) => (world = labWorld({ dir, ...o }));
 const needCtx = (run: Run = runOf(world), udid: string | null = LAB_UDID, env: Record<string, string> = {}, androidHome?: string): NeedCtx => ({
   bounded: run,
+  head: 'a'.repeat(40),
   labDir: join(dir, 'lab'),
   config: { out: join(dir, 'out'), repo, env, ...(udid === null ? {} : { udid }), ...(androidHome === undefined ? {} : { androidHome }) },
   fs: nodeFs,

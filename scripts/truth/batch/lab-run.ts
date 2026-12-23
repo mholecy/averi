@@ -1,13 +1,15 @@
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { adbLine, LAB_PACKAGE, PREFERRED_ARGV, type HandBase } from '../chooser-readers.js';
 import { androidLab, CHOOSER_WINDOW, HANDLER_URLS } from './android-lab.js';
+import { ANDROID_RN_NEED, androidRn, oldNode } from './android-rn.js';
 import type { Asked } from './cases.js';
 import type { BatchFs } from './io.js';
-import { labBlock, labBuild } from './lab-build.js';
+import { BUILD_SECS, labBlock, labBuild } from './lab-build.js';
 import { CHECK_EXIT, CHECK_OUTCOME, checkWhy, type AcceptedEntry, type CheckExit } from './lab-chooser.js';
 import { chooserWindow, cleanUp, readCheck, reinstallProgress, type Check, type StateRestore } from './lab-emu.js';
-import { CATALOG_PATH } from './lab-lines.js';
+import { CATALOG_PATH, jvmDirs } from './lab-lines.js';
 import { STATE_FILE } from './run-dir.js';
 import type { Block, BlockCtx } from './runner.js';
 import { knobs as readKnobs } from './select.js';
@@ -34,13 +36,17 @@ import { verdictLine, type Verdict } from './words.js';
  * a device:
  *
  * - the `lab` block (lab-build.ts#labBlock over the android need and, with the chooser block wanted, the handler
- *   counts): the guard first, then this checkout's lab APK built, installed and proven main's catalog;
+ *   counts): the guard first, then this checkout's lab APK built, installed and proven main's catalog — with the
+ *   `react-native` block alone wanted, over that block's need instead;
  * - the `chooser` block, its needs the android need and the handler counts it rests on (android-lab.ts#handlersNeed,
  *   HANDLER_URLS: shared 2, cell 1): --check before (lab-emu.ts#readCheck, read only), the group's live run inside the
  *   chooser's dirty window (lab-emu.ts#chooserWindow), and the window's cleanup, --check after (lab-emu.ts#cleanUp: a
  *   lab default left is cleared by a reinstall of the pulled APK);
  * - then one block per other group, `forms`, `visibility`, `ensure` and `carousel`, each its live run, outside the
- *   window: no case of theirs opens a link (each launch names the lab's activity: lab-device.ts#launch).
+ *   window: no case of theirs opens a link (each launch names the lab's activity: lab-device.ts#launch);
+ * - last, the `react-native` block: one live run of the React Native lab app over the same groups. Its need alone
+ *   (android-rn.ts#androidRn) builds and installs that app, after every native block has run, so a build that fails
+ *   makes this block INCONCLUSIVE and costs the others nothing.
  *
  *     npm run truth:lab -- --out <dir outside the checkout> --serial emulator-5554 [--groups chooser|forms|…]
  *
@@ -48,9 +54,10 @@ import { verdictLine, type Verdict } from './words.js';
  * block's state file is checked before a run starts. A release gate (docs/release.md's Gate B, backlog T24): run before
  * every release, by the agent on emulator-5554 or by the owner — the cleanup may uninstall and reinstall the lab app
  * (lab-emu.ts#clearLabEntry), a lab APK install the release allows. Everything it writes is under `--out`, apart from
- * the git-ignored Gradle build products in the checkout. A run with no serial is refused before anything is done; a
- * serial that is not the lab AVD is refused by the lab guard (lab-device.ts, through the android need, before anything
- * is built: every block INCONCLUSIVE, nothing done to the device).
+ * the git-ignored build products and the React Native app's node_modules in the checkout. A run with no serial is
+ * refused before anything is done, and so is one of the `react-native` block under a Node its app does not build under
+ * (android-rn.ts#oldNode); a serial that is not the lab AVD is refused by the lab guard (lab-device.ts, through
+ * each app's need, before anything is built: every block INCONCLUSIVE, nothing done to the device).
  *
  * The --check before speaks in its own words (it presses nothing). A lab default it finds is a FAIL with its hand
  * lines in RESTORE; a chooser in front or a read that failed is an ERROR with none (the run touched nothing); either
@@ -66,11 +73,12 @@ import { verdictLine, type Verdict } from './words.js';
  * empty; 1 a FAIL or a RESTORE; 2 refused or nothing ran; 3 unproven; 130 interrupted.
  */
 
-/**
- * The live groups the batch runs, in its order: the chooser group, then live.ts's other Android groups (dismissal is
- * iOS only: lab-run-ios.ts runs it).
- */
-export const LAB_RUN_GROUPS = ['chooser', 'forms', 'visibility', 'ensure', 'carousel'] as const;
+/** live.ts's Android groups outside the chooser's window (dismissal is iOS only: lab-run-ios.ts runs it). */
+const OUTSIDE_GROUPS = ['forms', 'visibility', 'ensure', 'carousel'] as const;
+/** The React Native app's block: no group of live.ts's, but OUTSIDE_GROUPS' cases on that app's cells. */
+const REACT_NATIVE = 'react-native';
+/** What `--groups` names, a block each, in the batch's order: the native app's live groups, then React Native. */
+export const LAB_RUN_GROUPS = ['chooser', ...OUTSIDE_GROUPS, REACT_NATIVE] as const;
 export type LabRunGroup = (typeof LAB_RUN_GROUPS)[number];
 const BLOCK_IDS = ['lab', ...LAB_RUN_GROUPS] as const;
 
@@ -109,13 +117,16 @@ export const LEFT_LABEL = 'chooser left a default';
 /** No last-chosen entry is accepted: one is a WARN (lab-chooser.ts#CHECK_OUTCOME's 6), never a reinstall. */
 const ACCEPTED: readonly AcceptedEntry[] = [];
 
-/** A live block's run, asked: every case of its group on the lab emulator's lab app, under uiautomator. */
+/**
+ * A live block's run, asked: every case of its group on the lab emulator's lab app, under uiautomator. React Native's
+ * names every group outside the chooser's window, so a case joins it by its cell's app, with no list to keep here.
+ */
 export const askedOf = (group: LabRunGroup): Asked => ({
   platform: 'android',
-  app: 'native',
+  app: group === REACT_NATIVE ? 'react-native' : 'native',
   sources: ['uiautomator'],
   cases: [],
-  groups: [group],
+  groups: group === REACT_NATIVE ? OUTSIDE_GROUPS : [group],
 });
 
 /** A live block's run, by its group: its `.cases`, record, log, rejudge summary and outcome are named so. */
@@ -211,6 +222,7 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
   const pre = readKnobs(KNOBS, o.env);
   const build = labBuild({ ...(pre.ok ? { secs: pre.values.B_BUILD } : {}), jvms: o.jvms });
   const android = androidLab({ build: build.android, settle: o.wait });
+  const rn = androidRn({ open: android.open, secs: pre.ok ? pre.values.B_BUILD : BUILD_SECS, jvms: o.jvms ?? jvmDirs(homedir()) });
 
   const liveRun = (ctx: BlockCtx<StandingKnobs>, group: LabRunGroup): Promise<void> =>
     keptLiveRun(ctx, runName(group), askedOf(group), LIVE_SECS[group]);
@@ -254,17 +266,22 @@ export async function labRun(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
-  /** A group outside the chooser's window: its live run alone. */
-  const outside = (group: Exclude<LabRunGroup, 'chooser'>): Block<StandingKnobs> => ({ ...liveBlock(group), needs: ['android'], run: (ctx) => liveRun(ctx, group) });
+  /** A block outside the chooser's window: its live run alone. */
+  const outside = (group: Exclude<LabRunGroup, 'chooser'>, need: string): Block<StandingKnobs> => ({ ...liveBlock(group), needs: [need], run: (ctx) => liveRun(ctx, group) });
 
-  // The guard first: the android need asks the build itself, after the lab guard (lab-build.ts#checkDevice).
-  const lab = labBlock(['android', ...(wanted.includes('chooser') ? [HANDLERS_NEED] : [])], { build });
-  const blocks = [lab, chooser, ...LAB_RUN_GROUPS.filter((g) => g !== 'chooser').map(outside)];
+  // The guard first: the android need asks the build itself, after the lab guard (lab-build.ts#checkDevice). React
+  // Native's need is the lab block's only when nothing native is wanted: beside native blocks it waits for them.
+  const native = LAB_RUN_GROUPS.some((g) => g !== REACT_NATIVE && wanted.includes(g));
+  const lab = labBlock(native ? ['android', ...(wanted.includes('chooser') ? [HANDLERS_NEED] : [])] : [ANDROID_RN_NEED], { build });
+  const blocks = [lab, chooser, ...OUTSIDE_GROUPS.map((g) => outside(g, 'android')), outside(REACT_NATIVE, ANDROID_RN_NEED)];
+  // Before anything is done: a Node too old would else be met only after every native block.
+  const old = wanted.includes(REACT_NATIVE) ? oldNode(o.node ?? process.versions.node) : undefined;
   return standingRun(o, LAB_RUN_STANDING, {
     blocks,
     wanted,
-    needs: { ...build.needs, android: android.need, [HANDLERS_NEED]: android.handlersNeed(EXPECTED_HANDLERS) },
-    lastly: [build.lastly],
+    reasons: old === undefined ? [] : [old],
+    needs: { ...build.needs, android: android.need, [HANDLERS_NEED]: android.handlersNeed(EXPECTED_HANDLERS), [ANDROID_RN_NEED]: rn.need },
+    lastly: [build.lastly, rn.lastly],
     config,
   });
 }

@@ -102,11 +102,11 @@ them in the background.
 
 ## Gate B: Android (agent)
 
-**The device rules.** Only `emulator-5554`, the `averi_lab` AVD (live.ts and lab-run.ts refuse any other device
-before touching it). Never start, restart, cold-boot or kill an AVD or emulator (`emulator -avd`, `adb reboot`, `adb
-emu kill`, wipe-data). Never `pm clear`, and never dexopt or recompile (`cmd package compile`, `bg-dexopt-job`).
-Installing, uninstalling and reinstalling the lab APK is allowed: truth:lab's build and cleanup do it. Run one agent on
-the device at a time: before starting, check that no other live.ts or lab-run.ts is running (`pgrep -fl
+**The device rules.** Only `emulator-5554`, the `averi_lab` AVD (live.ts and lab-run.ts refuse any other device before
+touching it). Never start, restart, cold-boot or kill an AVD or emulator (`emulator -avd`, `adb reboot`, `adb emu kill`,
+wipe-data). Never `pm clear`, and never dexopt or recompile (`cmd package compile`, `bg-dexopt-job`). Installing,
+uninstalling and reinstalling the lab's two APKs is allowed: truth:lab's builds and cleanup do it. Run one agent on the
+device at a time: before starting, check that no other live.ts or lab-run.ts is running (`pgrep -fl
 'live.ts|lab-run.ts'`). Run it in the background and wait for its exit.
 
 **When the emulator is not up.** `adb devices` must list `emulator-5554` as `device`. If it is missing, `offline` or
@@ -121,24 +121,37 @@ npm run truth:lab -- --out "$OUT/truth-lab" --serial emulator-5554
 
 It builds the lab app from this checkout under JDK 17 and installs it, runs the live golden's `chooser` group between a
 check of the chooser's lab defaults before and after, then live.ts's other Android groups, `forms`, `visibility`,
-`ensure` and `carousel`, each as its own block (backlog A22). The `dismissal` group is iOS only: Gate C runs it. It
-bounds itself: each live run 1800 s (`B_LIVE`'s default, standing.ts's KNOBS), the visibility group 3000 s of its own
-(lab-run.ts's LIVE_SECS, backlog A34), the build 2400 s. Setting `B_LIVE` bounds every other live run with it, and can
-only raise the visibility group's 3000 s: that group takes the larger of the two, so `B_LIVE=1800` leaves it at 3000 s
-and `B_LIVE=3600` raises it to 3600 s. Each call runs in a process group of its own, which a run past its bound has
-killed whole (the `adb` it started among it), and its block is INCONCLUSIVE; each live run's header in the run's output
-names its bound (`== visibility live android-visibility (bound 3000 s; log: …) ==`). After such an INCONCLUSIVE, `adb -s
-emulator-5554 shell echo ok` must answer before you report the run; if it does not, stop and tell the owner.
+`ensure` and `carousel`, each as its own block (backlog A22). The `dismissal` group is iOS only: Gate C runs it.
+
+Last comes the `react-native` block: one live run of the React Native lab app over the same groups, the chooser's left
+out (53 cases today: 14 forms, 39 visibility). It builds that app only then: `npm ci` in fixtures/apps/rn, the release
+APK under JDK 17 with the JS bundled again, `adb install -r`, and the APK pulled back and compared byte for byte with
+the one built. It needs Node 22.13 or newer first on PATH (the whole run is refused at its start under an older one,
+exit 2, when this block is asked for) and, for a package npm has not cached, the network. The checkout must still be at
+the commit the run started on: do not move `main` while the gate runs. An app already installed is never used instead:
+whatever of this fails, the block is INCONCLUSIVE and the run exits 3, with every native block's verdict kept. `--groups
+react-native` runs that block alone, which leaves the native app as it is. A release needs the whole command at exit 0,
+not the two halves of it.
+
+The command bounds itself: each live run 1800 s (`B_LIVE`'s default, standing.ts's KNOBS), the visibility group 3000 s
+of its own (lab-run.ts's LIVE_SECS, backlog A34), each app's build 2400 s, `npm ci` 600 s, each `adb install` 600 s.
+Setting `B_LIVE` bounds every other live run with it, and can only raise the visibility group's 3000 s: that group takes
+the larger of the two, so `B_LIVE=1800` leaves it at 3000 s and `B_LIVE=3600` raises it to 3600 s. Each call runs in a
+process group of its own, which a run past its bound has killed whole (the `adb` it started among it), and its block is
+INCONCLUSIVE; each live run's header in the run's output names its bound (`== visibility live android-visibility (bound
+3000 s; log: …) ==`). After such an INCONCLUSIVE, `adb -s emulator-5554 shell echo ok` must answer before you report the
+run; if it does not, stop and tell the owner.
 
 **Its wall time.** About 52 min at the pace of A22's first run on main (2026-11-11, docs/truth/live-records/a22-gate-b/,
 its load not recorded): the build and the chooser group a few minutes, `forms` about 12 min, `visibility` about 31 min
 (181 cases then, about 10 s each; 184 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's
-dialog-carousel-cut, 194 since D89's card-tall), `ensure` under 2 min, `carousel` about 5 min. Other agents' mutation
-runs on the same machine stretch every group: in A34's runs of the visibility group alone
-(docs/truth/live-records/a34-visibility/) a case took about 10 s while the load stayed under 15 and about 28 s at 50–65,
-which would take the group about 85 min, past its own bound, and the emulator's framework restarted under it both times.
-Run Gate B when the machine is not loaded. Setting `B_LIVE` (seconds, up to 7200) is the way to give a slow run more
-time: every live run gets at least that much.
+dialog-carousel-cut, 194 since D89's card-tall), `ensure` under 2 min, `carousel` about 5 min. The `react-native` block
+comes on top and has not been timed yet: its live run is estimated at 9 to 15 min, its app's build not at all. The first
+Gate B with it gives both figures; write them here. Other agents' mutation runs on the same machine stretch every group:
+in A34's runs of the visibility group alone (docs/truth/live-records/a34-visibility/) a case took about 10 s while the
+load stayed under 15 and about 28 s at 50–65, which would take the group about 85 min, past its own bound, and the
+emulator's framework restarted under it both times. Run Gate B when the machine is not loaded. Setting `B_LIVE`
+(seconds, up to 7200) is the way to give a slow run more time: every live run gets at least that much.
 
 It passes only on **exit 0**: every block PASS, and no INCONCLUSIVE or ERROR line. Exit 1 is a FAIL or a `RESTORE.txt`
 to act on by hand, and it goes to the owner. Exit 2 means refused, and 3 means unproven. Neither is a pass. Any line in
@@ -154,12 +167,17 @@ summary (`android-<group>.rejudge.txt`) holds the rest. The carousel group reads
 its cases (about 55 s each) into the `Device:` line of its rejudge summary,
 `carousel/run-<id>/android-carousel.rejudge.txt`. That line is a label, not a gate: record it.
 
-**A `loud` count above 0 does not fail the gate.** A LOUD case is one where the app's model does not hold what the case
-asked and averi said so (an error, or `NOT verified`): honest, not a pass of that case, and not counted against the run
-by `summarize`. Two LOUD kinds do fail it there: a case whose app wrote no state (class `no-state`, the `NO FIRST
-STATE` line) and the carousel's hedged ceiling when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): …
-fewer than … judged`) is a LOUD, said in the record. The record lists every LOUD case by id and class, Gate B's and
-Gate C's alike.
+**A `loud` count above 0 does not fail a native block.** A LOUD case is one where the app's model does not hold what the
+case asked and averi said so (an error, or `NOT verified`): honest, not a pass of that case, and not counted against the
+run by `summarize`. Two LOUD kinds do fail it there: a case whose app wrote no state (class `no-state`, the `NO FIRST
+STATE` line) and the carousel's hedged ceiling when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): … fewer
+than … judged`) is a LOUD, said in the record.
+
+**In the `react-native` block a LOUD fails the gate** unless live-known.ts lists it, as `tap:rn-wrapper.O` is (ADR 0015
+residual 6). A false refusal of a tap is a LOUD, and it is how that app's cases read when averi mistakes a View's own
+wrapper for a cover. The FAIL names them: `LOUD, not known — it fails an Android React Native run: …`.
+
+The record lists every LOUD case by id and class, Gate B's and Gate C's alike.
 
 ## Gate C: iOS (owner, outside the agent's sandbox)
 
@@ -241,7 +259,7 @@ Only after A, B and C passed, on the commit they tested:
 | A golden diff | Strike 0, COUNTS 0, Re-pin 0 | vX.Y.Z/golden-against.log.txt |
 | A mutation | core PASS, draw-order PASS, interact PASS, adapters PASS, ocr-fold PASS, batch PASS, android PASS, wda PASS, reading PASS, scene PASS, lab PASS (cold) | vX.Y.Z/mutate.log.txt |
 | A package | release smoke: PASS (N files, 18 tools) | vX.Y.Z/release-smoke.log.txt |
-| B truth:lab | exit 0: lab, chooser, forms, visibility, ensure, carousel PASS | vX.Y.Z/android-truth-lab.log.txt |
+| B truth:lab | exit 0: lab, chooser, forms, visibility, ensure, carousel, react-native PASS | vX.Y.Z/android-truth-lab.log.txt |
 | B carousel label | Device: <label> | vX.Y.Z/android-carousel.rejudge.log.txt (from `android-carousel.rejudge.txt`) |
 | C iOS | exit 0: lab, 4 idb and 4 wda blocks PASS (or: not run, and why) | vX.Y.Z/ios-truth-lab.log.txt |
 
