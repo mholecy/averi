@@ -1717,13 +1717,16 @@ export class FlowEngine {
    * On every tap through here — an optional step's and a type_pin keypad
    * digit's too: `quiet` suppresses the tap line, not the warning, as it
    * leaves the keyboard's `⚠ tap` line (a disabled keypad key is worth seeing).
+   *
+   * A control inside the target that the tap landed on (tap-judgement.ts#Aim.landsOn) is named in the tap line itself,
+   * no `⚠`: a wrapper round its one control is tapped so on purpose.
    */
   private async tapSpec(spec: ElementSpec, timeoutMs: number, quiet = false): Promise<void> {
-    const { disabled } = await this.tracingDismissal('⚠ tap', describeElementSpec(spec), () =>
+    const { disabled, landsOn } = await this.tracingDismissal('⚠ tap', describeElementSpec(spec), () =>
       tapElement(this.adapter, spec, { ...this.acting, timeoutMs, first: this.handOff }),
     );
     if (disabled === true) this.log('⚠ tap', DISABLED_TAP);
-    if (!quiet) this.log('tap', describeElementSpec(spec));
+    if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn})`}`);
   }
 
   /**

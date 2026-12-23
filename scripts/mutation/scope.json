@@ -73,7 +73,7 @@
   },
   "src/ui-tree/draw-order.ts": {
     "group": "draw-order",
-    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
+    "tests": ["tests/ui-tree/draw-order*.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts", "tests/interact/control-at-centre.test.ts"],
     "floor": 89,
     "baseline": "91.06 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group draw-order --force --mutate src/ui-tree/draw-order.ts` at d38ce706, cold, 54 s): 962 mutants, 871 killed, 5 timeouts counted killed, 85 survived, 1 without coverage. The floor stays"
   },

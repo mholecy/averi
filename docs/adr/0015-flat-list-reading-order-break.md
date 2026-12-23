@@ -20,7 +20,8 @@ cover — see "Amendment: React Native lists a view's content beside it" below. 
 keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below. Amended 2026-12-23 (backlog
 A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
 A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
-below.
+below. Amended 2026-12-23 (backlog A236): a tap names the control at the target's centre — see "Amendment: a tap names
+the control at the target's centre" below.
 
 ## Context
 
@@ -980,7 +981,7 @@ fuzz of 17,160 targets in left-to-right runs, painted in random order: 69 moved 
 with no eyes and with truthful ones alike; 39 more refusals with no eyes, 13 with truthful ones.
 
 Rejected: asking the eyes before a tap is moved. It doubled the fuzz's screenshots and gave more wrong taps in all: told
-over X, T is tapped at its centre, where a control its content rule excuses may lie (backlog A236).
+over X, T is tapped at its centre, where a control its content rule excuses may lie (the next amendment).
 
 Residuals:
 
@@ -995,4 +996,39 @@ Residuals:
   was moved onto the Pressable. The refusal names it: target it itself (skill/references/troubleshooting.md).
 - **A small control scrolled whole beneath a pinned button** is kept off too, though the button is drawn over it: the moved
   tap has less room, or is refused. A refusal beats a wrong tap.
-- **A control over the target's centre**, excused as its content, is still tapped: backlog A236.
+- **A control over the target's centre**, excused as its content, is still tapped, and named since A236 (the next
+  amendment).
+
+## Amendment: a tap names the control at the target's centre (2026-12-23, backlog A236)
+
+A tap goes to the target's centre. Where a control inside the target lies there, the tap may fire that control and not
+the target, and the reply said a plain `Tapped`. For a wrapper round its one control that is what the caller meant; for
+the lab's `bottom_navigation` it is a press of Search.
+
+**Decision.** The tap stays at the centre, and the reply names the control it lands on
+(draw-order.ts#Exposure.centreControl): "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it,
+which may have taken the tap; to press the target itself, tap x/y clear of that". It is the last in the walk that takes
+a tap, holds the centre, lies whole in the target without being its frame to within a pixel, and has a label or an id:
+a descendant, or a sibling the rows excuse in a run marked in reading order, unless a screenshot saw it beneath the
+target. One that something else covers at that point is not named: the tap does not land on it. "May", because the tree
+does not tell which of the two fires. No screenshot and no further read is made. A flow says it in the tap's own trace
+line, with no `⚠`. A fill says nothing of it.
+
+Measured on the 269 committed trees (103 uiautomator, 80 WDA, 66 idb, 20 snapshots): none holds the backlog row's shape,
+a clickable sibling; 55 taps, of every target with an id or a label but the root, now name a control, each a descendant.
+Nine more would name one that a cover hides there (rn-banner-role, rn-rtl, rn-wrapper clipped). Golden 0 of 1926
+changed.
+
+Rejected:
+
+- **Moving the tap off the control**: a wrapper round its one control is tapped for that control, and would miss it.
+- **Refusing**: the same taps would fail, and the tree cannot show that they are wrong.
+- **Leaving the reply as it was**: the caller cannot tell a press of Search from a press of the bar.
+
+Residuals:
+
+- **Not proven live**: which of the two fires was not measured, and no lab cell was added (it needs both apps rebuilt and
+  captured). The sibling shape is held by synthetic dumps only.
+- **An unnamed control** (a Compose button with neither text nor id) is not named, and the reply stays plain.
+- **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named.
+- **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.

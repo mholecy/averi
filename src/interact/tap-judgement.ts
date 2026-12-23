@@ -1,6 +1,6 @@
 import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
-import { coverText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import { coverText, nodeText, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
 import { ownContent, ownContentText } from '../ui-tree/listed-beside.js';
@@ -244,6 +244,8 @@ export interface Aim {
   moved?: string;
   /** What lies on the target that the eyes read as its own wrapper (ui-tree/listed-beside.ts#ownContentText): the tap goes on, and says so. */
   liesOn?: string;
+  /** The control inside the target that its centre lies on (ui-tree/draw-order.ts#Exposure.centreControl): the tap goes to the centre all the same, and says so. */
+  landsOn?: string;
 }
 
 /**
@@ -346,7 +348,11 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
       throw new ClippedRefusal(told.refusal(`${cut} — ${touchRemedyText(standing, keyboard)}`));
     }
     case 'reachable': {
-      if (standing.moved === undefined) return { point: standing.at };
+      if (standing.moved === undefined) {
+        const { centreControl } = standing.facts;
+        if (centreControl === undefined) return { point: standing.at };
+        return { point: standing.at, landsOn: `its centre (${centre.x},${centre.y}) is on ${nodeText(centreControl)} inside it, which may have taken the tap` };
+      }
       const { at: point, moved } = standing;
       const above = moved.aboveKeyboard ? ' above the soft keyboard' : '';
       return {

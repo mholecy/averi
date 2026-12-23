@@ -1,0 +1,180 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { everyNode, type UiNode } from '../../src/adapters/types.js';
+import { judgeTap, type Aim } from '../../src/interact/tap-judgement.js';
+import { drawOrder } from '../../src/ui-tree/draw-order.js';
+import { screenOf } from '../../src/ui-tree/geometry.js';
+import { tapPoint } from '../../src/ui-tree/selectors.js';
+import { lookAt } from '../../src/ui-tree/look.js';
+import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
+import { parseDump } from '../helpers/android-dumps.js';
+import { androidTrees } from '../helpers/android-trees.js';
+import { byId } from '../helpers/covers.js';
+import { iosTrees } from '../helpers/ios-trees.js';
+
+/**
+ * A tap on a target whose centre a control inside it holds goes to the centre, as before, and the reply names that
+ * control (backlog A236, ADR 0015's amendment). The first dumps are SYNTHETIC: T `[100,400][900,800]`, its centre
+ * (500,600). What each verb says of it: control-at-centre-said.test.ts.
+ */
+const CLICKABLE = 'class="android.view.ViewGroup" clickable="true"';
+const BUTTON = 'class="android.widget.Button" clickable="true" text="Go"';
+const ON_CENTRE = '[400,550][700,650]';
+type Inner = readonly [bounds: string, attributes: string];
+const BOX = { x: 0, y: 0, width: 1080, height: 2220 };
+
+const view = ([bounds, attributes]: Inner, children = ''): string => `<node ${attributes} bounds="${bounds}">${children}</node>`;
+const dump = (run: string): UiNode =>
+  parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" resource-id="run" bounds="[0,200][1080,1200]">${run}</node></node></hierarchy>`);
+const T: Inner = ['[100,400][900,800]', `${CLICKABLE} resource-id="T"`];
+/** `inner` as T's children. */
+const child = (...inner: Inner[]): UiNode => dump(view(T, inner.map((i) => view(i)).join('')));
+/** `inner` as T's siblings, listed after it in a run marked in reading order. */
+const beside = (...inner: Inner[]): UiNode => {
+  const tree = dump([T, ...inner].map((i) => view(i)).join(''));
+  expect(byId(tree, 'run').readingOrder).toBe(true);
+  return tree;
+};
+
+const aimAt = async (tree: UiNode, target = byId(tree, 'T')): Promise<Aim> => {
+  const look = lookAt(tree, { ofKeyboard: () => false, remedy: { dismissal: 'none' } } as never);
+  return (await judgeTap({ viewport: async () => BOX }, { id: 'T' }, { node: target, look }, undefined)).aim();
+};
+const CENTRE = { x: 500, y: 600 };
+const on = (named: string): Aim => ({ point: CENTRE, landsOn: `its centre (500,600) is on ${named} inside it, which may have taken the tap` });
+
+describe('a control inside the target over its centre: tapped at the centre, the control named', () => {
+  it.each([
+    ['a clickable ViewGroup, its child', child([ON_CENTRE, `${CLICKABLE} resource-id="B"`]), 'other id:B (400,550 300x100)'],
+    ['the same, listed beside it in a marked run', beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]), 'other id:B (400,550 300x100)'],
+    ['a Button, its child', child([ON_CENTRE, BUTTON]), 'button "Go" (400,550 300x100)'],
+    ['a Button deeper in it', dump(view(T, view(['[300,500][800,700]', 'class="android.view.ViewGroup"'], view([ON_CENTRE, BUTTON])))), 'button "Go" (400,550 300x100)'],
+    ['of two nested ones, the inner', dump(view(T, view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, BUTTON])))), 'button "Go" (400,550 300x100)'],
+    ['a frame two px less than the target\'s', child(['[100,400][900,798]', `${CLICKABLE} resource-id="B"`]), 'other id:B (100,400 800x398)'],
+  ])('%s', async (_, tree, named) => {
+    expect(await aimAt(tree)).toEqual(on(named));
+  });
+
+  it('a role alone is enough where the source gives no clickable flag', async () => {
+    const tree = child([ON_CENTRE, BUTTON]);
+    for (const n of everyNode(tree)) delete n.clickable;
+    expect(await aimAt(tree)).toEqual(on('button "Go" (400,550 300x100)'));
+  });
+
+  it('a password field labelled by its own text: said by its length, never quoted', async () => {
+    const { landsOn } = await aimAt(child([ON_CENTRE, 'class="android.widget.EditText" clickable="true" password="true" text="hunter2"']));
+    expect(landsOn).toContain('is on textfield <its text, 7 characters> (400,550 300x100) inside it');
+    expect(landsOn).not.toContain('hunter2');
+  });
+});
+
+describe('silent, the tap at the centre as before', () => {
+  it.each([
+    ['a child of the target\'s frame', child([T[0], `${CLICKABLE} resource-id="B"`])],
+    ['the same, a pixel less', child(['[100,400][900,799]', `${CLICKABLE} resource-id="B"`])],
+    ['an unnamed Compose button', child([ON_CENTRE, 'class="android.widget.Button" clickable="true"'])],
+    ['a text that takes no tap', child([ON_CENTRE, 'class="android.widget.TextView" text="Label"'])],
+    ['a control off the centre', child(['[600,550][800,650]', BUTTON])],
+    ['a control reaching out of the target', child(['[400,550][901,650]', BUTTON])],
+    ['a clickable sibling off the centre', beside(['[600,550][800,650]', `${CLICKABLE} resource-id="B"`])],
+    ['nothing in it', child()],
+  ])('%s', async (_, tree) => {
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a label over its field, listed beside it', async () => {
+    const tree = dump([['[100,400][900,800]', 'class="android.widget.EditText" clickable="true" resource-id="T"'], [ON_CENTRE, 'class="android.widget.TextView" text="Name"']].map((i) => view(i as [string, string])).join(''));
+    expect(drawOrder(tree).exposure(byId(tree, 'T'), BOX).centreExcused).toHaveLength(1);
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a sibling in a run not marked in reading order', async () => {
+    const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    for (const n of everyNode(tree)) delete n.readingOrder;
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it.each([
+    ['after it', (b: string, x: string) => b + x],
+    ['before it, the run in reading order', (b: string, x: string) => x + b],
+  ])('a control that something in the target covers at the centre, listed %s', async (_, list) => {
+    const tree = dump(view(T, list(view([ON_CENTRE, `${CLICKABLE} resource-id="B"`]), view(['[350,540][690,640]', 'class="android.view.ViewGroup" content-desc="Panel"']))));
+    expect(byId(tree, 'T').readingOrder).toBe(true);
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a sibling a screenshot saw beneath the target; one it could not tell is named', () => {
+    const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    const [t, b] = [byId(tree, 'T'), byId(tree, 'B')];
+    const colours = { overlap: '#1', own: '#1', other: '#2' };
+    const control = (seen: Parameters<typeof seenOrderOf>[1]) => drawOrder(tree, seenOrderOf(t, seen)).exposure(t, BOX).centreControl;
+    expect(control([{ peer: b, as: 'order', seen: 'over', ...colours }])).toBeUndefined();
+    expect(control([{ peer: b, as: 'order', seen: 'untold', why: 'alike' }])).toBe(b);
+  });
+
+  it('a control in a plain View listed beside it, no sibling of the target', async () => {
+    const tree = dump(view(T) + view(['[300,500][800,700]', 'class="android.view.ViewGroup"'], view([ON_CENTRE, `${CLICKABLE} resource-id="B"`])));
+    byId(tree, 'run').children[1].readingOrder = true;
+    expect(drawOrder(tree).exposure(byId(tree, 'T'), BOX).centreExcused).toContain(byId(tree, 'B'));
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a centre covered, or cut out of the judged box: no control at it', () => {
+    const covered = dump(view(T, view([ON_CENTRE, `${CLICKABLE} resource-id="B"`])) + view(['[90,590][910,620]', BUTTON]));
+    expect(drawOrder(covered).exposure(byId(covered, 'T'), BOX)).toMatchObject({ tapAt: { moved: true } });
+    expect(drawOrder(covered).exposure(byId(covered, 'T'), BOX).centreControl).toBeUndefined();
+    const plain = child([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    expect(drawOrder(plain).exposure(byId(plain, 'T'), { ...BOX, height: 590 }).centreControl).toBeUndefined();
+  });
+
+  it('a Button listed beside it is a cover: the tap is moved off it, said as before', async () => {
+    const aim = await aimAt(beside([ON_CENTRE, BUTTON]));
+    expect(aim.landsOn).toBeUndefined();
+    expect(aim.moved).toContain('is under button "Go" (400,550 300x100), drawn over it; tapped the uncovered part');
+  });
+});
+
+describe('over the committed captures', () => {
+  const fixtures = new URL('../fixtures/', import.meta.url);
+  const read = (file: string): string => readFileSync(new URL(file, fixtures), 'utf8');
+  /** Every tree in averi's own snapshots, whatever holds it. */
+  const snapshots = (): [string, UiNode][] => {
+    const treesIn = (v: unknown): UiNode[] =>
+      typeof v !== 'object' || v === null ? [] : 'role' in v && 'rect' in v && 'children' in v ? [v as UiNode] : Object.values(v).flatMap(treesIn);
+    return readdirSync(fixtures).filter((f) => f.includes('-ui-snapshot-') && f.endsWith('.json')).flatMap((f) => treesIn(JSON.parse(read(f))).map((t): [string, UiNode] => [f, t]));
+  };
+  const dumps = (): [string, UiNode][] => readdirSync(fixtures).filter((f) => f.endsWith('.xml')).map((f) => [f, parseDump(read(f))]);
+
+  it('the bottom bar names its Search tab', async () => {
+    const tree = parseDump(read('truth/android-averi_lab-api33/views-chrome-swap.xml'));
+    const bar = [...everyNode(tree)].find((n) => n.identifier?.endsWith('bottom_navigation') === true)!;
+    const { landsOn, moved } = await aimAt(tree, bar);
+    expect(moved).toBeUndefined();
+    expect(landsOn).toContain('is on container "Search" (360,1934 360x220) inside it');
+  });
+
+  it('the IBAN row names its field', async () => {
+    const tree = snapshots().find(([f, t]) => f === 'ios-ui-snapshot-swift-iban-error.json' && byId(t, 'swift_payment.form.iban_input') !== undefined)![1];
+    const { landsOn, moved } = await aimAt(tree, byId(tree, 'swift_payment.form.iban_input'));
+    expect(moved).toBeUndefined();
+    expect(landsOn).toContain('is on textfield id:TextFieldWithComponentStyle (42,364 280x21) inside it');
+  });
+
+  // Frozen, so a widened rule shows here. Each is a child of the target; no committed capture holds the sibling shape.
+  it('of every target with an id or a label, how many taps name a control', async () => {
+    const trees = [...(await androidTrees()), ...(await iosTrees()), ...dumps(), ...snapshots()];
+    let [named, beneath] = [0, 0];
+    for (const [, tree] of trees) {
+      for (const n of everyNode(tree)) {
+        if (n === tree || !(n.identifier || n.label) || !(n.rect.width > 0 && n.rect.height > 0)) continue;
+        const aim = await aimAt(tree, n).catch(() => undefined);
+        if (aim?.landsOn === undefined) continue;
+        named += 1;
+        expect(aim.point).toEqual(tapPoint(n));
+        const control = drawOrder(tree).exposure(n, screenOf(tree)).centreControl!;
+        if ([...everyNode(n)].includes(control)) beneath += 1;
+      }
+    }
+    expect({ trees: trees.length, named, beneath }).toEqual({ trees: 269, named: 55, beneath: 55 });
+  });
+});

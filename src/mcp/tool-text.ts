@@ -38,14 +38,18 @@ const adviceLine = (advice: string | undefined): string => (advice !== undefined
 /**
  * `Tapped <selector>`, then — when the tap went elsewhere than the centre
  * (interact/tap-judgement.ts#TapJudge.aim) — where and why, then the
- * resolution note in parentheses when there was one. And on its own line
+ * resolution note in parentheses when there was one, and the control inside
+ * the target that the tap landed on (tap-judgement.ts#Aim.landsOn), with how
+ * to tap the target itself. And on its own line
  * below (warnLine), `⚠ <DISABLED_TAP>` when the tapped node is marked disabled
  * (adapters/types.ts#UiNode.disabled, D66): the tap was sent all the same.
  * Unmarked, the reply is one line. `tapped` is what interact/tap.ts#tapElement
  * returned, passed whole.
  */
-export const tapText = (selector: string, { note, moved, disabled }: TapMarks): string =>
-  `Tapped ${selector}${moved ? ` ${moved}` : ''}${note ? ` (${note})` : ''}` + warnLine(disabled === true ? DISABLED_TAP : undefined);
+export function tapText(selector: string, { note, moved, landsOn, disabled }: TapMarks): string {
+  const said = [note, landsOn && `${landsOn}; to press the target itself, tap x/y clear of that`].filter(Boolean).join('; ');
+  return `Tapped ${selector}${moved ? ` ${moved}` : ''}${said ? ` (${said})` : ''}` + warnLine(disabled === true ? DISABLED_TAP : undefined);
+}
 
 /**
  * `Typed N characters` — type_text without a selector: the focused field

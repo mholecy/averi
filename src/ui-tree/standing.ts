@@ -453,6 +453,8 @@ export interface StandingFacts {
   readonly centreCover?: Cover;
   /** draw-order.ts#Exposure's: what the `target` column excused at the centre — no cover, but what a tap there may press. */
   readonly centreExcused: readonly UiNode[];
+  /** draw-order.ts#Exposure's: the control inside the node that a tap at its clear centre lands on. */
+  readonly centreControl?: UiNode;
   /**
    * What a screenshot showed of the peers the sentences say the eyes decided, each with what it was judged as
    * (ui-tree/seen-order.ts#SeenAs), from the scene's order seen: the texts in its touch margin and the links on it the
@@ -1224,6 +1226,7 @@ function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: j
     covers: seen.covers,
     ...(seen.centreCover !== undefined && { centreCover: seen.centreCover }),
     centreExcused: seen.centreExcused,
+    ...(seen.centreControl !== undefined && { centreControl: seen.centreControl }),
     ...peersSeenOf(scene, node, seen),
     shows: seen.shows,
     minPiece: seen.minPiece,

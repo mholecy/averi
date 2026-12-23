@@ -26,11 +26,13 @@ export const DISABLED_TAP = 'The tree marks the target disabled, the tap may do 
 
 export interface Tapped extends TapSaid {
   note?: string;
+  /** Set when a control inside the target holds the point tapped (tap-judgement.ts#Aim.landsOn). */
+  landsOn?: string;
   /** The tapped node's own mark (adapters/types.ts#UiNode.disabled). */
   disabled?: true;
 }
 
-export type TapMarks = Pick<Tapped, 'note' | 'moved' | 'disabled'>;
+export type TapMarks = Pick<Tapped, 'note' | 'moved' | 'landsOn' | 'disabled'>;
 
 /**
  * Wait for the target to appear and settle (resolveSettled: one policy for
@@ -76,7 +78,7 @@ export type TapMarks = Pick<Tapped, 'note' | 'moved' | 'disabled'>;
  * docs/adr/0042-a-node-its-source-marks-not-enabled-is-said-disabled.md
  */
 export async function tapElement(adapter: TapAdapter, target: Target, opts: TapOptions): Promise<Tapped> {
-  const { note, keyboardHidden, point, moved, liesOn, node } = await resolveClearOfKeyboard(adapter, target, opts);
+  const { note, keyboardHidden, point, moved, liesOn, landsOn, node } = await resolveClearOfKeyboard(adapter, target, opts);
   await adapter.tap(point.x, point.y);
-  return { note, keyboardHidden, moved, liesOn, disabled: node.disabled };
+  return { note, keyboardHidden, moved, liesOn, landsOn, disabled: node.disabled };
 }

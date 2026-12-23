@@ -6,7 +6,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, NO_READING_ORDER, readingOrderOf, type ReadingOrder } from './reading-order.js';
+import { controlsOn, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -375,6 +375,14 @@ export interface Exposure {
    * Judged in the same pass as `covers`, no second walk.
    */
   readonly centreExcused: readonly UiNode[];
+  /**
+   * The control inside it that a tap at its clear centre lands on: the last in pre-order that takes a tap
+   * (reading-order.ts#takesTap), holds the centre, lies whole in the node but is not of its frame, and has a label or an
+   * id to name it by; undefined when something covers that one there. A descendant, or a sibling the rows excused in a
+   * run listed in reading order that no screenshot saw beneath the node. Which of the two fires the source does not tell.
+   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
+   */
+  readonly centreControl?: UiNode;
   /**
    * The nodes listed after it — or listed before it and judged with them, as for `centreExcused` — that meet what
    * shows of it and that the `target` column excused as SEEN CLEAR (the `seenClear` row: a screenshot showed them
@@ -1872,6 +1880,18 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
       const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];
+      const target = about?.target;
+      const besideIt = met.filter(({ placed: p, draws }) => !draws && p.parent !== undefined && p.parent === target?.parent && p.parent.node.readingOrder === true && orderSeen?.between(node, p.node)?.seen !== 'over');
+      const controlAtCentre =
+        target === undefined || !onCentre || centreCover !== undefined
+          ? undefined
+          : [...order.slice(target.at + 1, target.end), ...besideIt.map((c) => c.placed)]
+              .map((p) => p.node)
+              .filter((n) => takesTap(n) && Boolean(n.label || n.identifier) && containsPoint(n.rect, centre) && rectWithin(n.rect, node.rect) && !sameRectWithinPixel(n.rect, node.rect))
+              .at(-1);
+      // Covered there itself, it is not what the tap lands on.
+      const covered = controlAtCentre !== undefined && coverAtPoint(api.exposure(controlAtCentre, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined;
+      const centreControl = covered ? undefined : controlAtCentre;
       const seenClear = about === undefined ? [] : met.filter((c) => !c.draws && NOT_DRAWN.seenClear.target(c.placed, about)).map((c) => c.node);
       const tappable = largestRect(aimable.filter((r) => r.width >= minPiece && r.height >= minPiece));
       const tapAt: Exposure['tapAt'] =
@@ -1888,6 +1908,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         aimedOffControls: aimedOffControls.map((p) => p.node),
         ...(centreCover !== undefined && { centreCover }),
         centreExcused,
+        ...(centreControl !== undefined && { centreControl }),
         seenClear,
         ...(tapAt !== undefined && { tapAt }),
         minPiece,
