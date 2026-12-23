@@ -1,6 +1,7 @@
 import { resolveClearOfKeyboard, type GuardOptions } from './keyboard.js';
 import type { KeyboardAdapter, TapSaid } from './keyboard-model.js';
 import type { Target } from './resolve.js';
+import type { LandsOn } from './tap-judgement.js';
 
 /**
  * What a tap on a resolved node needs of the device: the keyboard guard's
@@ -27,7 +28,7 @@ export const DISABLED_TAP = 'The tree marks the target disabled, the tap may do 
 export interface Tapped extends TapSaid {
   note?: string;
   /** Set when a control inside the target holds the point tapped (tap-judgement.ts#Aim.landsOn). */
-  landsOn?: string;
+  landsOn?: LandsOn;
   /** The tapped node's own mark (adapters/types.ts#UiNode.disabled). */
   disabled?: true;
 }

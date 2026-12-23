@@ -1006,18 +1006,27 @@ the target, and the reply said a plain `Tapped`. For a wrapper round its one con
 the lab's `bottom_navigation` it is a press of Search.
 
 **Decision.** The tap stays at the centre, and the reply names the control it lands on
-(draw-order.ts#Exposure.centreControl): "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it,
-which may have taken the tap; to press the target itself, tap x/y clear of that". It is the last in the walk that takes
-a tap, holds the centre, lies whole in the target without being its frame to within a pixel, and has a label or an id:
-a descendant, or a sibling the rows excuse in a run marked in reading order, unless a screenshot saw it beneath the
-target. One that something else covers at that point is not named: the tap does not land on it. "May", because the tree
-does not tell which of the two fires. No screenshot and no further read is made. A flow says it in the tap's own trace
-line, with no `⚠`. A fill says nothing of it.
+(draw-order.ts#Exposure.centreControl). What it says depends on whether the target takes a tap itself, enabled and
+clickable or a control by its role (tap-judgement.ts#LandsOn):
+
+- it takes none: the fact alone, "its centre (540,2077) is on container "Search" (360,1934 360x220) inside it: the tap
+  went to that". No doubt and no advice: a caller who tapped a wrapper for its one control would read them as a miss, and
+  tap again. WDA and idb do not tell which nodes take a click, so there the last clause is left out;
+- it takes one: "…inside it, and either may have taken the tap; to press the target itself, tap x/y clear of that".
+
+The control is the last node in the walk, of the target's descendants and what the rows excuse over it, that takes a tap
+and holds the centre. It is named only if it is enabled, has a label or an id, lies whole in the target without being its
+frame to within a pixel, is a descendant or a sibling in a run marked in reading order, and is neither covered at that
+point nor drawn elsewhere by its own scroll view. Otherwise the reply stays plain, and names no control beneath it: the
+tap does not land on that one. Passed over, as if not there: a node WDA says is not shown, one a screenshot saw beneath
+the target, and the unnamed, not clickable node Compose lists for a button's role inside the clickable that carries it.
+No screenshot and no further read is made. A flow says it in the tap's own trace line, with no `⚠` and no advice. A fill
+says nothing of it.
 
 Measured on the 269 committed trees (103 uiautomator, 80 WDA, 66 idb, 20 snapshots): none holds the backlog row's shape,
-a clickable sibling; 55 taps, of every target with an id or a label but the root, now name a control, each a descendant.
-Nine more would name one that a cover hides there (rn-banner-role, rn-rtl, rn-wrapper clipped). Golden 0 of 1926
-changed.
+a clickable sibling. Of the taps on every target with an id or a label but the root, 55 name a control, each a
+descendant, and in none does the target take a tap itself. Nine more would name one that a cover hides there
+(rn-banner-role, rn-rtl, rn-wrapper clipped). Golden 0 of 1926 changed.
 
 Rejected:
 
@@ -1029,6 +1038,10 @@ Residuals:
 
 - **Not proven live**: which of the two fires was not measured, and no lab cell was added (it needs both apps rebuilt and
   captured). The sibling shape is held by synthetic dumps only.
-- **An unnamed control** (a Compose button with neither text nor id) is not named, and the reply stays plain.
-- **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named.
+- **An unnamed or disabled control on top** keeps the reply plain, also where a named one lies round it or beneath it.
+- **A row its scroll view does not draw at the centre** keeps the reply plain too, even over a control that is there.
+- **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named,
+  and one that is the target gets the fact alone.
+- **An Android view that takes touches without being clickable** (a gesture handler) reads as taking none: "the tap went
+  to that" may then be wrong.
 - **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.

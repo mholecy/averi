@@ -1726,7 +1726,7 @@ export class FlowEngine {
       tapElement(this.adapter, spec, { ...this.acting, timeoutMs, first: this.handOff }),
     );
     if (disabled === true) this.log('⚠ tap', DISABLED_TAP);
-    if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn})`}`);
+    if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
   }
 
   /**

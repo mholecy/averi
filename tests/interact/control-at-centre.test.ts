@@ -10,6 +10,7 @@ import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { androidTrees } from '../helpers/android-trees.js';
 import { byId } from '../helpers/covers.js';
+import { node } from '../helpers/fake.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 
 /**
@@ -41,7 +42,13 @@ const aimAt = async (tree: UiNode, target = byId(tree, 'T')): Promise<Aim> => {
   return (await judgeTap({ viewport: async () => BOX }, { id: 'T' }, { node: target, look }, undefined)).aim();
 };
 const CENTRE = { x: 500, y: 600 };
-const on = (named: string): Aim => ({ point: CENTRE, landsOn: `its centre (500,600) is on ${named} inside it, which may have taken the tap` });
+/** What the tap says where T takes a tap itself. */
+const on = (named: string): Aim => ({ point: CENTRE, landsOn: { said: `its centre (500,600) is on ${named} inside it, and either may have taken the tap`, targetTakesTap: true } });
+/** T made a plain View, which takes no tap. */
+const plain = (tree: UiNode): UiNode => {
+  delete byId(tree, 'T').clickable;
+  return tree;
+};
 
 describe('a control inside the target over its centre: tapped at the centre, the control named', () => {
   it.each([
@@ -57,14 +64,34 @@ describe('a control inside the target over its centre: tapped at the centre, the
 
   it('a role alone is enough where the source gives no clickable flag', async () => {
     const tree = child([ON_CENTRE, BUTTON]);
-    for (const n of everyNode(tree)) delete n.clickable;
+    delete [...everyNode(tree)].find((n) => n.label === 'Go')!.clickable;
     expect(await aimAt(tree)).toEqual(on('button "Go" (400,550 300x100)'));
   });
 
   it('a password field labelled by its own text: said by its length, never quoted', async () => {
     const { landsOn } = await aimAt(child([ON_CENTRE, 'class="android.widget.EditText" clickable="true" password="true" text="hunter2"']));
-    expect(landsOn).toContain('is on textfield <its text, 7 characters> (400,550 300x100) inside it');
-    expect(landsOn).not.toContain('hunter2');
+    expect(landsOn?.said).toContain('is on textfield <its text, 7 characters> (400,550 300x100) inside it');
+    expect(landsOn?.said).not.toContain('hunter2');
+  });
+
+  it('a target that takes no tap of its own: the fact alone', async () => {
+    const tree = plain(child([ON_CENTRE, BUTTON]));
+    expect(await aimAt(tree)).toEqual({ point: CENTRE, landsOn: { said: 'its centre (500,600) is on button "Go" (400,550 300x100) inside it: the tap went to that' } });
+    byId(tree, 'T').clickable = true;
+    byId(tree, 'T').disabled = true;
+    expect((await aimAt(tree)).landsOn).toEqual({ said: 'its centre (500,600) is on button "Go" (400,550 300x100) inside it: the tap went to that' });
+  });
+
+  it('the same on a source that does not tell which nodes take a click (WDA, idb): no word of where the tap went', async () => {
+    const tree = plain(child([ON_CENTRE, BUTTON]));
+    delete tree.paddedTouchTargets;
+    for (const n of everyNode(tree)) delete n.clickable;
+    expect((await aimAt(tree)).landsOn).toEqual({ said: 'its centre (500,600) is on button "Go" (400,550 300x100) inside it' });
+  });
+
+  it('a named Compose control over its own unnamed button, which the dump marks not clickable: the control', async () => {
+    const tree = dump(view(T, view([ON_CENTRE, `${CLICKABLE} resource-id="B"`], view(['[400,560][700,640]', 'class="android.widget.Button"']))));
+    expect(await aimAt(tree)).toEqual(on('container id:B (400,550 300x100)'));
   });
 });
 
@@ -80,6 +107,48 @@ describe('silent, the tap at the centre as before', () => {
     ['nothing in it', child()],
   ])('%s', async (_, tree) => {
     expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  const named = view([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+  const unnamed = view(['[300,500][800,700]', CLICKABLE]);
+  it.each([
+    ['a disabled control', view([ON_CENTRE, `${CLICKABLE} enabled="false" resource-id="B"`])],
+    ['a named one under a disabled one', named + view([ON_CENTRE, `${CLICKABLE} enabled="false" resource-id="C"`])],
+    ['a named one under a later unnamed one', named + unnamed],
+    ['a named one under a later unnamed one reaching out of the target', named + view(['[300,500][950,700]', CLICKABLE])],
+    ['a named one round an unnamed Button marked clickable', view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, 'class="android.widget.Button" clickable="true"']))],
+    ['a named one round an unnamed one', view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, CLICKABLE]))],
+  ])('%s', async (_, inner) => {
+    expect(await aimAt(dump(view(T, inner)))).toEqual({ point: CENTRE });
+  });
+
+  it('a named one round an unnamed button, on a source that does not tell which nodes take a click', async () => {
+    const tree = dump(view(T, view(['[300,500][800,700]', BUTTON], view([ON_CENTRE, 'class="android.widget.Button"']))));
+    delete tree.paddedTouchTargets;
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a child under an unnamed clickable sibling of the target', async () => {
+    const tree = dump(view(T, named) + unnamed);
+    expect(byId(tree, 'run').readingOrder).toBe(true);
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  it('a control its source says is not shown (WDA); one shown beneath it is named', async () => {
+    const tree = child([ON_CENTRE, `${CLICKABLE} resource-id="B"`], [ON_CENTRE, `${CLICKABLE} resource-id="C"`]);
+    byId(tree, 'C').hidden = true;
+    expect(await aimAt(tree)).toEqual(on('other id:B (400,550 300x100)'));
+    byId(tree, 'B').hidden = true;
+    expect(await aimAt(tree)).toEqual({ point: CENTRE });
+  });
+
+  // WDA lists a scroll view's content where it is laid out, past the scroll view's frame too.
+  it.each([[true, 40], [false, 200]])('a row of a scroll view in the target, not drawn at the centre: %s', async (silent, height) => {
+    const row = node({ role: 'button', label: 'Row', rect: { x: 60, y: 280, width: 200, height: 40 } });
+    const list = node({ role: 'scrollable', rect: { x: 50, y: 200, width: 300, height }, children: [row] });
+    const target = node({ role: 'container', identifier: 'T', rect: { x: 50, y: 200, width: 300, height: 200 }, children: [list] });
+    const tree = node({ role: 'application', rect: { x: 0, y: 0, width: 402, height: 874 }, unclippedFrames: true, children: [target] });
+    expect(await aimAt(tree)).toEqual({ point: { x: 200, y: 300 }, ...(!silent && { landsOn: { said: 'its centre (200,300) is on button "Row" (60,280 200x40) inside it' } }) });
   });
 
   it('a label over its field, listed beside it', async () => {
@@ -120,11 +189,13 @@ describe('silent, the tap at the centre as before', () => {
   });
 
   it('a centre covered, or cut out of the judged box: no control at it', () => {
+    const button = beside([ON_CENTRE, BUTTON]);
+    expect(drawOrder(button).exposure(byId(button, 'T'), BOX).centreControl).toBeUndefined();
     const covered = dump(view(T, view([ON_CENTRE, `${CLICKABLE} resource-id="B"`])) + view(['[90,590][910,620]', BUTTON]));
     expect(drawOrder(covered).exposure(byId(covered, 'T'), BOX)).toMatchObject({ tapAt: { moved: true } });
     expect(drawOrder(covered).exposure(byId(covered, 'T'), BOX).centreControl).toBeUndefined();
-    const plain = child([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
-    expect(drawOrder(plain).exposure(byId(plain, 'T'), { ...BOX, height: 590 }).centreControl).toBeUndefined();
+    const cut = child([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    expect(drawOrder(cut).exposure(byId(cut, 'T'), { ...BOX, height: 590 }).centreControl).toBeUndefined();
   });
 
   it('a Button listed beside it is a cover: the tap is moved off it, said as before', async () => {
@@ -150,31 +221,32 @@ describe('over the committed captures', () => {
     const bar = [...everyNode(tree)].find((n) => n.identifier?.endsWith('bottom_navigation') === true)!;
     const { landsOn, moved } = await aimAt(tree, bar);
     expect(moved).toBeUndefined();
-    expect(landsOn).toContain('is on container "Search" (360,1934 360x220) inside it');
+    expect(landsOn).toEqual({ said: 'its centre (540,2077) is on container "Search" (360,1934 360x220) inside it: the tap went to that' });
   });
 
   it('the IBAN row names its field', async () => {
     const tree = snapshots().find(([f, t]) => f === 'ios-ui-snapshot-swift-iban-error.json' && byId(t, 'swift_payment.form.iban_input') !== undefined)![1];
     const { landsOn, moved } = await aimAt(tree, byId(tree, 'swift_payment.form.iban_input'));
     expect(moved).toBeUndefined();
-    expect(landsOn).toContain('is on textfield id:TextFieldWithComponentStyle (42,364 280x21) inside it');
+    expect(landsOn).toEqual({ said: expect.stringMatching(/ is on textfield id:TextFieldWithComponentStyle \(42,364 280x21\) inside it$/) as string });
   });
 
   // Frozen, so a widened rule shows here. Each is a child of the target; no committed capture holds the sibling shape.
   it('of every target with an id or a label, how many taps name a control', async () => {
     const trees = [...(await androidTrees()), ...(await iosTrees()), ...dumps(), ...snapshots()];
-    let [named, beneath] = [0, 0];
+    let [named, beneath, targetTakesTap] = [0, 0, 0];
     for (const [, tree] of trees) {
       for (const n of everyNode(tree)) {
         if (n === tree || !(n.identifier || n.label) || !(n.rect.width > 0 && n.rect.height > 0)) continue;
         const aim = await aimAt(tree, n).catch(() => undefined);
         if (aim?.landsOn === undefined) continue;
         named += 1;
+        if (aim.landsOn.targetTakesTap === true) targetTakesTap += 1;
         expect(aim.point).toEqual(tapPoint(n));
         const control = drawOrder(tree).exposure(n, screenOf(tree)).centreControl!;
         if ([...everyNode(n)].includes(control)) beneath += 1;
       }
     }
-    expect({ trees: trees.length, named, beneath }).toEqual({ trees: 269, named: 55, beneath: 55 });
+    expect({ trees: trees.length, named, beneath, targetTakesTap }).toEqual({ trees: 269, named: 55, beneath: 55, targetTakesTap: 0 });
   });
 });

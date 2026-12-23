@@ -8,6 +8,7 @@ import { errorMessage } from '../util/error-message.js';
 import { sleep } from '../util/sleep.js';
 import { UserRegexError } from '../util/user-regex.js';
 import { AmbiguityRefusal, resolveSettled, type Resolved, type ResolvedSettled, type SettleOptions, type Target } from './resolve.js';
+import type { LandsOn } from './tap-judgement.js';
 
 /**
  * The seam between the two keyboard models: what `keyboard.ts` — the guard and the post-fill dismissal,
@@ -102,7 +103,7 @@ export interface ResolvedClear extends Resolved, TapSaid {
   /** Where to tap: the centre (`tapPoint`), or the moved point `moved` describes. */
   point: Point;
   /** tap-judgement.ts#Aim.landsOn — not in `TapSaid` nor in the `note`, which a fill says too: only a tap says it. */
-  landsOn?: string;
+  landsOn?: LandsOn;
   /**
    * The tree the node was resolved in, before the tap — the fill's proof of
    * what the screen's other inputs held before it typed
