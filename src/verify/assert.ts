@@ -33,7 +33,7 @@ import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
 import { textHint } from './text-hint.js';
-import { EMPTY_OR_THAT_TEXT, placeholderReadingOf } from '../ui-tree/masked-value.js';
+import { EMPTY_OR_THAT_TEXT, placeholderReadingOf, untoldReadingOf } from '../ui-tree/masked-value.js';
 import { subjectWords } from '../ui-tree/node-words.js';
 
 /**
@@ -268,7 +268,10 @@ function contentWords(n: UiNode): string {
 }
 
 /** What a pass says that rests on a secure field's placeholder alone (`planElement`). */
-const PASSED_ON_PLACEHOLDER = `the text found is the field's placeholder: ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`;
+const PASSED_ON_PLACEHOLDER = {
+  text: `the text found is the field's placeholder: ${EMPTY_OR_THAT_TEXT}; the tree cannot tell which`,
+  mask: "the text found is the field's placeholder, or as many typed characters: the tree cannot tell which",
+} as const;
 
 /** What `contentWords` adds to a secure input's value that is its placeholder. */
 const PLACEHOLDER_WORDS = {
@@ -470,14 +473,17 @@ export class Verifier {
       if (text !== undefined) return found.some((n) => textsOf(n).includes(text));
       return found.some((n) => error === undefined || n.error === error);
     };
-    // Whether a pass on a text rests on secure fields alone whose reading is their placeholder, or that very text held,
-    // where the source does not say which (ui-tree/masked-value.ts#placeholderReadingOf `text`): the pass says so.
-    const onPlaceholderAlone = (found: readonly UiNode[]): boolean => {
-      const untold = (n: UiNode): boolean => placeholderReadingOf(n, n.value) === 'text';
-      if (exactText === undefined && pattern === undefined) return false;
-      if (!found.some(untold)) return false;
-      const shows = (n: UiNode): boolean => (text !== undefined ? textsOf(n).includes(text) : pattern === undefined || pattern.some(textsOf(n)));
-      return found.filter(shows).every(untold);
+    // What a pass cannot tell, when every node it rests on is a secure field whose reading may be its placeholder or
+    // typed text (ui-tree/masked-value.ts#untoldReadingOf), and none passes without that reading, by its own label.
+    const untoldBy = (found: readonly UiNode[]): 'mask' | 'text' | undefined => {
+      if (!found.some((n) => untoldReadingOf(n) !== undefined)) return undefined;
+      const passesWithoutReading = (n: UiNode): boolean => {
+        const label = n.label?.trim() === n.value?.trim() ? null : n.label;
+        const rest = findBySpec({ ...n, label, value: null, children: [] }, element);
+        return rest.length > 0 && anyContentMatches(rest);
+      };
+      const untold = found.filter((n) => anyContentMatches([n])).map((n) => (passesWithoutReading(n) ? undefined : untoldReadingOf(n)));
+      return untold.includes(undefined) ? undefined : untold.find((u) => u !== undefined);
     };
     // Which literal string was expected to be SOMEONE's whole label — the only
     // kind of miss a containment hint explains. A `match` is already a regex
@@ -494,7 +500,10 @@ export class Verifier {
       this.treePoll<ElementMiss>(
         (tree) => {
           const found = findBySpec(tree, element);
-          if (anyContentMatches(found)) return onPlaceholderAlone(found) ? { pass: true, detail: PASSED_ON_PLACEHOLDER } : { pass: true };
+          if (anyContentMatches(found)) {
+            const untold = untoldBy(found);
+            return untold === undefined ? { pass: true } : { pass: true, detail: PASSED_ON_PLACEHOLDER[untold] };
+          }
           if (found.length === 0) return undefined;
           // The element is there but says the wrong thing — worth reporting at
           // the deadline, not worth ending the poll for.

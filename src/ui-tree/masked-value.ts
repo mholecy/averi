@@ -98,8 +98,27 @@ export const isMaskedReading = (n: ReadingNode, text: string): boolean =>
 export function placeholderReadingOf(n: ReadingNode, text: string | null): 'empty' | 'mask' | 'text' | undefined {
   if (n.role !== INPUT_ROLE || n.secure !== true || text === null || text !== n.placeholder || !isReading(n, text)) return undefined;
   const { maskChar } = n;
-  if (maskChar !== undefined) return [...text].every((c) => c === maskChar) ? 'mask' : 'empty';
+  if (maskChar !== undefined) return readsAsTyped(text, maskChar) ? 'mask' : 'empty';
   return isMaskedValue(text) || isPartlyMaskedReading(n, text) ? undefined : 'text';
+}
+
+/**
+ * Whether a `placeholder` reads as so many typed characters may: made of the source's mask character alone, or, where
+ * the source names none (types.ts#UiNode.maskChar), a mask of any (`isMaskedValue`).
+ */
+export const readsAsTyped = (placeholder: string, maskChar: string | undefined): boolean =>
+  maskChar === undefined ? isMaskedValue(placeholder) : [...placeholder].every((c) => c === maskChar);
+
+/**
+ * What an assert that passes on `n`'s reading cannot tell (verify/assert.ts): `placeholderReadingOf`'s `text` or `mask`,
+ * and `mask` too for a placeholder that is a mask of a source that names none.
+ */
+export function untoldReadingOf(n: ReadingNode): 'mask' | 'text' | undefined {
+  const says = placeholderReadingOf(n, n.value ?? null);
+  if (says !== undefined) return says === 'empty' ? undefined : says;
+  const { value, placeholder } = n;
+  const isPlaceholder = n.role === INPUT_ROLE && n.secure === true && typeof value === 'string' && value === placeholder;
+  return isPlaceholder && readsAsTyped(value, n.maskChar) ? 'mask' : undefined;
 }
 
 /** What a reading equal to the placeholder may be where the tree cannot tell: an assert's and a fill's one wording. */

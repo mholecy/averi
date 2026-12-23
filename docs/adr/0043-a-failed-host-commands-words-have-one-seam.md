@@ -396,7 +396,8 @@ all three), the value and WebDriverAgent's `placeholderValue`:
 | none | idb `''`; WDA `null`, named `''` | idb `••••`; WDA `••••`, named `''` |
 | `••••` | idb `••••`; WDA `••••`, named `••••` | the same, in every attribute |
 
-The committed captures of real and lab forms agree: every filled secure value is bullets, every other one the placeholder or nothing.
+The committed captures of real and lab forms agree: every filled secure value is bullets, every other one the
+placeholder or nothing.
 
 Decided:
 
@@ -415,10 +416,12 @@ Decided:
   `app.ios.treeSource: wda` names the placeholder, once.
 - **Android** marks no mask character: Material's hidden field reads its plain text, which may equal its hint. Where a
   dump names the hint (API 34, unmeasured), a value equal to it is said `(its placeholder: empty, or holding that very
-  text)`, a fill's wording; a hint of bullets claims nothing. That holds whichever way the measurement falls, and no
-  reply says such a field is empty: an assert that passes on that text alone says the tree cannot tell, and a fill's
+  text)`, a fill's wording; of a hint of bullets that line claims nothing. That holds whichever way the measurement falls, and no
+  reply says such a field is empty: an assert that passes only by that reading says the tree cannot tell (a pass by
+  the field's own label does not; a placeholder of bullets is said so under WebDriverAgent too), and a fill's
   masked mismatch over a hint of bullets says it held `0 or 4`. One verdict still rests on lengths: typed without clear
-  onto a hint of N bullets that was N characters, with exactly N keys dropped, reads as landed (WebDriverAgent too). What is printed, matched and masked there is unchanged.
+  onto a hint of N bullets that was N characters, with exactly N keys dropped, reads as landed (WebDriverAgent too).
+  What is printed, matched and masked there is unchanged.
 - **A placeholder of `•` alone** keeps its reading. Where WebDriverAgent names it, `ui_snapshot`'s note and the content
   line say that the field may be empty or hold as many typed characters. Under idb nothing shows that there is a
   question. A fill counts such a field as empty; typing without clear onto characters it did hold now carries the

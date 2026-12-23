@@ -18,7 +18,7 @@
  */
 
 import { INPUT_ROLE, type UiNode } from '../adapters/types.js';
-import { hasBullet, isMaskedValue } from '../ui-tree/masked-value.js';
+import { hasBullet, isMaskedValue, readsAsTyped } from '../ui-tree/masked-value.js';
 import { heldText, type Difference, type EqualCount, type FocusUnread, type Reformat } from './fill-facts.js';
 import { maskTemplate, prefixOf, reformatOf, separatedOf, skeleton } from './fill-reformat.js';
 
@@ -32,6 +32,8 @@ export interface Expectation {
   before: string | null;
   /** The field's named placeholder (UiNode.placeholder): shown while empty, never content (fill-facts.ts#heldText). */
   placeholder: string | undefined;
+  /** The character the field's source masks with, where it names one (UiNode.maskChar). */
+  maskChar?: string;
   /** The matched node is an input (INPUT_ROLE); otherwise it proves it took the text only by changing to show it. */
   isInput: boolean;
   /** The matched node's value when it was resolved, before the focus tap — what a non-input shows of itself. */
@@ -46,7 +48,7 @@ export interface Expectation {
   held: number | 'unread';
 }
 
-type TextExpectation = Pick<Expectation, 'value' | 'clear' | 'before' | 'placeholder'>;
+type TextExpectation = Pick<Expectation, 'value' | 'clear' | 'before' | 'placeholder' | 'maskChar'>;
 
 /**
  * A reading that landed:
@@ -355,7 +357,7 @@ function wholeLandingToo(held: string, e: TextExpectation): boolean {
  * 1. `unchanged`: the reading is exactly what the field showed when typing began — whatever it is, bullets included
  *    (else such a field would be told "the app transformed the input").
  * 2. `masked`: bullets only, compared by length; `held` without clear, and `orHeld` where the field showed a placeholder
- *    that is itself a mask.
+ *    that reads as typed characters do (ui-tree/masked-value.ts#readsAsTyped).
  * 3. `length` of a PARTLY masked reading (Android's show-the-last-character password field, `•••••t`): its content is
  *    not comparable either (hasBullet: • and ● only — `*` and `·` are ordinary text too).
  * 4. `dropped-tail` (D28): the held text is a strict prefix of what the field should hold, grouped by the field
@@ -383,9 +385,9 @@ function differenceOf(observed: string, e: Pick<Expectation, keyof TextExpectati
   if (bulletsSaidPlain(observed, e)) return { kind: 'masked-said-plain' };
   if (observed === e.before) return { kind: 'unchanged' };
   if (isMaskedValue(observed)) {
-    // Showing a placeholder that is a mask, the field held nothing or as many characters: the tree could not tell.
+    // Showing a placeholder that reads as typed characters do, the field held nothing or as many characters: the tree could not tell.
     const { placeholder } = e;
-    const orHeld = !clear && placeholder !== undefined && e.before === placeholder && isMaskedValue(placeholder) ? placeholder.length : undefined;
+    const orHeld = !clear && placeholder !== undefined && e.before === placeholder && readsAsTyped(placeholder, e.maskChar) ? placeholder.length : undefined;
     return { kind: 'masked', held: clear ? undefined : heldCount(e), ...(orHeld !== undefined && { orHeld }) };
   }
   if (hasBullet(observed)) return showsTypedCount ? { kind: 'length', equal: { why: 'partly-masked' } } : { kind: 'length' };

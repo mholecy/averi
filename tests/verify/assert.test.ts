@@ -603,6 +603,30 @@ describe('exact-text misses hint at a combined accessibility element', () => {
     expect(await run({ element: { text: 'Password' } }, el(WORD), el({ role: 'text', label: 'Password' }))).toEqual([true, undefined]);
   });
 
+  it("a pass that a secure field's own label earns is not hedged; one that needs its reading is (A192)", async () => {
+    const PIN = { role: 'textfield', identifier: 'pin', label: 'PIN', value: '4 digits', placeholder: '4 digits', secure: true };
+    const TEXT = "the text found is the field's placeholder: empty, or holding that very text; the tree cannot tell which";
+    const MASK = "the text found is the field's placeholder, or as many typed characters: the tree cannot tell which";
+    const run = async (spec: Parameters<Verifier['assert']>[0], ...over: Parameters<typeof el>[0][]) => {
+      resetLayout();
+      const { pass, detail } = await new Verifier(new FakeAdapter({ s: screen(...over.map((o) => el({ ...PIN, ...o }))) }, 's'), FAST).assert(spec);
+      return [pass, detail];
+    };
+    for (const spec of [{ element: { id: 'pin' }, text: 'PIN' }, { element: { id: 'pin' }, match: '^PIN$' }, { element: { label: 'PIN' } }, { element: { text: 'PIN' } }]) {
+      expect(await run(spec, {})).toEqual([true, undefined]);
+    }
+    for (const spec of [{ element: { id: 'pin' }, text: '4 digits' }, { element: { id: 'pin' }, match: 'digits$' }, { element: { text: '4 digits' } }, { element: { text: '4 digits' }, text: 'PIN' }]) {
+      expect(await run(spec, {})).toEqual([true, TEXT]);
+    }
+    // A placeholder of bullets, its source's mask or a source that names none; another character than the mask is told.
+    const dots = { element: { id: 'pin' }, text: '••••' };
+    for (const maskChar of ['•', undefined]) expect(await run(dots, { value: '••••', placeholder: '••••', maskChar })).toEqual([true, MASK]);
+    expect(await run({ ...dots, text: '****' }, { value: '****', placeholder: '****', maskChar: '•' })).toEqual([true, undefined]);
+    // Typed bullets that are not the placeholder, and a field said plain: the reading is what it is.
+    expect(await run(dots, { value: '••••' })).toEqual([true, undefined]);
+    expect(await run(dots, { value: '••••', placeholder: '••••', secure: false })).toEqual([true, undefined]);
+  });
+
   it("says a hidden Android field's text that is its hint empty or holding it, and nothing of a plain or partly masked one (A192)", async () => {
     const said = async (over: Parameters<typeof el>[0]) => {
       resetLayout();

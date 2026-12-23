@@ -333,6 +333,7 @@ export async function fillField(
         resolvedValue: node.value,
         before: shownBeforeTyping,
         placeholder,
+        ...(node.maskChar !== undefined && { maskChar: node.maskChar }),
         held: counted.held,
         pollMs,
         field: current ?? node,
