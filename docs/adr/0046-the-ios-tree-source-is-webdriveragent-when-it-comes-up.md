@@ -20,7 +20,8 @@ answer carrying it is our runner's; a lost session gives the start up instead of
 Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being opened waits for it) — its section.
 Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section. Amended
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
-its section.
+its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
+section.
 
 ## Context
 
@@ -938,3 +939,40 @@ Tests: tests/adapters/wda.test.ts (A191's describe, its A216 part):
 
 Hand mutant: `ownAnswer`'s comparison made always true fails the refusal test.
 
+## Amendment: A237 — SpringBoard's tree with an app in front is read again, then refused (2026-12-23)
+
+**Evidence.** A219's records (docs/truth/live-records/ios-measure, iOS 27.0): WebDriverAgent's first `/source` on the
+iPhone 17 and the iPad Pro 11 was SpringBoard's tree while the lab app was in front. idb read the app a moment later,
+and the next `/source` recorded, `insets-landscape`, was the app's. The iPhone Air and the iPad mini read the app at
+once. The wrong tree is not bare (it lists the app switcher's card and the status bar), so an `absent:` passed on it.
+
+The payload itself tells the case. Both wrong trees hold the window `SBSwitcherWindow:Main` with the card
+`card:dev.averi.lab:sceneID:…` at the screen's size, and nothing labelled is visible outside that window. The recorded
+home screen has no such window. The recorded alert over Contacts has the card, and the alert visible outside it.
+
+**Decision.** `wda-source.ts#appUnderSpringBoard` names the app when the root is labelled `' '`, a card covers at least
+`SCREEN_SIZED_FRACTION` of the screen's area, and nothing labelled or valued is visible outside the switcher's window.
+`WdaTreeSource.read` then reads again every 200 ms for up to `FOREGROUND_WAIT_MS` from the first wrong answer. An app
+still under SpringBoard's tree at the end fails the read, naming the app. A failed read is a poll miss, so no `absent:`
+passes on it. A recovery is one stderr line with the time and the reads it took. The rule judges every read, so a
+restart in mid-session, `auto` once it chose WebDriverAgent, and a deep link as the first call need nothing of their
+own. An app's tree costs one comparison of the root's label.
+
+**Rejected.**
+- The label `' '` alone: the home screen, an alert and the Notification Centre carry it too. Each would wait 3 s.
+- Once per WebDriverAgent start, until another tree was read: state the payload makes needless, and blind to a later
+  wrong tree.
+- Asking `/wda/activeAppInfo`: WebDriverAgent finds the active app the same way for both, so it would repeat the mistake.
+- Returning the tree after the wait with a note: every reader and every verdict would have to know the note.
+- Failing when the launched app is not the tree's: an agent may go to the home screen on purpose, and the card names the
+  app in front without averi keeping which it launched.
+
+**Residuals.**
+- How long the wrong tree lasts is unmeasured, so 3 s may be too short. The stderr line measures it from now on.
+- Not told, and returned as before: an iPad app in a window smaller than the screen, two apps side by side, and an app
+  under something SpringBoard shows with a label (a Live Activity in the Dynamic Island). None is recorded.
+- That the Notification Centre, the Control Centre and the open app switcher read as SpringBoard's own is inferred from
+  the rule, not recorded.
+- `WdaTreeSource.systemAlert` and the raw `WdaServer.source` (scripts/truth/measure-ios.ts) are unchanged.
+
+Tests: tests/adapters/wda-springboard-tree.test.ts, over the recorded trees.

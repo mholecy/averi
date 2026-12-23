@@ -1,5 +1,6 @@
 import { IOS_ROLE_MAP, iosRoleOf, normalizeIosElement } from './ios-node.js';
 import { attachFieldErrors } from './field-errors.js';
+import { SPRINGBOARD_LABEL } from './ios-system-alert.js';
 import { everyNode, KEYBOARD_ROLE, rectArea, rectsOverlap, sameRect, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type PresentationKind, type Rect, type TypedPresentationKind, type UiNode } from './types.js';
 
 /**
@@ -147,6 +148,33 @@ export function parseWdaSourceValue(value: unknown): UiNode {
   // Nested tree, flat rule: rects are absolute, so a walk is all it takes.
   attachFieldErrors(everyNode(tree));
   return markWdaDialect(tree);
+}
+
+/** The app switcher's window in SpringBoard's tree; it lists every app as a card. */
+const SWITCHER_WINDOW = /^SBSwitcherWindow:/;
+/** An app's card in it: `card:dev.averi.lab:sceneID:dev.averi.lab-default`. */
+const APP_CARD = /^card:(.+?):sceneID:/;
+
+/**
+ * The app in front when a `/source` payload is SpringBoard's all the same, else undefined (A237, ADR 0046's A237
+ * amendment). Three facts of the payload, no words of iOS's: its root is labelled as SpringBoard's; the app switcher's
+ * window holds a card that fills the screen (by area, so a turned screen counts; the open switcher's cards are smaller);
+ * and nothing labelled or valued is visible outside that window. So the home screen (no card), a system alert and the
+ * Notification Centre are SpringBoard's own, and undefined. An app's tree costs the label's comparison.
+ */
+export function appUnderSpringBoard(payload: unknown): { label: string | null; bundleId: string } | undefined {
+  const root = unwrapEnvelope(payload);
+  if (root.label !== SPRINGBOARD_LABEL) return undefined;
+  const isSwitcher = (el: WdaElement): boolean => SWITCHER_WINDOW.test(el.rawIdentifier ?? '');
+  const switcher = firstIn(root, isSwitcher);
+  const screen = usableRect(root.rect);
+  if (switcher === undefined || screen === undefined) return undefined;
+  const card = firstIn(switcher, (el) => APP_CARD.test(el.rawIdentifier ?? '') && el.rect !== undefined && rectArea(el.rect) >= rectArea(screen) * SCREEN_SIZED_FRACTION);
+  if (card === undefined) return undefined;
+  const showsOwn = (el: WdaElement): boolean =>
+    !isSwitcher(el) && ((!isZero(el.isVisible) && Boolean(el.label || el.value)) || (el.children ?? []).some(showsOwn));
+  if ((root.children ?? []).some(showsOwn)) return undefined;
+  return { label: card.label ?? null, bundleId: APP_CARD.exec(card.rawIdentifier!)![1] };
 }
 
 /**
