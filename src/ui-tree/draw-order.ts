@@ -1845,7 +1845,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
           reach: { ...c.reach },
           order: { kind: peers?.unordered.has(c.placed) === true ? 'untold' : peers?.seenOver.has(c.placed) === true ? 'seenOver' : 'drawn' },
           presented: c.wholeScreen || about?.over.surface(c.placed) !== undefined,
-          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node) && { mayBeWrapper: true as const }),
+          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node, screenArea) && { mayBeWrapper: true as const }),
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);

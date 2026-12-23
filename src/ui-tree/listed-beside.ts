@@ -3,7 +3,7 @@ import type { Cover } from './cover.js';
 import { dialectOf } from './dialect.js';
 import { containsPoint } from './geometry.js';
 import { nodeText, type QuotedNode } from './node-words.js';
-import { wrapsSibling } from './placed.js';
+import { fillsScreen, wrapsSibling } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import type { OrderSeen, SeenAs } from './seen-order.js';
 import { tapPoint } from './selectors.js';
@@ -152,11 +152,11 @@ export const ownContentText = ({ node, as }: OwnContent<QuotedNode>): string => 
  * `peer` may be `node`'s own wrapper, for the refusal to say so (cover.ts#Cover.mayBeWrapper): a bare frame of the same
  * nested run (`run`, their parent) that holds it (`ownWrapper`'s shape, asked of the eyes, or refused for want of a
  * screenshot), or that the app NAMED and that lies on its columns to within ROUNDING — a header pulled up past its
- * wrapper's edge by a negative margin (the lab's rn-wrapper O), of which nothing is asked. `besideListed`: the tree's
- * `listsFlattenedBeside`.
+ * wrapper's edge by a negative margin (the lab's rn-wrapper O), of which nothing is asked. Never one that fills the
+ * screen (`screenArea`, placed.ts#fillsScreen): a loading layer, say. `besideListed`: the tree's `listsFlattenedBeside`.
  */
-export const mayBeWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode): boolean =>
-  listsNestedReadingOrder({ node: run }, besideListed) && bareFrame(peer) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));
+export const mayBeWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode, screenArea: number): boolean =>
+  listsNestedReadingOrder({ node: run }, besideListed) && bareFrame(peer) && !fillsScreen(peer.rect, screenArea) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));
 
 /** `wrapper` holds `node` to within ROUNDING. */
 const holds = (wrapper: UiNode, node: UiNode): boolean => wrapsSibling(wrapper, node, ROUNDING);
