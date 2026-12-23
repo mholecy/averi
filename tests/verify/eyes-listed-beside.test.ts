@@ -379,7 +379,8 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
       ['the same, no text listed', [], [[T, PURPLE], border, ...bordered]],
       ['a see-through layer, a white panel across its middle', [title()], [[T, PURPLE], [[73, 408, 935, 100], WHITE]]],
       ['the same, no text listed', [], [[T, PURPLE], [[73, 408, 935, 100], WHITE]]],
-      ['a white panel over the centre, the text beside it seen', [title118()], [[T, PURPLE], [[240, 415, 600, 90], WHITE]]],
+      ['a white panel over the centre, the text beside it seen', [title118()], [[T, PURPLE], ...letters(120, 452, 6), [[240, 415, 600, 90], WHITE]]],
+      ['a narrower one, a third of the target', [title118()], [[T, PURPLE], ...letters(120, 452, 6), [[340, 415, 400, 90], WHITE]]],
       ['the same, no text listed', [], [[T, PURPLE], [[240, 415, 600, 90], WHITE]]],
     ])('%s: refused', (_what, children, fills) => {
       const { seen, stands } = paintedRun(kids(children), 't', 'tap', fills);
@@ -393,6 +394,9 @@ describe('a cover on its target\'s frame, the target sticking out a pixel past i
       ['a purple one, its text laid out past the overlap', [node({ role: 'text', label: 'Notes', rect: at([90, 540, 300, 49]) })], [[T, PURPLE]]],
     ])('%s: on top', (_what, children, fills) => {
       expect(paintedRun(kids(children), 't', 'tap', fills).seen).toMatchObject([{ seen: 'over', wrapper: true }]);
+    });
+    it('the colour told of the bordered row is its text\'s, not the border\'s', () => {
+      expect(paintedRun(kids([title()]), 't', 'tap', [[T, WHITE], ...letters(100, 450, 9), border]).seen).toMatchObject([{ own: '#141414', other: '#FFFFFF' }]);
     });
     it('no line of its own past the cover and no text: refused, though it draws all the rest', () => {
       expect(paintedRun(kids(), 't', 'tap', [[[73, 408, 935, 120], PURPLE]]).seen).toMatchObject([{ seen: 'untold' }]);
