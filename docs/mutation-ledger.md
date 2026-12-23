@@ -153,6 +153,10 @@ Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whos
 
 - 97.35 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 151 mutants, 4 survived — ADR 0038's A25 amendment lists them
 
+## src/ui-tree/listed-beside.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
+
 ## src/ui-tree/remedy-text.ts
 
 - 98.37 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55, no timeout in this module): 123 mutants, 121 killed, 2 survived — `layer?.label` where a typed layer is defined (2), equivalent, which standing.ts carried before A26; 98.31 % the same day (A26, joined, before the review's one purpose union and cutPinnedRemedyText): 118 mutants, the same 2 survived

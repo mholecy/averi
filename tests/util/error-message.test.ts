@@ -39,6 +39,13 @@ describe('endingWith', () => {
     expect(e.stack).toBe(`RangeError: ${e.message}${frames}`);
   });
 
+  it('an error with no stack: its message all the same', () => {
+    const e = new Error('cause');
+    e.stack = undefined;
+    expect((endingWith(e, 'line') as Error).message).toBe('cause\nline');
+    expect(e.stack).toBeUndefined();
+  });
+
   it('a thrown value that is no Error, as it is', () => {
     expect(endingWith('plain', 'line')).toBe('plain');
   });

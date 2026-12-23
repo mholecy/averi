@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect, UiNode } from '../../src/adapters/types.js';
 import type { Cover } from '../../src/ui-tree/cover.js';
-import { linkOnRow, mayBeWrapper, ownContent, ownWrapper } from '../../src/ui-tree/listed-beside.js';
+import { linkOnRow, mayBeWrapper, ownContent, ownContentText, ownWrapper } from '../../src/ui-tree/listed-beside.js';
 import { node } from '../helpers/fake.js';
 
 // The shapes alone (ui-tree/listed-beside.ts), each bound from both sides; what the pixels then say:
@@ -36,6 +36,12 @@ describe('ownWrapper: a bare sibling that holds the target, to within rounding',
     const peer = slot(HELD);
     expect(ownWrapper(node({ role: 'application', rect: SCREEN, paddedTouchTargets: true, children: [peer, node({ role: 'container', rect: SCREEN, readingOrder: true, children: [target] })] }), target, peer)).toBeUndefined();
   });
+  it('in a run listed after another container', () => {
+    const peer = slot(HELD);
+    const t = run([peer, target]);
+    t.children.unshift(node({ role: 'container', rect: rect(0, 0, 1080, 60), children: [node({ role: 'text', label: 'Reports', rect: rect(0, 0, 200, 60) })] }));
+    expect(ownWrapper(t, target, peer)).toBeDefined();
+  });
   it('gives the rects of the others in the run, whose ink is not the target\'s', () => {
     const peer = slot(HELD);
     const text = node({ role: 'text', label: 'Saved', rect: rect(200, 440, 120, 40) });
@@ -44,7 +50,7 @@ describe('ownWrapper: a bare sibling that holds the target, to within rounding',
   it('and those of the target\'s own listed texts, however deep; one with no words is none', () => {
     const peer = slot(HELD);
     const title = node({ role: 'text', label: 'Notes', rect: rect(90, 440, 300, 49) });
-    const own = node({ role: 'button', rect: rect(73, 408, 935, 121), children: [node({ role: 'container', rect: rect(80, 420, 400, 90), children: [title, node({ role: 'text', label: ' ', rect: rect(500, 440, 9, 9) }), node({ role: 'image', label: 'Logo', rect: rect(400, 440, 40, 40) })] })] });
+    const own = node({ role: 'button', rect: rect(73, 408, 935, 121), children: [node({ role: 'container', rect: rect(80, 420, 400, 90), children: [title, node({ role: 'text', label: ' ', rect: rect(500, 440, 9, 9) }), node({ role: 'text', rect: rect(520, 440, 9, 9) }), node({ role: 'image', label: 'Logo', rect: rect(400, 440, 40, 40) })] })] });
     expect(ownWrapper(run([peer, own]), own, peer)).toEqual({ others: [], texts: [title.rect] });
     const itself = node({ role: 'text', label: 'Notes', rect: rect(73, 408, 935, 121) });
     expect(ownWrapper(run([peer, itself]), itself, peer)?.texts, 'a text has none of its own').toEqual([]);
@@ -78,6 +84,7 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
   it('a control, a picture, a row with children of its own: none', () => {
     expect(asked(link(LINK, { role: 'button' }))).toBeUndefined();
     expect(asked(link(LINK, { role: 'image' }))).toBeUndefined();
+    expect(asked(link(LINK, { role: 'text', children: [node({ role: 'image', rect: LINK })] })), 'a text with a picture in it').toBeUndefined();
     const picture = node({ role: 'image', rect: LINK });
     expect(asked(link(LINK, { children: [picture] }), { of: picture })).toBeUndefined();
     expect(asked(link(), { r: row(ROW, { children: [node({ role: 'text', rect: rect(80, 620, 40, 20) })] }) })).toBeUndefined();
@@ -90,6 +97,7 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
     expect(asked(link(rect(833, 600, 175, 121)))).toBeDefined();
     expect(asked(link(rect(834, 600, 175, 121)))).toBeUndefined();
     expect(asked(link(rect(72, 600, 175, 121)))).toBeUndefined();
+    expect(asked(link(rect(73, 600, 175, 121)))).toBeDefined();
   });
   it('up to 6 dp past the row (18 px of a 1080 px screen), above and below', () => {
     expect(asked(link(rect(800, 598, 175, 120)))).toBeDefined();
@@ -158,4 +166,10 @@ describe('ownContent: what the sentences name of what was read as content', () =
     expect(ownContent([{ ...over, as: 'wrapper' }])).toEqual([{ node: w, as: 'wrapper' }]);
     expect(ownContent([over])).toEqual([]);
   });
+});
+
+it('ownContentText: the node, and what it was read as', () => {
+  const n = node({ role: 'container', identifier: 'h.slot', rect: rect(73, 391, 935, 137) });
+  expect(ownContentText({ node: n, as: 'wrapper' })).toBe("container id:h.slot (73,391 935x137) lies on it, read as its own wrapper (React Native lists a View's wrapper beside it)");
+  expect(ownContentText({ node: n, as: 'link' })).toBe("container id:h.slot (73,391 935x137) lies on it, read as its own content (React Native lists a row's link beside the row)");
 });
