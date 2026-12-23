@@ -1,8 +1,7 @@
 A231 on averi_lab (Android 13, API 33, 1080x2220), 2026-12-23, src at a87ec2bb.
 
-NOT RUN: the cut positions. scroll_until (plain and fully) and tap of K, O, H, L, D and B with an earlier pair cut at
-the list's top, the same K position on c0dba05e, and a sideways list cut at its start. They need the list placed by hand,
-and the tool that drives the emulator could not start in the agent's sandbox. What stands in for them is offline (2).
+The cut positions are not run yet. From the repo root, the lab's React Native app installed:
+node --import tsx scripts/truth/live.ts --app react-native --serial emulator-5556 --groups visibility --cells rn-wrapper
 
 1. Live, nothing cut: `live.ts --app react-native --groups visibility --cells rn-wrapper`, a tap on a fresh launch each.
    11 cases, 10 ok, 1 loud.

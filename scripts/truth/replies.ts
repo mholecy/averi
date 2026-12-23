@@ -6,6 +6,7 @@ import { UNLOCATED_KEYBOARD } from '../../src/ui-tree/keyboard-cover.js';
 import type { Flush } from '../../src/interact/flush-check.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
 import { EDGE_TOWARD } from '../../src/interact/swipe.js';
+import { ownContentText } from '../../src/ui-tree/listed-beside.js';
 import { nodeText } from '../../src/ui-tree/node-words.js';
 import { EDGES, rectText } from '../../src/ui-tree/geometry.js';
 import type { Rect } from '../../src/adapters/types.js';
@@ -222,6 +223,16 @@ export const flowDone = (flow: string) => (reply: string) => !isError(reply) && 
  */
 export const focusTextNotReadSaid = (reply: string) =>
   claimsDone(reply) && reply.split('\n').some((line) => line.startsWith('⚠ ') && line.includes(FOCUS_TEXT_NOT_READ));
+
+/** What a reply says after the node it read as the target's own wrapper (listed-beside.ts#ownContentText). */
+const AS_OWN_WRAPPER = (() => {
+  const node = { role: 'other', label: null, identifier: null, rect: { x: 0, y: 0, width: 1, height: 1 } } as const;
+  return ownContentText({ node, as: 'wrapper' }).slice(nodeText(node).length);
+})();
+
+/** The reply names the node of id `id`, with its rect, as the target's own wrapper lying on it. */
+export const ownWrapperSaid = (reply: string, id: string): boolean =>
+  new RegExp(`id:${escapeRegExp(id)} \\([^()]*\\)${escapeRegExp(AS_OWN_WRAPPER)}`).test(reply);
 
 /** The reply's first line — an assert's first verdict line, under its `N/N asserts …` summary — at most 200 characters. */
 export const firstLine = (reply: string) => {

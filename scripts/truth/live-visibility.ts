@@ -128,6 +128,11 @@ export type VerdictClass =
   | 'scroll-called-changed'
   | 'scroll-stopped'
   | 'no-jump'
+  // The cut-edge cases (live-cut-edge.ts#judgeCutEdge, A231): with a pair cut at the list's top, what lies on the target
+  // left out of a claim (`cut-cover-unsaid`: a real cover, or its own wrapper unnamed), or its own wrapper refused for
+  // (`cut-refused`).
+  | 'cut-cover-unsaid'
+  | 'cut-refused'
   // The pressed cases (live-pressed.ts#judgeStrokePressed, D89): a scroll_until for a row no cell has whose strokes,
   // sent before any read, made the app log a `tap` or a `dismissed`.
   | 'stroke-pressed'

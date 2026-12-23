@@ -10,6 +10,7 @@ import { LAB_APP } from './lab-device.js';
 import { CAROUSEL_CASES, hedgedCeiling, type PreDragged, type Shorten, type SwipeEntry } from './live-carousel.js';
 import { changedCases, scrolledCases } from './live-changed.js';
 import { CHOOSER_CASES, type FocusReads } from './live-chooser.js';
+import { cutEdgeCases } from './live-cut-edge.js';
 import { keypadCases } from './live-keypad.js';
 import { knownEntry, knownLive } from './live-known.js';
 import { judgeFullWindow, judgeHeldNo } from './live-ensure.js';
@@ -730,7 +731,8 @@ export async function selectCases({ platform, app, groups, only, onlyCells }: Se
     }
     // A136: a scroll_until whose stroke replaces the screen (live-changed.ts) — cells with no targets, so no truth makes them.
     // A141: a scroll_until whose stroke carries every row its list showed out of the tree, the screen kept (live-changed.ts).
-    for (const c of [...changedCases(), ...scrolledCases()]) if (onlyCells === undefined || onlyCells.includes(c.cell)) cases.push({ ...c, group: 'visibility' });
+    // A231: rn-wrapper's list placed by a swipe before the calls a target's cover is judged by (live-cut-edge.ts).
+    for (const c of [...changedCases(), ...scrolledCases(), ...cutEdgeCases()]) if (onlyCells === undefined || onlyCells.includes(c.cell)) cases.push({ ...c, group: 'visibility' });
   }
   /**
    * The dismissal's dynamics (#7, #19; iOS): a tap on a field under the keyboard, the cell's own `keyboardDismiss` (the
