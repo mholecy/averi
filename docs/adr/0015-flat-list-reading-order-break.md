@@ -908,7 +908,8 @@ them together. This closes D75's residual "The dump's bounds are CUT", but for t
 right-to-left runs with A232, the next amendment).
 
 Measured: golden 0 of 1860 changed; 101 dumps, no mark gained or lost; 48 live A230 dumps, 12 marks gained, all
-rn-wrapper's list, none lost. The live record, docs/truth/live-records/a231-cut-edges/, says what was not run.
+rn-wrapper's list, none lost. Live with the list cut, K is refused and D found and tapped
+(docs/truth/live-records/a231-cut-edges/).
 
 Rejected: marking every classic run: the same marks on those dumps, without the guard against an unrecognised node
 provider.

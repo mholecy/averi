@@ -991,9 +991,11 @@ registered with `idb connect`; the client's path to it is the same but for the a
 - **Said, never run again**: the stale companion, `[Errno 61]`, a TCP companion (someone registered it by hand).
   **Neither**: `[Errno 1]`, a sandbox's refusal: the companion may be alive.
 
-### Waits for the owner's run
+### On real sockets
 
-docs/truth/live-records/a229-stale-companion/run.sh, outside the sandbox: that the `pkill` line as worded stops the
-companion; that averi's second run starts a new companion on a real socket and the tap lands; and what a SIGKILL leaves.
-A socket file left behind should read `[Errno 61]`, which is only said; recovering from it too is open until measured.
-Two servers recovering one simulator at once are not coordinated, as fb-idb's own first start is not.
+docs/truth/live-records/a229-stale-companion/run.sh, the owner's run outside the sandbox (2026-12-23, run.log.txt beside
+it: every check passed, with the helper and with the CLI). The `pkill` line as worded stops the companion, and the step
+repeated goes through. After a SIGTERM the socket file is gone: averi's second run starts a new companion and the tap
+lands. After a SIGKILL the socket file stays and idb says `[Errno 61]`: averi says it, and the tap lands after the
+`idb disconnect` it names. That kind stays said only: a refused connection, unlike a missing file, does not show that
+the companion is gone, and clearing the entry of a live one would cut another tool off. Two servers recovering one simulator at once are not coordinated, as fb-idb's own first start is not.
