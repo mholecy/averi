@@ -39,10 +39,16 @@ const ROUNDING = 2;
  */
 const LINK_OVERHANG = 6 / 360;
 
-/** And as a share of the link's own height, for a screen a phone's share is too much of (a tablet 800 dp wide: 13 dp): 7 dp of a 44-dp link. */
+/**
+ * And as a share of the link's own height, for a screen a phone's share is too much of (a tablet 800 dp wide: 13 dp):
+ * 7 dp of a 44-dp link.
+ */
 const LINK_OVERHANG_OF_LINK = 1 / 6;
 
-/** The nested run in reading order that lists `node`, in `tree` (its root), of a source that lists flattened views beside; undefined when what lists it is none. */
+/**
+ * The nested run in reading order that lists `node`, in `tree` (its root), of a source that lists flattened views
+ * beside; undefined when what lists it is none.
+ */
 function nestedRunOf(tree: UiNode, node: UiNode): UiNode | undefined {
   const { listsFlattenedBeside } = dialectOf(tree);
   const listing = (n: UiNode): UiNode | undefined => {
@@ -60,7 +66,10 @@ function nestedRunOf(tree: UiNode, node: UiNode): UiNode | undefined {
 /** A frame that draws through nothing the tree lists: structural (labelled or not), and childless. */
 const bareFrame = (n: UiNode): boolean => STRUCTURAL_ROLES.has(n.role) && n.children.length === 0;
 
-/** What the judge reads the ink of a target in its own wrapper by: `others`, the rects of the run's other nodes, whose ink in the overlap is not the target's, and `texts`, those of the target's own listed texts. */
+/**
+ * What the judge reads the ink of a target in its own wrapper by: `others`, the rects of the run's other nodes, whose
+ * ink in the overlap is not the target's, and `texts`, those of the target's own listed texts.
+ */
 export interface OwnWrapper {
   readonly others: readonly Rect[];
   readonly texts: readonly Rect[];
@@ -75,7 +84,8 @@ export function ownWrapper(tree: UiNode, node: UiNode, peer: UiNode): OwnWrapper
   const run = nestedRunOf(tree, node);
   if (run === undefined || !run.children.includes(peer)) return undefined;
   const texts = [...everyNode(node)].filter((n) => n !== node && n.role === 'text' && Boolean(n.label?.trim()));
-  return { others: run.children.filter((c) => c !== node && c !== peer).map((c) => c.rect), texts: texts.map((t) => t.rect) };
+  const others = run.children.filter((c) => c !== node && c !== peer);
+  return { others: others.map((o) => o.rect), texts: texts.map((t) => t.rect) };
 }
 
 /**
@@ -107,7 +117,10 @@ function liesOnRow(link: Rect, row: Rect, overhang: number): boolean {
   return inColumns && row.y - link.y <= overhang && linkBottom - rowBottom <= overhang;
 }
 
-/** A node on the target that the eyes read as the target's own — its row's link, or its wrapper — as a reply names it (`N`: the node, or its quote). */
+/**
+ * A node on the target that the eyes read as the target's own — its row's link, or its wrapper — as a reply names it
+ * (`N`: the node, or its quote).
+ */
 export interface OwnContent<N = UiNode> {
   readonly node: N;
   readonly as: 'link' | 'wrapper';
@@ -131,7 +144,10 @@ const READ_AS: Readonly<Record<OwnContent['as'], string>> = {
   wrapper: "its own wrapper because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)",
 };
 
-/** How a reply names a node read as the target's own, so that a misread shows: `text "Clear" (800,636 175x49) lies on it, read as its own content (…)`. */
+/**
+ * How a reply names a node read as the target's own, so that a misread shows:
+ * `text "Clear" (800,636 175x49) lies on it, read as its own content (…)`.
+ */
 export const ownContentText = ({ node, as }: OwnContent<QuotedNode>): string => `${nodeText(node)} lies on it, read as ${READ_AS[as]}`;
 
 /**

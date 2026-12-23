@@ -55,7 +55,7 @@ export interface TreeDialect {
    * The source lists what React Native FLATTENED beside its layout parent, so a target's own wrapper or a row's own link
    * reads as a sibling over it, and the shapes of listed-beside.ts may be asked of a run. Derived from uiautomator's mark
    * (`paddedTouchTargets`), the one source it was measured on: WDA's run sorted by top may hold the same (ADR 0015's
-   * A230 amendment, residual 6), but no capture shows it, and a cover there keeps its refusal.
+   * A230 amendment), but no capture shows it, and a cover there keeps its refusal.
    */
   readonly listsFlattenedBeside: boolean;
   /**

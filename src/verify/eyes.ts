@@ -488,7 +488,7 @@ function judgeLink(png: RgbaImage, scale: number, pair: ClearPair, past: readonl
 
 /**
  * The least share of a row's own colour under a link lying on it: a word's ink takes under a quarter of its box (the
- * lab's rn-row links, 8 to 14 % of theirs), a badge or a chip more, though it fill less than half.
+ * lab's rn-row links, 9 to 17 % of theirs), a badge or a chip more, though it fill less than half.
  */
 const ROW_UNDER_LINK = 0.75;
 
