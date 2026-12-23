@@ -35,6 +35,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/interact/fill-landing.ts
 
+- 97.43 % on 2026-12-01 (A98, unchanged since A28; the same A98 core run): 428 mutants, 416 killed, 1 timeout, 11 survived — A28's run with fill-refetch.ts and fill-type.ts read the same. v1.0.0's Gate A had it at 99.53 % (docs/releases/v1.0.0/mutate.log.txt), and A28's alone run at 98.83 %: in both, mutants only fill-landing.test.ts's small-alphabet sweep reaches were counted killed when the sweep passed vitest's 5 s test timeout on a loaded host (ADR 0038's A98 amendment). The floor stays at 96, 1.43 under this score
 - 98.83 % on 2026-11-11 (A28, postFocusReadOf answering `{ reads, count }` and heldCountOf of a `HeldFrom`; The full cold core group run is recorded at merge, on main, in the `docs: A28 done` commit; the figures here are narrowed cold runs of this branch. `npm run mutate -- --force --mutate src/interact/fill-landing.ts --tempDirName reports/mutation/stryker-tmp-a28`, cold, alone, 93 s at load 51–64): 428 mutants, 422 killed, 1 timeout, 5 survived, none in the new code; the floor rises 95 → 96, two under the score's whole number. Which tests share the run moves this module's figure, not the code: 99.52 % with fill-reformat.ts's tests in the run (the five fill modules together, an inflated figure: those tests reach landingOf too), 97.43 % with fill-refetch.ts and fill-type.ts (`npm run mutate -- --force --mutate src/interact/fill-refetch.ts,src/interact/fill-landing.ts,src/interact/fill-type.ts --tempDirName reports/mutation/stryker-tmp-a28`, 11 survived, all in older code), so the floor sits on the run of its own tests; 99.46 % in the cold full core group run on 2026-11-10 (D79 merge check, `npm run mutate -- --group core --force`, 350 s; 368 killed, 2 survived, 1 timeout — the group run scores above the narrowed one below, the floor stays on the narrowed figure)
 - 97.04 % on 2026-11-10 (D79 after the code review: the three optionals one `equal: EqualCount`, the equal-count condition computed once, `equalCountOf`; `npm run mutate -- --group core --force --mutate src/interact/fill-landing.ts`, cold): 371 mutants, 11 survived, 1 timeout — D71's 10 and one new, equivalent: `equalCountOf`'s `held === e.value` emptied to true under `wholeToo` — a whole landing too holds the value (`wholeLandingToo`), and a held reading of the typed count that holds it is it; the floor stays
 - 97.26 % on 2026-11-10 (D79 after review round 1, differenceOf's `length` of the typed count carries `appended` (the value itself: the count an append would show), `past` (the typing's part past the earlier text) or `partlyMasked`; `npm run mutate -- --group core --force --mutate src/interact/fill-landing.ts`, cold): 365 mutants, 10 survived, 1 timeout — the same survivors as D71's run, none in the new code; the floor stays
@@ -84,6 +85,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/draw-order.ts
 
+- 91.06 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group draw-order --force --mutate src/ui-tree/draw-order.ts` at d38ce706, cold, 54 s): 962 mutants, 871 killed, 5 timeouts counted killed, 85 survived, 1 without coverage. The floor stays
 - 91.78 % on 2026-12-12 (A193: the group of its own after core's split; direct tests in its own files kill what only tests now in other groups killed — keyboardOf's own rows and sharesRow (tests/ui-tree/draw-order-paints-over.test.ts), and in tests/ui-tree/draw-order.test.ts the tab bar's three-item least and an item of no width, a node listed twice, a peer listed before the tab items ordered before them, `exposure` of a node the tree does not hold (nested and flat), of a node of no area, a piece exactly minPiece wide or high, and its `seenClear` list against a fake SeenOrder; `npm run mutate -- --group draw-order --force`, cold, 46 s at load 15, on fix/a193): 925 mutants, 846 killed, 3 timeouts (counted killed — 91.46 % without them), 76 survived, 0 without coverage. Of the mutants that were timeouts under the loaded core run and survived the split's first run, three are equivalent: targets' memo check emptied to true (asTarget builds the same facts again: cost only), bottomChrome's `keyboard?.keys ?? []` filled with a string (a timeout here; the set is only asked `has` of a Placed, never iterated) and seenClear's `about === undefined` made false (with no target `met` is empty, so the filter never runs). Floor 84 → 89, two under the score's whole number
 - 90.16 % on 2026-12-01 (A98, draw-order.ts as A27, A38a, A45, A67 and A75 and the comment rows since D84 left it, its baseline not refreshed by their runs; the same A98 core run as ios-liveness.ts's): 925 mutants, 805 killed, 29 timeouts (counted killed — 89.84 % without them), 91 survived, 0 without coverage. 991537b4's cold core run had 2 of these survivors killed, PEER_ROWS' filter emptied and made false (static mutants, run against every test of the group): only by tests/interact/fill-landing.test.ts's small-alphabet sweep passing vitest's 5 s test timeout on that loaded run (ADR 0038's A98 amendment). The floor stays 84, as D45 and D84 left it: its timeouts move with the host's load
 - 89.56 % on 2026-11-11 (D84: draw-order.ts unchanged, its behaviour moved through reading-order.ts#peersOf; tests/verify/eyes-views-drawn-over.test.ts joins its tests; `npm run mutate -- --group core --force --mutate src/ui-tree/draw-order.ts`, cold): 948 mutants, 818 killed, 31 timeouts (counted killed — they inflate it: 86.29 % without them), 96 survived (as many as before the new test file joined), 3 without coverage; the floor stays
@@ -93,10 +95,12 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/dialect.ts
 
+- 100 % on 2026-11-13 (A45 review round 1) on direct kills: 42 mutants, 42 killed by tests/ui-tree/dialect.test.ts alone, 0 timeouts, 0 survived (a one-off Stryker run mutating dialect.ts with only that test file, cold). In the cold group run (`npm run mutate -- --group core --force`, 419 s at load 4 → 19) it reads 100 % as 20 killed and 22 timeouts: every reader asks the dialect, so a wrong field hangs a scroll loop in another suite before dialect.test.ts reports. The core and scene group runs stayed at their floors. Floor 95 (the row's bar)
 - 100 % on 2026-11-13 (A45, new: `npm run mutate -- --group core --force`, cold, 461 s at load 5 → 30): 42 mutants, 22 killed, 20 timeouts (counted killed), 0 survived. The timeouts are mutants of a field every reader asks (ancestry, framesUnclipped, cutAtScreen, topLayerOnly, judgesPresentations): a wrong dialect hangs a scroll loop in another suite before dialect.test.ts reports; each was checked killed by dialect.test.ts alone, by hand. Floor 95 (the row's bar)
 
 ## src/ui-tree/geometry.ts
 
+- 97.36 % on 2026-12-12 (A221's triage of A201's survivor; `npm run mutate -- --group core --force`, cold, 509 s, on main 0221ee29): 683 mutants, 661 killed, 4 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and gestureLine's `top === undefined` made false, equivalent (an undefined top fails both comparisons after it and is returned as it is; the guard narrows the type)
 - 97.36 % on 2026-12-12 (A201: clearForStrokes and gestureLine, the gesture band cut for strokes alone; `npm run mutate -- --group core --force`, cold, 427 s, on main 0c952856): 683 mutants, 660 killed, 5 timeouts counted killed, 18 survived — the 97.42 % entry's 17, and one in gestureLine's guard (a ConditionalExpression → false of one of its four conditions), not yet triaged
 - 97.42 % on 2026-12-04 (round R2's code review: A151 moved rectText to adapters/types.ts, re-exported here, 661 → 659 mutants; `npm run mutate -- --group core --force --mutate src/ui-tree/geometry.ts`, cold, 69 s, on round/2026-12-04-r2): 659 mutants, 636 killed, 6 timeouts counted killed, 17 survived — the same 17 as before. The floor stays
 - 97.43 % on 2026-12-02 (round w1c at close, A82's screenOf on-layout rect, unchanged since w1a; `npm run mutate -- --group core --force`, cold, 354 s): 661 mutants, 640 killed, 4 timeouts counted killed, 17 survived. The floor stays
@@ -110,6 +114,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/ui-tree/scroll-clips.ts
 
+- 93.84 % on 2026-12-12 (A193: core split into core, draw-order, interact and adapters; the A178 and A186 mainScrollViews code since the 93.14 % entry, 525 → 584 mutants; `npm run mutate -- --group core --force`, cold, 91 s at load 15–24, on fix/a193): 584 mutants, 548 killed, 36 survived, 0 timeouts, 0 without coverage. Six were timeouts under the loaded single core run and survive now, all equivalent: clipsOf's walk storing a chain only when it is not empty (`chain.length > 0` made true or `>= 0`: cutChain reads an absent chain as `[]`, the same as an empty one stored) and a parent only when the clipping chain below is not empty (`below.length > 0` made true or `>= 0`: a node with an empty chain has no flush edge, so judged returns before the parent loop, and that loop stops at an ancestor whose chain is empty, which one stored parent more does not reach), and withinOf's memo (`drawn === undefined` made true: the same walk redone per call, cost only; `within !== undefined` made true: an undefined stored is read back as undefined) — as the two equivalents of the walk scrollViewsOf shares with drawnIn the 93.14 % entry names. Floor 90 → 91, two under the score's whole number
 - 93.14 % on 2026-12-04 (A156 review round 1, Clips.scrollViewsOf from drawnIn's walk, `nearestOf` beside it, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 40 s): 525 mutants, 489 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf or nearestOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. The floor stays
 - 93.13 % on 2026-12-04 (A156, Clips.scrollViewsOf from drawnIn's walk, the chain renamed cutChain; `npm run mutate -- --group core --force --mutate src/ui-tree/scroll-clips.ts,src/interact/within.ts`, cold, alone, 47 s): 524 mutants, 488 killed, 36 survived, 0 timeouts, 0 without coverage — as many survivors as A75's, none in scrollViewsOf; the two in the walk it shares with drawnIn (its memo check emptied to true, a node under nothing set to undefined) are equivalent: a walk redone, an undefined read as undefined. Its counts corrected here from the record's "488 mutants, 452 killed" (A156 review round 1: 93.13 % is 488 of 524)
 - 92.90 % on 2026-11-17 (A75, split from geometry.ts with its tests; the same run as geometry.ts's): 507 mutants, 36 survived, 0 timeouts, 0 without coverage — under geometry.ts's old floor of 93, which the two shared until the split
@@ -143,12 +148,14 @@ Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whos
 
 ## src/ui-tree/standing.ts
 
+- 94.94 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group scene --force --mutate src/ui-tree/reading-order.ts,src/ui-tree/standing.ts` at d38ce706, cold, 169 s): 1107 mutants, 1051 killed, 50 survived, 6 without coverage. The floor stays
 - 95.18 % on 2026-12-02 (round w1c at close, A102: inStopFrame clamped with aboveLine; `npm run mutate -- --group scene --force`, cold, 140 s): 1099 mutants, 1044 killed, 2 timeouts counted killed, 47 survived, 6 without coverage. The floor stays
 - 95.20 % on 2026-12-02 (round w1b at close, tests/verify/assert.test.ts grown by A86; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold, low load, 90 s): 1105 mutants, 1050 killed, 2 timeouts counted killed, 47 survived, 6 without coverage — the 96.34 % before it was read under load 5 → 55, which reads high (ADR 0038's A25 amendment). The floor stays- 96.34 % on 2026-11-11 (A26 at merge, rebased on main ad6ac3ec; `npm run mutate -- --group scene --force`, cold, 279 s, load 5 → 55): 1119 mutants, 35 survived, 16 timeouts counted killed, 6 without coverage — the load reads it high (ADR 0038's A25 amendment)- 95.26 % on 2026-11-11 (A26, its clauses moved to ui-tree/remedy-text.ts, `bothPinned` carrying `under`, `noScrollStanding`; `npm run mutate -- --group scene --force`, cold, 151 s): 1119 mutants, 47 survived, 6 without coverage — the A25 run's set less the two `layer?.label` that moved, no new one (`noScrollStanding`'s kind test killed by remedy-agreement.test.ts)
 - 96.23 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force --mutate src/ui-tree/standing.ts`, cold): 1220 mutants, 40 survived, 6 without coverage — ADR 0038's A25 amendment lists them
 
 ## src/ui-tree/reading-order.ts
 
+- 91.11 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group scene --force --mutate src/ui-tree/reading-order.ts,src/ui-tree/standing.ts` at d38ce706, cold, 169 s): 225 mutants, 189 killed, 16 timeouts counted killed, 20 survived. The floor stays
 - 89.25 % on 2026-12-02 (round w1c at close, A102: peersOf gates `before` on all peers; `npm run mutate -- --group scene --force`, cold, 140 s): 186 mutants, 157 killed, 9 timeouts counted killed, 20 survived. The floor stays
 - 88.11 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 185 mutants, 22 survived — ADR 0038's A25 amendment lists them
 
@@ -156,9 +163,13 @@ Before A75 (2026-11-17) its code was scored inside src/ui-tree/geometry.ts, whos
 
 - 97.35 % on 2026-11-11 (A25, joined; `npm run mutate -- --group scene --force`, cold): 151 mutants, 4 survived — ADR 0038's A25 amendment lists them
 
-## src/ui-tree/listed-beside.ts
+## src/ui-tree/frame-shown.ts
 
 No earlier baseline: the latest, in scope.json, is its first.
+
+## src/ui-tree/listed-beside.ts
+
+- 99.50 % on 2026-12-23 (A230, joined: the shapes React Native lists beside a target, each rule bound from both sides, and the words that name one; tests/verify/eyes-listed-beside.test.ts, whose pngs took the group to 435 s, is left out; `npm run mutate -- --group scene --force`, cold, 170 s): 201 mutants, 200 killed, 1 survived, equivalent — nestedRunOf's `parent !== undefined` made true (only the tree's root has no parent, and no target is it), 0 without coverage. Floor two under the score's whole number
 
 ## src/ui-tree/remedy-text.ts
 
@@ -391,6 +402,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/lab-emu.ts
 
+- 99.74 % on 2026-11-11 (T20a code review: its readers and hand lines imported from ../chooser-readers.ts, the handler query handlersArgv; cold, 243 s): 389 mutants, 1 survived, 3 timeouts — the same equivalent
 - 99.75 % on 2026-11-05 (T2b-1: cleanUp takes its label; cold): 393 mutants, 1 survived, 3 timeouts — the same equivalent
 - 99.75 % on 2026-11-05 (T2 S5 review round 4: the window's state restore whenever its state file is not clean; cold): 392 mutants, 1 survived, 3 timeouts — equivalent: the window's `o.stateFile !== undefined` set true (stateOf of no path reads unreadable, not clean, so the restore runs either way; the check is for the type)
 - 100 % on 2026-11-05 (T2 S5 code review: LabOptions, the outcome table, no reinstall without a dirty mark, the state restore only after a reinstall started, readClipboard; cold): 386 mutants, 0 survived, 3 timeouts — after a test pinned a verified state restore inside the reinstall
@@ -416,6 +428,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/runner.ts
 
+- 99.46 % on 2026-11-11 (A21: BatchResult, the setExitCode backstop; cold, `--group core --force --mutate`): 551 mutants, 0 survived, 3 without coverage
 - 99.45 % on 2026-11-05 (T2b-1 code review: the need end's words in runner-lines.ts, one specOf; cold, final): 545 mutants, 0 survived, 3 without coverage — the same three
 - 99.45 % on 2026-11-05 (T2b-1 review round 1: an end for every need met once, a late end's lines taken when settled, endUnread on a throw, a bound passed and the abort; cold): 543 mutants, 0 survived, 3 without coverage — the same three
 - 99.40 % on 2026-11-05 (T2b-1: a need's end, its calls recorded; cold, after the first run's four equivalent survivors were designed away): 495 mutants, 0 survived, 3 without coverage — the same three
@@ -441,15 +454,22 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/android-lab.ts
 
+- 100 % on 2026-11-05 (T2b-1: chooserStretch passes one cleanup label to both paths; cold): 181 mutants, 0 survived
 - 100 % on 2026-11-05 (T2 S6b code review; cold, final): 180 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 S6b review round 1, cold): 198 mutants, 0 survived
+
+## scripts/truth/batch/android-rn.ts
+
+No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/lab-build.ts
 
+- 100 % on 2026-12-23 (A188's measurement run: the catalog's check and the iOS build taken out as staleCatalog and buildIosApp, the destination a parameter; `npm run mutate -- --group lab --force`, cold, 344 s): 319 mutants, 0 survived
 - 100 % on 2026-11-11 (T23, final: the JDK lookup wired; askBuild carries a met build's builtUnder and warning, said once; cold, `npm run mutate -- --group lab --force --mutate scripts/truth/batch/lab-build.ts`, whose exit 1 is the narrowed run's): 312 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 batch-13 fixes: checkDevice joins the readying's warning and the build's; cold): 273 mutants, 0 survived
 - 100 % on 2026-11-05 (T2 S6b code review: checkDevice, GradleCall, the stop's reason; cold, final): 266 mutants, 0 survived; superseded: 100 % on 2026-11-05 (T2 S6b review round 2, cold): 241 mutants, 0 survived
 
 ## scripts/truth/batch/lab-run.ts
 
+- 95.60 % on 2026-12-01 (A98: the chooser block's own open refused after its needs were met, B_BUILD carried to the Android build's bound, and leftLine's tail at index 0 (`at < 0` as `at <= 0`, which T24's baseline in the ledger called equivalent: no real line starts with its tail, a synthetic one does; T24 had the B_BUILD bound untested and `!opened.ok` unreachable under the fakes), killed by tests/truth/batch/lab-run.test.ts; `npm run mutate -- --group lab --force`, cold, alone, 299 s at load 4 → 10, on test/a98-mutation-batch-group a5196811): 183 mutants, 174 killed, 3 survived, 5 without coverage, 1 runtime error — v1.0.0's Gate A had it at 93.41 %, 0.41 over its floor. What is left cannot be killed through labRun: the chooser block's no-APK guard (its condition and two strings, 4 mutants: the android need's check sets the pulled APK before any block it lets run), ACCEPTED's empty list given an entry no preferred block holds, and the CLI entry (3). The floor stays
 - 93.44 % on 2026-11-11 (A34 before its code review: LIVE_SECS and labLiveSecs, since dropped; load-inflated, a cold run at the merge replaces it; cold full lab group `npm run mutate -- --group lab --force --tempDirName reports/mutation/stryker-tmp-a34`, 548 s at load 53–57, a device run and other agents' mutation runs beside it): 184 mutants, 6 survived, 6 without coverage, 1 runtime error — the same classes as A22's, none in the new lines
 - 93.37 % on 2026-11-11 (A22: visibility, ensure and carousel join LAB_RUN_GROUPS as live blocks; cold full lab group `npm run mutate -- --group lab --force --tempDirName reports/mutation/stryker-tmp-a22`, 319 s at load 6–17 on main c5227d28 + A22 (ADR 0038's A22 amendment; a first run at 562 s, load 45–38, was load-inflated)): 182 mutants, 6 survived, 6 without coverage, 1 runtime error — the T24 classes
 - 93.14 % on 2026-11-11 (A21; cold full lab group, 367 s at load 30–10): 176 mutants, 6 survived, 6 without coverage, 1 runtime error — the T24 classes
@@ -461,6 +481,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## scripts/truth/batch/standing.ts
 
+- 99.00 % on 2026-12-01 (A98, unchanged since A34's code review; the same A98 lab run): 301 mutants, 296 killed, 2 timeouts (counted killed), 2 survived, 1 without coverage — as in v1.0.0's Gate A (docs/releases/v1.0.0/mutate.log.txt). The floor stays
 - 98.98 % on 2026-11-11 (A34 before its code review: liveSecsOf, keptLiveRun's secs, since reworked; the same cold full lab group run, 548 s at load 53–57): 294 mutants, 2 timeouts (counted killed), 2 survived (`summary ?? ''`, equivalent; `o.io?.seam` as `o.io.seam`), 1 without coverage — none in the new lines
 - 98.97 % on 2026-11-11 (A21: standingRun sets its own exit code over the runner's; cold, `--group lab --force --mutate`): 291 mutants, 2 survived (`summary ?? ''`, equivalent; `o.io?.seam` as `o.io.seam`, only the command line passes no io), 1 without coverage
 - 99.31 % on 2026-11-11 (A21; cold full lab group, 367 s at load 30–10): 289 mutants, 1 survived (`summary ?? ''`, equivalent), 1 without coverage
