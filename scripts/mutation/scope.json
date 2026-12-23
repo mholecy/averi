@@ -121,7 +121,7 @@
   },
   "src/ui-tree/standing.ts": {
     "group": "scene",
-    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts"],
+    "tests": ["tests/ui-tree/standing.test.ts", "tests/ui-tree/standing-remedy.test.ts", "tests/ui-tree/presented-remedy.test.ts", "tests/ui-tree/overlaid-edge.test.ts", "tests/ui-tree/heading-listed-before.test.ts", "tests/ui-tree/keyboard-position.test.ts", "tests/ui-tree/listed-content.test.ts", "tests/interact/remedy-agreement.test.ts", "tests/verify/eyes-views-drawn-over.test.ts", "tests/verify/assert.test.ts", "tests/interact/moved-tap-controls-in-target.test.ts", "tests/interact/control-at-centre.test.ts"],
     "floor": 93,
     "baseline": "94.94 % on 2026-12-23 (A232 and A235: a run sorted in either direction marked, a moved tap kept off the controls on the target; `npm run mutate -- --group scene --force --mutate src/ui-tree/reading-order.ts,src/ui-tree/standing.ts` at d38ce706, cold, 169 s): 1107 mutants, 1051 killed, 50 survived, 6 without coverage. The floor stays"
   },

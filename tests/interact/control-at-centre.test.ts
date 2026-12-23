@@ -224,7 +224,7 @@ describe('silent, the tap at the centre as before', () => {
     const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
     const [t, b] = [byId(tree, 'T'), byId(tree, 'B')];
     const colours = { overlap: '#1', own: '#1', other: '#2' };
-    const control = (seen: Parameters<typeof seenOrderOf>[1]) => drawOrder(tree, seenOrderOf(t, seen)).exposure(t, BOX).centreControl;
+    const control = (seen: Parameters<typeof seenOrderOf>[1]) => drawOrder(tree, seenOrderOf(t, seen)).exposure(t, BOX).centreControl?.node;
     expect(control([{ peer: b, as: 'order', seen: 'over', ...colours }])).toBeUndefined();
     expect(control([{ peer: b, as: 'order', seen: 'untold', why: 'alike' }])).toBe(b);
   });
@@ -291,7 +291,7 @@ describe('over the committed captures', () => {
         named += 1;
         if (aim.landsOn.targetTakesTap === true) targetTakesTap += 1;
         expect(aim.point).toEqual(tapPoint(n));
-        const control = drawOrder(tree).exposure(n, screenOf(tree)).centreControl!;
+        const control = drawOrder(tree).exposure(n, screenOf(tree)).centreControl!.node;
         if ([...everyNode(n)].includes(control)) beneath += 1;
       }
     }

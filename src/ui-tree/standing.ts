@@ -1,6 +1,6 @@
 import { rectArea, rectIntersection, rectsOverlap, SCREEN_SIZED_FRACTION, type DeviceScreen, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { dialectOf } from './dialect.js';
-import { drawOrder, type DrawOrder, type Exposure } from './draw-order.js';
+import { drawOrder, type CentreControl, type DrawOrder, type Exposure } from './draw-order.js';
 import { coverAtPoint, lastPresented, overlaidCover, type Cover } from './cover.js';
 import { laterEdgesIn, type FlushNeighbour, type LaterEdges, type PinnedEdge } from './later-edges.js';
 import type { MarkedLayer, PresentedPress } from './presentation.js';
@@ -454,9 +454,7 @@ export interface StandingFacts {
   /** draw-order.ts#Exposure's: what the `target` column excused at the centre — no cover, but what a tap there may press. */
   readonly centreExcused: readonly UiNode[];
   /** draw-order.ts#Exposure's: the control inside the node that a tap at its clear centre lands on — only where its scroll views draw it there. */
-  readonly centreControl?: UiNode;
-  /** draw-order.ts#Exposure's, with `centreControl` only. */
-  readonly centreControlUntold?: true;
+  readonly centreControl?: CentreControl;
   /**
    * What a screenshot showed of the peers the sentences say the eyes decided, each with what it was judged as
    * (ui-tree/seen-order.ts#SeenAs), from the scene's order seen: the texts in its touch margin and the links on it the
@@ -1216,9 +1214,9 @@ function peersSeenOf({ orderSeen }: Scene, node: UiNode, seen: Exposure): { peer
 function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: judgeSliver = true } = {}): { facts: StandingFacts; seen: Exposure } {
   const { scene, node, centre } = judged;
   const seen = scene.order.exposure(node, exposed);
-  const control = seen.centreControl;
+  const control = seen.centreControl?.node;
   const controlDrawn = control && drawnPart(control.rect, scene.clips.drawnIn(control));
-  const centreControl = controlDrawn && containsPoint(controlDrawn, centre) ? control : undefined;
+  const centreControl = controlDrawn && containsPoint(controlDrawn, centre) ? seen.centreControl : undefined;
   const sliver = judgeSliver ? (scene.clips.cutSliver(node, seen.minPiece) ?? cutByLater(judged, seen.minPiece)) : undefined;
   const within = toldFrame(scene.clips.drawnIn(node));
   const drawn = within?.frame;
@@ -1231,7 +1229,7 @@ function factsIn(judged: Judged, frame: Rect, exposed: Rect = frame, { sliver: j
     covers: seen.covers,
     ...(seen.centreCover !== undefined && { centreCover: seen.centreCover }),
     centreExcused: seen.centreExcused,
-    ...(centreControl !== undefined && { centreControl, ...(seen.centreControlUntold && { centreControlUntold: true as const }) }),
+    ...(centreControl !== undefined && { centreControl }),
     ...peersSeenOf(scene, node, seen),
     shows: seen.shows,
     minPiece: seen.minPiece,

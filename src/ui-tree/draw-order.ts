@@ -309,6 +309,13 @@ export const MIN_TAP_PIECE_FRACTION = 0.06;
 
 export const minTapPiece = (screen: { readonly width: number; readonly height: number }): number => Math.round(MIN_TAP_PIECE_FRACTION * Math.min(screen.width, screen.height));
 
+/** The control a tap at a target's centre lands on (`Exposure.centreControl`). */
+export interface CentreControl {
+  readonly node: UiNode;
+  /** Another node that takes a tap at the centre, not round it, is listed before it in reading order: which of the two is on top is not told. */
+  readonly untold?: true;
+}
+
 /** What `exposure` found: the target against what is drawn over it inside the judged box. */
 export interface Exposure {
   /** The fraction of `node`'s area inside `within` and under no cover (0 for a node of no area) — `visibleFractionInViewport` less the covers. */
@@ -385,9 +392,7 @@ export interface Exposure {
    * sibling in a run listed in reading order.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
    */
-  readonly centreControl?: UiNode;
-  /** Set when another node that takes a tap at the centre is listed before `centreControl` in reading order: which of the two is on top is not told. */
-  readonly centreControlUntold?: true;
+  readonly centreControl?: CentreControl;
   /**
    * The nodes listed after it — or listed before it and judged with them, as for `centreExcused` — that meet what
    * shows of it and that the `target` column excused as SEEN CLEAR (the `seenClear` row: a screenshot showed them
@@ -1803,8 +1808,29 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       .at(-1)?.node;
   };
 
-  /** Compose lists a control's role as an unnamed node in the clickable that carries it, itself marked not clickable; a slider takes touches so marked. */
+  /**
+   * An unnamed node marked not clickable, whatever holds it: Compose lists a control's role so, inside the clickable
+   * that carries it. Not a slider, which takes touches so marked.
+   */
   const roleOnly = (n: UiNode): boolean => tellsClicks && n.role !== 'slider' && n.clickable !== true && !n.label && !n.identifier;
+
+  /** `Exposure.centreControl` of `target`, whose `centre` nothing covers; `excused`: what the rows excuse over it. */
+  const centreControlOf = (target: Placed, centre: Point, excused: readonly Placed[]): CentreControl | undefined => {
+    const takesTapThere = ({ node: n }: Placed): boolean => takesTap(n) && containsPoint(n.rect, centre);
+    const landing = [...order.slice(target.at + 1, target.end), ...excused]
+      .filter((p) => takesTapThere(p) && !p.node.hidden && !roleOnly(p.node) && orderSeen?.between(target.node, p.node)?.seen !== 'over')
+      .at(-1);
+    if (landing === undefined) return undefined;
+    const { node } = landing;
+    const besideInReadingOrder = landing.parent === target.parent && landing.parent?.node.readingOrder === true;
+    if (!within(landing, target) && !besideInReadingOrder) return undefined;
+    if (node.disabled || !(node.label || node.identifier)) return undefined;
+    if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
+    // Covered there itself, it is not what the tap lands on.
+    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
+    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && holderOf(landing, p)?.node.readingOrder === true);
+    return { node, ...(untold && { untold }) };
+  };
 
   const api: DrawOrder = {
     keyboardBandTop: keyboard?.top,
@@ -1901,17 +1927,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const aimable = [...aimedClearOf, ...aimedOffControls].reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), pieces);
       const largest = largestRect(aimable);
       const centreExcused = onCentre ? met.filter((c) => !c.draws && containsPoint(c.reach, centre)).map((c) => c.node) : [];
-      const target = about?.target;
-      // What is inside the node or, excused, over it: the last that takes a tap at the centre is what a tap there lands on.
-      const over = target === undefined || !onCentre || centreCover !== undefined ? [] : [...order.slice(target.at + 1, target.end), ...met.map((c) => c.placed)];
-      const landing = over.filter(({ node: n }) => takesTap(n) && !n.hidden && !roleOnly(n) && containsPoint(n.rect, centre) && orderSeen?.between(node, n)?.seen !== 'over').at(-1);
-      const inside = landing !== undefined && target !== undefined && (within(landing, target) || (landing.parent === target.parent && landing.parent?.node.readingOrder === true));
-      const lands = inside && !landing.node.disabled && Boolean(landing.node.label || landing.node.identifier) && rectWithin(landing.node.rect, node.rect) && !sameRectWithinPixel(landing.node.rect, node.rect);
-      // Covered there itself, it is not what the tap lands on.
-      const centreControl = lands && coverAtPoint(api.exposure(landing.node, { ...centre, width: 1, height: 1 }).covers, centre) === undefined ? landing.node : undefined;
-      // Listed before it in reading order, not round it, another that takes a tap there may be the one on top.
-      const mayBeOver = (p: Placed): boolean => takesTap(p.node) && containsPoint(p.node.rect, centre) && !within(landing!, p) && holderOf(landing!, p)?.node.readingOrder === true;
-      const centreControlUntold = centreControl !== undefined && order.slice(0, landing!.at).some(mayBeOver);
+      const centreControl = about === undefined || !onCentre || centreCover !== undefined ? undefined : centreControlOf(about.target, centre, met.map((c) => c.placed));
       const seenClear = about === undefined ? [] : met.filter((c) => !c.draws && NOT_DRAWN.seenClear.target(c.placed, about)).map((c) => c.node);
       const tappable = largestRect(aimable.filter((r) => r.width >= minPiece && r.height >= minPiece));
       const tapAt: Exposure['tapAt'] =
@@ -1929,7 +1945,6 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
         ...(centreCover !== undefined && { centreCover }),
         centreExcused,
         ...(centreControl !== undefined && { centreControl }),
-        ...(centreControlUntold && { centreControlUntold }),
         seenClear,
         ...(tapAt !== undefined && { tapAt }),
         minPiece,

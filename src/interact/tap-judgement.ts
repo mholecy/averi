@@ -1,6 +1,7 @@
 import type { DeviceAdapter, Point, UiNode } from '../adapters/types.js';
 import { rectText } from '../ui-tree/geometry.js';
 import { coverText, nodeText, outsideScrollViewText } from '../ui-tree/node-words.js';
+import type { CentreControl } from '../ui-tree/draw-order.js';
 import { takesTap } from '../ui-tree/reading-order.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes } from '../ui-tree/eyes.js';
@@ -9,7 +10,7 @@ import type { Look, LookReading } from '../ui-tree/look.js';
 import type { KeyboardReading } from '../ui-tree/keyboard-cover.js';
 import { coverClause } from '../ui-tree/cover.js';
 import { presentedOr } from '../ui-tree/remedy-text.js';
-import { outsideItsScrollView, type Scene, type ScrollableRemedy, type StandingFacts, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
+import { outsideItsScrollView, type Scene, type ScrollableRemedy, type SystemBar, type TapStanding } from '../ui-tree/standing.js';
 import { pinnedUnder, underSystemBar } from '../ui-tree/system-bar.js';
 import { judgedScreen, usableScreen, type UsableScreen } from '../ui-tree/usable-screen.js';
 import type { KeyboardRemedy } from '../ui-tree/soft-keyboard.js';
@@ -258,12 +259,12 @@ export interface LandsOn {
 
 /**
  * `LandsOn` of `node`. Where the tap went is said only of a control its source marks clickable (WDA and idb mark none),
- * with no other that may lie over it there (ui-tree/draw-order.ts#Exposure.centreControlUntold).
+ * with no other that may lie over it there (ui-tree/draw-order.ts#CentreControl.untold).
  */
-function landsOnText(node: UiNode, { centre, centreControlUntold }: StandingFacts, control: UiNode): LandsOn {
+function landsOnText(node: UiNode, centre: Point, { node: control, untold }: CentreControl): LandsOn {
   const on = `its centre (${centre.x},${centre.y}) is on ${nodeText(control)} inside it`;
   if (takesTap(node) && !node.disabled) return { said: `${on}, and either may have taken the tap`, targetTakesTap: true };
-  return { said: control.clickable === true && centreControlUntold !== true ? `${on}: the tap went to that` : on };
+  return { said: control.clickable === true && untold !== true ? `${on}: the tap went to that` : on };
 }
 
 /**
@@ -369,7 +370,7 @@ function tapOutcome(standing: TapStanding, told: Told, refusedOn: () => JudgedSc
       if (standing.moved === undefined) {
         const { centreControl } = standing.facts;
         if (centreControl === undefined) return { point: standing.at };
-        return { point: standing.at, landsOn: landsOnText(told.node, standing.facts, centreControl) };
+        return { point: standing.at, landsOn: landsOnText(told.node, centre, centreControl) };
       }
       const { at: point, moved } = standing;
       const above = moved.aboveKeyboard ? ' above the soft keyboard' : '';
