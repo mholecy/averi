@@ -45,6 +45,8 @@ export const PREFERRED_WITH_DEFAULT = PREFERRED.replace(
 );
 /** API 33's focus read with the chooser in front (batch-10, T4's fixture). */
 export const FOCUS_CHOOSER = fixture('../dumpsys-window-focus-api33-b10-chooser.txt');
+/** The React Native app's APK on the device. */
+export const DEVICE_RN_APK = '/data/app/~~HASH==/dev.averi.lab.rn-HASH==/base.apk';
 export const DEVICE_APK = '/data/app/~~HASH==/dev.averi.lab-HASH==/base.apk';
 
 export interface Result {
@@ -114,6 +116,8 @@ export interface WorldOptions {
   preferred?: string;
   /** The builds: which step fails. */
   buildFails?: 'catalog' | 'xcodegen' | 'xcodebuild' | 'gradlew' | 'java';
+  /** The React Native app's: which step fails, or an APK pulled from the device that is not the one built. */
+  rnFails?: 'npm' | 'gradlew' | 'no-apk' | 'install' | 'missing' | 'pull' | 'other-apk' | 'cmp';
   /** What the built APK's cells.json holds (CATALOG unless given). */
   builtCells?: string;
 }
@@ -132,6 +136,8 @@ export function labWorld(o: WorldOptions) {
     alertTaps: o.alertTaps ?? 0,
     installed: o.installed ?? true,
     apkCells: o.apkCells ?? CATALOG,
+    /** The React Native app's APK on the device (none: not installed). */
+    rnApk: undefined as string | undefined,
     readsAt: { roles: 0, clipboard: 0 },
     listed: new Set<number>(),
     alertUp: (o.alertTaps ?? 0) > 0,
@@ -276,6 +282,16 @@ export function labWorld(o: WorldOptions) {
     if (said === 'emu avd name') return o.avd === null ? exit(1, 'error: no emulator') : ok(`${o.avd ?? 'averi_lab'}\r\nOK\r\n`);
     if (said === 'get-state') return st.reachable() ? ok('device\n') : exit(1, 'error: device offline');
     if (said === `shell pm path ${LAB_APP.native.package}`) return st.installed ? ok(`package:${DEVICE_APK}\n`) : exit(1);
+    if (said === `shell pm path ${LAB_APP['react-native'].package}`) return st.rnApk !== undefined ? ok(`package:${DEVICE_RN_APK}\n`) : exit(1);
+    if (words[0] === 'pull' && words[1] === DEVICE_RN_APK) {
+      if (o.rnFails === 'pull') return exit(1, 'adb: error: failed to stat remote object');
+      return writeFileSync(words[2], o.rnFails === 'other-apk' ? 'AN OLDER RN APK' : st.rnApk!), ok('1 file pulled');
+    }
+    if (words[0] === 'install' && words.at(-1)!.endsWith('app-release.apk')) {
+      if (o.rnFails === 'install') return exit(1, 'adb: failed to install: INSTALL_FAILED_INSUFFICIENT_STORAGE');
+      if (o.rnFails !== 'missing') st.rnApk = readFileSync(words.at(-1)!, 'utf8');
+      return ok('Success');
+    }
     if (words[0] === 'pull') return writeFileSync(words[2], 'APK'), ok('1 file pulled');
     if (words[0] === 'install') {
       if (!existsSync(words.at(-1)!)) return exit(1, `adb: failed to stat ${words.at(-1)}: No such file or directory`);
@@ -314,6 +330,8 @@ export function labWorld(o: WorldOptions) {
     if (cmd === 'lsof') return lsof(args);
     if (cmd === 'kill') return kill(args);
     if (cmd === 'adb') return adb(args);
+    if (cmd === 'npm') return o.rnFails === 'npm' ? exit(1, 'npm error code ENOTCACHED') : ok('added 900 packages');
+    if (cmd === 'cmp') return o.rnFails === 'cmp' ? exit(2, 'cmp: EOF') : readFileSync(args[1], 'utf8') === readFileSync(args[2], 'utf8') ? ok() : exit(1);
     if (cmd === 'unzip') return ok(args[1].includes('outputs/apk') ? (o.builtCells ?? CATALOG) : st.apkCells);
     if ((cmd === process.execPath || cmd.endsWith('node')) && said.includes('catalog.ts --check')) return o.buildFails === 'catalog' ? exit(1, 'fixtures/apps/cells.json is stale') : ok();
     if (cmd === 'xcodegen') return o.buildFails === 'xcodegen' ? exit(127, 'xcodegen: not found') : ok();
@@ -327,6 +345,14 @@ export function labWorld(o: WorldOptions) {
     if (cmd.endsWith('java_home')) return o.buildFails === 'java' ? exit(1, 'Unable to find any JVMs matching version "17"') : ok(`${join(o.dir, 'jdk17')}\n`);
     if (cmd.endsWith('gradlew')) {
       if (args.includes('--stop')) return ok('Stopping Daemon(s)');
+      if (call.cwd!.endsWith('rn/android')) {
+        if (o.rnFails === 'gradlew') return exit(1, 'FAILURE: Build failed with an exception.');
+        if (o.rnFails === 'no-apk') return ok('BUILD SUCCESSFUL');
+        const release = join(call.cwd!, 'app/build/outputs/apk/release');
+        mkdirSync(release, { recursive: true });
+        writeFileSync(join(release, 'app-release.apk'), 'RN APK');
+        return ok('BUILD SUCCESSFUL');
+      }
       if (o.buildFails === 'gradlew') return exit(1, 'FAILURE: Build failed with an exception.');
       const apk = join(call.cwd!, 'build/outputs/apk/debug');
       mkdirSync(apk, { recursive: true });

@@ -61,7 +61,16 @@ export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 17 2>/dev/null)}"
 adb -s emulator-5554 install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-After a catalog change (`node --import tsx scripts/truth/catalog.ts`), rebuild both: the catalog is in the bundle.
+After a catalog change (`node --import tsx scripts/truth/catalog.ts`), rebuild both: the catalog is in the bundle. On
+Android `./gradlew assembleRelease` alone is not enough: React Native's bundle task does not count `../cells.json` among
+its inputs, so when nothing else changed Gradle calls it up to date and the APK keeps the old catalog. Make it run:
+
+```sh
+(cd android && ./gradlew :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease)
+```
+
+Gate B builds and installs the Android app so itself, for its `react-native` block
+(`scripts/truth/batch/android-rn.ts`).
 
 ## Run
 
@@ -75,7 +84,7 @@ node --import tsx scripts/truth/capture.ts --udid 3AB1E82E-47C1-4BEF-9F89-1FF62D
 node --import tsx scripts/truth/capture-android.ts --serial emulator-5554 --app react-native \
   --family react-native --out tests/fixtures/truth/android-rn-averi_lab-api33
 
-# live golden: the RN forms cases (rn1–rn6) and the visibility cases of its truth
+# live golden: the RN forms cases and the visibility cases of its truth
 node --import tsx scripts/truth/live.ts --udid 3AB1E82E-47C1-4BEF-9F89-1FF62DBBC348 --app react-native \
   --groups forms,visibility --record docs/truth/live-records/<file>.json
 node --import tsx scripts/truth/live.ts --serial emulator-5554 --app react-native --groups forms,visibility \

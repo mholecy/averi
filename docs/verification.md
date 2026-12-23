@@ -290,15 +290,19 @@ golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, e
 `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s, backlog A34; 184
 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut, 194 since D89's
 card-tall); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes the
-larger of the two). It drives the native lab app alone: the React Native app's cases, the two `cut-edge:` ones among
-them (`scripts/truth/live-cut-edge.ts`, backlog A231), run only by `scripts/truth/live.ts --app react-native`. It
-refuses to start with no serial, and the lab guard refuses any emulator that is not the lab AVD before anything is
-built. It also refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
-(`scripts/truth/batch/preconditions.ts#checkout`, which every batch shares), because every verdict it gives is main's. A
-branch that adds a live case measures its group's time with that group's own command, `node --import tsx
-scripts/truth/live.ts --serial emulator-5554 --groups <group>`, the branch's lab app built and installed first as
-scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug` under JDK 17, then `adb -s
-emulator-5554 install -r` of its APK), and compares that time with the group's bound
+larger of the two). The last block, `react-native`, is one live run of the React Native lab app over the same groups but
+the chooser's, its cases chosen by their cell's app, the two `cut-edge:` ones among them
+(`scripts/truth/live-cut-edge.ts`, backlog A231). That app is built and installed for this block alone, after the native
+ones, and the APK on the device must be the one built (`scripts/truth/batch/android-rn.ts`); if any of that fails, only
+this block is INCONCLUSIVE, and the run exits 3. A LOUD that live-known.ts does not list fails this block, where in a
+native one it is only counted (`scripts/truth/live-cases.ts#summarize`). The command refuses to start with no serial,
+and the lab guard refuses any emulator that is not the lab AVD before anything is built. It also refuses a checkout
+whose HEAD is not `main`'s, or that has modified tracked files (`scripts/truth/batch/preconditions.ts#checkout`, which
+every batch shares), because every verdict it gives is main's. A branch that adds a live case measures its group's time
+with that group's own command, `node --import tsx scripts/truth/live.ts --serial emulator-5554 --groups <group>` (`--app
+react-native --groups forms,visibility,ensure,carousel` for that block), the branch's lab app built and installed first
+as scripts/differential/README.md builds and installs it for Android (`./gradlew assembleDebug` under JDK 17, then `adb
+-s emulator-5554 install -r` of its APK), and compares that time with the group's bound
 (`scripts/truth/batch/lab-run.ts#LIVE_SECS`, else `B_LIVE`'s 1800 s). That figure is a timing, never Gate B evidence.
 
 The Android build runs under JDK 17, looked up in this order: JAVA_HOME, then `/usr/libexec/java_home -v 17`, then
@@ -312,11 +316,11 @@ build's reason, which lists every source and what it gave, and the run ends unpr
 
 It runs as Gate B of every release ([docs/release.md](release.md)), on `emulator-5554`, by the agent preparing the
 release (the owner's decision, backlog T24) or by the owner. A chooser run that leaves a lab default behind fails the
-run by name, and the cleanup clears that default by uninstalling and reinstalling the lab app. Everything it writes
-goes under `--out`, apart from the git-ignored Gradle build products in the checkout: a `<block>/run-<id>` folder per
-block, holding the live records, logs and rejudge summaries (each with its failure reasons beside it as JSON,
-`<run>.rejudge.json`, which a live block's FAIL names; one missing or unreadable makes the block INCONCLUSIVE), and
-`meta/run-<id>/summary.txt`, the SUMMARY.
+run by name, and the cleanup clears that default by uninstalling and reinstalling the lab app. Everything it writes goes
+under `--out`, apart from the git-ignored build products and the React Native app's `node_modules` in the checkout: a
+`<block>/run-<id>` folder per block, holding the live records, logs and rejudge summaries (each with its failure reasons
+beside it as JSON, `<run>.rejudge.json`, which a live block's FAIL names; one missing or unreadable makes the block
+INCONCLUSIVE), and `meta/run-<id>/summary.txt`, the SUMMARY.
 
 Its iOS counterpart, `npm run truth:lab:ios -- --out <dir> --udid <lab simulator>` (lab-run-ios.ts, Gate C, the
 owner's), runs live.ts's iOS groups on the lab simulator: every idb run first, then every WebDriverAgent run in its own
@@ -343,7 +347,7 @@ The exit code is stricter than a device batch's, so a release can gate on it (on
 | 0 | every selected block PASSed, and no line is INCONCLUSIVE or ERROR |
 | 1 | a FAIL, or state left to put back by hand (`RESTORE.txt`) |
 | 2 | refused (a selection with no live group too, such as `ONLY=lab`), or nothing ran |
-| 3 | unproven: a build that failed, a live run past its bound, a check that could not prove the lab clean |
+| 3 | unproven: a build or an install that failed, a live run past its bound, a check that could not prove the lab clean |
 | 130 | interrupted |
 
 It is not scheduled: it is a release gate (docs/release.md, backlog T24, which replaced the schedule T20c). ADR 0041's

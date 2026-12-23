@@ -83,7 +83,7 @@ import { parseLabApp, type LabApp } from './schema.js';
  * note explains is KNOWN (live-known.ts) and marked so; the exit code is 1 on a MISMATCH not known, on a case whose app
  * wrote no state after its calls (T10: LOUD, `no-state`; any run, `--side` too), and — in a run of this checkout, not a
  * `--side` one — on a known case not `intermittent` that came out ok (fixed: strike it off, as the static ratchet
- * asks). The visibility group's hedged stops are counted under the cases, no exit code (T15: ADR 0013's T15
+ * asks), and with `--app react-native` on Android on a LOUD not known. The visibility group's hedged stops are counted under the cases, no exit code (T15: ADR 0013's T15
  * paragraph). `--record <file>` writes every read (the launch state, the state between the calls, after them) as JSON;
  * `--rejudge <file>` judges such a record again with this checkout's judges, no device (live-cases.ts#rejudge, which
  * tests/truth/live-rejudge.test.ts calls in process); with `--failures <file>` it writes the summary's failure reasons
@@ -298,8 +298,8 @@ if (rejudging !== undefined) {
   }
   // The summary: every case, a known one marked with its note (live-known.ts); exit 1 on an unknown MISMATCH, on a
   // known case not intermittent that came out ok in a run of this checkout (fixed: strike it off), on a SKIP of a case
-  // marked skipFails, on a case whose app wrote no first state (T10, live-cases.ts#noFirstState), on a failing hedged
-  // ceiling, and on a stale chooser premise (T20a). The record's labels (T16's device label, T20a's premise) as a
+  // marked skipFails, on a case whose app wrote no first state (T10, live-cases.ts#noFirstState), on a LOUD not known
+  // in an Android React Native run of this checkout, on a failing hedged ceiling, and on a stale chooser premise (T20a). The record's labels (T16's device label, T20a's premise) as a
   // rejudge reads them (live-cases.ts#summarizeRecord).
   const side = values.side ?? THIS_CHECKOUT;
   const { lines, exitCode } = summarizeRecord(record, results, { sources, side });
