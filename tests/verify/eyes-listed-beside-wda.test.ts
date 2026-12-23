@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UiNode } from '../../src/adapters/types.js';
+import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { scrollUntilVisible } from '../../src/interact/scroll.js';
 import { tapElement } from '../../src/interact/tap.js';
@@ -62,7 +62,11 @@ describe('rn-wrapper under WDA', () => {
     expect(r.pass).toBe(false);
     expect(JSON.stringify(r)).toContain(`lab.rn-wrapper.${tag}.cover`);
     const fake = await fakeOf('rn-wrapper');
+    const shots = vi.spyOn(fake, 'screenshot');
+    await expect(tapElement(fake, `id:"lab.rn-wrapper.${tag}"`, { eyes: eyesOn(fake), ambiguous: 'refuse', timeoutMs: 2_000 })).rejects.toThrow('see a screenshot');
     await expect(scrollUntilVisible(fake, `id:"lab.rn-wrapper.${tag}"`, { maxSwipes: 2, timeoutMs: 2_000, settleMs: 1, eyes: eyesOn(fake) })).rejects.toThrow(`lab.rn-wrapper.${tag}.cover`);
+    // Held whole by its cover, it shows no band beside it for the eyes to know it by.
+    expect(shots).not.toHaveBeenCalled();
   });
 
   it.each(['P', 'H', 'L', 'A', 'N', 'D', 'O', 'B'])('%s, in its own wrapper: tapped', async (tag) => {
@@ -74,12 +78,21 @@ describe('rn-wrapper under WDA', () => {
     expect(drawOrder(t).exposure(byId(t, 'lab.rn-wrapper.O'), IPHONE).covers).toEqual([]);
   });
 
-  it('no pair asks whether the peer is the target\'s own wrapper: the flags tell it', async () => {
+  it('O\'s wrapper, asked for itself, lies under O, its own content: tapped, as without the flags', async () => {
+    await expect(tap('rn-wrapper', 'O.slot')).resolves.toBeDefined();
+  });
+
+  it('a pair the eyes could never order asks nothing, nor does another beside it', async () => {
     const t = await treeOf('rn-wrapper');
     const target = byId(t, 'lab.rn-wrapper.K');
-    const q = pairQuestion(t, target, sceneOf(t).standing(target, USABLE, { of: 'tap' }))!;
-    if (q.asks !== 'order') throw new Error('K asks which is on top');
-    expect(q.pairs.map((p) => [p.peer.identifier, p.wrapper])).toEqual([['lab.rn-wrapper.K.cover', undefined]]);
+    const standing = sceneOf(t).standing(target, USABLE, { of: 'tap' });
+    expect(standing.kind).toBe('covered');
+    expect(pairQuestion(t, target, standing)).toBeUndefined();
+    const run = [...everyNode(t)].find((n) => n.children.includes(target))!;
+    run.children.splice(run.children.indexOf(target), 0, node({ role: 'container', identifier: 'badge', rect: { x: 180, y: 650, width: 60, height: 30 }, sourceVisible: true }));
+    const two = sceneOf(t).standing(target, USABLE, { of: 'tap' });
+    expect(two.facts.covers.map((c) => [c.node.identifier, c.order.kind])).toEqual([['lab.rn-wrapper.K.cover', 'untold'], ['badge', 'untold']]);
+    expect(pairQuestion(t, target, two)).toBeUndefined();
   });
 });
 
@@ -129,81 +142,104 @@ it('rn-banner with a row and its link added: each cover still covers', async () 
 });
 
 // THE FLAGS' RULE, each condition from both sides, on trees built here.
-describe('WDA\'s visibility between two siblings', () => {
-  const HELD = { x: 31, y: 652, width: 340, height: 44 };
-  const FRAME = { x: 31, y: 646, width: 340, height: 50 };
-  const coversOf = (target: Partial<UiNode>, frame: Partial<UiNode>, { order = 'first', run = {} }: { order?: 'first' | 'last'; run?: Partial<UiNode> } = {}) => {
-    const t = node({ role: 'container', identifier: 't', rect: HELD, ...target });
-    const f = node({ role: 'container', identifier: 'f', rect: FRAME, ...frame });
-    const tree = node({ role: 'application', rect: IPHONE, unclippedFrames: true, children: [node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: order === 'first' ? [f, t] : [t, f], ...run })] });
-    return drawOrder(tree).exposure(t, IPHONE).covers.map((c) => c.order.kind);
+// WDA's two flags of a target and what lies beside it, on made trees with the lab's frames: a target header in its slot's
+// frame, or under its cover's. Each shape the captures leave with two explanations is judged as with no flag at all.
+describe('WDA\'s flags of a target and of a frame beside it', () => {
+  const TARGET = { x: 31, y: 652, width: 340, height: 44 };
+  const BEYOND = { x: 31, y: 646, width: 340, height: 50 };
+  const at = (r: Partial<UiNode['rect']>, of = TARGET) => ({ ...of, ...r });
+  const box = (more: Partial<UiNode>): UiNode => node({ role: 'container', rect: BEYOND, sourceVisible: true, ...more });
+  const HIDDEN: Partial<UiNode> = { sourceVisible: false, sourceAccessible: true };
+  const FRAME = box({ identifier: 'f' });
+  /** What `exposure` says of a target listed after `before` and before `after`, `root` past the list. */
+  const seen = ({ target = HIDDEN, before = [FRAME], after = [], root = [], list = {} }: { target?: Partial<UiNode>; before?: UiNode[]; after?: UiNode[]; root?: UiNode[]; list?: Partial<UiNode> } = {}) => {
+    const t = node({ role: 'container', identifier: 't', rect: TARGET, ...target });
+    const run = node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: [...before, t, ...after], ...list });
+    const x = drawOrder(node({ role: 'application', rect: IPHONE, unclippedFrames: true, children: [run, ...root] })).exposure(t, IPHONE);
+    return { covers: x.covers.map((c) => `${c.node.identifier ?? c.node.role} ${c.order.kind}`), tapAt: x.tapAt, clearOf: x.aimedClearOf.length };
   };
-  const [SHOWN, NOT] = [{ sourceVisible: true }, { sourceVisible: false }];
+  const covers = (c: Parameters<typeof seen>[0]) => seen(c).covers;
 
-  it('a visible frame over a target that is not: a cover whose order is not told, named or not, labelled or not', () => {
-    expect(coversOf(NOT, SHOWN)).toEqual(['untold']);
-    expect(coversOf(NOT, { ...SHOWN, identifier: undefined })).toEqual(['untold']);
-    expect(coversOf(NOT, { ...SHOWN, label: 'Notes' })).toEqual(['untold']);
-    expect(coversOf(NOT, { ...SHOWN, rect: HELD }), 'on the very same frame').toEqual(['untold']);
-    expect(coversOf(NOT, { ...SHOWN, rect: HELD }, { order: 'last' }), 'on the very same frame, listed after').toEqual(['untold']);
-    expect(coversOf(NOT, { ...SHOWN, rect: IPHONE }), 'the size of the screen').toEqual(['untold']);
+  it('a visible frame reaching beyond a hidden accessibility element: a cover whose order is not told, named or not, labelled or not', () => {
+    expect(covers({})).toEqual(['f untold']);
+    expect(covers({ before: [box({})] })).toEqual(['container untold']);
+    expect(covers({ before: [box({ identifier: 'f', label: 'Notes' })] })).toEqual(['f untold']);
+    expect(covers({ before: [box({ identifier: 'f', rect: IPHONE })] }), 'the size of the screen').toEqual(['f untold']);
   });
-  it('the target visible, the frame not, or either unsaid: its wrapper, no cover', () => {
-    expect(coversOf(SHOWN, SHOWN)).toEqual([]);
-    expect(coversOf(NOT, NOT)).toEqual([]);
-    expect(coversOf({}, SHOWN)).toEqual([]);
-    expect(coversOf(NOT, {})).toEqual([]);
+  it('either flag otherwise, or unsaid: its wrapper, no cover', () => {
+    expect(covers({ target: { ...HIDDEN, sourceVisible: true } })).toEqual([]);
+    expect(covers({ target: { ...HIDDEN, sourceVisible: undefined } })).toEqual([]);
+    expect(covers({ target: { ...HIDDEN, sourceAccessible: false } }), 'a View whose content may be listed beside it').toEqual([]);
+    expect(covers({ target: { ...HIDDEN, sourceAccessible: undefined } })).toEqual([]);
+    expect(covers({ before: [box({ identifier: 'f', sourceVisible: false })] })).toEqual([]);
+    expect(covers({ before: [box({ identifier: 'f', sourceVisible: undefined })] })).toEqual([]);
   });
-  it('a frame with content of its own, or in a run not in reading order: judged as before', () => {
-    expect(coversOf(NOT, { ...SHOWN, children: [node({ role: 'container', rect: { x: 31, y: 646, width: 10, height: 4 } })] })).toEqual([]);
-    expect(coversOf(NOT, SHOWN, { run: { readingOrder: undefined } })).toEqual([]);
-    expect(coversOf(NOT, SHOWN, { order: 'last', run: { readingOrder: undefined } })).toEqual([]);
+  it('a frame of the target\'s own size, or that does not hold it whole, one with content, of another role, listed elsewhere, or in a run not in reading order: judged as before', () => {
+    expect(covers({ before: [box({ rect: TARGET })] })).toEqual([]);
+    expect(covers({ before: [], after: [box({ rect: at({ height: 45 }) })] }), 'the same to within a pixel').toEqual([]);
+    expect(covers({ before: [], after: [box({ rect: at({ height: 49 }, BEYOND) })] })).toEqual([]);
+    expect(covers({ before: [box({ identifier: 'f', children: [box({ rect: at({ width: 10, height: 4 }, BEYOND) })] })] })).toEqual([]);
+    expect(covers({ before: [box({ role: 'image' })] })).toEqual([]);
+    expect(covers({ before: [], after: [box({ role: 'cell', readingOrder: true, sourceVisible: false, children: [box({})] })] })).toEqual(['cell drawn']);
+    expect(covers({ list: { readingOrder: undefined } })).toEqual([]);
+    expect(covers({ before: [], after: [FRAME], list: { readingOrder: undefined } })).toEqual([]);
   });
-  it('a node of another role, a frame that does not hold the target whole, or one listed elsewhere: judged as before', () => {
-    expect(coversOf(NOT, { ...SHOWN, role: 'image' })).toEqual([]);
-    expect(coversOf(NOT, { ...SHOWN, identifier: undefined, rect: { ...FRAME, height: 49 } }, { order: 'last' })).toEqual([]);
-    const t = node({ role: 'container', identifier: 't', rect: HELD, ...NOT });
-    const inGroup = node({ role: 'cell', rect: FRAME, readingOrder: true, children: [node({ role: 'container', rect: FRAME, ...SHOWN })] });
-    const tree = node({ role: 'application', rect: IPHONE, unclippedFrames: true, children: [node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: [t, inGroup] })] });
-    expect(drawOrder(tree).exposure(t, IPHONE).covers.filter((c) => c.node !== inGroup)).toEqual([]);
-  });
-  // A header under something else is not under its own wrapper, which shows past it.
-  describe('the target not visible for another reason: its wrapper is no cover', () => {
-    const wrapped = (more: { root?: UiNode[]; list?: Partial<UiNode>; target?: Partial<UiNode>; dy?: number }) => {
-      const down = (r: typeof HELD) => ({ ...r, y: r.y + (more.dy ?? 0) });
-      const t = node({ role: 'container', identifier: 't', rect: down(HELD), ...NOT, ...more.target });
-      const f = node({ role: 'container', identifier: 'f', rect: down(FRAME), ...SHOWN });
-      const list = node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: [f, t], ...more.list });
-      return drawOrder(node({ role: 'application', rect: IPHONE, unclippedFrames: true, children: [list, ...(more.root ?? [])] })).exposure(t, IPHONE).covers.map((c) => c.node.identifier);
-    };
-    const BAR = { x: 0, y: 660, width: 402, height: 214 };
-    it('none: the frame', () => expect(wrapped({})).toEqual(['f']));
-    it('the keyboard over its centre; not one below it', () => {
-      expect(wrapped({ root: [node({ role: 'keyboard', rect: BAR })] })).toEqual([]);
-      expect(wrapped({ root: [node({ role: 'keyboard', rect: { ...BAR, y: 675 } })] })).toEqual(['f']);
+
+  describe('something else that is shown over all of the target explains its flag: the frame may be its own wrapper', () => {
+    it.each<[string, UiNode[]]>([
+      ['a button', [box({ role: 'button', label: 'Pay', rect: TARGET })]],
+      ['an image', [box({ role: 'image', rect: TARGET })]],
+      ['an unnamed View', [box({ rect: TARGET })]],
+      ['two that fill it together', [box({ role: 'button', label: 'A', rect: at({ width: 170 }) }), box({ role: 'button', label: 'B', rect: at({ x: 201, width: 170 }) })]],
+    ])('%s listed after it', (_, after) => expect(covers({ after })).not.toContain('f untold'));
+    it('one that leaves part of it uncovered, or is not shown, explains nothing', () => {
+      expect(covers({ after: [box({ role: 'image', rect: at({ y: 654, height: 42 }) })] })).toContain('f untold');
+      expect(covers({ after: [box({ role: 'image', rect: TARGET, sourceVisible: false })] })).toContain('f untold');
+      expect(covers({ after: [box({ role: 'image', rect: TARGET, sourceVisible: undefined })] })).toContain('f untold');
     });
-    it('a node past the list drawn over its centre: that one alone; one that draws nothing, or lies elsewhere: the frame', () => {
-      expect(wrapped({ root: [node({ role: 'image', identifier: 'bar', rect: BAR })] })).toEqual(['bar']);
-      expect(wrapped({ root: [node({ role: 'container', rect: BAR })] })).toEqual(['f']);
-      expect(wrapped({ root: [node({ role: 'image', identifier: 'bar', rect: { ...BAR, y: 720 } })] })).toEqual(['f']);
+    it('the keyboard and its bar, past the list, over all of it; not over a part', () => {
+      const bar = box({ role: 'image', identifier: 'bar', rect: { x: 0, y: 640, width: 402, height: 40 } });
+      const keyboard = box({ role: 'keyboard', rect: { x: 0, y: 680, width: 402, height: 194 } });
+      expect(covers({ root: [bar, keyboard] })).not.toContain('f untold');
+      expect(covers({ root: [bar] })).toEqual(['f untold', 'bar drawn']);
+      expect(covers({ root: [keyboard] })).toContain('f untold');
+      expect(covers({ root: [box({ rect: IPHONE })] }), 'a frame there that draws nothing').toEqual(['f untold']);
+      expect(covers({ root: [box({ role: 'image', rect: IPHONE, sourceVisible: false })] }), 'not shown itself').toContain('f untold');
     });
     it('its centre past the list\'s edge, or off the screen', () => {
-      expect(wrapped({ list: { rect: { ...IPHONE, height: 673 } } })).toEqual([]);
-      expect(wrapped({ list: { rect: { ...IPHONE, height: 676 } } })).toEqual(['f']);
-      expect(wrapped({ dy: 205, list: { rect: { ...IPHONE, height: 2000 } } })).toEqual([]);
-    });
-    it('a toolbar with nothing in it to show; not one with a title', () => {
-      expect(wrapped({ target: { role: 'toolbar' } })).toEqual([]);
-      expect(wrapped({ target: { role: 'toolbar', children: [node({ role: 'text', label: 'Edit', rect: { x: 40, y: 660, width: 40, height: 20 } })] } })).toEqual(['f']);
+      expect(covers({ list: { rect: { ...IPHONE, height: 673 } } })).toEqual([]);
+      expect(covers({ list: { rect: { ...IPHONE, height: 676 } } })).toEqual(['f untold']);
+      const down = { y: 860 };
+      expect(covers({ target: { ...HIDDEN, rect: at(down) }, before: [box({ identifier: 'f', rect: at({ y: 854 }, BEYOND) })], list: { rect: { ...IPHONE, height: 2000 } } })).toEqual([]);
     });
   });
-  const INSIDE = { x: 31, y: 656, width: 340, height: 40 };
-  it('a frame that is not visible, whole inside a visible target: no cover, labelled or not; else it draws', () => {
-    const last = { order: 'last' } as const;
-    expect(coversOf(SHOWN, { ...NOT, rect: INSIDE }, last)).toEqual([]);
-    expect(coversOf(SHOWN, { ...NOT, rect: INSIDE, label: 'Notes' }, last)).toEqual([]);
-    expect(coversOf(SHOWN, { ...SHOWN, rect: INSIDE }, last)).toEqual(['drawn']);
-    expect(coversOf(NOT, { ...NOT, rect: INSIDE }, last)).toEqual(['drawn']);
-    expect(coversOf(SHOWN, { ...NOT, rect: { ...INSIDE, height: 48 } }, last), 'past the target').toEqual(['untold']);
+
+  it('a button past the list over the target\'s centre: the frame stays a cover, and no tap is moved under it', () => {
+    const fab = box({ role: 'button', identifier: 'fab', rect: { x: 173, y: 646, width: 56, height: 56 } });
+    expect(seen({ root: [fab] })).toEqual({ covers: ['f untold', 'fab drawn'], tapAt: undefined, clearOf: 0 });
+    // Explained by the image that fills it, the frame is no cover, but the tap still keeps off it.
+    const image = box({ role: 'image', rect: TARGET });
+    expect(seen({ after: [image], root: [fab] })).toEqual({ covers: ['fab drawn'], tapAt: undefined, clearOf: 1 });
+    expect(seen({ after: [image] }), 'no tap to move').toMatchObject({ covers: [], tapAt: { moved: false }, clearOf: 0 });
+    // A target that is shown lies on its wrapper: the tap moves as with no flag.
+    expect(seen({ target: { sourceVisible: true, sourceAccessible: true }, root: [fab] }).tapAt).toMatchObject({ moved: true });
+  });
+
+  describe('a frame that is not shown, whole inside a target that is', () => {
+    const INSIDE = at({ y: 656, height: 40 });
+    const SHOWN = { sourceVisible: true };
+    const hidden = (more: Partial<UiNode> = {}) => box({ identifier: 'f', rect: INSIDE, sourceVisible: false, ...more });
+    it('no cover, labelled or not; else it draws', () => {
+      expect(covers({ target: SHOWN, before: [], after: [hidden()] })).toEqual([]);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Notes' })] })).toEqual([]);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ sourceVisible: true })] })).toEqual(['f drawn']);
+      expect(covers({ target: { sourceVisible: false }, before: [], after: [hidden()] })).toEqual(['f drawn']);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ rect: at({ y: 656, height: 48 }) })] }), 'past the target').toEqual(['f untold']);
+    });
+    it('hidden by what else is shown over all of it: it may be a cover filled by its content', () => {
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: INSIDE })] })).toEqual(['f drawn']);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: at({ y: 660, height: 30 }) })] }), 'over a part of it').toEqual([]);
+      expect(covers({ target: SHOWN, before: [], after: [hidden({ label: 'Offline' }), box({ rect: INSIDE, sourceVisible: false })] }), 'not shown').not.toContain('f drawn');
+    });
   });
 });

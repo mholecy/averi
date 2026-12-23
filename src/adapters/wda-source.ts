@@ -198,19 +198,28 @@ export function markWdaDialect<T extends UiNode>(tree: T): T {
   tree.unclippedFrames = true;
   for (const node of everyNode(tree)) {
     const run = node.children;
-    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child.rect, run[i - 1].rect))) node.readingOrder = true;
+    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child, run[i - 1]))) node.readingOrder = true;
   }
   return tree;
 }
 
 /**
  * How much higher than the node listed before it a node of the same row may start, in points (`listedAfter`). Measured on
- * React Native's: 6 (the lab's rn-row, a 44-pt link centred on its 32-pt row; rn-wrapper's V.cover, beside B).
+ * React Native's: 6 (rn-wrapper's `V.cover`, beside B; the lab's rn-row, a 44-pt link centred on its 32-pt row).
  */
 const ROW_TOP_SLACK = 8;
 
-/** `rect` may follow `before` in a listing by tops: it starts no higher, or less than ROW_TOP_SLACK higher and further right. */
-const listedAfter = (rect: Rect, before: Rect): boolean => rect.y >= before.y || (before.y - rect.y < ROW_TOP_SLACK && rect.x > before.x);
+/**
+ * `next` may follow `before` in a listing by tops: it starts no higher; or less than ROW_TOP_SLACK higher and further
+ * right, in the same ROW — beside it, or a link on it: no control, their middles level to within a point. A button that
+ * starts a little above its own background is neither, so that run keeps its order as draw order.
+ */
+function listedAfter({ rect, role }: UiNode, { rect: before }: UiNode): boolean {
+  if (rect.y >= before.y) return true;
+  if (before.y - rect.y >= ROW_TOP_SLACK || rect.x <= before.x) return false;
+  const middle = (r: Rect): number => r.y + r.height / 2;
+  return rect.x >= before.x + before.width || (STRUCTURAL_ROLES.has(role) && Math.abs(middle(rect) - middle(before)) <= 1);
+}
 
 function unwrapEnvelope(value: unknown): WdaElement {
   if (isElement(value)) return value;
@@ -291,6 +300,7 @@ function toUiNode(el: WdaElement, marks: SourceMarks, inherited: Inherited): UiN
   if (/\bHeader\b/.test(el.traits ?? '')) node.heading = true;
   if (isZero(el.isEnabled)) node.disabled = true;
   if (isOne(el.isVisible) || isZero(el.isVisible)) node.sourceVisible = isOne(el.isVisible);
+  if (isOne(el.isAccessible) || isZero(el.isAccessible)) node.sourceAccessible = isOne(el.isAccessible);
   // WDA names a secure field by its type (types.ts#UiNode.secure): the lab's PIN is a `SecureTextField`.
   const secure = el.type === undefined ? undefined : SECURE_BY_TYPE.get(el.type);
   if (secure !== undefined) node.secure = secure;

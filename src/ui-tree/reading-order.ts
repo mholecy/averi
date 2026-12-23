@@ -42,7 +42,7 @@ export interface ReadingOrderAbout {
    * order only.
    */
   readonly drawn: (p: Placed) => boolean;
-  /** The frames that hold the target whole and hide it, by the source's visibility (frame-shown.ts#hidingFrames). */
+  /** The frames that hold the target whole and hide it, by the source's visibility (frame-shown.ts#FramesOver). */
   readonly hiding: ReadonlySet<Placed>;
 }
 

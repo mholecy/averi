@@ -672,6 +672,12 @@ export interface UiNode {
    */
   sourceVisible?: boolean;
   /**
+   * Whether the source says the node is an ACCESSIBILITY ELEMENT: WDA's `isAccessible` (adapters/wda-source.ts#toUiNode),
+   * kept with `sourceVisible` and read beside it only: React Native lists nothing of such an element's beside it
+   * (ui-tree/frame-shown.ts#framesOver). ABSENT, and not printed, as `sourceVisible` is.
+   */
+  sourceAccessible?: boolean;
+  /**
    * Set on a node its source marks an accessibility HEADING — the Header trait (idb's `traits` containing `Header`,
    * adapters/ios-tree-source.ts#idbTree; WDA's `traits` naming `Header`, adapters/wda-source.ts#toUiNode). SwiftUI
    * gives it to a `Section`'s header, and a pinned section header (`LazyVStack(pinnedViews: [.sectionHeaders])`) is

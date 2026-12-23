@@ -239,34 +239,45 @@ target on screen was lost.
 ## Amendment: a sibling frame's visibility and the target's (2026-12-23, backlog A230)
 
 React Native lists a View's content beside it (ADR 0015's A230 amendment), so a wrapper of the target and a cover over it
-can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-records/ios-measure/a230/), `isVisible`:
+can have the same two frames. Measured on the lab's rn-wrapper (docs/truth/live-records/ios-measure/a230/), with
+`isVisible` and `isAccessible`:
 
-| variant | the frame beside the target | the target |
-| --- | --- | --- |
-| K, V, I: a real cover | 1 | 0 |
-| O: a wrapper that starts inside its content | 0 | 1 |
+| variant | the frame beside the target | reaches beyond the target by | the target |
+| --- | --- | --- | --- |
+| K, V, I: a real cover | visible, not accessible | 6 pt | not visible, accessible |
+| O: a wrapper that starts inside its content | not visible, not accessible | lies in it | visible, accessible |
+| `O.slot` asked for itself, under its content O | visible, accessible | 4 pt | not visible, not accessible |
 
 > In a nested run in reading order, a childless structural frame and a sibling target:
-> - a VISIBLE frame that holds the INVISIBLE target whole hides it: a cover, its order untold;
-> - an INVISIBLE frame that lies whole in the VISIBLE target draws nothing over it: no cover.
+> - a VISIBLE frame that holds the target whole and reaches beyond it HIDES it, when the target is NOT VISIBLE and is an
+>   accessibility element: a cover, its order untold;
+> - a frame that is NOT VISIBLE and lies whole in the VISIBLE target draws nothing over it: no cover.
 >
-> Flags alike, or not said, decide nothing. (`src/ui-tree/frame-shown.ts`)
+> Each only where nothing else explains the flag that is `0`. Else, and where the flags are alike or not said, the rule
+> says nothing and the shapes judge as before. (`src/ui-tree/frame-shown.ts`)
 
-- **Two flags that disagree, never one.** Residual 2 stands: `isVisible="0"` alone is no geometric truth.
-- **The order stays untold**, so a screenshot that shows the target on top still lifts the refusal (ADR 0024). A tap on K,
-  V or I costs that one screenshot.
-- **The first half does not apply where something else says why the target is invisible** (`hidingFrames`): its centre is
-  off the screen or past a scroll view that holds it; it is under the keyboard's band, or under a node past the run that
-  draws there; or it is a toolbar with nothing in it. Without this, two captures got a false cover: myport's login
-  button under the keyboard's bar, its card's footer visible above the bar, and Contacts' empty `Toolbar`.
-- **`ui_snapshot` does not print the flag** (`UiNode.sourceVisible`), so a tree replayed from its output has none, and
-  neither half applies there.
+- **Two nodes' flags that disagree, never one.** Residual 2 stands: `isVisible="0"` alone is no geometric truth.
+- **What else explains the flag**: other visible nodes of the run, the keyboard, and nodes past the run that draw there,
+  when together they lie over ALL of the node. A target may be filled by its own button or image, and a frame may be a
+  cover filled by its own content. A node over the centre alone explains nothing: `H.slot`'s centre lies under H, and WDA
+  calls it visible. For the target, so does its centre lying off the screen or past a scroll view that holds it.
+- **Why the target must be an accessibility element.** React Native nests the content of an `accessible` View (ADR 0015's
+  A230 amendment), so nothing listed beside one is its content. A plain View's content is: O lies over `O.slot` just as
+  K's cover lies over K. So do the field wrappers of myport's login, `0` around fields that show.
+- **A frame of the target's own size**, to within a pixel, is not judged: every measured cover reaches beyond its target.
+- **No screenshot lifts it.** Held whole by its cover, the target shows no band beside it to be known by, so none is
+  taken (`src/ui-tree/eyes.ts#pairQuestion`); the refusal says to look at one.
+- **A moved tap keeps off such a frame, whatever explains the flag** (`Exposure.aimedClearOf`): a button past the run over
+  K's centre does not send the tap to another part of K.
+- **`ui_snapshot` does not print the flags** (`UiNode.sourceVisible`, `UiNode.sourceAccessible`), so a tree replayed from
+  its output has none, and neither half applies there.
 
 Rejected: reading the flag of any node, or of the target alone — the captures above that show it `0` for a drawn node.
 
-Residuals: a target hidden by something WDA does not list, or lists with no name, whose visible wrapper lies beside it is
-refused naming the wrapper; the refusal is right, the name is not. rn-wrapper's `O.slot`, itself asked for as a target, is
-now refused under O, which is drawn over it.
+Residuals, each judged as with no flags, so a cover there still reads clear: a plain View under a cover; a cover of
+exactly the target's size; a cover with content of its own listed over all of the target. And a target hidden by something
+WDA does not list, whose visible wrapper lies beside it, is refused naming the wrapper; the refusal is right, the name is
+not. No lab cell has any of these.
 
 ## Residuals accepted
 

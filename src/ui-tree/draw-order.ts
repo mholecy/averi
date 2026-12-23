@@ -1,7 +1,7 @@
 import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, STRUCTURAL_ROLES, type DrawnOverStrip, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
-import { hidingFrames, unshownInside } from './frame-shown.js';
+import { framesOver, NO_FRAMES_OVER, unshownInside, type FramesOver } from './frame-shown.js';
 import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
@@ -343,7 +343,8 @@ export interface Exposure {
   readonly largest?: Rect;
   /**
    * The peers listed before it in reading order that overlap it (reading-order.ts#ReadingOrder's `listedBefore`) and meet what
-   * shows of it, which the pieces `largest` is chosen from are cut clear of — in the list's order; empty when none meets it. Covers or not: one that is no cover
+   * shows of it, which the pieces `largest` is chosen from are cut clear of — in the list's order; empty when none meets it. With its centre
+   * covered, the frames shown over it while it is not (frame-shown.ts#FramesOver) after them. Covers or not: one that is no cover
    * (it holds no part of its centre) still counts in `shows`, so a sentence quoting `largest` names these.
    */
   readonly aimedClearOf: readonly UiNode[];
@@ -436,8 +437,10 @@ interface SeenFor extends Seen {
   readonly labelOverhang: number;
   /** What the target's listing, given in reading order, says of its order against its siblings (reading-order.ts#readingOrderOf): the break never excuses its `coversAfter`. */
   readonly readingOrder: ReadingOrder;
-  /** The sibling frames that hide the target by the source's visibility (frame-shown.ts#hidingFrames), found on first use. */
-  readonly hiding: () => ReadonlySet<Placed>;
+  /** The sibling frames over the target by the source's flags (frame-shown.ts#framesOver), found on first use. */
+  readonly framesOver: () => FramesOver;
+  /** The frame lies in the target and is not shown, by the source's flags (frame-shown.ts#unshownInside). */
+  readonly unshown: (p: Placed) => boolean;
   /** The order a screenshot saw (`drawOrder`'s `orderSeen`), when the caller looked: the `seenClear` row's evidence. */
   readonly orderSeen: SeenOrder | undefined;
 }
@@ -715,7 +718,7 @@ const NOT_DRAWN = {
    */
   structural: {
     drawnOver: ({ node }) => STRUCTURAL_ROLES.has(node.role) && node.children.length === 0 && !node.label && !node.value,
-    target: (placed, about) => !about.hiding().has(placed) && (unshownInside(placed, about.target, about.ancestry) || frameExcused('structural', placed, about)),
+    target: (placed, about) => !about.framesOver().hiding.has(placed) && (about.unshown(placed) || frameExcused('structural', placed, about)),
   },
 
   /**
@@ -1210,11 +1213,10 @@ const NOT_DRAWN = {
    * its accessibility twin at one frame (the fill's `sameField` twins,
    * tests/interact/fill.test.ts) — or a wrapper of the target's size, not a
    * bar drawn over part of it. Residual, stated: an overlay of exactly the
-   * target's frame (a disabled-state scrim cut to a button) is not seen,
-   * unless WDA's visibility says it hides the target (frame-shown.ts).
+   * target's frame (a disabled-state scrim cut to a button) is not seen.
    */
   sameFrame: {
-    target: (placed, { target, hiding }) => sameRect(placed.node.rect, target.node.rect) && !hiding().has(placed),
+    target: ({ node }, { target }) => sameRect(node.rect, target.node.rect),
   },
 
   /**
@@ -1716,22 +1718,22 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       padsTouchTargets,
       labelOverhang: overhang,
       orderSeen,
+      unshown: (p: Placed) => unshownInside(order, p, target, ancestry),
     };
     // Whether a sibling listed either side of the target draws over it, for the listing's untold peers
     // (reading-order.ts#peersOf): the `target` column's rows but `onTarget` (`PEER_ROWS`), judged with no reading order
     // of its own — the order is what is being asked — and the target field's own floating label excused (`ownLabelOf`,
     // ADR 0014's relation the other way round).
-    // The frames that hide it are found with the same rows, judged with none found: a node past the run is no such frame.
-    let hidden: ReadonlySet<Placed> | undefined;
-    const hiding = (): ReadonlySet<Placed> =>
-      (hidden ??= hidingFrames(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, hiding: () => new Set() })));
-    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, hiding };
+    // The frames over it are found with the same rows, judged with none found: a node past the run is no such frame.
+    let found: FramesOver | undefined;
+    const over = (): FramesOver => (found ??= framesOver(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, framesOver: () => NO_FRAMES_OVER })));
+    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, framesOver: over };
     const drawn = (p: Placed): boolean => !ownLabelOf(p, target, overhang) && drawsAsPeer(p, unordered);
     return {
       ...base,
-      hiding,
+      framesOver: over,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: hiding() }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: over().hiding }, pinnedTargets, orderSeen));
       },
     };
   };
@@ -1884,11 +1886,13 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);
       const meetsWhatShows = (p: Placed): boolean => pieces.some((piece) => rectIntersection(piece, p.node.rect) !== undefined);
-      // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on top is not told.
-      const aimedClearOf = (peers?.listedBefore ?? []).filter(meetsWhatShows);
       const centre = tapPoint(node);
       const onCentre = shown !== undefined && containsPoint(shown, centre);
       const centreCover = onCentre ? coverAtPoint(covers, centre) : undefined;
+      // A moved tap never lands on a control listed before it in reading order that overlaps it, cover or not: which is on
+      // top is not told; nor under a frame shown over a target that is not (frame-shown.ts#framesOver), cover or not.
+      const mayLieOver = new Set([...(peers?.listedBefore ?? []), ...(centreCover === undefined ? [] : (about?.framesOver().frames ?? []))]);
+      const aimedClearOf = [...mayLieOver].filter(meetsWhatShows);
       // Nor on a control the rows excuse as the target's content: it takes the tap itself.
       const aimedOffControls =
         about === undefined || (onCentre && centreCover === undefined)

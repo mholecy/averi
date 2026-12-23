@@ -57,6 +57,8 @@ The row is `ui-tree/draw-order.ts`'s `flatListReadingOrder`, and only the `targe
    applying to every WDA run in reading order, SwiftUI's and UIKit's too; the amendment "React Native's covers listed before
    the target" below): idb lists no bare View, and reads a cover above its flat list's top-bar line as the bar — the lab's
    rn-banner under idb: every tap `Tapped`, every colour assert passing on the cover. Remedy: `treeSource: wda`.
+   Nor does it list anything inside a View that is one accessibility element (`accessible`): the lab's rn-wrapper A is
+   `not found` under idb, its labelled wrapper listed alone (2026-12-23).
 5. **React Native's role-carrying container whose children all carry roles leaves LR4's lie on Android** (D75 round 1;
    numbered 2026-11-11, D85; the amendment "Android Views list children by location" below, its React Native role
    residual; NARROWED 2026-11-12 by A42a, the amendment "A View with a ViewGroup child hosts no provider" below): a View
@@ -1067,8 +1069,12 @@ the frame's top. It was wrong both ways:
 
 ### Decision
 
-1. **A run stays sorted where a node starts less than 8 pt higher than the one before it and lies further right**
-   (`wda-source.ts#listedAfter`): WDA lists one row's nodes from left to right. Measured: 6 pt in both cells.
+1. **A run stays sorted where a node of the same row starts less than 8 pt higher than the one before it and further
+   right** (`wda-source.ts#listedAfter`): WDA lists one row's nodes from left to right. Of the same row is a node that
+   lies beside the one before it, with no column in common (rn-wrapper B and `V.cover`), or a link on its row: no control,
+   the two middles level to within a point (rn-row; without this half its links are not asked about). Measured: 6 pt in
+   both cells. A button that starts 5 pt above its own background, listed after it, is neither: the run keeps its order as
+   draw order, and the button is clear.
 2. **WDA's visibility tells a sibling frame that hides the target from one that does not**
    (`src/ui-tree/frame-shown.ts`; ADR 0019's amendment of this day has the rule and its guards).
 3. **The link is asked about under WDA too** (`dialect.ts#TreeDialect`, `listsLinksBeside`), the wrapper is not. The
@@ -1081,9 +1087,10 @@ Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 o
 ### Residuals
 
 - **M passes under its real cover**, as on Android (ADR 0024, residual 8); the reply names the cover. S stays refused.
-- **More runs are marked than before.** In Contacts' list the `Section index` joins its neighbours' run, and the header
-  it already lay under is now a cover of untold order.
-- **The slack is a number measured on two cells.** A layout whose drawing order goes up by less than 8 pt and to the
-  right reads as a row.
+- **Rows the slack leaves out**: one whose link starts 8 pt or more above it, and one laid from right to left, whose next
+  node lies further left. Either ends the run's order, and a cover listed before its target anywhere in that run reads
+  clear, as K, V and I did.
+- **The slack is a number measured on two cells.** A plain View centred on the one drawn before it, less than 8 pt taller
+  at the top, reads as its link.
 - **rn-row is not in the golden corpus on iOS**: its P is faded at the top (the record's index.txt). It waits for a
   capture of the moved cell; the replays run on the record until then (tests/verify/eyes-listed-beside-wda.test.ts).

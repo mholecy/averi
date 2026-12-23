@@ -20,7 +20,7 @@ Two rules, each enough:
   the same row and further left; the sort check took one higher top for "not sorted". Without the mark, a cover listed
   before its target is not asked about.
 - With the mark, the cover still holds the target whole, which is also the shape of React Native's own wrapper, listed
-  beside its content. The frames cannot tell the two apart. WebDriverAgent's visibility does: the cover 1, the target 0.
+  beside its content. The frames cannot tell the two apart. WebDriverAgent's visibility does: the cover 1, the target 0, and the target is an accessibility element, beside which React Native lists no content.
 
 ## Not covered
 

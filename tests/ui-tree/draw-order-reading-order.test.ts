@@ -130,13 +130,9 @@ describe('over every iOS tree of the committed fixtures: the untold covers liste
       // them over their bottom (neither is a target anyone taps: the same tap point, only the order's kind moves)…
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #14 under container 0,116 402x764 #17',
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #16 under container 0,116 402x764 #17',
-      // …a screen's bare layer WDA says is not visible under the visible one of its own frame (frame-shown.ts), here and
-      // under blur-menu-unhidden's backdrop: neither is a target anyone taps…
-      'wda-capture-springboard-after-open-in-cancel.json: container 0,0 402x874 #3 under container 0,0 402x874 #166',
       'blur-menu-grouped.idb.json#0: lab.blur-menu-grouped.W under lab.blur-menu-grouped.C',
       'blur-menu-stacked.idb.json#0: lab.blur-menu-stacked.W under lab.blur-menu-stacked.C',
       'blur-menu-unhidden.idb.json#0: lab.blur-menu-unhidden.W under lab.blur-menu-unhidden.C',
-      'blur-menu-unhidden.wda.json: container 0,0 402x874 #6 under container 0,0 402x874 #11',
       // the ungrouped menu: its rows listed between the targets, no break before C — untold without the rule too
       'blur-menu.idb.json#0: lab.blur-menu.W under lab.blur-menu.C',
       'blur-menu.wda.json: lab.blur-menu.W under lab.blur-menu.C',
@@ -281,18 +277,30 @@ describe("the parsers mark a listing given in reading order (UiNode.readingOrder
     expect(run.readingOrder).toBeUndefined();
   });
 
-  it('WDA: a node less than 8 points above the one listed before it, and further right, is of its row; 8 above, or not further right, ends the order', () => {
-    const marked = (x: number, y: number) => {
-      const at = (rect: UiNode['rect']) => node({ role: 'container', rect });
-      const run = node({ role: 'container', rect: IPHONE, children: [at({ x: 31, y: 224, width: 340, height: 32 }), at({ x, y, width: 67, height: 44 })] });
-      return markWdaDialect(run).readingOrder;
-    };
-    expect(marked(292, 218), 'rn-row T').toBe(true);
-    expect(marked(292, 217)).toBe(true);
-    expect(marked(292, 216)).toBeUndefined();
-    expect(marked(32, 218)).toBe(true);
-    expect(marked(31, 218)).toBeUndefined();
-    expect(marked(0, 224), 'no higher: wherever it starts').toBe(true);
+  describe('WDA: a node less than 8 points above the one listed before it, and further right, is of its row', () => {
+    const marked = (second: Partial<UiNode>, first: UiNode['rect'] = { x: 31, y: 224, width: 340, height: 32 }) =>
+      markWdaDialect(node({ role: 'container', rect: IPHONE, children: [node({ role: 'container', rect: first }), node({ role: 'container', ...second })] })).readingOrder;
+
+    it('when it lies beside it', () => {
+      const B = { x: 31, y: 736, width: 106, height: 44 };
+      const right = (x: number, y: number): Partial<UiNode> => ({ role: 'button', rect: { x, y, width: 106, height: 50 } });
+      expect(marked(right(148, 730), B), 'rn-wrapper B, V.cover').toBe(true);
+      expect(marked(right(137, 729), B)).toBe(true);
+      expect(marked(right(136, 730), B), 'over it by a point').toBeUndefined();
+      expect(marked(right(148, 728), B), '8 above').toBeUndefined();
+      expect(marked(right(0, 730), { ...B, x: 148 }), 'a row laid right to left').toBeUndefined();
+      expect(marked(right(0, 736), B), 'no higher: wherever it starts').toBe(true);
+    });
+    it('or when it is no control and centred on it, as a link on its row; a button over its background is not', () => {
+      const link = (r: Partial<UiNode['rect']>): Partial<UiNode> => ({ rect: { x: 292, y: 218, width: 67, height: 44, ...r } });
+      expect(marked(link({})), 'rn-row T').toBe(true);
+      expect(marked(link({ height: 46 })), 'a point off the middle').toBe(true);
+      expect(marked(link({ height: 47 }))).toBeUndefined();
+      expect(marked(link({ y: 216, height: 48 })), '8 above').toBeUndefined();
+      expect(marked(link({ x: 31 })), 'not further right').toBeUndefined();
+      expect(marked({ ...link({}), role: 'button' })).toBeUndefined();
+      expect(marked({ role: 'button', rect: { x: 40, y: 295, width: 170, height: 60 } }, { x: 20, y: 300, width: 200, height: 60 })).toBeUndefined();
+    });
   });
 });
 

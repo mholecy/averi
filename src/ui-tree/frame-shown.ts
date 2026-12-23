@@ -1,6 +1,6 @@
-import { KEYBOARD_ROLE, STRUCTURAL_ROLES } from '../adapters/types.js';
-import { containsPoint, rectWithin } from './geometry.js';
-import { itemless, type Placed } from './placed.js';
+import { KEYBOARD_ROLE, sameRectWithinPixel, STRUCTURAL_ROLES, type Rect } from '../adapters/types.js';
+import { containsPoint, rectWithin, subtract } from './geometry.js';
+import type { Placed } from './placed.js';
 import { listsNestedReadingOrder } from './reading-order.js';
 import { tapPoint } from './selectors.js';
 
@@ -8,8 +8,9 @@ import { tapPoint } from './selectors.js';
  * WHAT THE SOURCE SHOWS OF A FRAME AND ITS SIBLING (types.ts#UiNode.sourceVisible: WDA's flag). In a nested run in reading
  * order (reading-order.ts#listsNestedReadingOrder) React Native's wrapper of a target and a cover over it can have the
  * same two frames: the lab's rn-wrapper H, in its slot, and K, under its cover. The flags of the two tell them apart
- * where they differ. Asked of a childless structural frame against a sibling target only; flags alike or unsaid say
- * nothing, and the shapes judge alone (placed.ts#FRAME_EXCUSES).
+ * where only one thing explains them. Asked of a childless structural frame against a sibling target only; where the
+ * flags are alike, unsaid, or explained by something else too, they say nothing, and the shapes judge alone
+ * (placed.ts#FRAME_EXCUSES).
  * docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md (its amendment of 2026-12-23)
  */
 
@@ -22,34 +23,57 @@ const besideInRun = (frame: Placed, target: Placed, ancestry: boolean): boolean 
   STRUCTURAL_ROLES.has(frame.node.role) &&
   frame.node.children.length === 0;
 
-/**
- * `frame` is not visible and lies whole in the visible `target`: it draws nothing over it — a wrapper that starts inside
- * its content (rn-wrapper O).
- */
-export const unshownInside = (frame: Placed, target: Placed, ancestry: boolean): boolean =>
-  frame.node.sourceVisible === false && target.node.sourceVisible === true && besideInRun(frame, target, ancestry) && rectWithin(frame.node.rect, target.node.rect);
+/** `others` together lie over all of `rect`: they alone explain that a node there is not visible. */
+const over = (rect: Rect, others: readonly Placed[]): boolean =>
+  others.reduce<Rect[]>((left, p) => left.flatMap((piece) => subtract(piece, p.node.rect)), [rect]).length === 0;
 
 /**
- * The frames that HIDE `target`: each visible and holding it whole, while the target is not visible and nothing else says
- * why (rn-wrapper K, V, I). Their order against it stays untold (reading-order.ts#peersOf): the flag is one hit test's
- * word, and a screenshot may still show the target on top.
- *
- * Something else says why, and the frame is the target's own wrapper showing past it, when the target's centre lies off
- * the screen or past a scroll view that holds it; or under the keyboard's band, or a node past the run that draws there
- * (`draws`) — myport's login button under the keyboard's bar, its card's footer visible above that bar
- * (tests/fixtures/wda-source-myport-login-keyboard-bar.json); or when the target is a toolbar with nothing in it to show
- * (tests/fixtures/wda-capture-contacts-new-contact.json).
+ * `frame` is not visible, lies whole in the visible `target`, and nothing else shown beside them lies over all of it: it
+ * draws nothing over the target — a wrapper that starts inside its content (rn-wrapper O). With such a node it may be a
+ * cover filled by its own content.
  */
-export function hidingFrames(order: readonly Placed[], target: Placed, ancestry: boolean, draws: (p: Placed) => boolean): ReadonlySet<Placed> {
-  const { node, parent } = target;
-  if (node.sourceVisible !== false || parent === undefined) return NONE;
-  const frames = order.slice(parent.at + 1, parent.end).filter((p) => p.node.sourceVisible === true && besideInRun(p, target, ancestry) && rectWithin(node.rect, p.node.rect));
-  if (frames.length === 0 || itemless(node)) return NONE;
-  const centre = tapPoint(node);
-  const at = (p: Placed): boolean => containsPoint(p.node.rect, centre);
-  for (let p: Placed | undefined = target.scroller; p !== undefined; p = p.scroller) if (!at(p)) return NONE;
-  const elsewhere = !at(order[0]) || order.some((p) => at(p) && (p.node.role === KEYBOARD_ROLE || (p.at >= parent.end && draws(p))));
-  return elsewhere ? NONE : new Set(frames);
+export const unshownInside = (order: readonly Placed[], frame: Placed, target: Placed, ancestry: boolean): boolean =>
+  frame.node.sourceVisible === false &&
+  target.node.sourceVisible === true &&
+  besideInRun(frame, target, ancestry) &&
+  rectWithin(frame.node.rect, target.node.rect) &&
+  !over(frame.node.rect, inRunOf(order, target).filter((p) => p !== target && p !== frame && p.node.sourceVisible === true));
+
+/** What the run of `target` lists, at any depth. */
+const inRunOf = (order: readonly Placed[], { parent }: Placed): readonly Placed[] => (parent === undefined ? [] : order.slice(parent.at + 1, parent.end));
+
+/** The frames beside a target that hold it whole and are shown where it is not, and what they are to it. */
+export interface FramesOver {
+  /** No moved tap may land under one (draw-order.ts#Exposure.aimedClearOf), whatever explains the flag. */
+  readonly frames: ReadonlySet<Placed>;
+  /** Those of them that HIDE the target, nothing else explaining the flag: covers, their order untold (reading-order.ts#peersOf). */
+  readonly hiding: ReadonlySet<Placed>;
 }
 
-const NONE: ReadonlySet<Placed> = new Set();
+/**
+ * The frames over `target` (`FramesOver`): each visible, holding it whole and reaching beyond it, while the target is
+ * an accessibility element (types.ts#UiNode.sourceAccessible) and not visible (rn-wrapper K, V, I). React Native lists
+ * nothing of such an element's beside it, so the frame is no content of the target's — as O is of `O.slot`, a plain
+ * View. A frame of the target's own size is not told from one.
+ *
+ * They hide it unless something else explains the flag, the frame then being maybe its own wrapper: the target's centre
+ * lies off the screen or past a scroll view that holds it; or other visible nodes of the run, the keyboard, and nodes
+ * past the run that draw there (`draws`) lie over all of it together. A button over its centre alone does not.
+ */
+export function framesOver(order: readonly Placed[], target: Placed, ancestry: boolean, draws: (p: Placed) => boolean): FramesOver {
+  const { node, parent } = target;
+  if (node.sourceVisible !== false || node.sourceAccessible !== true || parent === undefined) return NO_FRAMES_OVER;
+  const run = inRunOf(order, target);
+  const shown = run.filter((p) => p !== target && p.node.sourceVisible === true);
+  const frames = new Set(shown.filter((p) => besideInRun(p, target, ancestry) && rectWithin(node.rect, p.node.rect) && !sameRectWithinPixel(node.rect, p.node.rect)));
+  if (frames.size === 0) return NO_FRAMES_OVER;
+  const centre = tapPoint(node);
+  let clipped = !containsPoint(order[0].node.rect, centre);
+  for (let p: Placed | undefined = target.scroller; p !== undefined; p = p.scroller) clipped ||= !containsPoint(p.node.rect, centre);
+  const past = order.filter((p) => p.node.sourceVisible !== false && (p.node.role === KEYBOARD_ROLE || (p.at >= parent.end && draws(p))));
+  const explained = clipped || over(node.rect, [...shown.filter((p) => !frames.has(p)), ...past]);
+  return { frames, hiding: explained ? new Set() : frames };
+}
+
+/** No frame over the target. */
+export const NO_FRAMES_OVER: FramesOver = { frames: new Set(), hiding: new Set() };
