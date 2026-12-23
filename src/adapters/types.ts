@@ -99,8 +99,8 @@ export interface DeviceScreen {
   /**
    * `gestureBand` of the screen held SIDEWAYS: the band's TOP edge down from
    * the turned screen's top (ios-screen-bands.ts#iosSidewaysGestureBand; 382
-   * on the 402x874 iPhone 17), for the same strokes. Unset where no inset is
-   * known for the size. Read only on a box wider than tall
+   * on the 402x874 iPhone 17), for the same strokes. Unset with a home button.
+   * Read only on a box wider than tall
    * (ui-tree/geometry.ts#gestureLine): the device's size does not say how it
    * is held, the tree's window does (ui-tree/usable-screen.ts#UsableScreen).
    */

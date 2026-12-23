@@ -67,6 +67,10 @@ describe('swipe response line', () => {
     expect(gestureZoneNote(up(201, 390), iphone)).toBeUndefined();
     expect(gestureZoneNote(up(201, 390), { ...iphone, width: 874, height: 402 })).toContain('(y ≥ 382)');
     expect(gestureZoneNote(right, { width: 402, height: 874, gestureBand: 840 })).toBeUndefined();
+    // A height the sideways screen does not have, at either end: the screen is upright, the stroke running off its side.
+    expect(gestureZoneNote({ from: { x: 50, y: 600 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
+    expect(gestureZoneNote({ from: { x: 50, y: 390 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
+    expect(gestureZoneNote({ from: { x: 50, y: 860 }, to: { x: 420, y: 860 } }, iphone)).toContain('(y ≥ 840)');
   });
 
   describe('sideGestureNote: a start in an Android side gesture inset moving mainly inward — the back gesture\'s shape (A228)', () => {

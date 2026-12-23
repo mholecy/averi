@@ -1524,9 +1524,10 @@ describe('iosSidewaysGestureBand — the same zone\'s top line on the screen hel
     }
   });
 
-  it('the other sizes with a home indicator as the measured ones, 20 pt, whichever way the size is said; none with a home button, none for a size not tabled', () => {
+  it('the other sizes with a home indicator as the measured ones, 20 pt, whichever way the size is said; none with a home button; 21, the largest published, for a size not tabled', () => {
     expect(iosSidewaysGestureBand({ width: 393, height: 852 })).toBe(373);
     expect(iosSidewaysGestureBand({ width: 1366, height: 1024 })).toBe(1004);
-    for (const size of [{ width: 375, height: 667 }, { width: 768, height: 1024 }, { width: 400, height: 900 }]) expect(iosSidewaysGestureBand(size)).toBeUndefined();
+    for (const size of [{ width: 375, height: 667 }, { width: 768, height: 1024 }]) expect(iosSidewaysGestureBand(size)).toBeUndefined();
+    expect([iosSidewaysGestureBand({ width: 400, height: 900 }), iosSidewaysGestureBand({ width: 900, height: 400 })]).toEqual([379, 379]);
   });
 });

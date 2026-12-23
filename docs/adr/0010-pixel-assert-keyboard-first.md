@@ -1481,8 +1481,8 @@ read by the strokes alone; the tap, the stop and the pixel assert keep `clearOfS
 | The keyboard-dismissal drag under a 14-pt bar at 860 | from y 846 | from y 830 |
 | Android, any | as D90 | unchanged (no `gestureBand`) |
 
-Landscape is not tabled (its bottom inset is 21 pt): the bands are read in portrait only, and on a box not taller than
-wide no line is drawn (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts (its gesture band describe),
+Landscape was not tabled here; A219 (below) measured its bottom inset, 20 pt, and draws the line there too. The system
+bands are still read in portrait only (D90's residual 7). Unit-pinned in tests/interact/stroke-plan.test.ts (its gesture band describe),
 tests/interact/flush-check.test.ts, tests/interact/keyboard-dismissal.test.ts and tests/mcp/tool-text.test.ts; the
 rounds in tests/interact/scroll-rounds.test.ts, the reply in tests/mcp/tools.test.ts, the table in
 tests/adapters/ios.test.ts.
@@ -1823,7 +1823,13 @@ All three were left out, so the strokes went over the screen box.
 **Decision.** Unnamed frames count as content when they run on past the scroll view on one axis
 (`src/ui-tree/scroll-containers.ts#contentAxis`, the evidence `scrollAxis` already reads: a frame past the edge by a
 quarter of the view's side, or a same-sized sibling going on past it). So the first two lists are main scrollers. Their
-strokes move frames, and the end proof reads where the frames end, so the call ends as over any list (ADR 0021).
+strokes move frames, and the end proof reads where the frames end, so the call ends as over any list (ADR 0021). Scroll
+indicators are left out of that evidence: `src/ui-tree/placed.ts#isScrollIndicator`'s shape with a name of its own, in
+any language, since an unnamed wrapper of bare rows has the same shape.
+
+A bare view ranks after every view that lists content, whatever its size, and by drawn area only among its own kind. It
+may be blank: ranked by area alone, a full-screen pager of three blank pages behind a named list `0,300 402x500` took
+the strokes the list had, and they were refused as `across`.
 
 - Not the bare rows themselves: rows that all fit have nowhere to scroll, and the screen box ends the call in two reads.
 - Not the scroll bars. The label's page count is words in the device's language. The thumb's frame is no substitute:
@@ -1833,7 +1839,9 @@ strokes move frames, and the end proof reads where the frames end, so the call e
 empty table's wrapper lies at its frame and is still left out.
 
 **Residuals.** A UIKit table of bare rows is still left out: nothing in the tree tells it from an empty one. A bare list
-that passes its frame by less than a quarter, with no row wholly past it, is left out too. Not run live: Gate C owed.
+that passes its frame by less than a quarter, with no row wholly past it, is left out too. On a
+screen whose real list is bare, a smaller view that names content (a chips row) is still the one stroked, as before.
+Not run live: Gate C owed.
 
 ## Amendment: A219 — the home indicator's zone on a screen held sideways (2026-12-23)
 
@@ -1860,16 +1868,18 @@ wrong action. So it stays, for the reasons A218 gives. A tap in the zone is the 
 
 **Decision.** `src/adapters/types.ts#DeviceScreen` carries `sidewaysGestureBand` beside `gestureBand`
 (`src/adapters/ios-screen-bands.ts#iosSidewaysGestureBand`: the shorter side less 20; 382 on the iPhone 17), for every
-tabled size with a home indicator: the measured ones and their class. A size not tabled gets none, as before.
+tabled size with a home indicator: the measured ones and their class. A size not tabled gets 21, the largest
+published, as upright it gets 34: never less room than measured.
 `src/ui-tree/geometry.ts#gestureTopOn` picks the line by the shape of the screen box: upright, sideways, or none on a
 square one. So every reader follows: the planned stroke, the probe, the `zone` stop, `within`, the scroll views named
 beside, and the keyboard-dismissal drag. No press lane is searched there still (D90's residual 7): the system bands are
 read upright only.
 
-A raw `swipe` reads no tree, so its ⚠ note takes the screen as sideways only when a coordinate lies past the upright
-width.
+A raw `swipe` reads no tree, so its ⚠ note takes the screen as sideways only when an x lies past the upright width and
+both ends lie at heights the sideways screen has: (50,600) → (420,600) on the iPhone 17 is an upright stroke.
 
 **Residuals.** (1) Sizes other than the four are taken by class; Apple published 21 for earlier iOS versions, a point
 more. (2) A raw swipe in the sideways zone whose coordinates all fit the upright screen gets no note. (3) An upright
 screen whose tree reads sideways (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs) gets the sideways line;
-its box is wrong already. (4) No planned stroke has been run on a sideways simulator.
+its box is wrong already. (4) An iPad split view: a 600x834 pane of the 834x1210 iPad held sideways reads upright, so
+its line is 1190 where the real one is 814, and a stroke there may touch down in the zone. (5) No planned stroke has been run on a sideways simulator.

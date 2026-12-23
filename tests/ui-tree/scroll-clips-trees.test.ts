@@ -468,6 +468,21 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     expect(ranked(wdaScreen([scrollView(view, rows(-300, 11))]))).toEqual([view]);
   });
 
+  it('a bare view ranks after every view that lists content, however large: by area only among its own kind (A188)', () => {
+    const frame = (rect: UiNode['rect']): UiNode => fakeNode({ role: 'container', rect });
+    const bare = (rect: UiNode['rect']) => scrollView(rect, [frame({ ...rect, height: rect.height * 3 })]);
+    const [small, large] = [r(0, 300, 402, 100), r(0, 300, 402, 500)];
+    const [bareSmall, bareLarge] = [r(0, 0, 402, 200), r(0, 0, 402, 874)];
+    expect(ranked(wdaScreen([bare(bareSmall), bare(bareLarge), scrollView(small), scrollView(large)]))).toEqual([large, small, bareLarge, bareSmall]);
+  });
+
+  it('a scroll indicator past the view\'s edge is no content that runs on (A188)', () => {
+    const view = r(0, 100, 402, 40);
+    const bar = fakeNode({ role: 'container', label: 'Vertical scroll bar, 1 page', rect: r(369, 100, 30, 60),
+      children: [fakeNode({ role: 'container', rect: r(393, 103, 3, 54) })] });
+    expect(ranked(wdaScreen([scrollView(view, [fakeNode({ role: 'container', rect: view }), bar])]))).toEqual([]);
+  });
+
   it('idb\'s flat list: untold — it lists no scroll view', async () => {
     const flat = parseIdbDescribeAll(await readFile(new URL(`${IOS_TRUTH}scroll-bounded.idb.json`, import.meta.url), 'utf8'));
     expect(clipsFor(flat).mainScrollViews(screenOf(flat), () => false)).toEqual({ kind: 'untold' });

@@ -226,6 +226,24 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     expect(failureOf(played, 'id:"nope"').message).toContain('ending at its bottom — content exhausted');
   });
 
+  it('a blank scroll view behind a list that names its rows does not take its strokes (A188): a full-screen pager of '
+    + 'blank pages, or a full-screen vertical one', () => {
+    const screen: Rect = { x: 0, y: 0, width: 402, height: 874 };
+    const frame = (rect: Rect): UiNode => node({ role: 'container', rect });
+    const pager = node({ role: 'scrollable', rect: screen, children: [0, 1, 2].map((i) => frame({ ...screen, x: i * 402 })) });
+    const page = node({ role: 'scrollable', rect: screen, children: [frame({ ...screen, height: 3000 })] });
+    const rows = Array.from({ length: 30 }, (_, i) => node({ role: 'text', label: `Row ${i}`, rect: { x: 0, y: 300 + i * 50, width: 402, height: 50 } }));
+    const list = node({ role: 'scrollable', rect: { x: 0, y: 300, width: 402, height: 500 }, children: rows });
+    for (const behind of [pager, page]) {
+      const tree = node({ role: 'container', unclippedFrames: true, rect: screen, children: [behind, list] });
+      const row: Row = { tree, found: [] };
+      const played = play({ ...IPHONE, direction: 'down', maxSwipes: 2 }, [row, row, row]);
+      const strokes = played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []));
+      const over = { from: { x: 201, y: 700 }, to: { x: 201, y: 400 } };
+      expect(strokes).toEqual([over, over]);
+    }
+  });
+
   it('Android: a target not in the tree over an empty RecyclerView (uiautomator marks it `scrollable="false"`, so '
     + 'nothing clips): no main scroller, the screen box, and two unchanged trees end the call — as before A178', () => {
     const dump = parseDump(`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>

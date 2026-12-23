@@ -175,12 +175,20 @@ export function iosGestureBand(screen: { width: number; height: number }): numbe
 const IOS_SIDEWAYS_INSET = 20;
 
 /**
+ * The sideways inset for a size the table does not hold: 21, the largest
+ * published, so no stroke starts in an indicator it was not told of (as
+ * `IOS_GESTURE_BAND_INSET` upright).
+ */
+const IOS_SIDEWAYS_INSET_UNKNOWN = 21;
+
+/**
  * The gesture band of a screen of this size held sideways: the TOP line of its
  * home indicator's zone there, the shorter side less `IOS_SIDEWAYS_INSET`
- * (382 on the 402x874 iPhone 17). Undefined with a home button, and for a size
- * `IOS_SAFE_AREA_BOTTOMS` does not hold: no stroke is kept off a zone guessed.
+ * (382 on the 402x874 iPhone 17), or less `IOS_SIDEWAYS_INSET_UNKNOWN` for a
+ * size `IOS_SAFE_AREA_BOTTOMS` does not hold. Undefined with a home button.
  */
 export function iosSidewaysGestureBand(screen: { width: number; height: number }): number | undefined {
-  const upright = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)] ?? 0;
-  return upright > 0 ? Math.min(screen.width, screen.height) - IOS_SIDEWAYS_INSET : undefined;
+  const upright = IOS_SAFE_AREA_BOTTOMS[portraitKey(screen)];
+  if (upright === 0) return undefined;
+  return Math.min(screen.width, screen.height) - (upright === undefined ? IOS_SIDEWAYS_INSET_UNKNOWN : IOS_SIDEWAYS_INSET);
 }

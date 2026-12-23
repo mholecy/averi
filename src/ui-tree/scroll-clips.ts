@@ -189,8 +189,9 @@ export interface Clips {
    *   (scroll-containers.ts#contentAxis: a list of bare rows, A188). WDA lists an empty table as a wrapper at its frame
    *   and its two indicators, and a stroke over one reads `blank` and proves nothing, where the screen box's two unchanged reads end the call
    *   (ADR 0021's A178 amendment) — ranked by the area of each DRAWN on `screen` —
-   *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
-   *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
+   *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, those of
+   *   bare rows after all that list content, ties in tree order (the outer before a nested one of its rect); one drawn
+   *   nowhere on it is left out. Drawn, not listed:
    *   WDA lists a scrolled list's content laid out past its frame (Contacts' list at `0,-437 402x1311`), and a nested
    *   list is drawn no larger than the one around it;
    * - `untold` on a tree that lists no ancestry: idb's flat list lists no scroll view.
@@ -579,19 +580,24 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     const isContent = (n: UiNode, parent: UiNode): boolean =>
       !isScrollIndicator(n, parent) &&
       ((!emptyFrame(n) && rectArea(n.rect) > 0) || n.children.some((c) => isContent(c, n)));
-    // Or wrappers of nothing that run on past the view's frame: rows that name nothing are listed so (A188).
-    const listsContent = (view: UiNode): boolean => view.children.some((c) => isContent(c, view)) || contentAxis(view) !== undefined;
+    const listsContent = (view: UiNode): boolean => view.children.some((c) => isContent(c, view));
+    // Wrappers of nothing that run on past the view's frame: rows that name nothing are listed so (A188).
+    // Its scroll indicators aside, each named (its label, in the device's language): an unnamed wrapper of bare rows has
+    // an indicator's shape otherwise.
+    const isNamedIndicator = (n: UiNode, parent: UiNode): boolean => isScrollIndicator(n, parent) && !emptyFrame(n);
+    const listsBareRows = (view: UiNode): boolean => contentAxis(view, isNamedIndicator) !== undefined;
     const drawnOn = (n: UiNode): number => {
       const drawnRect = drawnPart(n.rect, drawnIn(n));
       const on = drawnRect === undefined ? undefined : rectIntersection(drawnRect, screen);
       return on === undefined ? 0 : rectArea(on);
     };
     const ranked = scrollViewsOn(screen, ofKeyboard)
-      .filter(({ node }) => node.hidden !== true && listsContent(node))
-      .map(({ node }) => ({ node, area: drawnOn(node) }))
-      .filter(({ area }) => area > 0)
+      .filter(({ node }) => node.hidden !== true)
+      .map(({ node }) => ({ node, bare: !listsContent(node), area: drawnOn(node) }))
+      .filter(({ node, bare, area }) => area > 0 && (!bare || listsBareRows(node)))
+      // A bare view after every one that lists content: it may be blank, and its size is no sign it is the page's list.
       // Ties stay in tree order: Array.prototype.sort is stable.
-      .sort((a, b) => b.area - a.area);
+      .sort((a, b) => Number(a.bare) - Number(b.bare) || b.area - a.area);
     return { kind: 'drawn', views: ranked.map(({ node }) => node) };
   };
   return { cutChain, cutSliver, inScroller, drawnIn, scrollViewsOf, axesOf, toldOn, scrollViewsOn, contentToward, mainScrollViews };
