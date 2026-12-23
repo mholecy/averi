@@ -21,7 +21,9 @@ keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides 
 A232): a run sorted right to left is marked too — see "Amendment: a run may be sorted right to left" below. Amended 2026-12-23 (backlog
 A235): a moved tap keeps off a control in the target — see "Amendment: a moved tap keeps off a control in the target"
 below. Amended 2026-12-23 (backlog A236): a tap names the control at the target's centre — see "Amendment: a tap names
-the control at the target's centre" below.
+the control at the target's centre" below. Amended 2026-12-23 (backlog A230's iOS half): WebDriverAgent's run
+allows for a row's own nodes, and its visibility tells a wrapper from a cover — see "Amendment: WebDriverAgent's run of
+React Native's siblings" below.
 
 ## Context
 
@@ -68,7 +70,7 @@ The row is `ui-tree/draw-order.ts`'s `flatListReadingOrder`, and only the `targe
    marked since A42a — the lab's rn-banner-role (D77, captured live 2026-11-11 with every tap `Tapped` on the cover):
    every tap refused, every colour assert failing closed. No lab cell has the residual's shape.
 6. **A React Native wrapper that starts inside its content reads as drawn over it** (2026-12-22, A230; the lab's
-   rn-wrapper O): it lies whole in the target, as a badge or a banner would, so no question is asked and the refusal
+   rn-wrapper O, on Android; under WDA its visibility tells it): it lies whole in the target, as a badge or a banner would, so no question is asked and the refusal
    stands, saying it may be the element's own wrapper. See the A230 amendment.
 
 ## Amendment: covers listed before the target (2026-10-19, round 8)
@@ -87,7 +89,8 @@ container lists flat there too.
 
 - A listing is taken as in reading order where the parsers mark it (`UiNode.readingOrder`): idb on its flat list's
   root (`ios-tree-source.ts#markIdbDialect` — idb lists in reading order, this ADR); WDA on every node whose two or
-  more children's tops never decrease in the order listed (`wda-source.ts#markWdaDialect`). On WDA that is a SORT
+  more children's tops never decrease in the order listed (`wda-source.ts#markWdaDialect`; a row's own nodes allowed
+  for since 2026-12-23, the amendment "WebDriverAgent's run of React Native's siblings" below). On WDA that is a SORT
   CHECK, not a fact WDA states: most top-to-bottom layouts pass it, UIKit's (which lists in draw order) among them; a
   run listed out of top order is surely no reading order and keeps its order as draw order (Contacts' new-contact
   form, whose run lists an image at y 62 after a button at y 319). Android's trees are not marked.
@@ -868,8 +871,10 @@ rn-banner C. The tree lists a real cover and a wrapper alike, so no number separ
 to ask (`src/ui-tree/listed-beside.ts`); what the pixels must show is ADR 0024's A230 amendment. With no screenshot
 the refusal stands as before.
 
-**Only of a source measured to list so**: uiautomator's (`dialect.ts#TreeDialect.listsFlattenedBeside`). WDA's runs
-sorted by top hold SwiftUI's and UIKit's siblings too, and a labelled toast over a button had the wrapper's shape there.
+**Only of a source measured to list so**, each shape a property of the dialect (`dialect.ts#TreeDialect`): the wrapper's
+(`listsWrappersBeside`) is uiautomator's alone. WDA's runs sorted by top hold SwiftUI's and UIKit's siblings too, and a
+labelled toast over a button had the wrapper's shape there. The link's (`listsLinksBeside`) is WDA's too since
+2026-12-23 (the amendment "WebDriverAgent's run of React Native's siblings" below).
 
 - `ownWrapper`: a bare childless frame (`container`, `other`, labelled or not) of the target's nested reading-order run
   that holds it to within 2 tree units.
@@ -892,8 +897,7 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
 - **A narrow row whose own link holds the row's centre stays refused**: a tap on the row would press the link.
 - **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
-- **Under WDA the refusals stay.** Nothing is asked there: no iOS capture of the two cells exists. The bug note has the
-  command.
+- **Under WDA a wrapper is not asked about**: where its visibility does not tell it from a cover, the refusal stands.
 - **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) was not this
   amendment's: closed by A231, the next amendment.
 
@@ -1047,3 +1051,39 @@ Residuals:
 - **An Android view that takes touches without being clickable** (a gesture handler) reads as taking none: "the tap went
   to that" may then be wrong.
 - **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.
+
+## Amendment: WebDriverAgent's run of React Native's siblings (2026-12-23, backlog A230's iOS half)
+
+### Context
+
+The owner's measurement run captured rn-wrapper and rn-row on iOS 27.0
+(docs/truth/live-records/ios-measure/a230/). WDA lists React Native's wrapper, cover and link beside their target too, by
+the frame's top. It was wrong both ways:
+
+- rn-wrapper K, V and I, each under a real cover, were `Tapped`, and their colour asserts passed on the cover. The
+  list had lost its `readingOrder` mark: `V.cover` starts at 730, after B's 736, further right in the same row. Unmarked,
+  a cover listed first covers nothing. And a cover that holds its target whole reads as the target's wrapper.
+- rn-row T, B, W and L, with nothing over them, failed their colour asserts: the row's link was a cover, and nobody asked.
+
+### Decision
+
+1. **A run stays sorted where a node starts less than 8 pt higher than the one before it and lies further right**
+   (`wda-source.ts#listedAfter`): WDA lists one row's nodes from left to right. Measured: 6 pt in both cells.
+2. **WDA's visibility tells a sibling frame that hides the target from one that does not**
+   (`src/ui-tree/frame-shown.ts`; ADR 0019's amendment of this day has the rule and its guards).
+3. **The link is asked about under WDA too** (`dialect.ts#TreeDialect`, `listsLinksBeside`), the wrapper is not. The
+   pixels are judged as on Android (ADR 0024's A230 amendment).
+
+idb is left as it is: it lists no bare View (residual 4), so none of the covers of rn-wrapper is in its tree.
+
+Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 of the 1926 golden checks changed.
+
+### Residuals
+
+- **M passes under its real cover**, as on Android (ADR 0024, residual 8); the reply names the cover. S stays refused.
+- **More runs are marked than before.** In Contacts' list the `Section index` joins its neighbours' run, and the header
+  it already lay under is now a cover of untold order.
+- **The slack is a number measured on two cells.** A layout whose drawing order goes up by less than 8 pt and to the
+  right reads as a row.
+- **rn-row is not in the golden corpus on iOS**: its P is faded at the top (the record's index.txt). It waits for a
+  capture of the moved cell; the replays run on the record until then (tests/verify/eyes-listed-beside-wda.test.ts).

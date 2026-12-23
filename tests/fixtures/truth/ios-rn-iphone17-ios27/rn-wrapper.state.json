@@ -1,0 +1,146 @@
+{
+  "cell": "rn-wrapper",
+  "events": [],
+  "frames": {
+    "A": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 316
+    },
+    "A.slot": {
+      "height": 50,
+      "width": 340,
+      "x": 31,
+      "y": 310
+    },
+    "B": {
+      "height": 44,
+      "width": 106,
+      "x": 31,
+      "y": 736
+    },
+    "B.slot": {
+      "height": 50,
+      "width": 106,
+      "x": 31,
+      "y": 730
+    },
+    "D": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 490
+    },
+    "D.slot": {
+      "height": 56,
+      "width": 340,
+      "x": 31,
+      "y": 478
+    },
+    "H": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 148
+    },
+    "H.slot": {
+      "height": 50,
+      "width": 340,
+      "x": 31,
+      "y": 142
+    },
+    "I": {
+      "height": 44,
+      "width": 106,
+      "x": 265,
+      "y": 736
+    },
+    "I.cover": {
+      "height": 50,
+      "width": 106,
+      "x": 265,
+      "y": 730
+    },
+    "K": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 652
+    },
+    "K.cover": {
+      "height": 50,
+      "width": 340,
+      "x": 31,
+      "y": 646
+    },
+    "L": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 232
+    },
+    "L.slot": {
+      "height": 50,
+      "width": 340,
+      "x": 31,
+      "y": 226
+    },
+    "N": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 400
+    },
+    "N.slot": {
+      "height": 50,
+      "width": 340,
+      "x": 31,
+      "y": 394
+    },
+    "O": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 556
+    },
+    "O.slot": {
+      "height": 40,
+      "width": 340,
+      "x": 31,
+      "y": 560
+    },
+    "P": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 60
+    },
+    "P.slot": {
+      "height": 48,
+      "width": 340,
+      "x": 31,
+      "y": 56
+    },
+    "V": {
+      "height": 44,
+      "width": 106,
+      "x": 148,
+      "y": 736
+    },
+    "V.cover": {
+      "height": 50,
+      "width": 106,
+      "x": 148,
+      "y": 730
+    }
+  },
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  }
+}

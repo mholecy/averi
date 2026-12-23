@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
-import { parseWdaSource } from '../../src/adapters/wda-source.js';
+import { markWdaDialect, parseWdaSource } from '../../src/adapters/wda-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
@@ -130,9 +130,13 @@ describe('over every iOS tree of the committed fixtures: the untold covers liste
       // them over their bottom (neither is a target anyone taps: the same tap point, only the order's kind moves)…
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #14 under container 0,116 402x764 #17',
       'wda-capture-lab-form-keyboard.json: container 0,0 402x874 #16 under container 0,116 402x764 #17',
+      // …a screen's bare layer WDA says is not visible under the visible one of its own frame (frame-shown.ts), here and
+      // under blur-menu-unhidden's backdrop: neither is a target anyone taps…
+      'wda-capture-springboard-after-open-in-cancel.json: container 0,0 402x874 #3 under container 0,0 402x874 #166',
       'blur-menu-grouped.idb.json#0: lab.blur-menu-grouped.W under lab.blur-menu-grouped.C',
       'blur-menu-stacked.idb.json#0: lab.blur-menu-stacked.W under lab.blur-menu-stacked.C',
       'blur-menu-unhidden.idb.json#0: lab.blur-menu-unhidden.W under lab.blur-menu-unhidden.C',
+      'blur-menu-unhidden.wda.json: container 0,0 402x874 #6 under container 0,0 402x874 #11',
       // the ungrouped menu: its rows listed between the targets, no break before C — untold without the rule too
       'blur-menu.idb.json#0: lab.blur-menu.W under lab.blur-menu.C',
       'blur-menu.wda.json: lab.blur-menu.W under lab.blur-menu.C',
@@ -275,6 +279,20 @@ describe("the parsers mark a listing given in reading order (UiNode.readingOrder
     const contacts = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-contacts-new-contact.json', import.meta.url), 'utf8'));
     const run = [...everyNode(contacts)].find((n) => n.children.includes(byLabel(contacts, 'Remove photo')))!;
     expect(run.readingOrder).toBeUndefined();
+  });
+
+  it('WDA: a node less than 8 points above the one listed before it, and further right, is of its row; 8 above, or not further right, ends the order', () => {
+    const marked = (x: number, y: number) => {
+      const at = (rect: UiNode['rect']) => node({ role: 'container', rect });
+      const run = node({ role: 'container', rect: IPHONE, children: [at({ x: 31, y: 224, width: 340, height: 32 }), at({ x, y, width: 67, height: 44 })] });
+      return markWdaDialect(run).readingOrder;
+    };
+    expect(marked(292, 218), 'rn-row T').toBe(true);
+    expect(marked(292, 217)).toBe(true);
+    expect(marked(292, 216)).toBeUndefined();
+    expect(marked(32, 218)).toBe(true);
+    expect(marked(31, 218)).toBeUndefined();
+    expect(marked(0, 224), 'no higher: wherever it starts').toBe(true);
   });
 });
 

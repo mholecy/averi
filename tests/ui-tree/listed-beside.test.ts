@@ -32,7 +32,7 @@ describe('ownWrapper: a bare sibling that holds the target, to within rounding',
   it('only in a nested run in reading order, and only of a sibling', () => {
     expect(asked(slot(HELD), { readingOrder: undefined })).toBe(false);
     expect(asked(slot(HELD), {}, { flatList: true, paddedTouchTargets: undefined }), 'idb\'s flat list').toBe(false);
-    expect(asked(slot(HELD), {}, { unclippedFrames: true, paddedTouchTargets: undefined }), 'WDA, never measured').toBe(false);
+    expect(asked(slot(HELD), {}, { unclippedFrames: true, paddedTouchTargets: undefined }), 'WDA: its visibility tells a wrapper (frame-shown.ts)').toBe(false);
     const peer = slot(HELD);
     expect(ownWrapper(node({ role: 'application', rect: SCREEN, paddedTouchTargets: true, children: [peer, node({ role: 'container', rect: SCREEN, readingOrder: true, children: [target] })] }), target, peer)).toBeUndefined();
   });
@@ -79,7 +79,12 @@ describe('linkOnRow: a row\'s own link, listed after it', () => {
     expect(linkOnRow(run([l, r]), r, cover(l), SCREEN)).toBeUndefined();
     expect(asked(link(), { over: { readingOrder: undefined } })).toBeUndefined();
     expect(asked(link(), { root: { flatList: true, paddedTouchTargets: undefined } })).toBeUndefined();
-    expect(asked(link(), { root: { unclippedFrames: true, paddedTouchTargets: undefined } }), 'WDA, never measured').toBeUndefined();
+    expect(asked(link(), { root: { paddedTouchTargets: undefined } }), 'a tree no source marked').toBeUndefined();
+  });
+  it('under WDA too, which lists it so (rn-row T: 32 points tall, a 44-point link 6 past it each way)', () => {
+    const [r, l] = [row(rect(31, 224, 340, 32)), link(rect(292, 218, 67, 44))];
+    const wda = { rect: rect(0, 0, 402, 874), paddedTouchTargets: undefined, unclippedFrames: true } as const;
+    expect(linkOnRow(run([r, l], {}, wda), r, cover(l), wda.rect)).toBe(l);
   });
   it('a control, a picture, a row with children of its own: none', () => {
     expect(asked(link(LINK, { role: 'button' }))).toBeUndefined();

@@ -1,6 +1,7 @@
 import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, STRUCTURAL_ROLES, type DrawnOverStrip, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
+import { hidingFrames, unshownInside } from './frame-shown.js';
 import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
@@ -435,6 +436,8 @@ interface SeenFor extends Seen {
   readonly labelOverhang: number;
   /** What the target's listing, given in reading order, says of its order against its siblings (reading-order.ts#readingOrderOf): the break never excuses its `coversAfter`. */
   readonly readingOrder: ReadingOrder;
+  /** The sibling frames that hide the target by the source's visibility (frame-shown.ts#hidingFrames), found on first use. */
+  readonly hiding: () => ReadonlySet<Placed>;
   /** The order a screenshot saw (`drawOrder`'s `orderSeen`), when the caller looked: the `seenClear` row's evidence. */
   readonly orderSeen: SeenOrder | undefined;
 }
@@ -703,14 +706,16 @@ const NOT_DRAWN = {
    * uiautomator's in location order), a LEAF the app named (an
    * identifier) is drawn — React Native's View with a testID and nothing in it, a cover over the target (lab note LR3,
    * rn-banner's `C.cover`) — unless it holds a sibling of its own whole: WDA flattens an RN View's content into its
-   * siblings (myport's `login_username_field`). Elsewhere a named leaf stays excused (placed.ts#FRAME_EXCUSES).
+   * siblings (myport's `login_username_field`). WDA's visibility of a leaf and its sibling target goes
+   * first where it tells them apart (frame-shown.ts): a leaf that hides the target draws, one not shown inside it does
+   * not. Elsewhere a named leaf stays excused (placed.ts#FRAME_EXCUSES).
    * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-chrome.md
    * docs/bugs/2026-10-09-ios-wda-cell-background-and-textfield-scroll-bar-read-as-covers.md
    * docs/bugs/2026-10-19-lab-ios-wda-lists-react-native-views-by-their-frames-top-not-in-draw-order.md
    */
   structural: {
     drawnOver: ({ node }) => STRUCTURAL_ROLES.has(node.role) && node.children.length === 0 && !node.label && !node.value,
-    target: (placed, about) => frameExcused('structural', placed, about),
+    target: (placed, about) => !about.hiding().has(placed) && (unshownInside(placed, about.target, about.ancestry) || frameExcused('structural', placed, about)),
   },
 
   /**
@@ -1205,10 +1210,11 @@ const NOT_DRAWN = {
    * its accessibility twin at one frame (the fill's `sameField` twins,
    * tests/interact/fill.test.ts) — or a wrapper of the target's size, not a
    * bar drawn over part of it. Residual, stated: an overlay of exactly the
-   * target's frame (a disabled-state scrim cut to a button) is not seen.
+   * target's frame (a disabled-state scrim cut to a button) is not seen,
+   * unless WDA's visibility says it hides the target (frame-shown.ts).
    */
   sameFrame: {
-    target: ({ node }, { target }) => sameRect(node.rect, target.node.rect),
+    target: (placed, { target, hiding }) => sameRect(placed.node.rect, target.node.rect) && !hiding().has(placed),
   },
 
   /**
@@ -1641,7 +1647,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   const screen = screenOf(tree);
   const screenArea = rectArea(screen);
   const seen: Seen = { screenArea };
-  const { ancestry, padsTouchTargets, listsFlattenedBeside, tellsClicks } = dialectOf(tree);
+  const { ancestry, padsTouchTargets, listsWrappersBeside, tellsClicks } = dialectOf(tree);
   const minPiece = minTapPiece(screen);
   const overhang = labelOverhang(screen);
   const order = walkOf(tree);
@@ -1715,12 +1721,17 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     // (reading-order.ts#peersOf): the `target` column's rows but `onTarget` (`PEER_ROWS`), judged with no reading order
     // of its own — the order is what is being asked — and the target field's own floating label excused (`ownLabelOf`,
     // ADR 0014's relation the other way round).
-    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER };
+    // The frames that hide it are found with the same rows, judged with none found: a node past the run is no such frame.
+    let hidden: ReadonlySet<Placed> | undefined;
+    const hiding = (): ReadonlySet<Placed> =>
+      (hidden ??= hidingFrames(order, target, ancestry, (p) => drawsAsPeer(p, { ...base, readingOrder: NO_READING_ORDER, hiding: () => new Set() })));
+    const unordered: SeenFor = { ...base, readingOrder: NO_READING_ORDER, hiding };
     const drawn = (p: Placed): boolean => !ownLabelOf(p, target, overhang) && drawsAsPeer(p, unordered);
     return {
       ...base,
+      hiding,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: hiding() }, pinnedTargets, orderSeen));
       },
     };
   };
@@ -1868,7 +1879,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
           reach: { ...c.reach },
           order: { kind: peers?.unordered.has(c.placed) === true ? 'untold' : peers?.seenOver.has(c.placed) === true ? 'seenOver' : 'drawn' },
           presented: c.wholeScreen || about?.over.surface(c.placed) !== undefined,
-          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsFlattenedBeside, node, c.node, screenArea) && { mayBeWrapper: true as const }),
+          ...(c.placed.parent !== undefined && c.placed.parent === about?.target.parent && mayBeWrapper(c.placed.parent.node, listsWrappersBeside, node, c.node, screenArea) && { mayBeWrapper: true as const }),
         }));
       const pieces = covers.reduce<Rect[]>((left, cover) => left.flatMap((piece) => subtract(piece, cover.reach)), shown === undefined ? [] : [shown]);
       const area = rectArea(node.rect);

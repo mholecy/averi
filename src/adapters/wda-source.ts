@@ -183,9 +183,10 @@ export function appUnderSpringBoard(payload: unknown): { label: string | null; b
 
 /**
  * The WDA source's dialect, marked on its tree: on its root, every frame as laid out, a scroll view's content past its
- * frame too (UiNode.unclippedFrames); and on every node whose two or more children's tops never decrease in the order
- * listed, that run listed in READING order (UiNode.readingOrder) — SwiftUI's: the lab's in-screen menu lists its six
- * buttons `A 110, B 290, K 380, W 448, C 470, D 650` as siblings of one `Other`, W drawn over C by `zIndex`. A run
+ * frame too (UiNode.unclippedFrames); and on every node whose two or more children are listed by their tops, that run
+ * listed in READING order (UiNode.readingOrder) — SwiftUI's: the lab's in-screen menu lists its six
+ * buttons `A 110, B 290, K 380, W 448, C 470, D 650` as siblings of one `Other`, W drawn over C by `zIndex`. "By their
+ * tops" allows for one row's nodes, listed left to right though a later one starts a little higher (`listedAfter`). A run
  * listed out of that order is not reading order, so its order is kept as draw order. Siblings of the SAME top in such a
  * run are listed in draw order, which only `inWindowBackdrops` reads (its doc, ADR 0018's "an in-window backdrop");
  * the reading-order cover rule keeps that tie untold. THE marks: the parser sets
@@ -196,11 +197,20 @@ export function appUnderSpringBoard(payload: unknown): { label: string | null; b
 export function markWdaDialect<T extends UiNode>(tree: T): T {
   tree.unclippedFrames = true;
   for (const node of everyNode(tree)) {
-    const tops = node.children.map((child) => child.rect.y);
-    if (tops.length >= 2 && tops.every((top, i) => i === 0 || top >= tops[i - 1])) node.readingOrder = true;
+    const run = node.children;
+    if (run.length >= 2 && run.every((child, i) => i === 0 || listedAfter(child.rect, run[i - 1].rect))) node.readingOrder = true;
   }
   return tree;
 }
+
+/**
+ * How much higher than the node listed before it a node of the same row may start, in points (`listedAfter`). Measured on
+ * React Native's: 6 (the lab's rn-row, a 44-pt link centred on its 32-pt row; rn-wrapper's V.cover, beside B).
+ */
+const ROW_TOP_SLACK = 8;
+
+/** `rect` may follow `before` in a listing by tops: it starts no higher, or less than ROW_TOP_SLACK higher and further right. */
+const listedAfter = (rect: Rect, before: Rect): boolean => rect.y >= before.y || (before.y - rect.y < ROW_TOP_SLACK && rect.x > before.x);
 
 function unwrapEnvelope(value: unknown): WdaElement {
   if (isElement(value)) return value;
@@ -280,6 +290,7 @@ function toUiNode(el: WdaElement, marks: SourceMarks, inherited: Inherited): UiN
   if (hidden) node.hidden = true;
   if (/\bHeader\b/.test(el.traits ?? '')) node.heading = true;
   if (isZero(el.isEnabled)) node.disabled = true;
+  if (isOne(el.isVisible) || isZero(el.isVisible)) node.sourceVisible = isOne(el.isVisible);
   // WDA names a secure field by its type (types.ts#UiNode.secure): the lab's PIN is a `SecureTextField`.
   const secure = el.type === undefined ? undefined : SECURE_BY_TYPE.get(el.type);
   if (secure !== undefined) node.secure = secure;
@@ -622,7 +633,7 @@ function presentedScreen(window: WdaElement, appWindow: boolean): WdaElement | u
  *   `isVisible="0"` — WDA's own word that the screen beneath is covered, as over a sheet (blur-menu-unhidden; one
  *   lab cell, no app measured).
  * Why "listed after, at the same origin" is "drawn over": a run of siblings not in reading order is listed in draw
- * order already (`markWdaDialect`); in a run listed in READING order (tops never decreasing: ADR 0015, the order of
+ * order already (`markWdaDialect`); in a run listed in READING order (by their tops, `listedAfter`: ADR 0015, the order of
  * overlapping siblings untold), siblings of the SAME top are still listed in the order they are DRAWN, whatever order
  * they are declared in — measured (iPhone 17 simulator,
  * iOS 27.0, WDA 16.1.7, tests/fixtures/truth/ios-iphone17-ios27): blur-menu-grouped (declared card, backdrop, screen

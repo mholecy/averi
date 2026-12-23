@@ -112,13 +112,16 @@ describe('a heading listed before a target it overlaps, in a reading-order listi
   });
 });
 
-describe('the rule over every iOS tree of tests/fixtures: only the scroll-sticky R gains a heading as its cover', () => {
+describe('the rule over every iOS tree of tests/fixtures: the scroll-sticky R gains a heading as its cover, and Contacts\' index a further one', () => {
   const withoutHeadings = (n: UiNode): UiNode => {
     const { heading: _h, children, ...rest } = n;
     return { ...rest, children: children.map(withoutHeadings) };
   };
 
-  it('every target whose covers change with the headings marked is R, under the header', async () => {
+  // Contacts' `Section index`, a strip down the list's right edge, is covered by the later letters' headers by draw order,
+  // headings or not; with its run marked (a cell's separator listed a point above the cell, wda-source.ts#markWdaDialect)
+  // the `a` header listed before it joins them. Its standing is the same.
+  it('every target whose covers change with the headings marked is R, under the header, or that index', async () => {
     const gained: string[] = [];
     let judged = 0;
     for (const [file, tree] of await iosTrees()) {
@@ -136,6 +139,6 @@ describe('the rule over every iOS tree of tests/fixtures: only the scroll-sticky
       });
     }
     expect(judged).toBeGreaterThan(1000);
-    expect(gained).toEqual(['scroll-sticky.idb.json#0: lab.scroll-sticky.R under lab.scroll-sticky.header', 'scroll-sticky.wda.json: lab.scroll-sticky.R under lab.scroll-sticky.header']);
+    expect(gained.filter((g) => !g.startsWith('wda-capture-contacts-after-open-in-cancel.json: Section index under a, b, '))).toEqual(['scroll-sticky.idb.json#0: lab.scroll-sticky.R under lab.scroll-sticky.header', 'scroll-sticky.wda.json: lab.scroll-sticky.R under lab.scroll-sticky.header']);
   });
 });
