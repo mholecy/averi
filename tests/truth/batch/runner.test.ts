@@ -449,6 +449,12 @@ describe('the run\'s folders: one fresh run-<id> per wanted block, and the lab f
 });
 
 describe('a block\'s ctx: its steps, its lines, its folder (S1\'s steps.ts under the runner)', () => {
+  it('a need and a block get the commit the run started on (A234)', async () => {
+    const heads: string[] = [];
+    await go([plain('kf', { needs: ['android'], run: async (ctx) => (heads.push(ctx.head), ctx.verdict('PASS')) })], { needs: { android: async (c: NeedCtx) => (heads.push(c.head), { ok: true as const, how: 'up' }) } });
+    expect(heads).toEqual([HEAD, HEAD]);
+  });
+
   it('step, note, err and print land in the .out (and steps.log); each verdict line is printed before the SUMMARY', async () => {
     await go([plain('kf', { run: async (ctx) => (ctx.step('OK', 'kf probe'), ctx.note('NOTE kf noted'), ctx.print('kf printed'), ctx.err('kf erred'), ctx.verdict('PASS', 'ok')) })]);
     const before = outText().split('======== SUMMARY')[0];

@@ -47,6 +47,8 @@ export default {
     '!/docs/truth/live-records/',
     '/docs/truth/live-records/*',
     '!/docs/truth/live-records/android-k7-eyes-1.json',
+    // The owner's iOS measurement (A188, A192, A219, A230, A237): the trees and answers scoped tests read.
+    '!/docs/truth/live-records/ios-measure/',
     // A38a: the two idb describe-all records the backdrop sweep reads (tests/adapters/idb-presented-layer.test.ts).
     '!/docs/truth/live-records/ios-idb-held-no-spinner-describe-all-d30-1.json',
     '!/docs/truth/live-records/ios-idb-held-no-spinner-describe-all-nested-d30-1.json',
@@ -69,6 +71,10 @@ export default {
     '!/fixtures/apps/',
     '/fixtures/apps/*',
     '!/fixtures/apps/cells.json',
+    // A234: the React Native app's lockfile, whose Node range android-rn.test.ts reads. The lockfile only, never its node_modules.
+    '!/fixtures/apps/rn/',
+    '/fixtures/apps/rn/*',
+    '!/fixtures/apps/rn/package-lock.json',
     '!/package.json',
     '!/tsconfig.json',
     '!/tsconfig.test.json',

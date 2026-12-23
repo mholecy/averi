@@ -792,6 +792,13 @@ describe('the difference — what a missed read-back differs by, without content
     ['bullets, no clear: the held count rides along', { observed: '•••••', value: '123456', held: 0 }, { kind: 'masked', held: 0 }],
     ['bullets onto held bullets, no clear', { observed: '•'.repeat(32), before: '•'.repeat(20), value: 'x'.repeat(16), held: 20 }, { kind: 'masked', held: 20 }],
     ['bullets with clear: no held count (the clear emptied it)', { observed: '•••••', value: 'secret', clear: true, held: 4 }, { kind: 'masked', held: undefined }],
+    // A192: a placeholder that reads as typed characters do was shown at focus, so what the field held is not told.
+    ['bullets after a placeholder of bullets, no mask named: nothing held, or as many', { observed: '•••••', before: '••••', placeholder: '••••', value: 'secret', held: 0 }, { kind: 'masked', held: 0, orHeld: 4 }],
+    ['bullets after a placeholder of the source\'s own mask: the same', { observed: '•••••', before: '••••', placeholder: '••••', maskChar: '•', value: 'secret', held: 0 }, { kind: 'masked', held: 0, orHeld: 4 }],
+    ['bullets after a placeholder of another mask: nothing was held', { observed: '•••••', before: '****', placeholder: '****', maskChar: '•', value: 'secret', held: 0 }, { kind: 'masked', held: 0 }],
+    ['bullets after a placeholder of words: nothing was held', { observed: '•••••', before: 'PIN', placeholder: 'PIN', value: 'secret', held: 0 }, { kind: 'masked', held: 0 }],
+    ['bullets after another count than the placeholder\'s: what was held is told', { observed: '•••••', before: '••', placeholder: '••••', value: 'secret', held: 2 }, { kind: 'masked', held: 2 }],
+    ['bullets after a placeholder of bullets, with clear: nothing to hedge', { observed: '•••••', before: '••••', placeholder: '••••', value: 'secret', clear: true, held: 0 }, { kind: 'masked', held: undefined }],
     // 3. partly masked
     ['show-the-last-character (`•••••t`): lengths only, as many as typed and some bullets (D79)', { observed: '•••••t', value: 'secret' }, { kind: 'length', equal: { why: 'partly-masked' } }],
     ['show-the-last-character, one short: lengths only (D79 pin)', { observed: '••••t', value: 'secret' }, { kind: 'length' }],
