@@ -14,9 +14,10 @@ import {
   warnedSaid, allPassed, ASSERT_SUMMARY, ASSERTS_FAILED, bareEntry, callReply, claimsDone, claimsVisible, flowDone,
   dismissalCover, failedClosedUnchecked, firstLine, focusTextNotReadSaid, hedgesCut, keyboardUnlistedSaid,
   missedTarget, movedTap, namesKeyboard, notInTree, ownWords, readingOf, readSomething, screenChangedSaid,
-  screenUnchangedFor, UNCHANGED_PATTERNS, patternOf, scrollAdvice, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
+  screenUnchangedFor, UNCHANGED_PATTERNS, patternOf, scrollAdvice, ownWrapperSaid, snapshotNodes, swipesOf, turnsSaid, claimsTap, heldStill, refusedAfterDismissal,
 } from '../../scripts/truth/replies.js';
 import { refusalOf, type Typeable } from '../../src/adapters/typeable.js';
+import { ownContentText } from '../../src/ui-tree/listed-beside.js';
 import { revealText } from '../../src/ui-tree/sides.js';
 import { untriedSideText } from '../../src/interact/target-text.js';
 import { EDGES } from '../../src/ui-tree/geometry.js';
@@ -66,6 +67,22 @@ describe('presentedRemedySaid: the presented remedy in every wording src builds'
     expect(presentedRemedySaid(hinted)).toBe(false);
     expect(windowHintSaid(hinted)).toBe(true);
     expect(presentedRemedySaid('ERROR … — close it first; nothing was tapped')).toBe(false);
+  });
+});
+
+describe('ownWrapperSaid: the node read as the target\'s own wrapper, as src words it (listed-beside.ts#ownContentText)', () => {
+  const node = { role: 'other', label: null, identifier: 'lab.x.D.slot', rect: { x: 73, y: 617, width: 935, height: 154 } } as const;
+  const said = (as: 'link' | 'wrapper') => `Tapped id:"lab.x.D" (${ownContentText({ node, as })})`;
+
+  it('named by its id and rect, read as the wrapper: said, of that id alone', () => {
+    expect(ownWrapperSaid(said('wrapper'), 'lab.x.D.slot')).toBe(true);
+    for (const id of ['lab.x.D', 'lab.x.D.slo', 'x.D.slot', 'labxxxDxslot', 'lab.x.D.s.ot']) expect([id, ownWrapperSaid(said('wrapper'), id)]).toEqual([id, false]);
+  });
+
+  it('read as the target\'s own content, named only as a cover, or not named: not said', () => {
+    for (const reply of [said('link'), 'ERROR id:"lab.x.D" is overlapped by other id:lab.x.D.slot (73,617 935x154) at its centre (541,712)', 'Tapped id:"lab.x.D"']) {
+      expect(ownWrapperSaid(reply, 'lab.x.D.slot')).toBe(false);
+    }
   });
 });
 

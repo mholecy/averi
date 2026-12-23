@@ -23,7 +23,7 @@ views-drawn-over    A          fully visible         fully visible         Tappe
 views-drawn-over    B          refused, seen over    refused, seen over    refused, seen over
 
 *   Reached with the first rows clipped at the panel's top, where the run loses its reading-order mark: no order was
-    asked (backlog A231).
+    asked (backlog A231, fixed since: ../a231-cut-edges/).
 (1) Every pass under a wrapper names it. B is transparent on the white screen: told by its title.
 (2) A stop that passed before is not asked: no screenshot, the reply as before.
 (3) ADR 0024's stated residual: the cover, the row and the screen around them are one colour.

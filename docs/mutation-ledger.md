@@ -213,7 +213,7 @@ No earlier baseline: the latest, in scope.json, is its first.
 
 ## src/adapters/android-accessibility-order.ts
 
-No earlier baseline: the latest, in scope.json, is its first.
+- 100 % on 2026-11-09 (D75, compareByLocation and markLocationSorted; `npm run mutate -- --group core --force` at 0a52f450, cold): 47 mutants, 0 survived, 0 without coverage
 
 ## src/adapters/android-chooser.ts
 

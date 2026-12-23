@@ -290,8 +290,10 @@ golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, e
 `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s, backlog A34; 184
 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut, 194 since D89's
 card-tall); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes the
-larger of the two). It refuses to start with no serial, and the lab guard refuses any emulator that is not the lab AVD
-before anything is built. It also refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
+larger of the two). It drives the native lab app alone: the React Native app's cases, the two `cut-edge:` ones among
+them (`scripts/truth/live-cut-edge.ts`, backlog A231), run only by `scripts/truth/live.ts --app react-native`. It
+refuses to start with no serial, and the lab guard refuses any emulator that is not the lab AVD before anything is
+built. It also refuses a checkout whose HEAD is not `main`'s, or that has modified tracked files
 (`scripts/truth/batch/preconditions.ts#checkout`, which every batch shares), because every verdict it gives is main's. A
 branch that adds a live case measures its group's time with that group's own command, `node --import tsx
 scripts/truth/live.ts --serial emulator-5554 --groups <group>`, the branch's lab app built and installed first as
