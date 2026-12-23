@@ -20,8 +20,8 @@ import { node } from '../helpers/fake.js';
  */
 type Sibling = readonly [id: string, bounds: string, attributes?: string];
 const CLICKABLE = 'class="android.view.ViewGroup" clickable="true"';
-const dump = (siblings: readonly Sibling[]): UiNode =>
-  parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" resource-id="run" bounds="[0,200][1080,1200]">
+const dump = (siblings: readonly Sibling[], run = '[0,200][1080,1200]'): UiNode =>
+  parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" resource-id="run" bounds="${run}">
   ${siblings.map(([id, bounds, attributes = CLICKABLE]) => `<node ${attributes} resource-id="${id}" bounds="${bounds}"/>`).join('\n  ')}
 </node></node></hierarchy>`);
 
@@ -151,7 +151,7 @@ describe('a tap moved off a covered centre keeps off a sibling in the target tha
  * pinned at the screen's bottom is drawn over what scrolls under it (reading-order.ts#readingOrderOf), so the row under
  * it takes no tap there.
  */
-describe('a target pinned at the screen\'s bottom is not kept off the rows it is drawn over', () => {
+describe('a target pinned at the screen\'s bottom is kept off no row reaching past it, only off a control lying whole on it', () => {
   const SCREEN_IOS = { x: 0, y: 0, width: 402, height: 874 };
   const cell = (file: string): UiNode => {
     const text = readFileSync(new URL(`../fixtures/truth/ios-iphone17-ios27/${file}`, import.meta.url), 'utf8');
@@ -181,5 +181,35 @@ describe('a target pinned at the screen\'s bottom is not kept off the rows it is
     const scrolled = (await iosTrees()).find(([file]) => file === 'idb-swift-form-scrolled-under-top-bar.json#1')![1];
     expect(above(cell('tabbar-dense.idb.json'), 'lab.tabbar-dense.tab.cards').aimedOffControls).toEqual([]);
     expect(above(scrolled, 'BackButton').aimedOffControls).toEqual([]);
+  });
+
+  // The pin goes by shape, so a list's last row in the bottom band reads as pinned too.
+  it.each([['in the bottom band', 0], ['higher up', -1020]])('a control lying whole on the target is kept off, %s', async (_, dy) => {
+    const at = (l: number, t: number, r: number, b: number) => `[${l},${t + dy}][${r},${b + dy}]`;
+    const button = 'class="android.widget.Button" text="x"';
+    const tree = dump([['T', at(40, 2020, 1040, 2180), button], ['B', at(60, 2024, 500, 2170)], ['X', at(510, 2026, 800, 2190), button]], '[0,0][1080,2220]');
+    expect(byId(tree, 'run').readingOrder).toBe(true);
+    expect((await aimAt(tree)).point).toEqual({ x: 920, y: 2103 + dy });
+  });
+
+  it('the price: a small control scrolled whole beneath a pinned button moves the tap elsewhere, or refuses it', () => {
+    /** Where Continue's tap goes with a 60x50 control beneath it at each of `xs`, listed before it. */
+    const tapWith = (...xs: number[]) => {
+      const tree = cell('pinned-bar.wda.json');
+      const bar = [...everyNode(tree)].find((n) => n.identifier?.endsWith('.continue') === true)!;
+      const run = [...everyNode(tree)].find((n) => n.children.includes(bar))!;
+      run.children.splice(run.children.indexOf(bar), 0, ...xs.map((x) => node({ role: 'button', label: 'Info', rect: { x, y: 770, width: 60, height: 50 } })));
+      return under(tree, bar, { x: 92, y: 779, width: 218, height: 34 }).tapAt;
+    };
+    expect(tapWith()?.point).toEqual({ x: 58, y: 796 });
+    expect(tapWith(26)?.point).toEqual({ x: 344, y: 796 });
+    expect(tapWith(26, 312)).toBeUndefined();
+  });
+
+  it('a control lying whole on a flat list\'s chrome is kept off too', async () => {
+    const scrolled = (await iosTrees()).find(([file]) => file === 'idb-swift-form-scrolled-under-top-bar.json#1')![1];
+    const info = node({ role: 'button', label: 'Info', rect: { x: 32, y: 71, width: 12, height: 10 } });
+    scrolled.children.push(info);
+    expect(drawOrder(scrolled).exposure(byId(scrolled, 'BackButton'), { ...SCREEN_IOS, height: 82 }).aimedOffControls).toEqual([info]);
   });
 });

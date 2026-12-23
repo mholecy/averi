@@ -134,16 +134,18 @@ const takesTap = (node: UiNode): boolean => node.clickable === true || isInterac
  * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap
  * moved off its centre may not be aimed (draw-order.ts#Exposure.aimedOffControls), a cover of it or not. Each overlaps
  * it past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding it whole nor of its frame (its wrapper). None unless the run
- * is listed in reading order, and none for a target drawn over what it overlaps, as for its peers: one pinned at the
- * screen's bottom (`pinnedTargets`) or a flat list's chrome.
+ * is listed in reading order. For a target drawn over what it overlaps, one pinned at the screen's bottom
+ * (`pinnedTargets`) or a flat list's chrome, only those lying whole on it: both are told by place alone, so a list's last
+ * row counts as pinned, and a control on that row takes its tap.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a moved tap keeps off a control in the target")
  */
 export function controlsOn(order: readonly Placed[], about: Omit<ReadingOrderAbout, 'drawn'>, pinnedTargets: () => ReadonlyMap<Placed, number>): readonly Placed[] {
   const { target } = about;
-  if (target.parent === undefined || !listsInReadingOrder(target.parent.node) || flatListChrome(about) || pinnedTargets().has(target)) return [];
+  if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return [];
   const t = target.node.rect;
+  const drawnOver = flatListChrome(about) || pinnedTargets().has(target);
   return order.filter(
-    ({ parent, node }) => parent === target.parent && node !== target.node && takesTap(node) && overlapsPastSlack(node.rect, t) && !rectWithin(t, node.rect) && !sameRectWithinPixel(t, node.rect),
+    ({ parent, node }) => parent === target.parent && node !== target.node && takesTap(node) && overlapsPastSlack(node.rect, t) && !rectWithin(t, node.rect) && !sameRectWithinPixel(t, node.rect) && (!drawnOver || rectWithin(node.rect, t)),
   );
 }
 
