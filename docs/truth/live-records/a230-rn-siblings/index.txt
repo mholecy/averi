@@ -31,3 +31,6 @@ views-drawn-over    B          refused, seen over    refused, seen over    refus
 Not run: a fill that fails with a wrapper named. No cell lists a text field beside its own wrapper; its error is pinned
 in tests/verify/eyes-listed-beside.test.ts. Nor chooser-over-list (an iOS cell; no idb or WDA call was made). Its R is pinned on the committed capture,
 tests/verify/eyes-listed-beside.test.ts.
+
+Checked again on 2026-12-23 at 625f1b5a (the judges moved, no rule changed): rn-wrapper H, B, K and rn-row T, stop, fully and
+tap each, answer as above.
