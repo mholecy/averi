@@ -708,6 +708,26 @@
           "broke": "596a379",
           "fixed": "ce19c23",
           "why": "rn-field M's WDA ocr row (LR1) in the two RN format cells' iOS captures (T6, 2026-12-03, after its full calibrate): the ocr assert asks the covers the tap asks, and fails each floating label closed as under its own field — fixed by A8's ce19c23, f3a7043 keeping it green (#6 records the same captures' tap and scroll_until rows). Asked in a sandbox past a stand-in for the harness's OCR probe (the side's own recognizer refused there): at ad7ed11 every row passes the cover and reaches the recognizer, at 596a379 and at ce19c23^ (565bcb9) fails closed naming its field, at ce19c23 and f3a7043 reaches the recognizer again; the rows on idb reach it at every one of these sides. That the recognizer reads each label at ad7ed11 is the reading an OCR host gives (the Android twins' rows read so in T6's full calibrate)"
+        },
+        {
+          "rows": [
+            "android-rn-averi_lab-api33/rn-row.xml H colour",
+            "android-rn-averi_lab-api33/rn-row.xml T colour",
+            "android-rn-averi_lab-api33/rn-row.xml B colour",
+            "android-rn-averi_lab-api33/rn-row.xml W colour",
+            "android-rn-averi_lab-api33/rn-row.xml L colour",
+            "android-rn-averi_lab-api33/rn-row.xml M colour"
+          ],
+          "broke": "596a379",
+          "fixed": "fbae905",
+          "why": "the pixel assert asks the covers the tap asks: the row's own link, listed beside it, fails it closed (green at ad7ed11) — A230 (docs/bugs/2026-12-20-android-scroll-until-counts-the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md); M's link is a real cover in the row's own colour, read as content since (ADR 0024 residual 8)"
+        },
+        {
+          "rows": [
+            "android-rn-averi_lab-api33/rn-row.xml S colour"
+          ],
+          "broke": "596a379",
+          "why": "the same for a real cover in the row's own colour, which truth measures as the row's: failed closed by decision (ADR 0024 residual 8)"
         }
       ]
     },
@@ -1520,6 +1540,34 @@
           "broke": "9d4e391",
           "fixed": "4fb2687",
           "why": "views-drawn-over (D77, captured 2026-11-11, after D75): A drawn over the later-listed B by child order, A2 over B2 by translationZ. 9d4e391's mark reads the classic View run in reading order, where B, listed after A and no control, stays the draw order's `drawn` cover the eyes are never asked about: A's and A2's taps refused, their colour asserts failed closed, scroll_until stopped after 3 swipes (green at 7eb998d, the run unmarked) — backlog D84, fixed by D84's 4fb2687 (src/ui-tree/reading-order.ts#peersOf: a sibling listed after the target, of any kind, an untold peer the eyes lift; ADR 0015's D84 amendment), merged as aaad4ec; found by T6's full calibrate (2026-12-03) and checked by golden --side --only views-drawn-over: red at 9d4e391, at aaad4ec's first parent (f3548b7) and at 4fb2687^ (3aad202), green at 7eb998d, 4fb2687 and aaad4ec"
+        },
+        {
+          "rows": [
+            "android-rn-averi_lab-api33/rn-wrapper.xml H tap",
+            "android-rn-averi_lab-api33/rn-wrapper.xml H colour",
+            "android-rn-averi_lab-api33/rn-wrapper.xml H scroll_until",
+            "android-rn-averi_lab-api33/rn-wrapper.xml L tap",
+            "android-rn-averi_lab-api33/rn-wrapper.xml L colour",
+            "android-rn-averi_lab-api33/rn-wrapper.xml L scroll_until",
+            "android-rn-averi_lab-api33/rn-wrapper.xml D tap",
+            "android-rn-averi_lab-api33/rn-wrapper.xml D colour",
+            "android-rn-averi_lab-api33/rn-wrapper.xml D scroll_until",
+            "android-rn-averi_lab-api33/rn-wrapper.xml B tap",
+            "android-rn-averi_lab-api33/rn-wrapper.xml B colour",
+            "android-rn-averi_lab-api33/rn-wrapper.xml B scroll_until"
+          ],
+          "broke": "9d4e391",
+          "fixed": "fbae905",
+          "why": "the mark makes the target's own wrapper, listed beside it and a pixel or two short of it, a peer whose order is untold (green at 7eb998d) — A230 (docs/bugs/2026-12-20-android-scroll-until-counts-the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md)"
+        },
+        {
+          "rows": [
+            "android-rn-averi_lab-api33/rn-wrapper.xml O tap",
+            "android-rn-averi_lab-api33/rn-wrapper.xml O colour",
+            "android-rn-averi_lab-api33/rn-wrapper.xml O scroll_until"
+          ],
+          "broke": "9d4e391",
+          "why": "the same for a wrapper that starts inside the target: no question is asked of it, refused by decision (ADR 0015 residual 6)"
         }
       ]
     },
