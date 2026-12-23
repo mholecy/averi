@@ -22,6 +22,7 @@ Find the line or error you see, then act on it. Each entry gives the meaning, th
   1. `terminate_app`, then `launch_app` (only a new process recovers);
   2. the simulator reboot the error names;
   3. or `app.ios.treeSource: wda` as an alternative source.
+- **iOS `WebDriverAgent read SpringBoard's tree for …, though the card of <app> fills the screen …`** (`treeSource: wda`, or `auto` once WebDriverAgent came up): WebDriverAgent answered with the home screen's process instead of the app, as it can just after it starts. averi read again for up to 3 s, then refused the tree: it says nothing about the app, so do not read an element as absent. Read again, or take a `screenshot`, which still works (it also shows a dark or locked screen). If it repeats, run `pkill -f WebDriverAgentRunner`; the next read starts WebDriverAgent again and may meet the same tree once more, so read again then too.
 - **iOS `idb cannot read the UI tree: the simulator's accessibility service named no frontmost application`**: the simulator's accessibility service is wedged, usually by a tree read made too soon after the simulator booted. It lasts until a reboot: relaunching the app, restarting idb_companion and waiting do not cure it, so averi fails the call at once rather than retrying. Recover in this order:
   1. the simulator reboot the error names; wait until the boot completes (`xcrun simctl bootstatus <udid> -b`) and start idb_companion a few seconds after that, before the next call that reads the tree;
   2. or `app.ios.treeSource: wda` as an alternative source.

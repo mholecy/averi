@@ -29,7 +29,7 @@ import { everyNode, labelOf, rectCentre, type Rect, type SystemAlert, type UiNod
  */
 
 /** SpringBoard's Application label in both sources: a single space (2026-10-09, and batch-5 D49A). */
-const SPRINGBOARD_LABEL = ' ';
+export const SPRINGBOARD_LABEL = ' ';
 
 /** The measured English title (batch-5 D49A): `Open in “<App>”?`, with iOS's curly quotes. */
 const OPEN_IN = /^Open in “.+”\?$/;

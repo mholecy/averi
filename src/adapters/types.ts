@@ -1088,6 +1088,8 @@ export type AppHolder =
  * SpringBoard tree lasted ~2 s after `launch_app` returned. The once-over-2 s case can outlast it — the note is then
  * the honest outcome, rather than a longer wait that every never-matching launch (a localized name) would pay.
  *
+ * Its second user is WdaTreeSource.read: how long SpringBoard's tree is read again (ADR 0046's A237 amendment).
+ *
  * Here, not in ios-foreground.ts: the launch_app and open_deep_link descriptions quote it
  * (mcp/tools.ts#FOREGROUND_BUDGET), and mcp/ imports no platform module outside its composition root (mcp/registry.ts;
  * tests/architecture/layering.test.ts). The interface module is the one both may read.
