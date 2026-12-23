@@ -954,12 +954,17 @@ home screen has no such window. The recorded alert over Contacts has the card, a
 `SCREEN_SIZED_FRACTION` of the screen's area, and nothing labelled or valued is visible outside the switcher's window.
 `WdaTreeSource.read` then reads again every 200 ms for up to `FOREGROUND_WAIT_MS` from the first wrong answer. A tree
 still SpringBoard's at the end fails the read, naming the app whose card fills the screen. A failed read is a poll
-miss, so no `absent:` passes on it. The wait is paid once per run of wrong trees: later reads fail at their first wrong answer, until another
-tree or a new WebDriverAgent start ends the run. So a caller that retries a failed read
-(`verify/capture.ts#readTreeWithRetry`, five attempts) does not pay it five times. The tree that ends a run writes one
-stderr line: the wrong reads, and how long after the first of them it came. The rule judges every read, so a
-restart in mid-session, `auto` once it chose WebDriverAgent, and a deep link as the first call need nothing of their
-own. An app's tree costs one comparison of the root's label.
+miss, so no `absent:` passes on it. The first other tree writes one stderr line: how long after the first wrong read it
+came.
+
+A caller that retries a failed read (`verify/capture.ts#readTreeWithRetry`, five attempts) pays the wait once. The
+source keeps a wait spent whole, and a wrong answer within `SPENT_WAIT_KEPT_MS` (2 s) of its last one fails at once. 2 s
+is longer than the longest pause before a retry (500 ms) plus one `/source` (0.9 to 1.25 s, D48's run). Past 2 s, for
+another app's card, or on a new WebDriverAgent start, the read waits whole again. A read that failed for another reason
+before its wait was spent keeps nothing.
+
+The rule judges every read, so a restart in mid-session, `auto` once it chose WebDriverAgent, and a deep link as the
+first call need nothing of their own. An app's tree costs one comparison of the root's label.
 
 **Rejected.**
 - The label `' '` alone: the home screen, an alert and the Notification Centre carry it too. Each would wait 3 s.
@@ -970,8 +975,8 @@ own. An app's tree costs one comparison of the root's label.
   app in front without averi keeping which it launched.
 
 **Residuals.**
-- How long the wrong tree lasts is unmeasured, so 3 s may be too short. The stderr line gives it from now on, past the
-  bound too, but only as an upper bound when calls lie apart. A run ended by a new start, or never, writes no line.
+- How long the wrong tree lasts is unmeasured, so 3 s may be too short. The stderr line gives it from now on,
+  past the bound too when the reads follow within 2 s of each other. Otherwise nothing is written.
 - The card filling the screen does not prove the app is in front and well: a dark lock screen, Siri or a hung app may
   give the same payload. The read is refused then too. A screenshot still works.
 - The remedy the error names restarts WebDriverAgent, and just after a start is when the wrong tree was recorded.

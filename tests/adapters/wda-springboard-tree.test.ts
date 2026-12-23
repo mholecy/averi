@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appUnderSpringBoard, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
 import { FOREGROUND_WAIT_MS } from '../../src/adapters/types.js';
 import { absenceVerdict } from '../../src/ui-tree/verdict.js';
+import { captureFrame } from '../../src/verify/capture.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
 import { fakeExec, fakeFetch, fakeSpawn, opensSession, SESSION_OPENED, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
+import { paint } from '../helpers/pixels.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
@@ -39,15 +42,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** In place of a payload: WebDriverAgent dies on that `/source`, 4 s pass, and only a new start answers again. */
+const DIES = 'dies';
+
 /** A source over a WebDriverAgent whose `/source` answers `payloads` in turn, the last one for good. */
 async function setup(...payloads: unknown[]) {
   const { dd } = await tempDerivedData(true);
   const spawner = fakeSpawn();
   let reads = 0;
+  let dead = 0;
   const fetcher = fakeFetch((url, req) => {
-    if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length ? { status: 200, body: WDA_STATUS } : 'refused';
+    if (url.endsWith('/status')) return spawner.kills.length < spawner.spawns.length && spawner.spawns.length > dead ? { status: 200, body: WDA_STATUS } : 'refused';
     if (opensSession(url, req)) return SESSION_OPENED;
-    return { status: 200, body: payloads[Math.min(reads++, payloads.length - 1)] };
+    const body = payloads[Math.min(reads++, payloads.length - 1)];
+    if (body !== DIES) return { status: 200, body };
+    dead = spawner.spawns.length;
+    vi.advanceTimersByTime(4_000);
+    return 'refused';
   });
   const source = new WdaTreeSource({ udid: 'AAAA-1111', exec: fakeExec().fn, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5 });
   made.push(source);
@@ -65,7 +76,7 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect(findAll(tree, 'text:insets')).toHaveLength(1);
     expect(reads()).toBe(3);
     expect(sleeps).toEqual([200, 200]);
-    expect(said.mock.calls.flat().join('\n')).toMatch(/read SpringBoard's tree \(2 reads\) with dev\.averi\.lab's card .* came 0\.4 s after the first/);
+    expect(said.mock.calls.flat().join('\n')).toMatch(/read SpringBoard's tree though an app's card .* came 0\.4 s after the first/);
   });
 
   it('the wrong tree to the bound: the read fails naming the app, so no `absent:` can pass on it', async () => {
@@ -76,33 +87,92 @@ describe('WdaTreeSource.read — SpringBoard\'s tree while an app is in front (A
     expect(reads()).toBe(15);
   });
 
-  it('the wait is paid once: later reads fail at their first wrong answer, and the right tree says when it came', async () => {
-    const wrong = Array.from({ length: 17 }, () => record(IPHONE));
-    const { source, reads, said } = await setup(...wrong, record('a219-iphone-air'), record(IPHONE), record('a219-iphone-air'));
-    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
-    expect(reads()).toBe(15);
-    resetSleeps();
-    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
-    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
-    expect(reads()).toBe(17);
-    expect(sleeps).toEqual([]);
+  /** `n` recorded wrong trees; 15 of them, 200 ms apart, spend one read's wait. */
+  const wrong = (n: number, bundleId = LAB.bundleId) =>
+    Array.from({ length: n }, () => {
+      const p = record(IPHONE);
+      cardOf(p).rawIdentifier = `card:${bundleId}:sceneID:default`;
+      return p;
+    });
+  const right = record('a219-iphone-air');
+  const WHOLE_WAIT = Array.from({ length: 14 }, () => 200);
+
+  it('the wait is paid once by a caller that tries again, and the right tree says when it came', async () => {
+    const { source, reads, said } = await setup(...wrong(17), right, ...wrong(1), right);
+    for (const total of [15, 16, 17]) {
+      await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+      expect(reads()).toBe(total);
+      vi.advanceTimersByTime(500);
+    }
+    expect(sleeps).toEqual(WHOLE_WAIT);
     expect((await source.read()).label).toBe('AveriLab');
-    expect(said.mock.calls.flat().join('\n')).toMatch(/\(17 reads\).* came 2\.8 s after/);
-    expect((await source.read()).label).toBe('AveriLab'); // a right tree ended the run: the next waits again
+    expect(said.mock.calls.flat().join('\n')).toMatch(/came 4\.3 s after/);
+    resetSleeps();
+    expect((await source.read()).label).toBe('AveriLab'); // the right tree ended it: the next wrong one is waited on
     expect(sleeps).toEqual([200]);
   });
 
-  it('a new WebDriverAgent start waits afresh, and counts its own wrong reads only', async () => {
-    const { source, reads, said } = await setup(...Array.from({ length: 16 }, () => record(IPHONE)), record('a219-iphone-air'));
+  it('left alone for two minutes after a spent wait, one passing wrong tree is waited on again', async () => {
+    const { source, said } = await setup(...wrong(16), right);
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
+    vi.advanceTimersByTime(120_000);
+    resetSleeps();
+    expect((await source.read()).label).toBe('AveriLab');
+    expect(sleeps).toEqual([200]);
+    expect(said.mock.calls.flat().join('\n')).toMatch(/came 0\.2 s after/);
+  });
+
+  it('a read that failed before its wait was spent leaves nothing: the next one waits whole', async () => {
+    const { source, reads } = await setup(...wrong(1), { value: {}, sessionId: null }, ...wrong(1));
+    await expect(source.read()).rejects.toThrow(/no element root/);
+    vi.advanceTimersByTime(60_000);
+    resetSleeps();
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree for 2\.8 s/);
+    expect(sleeps).toEqual(WHOLE_WAIT);
+    expect(reads()).toBe(17);
+  });
+
+  it('another app\'s card is waited on for its own time', async () => {
+    const { source } = await setup(...wrong(15), ...wrong(1, 'com.apple.MobileAddressBook'));
+    await expect(source.read()).rejects.toThrow(/dev\.averi\.lab/);
+    resetSleeps();
+    await expect(source.read()).rejects.toThrow(/SpringBoard's tree for 2\.8 s.*com\.apple\.MobileAddressBook/);
+    expect(sleeps).toEqual(WHOLE_WAIT);
+  });
+
+  it('a new WebDriverAgent start waits afresh', async () => {
+    const { source, reads } = await setup(...wrong(16), right);
     await expect(source.read()).rejects.toThrow(/SpringBoard's tree/);
     (source as unknown as { server: { stop(): void } }).server.stop();
     await source.bringUp();
     resetSleeps();
-    said.mockClear();
     expect((await source.read()).label).toBe('AveriLab');
     expect(reads()).toBe(17);
     expect(sleeps).toEqual([200]);
-    expect(said.mock.calls.flat().join('\n')).toMatch(/\(1 read\)/);
+  });
+
+  it('a WebDriverAgent restarted inside the read waits afresh: the restart is no waiting for the tree', async () => {
+    const { source, reads } = await setup(...wrong(1), DIES, ...wrong(1), right);
+    expect((await source.read()).label).toBe('AveriLab');
+    expect(reads()).toBe(4);
+  });
+
+  it('verify/capture.ts#readTreeWithRetry: five attempts cost one wait', async () => {
+    const { source, reads } = await setup(...wrong(1));
+    const png = PNG.sync.write(paint({ width: 402, height: 874 }, [128, 128, 128], []));
+    const frame = await captureFrame(
+      {
+        screenshot: () => Promise.resolve(png),
+        capture: () => Promise.resolve({ png }),
+        uiTree: () => source.read(),
+        viewport: () => Promise.resolve({ width: 402, height: 874 }),
+      } as never,
+      { readTree: true },
+    );
+    const error = expect.stringMatching(/after 5 attempts: WebDriverAgent read SpringBoard's tree/) as unknown;
+    expect(frame).toMatchObject({ measured: { error } });
+    expect(reads()).toBe(15 + 4);
+    expect(sleeps.filter((ms) => ms === 200)).toEqual(WHOLE_WAIT);
   });
 
   it('what it guards: handed on, that tree answers `absent:` of the app\'s own text with yes', () => {
