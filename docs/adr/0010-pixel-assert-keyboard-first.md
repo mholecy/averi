@@ -1845,7 +1845,8 @@ empty table's wrapper lies at its frame and is still left out.
 
 **Residuals.** A UIKit table of bare rows is still left out: nothing in the tree tells it from an empty one. A bare list
 that passes its frame by less than a quarter, with no row wholly past it, is left out too. On a
-screen whose real list is bare, a smaller view that names content (a chips row) is still the one stroked, as before.
+screen whose real list is bare, a smaller view that names content (a chips row) is still the main scroller: a stroke
+along it goes over it, and one across it is refused as `across`, naming the bare list (row A238).
 Not run live: Gate C owed.
 
 ## Amendment: A219 — the home indicator's zone on a screen held sideways (2026-12-23)

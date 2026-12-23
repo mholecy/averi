@@ -45,30 +45,31 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * WHICH SCROLL VIEW, and the axis. The candidates are the target's scroll views, nearest first
  * (ui-tree/scroll-clips.ts#Clips.scrollViewsOf), once a read has found it; before that the screen's main scroll view
  * (interact/scroll-read.ts#TreeFacts.mainScroller: Android's largest clipping one; WDA's drawn largest that lists
- * content and that no presented screen covers; none, the screen box, under a typed layer drawn over the screen or
- * listed alone, where every scroll view is hidden, lists no content or lies under a presented screen, on Android where
- * nothing clips, and on idb) — or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78:
- * `nameScrollView`, resolved by interact/within.ts; a row of a sibling list the main scroll view does not hold is
- * reached only so, ADR 0010's D78 amendment) — then the scroll views nested in it, largest first, text inputs left out
- * (`candidatesOf`, D59b: the axis rule below takes a nested one only when the main one scrolls across the stroke — a
- * carousel in a vertical page, stroked `right` for a card not laid out yet, is stroked inside, not across the page's
- * centre row, ADR 0010's D59b amendment); none (the screen box) when the target was found in none. Once a read has
- * found the target the named scroll view counts no more. Each is remembered with its
- * AXIS and its nested scroll views' (`ScrollView.axes`, asked of the read's tree: ui-tree/scroll-clips.ts#Clips.axesOf, per
- * source ui-tree/scroll-containers.ts#scrollAxis — Android's class, WDA's `Table`, else on WDA the content's extent
- * past the frame; unknown for a Compose lazy list, a RecyclerView and on idb, which lists no scroll view). The stroke
- * box (`strokeRoom`) takes the first with room for the stroke as drawn (`toward`) above the keyboard and what is drawn
- * over it, among those that scroll ALONG the stroke or whose axis the tree cannot tell — a card of a horizontal
- * carousel nested in a vertical page, scrolled for `down`, is stroked over the page, not vertically inside the
- * carousel; and inside the one taken, the stroke's path keeps off every nested scroll view that scrolls only ACROSS it
- * (`clearLane`: the page's content-down touch-down on a carousel is moved to the longest stretch of the page clear of
- * it — at a cost: the stroke is the stretch's 60 %, not the page's, 312 pt of travel for 416 on the note's geometry, so
- * more rounds against the swipe and time budget). The fallbacks, stated: no candidate along the stroke with room —
- * before a read has found the target, the nearest with room, whatever its axis (D59b: a page told across the stroke is
- * stroked as before); once a read has found it, one told to scroll only across the stroke is NO stroke
- * (`StrokeRefusal`'s `across`, the round stops before any swipe): a card of a carousel no vertical list holds, scrolled
- * for `down` — mp-native's Account Detail as captured, the lab's dialog-carousel-cut — is not stroked vertically inside
- * the carousel, where each stroke moved nothing and, measured on the lab, lifted off on the card and pressed it
+ * content, else its drawn largest of bare rows along the stroke, and that no presented screen covers; none, the screen
+ * box, under a typed layer drawn over the screen or listed alone, where every scroll view is hidden, neither lists
+ * content nor runs on along the stroke, or lies under a presented screen, on Android where nothing clips, and on idb) —
+ * or the scroll view the caller NAMED in its place (`scroll_until`'s `within`, D78: `nameScrollView`, resolved by
+ * interact/within.ts; a row of a sibling list the main scroll view does not hold is reached only so, ADR 0010's D78
+ * amendment) — then the scroll views nested in it, largest first, text inputs left out (`candidatesOf`, D59b: the axis
+ * rule below takes a nested one only when the main one scrolls across the stroke — a carousel in a vertical page,
+ * stroked `right` for a card not laid out yet, is stroked inside, not across the page's centre row, ADR 0010's D59b
+ * amendment); none (the screen box) when the target was found in none. Once a read has found the target the named
+ * scroll view counts no more. Each is remembered with its AXIS and its nested scroll views' (`ScrollView.axes`, asked
+ * of the read's tree: ui-tree/scroll-clips.ts#Clips.axesOf, per source ui-tree/scroll-containers.ts#scrollAxis —
+ * Android's class, WDA's `Table`, else on WDA the content's extent past the frame; unknown for a Compose lazy list, a
+ * RecyclerView and on idb, which lists no scroll view). The stroke box (`strokeRoom`) takes the first with room for the
+ * stroke as drawn (`toward`) above the keyboard and what is drawn over it, among those that scroll ALONG the stroke or
+ * whose axis the tree cannot tell — a card of a horizontal carousel nested in a vertical page, scrolled for `down`, is
+ * stroked over the page, not vertically inside the carousel; and inside the one taken, the stroke's path keeps off
+ * every nested scroll view that scrolls only ACROSS it (`clearLane`: the page's content-down touch-down on a carousel
+ * is moved to the longest stretch of the page clear of it — at a cost: the stroke is the stretch's 60 %, not the
+ * page's, 312 pt of travel for 416 on the note's geometry, so more rounds against the swipe and time budget). The
+ * fallbacks, stated: no candidate along the stroke with room — before a read has found the target, the nearest with
+ * room, whatever its axis (D59b: a page told across the stroke is stroked as before); once a read has found it, one
+ * told to scroll only across the stroke is NO stroke (`StrokeRefusal`'s `across`, the round stops before any swipe): a
+ * card of a carousel no vertical list holds, scrolled for `down` — mp-native's Account Detail as captured, the lab's
+ * dialog-carousel-cut — is not stroked vertically inside the carousel, where each stroke moved nothing and, measured on
+ * the lab, lifted off on the card and pressed it
  * (docs/bugs/2026-12-03-lab-android-scroll-until-vertical-stroke-across-a-carousel-presses-its-card.md; ADR 0010's
  * amendment "No stroke toward a read target over a scroll view told across it"); no stretch clear of a cross-axis
  * scroll view with room, or none the cut for what is drawn over it leaves room in — the stroke over it (`roomAmong`);
@@ -86,9 +87,9 @@ import { axisOf, EDGE_TOWARD, OTHER_AXIS, shortenStroke, strokeLength, swipeVect
  * nothing of it drawn — and stroked for inside the carousel, along its axis (lab note LE1,
  * docs/bugs/2026-10-16-lab-android-uiautomator-bounds-past-the-scroll-container-read-as-drawn.md). Captured on iOS
  * (tests/fixtures/wda-capture-lab-carousel-in-list.json): under WDA the stroke for C (`right`) goes INSIDE the carousel
- * (24,138 354x85), along its axis — the full stroke `307 181 → 95 181`, the first one cut by the carry model to
- * `307 181 → 181 181` (UNMEASURED_CARRY). ADR 0010 (docs/adr/0010-pixel-assert-keyboard-first.md) records both stroke
- * rules: the candidates — the target's own scroll views, nearest first — and their axis.
+ * (24,138 354x85), along its axis — the full stroke `307 181 → 95 181`, the first one cut by the carry model to `307
+ * 181 → 181 181` (UNMEASURED_CARRY). ADR 0010 (docs/adr/0010-pixel-assert-keyboard-first.md) records both stroke rules:
+ * the candidates — the target's own scroll views, nearest first — and their axis.
  *
  * A THIRD DIALECT, MOTION: idb's flat list tells no scroll view at all (ui-tree/scroll-clips.ts#ScrollViewsOf, untold),
  * so its strokes went over the screen box, and a content-up stroke touched down at the screen's 0.2 — on
