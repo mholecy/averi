@@ -277,15 +277,21 @@ stop, a tap or an assert that passed without one still takes none.
 around it as a control that may draw nothing, and answers `untold`. For this shape that is the evidence sought. The
 first condition is that all of the peer's bands and all that lies around it are one colour, the ground (90 % within
 ΔE 1). Ink in the overlap is not enough: a white cover with an icon, or a scrim, shows some. So the target itself must
-be seen there, where it sticks out past the peer (its own pixel or two of rounding), on every such side:
+be seen there:
 
-- **It is drawn in a colour of its own there.** That line must run on unchanged into the overlap's line beside it (90 %
-  of its pixels within ΔE 1). Measured: exact on rn-wrapper H, L and D; K, a scrim (V) and a white cover (I) break it.
-- **It is drawn in the ground's colour** (a transparent header; the reports' own look, rn-wrapper B). A white cover
-  would continue that line too, so each of the target's own listed texts in the overlap must show at least 16 square
-  units of ink at its rect (further than ΔE 2 from the ground, not counting where a third sibling is listed). An opaque
-  cover blanks them. No listed text: refused. The answer is marked `byText`, for a see-through layer passes it, and
-  every reply that goes on names the peer (below).
+1. **The line past the peer** (the target's own pixel or two of rounding), where drawn in a colour of its own, runs on
+   unchanged into the overlap's line beside it (90 % of its pixels within ΔE 1), on every side the target sticks out.
+   Measured: exact on rn-wrapper H, L and D; K, a scrim (V) and a white cover (I) break it.
+2. **The ground fills at most a quarter of the overlap, or at least three quarters.** Between the two a panel lies on a
+   drawn target.
+3. **Every text the target lists in the overlap shows** at least 16 square units of ink at its rect: further than ΔE 2
+   from the ground, not counting where a third sibling is listed, nor, where the ground fills most, the colour of the
+   line of rule 1. A cover in the ground's colour blanks it. None listed: the line must be drawn, and the ground fill at
+   most a quarter; else refused.
+
+One line that runs on is not enough by itself (the second review): a white cover in the same bottom border as the white
+row under it continues it, and so does a layer see-through at its rim with a white panel in the middle. Every pass is
+marked `wrapper`, and every reply that goes on names the peer (below): no pass is silent.
 
 Else the rules above answer. The shape limit is needed: asked of any childless peer, ink read the lab's
 chooser-over-list R, under a white card, as tappable (pinned in tests/verify/eyes-listed-beside.test.ts).
@@ -305,9 +311,9 @@ its row's colour on a white screen, is refused by rule 4 alone.
 
 **The reply names what may be a misread**: `text "Zrušiť filter" (800,636 175x49) lies on it, read as its own
 content (React Native lists a row's link beside the row)`, or `other id:… (…) lies on it, read as its own wrapper
-because its text shows there (React Native lists a View's wrapper beside it; a see-through layer would read the same)`.
-A link is named in `scroll_until`'s success and in a passing `color` or `ocr` assert; a wrapper there, in the tap's and
-the fill's reply, and in the flow's trace.
+(React Native lists a View's wrapper beside it)`.
+A link is named in `scroll_until`'s success and in a passing `color` or `ocr` assert; a wrapper there, in the tap's
+and the fill's reply, in the error of a fill that did not land, and in the flow's trace.
 
 Residuals:
 
@@ -315,9 +321,12 @@ Residuals:
   cleared. So is one that ends at the row's own edges, or whose shadow is fainter than ΔE 1. One frame shows no
   difference; the reply names it.
 - **A see-through layer over a target drawn in the colour around it** passes by the target's text, and so does an opaque
-  one whose own unlisted ink lies at every one of those texts. The reply names it. Not a new kind of misread: a layer of
+  one whose own unlisted ink lies at every one of those texts. So does a layer see-through at the target's rim whose
+  panel leaves every text and three quarters of the overlap uncovered. The reply names it. Not a new kind of misread: a layer of
   exactly the target's frame, or one that holds it whole, is excused with no question today
   (`placed.ts#flattenedWrapper`).
+- **A target the ground's colour fills between a quarter and three quarters of** (a header half image, half screen), or
+  whose text has the colour of its own border on the ground, stays refused.
 - **A target whose last pixel line differs from the one above** (a hairline at its bottom, past the wrapper) does not
   run on, and stays refused.
 - One frame caught mid-animation, as for every question here.

@@ -15,8 +15,8 @@
 > - Still refused: a wrapper that starts inside its content (rn-wrapper O; the reply now says it may be the element's
 >   own), and a link with a control's role. Read as content though it is a cover: one in its row's own colour on a
 >   screen of that colour (rn-row M); the reply names it.
-> - A header with no colour of its own, as the reports' (rn-wrapper B), is told by its title alone, so every reply names
->   the wrapper lying on it: a see-through layer would read the same.
+> - A header with no colour of its own, as the reports' (rn-wrapper B), is told by its title. Every reply that goes on
+>   names the wrapper read so, whatever told it: some covers would read the same (ADR 0024's residuals).
 > - WDA: nothing is asked and nothing is claimed. The lab simulator could not be captured from the sandbox. The owner's command, the React
 >   Native lab app built and installed on that simulator first (fixtures/apps/rn/README.md):
 >   `node --import tsx scripts/truth/capture.ts --udid <lab simulator> --app react-native --cells rn-wrapper,rn-row --out tests/fixtures/truth/ios-rn-iphone17-ios27`.

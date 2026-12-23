@@ -878,6 +878,7 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 
 - **O stays refused**: its wrapper lies whole in the header, as a badge or a banner would.
 - **A link with a control's role** (`accessibilityRole="button"`) over its row stays a cover: `linkOnRow` takes none.
+- **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
 - **Under WDA the refusals stay.** Nothing is asked there: no iOS capture of the two cells exists. The bug note has the
   command.
 - **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) is not this
