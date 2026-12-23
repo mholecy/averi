@@ -1,0 +1,20 @@
+A231 on averi_lab (Android 13, API 33, 1080x2220), 2026-12-23, src at a87ec2bb.
+
+NOT RUN: the cut positions. scroll_until (plain and fully) and tap of K, O, H, L, D and B with an earlier pair cut at
+the list's top, the same K position on c0dba05e, and a sideways list cut at its start. They need the list placed by hand,
+and the tool that drives the emulator could not start in the agent's sandbox. What stands in for them is offline (2).
+
+1. Live, nothing cut: `live.ts --app react-native --groups visibility --cells rn-wrapper`, a tap on a fresh launch each.
+   11 cases, 10 ok, 1 loud.
+   H L D B    Tapped, the wrapper named
+   P A N      Tapped
+   K V I      refused, nothing fired
+   O          refused, may be its own wrapper (loud: ADR 0015's residual 6)
+
+2. Offline: the tree of a dump taken live with L and its slot cut at the list's top
+   (tests/fixtures/uiautomator-rn-wrapper-clipped.xml), its covers read with no screenshot.
+   target     c0dba05e    a87ec2bb
+   K          none        K.cover, order untold
+   D          none        D.slot, order untold, may be its own wrapper
+   O          none        O.slot, drawn over it, may be its own wrapper
+   L A N      none        none

@@ -16,7 +16,8 @@ does a touch's cut by a node drawn after it — see "Amendment: a cut by a later
 below. Amended 2026-11-12 (backlog A42a): residual 5 narrowed — a plain View with a direct ViewGroup child hosts no node
 provider; see "Amendment: a View with a ViewGroup child hosts no provider" below. Amended 2026-12-22 (backlog A230):
 React Native lists a view's content beside it, and a screenshot is asked whether a wrapper or a link listed so is a
-cover — see "Amendment: React Native lists a view's content beside it" below.
+cover — see "Amendment: React Native lists a view's content beside it" below. Amended 2026-12-23 (backlog A231): a run
+keeps its mark where an ancestor cuts it — see "Amendment: a cut edge decides nothing" below.
 
 ## Context
 
@@ -416,8 +417,9 @@ is AOSP's, every classic ViewGroup's).
   be in location order: their overlaps then ask the eyes — a screenshot per tap, a refusal when the eyes cannot tell.
   Unmeasured.
 - The dump's bounds are CUT (to a scroll view, to the screen) where AOSP sorted the whole drawing rect: a classic run
-  with a child cut so may fail the check and keep its order as draw order — a later-drawn cover listed first stays
-  read beneath the target, as before this amendment.
+  with a child cut so could fail the check and keep its order as draw order, a later-drawn cover listed first read
+  beneath the target. Closed for left-to-right runs by A231, but for a child missing from the dump: "Amendment: a cut
+  edge decides nothing" below.
 - ViewLocationHolder sorts LAYOUT positions (`getDrawingRect` offset by `offsetDescendantRectToMyCoords`, which
   applies no translation or scale), while the dump's bounds are on-screen, transforms included: a run whose child is
   translated or scaled (an animation, a `translationX` offset) can fail the check and keep its order as draw order.
@@ -885,5 +887,29 @@ The whole-containment excuse and `ownWrapper` share one predicate (`placed.ts#wr
 - **A badge or a chip lying wholly inside the row** is never asked about, as before: the whole-containment excuse has it.
 - **Under WDA the refusals stay.** Nothing is asked there: no iOS capture of the two cells exists. The bug note has the
   command.
-- **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) is not this
-  amendment's: backlog A231.
+- **A mark lost to a clipped pair** (rn-wrapper K read `fully visible` once an earlier pair is clipped) was not this
+  amendment's: closed by A231, the next amendment.
+
+## Amendment: a cut edge decides nothing (2026-12-23, backlog A231)
+
+AOSP sorts a ViewGroup's children by their whole rects; the dump cuts each to every ancestor, not only a scroll view or
+the screen. rn-wrapper's `L.slot` and `L`, cut at the list's top to 61 and 62 px, tied on their tops and failed on their
+heights. The run lost its mark, and K, under a cover listed first, read clear.
+
+**Decision.** Two equal edges on the parent's own dumped edge decide nothing
+(adapters/android-accessibility-order.ts#compareByLocation, its `within`). Unequal edges still decide: a cut only draws
+them together. This closes D75's residual "The dump's bounds are CUT" for left-to-right runs, but for the first residual
+below.
+
+Measured: golden 0 of 1860 changed; 101 dumps, no mark gained or lost; 48 live A230 dumps, 12 marks gained, all
+rn-wrapper's list, none lost. The live record, docs/truth/live-records/a231-cut-edges/, says what was not run.
+
+Rejected: marking every classic run: the same marks on those dumps, without the guard against an unrecognised node
+provider.
+
+Residuals, the first two keeping draw order where they fail the check:
+
+- A child missing from the dump (scrolled off): AOSP's order is not transitive, so its two neighbours can compare the
+  wrong way (1,052 of 300,000 dense random runs).
+- Right-to-left runs (backlog A232), translated or scaled children, AOSP's fallback sort.
+- A WebView is no recognised provider: more of its flush sibling runs are marked, costing a screenshot or a refusal.
