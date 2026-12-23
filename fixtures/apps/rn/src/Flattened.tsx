@@ -4,14 +4,10 @@ import type { Cell, Lab, Target } from './lab';
 
 // The react-native family's `rn-wrapper` and `rn-row` (backlog A230; docs/bugs/2026-12-20-android-scroll-until-counts-
 // the-targets-own-wrapper-or-content-listed-beside-it-as-covering-it.md): a target inside its own `testID` wrapper, and
-// a `testID` row holding its own title and link. React Native gives a View with a `testID` a native view, but mounts
-// its children BESIDE it unless it also forms a stacking context (`accessible`, `collapsable={false}`, a touch handler
-// …: ReactCommon/react/renderer/components/view/ViewShadowNode.cpp, `formsStackingContext`) — so nothing here may put a
-// handler on a row or a wrapper: a row's `tap` is logged by the ScrollView, from the touch's target.
-//
-// Yoga rounds each view's position in its PARENT to a pixel, but its size between its ABSOLUTE edges (yoga's
-// PixelGrid.cpp), so a view mounted in an ancestor of its layout parent can end a pixel past that parent. HALF is a
-// length of half a pixel over a whole one at the lab emulator's 2.75 px per dp (2 dp: 5.5 px).
+// a `testID` row holding its own title and link. Why React Native lists the children beside such a View, and a pixel past
+// it: docs/adr/0015-flat-list-reading-order-break.md, its A230 amendment. A touch handler ends that, so nothing here may
+// put one on a row or a wrapper: a row's `tap` is logged by the ScrollView, from the touch's target. HALF is a length of
+// half a pixel over a whole one at the lab emulator's 2.75 px per dp (2 dp: 5.5 px).
 
 const HALF = 2;
 const STEP = 84;
@@ -66,7 +62,7 @@ const THIRD_WIDTH = 106;
 interface Row {
   shift?: number;
   height: number;
-  /** The row as wide as its title and link, the link over its centre. */
+  /** The row as wide as its title and link, not its place: what lies on it is over the row's centre only in K. */
   narrow?: true;
   /** The link's own box: its height, its margins past the row, its text's line box. */
   link?: { height?: number; marginVertical?: number; lineHeight?: number };

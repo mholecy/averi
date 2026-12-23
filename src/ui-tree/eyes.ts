@@ -12,9 +12,10 @@ import { judgedScreen, type UsableScreen } from './usable-screen.js';
 /**
  * THE EYES — two questions a screenshot answers where the tree cannot, one capture each: does a surface the tree does
  * not list lie over a `fully visible` claim's edge, or a clip line cut it (`Eyes.fully`, below), and which of two
- * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin paints
- * anything over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first question's section). A third is asked only of a frame the colour assert captures anyway — whether its region reads
- * as the screen beside it, on a tree that tells no drawn frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
+ * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin, or a link
+ * lying on a row, paints a surface over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first
+ * question's section). A third is asked only of a frame the colour assert captures anyway — whether its region reads as
+ * the screen beside it, on a tree that tells no drawn frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
  *
  * THE EYES CONFIRM A FULLY CLAIM: the question a `fully visible` stop asks of the screenshot before it is claimed, and
  * the answer — the interface of the concept, here below interact/ (which asks) and verify/ (which looks:
@@ -106,9 +107,9 @@ export type EyesAnswer =
 
 /**
  * The eyes: two questions, each answered from one screenshot (verify/eyes.ts#eyesOn) — `fully`, a `fully visible`
- * claim's flush edges; `order`, which of two controls listed in reading order is drawn on top, or whether a text in a
- * control's touch margin paints over it (`pairQuestion`), one answer per pair, never throwing (a failed screenshot is
- * every pair `untold`, said why).
+ * claim's flush edges; `order`, which of two controls listed in reading order is drawn on top (one that may be the
+ * other's own wrapper among them), or whether a text in a control's touch margin, or a link lying on a row, covers it
+ * (`pairQuestion`), one answer per pair, never throwing (a failed screenshot is every pair `untold`, said why).
  */
 export interface Eyes {
   readonly fully: (question: EyesQuestion) => Promise<EyesAnswer>;
@@ -311,12 +312,12 @@ export interface PastStrip {
 /**
  * The question the eyes are asked of one target's pairs (`Eyes.order`, `pairQuestion`): its tree (the png's scale is
  * derived against it, verify/capture.ts#measuredFrameFor), the target and its pairs — every pair of one kind, as one
- * standing asks it: which of two controls listed in reading order is on top (`OrderQuestion`), or whether texts in its
- * touch margin paint over it (`ClearQuestion`).
+ * standing asks it: which of two controls listed in reading order is on top (`OrderQuestion`), or whether the texts in
+ * its touch margin and the links lying on it cover it (`ClearQuestion`).
  */
 export type PairQuestion = OrderQuestion | ClearQuestion;
 
-/** Which of the target and each peer the listing does not order is drawn on top (ADR 0024). */
+/** Which of the target and each peer the listing does not order is drawn on top, a peer that may be the target's own wrapper among them (`OrderPair.wrapper`; ADR 0024). */
 export interface OrderQuestion {
   readonly asks: 'order';
   readonly tree: UiNode;
@@ -324,7 +325,7 @@ export interface OrderQuestion {
   readonly pairs: readonly OrderPair[];
 }
 
-/** Whether each text in the target's touch margin paints anything over it (ADR 0026). */
+/** Whether each text in the target's touch margin paints anything over it (ADR 0026), and each link lying on it a surface of its own (`ClearPair.link`; ADR 0024, its A230 amendment). */
 export interface ClearQuestion {
   readonly asks: 'clear';
   readonly tree: UiNode;

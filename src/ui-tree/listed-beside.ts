@@ -9,14 +9,13 @@ import type { OrderSeen, SeenAs } from './seen-order.js';
 import { tapPoint } from './selectors.js';
 
 /**
- * LISTED BESIDE: what an app laid out as one inside the other, and the tree lists as siblings — React Native mounts the
- * children of a View that has a `testID` and no stacking context of its own beside it, so a target's own wrapper, or a
- * row's own link, reads as a node drawn over it (the cause, with React Native's source, and what was measured:
- * docs/adr/0015-flat-list-reading-order-break.md, its A230 amendment). Two shapes, each the tree's SUSPICION alone,
- * asked only in a nested run in reading order (reading-order.ts#listsNestedReadingOrder) of a source measured to list so
- * (dialect.ts#TreeDialect.listsFlattenedBeside); a real cover can have either,
- * so neither excuses anything: the eyes are asked (ui-tree/eyes.ts#pairQuestion) and judge the pixels
- * (verify/eyes.ts#judgeOrder), and with no screenshot the refusal stands.
+ * LISTED BESIDE: what an app laid out as one inside the other, and the tree lists as siblings, so that a target's own
+ * wrapper, or a row's own link, reads as a node drawn over it. Why React Native's tree does, and what was measured:
+ * docs/adr/0015-flat-list-reading-order-break.md, its A230 amendment. Two shapes, each the tree's SUSPICION alone, asked
+ * only in a nested run in reading order (reading-order.ts#listsNestedReadingOrder) of a source measured to list so
+ * (dialect.ts#TreeDialect.listsFlattenedBeside); a real cover can have either, so neither excuses anything: the eyes are
+ * asked (ui-tree/eyes.ts#pairQuestion) and judge the pixels (verify/listed-beside.ts), and with no screenshot the
+ * refusal stands.
  *
  * - `ownWrapper`: a bare childless frame that holds the target — a pair whose order the listing does not tell;
  * - `linkOnRow`: a later sibling lying on a childless row — a cover whose order the listing does tell.
@@ -26,8 +25,7 @@ import { tapPoint } from './selectors.js';
  */
 
 /**
- * How far a view mounted beside its layout parent may end past it by rounding alone, in tree units: yoga rounds its
- * position in its parent, and its size between its absolute edges. Measured on the lab's rn-wrapper: 1 px (H, L), 2 px
+ * How far a view mounted beside its layout parent may end past it by rounding alone, in tree units. Measured on the lab's rn-wrapper: 1 px (H, L), 2 px
  * through three more Views (D).
  */
 const ROUNDING = 2;

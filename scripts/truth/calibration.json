@@ -1577,7 +1577,8 @@
       "status": "calibrate",
       "fix": [
         "fbae905",
-        "8c69183"
+        "8c69183",
+        "a9be583"
       ],
       "verified": "golden",
       "defect": "^(not tapped|failed|stopped): ",

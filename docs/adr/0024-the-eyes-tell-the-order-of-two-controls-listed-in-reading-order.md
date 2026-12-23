@@ -7,7 +7,8 @@ narrowed) and extends ADR 0013 (the eyes get a second question). Amended 2026-10
 trigger for the order question (below, "WHEN"). Amended 2026-10-23 (round 1023, ADR 0026): a second pair kind, below
 ("Amendment 2026-10-23"). Amended 2026-11-09 (D75, lab note LR4): the order question is asked on Android too — see "Amendment
 2026-11-09" below. Amended 2026-11-11 (A30): the verbs that ask the eyes require them — see "Amendment 2026-11-11"
-below.
+below. Amended 2026-12-22 (A230): a target's own wrapper and a row's own link, listed beside it, are asked about — see
+"Amendment 2026-12-22" below.
 
 ## Context
 
@@ -291,13 +292,13 @@ be seen there:
 
 One line that runs on is not enough by itself (the second review): a white cover in the same bottom border as the white
 row under it continues it, and so does a layer see-through at its rim with a white panel in the middle. Every pass is
-marked `wrapper`, and every reply that goes on names the peer (below): no pass is silent.
+said to be of a wrapper (`seen-order.ts#SeenAs`), and every reply that goes on names the peer (below): no pass is silent.
 
 Else the rules above answer. The shape limit is needed: asked of any childless peer, ink read the lab's
 chooser-over-list R, under a white card, as tappable (pinned in tests/verify/eyes-listed-beside.test.ts).
 
-**The link (`ClearPair.link`, `judgeLink`).** ADR 0026's judge wants every pixel of the overlap the control's colour;
-a link's ink is there by right. So:
+**The link (`ClearPair.link`, `verify/listed-beside.ts#judgeLink`).** ADR 0026's judge wants every pixel of the
+overlap the control's colour; a link's ink is there by right. So:
 
 1. The row's colour fills most (half) of each strip beside the link: else `untold`.
 2. It fills three quarters of the overlap too: else `under`. The lab's links leave more; a badge or a chip less.
@@ -313,7 +314,7 @@ its row's colour on a white screen, is refused by rule 4 alone.
 content (React Native lists a row's link beside the row)`, or `other id:… (…) lies on it, read as its own wrapper
 (React Native lists a View's wrapper beside it)`.
 A link is named in `scroll_until`'s success and in a passing `color` or `ocr` assert; a wrapper there, in the tap's
-and the fill's reply, in the error of a fill that did not land, and in the flow's trace.
+and the fill's reply, in the error of a fill that did not land or that the device broke off, and in the flow's trace.
 
 Residuals:
 
@@ -322,11 +323,13 @@ Residuals:
   difference; the reply names it.
 - **A see-through layer over a target drawn in the colour around it** passes by the target's text, and so does an opaque
   one whose own unlisted ink lies at every one of those texts. So does a layer see-through at the target's rim whose
-  panel leaves every text and three quarters of the overlap uncovered. The reply names it. Not a new kind of misread: a layer of
+  panel leaves three quarters of the overlap uncovered, and every text of the target's, or the target lists none. The
+  reply names it. Not a new kind of misread: a layer of
   exactly the target's frame, or one that holds it whole, is excused with no question today
   (`placed.ts#flattenedWrapper`).
-- **A target the ground's colour fills between a quarter and three quarters of** (a header half image, half screen), or
-  whose text has the colour of its own border on the ground, stays refused.
+- **A target the ground's colour fills between a quarter and three quarters of** (a header half image, half screen)
+  stays refused. An outlined button whose text has its border's colour passes: the text's antialiased pixels, between
+  that colour and the ground's, are ink (pinned on rn-wrapper B's title). Text drawn with none would be refused.
 - **A target whose last pixel line differs from the one above** (a hairline at its bottom, past the wrapper) does not
   run on, and stays refused.
 - One frame caught mid-animation, as for every question here.
