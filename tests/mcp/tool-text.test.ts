@@ -51,23 +51,22 @@ describe('swipe response line', () => {
   const up = (x: number, y: number) => ({ from: { x, y }, to: { x, y: y - 200 } });
 
   it('gestureZoneNote: a start at or below iOS\'s gesture band, in portrait — none above it or with no band (A201)', () => {
-    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: 840 };
+    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     expect(gestureZoneNote(up(201, 850), iphone)).toBe("the start (201,850) lies in iOS's home-indicator zone (y ≥ 840), where iOS may take the drag as a system gesture");
     expect(gestureZoneNote(up(201, 840), iphone)).toBeDefined();
     expect(gestureZoneNote(up(201, 839), iphone)).toBeUndefined();
     expect(gestureZoneNote(up(201, 850), { width: 402, height: 874 })).toBeUndefined();
-    expect(gestureZoneNote(up(201, 850), { width: 874, height: 402, gestureBand: 840 })).toBeUndefined();
   });
 
   it('gestureZoneNote: held sideways, the sideways band — told by the size, or by a coordinate past the upright screen\'s width; a stroke that fits it upright gets none (A219)', () => {
-    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: 840, sidewaysGestureBand: 382 };
+    const iphone = { width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const right = { from: { x: 437, y: 390 }, to: { x: 437, y: 200 } };
     expect(gestureZoneNote(right, iphone)).toBe("the start (437,390) lies in iOS's home-indicator zone (y ≥ 382), where iOS may take the drag as a system gesture");
     expect(gestureZoneNote({ from: { x: 100, y: 382 }, to: { x: 700, y: 390 } }, iphone)).toBeDefined();
     expect(gestureZoneNote({ from: { x: 437, y: 381 }, to: { x: 437, y: 200 } }, iphone)).toBeUndefined();
     expect(gestureZoneNote(up(201, 390), iphone)).toBeUndefined();
     expect(gestureZoneNote(up(201, 390), { ...iphone, width: 874, height: 402 })).toContain('(y ≥ 382)');
-    expect(gestureZoneNote(right, { width: 402, height: 874, gestureBand: 840 })).toBeUndefined();
+    expect(gestureZoneNote(right, { width: 402, height: 874 })).toBeUndefined();
     // A height the sideways screen does not have, at either end: the screen is upright, the stroke running off its side.
     expect(gestureZoneNote({ from: { x: 50, y: 600 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();
     expect(gestureZoneNote({ from: { x: 50, y: 390 }, to: { x: 420, y: 600 } }, iphone)).toBeUndefined();

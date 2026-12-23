@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, type Rect, type UiNode, type ScrollAxis } from '../../src/adapters/types.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { round, startRounds, type RoundRules, type RoundSeen, type ScrollOutcome } from '../../src/interact/scroll-rounds.js';
 import { CARRY_CEILING, carried, planStroke, seeRead, startStrokes, strokeSent, UNMEASURED_CARRY, UNMEASURED_MIN_DRAG, type StrokeMemory } from '../../src/interact/stroke-plan.js';
@@ -142,7 +142,7 @@ describe('a stroke no further than the target still needs — a short scroll vie
 
 describe('the carry model (interact/stroke-plan.ts#carried): per point of finger travel, the largest sample, bounded', () => {
   const scene = sceneOf(CAPTURE);
-  const facts = { tree: CAPTURE, scene, mainScroller: mainScrollerOf(CAPTURE, scene, () => false) };
+  const facts = { tree: CAPTURE, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(CAPTURE, scene, () => false, along) };
   const f = [...everyNode(CAPTURE)].find((n) => n.identifier === F);
   const read = seeRead(startStrokes(), { facts, keyboard: undefined, target: f });
   /** The memory once a stroke over `lower` was sent: what the read after it measures is `lower`'s carry. */

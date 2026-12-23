@@ -81,7 +81,7 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
     for (const dir of dirs) {
       for (const f of readdirSync(dir).filter((x) => x.endsWith('.xml'))) {
         const tree = parseDump(readFileSync(new URL(f, dir), 'utf8'));
-        const main = mainScrollerOf(tree, sceneOf(tree), () => false);
+        const main = mainScrollerOf(tree, sceneOf(tree), () => false, 'vertical');
         if (main === undefined) continue;
         read.push(f);
         const { clips } = sceneOf(tree);
@@ -99,7 +99,7 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
       if (!name.startsWith('wda-') && !name.endsWith('.wda.json')) continue;
       const keys = keyboardSideNodes(tree);
       const scene = sceneOf(tree);
-      const main = mainScrollerOf(tree, scene, (n) => keys.has(n));
+      const main = mainScrollerOf(tree, scene, (n) => keys.has(n), 'vertical');
       if (main === undefined) continue;
       read.push(name);
       for (const edge of ['top', 'bottom', 'left', 'right'] as const) if (scene.clips.contentToward(main, edge)?.kind === 'blank') blank.push(`${name} ${edge}`);
@@ -151,7 +151,7 @@ describe('Clips.contentToward — rows each spanning the stroke\'s axis, lying a
    * unchanged reads end that stroke's call as they did. One node spanning it (LV1's undescribed image) stays `blank`.
    */
   const tree = parseDump(readFileSync(new URL('form-picker.xml', LAB), 'utf8'));
-  const list = mainScrollerOf(tree, sceneOf(tree), () => false)!;
+  const list = mainScrollerOf(tree, sceneOf(tree), () => false, 'vertical')!;
 
   it('form-picker\'s list, asked left and right: listed', () => {
     expect(list).toEqual({ x: 0, y: 221, width: 1080, height: 1933 });

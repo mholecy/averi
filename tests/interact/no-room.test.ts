@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, UiNode } from '../../src/adapters/types.js';
+import type { Rect, UiNode, ScrollAxis } from '../../src/adapters/types.js';
 import { nameScrollView, planStroke, seeRead, startStrokes } from '../../src/interact/stroke-plan.js';
 import { scrollFailure } from '../../src/interact/scroll-text.js';
 import { axisOf, type Direction } from '../../src/interact/swipe.js';
@@ -22,7 +22,7 @@ const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
 const factsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
   const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
-  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, ofKeyboard), reading: { ofKeyboard } };
+  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
 };
 const sideways = (toward: Direction): boolean => axisOf(toward) === 'horizontal';
 

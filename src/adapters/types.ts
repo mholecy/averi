@@ -76,7 +76,7 @@ export interface DeviceScreen {
    */
   navigationBand?: number;
   /**
-   * The TOP edge of the band at the bottom of the screen held upright where
+   * The TOP edge of the band at the bottom of the screen where
    * a DRAG that starts is the system's, though a tap there is the app's — in
    * the tree's units. iOS only: the home indicator's zone, the bottom
    * safe-area inset (ios-screen-bands.ts#iosGestureBand; 840 on the 402x874
@@ -90,21 +90,23 @@ export interface DeviceScreen {
    * the flush check's (interact/stroke-plan.ts#aboveGestureLine; a press
    * lane, ui-tree/geometry.ts#clearForStrokes) and the keyboard-dismissal
    * drag (interact/keyboard-dismissal.ts#blankPoint). A raw `swipe` is sent
-   * as asked, with a warning when it starts there (mcp/tools.ts). A line of
-   * the upright screen; `sidewaysGestureBand` is the turned one's. Android's bottom band is `navigationBand`, which takes
-   * both, and every judgement reads.
+   * as asked, with a warning when it starts there (mcp/tools.ts). One line
+   * for each way the screen is held (`GestureBand`); unset with a home
+   * button. Android's bottom band is `navigationBand`, which takes both, and
+   * every judgement reads.
    * Carried to ui-tree/usable-screen.ts#UsableScreen.
    */
-  gestureBand?: number;
-  /**
-   * `gestureBand` of the screen held SIDEWAYS: the band's TOP edge down from
-   * the turned screen's top (ios-screen-bands.ts#iosSidewaysGestureBand; 382
-   * on the 402x874 iPhone 17), for the same strokes. Unset with a home button.
-   * Read only on a box wider than tall
-   * (ui-tree/geometry.ts#gestureLine): the device's size does not say how it
-   * is held, the tree's window does (ui-tree/usable-screen.ts#UsableScreen).
-   */
-  sidewaysGestureBand?: number;
+  gestureBand?: GestureBand;
+}
+
+/**
+ * The home indicator zone's TOP line (`DeviceScreen.gestureBand`), down from the top of the screen as it is held:
+ * 840 `upright` and 382 `sideways` on the 402x874 iPhone 17. Which one holds is asked of a box's shape
+ * (ui-tree/geometry.ts#gestureTopOn): the device's size does not say how it is held, the tree's window does.
+ */
+export interface GestureBand {
+  readonly upright: number;
+  readonly sideways: number;
 }
 
 /**

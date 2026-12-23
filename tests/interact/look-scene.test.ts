@@ -111,8 +111,19 @@ describe("scroll_until's read: one look, one walk", () => {
     const read = { tree, found: [target], ofKeyboard: () => false, remedy };
     const j = judgeRead(read, screen, false);
     if ('ask' in j) throw new Error('asked');
-    const first = j.facts.mainScroller;
+    const first = j.facts.mainScroller('vertical');
     expect(first).toEqual(BOX);
-    expect(j.facts.mainScroller).toBe(first);
+    expect(j.facts.mainScroller('vertical')).toBe(first);
+  });
+
+  it('its facts\' main scroller is kept by the axis asked: a list of bare rows is none across it, whichever is asked first (A188)', () => {
+    const BOX = { x: 0, y: 0, width: 402, height: 874 };
+    const list = node({ role: 'scrollable', rect: BOX, children: [node({ role: 'container', rect: { ...BOX, height: 3000 } })] });
+    const tree = node({ role: 'container', unclippedFrames: true, rect: BOX, children: [list] });
+    for (const asked of [['horizontal', 'vertical'], ['vertical', 'horizontal']] as const) {
+      const j = judgeRead({ tree, found: [], ofKeyboard: () => false, remedy: { dismissal: 'none', advice: undefined } }, { box: BOX, boxes: [BOX], oriented: BOX, from: 'device' }, false);
+      if ('ask' in j) throw new Error('asked');
+      expect(asked.map((axis) => j.facts.mainScroller(axis))).toEqual(asked.map((axis) => (axis === 'vertical' ? BOX : undefined)));
+    }
   });
 });

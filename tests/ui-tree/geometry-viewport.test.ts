@@ -218,58 +218,58 @@ describe('clearOfSystemBands — a portrait box less both system bands', () => {
 describe('clearForStrokes — a portrait box less both system bands and the gesture band, where a stroke may lie', () => {
   const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
   it('iOS: the home indicator zone off its bottom (the band\'s top line, 840 on the 402x874), the status band off its top; clearOfSystemBands keeps the zone, a tap\'s', () => {
-    const bands = { statusBand: 62, gestureBand: 840 };
+    const bands = { statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     expect(clearForStrokes(phone, bands)).toEqual({ x: 0, y: 62, width: 402, height: 778 });
     expect(clearOfSystemBands(phone, bands)).toEqual({ x: 0, y: 62, width: 402, height: 812 });
-    expect(clearForStrokes(phone, { gestureBand: 840 })).toEqual({ x: 0, y: 0, width: 402, height: 840 });
+    expect(clearForStrokes(phone, { gestureBand: { upright: 840, sideways: 382 } })).toEqual({ x: 0, y: 0, width: 402, height: 840 });
   });
 
   it('Android unchanged: no gesture band, so clearOfSystemBands\' box; the higher of a navigation and a gesture band bounds it', () => {
     const box: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
     for (const bands of [{ statusBand: 66, navigationBand: 2154 }, { statusBand: 66 }, undefined]) expect(clearForStrokes(box, bands)).toEqual(clearOfSystemBands(box, bands));
-    expect(clearForStrokes(box, { navigationBand: 2154, gestureBand: 2100 })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
-    expect(clearForStrokes(box, { navigationBand: 2100, gestureBand: 2154 })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
+    expect(clearForStrokes(box, { navigationBand: 2154, gestureBand: { upright: 2100, sideways: 382 } })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
+    expect(clearForStrokes(box, { navigationBand: 2100, gestureBand: { upright: 2154, sideways: 382 } })).toEqual({ x: 0, y: 0, width: 1080, height: 2100 });
   });
 
   it('a landscape box is cut by the sideways gesture band alone (A219): no upright band is read there, nor the sideways one upright', () => {
     const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
-    const bands = { statusBand: 62, gestureBand: 380, sidewaysGestureBand: 382 };
+    const bands = { statusBand: 62, gestureBand: { upright: 380, sideways: 382 } };
     expect(clearForStrokes(wide, bands)).toEqual({ x: 0, y: 0, width: 874, height: 382 });
     expect(clearForStrokes({ x: 100, y: 200, width: 300, height: 202 }, bands, wide)).toEqual({ x: 100, y: 200, width: 300, height: 182 });
-    expect(clearForStrokes(phone, { sidewaysGestureBand: 382 })).toEqual(phone);
+    expect(clearForStrokes(phone, bands)).toEqual({ x: 0, y: 62, width: 402, height: 318 });
   });
 
   it('the upright bands portrait only, `shape` as clearOfSystemBands: a landscape box keeps the zone; a box cut from the portrait screen is cut by it', () => {
     const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
-    expect(clearForStrokes(wide, { statusBand: 62, gestureBand: 380 })).toEqual(wide);
-    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 }, phone)).toEqual({ x: 0, y: 500, width: 402, height: 340 });
-    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: 840 })).toEqual({ x: 0, y: 500, width: 402, height: 374 });
+    expect(clearForStrokes(wide, { statusBand: 62 })).toEqual(wide);
+    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: { upright: 840, sideways: 382 } }, phone)).toEqual({ x: 0, y: 500, width: 402, height: 340 });
+    expect(clearForStrokes({ x: 0, y: 500, width: 402, height: 374 }, { gestureBand: { upright: 840, sideways: 382 } })).toEqual({ x: 0, y: 500, width: 402, height: 374 });
   });
 });
 
 describe('gestureLine — the gesture band\'s top line where it cuts a portrait box, the cover line of a planned stroke (A201)', () => {
   const box: Rect = { x: 0, y: 62, width: 402, height: 812 };
   it('the line strictly inside the box: 840 on the iPhone 17\'s box below its status band; none on the box\'s edges, outside it, or with no band', () => {
-    expect(gestureLine(box, { gestureBand: 840 })).toBe(840);
-    expect([gestureLine(box, { gestureBand: 63 }), gestureLine(box, { gestureBand: 873 })]).toEqual([63, 873]);
-    expect([gestureLine(box, { gestureBand: 62 }), gestureLine(box, { gestureBand: 874 }), gestureLine(box, { gestureBand: 900 }), gestureLine(box, {}), gestureLine(box, undefined)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(gestureLine(box, { gestureBand: { upright: 840, sideways: 382 } })).toBe(840);
+    expect([gestureLine(box, { gestureBand: { upright: 63, sideways: 382 } }), gestureLine(box, { gestureBand: { upright: 873, sideways: 382 } })]).toEqual([63, 873]);
+    expect([gestureLine(box, { gestureBand: { upright: 62, sideways: 382 } }), gestureLine(box, { gestureBand: { upright: 874, sideways: 382 } }), gestureLine(box, { gestureBand: { upright: 900, sideways: 382 } }), gestureLine(box, {}), gestureLine(box, undefined)]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 
   it('on a landscape box the sideways band\'s line (A219); a square one draws none', () => {
     const wide: Rect = { x: 0, y: 0, width: 874, height: 402 };
-    const bands = { gestureBand: 380, sidewaysGestureBand: 382 };
+    const bands = { gestureBand: { upright: 380, sideways: 382 } };
     expect(gestureLine(wide, bands)).toBe(382);
     expect(gestureLine({ x: 0, y: 382, width: 874, height: 20 }, bands, wide)).toBeUndefined();
     expect(gestureLine({ x: 0, y: 0, width: 402, height: 402 }, bands)).toBeUndefined();
-    expect(gestureLine({ x: 0, y: 0, width: 402, height: 874 }, { sidewaysGestureBand: 382 })).toBeUndefined();
+    expect(gestureLine({ x: 0, y: 0, width: 402, height: 874 }, bands)).toBe(380);
   });
 
   it('the upright line portrait only, by `shape`: a landscape box draws no line; a wide box cut from the portrait screen does', () => {
-    expect(gestureLine({ x: 0, y: 0, width: 874, height: 402 }, { gestureBand: 380 })).toBeUndefined();
+    expect(gestureLine({ x: 0, y: 0, width: 874, height: 402 }, { gestureBand: { upright: 380, sideways: 402 } })).toBeUndefined();
     const strip: Rect = { x: 0, y: 740, width: 402, height: 134 };
-    expect(gestureLine(strip, { gestureBand: 840 })).toBeUndefined();
-    expect(gestureLine(strip, { gestureBand: 840 }, { width: 402, height: 874 })).toBe(840);
-    expect(gestureLine({ x: 0, y: 0, width: 402, height: 402 }, { gestureBand: 380 })).toBeUndefined();
+    expect(gestureLine(strip, { gestureBand: { upright: 840, sideways: 382 } })).toBeUndefined();
+    expect(gestureLine(strip, { gestureBand: { upright: 840, sideways: 382 } }, { width: 402, height: 874 })).toBe(840);
+    expect(gestureLine({ x: 0, y: 0, width: 402, height: 402 }, { gestureBand: { upright: 380, sideways: 382 } })).toBeUndefined();
   });
 });
 

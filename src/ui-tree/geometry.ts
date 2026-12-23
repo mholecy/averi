@@ -1,4 +1,4 @@
-import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, rectText, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
+import { everyNode, rectArea, rectCentre, rectIntersection, rectsOverlap, rectText, sameRect, sameRectWithinPixel, sameSizeWithinPixel, usableSize, zeroRect, type ClippedSide as Edge, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode, type GestureBand } from '../adapters/types.js';
 
 /**
  * Geometry questions asked of a normalized UI tree, independent of what the
@@ -590,21 +590,15 @@ export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; nav
  * line) — `clearOfSystemBands`, then the gesture band cut as `aboveNavigationBand` cuts its band, `shape` as there:
  * where a press lane may lie (interact/stroke-plan.ts#pressLane) and the bound names scroll views. A stroke's alone: a tap in the
  * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`. On a landscape
- * `shape` the gesture band alone is cut, the sideways one (`gestureTopOn`).
+ * `shape` the gesture band alone is cut, at its sideways line.
  */
-export function clearForStrokes(box: Rect, screen: ({ statusBand?: number; navigationBand?: number } & GestureBands) | undefined, shape: { width: number; height: number } = box): Rect {
+export function clearForStrokes(box: Rect, screen: { statusBand?: number; navigationBand?: number; gestureBand?: GestureBand } | undefined, shape: { width: number; height: number } = box): Rect {
   return cutBelow(clearOfSystemBands(box, screen, shape), gestureTopOn(screen, shape));
 }
 
-/** The home indicator zone's top line, by how the screen is held (adapters/types.ts#DeviceScreen). */
-interface GestureBands {
-  gestureBand?: number;
-  sidewaysGestureBand?: number;
-}
-
 /** The gesture band's top line on a screen of this shape: the upright one's, the sideways one's, none on a square. */
-export const gestureTopOn = (screen: GestureBands | undefined, shape: { width: number; height: number }): number | undefined =>
-  shape.height > shape.width ? screen?.gestureBand : shape.width > shape.height ? screen?.sidewaysGestureBand : undefined;
+export const gestureTopOn = (screen: { gestureBand?: GestureBand } | undefined, shape: { width: number; height: number }): number | undefined =>
+  shape.height > shape.width ? screen?.gestureBand?.upright : shape.width > shape.height ? screen?.gestureBand?.sideways : undefined;
 
 /**
  * The gesture band's top line (`gestureTopOn`, by `shape`) where it cuts `box`: a stroke over `box` touches down above
@@ -612,7 +606,7 @@ export const gestureTopOn = (screen: GestureBands | undefined, shape: { width: n
  * its band uncut, when no band is told for that shape, or the line lies at or above the box's top or at or
  * below its bottom.
  */
-export function gestureLine(box: Rect, screen: GestureBands | undefined, shape: { width: number; height: number } = box): number | undefined {
+export function gestureLine(box: Rect, screen: { gestureBand?: GestureBand } | undefined, shape: { width: number; height: number } = box): number | undefined {
   const top = gestureTopOn(screen, shape);
   if (top === undefined || top <= box.y || top >= box.y + box.height) return undefined;
   return top;

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { everyNode, sameRect, type Point, type Rect, type UiNode } from '../../src/adapters/types.js';
+import { everyNode, sameRect, type Point, type Rect, type UiNode, type ScrollAxis } from '../../src/adapters/types.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import { acrossUnstroked, MIN_PRESS_LANE, MIN_STROKE_BOX, nameScrollView, planProbe, planStroke, roomAlong, seeRead, startStrokes, strokedAcross, strokedBeside, strokeSent, touchedOn, TOUCH_DOWN_CUT_FLOOR, type AcrossOnly, type NamedNoRoom, type PlannedStroke, type ProbePlan, type RoomMeasure, type StrokeMemory, type StrokePlan } from '../../src/interact/stroke-plan.js';
@@ -48,7 +48,7 @@ const BACK: KeyboardRemedy = { dismissal: 'back' };
 const factsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
   const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
-  return { tree, scene, mainScroller: mainScrollerOf(tree, scene, ofKeyboard), reading: { ofKeyboard } };
+  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
 };
 
 /**
@@ -556,7 +556,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
 
   it('the derived lab trees read as batch-10 read the device: the page told vertical, the carousel nested in it of no told axis — the largest scroller the page', () => {
     for (const tree of [lazy, recycler]) {
-      expect(factsOf(tree).mainScroller).toEqual(PAGE);
+      expect(factsOf(tree).mainScroller('vertical')).toEqual(PAGE);
       expect(sceneOf(tree).clips.axesOf(PAGE)).toEqual({ axis: 'vertical', nested: [{ rect: CAROUSEL, axis: undefined }] });
     }
   });
@@ -640,7 +640,7 @@ describe('before a read finds the target, a sideways stroke goes inside a nested
   it('iOS: WDA marks no node clipping, but its largest drawn scroll view is the page (A178) — so a sideways stroke for a card goes inside the carousel nested in it, as on Android; idb\'s flat list tells none: the screen box', async () => {
     const wda = parseWdaSource(await readFile(new URL('../fixtures/wda-capture-lab-carousel-in-list.json', import.meta.url), 'utf8'));
     expect([...everyNode(wda)].some((n) => n.clipsDescendants === true)).toBe(false);
-    expect(factsOf(wda).mainScroller).toEqual(PHONE);
+    expect(factsOf(wda).mainScroller('vertical')).toEqual(PHONE);
     const carousel: Rect = { x: 24, y: 138, width: 354, height: 85 };
     expect(sends(planOn(wda, 'right', { gesture: PHONE }))).toMatchObject({ box: carousel, points: swipeVector(carousel, 'right', 'content') });
     const flat = node({ role: 'container', flatList: true, rect: { x: 0, y: 0, width: 0, height: 0 }, children: [node({ role: 'other', rect: { ...PHONE } })] });
@@ -784,7 +784,7 @@ describe('strokedBeside — the listed scroll views along the stroke the swipes 
    * `tree`'s facts with no main scroller (scroll-read.ts#mainScrollerOf's undefined: every list beneath a typed layer
    * or hidden), so a stroke for no target goes over the screen box whatever lists the tree holds.
    */
-  const boxFactsOf = (tree: UiNode) => ({ ...factsOf(tree), mainScroller: undefined });
+  const boxFactsOf = (tree: UiNode) => ({ ...factsOf(tree), mainScroller: () => undefined });
   const planOnBox = (tree: UiNode, toward: Direction) =>
     planStroke(seeRead(startStrokes(), { facts: boxFactsOf(tree), keyboard: undefined, target: undefined }), { kind: 'full', toward, reach: 1, gesture: BOX, read: { facts: boxFactsOf(tree), target: undefined } });
   const sentOnBox = (tree: UiNode, toward: Direction) => {
@@ -1154,13 +1154,13 @@ describe('the presented touch-down — asked of the scene at the points as sent'
       get: (target, key, receiver) =>
         key === 'presentedAt' ? (point: Point, on?: UiNode) => (asked.push({ ...point }), target.presentedAt(point, on)) : Reflect.get(target, key, receiver),
     });
-    const facts = { tree, scene: recording, mainScroller: mainScrollerOf(tree, scene, () => false) };
+    const facts = { tree, scene: recording, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, () => false, along) };
     const recorded = planStroke(seeRead(startStrokes(), { facts, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts, target: field } });
     expect(asked).toEqual([{ x: 201, y: 329 }]);
     expect(recorded.of).toBe('hold');
     // With nothing presented there, the same plan sends its stroke — from the very point it asked about.
     const bare = new Proxy(scene, { get: (target, key, receiver) => (key === 'presentedAt' ? () => undefined : Reflect.get(target, key, receiver)) });
-    const clear = { tree, scene: bare, mainScroller: mainScrollerOf(tree, scene, () => false) };
+    const clear = { tree, scene: bare, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, () => false, along) };
     const sent = planStroke(seeRead(startStrokes(), { facts: clear, keyboard: undefined, target: field }), { kind: 'full', toward: 'down', reach: 1, gesture: { x: 0, y: 0, width: 402, height: 874 }, read: { facts: clear, target: field } });
     expect(sends(sent).points.from).toEqual({ x: 201, y: 329 });
   });
@@ -1372,7 +1372,7 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
   it('iOS: a sideways lane is searched clear of the home indicator (A201) — a full-width Button 760 pt tall ending at 816–826 on the 402x874 is refused, where without the band the line lay at 840–850, inside the bottom 34 pt; one ending at 793–815 keeps its line TOUCH_SLOP under it, above the band (A223)', () => {
     const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
     // The bands as the iOS adapter tells them (adapters/ios-screen-bands.ts): status 62, the home indicator's from 840.
-    const bands = { statusBand: 62, gestureBand: 840 };
+    const bands = { statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const button = (bottom: number): UiNode => node({ role: 'button', identifier: 'T', rect: { x: 0, y: bottom - 760, width: 402, height: 760 } });
     // As a round asks it (scroll-rounds.ts#strokeBoxes): the band's line with the box clear of it.
     const plan = (bottom: number, usable: Rect, toward: Direction) =>
@@ -1415,7 +1415,7 @@ describe('the press lane — a stroke over the screen box whole keeps off a node
 
   it('iOS: a lane the band\'s line ends holds its line with more than TOUCH_SLOP above the band (A223) — one a keyboard\'s line ends keeps MIN_PRESS_LANE', () => {
     const phone: Rect = { x: 0, y: 0, width: 402, height: 874 };
-    const bands = { statusBand: 62, gestureBand: 840 };
+    const bands = { statusBand: 62, gestureBand: { upright: 840, sideways: 382 } };
     const usable = clearForStrokes(phone, bands);
     const button = (rect: Rect): UiNode => node({ role: 'button', identifier: 'T', rect });
     const ask = { gesture: phone, usable, gestureTop: 840 };
@@ -1532,7 +1532,7 @@ describe('the gesture band (A201) — no stroke touches down in iOS\'s home indi
   const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
   const LINE = 840;
   const on = (children: UiNode[]): UiNode => screenOf(children, { rect: { ...PHONE } });
-  const plan = (tree: UiNode, toward: Direction, opts: { target?: UiNode; gestureTop?: number; keyboardTop?: number } = {}) => planOn(tree, toward, { gesture: PHONE, usable: clearForStrokes(PHONE, { gestureBand: LINE }), ...opts });
+  const plan = (tree: UiNode, toward: Direction, opts: { target?: UiNode; gestureTop?: number; keyboardTop?: number } = {}) => planOn(tree, toward, { gesture: PHONE, usable: clearForStrokes(PHONE, { gestureBand: { upright: LINE, sideways: 382 } }), ...opts });
 
   it('a horizontal scroll view 0,820 402x54, stroked right: sent at y 847 untold; told, 20 pt above the line is under TOUCH_SLOP — no room in it, so the screen box\'s centre row, 437', () => {
     const strip: Rect = { x: 0, y: 820, width: 402, height: 54 };
