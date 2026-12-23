@@ -205,6 +205,27 @@ describe('round — the end turn: the caller\'s way first, proven exhausted, the
     );
   });
 
+  it('a target not in the tree over a list of rows that name nothing (A188): stroked inside the list, which ends the '
+    + 'call at its end', () => {
+    // React Native's bare rows as the lab measured them, the content `up` points on.
+    const listed = (up: number): Row => {
+      const tree = parseWdaSource(readFileSync(new URL('../../docs/truth/live-records/ios-measure/a188/rn-bare-rows.wda.json', import.meta.url), 'utf8'));
+      const list = [...everyNode(tree)].find((n) => n.role === 'scrollable')!;
+      const move = (n: UiNode): void => {
+        n.rect = { ...n.rect, y: n.rect.y - up };
+        n.children.forEach(move);
+      };
+      move(list.children[0]);
+      return { tree, found: [] };
+    };
+    const end = 2305 - 751;
+    const played = play({ ...IPHONE, direction: 'down', maxSwipes: 6 }, [listed(0), listed(800), listed(end), listed(end)]);
+    // The list is 0,124 402x751: over the screen box the strokes would run 201,699 → 201,175.
+    const stroke = { from: { x: 201, y: 724 }, to: { x: 201, y: 274 } };
+    expect(played.steps.flatMap((s) => (s.do === 'stroke' ? [s.points] : []))).toEqual([stroke, stroke, stroke]);
+    expect(failureOf(played, 'id:"nope"').message).toContain('ending at its bottom — content exhausted');
+  });
+
   it('Android: a target not in the tree over an empty RecyclerView (uiautomator marks it `scrollable="false"`, so '
     + 'nothing clips): no main scroller, the screen box, and two unchanged trees end the call — as before A178', () => {
     const dump = parseDump(`<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>

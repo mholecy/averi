@@ -1,4 +1,4 @@
-import { clips, isScrollViewOf, scrollAxis, scrolls } from './scroll-containers.js';
+import { clips, contentAxis, isScrollViewOf, scrollAxis, scrolls } from './scroll-containers.js';
 import { emptyFrame, isScrollIndicator } from './placed.js';
 import { across, axisOfEdge, distanceInside, EDGES, flushEdges, screenOf, type Edge } from './geometry.js';
 import { everyNode, INPUT_ROLE, rectArea, rectIntersection, sameRect, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
@@ -185,8 +185,9 @@ export interface Clips {
    *   none of the keyboard's own, no text input), less those the source says are not shown (`UiNode.hidden`:
    *   form-picker's presenting list under its sheet) and those that list no content — content being a node of some
    *   area under the scroll view that is neither one of its scroll indicators (placed.ts#isScrollIndicator) nor a wrapper of nothing
-   *   (placed.ts#emptyFrame), at any depth: WDA lists an empty table as a wrapper at its frame and its two indicators,
-   *   and a stroke over one reads `blank` and proves nothing, where the screen box's two unchanged reads end the call
+   *   (placed.ts#emptyFrame), at any depth; or wrappers of nothing that run on past its frame on one axis
+   *   (scroll-containers.ts#contentAxis: a list of bare rows, A188). WDA lists an empty table as a wrapper at its frame
+   *   and its two indicators, and a stroke over one reads `blank` and proves nothing, where the screen box's two unchanged reads end the call
    *   (ADR 0021's A178 amendment) — ranked by the area of each DRAWN on `screen` —
    *   its rect cut to the frame its scrolling ancestors draw it in (`drawnIn`) and to `screen` — largest first, ties in
    *   tree order (the outer before a nested one of its rect); one drawn nowhere on it is left out. Drawn, not listed:
@@ -578,7 +579,8 @@ export function clipsOf(tree: UiNode, { ancestry, unclipped = false, cutAtScreen
     const isContent = (n: UiNode, parent: UiNode): boolean =>
       !isScrollIndicator(n, parent) &&
       ((!emptyFrame(n) && rectArea(n.rect) > 0) || n.children.some((c) => isContent(c, n)));
-    const listsContent = (view: UiNode): boolean => view.children.some((c) => isContent(c, view));
+    // Or wrappers of nothing that run on past the view's frame: rows that name nothing are listed so (A188).
+    const listsContent = (view: UiNode): boolean => view.children.some((c) => isContent(c, view)) || contentAxis(view) !== undefined;
     const drawnOn = (n: UiNode): number => {
       const drawnRect = drawnPart(n.rect, drawnIn(n));
       const on = drawnRect === undefined ? undefined : rectIntersection(drawnRect, screen);

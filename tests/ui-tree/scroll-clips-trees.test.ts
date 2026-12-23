@@ -448,6 +448,26 @@ describe('Clips.mainScrollViews — the screen\'s own scroll views, ranked, each
     expect(ranked(wdaScreen([scrollView(view, [named, ...indicators])]))).toEqual([view]);
   });
 
+  it('a WDA list of rows that name nothing is ranked when its frames run on past it (A188): React Native\'s 24 bare '
+    + 'rows, SwiftUI\'s one content frame — and not UIKit\'s table, which lists only its scroll bars', async () => {
+    const bare = (cell: string) => fixture(`../../docs/truth/live-records/ios-measure/a188/${cell}.wda.json`);
+    expect(ranked(await bare('rn-bare-rows'))).toEqual([r(0, 124, 402, 751)]);
+    expect(ranked(await bare('bare-rows'))).toEqual([r(0, 114, 402, 760)]);
+    expect(ranked(await bare('bare-rows-uikit'))).toEqual([]);
+  });
+
+  it('bare frames that fit the view, or pass it by less than a quarter of its side, are no content; rows with no '
+    + 'wrapper that go on past it, up or down, are (A188)', () => {
+    const view = r(0, 100, 402, 700);
+    const frame = (rect: UiNode['rect']): UiNode => fakeNode({ role: 'container', rect });
+    const rows = (from: number, count: number) => Array.from({ length: count }, (_, i) => frame(r(16, from + i * 100, 370, 90)));
+    expect(ranked(wdaScreen([scrollView(view, rows(100, 5))]))).toEqual([]);
+    expect(ranked(wdaScreen([scrollView(view, [frame(r(0, 100, 402, 800))])]))).toEqual([]);
+    expect(ranked(wdaScreen([scrollView(view, [frame(r(0, 100, 402, 900))])]))).toEqual([view]);
+    expect(ranked(wdaScreen([scrollView(view, rows(100, 9))]))).toEqual([view]);
+    expect(ranked(wdaScreen([scrollView(view, rows(-300, 11))]))).toEqual([view]);
+  });
+
   it('idb\'s flat list: untold — it lists no scroll view', async () => {
     const flat = parseIdbDescribeAll(await readFile(new URL(`${IOS_TRUTH}scroll-bounded.idb.json`, import.meta.url), 'utf8'));
     expect(clipsFor(flat).mainScrollViews(screenOf(flat), () => false)).toEqual({ kind: 'untold' });

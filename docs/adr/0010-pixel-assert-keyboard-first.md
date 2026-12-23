@@ -15,6 +15,7 @@ gesture insets are not kept out of a stroke's touch-down; none in the corpus lie
 (A227, measurement): an injected inward drag from a side inset is taken as back; still no side guard (below).
 Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zone left the app; A201's keep-out stays (below).
 Amended 2026-12-12 (A228): a raw `swipe` moving inward from Android's side gesture insets gets the ⚠ note iOS's zone gets (below).
+Amended 2026-12-23 (A188): on WDA a list of rows that name nothing is a main scroller when its frames run on past it (below).
 
 ## Context
 
@@ -1241,9 +1242,9 @@ before.
 **Residuals.** A sheet WDA marks by shape only (no `presentation` mark) is not told from the list beneath it: the
 drawn-area rule decides. Two sibling lists of one screen still need `within` for the smaller. A typed layer's own scroll
 view (an action sheet's long list, the layer drawn over the screen or listed alone) is not stroked before the target is
-read: the screen box holds. A WDA list whose rows are bare unnamed `container`s with no content of their own would read
-as empty and be left out: none of the committed captures holds one. Gate C owed: the WDA strokes are unit- and
-golden-pinned only (an empty-state table among them).
+read: the screen box holds. A WDA list whose rows are bare unnamed `container`s with no content of their own read as
+empty and was left out: measured and closed by A188 (below). Gate C owed: the WDA strokes are unit- and golden-pinned
+only (an empty-state table among them).
 
 ## Amendment: D89 — the strokes before a read, measured (2026-12-11)
 
@@ -1803,3 +1804,31 @@ note's line for "mainly sideways". Where between it and A227's vertical control 
 back is not measured. (3) An app's gesture exclusion rects (A220's (2)) hand part of an inset back. The note does not
 read them, and may then warn of a back that does not come. (4) A kept inset narrower than the device's present one
 (the back sensitivity raised since the read) misses a start between the two: no peek, no note.
+
+## Amendment: A188 — a WDA list of rows that name nothing (2026-12-23)
+
+**Context.** A178 leaves out a WDA scroll view that lists no content, and its residual was a list of bare rows. The
+owner's run measured three on iOS 27.0 (docs/truth/live-records/ios-measure/a188):
+
+| List | What WebDriverAgent lists in it |
+| --- | --- |
+| React Native ScrollView `0,124 402x751` | 24 unnamed `Other` rows, 370x89, in a wrapper `0,124 402x2305`; scroll bars |
+| SwiftUI ScrollView `0,114 402x760` | one unnamed frame `0,114 402x2297`; scroll bars |
+| UIKit Table `0,114 402x726` | scroll bars only |
+
+All three were left out, so the strokes went over the screen box.
+
+**Decision.** Unnamed frames count as content when they run on past the scroll view on one axis
+(`src/ui-tree/scroll-containers.ts#contentAxis`, the evidence `scrollAxis` already reads: a frame past the edge by a
+quarter of the view's side, or a same-sized sibling going on past it). So the first two lists are main scrollers. Their
+strokes move frames, and the end proof reads where the frames end, so the call ends as over any list (ADR 0021).
+
+- Not the bare rows themselves: rows that all fit have nowhere to scroll, and the screen box ends the call in two reads.
+- Not the scroll bars. The label's page count is words in the device's language. The thumb's frame is no substitute:
+  the table's vertical bar (3 pages) and horizontal bar (1 page) both list a 7-pt thumb.
+
+**Measured.** Over the 97 committed WDA trees (74 scroll views) exactly two answers change, the first two lists. The
+empty table's wrapper lies at its frame and is still left out.
+
+**Residuals.** A UIKit table of bare rows is still left out: nothing in the tree tells it from an empty one. A bare list
+that passes its frame by less than a quarter, with no row wholly past it, is left out too. Not run live: Gate C owed.
