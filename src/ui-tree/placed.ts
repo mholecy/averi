@@ -32,9 +32,13 @@ export interface Placed {
   readonly parent: Placed | undefined;
 }
 
+/** `children` first drawn to last: by the source's word (`UiNode.drawnAt`), else as listed. */
+const asDrawn = (children: readonly UiNode[]): readonly UiNode[] =>
+  children.some((c) => c.drawnAt === undefined) ? children : [...children].sort((a, b) => a.drawnAt! - b.drawnAt!);
+
 /**
- * THE walk of `tree`, in pre-order, read as paint order (draw-order.ts#DrawOrder's doc says why): each node once per
- * place it holds, with its index, the end of its subtree, its nearest scrolling ancestor (scroll-containers.ts#scrolls),
+ * THE walk of `tree`, in pre-order, read as paint order (draw-order.ts#DrawOrder's doc says why), the children of a
+ * node taken as it draws them where the source says so (`asDrawn`): each node once per place it holds, with its index, the end of its subtree, its nearest scrolling ancestor (scroll-containers.ts#scrolls),
  * its parent, and whether it or an ancestor is the keyboard's own (`UiNode.ofKeyboard`, `KEYBOARD_ROLE`). Draw order
  * walks once and hands its walk to the presentation module (presentation.ts#presentationOf), which asks of the same
  * places.
@@ -45,7 +49,7 @@ export function walkOf(tree: UiNode): Placed[] {
     const inKeyboard = parent?.inKeyboard === true || node.ofKeyboard === true || node.role === KEYBOARD_ROLE;
     const placed: Placed = { node, at: order.length, end: 0, inKeyboard, scroller, parent };
     order.push(placed);
-    for (const child of node.children) walk(child, placed, scrolls(node) ? placed : scroller);
+    for (const child of asDrawn(node.children)) walk(child, placed, scrolls(node) ? placed : scroller);
     placed.end = order.length;
   };
   walk(tree, undefined, undefined);

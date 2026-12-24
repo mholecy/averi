@@ -126,6 +126,8 @@ describe('the cell catalog', () => {
       'views/views-appcompat-toolbar-two',
       'views/views-appcompat-actionmode-two',
       'views/views-password-reveal',
+      'views/views-secure',
+      'views/views-nested',
       'keypad/keypad-static',
       'keypad/keypad-shuffle',
       'keypad/keypad-shuffle-late',

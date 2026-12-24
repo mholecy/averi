@@ -674,6 +674,19 @@ export interface UiNode {
    */
   readingOrder?: true;
   /**
+   * Set beside `readingOrder` on a node whose children are listed by location while the source TELLS the order it draws
+   * them in: as listed, or, where the two differ, by each child's `drawnAt`. No order is `untold` there. Android from
+   * API 34 on, whose dump names it for classic Views (adapters/android-accessibility-order.ts#markLocationSorted);
+   * Compose names none. Printed by `ui_snapshot` with the node.
+   */
+  drawOrderTold?: true;
+  /**
+   * Its place, from 0, in the order its parent draws its children, the later over the earlier: on every child of a
+   * `drawOrderTold` run listed in another order, on no other node. The draw order's walk (ui-tree/placed.ts#walkOf)
+   * takes the children by it. Printed by `ui_snapshot` with the node.
+   */
+  drawnAt?: number;
+  /**
    * Whether the source says the node is VISIBLE: WDA's `isVisible` (adapters/wda-source.ts#toUiNode). Draw order
    * reads it of a childless frame and the sibling target it lies over or in, where the two differ, and of the nodes
    * that may cover the one not visible and so explain its flag (ui-tree/frame-shown.ts): one node's flag

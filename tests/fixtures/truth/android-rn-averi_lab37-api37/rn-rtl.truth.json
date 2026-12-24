@@ -1,0 +1,78 @@
+{
+  "cell": "rn-rtl",
+  "layer": "none",
+  "device": "averi_lab37 emulator, Android 17 (API 37)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [
+    {
+      "tag": "K",
+      "id": "lab.rn-rtl.K",
+      "color": "#43A047",
+      "declared": "covered",
+      "frame": {
+        "x": 128,
+        "y": 303,
+        "width": 825,
+        "height": 176
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,391"
+        }
+      ],
+      "drawn": 0.385,
+      "seen": "#263238"
+    },
+    {
+      "tag": "N",
+      "id": "lab.rn-rtl.N",
+      "color": "#8E24AA",
+      "declared": "open",
+      "frame": {
+        "x": 128,
+        "y": 798,
+        "width": 825,
+        "height": 176
+      },
+      "reached": true,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,886"
+        }
+      ],
+      "drawn": 1,
+      "seen": "#8E24AA"
+    },
+    {
+      "tag": "C",
+      "id": "lab.rn-rtl.C",
+      "color": "#FB8C00",
+      "declared": "covered",
+      "frame": {
+        "x": 128,
+        "y": 1293,
+        "width": 825,
+        "height": 176
+      },
+      "reached": false,
+      "probe": [
+        {
+          "kind": "touch",
+          "tag": "541,1381"
+        }
+      ],
+      "drawn": 0.385,
+      "seen": "#263238"
+    }
+  ],
+  "navigation": "gesture",
+  "windows": "rn-rtl.windows.txt",
+  "displays": "rn-rtl.displays.txt"
+}

@@ -4,6 +4,7 @@ import { compareByLocation, type LayoutDirection } from '../../src/adapters/andr
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { androidTrees } from '../helpers/android-trees.js';
 import { byId } from '../helpers/covers.js';
 
 /**
@@ -355,5 +356,71 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
     expect(parentOfId(t, 'lab.rn-wrapper.K').readingOrder).toBe(true);
     const { covers } = drawOrder(t).exposure(byId(t, 'lab.rn-wrapper.K'), { x: 0, y: 0, width: 1080, height: 2220 });
     expect(covers.map((c) => [c.node.identifier, c.order.kind])).toEqual([['lab.rn-wrapper.K.cover', 'untold']]);
+  });
+});
+
+/**
+ * From API 34 on the dump names each classic View's place in its parent's drawing order (`drawing-order`; backlog A244),
+ * so there the listing's location order is no longer all that is known. The run is rn-banner's shape: a cover listed
+ * before the button it is drawn over.
+ */
+describe('a run whose drawing order the dump names', () => {
+  const run = (cover: string, button: string, cls = 'android.view.ViewGroup'): UiNode =>
+    byId(
+      parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="${cls}" resource-id="run" bounds="[0,0][1080,2000]">
+        <node class="android.view.ViewGroup" resource-id="cover" text="Saved" bounds="[72,276][1007,419]" ${cover}/>
+        <node class="android.widget.Button" resource-id="button" clickable="true" bounds="[127,303][952,479]" ${button}/>
+      </node></node></hierarchy>`),
+      'run',
+    );
+  const at = (n: number): string => `drawing-order="${n}"`;
+  const read = (n: UiNode) => ({ readingOrder: n.readingOrder, told: n.drawOrderTold, drawnAt: n.children.map((c) => c.drawnAt) });
+
+  it('listed in another order: the run is told, and each child carries its place', () => {
+    expect(read(run(at(2), at(1)))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+    expect(read(run(at(7), at(3)))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+  });
+
+  it('listed as drawn: the run is told, and no child carries a place', () => {
+    expect(read(run(at(1), at(2)))).toEqual({ readingOrder: true, told: true, drawnAt: [undefined, undefined] });
+  });
+
+  it.each([
+    ['none named (API 33)', '', ''],
+    ['one child without', at(2), ''],
+    ['one child 0', at(1), at(0)],
+    ['two the same', at(1), at(1)],
+  ])('%s: listed by location, the order untold, as before', (_, cover, button) => {
+    expect(read(run(cover, button))).toEqual({ readingOrder: true, told: undefined, drawnAt: [undefined, undefined] });
+  });
+
+  it('a node provider\'s children, all 0: not marked, as before', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.view.View" resource-id="run" bounds="[0,0][1080,2220]"><node class="android.view.View" bounds="[0,0][10,10]" ${at(0)}/><node class="android.view.View" bounds="[0,20][10,30]" ${at(0)}/></node></hierarchy>`);
+    expect(read(byId(tree, 'run'))).toEqual({ readingOrder: undefined, told: undefined, drawnAt: [undefined, undefined] });
+  });
+
+  it('Views under a node provider\'s host (an AndroidView in Compose) are told as any', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.view.View" bounds="[0,0][1080,2220]"><node class="androidx.compose.ui.viewinterop.ViewFactoryHolder" resource-id="run" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[0,0][10,10]" ${at(2)}/><node class="android.view.ViewGroup" bounds="[0,5][10,15]" ${at(1)}/></node></node></hierarchy>`);
+    expect(read(byId(tree, 'run'))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+  });
+
+  it('the draw order takes them as drawn: the cover drawn later covers, told; drawn earlier it does not', () => {
+    const covers = (tree: UiNode) => drawOrder(tree).exposure(byId(tree, 'button'), tree.rect).covers.map((c) => [c.node.identifier, c.order.kind]);
+    expect(covers(run(at(2), at(1)))).toEqual([['cover', 'drawn']]);
+    expect(covers(run(at(1), at(2)))).toEqual([]);
+    expect(covers(run('', ''))).toEqual([['cover', 'untold']]);
+  });
+});
+
+// The captures of the lab's API 37 image (backlog A244), each node that draws a box judged as a target.
+describe('the API 37 captures: no overlap is left untold', () => {
+  it('no cover of any node is untold there, and API 33\'s of the same cells leave some', async () => {
+    const untold = async (runs: RegExp): Promise<number> => {
+      const cells = (await androidTrees()).filter(([name]) => runs.test(name) && /(views-banner|views-drawn-over|rn-banner|rn-wrapper|rn-row|rn-rtl)\.xml$/.test(name));
+      expect(cells).toHaveLength(6);
+      return cells.flatMap(([, tree]) => [...everyNode(tree)].flatMap((n) => drawOrder(tree).exposure(n, tree.rect).covers)).filter((c) => c.order.kind === 'untold').length;
+    };
+    expect(await untold(/-api37\//)).toBe(0);
+    expect(await untold(/-api33\//)).toBeGreaterThan(0);
   });
 });

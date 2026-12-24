@@ -23,7 +23,9 @@ A235): a moved tap keeps off a control in the target — see "Amendment: a moved
 below. Amended 2026-12-23 (backlog A236): a tap names the control at the target's centre — see "Amendment: a tap names
 the control at the target's centre" below. Amended 2026-12-23 (backlog A230's iOS half): WebDriverAgent's run
 allows for a row's own nodes, and its visibility tells a wrapper from a cover — see "Amendment: WebDriverAgent's run of
-React Native's siblings" below.
+React Native's siblings" below. Amended 2026-12-25 (backlog A241): on Android the control on top takes the tap, and the
+reply says so — see "Amendment: the control on top takes the tap, on Android" below. Amended 2026-12-25 (backlog A244):
+from API 34 on the dump names the drawing order — see "Amendment: a dump that names the drawing order" below.
 
 ## Context
 
@@ -1044,8 +1046,7 @@ Rejected:
 
 Residuals:
 
-- **Not proven live**: which of the two fires was not measured, and no lab cell was added (it needs both apps rebuilt and
-  captured). The sibling shape is held by synthetic dumps only.
+- **Not proven live on iOS**: which of the two fires there is not measured. Android's is (the next amendment).
 - **An unnamed or disabled control on top** keeps the reply plain, also where a named one lies round it or beneath it.
 - **A row its scroll view does not draw at the centre** keeps the reply plain too, even over a control that is there.
 - **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named,
@@ -1053,6 +1054,34 @@ Residuals:
 - **An Android view that takes touches without being clickable** (a gesture handler) reads as taking none: "the tap went
   to that" may then be wrong.
 - **A sibling listed before the target**, or a control inside a plain sibling View lying on it, is not named.
+
+## Amendment: the control on top takes the tap, on Android (2026-12-25, backlog A241)
+
+The lab's `views-nested` holds a clickable target with a 100x40 dp control at its centre, as classic Views and in
+Compose, and logs which of the two a tap at that centre fires. Measured on API 33 and API 37
+(docs/truth/live-records/android-measure/a241-api33.json, a241-api37.json), the same on both:
+
+| The control | Fired | The dump lists it | The reply before | The reply now |
+| --- | --- | --- | --- | --- |
+| a clickable child | the control | clickable | either may have taken the tap | the tap went to that |
+| a clickable sibling drawn over it, Compose | the control | clickable | plain `Tapped` | the tap went to that |
+| the same, classic Views | the control | clickable, in a run marked in reading order | either may have taken the tap | unchanged |
+| a clickable sibling drawn beneath it, classic Views | the target | the same as the row above | either may have taken the tap | unchanged |
+| the same, Compose | the target | not at all | plain `Tapped` | unchanged |
+| a sibling with a gesture handler | the control | not clickable | plain `Tapped` | unchanged |
+
+**Decision.** A control marked clickable, with no other that may lie over it, takes the tap from a clickable target too:
+the reply says "the tap went to that" and keeps the advice for a caller who meant the target
+(tap-judgement.ts#LandsOn). "Either may have taken the tap" stays where the order is not told, and where the source marks
+no node clickable (WDA, idb). A sibling is named in draw order as well as in reading order. This replaces the two points
+of the A236 amendment above that say otherwise.
+
+The two classic View rows are one dump with opposite outcomes, so on API 33 the tree cannot say more. From API 34 on it
+can (the next amendment): "the tap went to that" of the control on top, a plain `Tapped` of the target on top. Compose lists no
+node that others hide whole, so one it lists after the target, whole inside it, is on top.
+
+Residual: a sibling with a gesture handler and no clickable node keeps the reply a plain `Tapped`, though it takes the
+tap. The dump marks it as it marks a label.
 
 ## Amendment: WebDriverAgent's run of React Native's siblings (2026-12-23, backlog A230's iOS half)
 
@@ -1098,3 +1127,43 @@ Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 o
   that holds its title, reads as one: the pair's order is then asked of a screenshot.
 - **idb lists none of rn-row's rows**, bare Views all, only their titles and links (captured 2026-12-24): every call on
   one says not found.
+
+## Amendment: a dump that names the drawing order (2026-12-25, backlog A244)
+
+### Context
+
+"Android Views list children by location" rests on API 33's dump, which has no `drawing-order`. The dump of API 37 gives
+every node one (measured; AOSP writes it since API 34): a classic View's place in the order its parent draws its
+children, elevation and a custom child order counted (`View.populateAccessibilityNodeInfoDrawingOrderInParent`), and 0 on
+a node provider's nodes, Compose's. React Native's views are classic Views.
+
+Measured on API 37 over the whole native corpus but its floating-keyboard cells and React Native's, 549 golden checks,
+judged with the attribute and without: it turns three, rn-wrapper's O (its wrapper with side padding, "drawn over it",
+refused) to right, and breaks none. No other row differs from what API 33's captures are recorded to do. It names
+translationZ's order too (views-drawn-over's A2).
+
+### Decision
+
+A run whose children all carry a drawing order, none 0 and no two the same, is a classic View's for certain and its order
+is told (android-accessibility-order.ts#markLocationSorted). It is a `readingOrder` run as before, sorted or not, and
+carries `UiNode.drawOrderTold` beside the mark; where it is listed in another order than drawn, each child carries its
+place, `UiNode.drawnAt`. In such a run:
+
+- the walk that draw order judges by takes the children as drawn (placed.ts#walkOf);
+- a sibling listed before the target and drawn after it is a cover, its order told, wherever it overlaps the target
+  (reading-order.ts#readingOrderOf): no gate on the centre, no screenshot, no `untold`. It is no content of the target's
+  own, which is never listed before it;
+- a sibling drawn before the target is beneath it, wherever listed: no cover, no control a moved tap keeps off, and no
+  wrapper to ask about;
+- a sibling listed after it and drawn after it is judged as in any run, the own-content rule included.
+
+The rules that ask only whether a run is one of real sibling Views (placed.ts#FRAME_EXCUSES's `structural`) see the mark
+as before. The tree, `ui_snapshot` and the selectors keep the order listed. Any other run is judged as before, API 33's
+and Compose's among them.
+
+Rejected:
+
+- **Dropping the `readingOrder` mark of a told run**, the first version: a childless named cover then drew nothing and one
+  inside the target read as its content. Eight golden checks of the API 37 captures failed on it, wrong taps among them.
+- **Reordering the children in the tree**: `index` picks a match by the order listed, and a reader reads top to bottom.
+- **Handing it in as the order seen** (seen-order.ts): that is one screenshot's answer about one pair, said so in replies.

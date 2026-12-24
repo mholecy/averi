@@ -7,7 +7,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
+import { controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -1822,13 +1822,12 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       .at(-1);
     if (landing === undefined) return undefined;
     const { node } = landing;
-    const besideInReadingOrder = landing.parent === target.parent && landing.parent?.node.readingOrder === true;
-    if (!within(landing, target) && !besideInReadingOrder) return undefined;
+    if (!within(landing, target) && landing.parent !== target.parent) return undefined;
     if (node.disabled || !(node.label || node.identifier)) return undefined;
     if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
     // Covered there itself, it is not what the tap lands on.
     if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
-    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && holderOf(landing, p)?.node.readingOrder === true);
+    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && listsOrderUntold(holderOf(landing, p)?.node));
     return { node, ...(untold && { untold }) };
   };
 
@@ -1896,7 +1895,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const met =
         shown === undefined || about === undefined
           ? []
-          : [...before, ...laterFor(places, about).filter((p) => peers?.seenUnder.has(p) !== true)]
+          : [...before, ...laterFor(places, about).filter((p) => peers?.seenUnder.has(p) !== true && !before.includes(p))]
               .filter((p) => rectIntersection(reachOf(p), shown) !== undefined)
               // A peer listed before it is judged as a peer (`drawsAsPeer`: no own-content excuse — it overlaps the target apart).
               .map((p) => ({ placed: p, node: p.node, reach: reachOf(p), draws: wholeScreen(p) || (peers?.before.includes(p) === true ? drawsAsPeer(p, about) : drawsOverTarget(p, about)), wholeScreen: wholeScreen(p) }));

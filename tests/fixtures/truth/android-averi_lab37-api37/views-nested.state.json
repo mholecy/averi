@@ -1,0 +1,111 @@
+{
+  "cell": "views-nested",
+  "ready": true,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "density": 2.75,
+  "frames": {
+    "compose.inside": {
+      "x": 127,
+      "y": 1089,
+      "width": 825,
+      "height": 176
+    },
+    "compose.inside.over": {
+      "x": 402,
+      "y": 1122,
+      "width": 275,
+      "height": 110
+    },
+    "compose.beside": {
+      "x": 127,
+      "y": 1320,
+      "width": 825,
+      "height": 176
+    },
+    "compose.beside.over": {
+      "x": 402,
+      "y": 1353,
+      "width": 275,
+      "height": 110
+    },
+    "compose.handler": {
+      "x": 127,
+      "y": 1551,
+      "width": 825,
+      "height": 176
+    },
+    "compose.handler.over": {
+      "x": 402,
+      "y": 1584,
+      "width": 275,
+      "height": 110
+    },
+    "compose.beneath.over": {
+      "x": 402,
+      "y": 1815,
+      "width": 275,
+      "height": 110
+    },
+    "compose.beneath": {
+      "x": 127,
+      "y": 1782,
+      "width": 825,
+      "height": 176
+    },
+    "view.inside.over": {
+      "x": 402,
+      "y": 198,
+      "width": 275,
+      "height": 110
+    },
+    "view.inside": {
+      "x": 127,
+      "y": 165,
+      "width": 825,
+      "height": 176
+    },
+    "view.beside": {
+      "x": 127,
+      "y": 396,
+      "width": 825,
+      "height": 176
+    },
+    "view.beside.over": {
+      "x": 402,
+      "y": 429,
+      "width": 275,
+      "height": 110
+    },
+    "view.handler": {
+      "x": 127,
+      "y": 627,
+      "width": 825,
+      "height": 176
+    },
+    "view.handler.over": {
+      "x": 402,
+      "y": 660,
+      "width": 275,
+      "height": 110
+    },
+    "view.beneath.over": {
+      "x": 402,
+      "y": 891,
+      "width": 275,
+      "height": 110
+    },
+    "view.beneath": {
+      "x": 127,
+      "y": 858,
+      "width": 825,
+      "height": 176
+    }
+  },
+  "events": []
+}

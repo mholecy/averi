@@ -1230,6 +1230,20 @@
       "targets": []
     },
     {
+      "id": "views-secure",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
+      "id": "views-nested",
+      "family": "views",
+      "layer": "none",
+      "platforms": ["android"],
+      "targets": []
+    },
+    {
       "id": "keypad-static",
       "family": "keypad",
       "layer": "none",

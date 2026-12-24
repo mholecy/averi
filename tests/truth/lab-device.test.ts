@@ -116,6 +116,11 @@ describe('AndroidLab: the averi_lab AVD or nothing', () => {
     expect(await new AndroidLab('emulator-5556', { exec }).describe()).toBe('averi_lab emulator, Android 13 (API 33)');
   });
 
+  it('the lab\'s second AVD, API 37, is the lab\'s too, and described by its own name', async () => {
+    const { exec } = fakeExec('averi_lab37\r\nOK');
+    expect(await new AndroidLab('emulator-5558', { exec }).describe()).toBe('averi_lab37 emulator, Android 13 (API 33)');
+  });
+
   it('refuses another AVD, or a device adb cannot name, before launching anything', async () => {
     for (const [avd, why] of [
       ['Pixel_7_API_34\r\nOK', /is AVD "Pixel_7_API_34", not the lab's averi_lab: refused/],

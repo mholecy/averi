@@ -60,13 +60,27 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect, direction: Lay
  * — scroll-sticky's R before the header drawn over it, form-shared-id's field before the label drawn over its outline,
  * which happens to be location order — so its order is kept as draw order.
  *
+ * Where the dump names the children's DRAWING ORDER (`drawingOrder`: each node's `drawing-order` attribute, from API 34
+ * on), the run is a classic View's for certain, sorted or not, and its order is told: UiNode.drawOrderTold beside the
+ * mark, and each child its place where the two orders differ (UiNode.drawnAt). AOSP counts it after elevation and a
+ * custom child order (`View.populateAccessibilityNodeInfoDrawingOrderInParent`), and a node provider's children carry 0,
+ * so a run with a child of none, of 0, or two of the same is not told. Classic Views hosted in Compose (an AndroidView)
+ * are told so too, though they lie under a provider.
+ *
  * Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md (its amendment "Android Views list children by
  * location" and "a run may be sorted right to left")
  */
-export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>): T {
+export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>, drawingOrder: ReadonlyMap<UiNode, number> = new Map()): T {
   for (const node of everyNode(tree)) {
-    if (provided.has(node)) continue;
     const kids = node.children;
+    const drawn = [...new Set(kids.map((kid) => drawingOrder.get(kid) ?? 0))].filter((at) => at > 0).sort((a, b) => a - b);
+    if (drawn.length === kids.length) {
+      const places = kids.map((kid) => drawn.indexOf(drawingOrder.get(kid)!));
+      Object.assign(node, kids.length >= 2 && { readingOrder: true, drawOrderTold: true });
+      if (places.some((at, i) => at !== i)) kids.forEach((kid, i) => (kid.drawnAt = places[i]));
+      continue;
+    }
+    if (provided.has(node)) continue;
     const sorted = (direction: LayoutDirection): boolean =>
       kids.every((child, i) => i === 0 || compareByLocation(kids[i - 1].rect, child.rect, node.rect, direction) <= 0);
     if (kids.length >= 2 && (sorted('ltr') || sorted('rtl'))) node.readingOrder = true;

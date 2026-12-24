@@ -1,5 +1,5 @@
 import { CHANGED_CELLS, SCROLLED_CELLS } from '../../../scripts/truth/live-changed.js';
-import { ANDROID, type KnownFile } from './known.js';
+import { ANDROID, ANDROID_37, type KnownFile } from './known.js';
 
 // The views family's ratchet (fixtures/apps/cells/views.json, backlog D77): classic Android Views, views-banner
 // (rn-banner's native twin) and views-drawn-over (a target drawn over a later-listed control). Captured 2026-11-11 on
@@ -30,6 +30,8 @@ import { ANDROID, type KnownFile } from './known.js';
 // views-password-reveal (backlog A163, captured 2026-12-11 on the same emulator), six password fields and no targets:
 // no row, its count 0. Its fields are read by tests/adapters/android-tree-dialect.test.ts and
 // tests/differential/golden-leak.test.ts.
+// views-secure (backlog A192) and views-nested (backlog A241), captured 2026-12-25 on the same emulator: no targets, no
+// row, each count 0. Read by tests/adapters/android-tree-dialect.test.ts and tests/interact/control-at-centre.test.ts.
 
 const DRAWN_OVER = `${ANDROID}/views-drawn-over.xml`;
 /**
@@ -49,5 +51,10 @@ export const views: KnownFile = {
     ...Object.fromEntries([...SWAP_DUMPS, ...APP_COMPAT_ACTIVITY_DUMPS].map((dump) => [`${ANDROID}/${dump}.xml`, 0])),
     [`${ANDROID}/views-autocomplete.xml`]: 0,
     [`${ANDROID}/views-password-reveal.xml`]: 0,
+    [`${ANDROID}/views-secure.xml`]: 0,
+    [`${ANDROID}/views-nested.xml`]: 0,
+    [`${ANDROID_37}/views-banner.xml`]: 6,
+    [`${ANDROID_37}/views-drawn-over.xml`]: 10,
+    ...Object.fromEntries(['views-autocomplete', 'views-secure', 'views-nested'].map((cell) => [`${ANDROID_37}/${cell}.xml`, 0])),
   },
 };

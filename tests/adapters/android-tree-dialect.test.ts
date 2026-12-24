@@ -15,6 +15,7 @@ import { resolveSettled } from '../../src/interact/resolve.js';
 import { FakeAdapter } from '../helpers/fake.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { NO_EYES } from '../helpers/eyes.js';
+import { placeholderReadingOf, printedText, untoldReadingOf } from '../../src/ui-tree/masked-value.js';
 
 // The one sleep owner (util/sleep.ts) is recorded, not waited on (tests/helpers/sleep-recorder.ts): the scroll and fill
 // plays below cost no wall clock (T1).
@@ -647,31 +648,33 @@ describe('parseUiautomatorXml — a text input\'s hint (2026-10-09)', () => {
   });
 });
 
-// A144 (closed: not possible from the dump alone). Every node of every uiautomator dump under tests/fixtures — the
-// truth corpus's captures and the loose dumps beside it — carries exactly the seventeen attributes below, `NAF` as well
-// where uiautomator sets it, and no other: nothing in a dump names a hint or says one is showing, so an EMPTY classic
-// field dumps its hint as its `text` (views-autocomplete's `text="Name"`), indistinguishable from a field holding that
-// text. normalizeNode's `hint` read stays for a dump that carries one. A dump whose node lacks one of the seventeen or
-// carries any other attribute fails here; a `hint` (or a showing-hint flag) reopens A144.
+// Every node of every uiautomator dump under tests/fixtures — the truth corpus's captures and the loose dumps beside it —
+// carries exactly the seventeen attributes below, `NAF` as well where uiautomator sets it, and, in a dump of the API 37
+// image, the two of SINCE_API_34 on every node too (backlog A192, A244). None says that a hint is showing: an EMPTY
+// classic field dumps its hint as its `text` (views-autocomplete's `text="Name"`), so on API 33 it is indistinguishable
+// from a field holding that text (A144). A dump whose node lacks one of its set or carries any other attribute fails
+// here; a showing-hint flag reopens A144.
 const DUMPED_ATTRIBUTES: readonly string[] = [
   'index', 'text', 'resource-id', 'class', 'package', 'content-desc', 'checkable', 'checked', 'clickable', 'enabled',
   'focusable', 'focused', 'scrollable', 'long-clickable', 'password', 'selected', 'bounds',
 ];
+/** What the dump of a later Android adds to every node: a hint, empty where there is none, and the place in the drawing order. */
+const SINCE_API_34: readonly string[] = ['hint', 'drawing-order'];
 /** The one attribute a node may lack: uiautomator sets `NAF` (not accessibility friendly) on some nodes only. */
 const OPTIONAL_ATTRIBUTE = 'NAF';
 
 /**
- * Each node of a uiautomator dump whose attributes are not exactly DUMPED_ATTRIBUTES (OPTIONAL_ATTRIBUTE aside), as
+ * Each node of a uiautomator dump whose attributes are not exactly `measured` (OPTIONAL_ATTRIBUTE aside), as
  * `<class> [<bounds>]: +<one it carries beyond>, -<one it lacks>`.
  */
-function offDumpedAttributes(xml: string): string[] {
+function offDumpedAttributes(xml: string, measured: readonly string[] = DUMPED_ATTRIBUTES): string[] {
   type Raw = { node?: Raw[] } & Record<string, unknown>;
   const parsed = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', isArray: (name) => name === 'node' }).parse(xml) as { hierarchy?: Raw };
   const out: string[] = [];
   const walk = (n: Raw): void => {
     const carried = Object.keys(n).filter((k) => k.startsWith('@_')).map((k) => k.slice(2));
-    const beyond = carried.filter((a) => a !== OPTIONAL_ATTRIBUTE && !DUMPED_ATTRIBUTES.includes(a)).map((a) => `+${a}`);
-    const lacking = DUMPED_ATTRIBUTES.filter((a) => !carried.includes(a)).map((a) => `-${a}`);
+    const beyond = carried.filter((a) => a !== OPTIONAL_ATTRIBUTE && !measured.includes(a)).map((a) => `+${a}`);
+    const lacking = measured.filter((a) => !carried.includes(a)).map((a) => `-${a}`);
     if (beyond.length + lacking.length > 0) out.push(`${String(n['@_class'])} ${String(n['@_bounds'])}: ${[...beyond, ...lacking].join(', ')}`);
     for (const child of n.node ?? []) walk(child);
   };
@@ -698,9 +701,10 @@ describe('the census of what a captured uiautomator dump says of a node (A144)',
     expect(UIAUTOMATOR_DUMPS.filter((f) => !f.startsWith('truth/')).length).toBeGreaterThanOrEqual(19);
   });
 
-  it('every node of every dump carries exactly the measured attributes: none names a hint', () => {
-    const found = UIAUTOMATOR_DUMPS.flatMap((f) => offDumpedAttributes(readFileSync(new URL(f, FIXTURES), 'utf8')).map((n) => `${f}  ${n}`));
-    expect(found, `A dump's node lacks a measured attribute or carries one the census has not seen. A \`hint\` (or a showing-hint flag) reopens A144: the dump can then tell an empty field's hint from its value:\n${found.join('\n')}\n`).toEqual([]);
+  it('every node of every dump carries exactly the measured attributes, an API 37 one a hint and a drawing order too', () => {
+    const measured = (f: string): readonly string[] => (/^truth\/[^/]*-api37\//.test(f) ? [...DUMPED_ATTRIBUTES, ...SINCE_API_34] : DUMPED_ATTRIBUTES);
+    const found = UIAUTOMATOR_DUMPS.flatMap((f) => offDumpedAttributes(readFileSync(new URL(f, FIXTURES), 'utf8'), measured(f)).map((n) => `${f}  ${n}`));
+    expect(found, `A dump's node lacks a measured attribute or carries one the census has not seen. A showing-hint flag reopens A144: the dump can then tell an empty field's hint from its value:\n${found.join('\n')}\n`).toEqual([]);
   });
 
   it('a node with every attribute, NAF or not, is not named', () => {
@@ -719,6 +723,27 @@ describe('the census of what a captured uiautomator dump says of a node (A144)',
     const xml = readFileSync(new URL('truth/android-averi_lab-api33/views-autocomplete.xml', FIXTURES), 'utf8');
     expect(offDumpedAttributes(xml)).toEqual([]);
     expect(xml).toMatch(/<node [^>]*text="Name"[^>]*class="android\.widget\.AutoCompleteTextView"/);
+  });
+});
+
+// ADR 0043's amendment "Android's dump names the hint from API 34 on" (backlog A192), over views-secure as captured, its
+// three fields empty.
+describe('an empty classic password field, by what the dump names of its hint', () => {
+  const field = (api: string, tag: string): UiNode =>
+    [...everyNode(parseDump(readFileSync(new URL(`truth/android-${api}/views-secure.xml`, FIXTURES), 'utf8')))].find((n) => n.identifier === `lab.views-secure.${tag}`)!;
+
+  it('API 37: the hint is its placeholder, so it is printed, and said to be it or that very text', () => {
+    const word = field('averi_lab37-api37', 'word');
+    expect(word).toMatchObject({ value: 'Password', placeholder: 'Password', secure: true });
+    expect([printedText(word, word.value), placeholderReadingOf(word, word.value)]).toEqual(['Password', 'text']);
+    expect(untoldReadingOf(field('averi_lab37-api37', 'dots'))).toBe('mask');
+    expect(field('averi_lab37-api37', 'none')).toMatchObject({ value: null });
+  });
+
+  it('API 33: no hint is named, and the reading stays masked', () => {
+    const word = field('averi_lab-api33', 'word');
+    expect(word).not.toHaveProperty('placeholder');
+    expect([printedText(word, word.value), placeholderReadingOf(word, word.value)]).toEqual(['••••••••', undefined]);
   });
 });
 

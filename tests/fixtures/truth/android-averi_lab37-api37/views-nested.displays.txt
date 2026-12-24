@@ -1,0 +1,289 @@
+WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+  Display: mDisplayId=0 (organized)
+    init=1080x2220 440dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2220 app=1080x2220 rng=1080x1080-2220x2220
+    deferred=false mLayoutNeeded=false
+  mLastOrientationSource=WindowedMagnification:0:31@240311833
+  deepestLastOrientationSource=ActivityRecord{133458083 u0 dev.averi.lab/.MainActivity t334}
+  overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw393dp w393dp h807dp 440dpi nrml long compactNeeded port finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2220) mAppBounds=Rect(0, 0 - 1080, 2220) mMaxBounds=Rect(0, 0 - 1080, 2220) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.59 fontWeightAdjustment=0}
+  mHasSetIgnoreOrientationRequest=false ignoreOrientationRequest=false
+  mSleeping=false mAllSleepTokens=[]
+  mLayoutSeq=7391
+  mImeWindow=Window{7c07dfb u0 InputMethod}
+  mImeLayeringTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  mImeInputTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  mImeControlTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  ImeContainer
+    mNeedsLayer=false
+    mImeWindowToken=null
+  mImeParent=ActivityRecord{133458083 u0 dev.averi.lab/.MainActivity t334}
+  mRemoteInsetsControlTarget=RemoteInsetsControlTarget{42bde97 displayId=0 requestedVisibleTypes=503 animatingTypes=0}
+  mCurrentFocus=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  mFocusedApp=ActivityRecord{133458083 u0 dev.averi.lab/.MainActivity t334}
+  mFixedRotationLaunchingApp=null
+
+  mHoldScreenWindow=null
+  mObscuringWindow=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  mLastWakeLockHoldingWindow=null
+  mLastWakeLockObscuringWindow=null
+
+  mIsHardwareRendererOutputDisabled=false
+  mAreClientRenderingLimitationsEnabled=false
+
+  displayId=0
+  mWallpaperTarget=null
+  mLastWallpaperZoomOut=0.0
+  token WallpaperWindowToken{20f3e86 showWhenLocked=true}:
+    mWallpaperX=0.0
+    mWallpaperY=0.5
+    mWallpaperXStep=0.33333334
+    mWallpaperYStep=1.0
+    mWallpaperDisplayOffsetX=NA
+    mWallpaperDisplayOffsetY=NA
+
+  mSystemGestureExclusion=SkRegion()
+
+  Display areas in top down Z order:
+    * Leaf:36:36
+    * OneHanded:34:35
+      * Leaf:34:35
+    * Leaf:33:33
+    * OneHanded:32:32
+      * Leaf:32:32
+    * WindowedMagnification:0:31 (organized)
+      * OneHanded:26:31
+        * Leaf:26:31
+      * Leaf:24:25
+      * OneHanded:0:23
+        * Leaf:23:23
+        * AppZoomOut:20:22 (organized)
+          * Leaf:20:22
+        * Leaf:17:19
+        * AppZoomOut:16:16 (organized)
+          * Leaf:16:16
+        * Leaf:15:15
+        * AppZoomOut:2:14 (organized)
+          * ImePlaceholder:13:14
+            * ImeContainer
+          * Leaf:3:12
+          * DefaultTaskDisplayArea (organized)
+        * Leaf:1:1
+        * AppZoomOut:0:0 (organized)
+          * Leaf:0:0
+
+  Task display areas in top down Z order:
+    TaskDisplayArea DefaultTaskDisplayArea
+      overrideConfig={0.0 ?mcc0mnc ?localeList ?layoutDir ?swdp ?wdp ?hdp ?density ?lsize ?long ?round ?ldr ?wideColorGamut ?orien ?uimode ?night ?touch ?keyb/?/? ?nav/? winConfig={ mBounds=Rect(0, 0 - 0, 0) mAppBounds=null mMaxBounds=Rect(0, 0 - 0, 0) mDisplayRotation=undefined mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=undefined} ?fontWeightAdjustment}
+      mPreferredTopFocusableRootTask=Task{c0467a0 #334 type=standard A=10232:dev.averi.lab}
+      mLastFocusedRootTask=Task{c0467a0 #334 type=standard A=10232:dev.averi.lab}
+      Application tokens in top down Z order:
+      * Task{c0467a0 #334 type=standard A=10232:dev.averi.lab U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}
+        bounds=[0,0][1080,2220]
+        * ActivityRecord{133458083 u0 dev.averi.lab/.MainActivity t334}
+      * Task{d24a1fc #1 type=home U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=1}
+        bounds=[0,0][1080,2220]
+        * Task{1bacdde #3 type=home I=com.google.android.apps.nexuslauncher/.NexusLauncherActivity U=0 rootTaskId=1 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+          bounds=[0,0][1080,2220]
+          * ActivityRecord{35756690 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t3}
+          * TaskFragment{9864085 mode=multi-window organizerUid=10196 organizerProc=com.google.android.apps.nexuslauncher}
+            bounds=[0,0][1080,2220]
+      * Task{40bb997 #4 name=Bubbles type=undefined U=0 visible=false visibleRequested=false mode=multi-window translucent=true sz=1}
+        bounds=[0,0][1080,2220]
+        * Task{80ae038 #0 name=Bubbles-visibility-barrier type=undefined U=0 rootTaskId=4 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[0,0][1080,2220]
+      * Task{d543784 #5 name=SplitRoot type=undefined U=0 visible=false visibleRequested=false mode=fullscreen translucent=true sz=2}
+        bounds=[0,0][1080,2220]
+        * Task{e5443a2 #7 name=side type=undefined U=0 rootTaskId=5 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[0,2220][1080,3330]
+        * Task{9de0b6d #6 name=main type=undefined U=0 rootTaskId=5 visible=false visibleRequested=false mode=multi-window translucent=true sz=0}
+          bounds=[0,0][1080,2220]
+
+  rootHomeTask=Task=1
+
+  PinnedTaskController
+    mIsImeShowing=false
+    mImeHeight=0
+    mMinAspectRatio=0.41841003
+    mMaxAspectRatio=2.39
+
+  DisplayFrames w=1080 h=2220 r=0
+
+  DisplayPolicy
+    mCarDockEnablesAccelerometer=true mDeskDockEnablesAccelerometer=true
+    mDockMode=EXTRA_DOCK_STATE_UNDOCKED mLidState=LID_OPEN
+    mAwake=true mScreenOnEarly=true mScreenOnFully=true
+    mKeyguardDrawComplete=true mWindowManagerDrawComplete=true
+    mHdmiPlugged=false
+    mLastAppearance=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS
+    mLastBehavior=DEFAULT
+    mShowingDream=false mDreamingLockscreen=false
+    mStatusBar=Window{aded471 u0 StatusBar}
+    mExpandedPanel=Window{e9712e1 u0 NotificationShade}
+    isKeyguardShowing=false
+    mNavigationBar=Window{519e616 u0 Taskbar}
+    mNavBarOpacityMode=2
+    mNavigationBarCanMove=false
+    mHasBottomNavigationBar=true
+    mLeftGestureHost=Window{519e616 u0 Taskbar}
+    mTopGestureHost=Window{aded471 u0 StatusBar}
+    mRightGestureHost=Window{519e616 u0 Taskbar}
+    mBottomGestureHost=Window{519e616 u0 Taskbar}
+    mFocusedWindow=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mTopFullscreenOpaqueWindowState=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mSystemUiControllingWindow=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mSystemBarColorApps={ActivityRecord{133458083 u0 dev.averi.lab/.MainActivity t334}}
+    mNavBarColorWindowCandidate=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mNavBarBackgroundWindowCandidate=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mLastStatusBarAppearanceRegions=
+      AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][1080,2220]}
+    mLastLetterboxDetails=
+    mStatusBarBackgroundWindows=
+      Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+    mImeInsetsConsumed=false
+    mForceShowNavigationBarEnabled=false mAllowLockscreenWhenOn=false
+    mAllowsSystemBarRemoteInsetsController=false
+    mDecorInsetsInfo:
+      ROTATION_0={overrideNonDecorInsets=[0,0][0,66], overrideConfigInsets=[0,66][0,66], overrideNonDecorFrame=[0,0][1080,2154], overrideConfigFrame=[0,66][1080,2154]}
+      ROTATION_90={overrideNonDecorInsets=[0,0][0,66], overrideConfigInsets=[0,66][0,66], overrideNonDecorFrame=[0,0][2220,1014], overrideConfigFrame=[0,66][2220,1014]}
+      ROTATION_180={overrideNonDecorInsets=[0,0][0,66], overrideConfigInsets=[0,66][0,66], overrideNonDecorFrame=[0,0][1080,2154], overrideConfigFrame=[0,66][1080,2154]}
+      ROTATION_270={overrideNonDecorInsets=[0,0][0,66], overrideConfigInsets=[0,66][0,66], overrideNonDecorFrame=[0,0][2220,1014], overrideConfigFrame=[0,66][2220,1014]}
+    SystemGestures:
+      mDisplayCutoutTouchableRegionSize=0
+      mSwipeStartThreshold=Rect(66, 66 - 66, 66)
+      mSwipeDistanceThreshold=66
+
+  DisplayRotation
+    mCurrentAppOrientation=SCREEN_ORIENTATION_PORTRAIT
+    mLastOrientation=1
+    mRotation=0 mDeferredRotationPauseCount=0
+    mLandscapeRotation=ROTATION_90 mSeascapeRotation=ROTATION_270
+    mPortraitRotation=ROTATION_0 mUpsideDownRotation=ROTATION_180
+    mSupportAutoRotation=true
+    WindowOrientationListener
+      mEnabled=true
+      mCurrentRotation=ROTATION_0
+      mSensorType=null
+      mSensor={Sensor name="Goldfish 3-axis Accelerometer", vendor="The Android Open Source Project", version=1, type=1, maxRange=39.300102, resolution=2.480159E-4, power=3.0, minDelay=10000}
+      mRate=2
+      AccelSensorJudge
+        mProposedRotation=0
+        mPredictedRotation=0
+        mLastFilteredX=0.0
+        mLastFilteredY=9.776321
+        mLastFilteredZ=0.812345
+        mLastFilteredTimestampNanos=1864022746003 (21.86101ms ago)
+        mTiltHistory={last: 5.0}
+        mFlat=false
+        mSwinging=false
+        mAccelerating=false
+        mOverhead=false
+        mTouched=false
+        mTiltToleranceConfig=[[-25, 70], [-25, 65], [-25, 60], [-25, 65]]
+
+    mCarDockRotation=-1 mDeskDockRotation=-1
+    mUserRotationMode=USER_ROTATION_FREE mUserRotation=ROTATION_0 mCameraRotationMode=0 mAllowAllRotations=unknown
+    mDemoHdmiRotation=ROTATION_90 mDemoHdmiRotationLock=false mUndockedHdmiRotation=-1
+    mLidOpenRotation=-1
+    mFixedToUserRotation=false
+
+    RotationLockHistory
+      12-25 00:15:44.384: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:16:15.971: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:16:31.275: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:16:44.678: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:16:56.110: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:17:10.252: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:17:13.870: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+      12-25 00:17:17.499: mode=USER_ROTATION_FREE, rotation=ROTATION_0, caller=UiAutomationConnection#restoreRotationStateLocked
+
+  InputConsumers:
+    name=recents_animation_input_consumer pid=1380 user=UserHandle{0}
+
+  WindowInsetsStateController
+    InsetsState
+      mDisplayFrame=Rect(0, 0 - 1080, 2220)
+      mDisplayCutout=DisplayCutout{insets=Rect(0, 0 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=0 displayHeight=0 physicalDisplayWidth=0 physicalDisplayHeight=0 density={0.0} cutoutSpec={} rotation={0} scale={0.0} physicalPixelDisplaySizeRatio={0.0}}} sideOverrides=null}
+      mRoundedCorners=RoundedCorners{[RoundedCorner{position=TopLeft, radius=0, center=Point(0, 0)}, RoundedCorner{position=TopRight, radius=0, center=Point(0, 0)}, RoundedCorner{position=BottomRight, radius=0, center=Point(0, 0)}, RoundedCorner{position=BottomLeft, radius=0, center=Point(0, 0)}]}
+      mRoundedCornerFrame=Rect(0, 0 - 0, 0)
+      mPrivacyIndicatorBounds=PrivacyIndicatorBounds {static bounds=Rect(816, 0 - 1042, 66) rotation=0}
+      mDisplayShape=DisplayShape{type=2, displayWidth=1080, displayHeight=2220, physicalPixelDisplaySizeRatio=1.0, rotation=0, offsetX=0, offsetY=0, scale=1.0}
+        InsetsSource id=80da0000 type=statusBars frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        InsetsSource id=80da0005 type=mandatorySystemGestures frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        InsetsSource id=80da0006 type=tappableElement frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        InsetsSource id=fe390001 type=navigationBars frame=[0,2154][1080,2220] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM
+        InsetsSource id=fe390004 type=systemGestures frame=[0,0][82,2220] visible=true flags= sideHint=LEFT
+        InsetsSource id=fe390005 type=mandatorySystemGestures frame=[0,2132][1080,2220] visible=true flags= sideHint=BOTTOM
+        InsetsSource id=fe390006 type=tappableElement frame=[0,0][0,0] visible=true flags= sideHint=NONE
+        InsetsSource id=fe390024 type=systemGestures frame=[998,0][1080,2220] visible=true flags= sideHint=RIGHT
+        InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false flags=INVALID sideHint=NONE
+    Control map:
+      Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}:
+        InsetsSourceControl: {3 mType=ime mSurfacePosition=Point(0, 66) mInsetsHint=Insets{left=0, top=0, right=0, bottom=822} mLeash=null}
+        InsetsSourceControl: {80da0000 mType=statusBars initiallyVisible mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=66, right=0, bottom=0} mLeash=Surface(name=Surface(name=aded471 StatusBar#53)/@0x67d4b22 - animation-leash of insets_animation#8670)/@0x20f973e}
+        InsetsSourceControl: {fe390001 mType=navigationBars initiallyVisible mSurfacePosition=Point(0, 2154) mInsetsHint=Insets{left=0, top=0, right=0, bottom=66} mLeash=Surface(name=Surface(name=519e616 Taskbar#58)/@0x77080ed - animation-leash of insets_animation#8669)/@0x8ac799f}
+    InsetsSourceProviders:
+      ImeInsetsSourceProvider
+        mSource=InsetsSource id=3 type=ime frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false flags=INVALID sideHint=NONE
+        mSourceFrame=Rect(0, 2088 - 1080, 2220)
+        mControl=InsetsSourceControl mId=3 mType=ime mLeash=Surface(name=Surface(name=7c07dfb InputMethod#112)/@0xc6ec071 - animation-leash of insets_animation#8672)/@0xe786aec mInitiallyVisible=false mSurfacePosition=Point(0, 66) mInsetsHint=Insets{left=0, top=0, right=0, bottom=822} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=0, right=0, bottom=822} stale
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWin=Window{7c07dfb u0 InputMethod}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=7c07dfb InputMethod#112)/@0xc6ec071 - animation-leash of insets_animation#8672)/@0xe786aec
+        mControlTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+        mImeShowing=false mLastDrawn=false
+      InsetsSourceProvider
+        mSource=InsetsSource id=fe390024 type=systemGestures frame=[998,0][1080,2220] visible=true flags= sideHint=RIGHT
+        mSourceFrame=Rect(998, 0 - 1080, 2220)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{519e616 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=fe390006 type=tappableElement frame=[0,0][0,0] visible=true flags= sideHint=NONE
+        mSourceFrame=Rect(0, 0 - 0, 0)
+        mOverrideFrames={2031=Rect(0, 0 - 0, 0)}
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{519e616 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=fe390005 type=mandatorySystemGestures frame=[0,2132][1080,2220] visible=true flags= sideHint=BOTTOM
+        mSourceFrame=Rect(0, 2132 - 1080, 2220)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{519e616 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=fe390004 type=systemGestures frame=[0,0][82,2220] visible=true flags= sideHint=LEFT
+        mSourceFrame=Rect(0, 0 - 82, 2220)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{519e616 u0 Taskbar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=fe390001 type=navigationBars frame=[0,2154][1080,2220] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM
+        mSourceFrame=Rect(0, 2154 - 1080, 2220)
+        mControl=InsetsSourceControl mId=fe390001 mType=navigationBars mLeash=Surface(name=Surface(name=519e616 Taskbar#58)/@0x77080ed - animation-leash of insets_animation#8669)/@0x8ac799f mInitiallyVisible=true mSurfacePosition=Point(0, 2154) mInsetsHint=Insets{left=0, top=0, right=0, bottom=66} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=0, right=0, bottom=66}
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWin=Window{519e616 u0 Taskbar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=519e616 Taskbar#58)/@0x77080ed - animation-leash of insets_animation#8669)/@0x8ac799f
+        mControlTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+      InsetsSourceProvider
+        mSource=InsetsSource id=80da0006 type=tappableElement frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        mSourceFrame=Rect(0, 0 - 1080, 66)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{aded471 u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=80da0005 type=mandatorySystemGestures frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        mSourceFrame=Rect(0, 0 - 1080, 66)
+        mIsLeashInitialized=false mHasPendingPosition=false
+        mWin=Window{aded471 u0 StatusBar}
+      InsetsSourceProvider
+        mSource=InsetsSource id=80da0000 type=statusBars frame=[0,0][1080,66] visible=true flags= sideHint=TOP
+        mSourceFrame=Rect(0, 0 - 1080, 66)
+        mControl=InsetsSourceControl mId=80da0000 mType=statusBars mLeash=Surface(name=Surface(name=aded471 StatusBar#53)/@0x67d4b22 - animation-leash of insets_animation#8670)/@0x20f973e mInitiallyVisible=true mSurfacePosition=Point(0, 0) mInsetsHint=Insets{left=0, top=66, right=0, bottom=0} mSkipAnimationOnce=false mImeStatsToken=null
+        mInsetsHint=Insets{left=0, top=66, right=0, bottom=0}
+        mIsLeashInitialized=true mHasPendingPosition=false
+        mWin=Window{aded471 u0 StatusBar}
+        mAdapter=ControlAdapter mCapturedLeash=Surface(name=Surface(name=aded471 StatusBar#53)/@0x67d4b22 - animation-leash of insets_animation#8670)/@0x20f973e
+        mControlTarget=Window{77cc12e u0 dev.averi.lab/dev.averi.lab.MainActivity}
+  InsetsPolicy
+    status: WINDOW_STATE_SHOWING
+    nav: WINDOW_STATE_SHOWING
+
+  DisplayWindowSettingsProvider
+    SettingsEntry{mWindowingMode=0, mUserRotationMode=null, mUserRotation=null, mForcedWidth=0, mForcedHeight=0, mForcedDensity=0, mForcedDensityRatio=0.0, mForcedScalingMode=null, mRemoveContentMode=0, mShouldShowWithInsecureKeyguard=null, mShouldShowSystemDecors=null, mIsHomeSupported=null, mShouldShowIme=null, mFixedToUserRotation=null, mIgnoreOrientationRequest=null, mIgnoreDisplayCutout=null, mDontMoveToTop=null, mForceAppsUniversalResizable=null, mCanStealTopFocus=null}
+
