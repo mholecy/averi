@@ -125,7 +125,7 @@ export function readingOrderOf(
 ): ReadingOrder {
   const { target } = about;
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return NO_READING_ORDER;
-  if (target.parent.node.drawOrderTold === true) return { ...NO_READING_ORDER, before: toldOver(order, about, target.parent.node) };
+  if (target.parent.node.drawOrderTold === true) return { ...NO_READING_ORDER, before: toldOver(order, target, target.parent.node) };
   const headings = headingsOver(order, target);
   const peers = peersOf(order, about, pinnedTargets, seen, new Set(headings));
   if ((headings.length === 0 && peers === NO_READING_ORDER) || pinnedTargets().has(target)) return NO_READING_ORDER;
@@ -133,16 +133,15 @@ export function readingOrderOf(
 }
 
 /**
- * The target's siblings LISTED BEFORE it that its parent draws AFTER it (`run`, UiNode.drawOrderTold), of the peers a
- * run in reading order has (`peerOf`): drawn over it, their order told. They lie later in the walk, which is by draw
- * order there, but no content of the target's own is listed before it, so none is excused as that. A sibling listed
- * after it and drawn after it is the draw order's to judge, as in any run; one drawn before it is beneath it.
+ * The target's siblings LISTED BEFORE it that its parent draws AFTER it (`run`, UiNode.drawOrderTold) and that overlap
+ * it apart: over it, their order told, each judged as a peer (draw-order.ts#drawOrder: what draws nothing is still none).
+ * They lie later in the walk, which is by draw order there, but no content of the target's own is listed before it, so
+ * none is excused as that. A sibling listed after it and drawn after it is the draw order's to judge, as in any run; one
+ * drawn before it is beneath it.
  */
-function toldOver(order: readonly Placed[], about: ReadingOrderAbout, run: UiNode): Placed[] {
-  const { target, hiding } = about;
-  const listedAt = run.children.indexOf(target.node);
-  const later = (p: Placed): boolean => p.at > target.at && p.parent === target.parent && run.children.indexOf(p.node) < listedAt;
-  return order.filter((p) => later(p) && (overlapsApart(p, target) || hiding.has(p)) && peerOf(about, p));
+function toldOver(order: readonly Placed[], target: Placed, run: UiNode): Placed[] {
+  const listedBefore = new Set(run.children.slice(0, run.children.indexOf(target.node)));
+  return order.filter((p) => p.at > target.at && p.parent === target.parent && listedBefore.has(p.node) && overlapsApart(p, target));
 }
 
 /**
@@ -202,27 +201,6 @@ function headingsOver(order: readonly Placed[], target: Placed): Placed[] {
 }
 
 /**
- * Whether the sibling `p` is a peer of the target's, its place aside.
- *
- * A control's peers are controls, either side of it. In a NESTED run in reading order (`listsNestedReadingOrder`:
- * WDA's run sorted by top, SwiftUI's, UIKit's and React Native's alike, uiautomator's classic run in location order —
- * not idb's flat list) a sibling that draws over the target (`drawn`: the draw order's `target` column but its
- * own-content row, a field's own floating label excused) is a peer too, control or not, of any target, LISTED EITHER
- * SIDE of it: such a run lists by place, not by drawing. Listed before: React Native's covers (lab note LR3: WDA
- * lists a later sibling drawn over the target by its top, above the target's). Listed after (D84): it may lie UNDER
- * the target (the lab's views-drawn-over). Either way untold, unless the run is `drawOrderTold`: held to
- * `peersOf`'s centre gate, refused with no screenshot, lifted only where the eyes see the target on top (verify/eyes.ts#judgeOrder). Its own-content excuse
- * still holds in the draw order's covers (draw-order.ts#NOT_DRAWN's `onTarget`). The capture, the guards and the
- * residual (a non-drawing touch layer lifted: ADR 0024's residual 2 widened): ADR 0015's D84 amendment.
- * Not idb's flat list: there a modal is listed before the screen beneath it and its frame (mp-native's value date
- * picker `Value date 56,291 298x375`) over form rows measured clear (tests/verify/assert.test.ts).
- */
-function peerOf({ target, ancestry, drawn }: ReadingOrderAbout, p: Placed): boolean {
-  const nested = target.parent !== undefined && listsNestedReadingOrder(target.parent, ancestry);
-  return (isInteractive(target.node) && isInteractive(p.node)) || (nested && drawn(p));
-}
-
-/**
  * The siblings whose ORDER against a target a listing given in reading order does not tell — two controls, as below;
  * and, in a nested run (`listsNestedReadingOrder`), any sibling listed before OR AFTER a target of any kind that draws
  * there (`ReadingOrderAbout.drawn`: the draw order's rows but its own-content one, a field's own floating label
@@ -279,9 +257,23 @@ function peersOf(
   seen: SeenOrder | undefined,
   headings: ReadonlySet<Placed>,
 ): ReadingOrder {
-  const { target, ancestry, contentFrom, bottomChrome, hiding } = about;
+  const { target, ancestry, contentFrom, bottomChrome, drawn, hiding } = about;
   const t = target.node;
   if (flatListChrome(about)) return NO_READING_ORDER;
+  // A control's peers are controls, either side of it. In a NESTED run in reading order (`listsNestedReadingOrder`:
+  // WDA's run sorted by top, SwiftUI's, UIKit's and React Native's alike, uiautomator's classic run in location order —
+  // not idb's flat list) a sibling that draws over the target (`drawn`: the draw order's `target` column but its
+  // own-content row, a field's own floating label excused) is a peer too, control or not, of any target, LISTED EITHER
+  // SIDE of it: such a run lists by place, not by drawing. Listed before: React Native's covers (lab note LR3: WDA
+  // lists a later sibling drawn over the target by its top, above the target's). Listed after (D84): it may lie UNDER
+  // the target (the lab's views-drawn-over). Either way untold: held to `after`'s centre gate below, refused with no
+  // screenshot, lifted only where the eyes see the target on top (verify/eyes.ts#judgeOrder). Its own-content excuse
+  // still holds in the draw order's covers (draw-order.ts#NOT_DRAWN's `onTarget`). The capture, the guards and the
+  // residual (a non-drawing touch layer lifted: ADR 0024's residual 2 widened): ADR 0015's D84 amendment.
+  // Not idb's flat list: there a modal is listed before the screen beneath it and its frame (mp-native's value date
+  // picker `Value date 56,291 298x375`) over form rows measured clear (tests/verify/assert.test.ts).
+  const nested = target.parent !== undefined && listsNestedReadingOrder(target.parent, ancestry);
+  const peerOf = (p: Placed): boolean => (isInteractive(t) && isInteractive(p.node)) || (nested && drawn(p));
   const peers = order.filter(
     (p) =>
       p !== target &&
@@ -289,7 +281,7 @@ function peersOf(
       !headings.has(p) &&
       (ancestry ? !pinnedTargets().has(p) : p.at >= contentFrom && !bottomChrome.has(p)) &&
       (overlapsApart(p, target) || hiding.has(p)) &&
-      peerOf(about, p),
+      peerOf(p),
   );
   if (peers.length === 0) return NO_READING_ORDER;
   const centre = tapPoint(t);

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { capture } from '../../scripts/truth/capture-run.js';
-import { ACTIVITIES_COMMAND, AndroidLab, DEVICE_CHECK_SIMULATOR, FOCUS_WINDOW_COMMAND, GBOARD_MODE_COMMAND, HOME_COMMAND, windowInTransition, IosLab, withMeasuredPanel, type Exec } from '../../scripts/truth/lab-device.js';
+import { ACTIVITIES_COMMAND, AndroidLab, LAB_AVDS, DEVICE_CHECK_SIMULATOR, FOCUS_WINDOW_COMMAND, GBOARD_MODE_COMMAND, HOME_COMMAND, windowInTransition, IosLab, withMeasuredPanel, type Exec } from '../../scripts/truth/lab-device.js';
 import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND } from '../../src/adapters/android-wm.js';
 import { parseLabApp, type CatalogCell, type LabState } from '../../scripts/truth/schema.js';
 
@@ -116,9 +116,10 @@ describe('AndroidLab: the averi_lab AVD or nothing', () => {
     expect(await new AndroidLab('emulator-5556', { exec }).describe()).toBe('averi_lab emulator, Android 13 (API 33)');
   });
 
-  it('the lab\'s second AVD, API 37, is the lab\'s too, and described by its own name', async () => {
+  it('the lab\'s second AVD, API 37, is taken only by a run that takes both, and described by its own name', async () => {
     const { exec } = fakeExec('averi_lab37\r\nOK');
-    expect(await new AndroidLab('emulator-5558', { exec }).describe()).toBe('averi_lab37 emulator, Android 13 (API 33)');
+    await expect(new AndroidLab('emulator-5558', { exec }).describe()).rejects.toThrow('is AVD "averi_lab37", not the lab\'s averi_lab: refused');
+    expect(await new AndroidLab('emulator-5558', { exec, avds: LAB_AVDS }).describe()).toBe('averi_lab37 emulator, Android 13 (API 33)');
   });
 
   it('refuses another AVD, or a device adb cannot name, before launching anything', async () => {

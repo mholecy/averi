@@ -1827,7 +1827,10 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
     // Covered there itself, it is not what the tap lands on.
     if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
-    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && listsOrderUntold(holderOf(landing, p)?.node));
+    // Of two siblings the listing alone does not tell the order for certain: a run of Views that fails the sort check
+    // (adapters/android-accessibility-order.ts) is no draw order either.
+    const overSibling = !within(landing, target) && takesTap(target.node) && target.parent?.node.drawOrderTold !== true;
+    const untold = overSibling || order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && listsOrderUntold(holderOf(landing, p)?.node));
     return { node, ...(untold && { untold }) };
   };
 

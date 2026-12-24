@@ -1064,7 +1064,7 @@ Compose, and logs which of the two a tap at that centre fires. Measured on API 3
 | The control | Fired | The dump lists it | The reply before | The reply now |
 | --- | --- | --- | --- | --- |
 | a clickable child | the control | clickable | either may have taken the tap | the tap went to that |
-| a clickable sibling drawn over it, Compose | the control | clickable | plain `Tapped` | the tap went to that |
+| a clickable sibling drawn over it, Compose | the control | clickable | plain `Tapped` | either may have taken the tap |
 | the same, classic Views | the control | clickable, in a run marked in reading order | either may have taken the tap | unchanged |
 | a clickable sibling drawn beneath it, classic Views | the target | the same as the row above | either may have taken the tap | unchanged |
 | the same, Compose | the target | not at all | plain `Tapped` | unchanged |
@@ -1073,12 +1073,13 @@ Compose, and logs which of the two a tap at that centre fires. Measured on API 3
 **Decision.** A control marked clickable, with no other that may lie over it, takes the tap from a clickable target too:
 the reply says "the tap went to that" and keeps the advice for a caller who meant the target
 (tap-judgement.ts#LandsOn). "Either may have taken the tap" stays where the order is not told, and where the source marks
-no node clickable (WDA, idb). A sibling is named in draw order as well as in reading order. This replaces the two points
-of the A236 amendment above that say otherwise.
+no node clickable (WDA, idb). A sibling is named in every run, not in a marked one alone, but its order counts as told
+only where the source tells it (`UiNode.drawOrderTold`): a run of Views that fails the sort check, a child of it moved by
+a translation, looks like Compose's. This replaces the two points of the A236 amendment above that say otherwise.
 
 The two classic View rows are one dump with opposite outcomes, so on API 33 the tree cannot say more. From API 34 on it
 can (the next amendment): "the tap went to that" of the control on top, a plain `Tapped` of the target on top. Compose lists no
-node that others hide whole, so one it lists after the target, whole inside it, is on top.
+node that others hide whole, so one it lists after the target, whole inside it, is on top; the reply does not use it.
 
 Residual: a sibling with a gesture handler and no clickable node keeps the reply a plain `Tapped`, though it takes the
 tap. The dump marks it as it marks a label.
@@ -1151,11 +1152,16 @@ place, `UiNode.drawnAt`. In such a run:
 
 - the walk that draw order judges by takes the children as drawn (placed.ts#walkOf);
 - a sibling listed before the target and drawn after it is a cover, its order told, wherever it overlaps the target
-  (reading-order.ts#readingOrderOf): no gate on the centre, no screenshot, no `untold`. It is no content of the target's
-  own, which is never listed before it;
+  apart (reading-order.ts#readingOrderOf): no gate on the centre, no screenshot, no `untold`. It is no content of the
+  target's own, which is never listed before it;
+- a sibling drawn after the target that takes a tap of its own (clickable) is a cover whatever its frame: a bare layer, or
+  one that holds the target whole. A wrapper is drawn before what it holds (placed.ts#FRAME_EXCUSES);
 - a sibling drawn before the target is beneath it, wherever listed: no cover, no control a moved tap keeps off, and no
   wrapper to ask about;
 - a sibling listed after it and drawn after it is judged as in any run, the own-content rule included.
+
+A layer that takes no tap and holds the target whole, drawn after it, keeps the frame excuses: it may be a decoration or a
+host that lets the target show and the touch through, and the dump does not say.
 
 The rules that ask only whether a run is one of real sibling Views (placed.ts#FRAME_EXCUSES's `structural`) see the mark
 as before. The tree, `ui_snapshot` and the selectors keep the order listed. Any other run is judged as before, API 33's

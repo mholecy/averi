@@ -63,10 +63,12 @@ describe('a control inside the target over its centre: tapped at the centre, the
     expect(await aimAt(tree)).toEqual(on(named, byId(tree, 'run').readingOrder === true));
   });
 
-  it('a clickable sibling listed after it in draw order is on top: named, and the tap went to it', async () => {
+  it('a clickable sibling in a run not marked: named, the order not taken for told (a run of Views may fail the sort check)', async () => {
     const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
     delete byId(tree, 'run').readingOrder;
-    expect(await aimAt(tree)).toEqual(on('other id:B (400,550 300x100)'));
+    expect(await aimAt(tree)).toEqual(on('other id:B (400,550 300x100)', true));
+    // T takes no tap: whichever is on top, B alone does.
+    expect((await aimAt(plain(tree))).landsOn?.said).toBe('its centre (500,600) is on other id:B (400,550 300x100) inside it: the tap went to that');
   });
 
   // What fired there was measured on API 33 and 37 (docs/truth/live-records/android-measure/): the one on top, in all eight.
@@ -84,7 +86,7 @@ describe('a control inside the target over its centre: tapped at the centre, the
       ...views,
       'view.handler': undefined, // a view that takes touches with no clickable mark: the dump does not tell it
       'compose.inside': ': the tap went to that',
-      'compose.beside': ': the tap went to that',
+      'compose.beside': ', and either may have taken the tap',
       'compose.handler': undefined,
       'compose.beneath': undefined,
     });

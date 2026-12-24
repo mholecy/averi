@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMain } from '../is-main.js';
-import { AndroidLab, pause } from './lab-device.js';
+import { AndroidLab, LAB_AVDS, pause } from './lab-device.js';
 import { labId, type LabState } from './schema.js';
 
 /**
@@ -99,7 +99,7 @@ if (isMain(import.meta.url)) {
   const { serial, out } = values;
   const leg = values.leg as keyof typeof legs | undefined;
   if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>');
-  const lab = new AndroidLab(serial);
+  const lab = new AndroidLab(serial, { avds: LAB_AVDS });
   const device = await lab.describe();
   mkdirSync(out, { recursive: true });
   const write = (file: string, text: string) => writeFileSync(join(out, file), text);

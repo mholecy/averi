@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import type { CellFailure } from '../differential/corpus.js';
 import { capture, type CaptureResult } from './capture-run.js';
 import { loadCatalog, selectCells } from './catalog.js';
-import { AndroidLab, IosLab, LAB_APP, type LabDevice } from './lab-device.js';
+import { AndroidLab, LAB_AVDS, IosLab, LAB_APP, type LabDevice } from './lab-device.js';
 import { parseLabApp } from './schema.js';
 import { isMain } from '../is-main.js';
 
@@ -59,7 +59,7 @@ export async function main(platform: 'ios' | 'android', argv: string[] = process
   // The selection before the device: a name that matches nothing is refused without touching it.
   const catalog = await loadCatalog();
   const cells = selectCells(catalog, { families: values.family?.split(','), cells: values.cells?.split(',') });
-  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? 8120), app }) : new AndroidLab(id, { app });
+  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? 8120), app }) : new AndroidLab(id, { avds: LAB_AVDS, app });
   const script = platform === 'ios' ? 'capture.ts' : 'capture-android.ts';
   const source = LAB_APP[app].source[platform];
   let result;

@@ -147,10 +147,8 @@ export const DEVICE_CHECK_SIMULATOR = '37956039-94EA-4F51-93E5-94F7723A4578';
 export const isDeviceCheckSimulator = (udid: string): boolean => udid.toUpperCase() === DEVICE_CHECK_SIMULATOR;
 /** The lab's AVD (`adb emu avd name`), API 33: the one the live groups and the committed captures run on. */
 export const LAB_AVD = 'averi_lab';
-/** The lab's second AVD, API 37: a capture's or a live run's when it is named by serial (backlog A192). */
-const LAB_AVD_37 = 'averi_lab37';
-/** Every AVD of the lab's; any other emulator or device is refused. */
-const LAB_AVDS: readonly string[] = [LAB_AVD, LAB_AVD_37];
+/** Every AVD of the lab's, API 33 and API 37 (backlog A192): a capture and a measurement take either (`opts.avds`). */
+export const LAB_AVDS: readonly string[] = [LAB_AVD, 'averi_lab37'];
 /**
  * The native lab app's APK as the checkout builds it (batch/lab-build.ts builds it there): what a
  * hand line installs when no APK was pulled from the device (chooser-premise.ts, T20a).
@@ -417,10 +415,10 @@ export class AndroidLab implements LabDevice {
   /** The AVD guard() read. */
   private avd: string | undefined;
 
-  /** Every adb command names the serial; nothing restarts the adb server. `app`: as IosLab's. */
+  /** Every adb command names the serial; nothing restarts the adb server. `app`: as IosLab's; `avds`: the AVDs taken, LAB_AVD alone by default. */
   constructor(
     readonly serial: string,
-    private readonly opts: { exec?: Exec; app?: LabApp } = {},
+    private readonly opts: { exec?: Exec; app?: LabApp; avds?: readonly string[] } = {},
   ) {
     this.app = opts.app ?? 'native';
     this.package = LAB_APP[this.app].package;
@@ -431,7 +429,7 @@ export class AndroidLab implements LabDevice {
   }
 
   /**
-   * The emulator is one of the lab's (`adb emu avd name`, LAB_AVDS), or nothing is done to it. A read that fails
+   * The emulator is a lab AVD this run takes (`adb emu avd name`, `opts.avds`), or nothing is done to it. A read that fails
    * keeps adb's own words in the refusal (batch-13: an emulator that is down reads as itself, "device '…' not found").
    */
   guard(): Promise<void> {
@@ -442,7 +440,8 @@ export class AndroidLab implements LabDevice {
       );
       const avd = firstSaid(stdout);
       const none = `no emulator adb can name${said === '' ? '' : ` (adb: ${said})`}`;
-      if (!LAB_AVDS.includes(avd)) throw new Error(`${this.serial} is ${avd === '' ? none : `AVD "${avd}"`}, not the lab's ${LAB_AVD}: refused`);
+      const taken = this.opts.avds ?? [LAB_AVD];
+      if (!taken.includes(avd)) throw new Error(`${this.serial} is ${avd === '' ? none : `AVD "${avd}"`}, not the lab's ${taken.join(' or ')}: refused`);
       this.cleared = true;
       this.avd = avd;
     })();

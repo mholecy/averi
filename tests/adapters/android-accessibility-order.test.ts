@@ -412,6 +412,58 @@ describe('a run whose drawing order the dump names', () => {
   });
 });
 
+describe('what a told order says of a sibling over the target (backlog A244)', () => {
+  const T = '[100,600][900,1000]';
+  const v = (id: string, bounds: string, order: number, more = 'clickable="true"', cls = 'android.view.ViewGroup'): string =>
+    `<node class="${cls}" resource-id="${id}" bounds="${bounds}" ${more} drawing-order="${order}"/>`;
+  const button = (order: number): string => v('T', T, order, 'clickable="true" text="Pay"', 'android.widget.Button');
+  const judge = (...run: string[]) => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[0,100][1080,2000]">${run.join('')}</node></node></hierarchy>`);
+    const e = drawOrder(tree).exposure(byId(tree, 'T'), tree.rect);
+    return { covers: e.covers.map((c) => c.node.identifier), kinds: [...new Set(e.covers.map((c) => c.order.kind))], tapAt: e.tapAt?.point, maybe: e.covers.some((c) => c.mayBeWrapper) };
+  };
+  const CENTRE = { x: 500, y: 800 };
+
+  it('listed before and drawn after: a cover though it looks like the target\'s own text, and the tap moves off it', () => {
+    const toast = (order: number) => v('toast', '[120,560][880,900]', order, 'text="Saved"', 'android.widget.TextView');
+    expect(judge(toast(2), button(1))).toMatchObject({ covers: ['toast'], kinds: ['drawn'], tapAt: { x: 500, y: 950 } });
+    expect(judge(toast(1), button(2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it('clear of the centre too, with no gate on it', () => {
+    expect(judge(v('badge', '[60,560][300,700]', 2), button(1)).covers).toEqual(['badge']);
+  });
+
+  it.each([
+    ['named', 'overlay', 'clickable="true"'],
+    ['unnamed', '', 'clickable="true"'],
+  ])('a %s bare layer that takes a tap, drawn over a target it holds whole: a cover, no wrapper of it', (_, id, more) => {
+    const layer = (order: number) => v(id, '[50,500][1000,1100]', order, more);
+    expect(judge(layer(2), button(1))).toEqual({ covers: [id === '' ? null : id], kinds: ['drawn'], tapAt: undefined, maybe: false });
+    expect(judge(layer(1), button(2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it('a screen-sized one that takes a tap is a cover; one that takes none keeps the frame excuse', () => {
+    expect(judge(v('host', '[0,100][1080,2220]', 2), button(1)).covers).toEqual(['host']);
+    expect(judge(v('host', '[0,100][1080,2220]', 2, ''), button(1)).covers).toEqual([]);
+  });
+
+  it('a bare named cover holding a sibling drawn before it does not wrap that one: a cover', () => {
+    const banner = (order: number) => v('banner', '[50,500][1000,900]', order, '');
+    const icon = (order: number) => v('icon', '[60,520][90,560]', order, '');
+    expect(judge(banner(3), icon(2), button(1)).covers).toEqual(['banner']);
+    expect(judge(banner(2), icon(3), button(1)).covers).toEqual([]); // the icon is its content: a wrapper
+  });
+
+  it('a moved tap keeps off a control drawn over the target, not off one beneath it', () => {
+    const bar = v('bar', '[80,560][950,850]', 9, 'text="Bar"', 'android.widget.TextView');
+    const low = (order: number) => v('low', '[90,870][890,1100]', order);
+    const at = (order: number) => judge(bar, low(order), button(2)).tapAt;
+    expect(at(1)).toEqual({ x: 500, y: 925 });
+    expect(at(3)).toBeUndefined();
+  });
+});
+
 // The captures of the lab's API 37 image (backlog A244), each node that draws a box judged as a target.
 describe('the API 37 captures: no overlap is left untold', () => {
   it('no cover of any node is untold there, and API 33\'s of the same cells leave some', async () => {

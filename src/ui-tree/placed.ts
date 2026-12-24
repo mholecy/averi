@@ -176,11 +176,24 @@ const holdsWhole = (node: UiNode, target: Placed, screenArea: number): boolean =
  * host's icon in a run not so ordered: tests/ui-tree/draw-order.test.ts). WDA's flattening of React
  * Native's tree lists a View's content as the View's siblings — myport's login lists `login_username_field
  * 36,339 330x80`, childless, and after it the field's row `36,367 330x52` it wraps: such a wrapper draws through its
- * content, as any wrapper.
+ * content, as any wrapper. A wrapper is drawn before what it holds, so where the order is told (`UiNode.drawOrderTold`)
+ * only a sibling drawn after the node counts.
  */
 function flattenedWrapper(node: UiNode, parent: Placed | undefined): boolean {
-  return parent !== undefined && parent.node.children.some((c) => wrapsSibling(node, c));
+  if (parent === undefined) return false;
+  const run = parent.node.children;
+  const drawnAt = (c: UiNode): number => c.drawnAt ?? run.indexOf(c);
+  return run.some((c) => wrapsSibling(node, c) && (parent.node.drawOrderTold !== true || drawnAt(c) > drawnAt(node)));
 }
+
+/**
+ * `node` is a sibling that takes a tap (`UiNode.clickable`) and that the source tells is drawn after the target
+ * (`UiNode.drawOrderTold`): no wrapper of the target's, which is drawn before what it holds, but what a tap there lands
+ * on, whatever its frame. One that takes none keeps the frame excuses: a screen-sized host or a decoration lets the
+ * target show and may let the touch through.
+ */
+const toldTapLayer = ({ node, at, parent }: Placed, target: Placed): boolean =>
+  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at;
 
 /** `node` holds `sibling`, another node of some area, whole — or, given `slack`, to within that many tree units past each of its edges. */
 export const wrapsSibling = (node: UiNode, sibling: UiNode, slack = 0): boolean => {
@@ -200,9 +213,11 @@ export type FrameRow = 'structural' | 'screenSizedHost' | 'contentFramed';
  * (dialect.ts#TreeDialect) is handed in: `structural` asks it of a named leaf.
  */
 export const FRAME_EXCUSES = {
-  structural: ({ node, parent }: Placed, target: Placed, screenArea: number, ancestry: boolean): boolean =>
-    STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node))),
-  screenSizedHost: ({ node }: Placed, _target: Placed, screenArea: number): boolean => !isInteractive(node) && screenSized(node, screenArea),
+  structural: (placed: Placed, target: Placed, screenArea: number, ancestry: boolean): boolean => {
+    const { node, parent } = placed;
+    return !toldTapLayer(placed, target) && STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node)));
+  },
+  screenSizedHost: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target) && !isInteractive(placed.node) && screenSized(placed.node, screenArea),
   // `!isInteractive` is moot while `scrollable` is no interactive role (selectors.ts); it guards CONTENT_FRAMED_ROLES
   // growing one.
   contentFramed: ({ node }: Placed, _target: Placed, _screenArea: number): boolean => !isInteractive(node) && node.children.length > 0 && CONTENT_FRAMED_ROLES.has(node.role),
