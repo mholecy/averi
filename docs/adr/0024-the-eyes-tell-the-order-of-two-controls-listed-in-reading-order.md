@@ -344,5 +344,5 @@ with an untold cover that holds it whole (rn-wrapper K, V, I) asks nothing: it s
 cover stands whatever the others are.
 
 Screenshots over the golden corpus: 464 before, 458 after: the colour asserts on K, V and I, which passed on their cover's
-pixels, now fail with none taken. rn-row, not in the corpus yet, adds 15: two for each colour assert of its seven rows with
-a link or a cover on them, one for K's tap.
+pixels, now fail with none taken. rn-row, in the corpus since 2026-12-24, adds 15 (counted on the measure record): two for
+each colour assert of its seven rows with a link or a cover on them, one for K's tap.

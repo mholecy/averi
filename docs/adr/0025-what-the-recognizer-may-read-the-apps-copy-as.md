@@ -89,7 +89,8 @@ is named. A unit's ways:
 ## Consequences
 
 - Golden with OCR against `73549ce7`: exactly ten rows turn green (text-sample B and C on idb, WDA and Android; H and
-  I on idb and WDA); nothing else changed. calibrate: OC1 and OC2 CALIBRATED.
+  I on idb and WDA); nothing else changed. calibrate: OC1 and OC2 CALIBRATED. Since 2026-12-24 OC2 is calibrated on I
+  alone: Vision on macOS 27.3 reads H's NBSP as a space, where 27.0.1 read nothing.
 - `ocr-fold.ts`'s exported surface shrinks: two functions out (`differsOnlyByOcrFold`, `foldDifference`), one in
   (`readingDifference`, with its type `RecognizerDifference`); `ocrFold`, `ocrFoldPattern`, `foldFree`, `readingFolds`,
   `foldReason` and `namePairs` were then unchanged in use (`namePairs` of no pair names the composed-vs-decomposed

@@ -399,6 +399,128 @@
   "ios-rn-iphone17-ios27/rn-banner.idb.json U tap": [
     "Tapped id:\"lab.rn-banner.U\""
   ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json B colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.B\" fill within dE00 8 of #3949AB — not found within 1 s (no tree read contained id:\"lab.rn-row.B\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json B scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.B\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.B\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json B tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.B\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.B\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json H colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.H\" fill within dE00 8 of #8E24AA — not found within 1 s (no tree read contained id:\"lab.rn-row.H\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json H scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.H\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.H\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json H tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.H\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.H\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json K colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.K\" fill within dE00 8 of #FFFFFF — not found within 1 s (no tree read contained id:\"lab.rn-row.K\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json K tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.K\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.K\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json L colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.L\" fill within dE00 8 of #D81B60 — not found within 1 s (no tree read contained id:\"lab.rn-row.L\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json L scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.L\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.L\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json L tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.L\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.L\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json M colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.M\" fill within dE00 8 of #546E7A — not found within 1 s (no tree read contained id:\"lab.rn-row.M\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json M scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.M\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.M\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json M tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.M\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.M\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json N colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.N\" fill within dE00 8 of #6D4C41 — not found within 1 s (no tree read contained id:\"lab.rn-row.N\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json N scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.N\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.N\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json N tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.N\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.N\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json P colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.P\" fill within dE00 8 of #43A047 — not found within 1 s (no tree read contained id:\"lab.rn-row.P\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json P scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.P\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.P\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json P tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.P\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.P\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json S colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.S\" fill within dE00 8 of #5E35B1 — not found within 1 s (no tree read contained id:\"lab.rn-row.S\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json S scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.S\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.S\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json S tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.S\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.S\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json T colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.T\" fill within dE00 8 of #FB8C00 — not found within 1 s (no tree read contained id:\"lab.rn-row.T\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json T scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.T\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.T\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json T tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.T\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.T\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json W colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.W\" fill within dE00 8 of #00897B — not found within 1 s (no tree read contained id:\"lab.rn-row.W\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)",
+    "appAlive: true"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json W scroll_until": [
+    "ERROR scroll_until id:\"lab.rn-row.W\" failed after 2 swipes (the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken) — element never appeared in the tree (no tree read contained id:\"lab.rn-row.W\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.idb.json W tap": [
+    "ERROR Timed out after 5000ms waiting for element id:\"lab.rn-row.W\" to appear",
+    "  (no tree read contained id:\"lab.rn-row.W\", and idb's read lists no id on any element. Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, ask for it by text: or label:, or set app.ios.treeSource: wda in averi.yaml)"
+  ],
+  "ios-rn-iphone17-ios27/rn-row.wda.json S colour": [
+    "1/1 asserts FAILED",
+    "FAIL  element id:\"lab.rn-row.S\" fill within dE00 8 of #5E35B1 — container \"Zrušiť filter\" (119,746 68x44) is drawn over the element (element 31,752 160x32) — the capture would show it, not the element; scroll_until the element with `fully: true` first and re-run; failing closed, color unchecked",
+    "appAlive: true"
+  ],
   "ios-rn-iphone17-ios27/rn-wrapper.idb.json A colour": [
     "1/1 asserts FAILED",
     "FAIL  element id:\"lab.rn-wrapper.A\" fill within dE00 8 of #3949AB — not found within 1 s (no tree read contained id:\"lab.rn-wrapper.A\". Possible reasons: idb lists nothing beneath the keyboard or a presented sheet, alert or cover, and drops some ids, any set on a container and a UIKit table cell label's among them. If something covers it, close that first; if it is showing, set app.ios.treeSource: wda in averi.yaml)",

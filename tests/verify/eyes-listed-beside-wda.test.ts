@@ -18,9 +18,8 @@ import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
 // WHAT REACT NATIVE MOUNTS BESIDE A `testID` VIEW, UNDER WebDriverAgent, on the pixels the owner's measure run took
-// (iPhone 17 simulator, iOS 27.0; ADR 0015, 0019 and 0024, their amendments of 2026-12-23). rn-wrapper is the corpus'
-// capture; rn-row is read from the measure record, docs/truth/live-records/ios-measure/a230: its P is blurred by the
-// scroll edge, so that capture is no ground truth (index.txt there).
+// (iPhone 17 simulator, iOS 27.0; ADR 0015, 0019 and 0024, their amendments of 2026-12-23). The cells are the corpus'
+// captures.
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();
@@ -32,8 +31,7 @@ afterEach(() => {
 
 type CellId = 'rn-wrapper' | 'rn-row' | 'rn-banner';
 const CORPUS = '../fixtures/truth/ios-rn-iphone17-ios27/';
-const DIRS: Record<CellId, string> = { 'rn-wrapper': CORPUS, 'rn-banner': CORPUS, 'rn-row': '../../docs/truth/live-records/ios-measure/a230/' };
-const fileOf = (cell: CellId, ext: string): URL => new URL(`${DIRS[cell]}${cell}.${ext}`, import.meta.url);
+const fileOf = (cell: CellId, ext: string): URL => new URL(`${CORPUS}${cell}.${ext}`, import.meta.url);
 const treeOf = async (cell: CellId): Promise<UiNode> => parseWdaSource(await readFile(fileOf(cell, 'wda.json'), 'utf8'));
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const USABLE = usableOf(IPHONE);
@@ -98,10 +96,10 @@ describe('rn-wrapper under WDA', () => {
 
 describe('rn-row under WDA: a row and the link listed beside it', () => {
   it.each([
-    ['T', '#FB8C00', '292,218 67x44'],
-    ['B', '#3949AB', '292,304 67x32'],
-    ['W', '#00897B', '112,386 67x44'],
-    ['L', '#D81B60', '292,470 67x44'],
+    ['T', '#FB8C00', '292,242 67x44'],
+    ['B', '#3949AB', '292,328 67x32'],
+    ['W', '#00897B', '112,410 67x44'],
+    ['L', '#D81B60', '292,494 67x44'],
   ])('%s: its colour passes, the reply naming the link', async (tag, own, at) => {
     const r = await colour('rn-row', tag, own);
     expect(r.pass).toBe(true);
@@ -113,18 +111,18 @@ describe('rn-row under WDA: a row and the link listed beside it', () => {
     return scrollUntilVisible(fake, `id:"lab.rn-row.${tag}"`, { fully: true, maxSwipes: 2, timeoutMs: 2_000, settleMs: 1, eyes: eyesOn(fake) });
   };
   it.each([
-    ['T', '292,218 67x44'],
-    ['B', '292,304 67x32'],
-    ['W', '112,386 67x44'],
-    ['L', '292,470 67x44'],
+    ['T', '292,242 67x44'],
+    ['B', '292,328 67x32'],
+    ['W', '112,410 67x44'],
+    ['L', '292,494 67x44'],
   ])('%s: scroll_until with fully finds it whole, no swipe, the reply naming the link', async (tag, at) => {
     const said = describeScrollResult(await scroll(tag));
     expect(said).toContain('fully visible after 0 swipes');
     expect(said).toContain(`(${at}) lies on it, read as its own content`);
   });
   it.each([
-    ['K', '39,638 144x44'],
-    ['S', '119,722 68x44'],
+    ['K', '39,662 144x44'],
+    ['S', '119,746 68x44'],
   ])('%s, under a real cover: scroll_until with fully refuses, naming it', async (tag, at) => {
     await expect(scroll(tag)).rejects.toThrow(at);
   });
@@ -132,11 +130,11 @@ describe('rn-row under WDA: a row and the link listed beside it', () => {
   it('S, a real cover in the row\'s own colour: refused, told by what it shows past the row', async () => {
     const r = await colour('rn-row', 'S', '#5E35B1');
     expect(r.pass).toBe(false);
-    expect(JSON.stringify(r)).toContain('119,722 68x44');
+    expect(JSON.stringify(r)).toContain('119,746 68x44');
   });
 
   it('K, a cover over the row\'s centre: refused', async () => {
-    await expect(tap('rn-row', 'K')).rejects.toThrow('39,638 144x44');
+    await expect(tap('rn-row', 'K')).rejects.toThrow('39,662 144x44');
   });
 });
 

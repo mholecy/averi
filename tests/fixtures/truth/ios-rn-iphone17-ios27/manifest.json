@@ -157,6 +157,28 @@
       },
       "screenshot": "rn-wrapper.png",
       "truth": "rn-wrapper.truth.json"
+    },
+    {
+      "file": "rn-row.wda.json",
+      "source": "wda",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
+    },
+    {
+      "file": "rn-row.idb.json",
+      "source": "idb",
+      "form": "raw",
+      "screen": {
+        "width": 402,
+        "height": 874
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
     }
   ]
 }

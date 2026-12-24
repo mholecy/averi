@@ -240,6 +240,12 @@
           "why": "rn-field's shape (LR2) in the two RN format cells, captured after the last full calibrate: a React Native field's floating label overhanging its EditText read as under its own field by 13d68a2's cover judgement (green at 16ae6bb), fixed by A8's ce19c23, f3a7043 keeping it green — rn-format captured by D18 (e5e70767, 2026-10-31), rn-format-eager by T6 (2026-11-09); found by T6's full calibrate and checked by golden --side --only rn-format,rn-format-eager: red at ce19c23^ (565bcb9), green at ce19c23 and f3a7043"
         },
         {
+          "rows": ["android-rn-averi_lab-api33/rn-field.xml sentinels leak", "android-rn-averi_lab-api33/rn-format.xml sentinels leak", "android-rn-averi_lab-api33/rn-format-eager.xml sentinels leak"],
+          "broke": "13d68a2",
+          "fixed": "ee97091",
+          "why": "the refusals of the two entries above name the field over its label by the field's own text (the leak judge, A149, first asked of these sides by the calibrate of 2026-12-24); fixed by A67's ee97091, one namer of a node under ADR 0043's A54 rule: golden --side --only rn-field,rn-format,rn-format-eager is red at ee97091^ (ccc7c79), green at ee97091"
+        },
+        {
           "rows": ["ios-rn-iphone17-ios27/rn-field.wda.json N tap", "ios-rn-iphone17-ios27/rn-field.wda.json N scroll_until", "ios-rn-iphone17-ios27/rn-field.wda.json M tap", "ios-rn-iphone17-ios27/rn-field.wda.json M scroll_until"],
           "broke": "13d68a2",
           "fixed": "ce19c23",
@@ -724,7 +730,20 @@
         },
         {
           "rows": [
-            "android-rn-averi_lab-api33/rn-row.xml S colour"
+            "ios-rn-iphone17-ios27/rn-row.wda.json T colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json B colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json W colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json L colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json M colour"
+          ],
+          "broke": "596a379",
+          "fixed": "e97d975",
+          "why": "the same rows under WebDriverAgent (rn-row captured on iOS 2026-12-24), but H, which passes at every side: the row's own link fails its colour assert closed until e97d975 asks the screenshot there too — A230"
+        },
+        {
+          "rows": [
+            "android-rn-averi_lab-api33/rn-row.xml S colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json S colour"
           ],
           "broke": "596a379",
           "why": "the same for a real cover in the row's own colour, which truth measures as the row's: failed closed by decision (ADR 0024 residual 8)"
@@ -1385,12 +1404,10 @@
       "verified": "golden",
       "defect": "≠",
       "checks": [
-        "ios-iphone17-ios27/text-sample.wda.json H ocr",
         "ios-iphone17-ios27/text-sample.wda.json I ocr",
-        "ios-iphone17-ios27/text-sample.idb.json H ocr",
         "ios-iphone17-ios27/text-sample.idb.json I ocr"
       ],
-      "remark": "A text note judged on the real pixels by the host's recognizer (NOT-ASKED where it has none, golden.ts#ocrAvailability). Red before the fix (9837ef6, its first parent: OC1's fix, no separator rule yet): on iOS text-sample's H (1 234,56 €, NBSP) read 1234,56 € and I (−12 345,00 EUR, narrow NBSP) read -12345,00 EUR — ≠. Fixed by round 14's cb0b7ac: a space between the groups of a grouped number (ocr-fold.ts GROUPED_NUMBER, \\d{1,3}( \\d{3})+ wholly, on the copy as compared) may be read as nothing, one way (ADR 0025) — both pass, naming 1 234 vs 1234 and 12 345 vs 12345. Android reads the spaces (H, I green on both sides), and iOS's J (an IBAN in groups of four) is read with them."
+      "remark": "A text note judged on the real pixels by the host's recognizer (NOT-ASKED where it has none, golden.ts#ocrAvailability). Red before the fix (9837ef6, its first parent: OC1's fix, no separator rule yet): on iOS text-sample's H (1 234,56 €, NBSP) read 1234,56 € and I (−12 345,00 EUR, narrow NBSP) read -12345,00 EUR — ≠. Fixed by round 14's cb0b7ac: a space between the groups of a grouped number (ocr-fold.ts GROUPED_NUMBER, \\d{1,3}( \\d{3})+ wholly, on the copy as compared) may be read as nothing, one way (ADR 0025) — both pass, naming 1 234 vs 1234 and 12 345 vs 12345. Android reads the spaces (H, I green on both sides), and iOS's J (an IBAN in groups of four) is read with them. H was a check of this note until 2026-12-24: Vision on macOS 27.3 reads its NBSP as a space, so H passes before the fix as well; on 27.0.1, where the note was measured, it read 1234,56 €. I still reads without its spaces and calibrates the rule alone."
     },
     {
       "n": "NI1",
@@ -1578,8 +1595,10 @@
       "fix": [
         "fbae905",
         "8c69183",
-        "a9be583"
+        "a9be583",
+        "e97d975"
       ],
+      "after": "a9be583",
       "verified": "golden",
       "defect": "^(not tapped|failed|stopped): ",
       "checks": [
@@ -1601,7 +1620,20 @@
         "android-rn-averi_lab-api33/rn-row.xml W colour",
         "android-rn-averi_lab-api33/rn-row.xml L colour"
       ],
-      "remark": "Two consumer reports (React Native 0.86, Fabric), captured in the lab 2026-12-22 (averi_lab, API 33): a View with a testID lists its content beside it, so a header 1 or 2 px past its own wrapper (rn-wrapper H, L, D) was refused as overlapped by it (B, a transparent header, too), and a row under a link taller than it, or 1 px below it (rn-row H, T, B, W, L), failed its colour assert and fully: true. The eyes are asked of both shapes (ADR 0015's and ADR 0024's A230 amendments): these rows green, 0 of the 1860 earlier checks changed. O of the wrapper and S of the row stay red by decision (react-native.known.ts). Under WDA the row's half (rn-row.wda.json T, B, W and L colour, failed: drawn over the element) is fixed by e97d975: a further pair of this entry once rn-row is captured into tests/fixtures/truth/ios-rn-iphone17-ios27; its wrapper half is A230-WDA."
+      "remark": "Two consumer reports (React Native 0.86, Fabric), captured in the lab 2026-12-22 (averi_lab, API 33): a View with a testID lists its content beside it, so a header 1 or 2 px past its own wrapper (rn-wrapper H, L, D) was refused as overlapped by it (B, a transparent header, too), and a row under a link taller than it, or 1 px below it (rn-row H, T, B, W, L), failed its colour assert and fully: true. The eyes are asked of both shapes (ADR 0015's and ADR 0024's A230 amendments): these rows green, 0 of the 1860 earlier checks changed. O of the wrapper and S of the row stay red by decision (react-native.known.ts). The row's half under WebDriverAgent is the second pair; its wrapper half is A230-WDA.",
+      "pairs": [
+        {
+          "after": "e97d975",
+          "defect": "^failed: .* is drawn over the element",
+          "checks": [
+            "ios-rn-iphone17-ios27/rn-row.wda.json T colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json B colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json W colour",
+            "ios-rn-iphone17-ios27/rn-row.wda.json L colour"
+          ],
+          "remark": "rn-row captured on iOS by the owner, 2026-12-24: the row's own link failed the colour assert of a row with nothing over it, and nobody asked the screenshot. S stays red by decision (react-native.known.ts); idb lists no bare View, so none of the cell's rows."
+        }
+      ]
     },
     {
       "n": "A230-WDA",
