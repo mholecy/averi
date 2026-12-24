@@ -76,13 +76,21 @@ const processExec: HostExec = async (cmd, args) => {
 /**
  * Whether `run`'s `ocr` rows were decided as `host` says (thisHost, the key's): every one asked where the host asks
  * them, every one skipped for the host's reason where it skips them. golden decides per process (golden.ts
- * #ocrAvailability, the same probe), so a process can disagree with the probe that made the key — a transient failure,
- * another sandbox — and its run is then no run of that key.
+ * #ocrAvailability, the same probe), so a process can disagree with the probe that made the key, and its run is then no
+ * run of that key. Where the host asks the rows such a process fails instead (goldenEnv).
  */
 export const decidedAsHost = (run: LoadedRun, host: Host): boolean => {
   const skip = 'skipped' in host.ocr ? host.ocr.skipped : undefined;
   return [...run.checks.values()].every((c) => c.verb !== 'ocr' || c.skipped === skip);
 };
+
+/**
+ * The environment a side's golden process runs in: `env`, and where the host asks the `ocr` rows, `GOLDEN_OCR=require`
+ * — a process whose own probe finds no recognizer (Vision refuses now and then with many at work at once) fails, and is
+ * run once more (calibrate-run.ts#runSide), instead of answering with those rows skipped.
+ */
+export const goldenEnv = (host: Host, env: Record<string, string | undefined>): Record<string, string | undefined> =>
+  'asked' in host.ocr ? { ...env, GOLDEN_OCR: 'require' } : { ...env };
 
 /**
  * The checkout's own files every run is loaded by, besides the harness's: the lock (the dependencies), package.json

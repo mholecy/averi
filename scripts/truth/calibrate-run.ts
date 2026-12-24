@@ -37,7 +37,7 @@ export interface ProcessError {
 
 /**
  * Why a golden process failed: killed by a signal, its exit code or its spawn error — and the last 3 lines of its
- * stderr.
+ * stderr, after its last error line (`TypeError: …`) where a longer stack stands between.
  */
 export function failureOf(err: ProcessError): string {
   const how =
@@ -48,11 +48,15 @@ export function failureOf(err: ProcessError): string {
         : err.code != null
           ? `spawn error ${err.code}`
           : err.message.split('\n')[0];
-  const tail = (err.stderr ?? '')
+  const lines = (err.stderr ?? '')
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => l !== '')
-    .slice(-3);
+    .filter((l) => l !== '');
+  // The last error line, where the tail does not hold one.
+  const isThrown = (l: string) => /^\w*Error\b.*:/.test(l);
+  const last = lines.slice(-3);
+  const thrown = last.some(isThrown) ? [] : lines.filter(isThrown).slice(-1);
+  const tail = [...thrown, ...last];
   return `${how}; ${tail.length > 0 ? `stderr: ${tail.join(' | ')}` : 'no stderr'}`;
 }
 

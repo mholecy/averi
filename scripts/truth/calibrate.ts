@@ -9,7 +9,7 @@ import { monotonicNow } from '../../src/util/clock.js';
 import { runSide, runSides, type SideDeps } from './calibrate-run.js';
 import { calibrationReport, verdictCell } from './calibration-report.js';
 import { FAMILIES } from './schema.js';
-import { decidedAsHost, harnessDigest, sideCache, sideKeys, thisHost } from './side-cache.js';
+import { decidedAsHost, goldenEnv, harnessDigest, sideCache, sideKeys, thisHost } from './side-cache.js';
 import { WORKING_TREE, type SideRun } from './side-run.js';
 import { isMain } from '../is-main.js';
 
@@ -52,7 +52,8 @@ import { isMain } from '../is-main.js';
  * changed; --no-cache runs every side and keeps the runs afresh. Entries are never pruned (none can be served stale);
  * delete the cache's directory to reclaim the space. The console names the sides taken from the cache.
  * Exit code 1 when a note's verdict is not the one it expects (`expect`; CALIBRATED, or OPEN-RED for an open note), or
- * a note regressed elsewhere unrecorded. A golden process that printed no JSON or was killed is run once more
+ * a note regressed elsewhere unrecorded. A golden process that printed no JSON or was killed — or, where this host asks
+ * the `ocr` rows, found no recognizer of its own (side-cache.ts#goldenEnv) — is run once more
  * (calibrate-run.ts#runSide; said on the console only, so the report stays the same); a side that still does not load
  * carries why — the exit code or signal and the last lines of stderr, or git's own stderr for a checkout that failed.
  * While a side does not load where its note does not expect it, --out leaves its file as it is and writes
@@ -349,11 +350,18 @@ export function verdictOf(e: CalibrationEntry, before: SideRun, after?: SideRun)
   return rows.every((k) => at(after, k)!.mismatch === undefined) ? 'CALIBRATED' : 'CALIBRATED-ON-DEFECT';
 }
 
-/** The rows of the corpus, other than the note's own, green before and red after: what the fix broke elsewhere. */
+/**
+ * The rows of the corpus, other than the note's own, green before and red after: what the fix broke elsewhere. A row
+ * the before side skipped (golden.ts#ocrAvailability) was not asked, so not green.
+ */
 export function regressedElsewhere(e: CalibrationEntry, before: SideRun, after: SideRun): string[] {
   if ('error' in before || 'error' in after) return [];
   const own = new Set(e.checks ?? []);
-  return [...after.checks].filter(([k, c]) => !own.has(k) && c.mismatch !== undefined && before.checks.get(k)?.mismatch === undefined && before.checks.has(k)).map(([k]) => k);
+  const greenBefore = (k: string) => {
+    const c = before.checks.get(k);
+    return c !== undefined && c.skipped === undefined && c.mismatch === undefined;
+  };
+  return [...after.checks].filter(([k, c]) => !own.has(k) && c.mismatch !== undefined && greenBefore(k)).map(([k]) => k);
 }
 
 /** Of `rows` regressed at the note's after commit, those its `regressions` does not record. */
@@ -449,8 +457,9 @@ if (isMain(import.meta.url)) {
   const { codeRoot } = await import('../differential/checkout.js');
   const worktrees = resolve(values.worktrees ?? join(tmpdir(), 'averi-calibration'));
   const run = promisify(execFile);
+  const host = await thisHost();
   const deps: SideDeps = {
-    golden: async (args) => (await run(process.execPath, args, { cwd: repo, maxBuffer: 64 << 20 })).stdout,
+    golden: async (args) => (await run(process.execPath, args, { cwd: repo, env: goldenEnv(host, process.env), maxBuffer: 64 << 20 })).stdout,
     args: (root) => ['--import', 'tsx', join(repo, 'scripts/differential/golden.ts'), '--corpus', join(repo, table.corpus), '--side', root, '--json'],
     checkout: (sha) => codeRoot(repo, sha, 'cal', worktrees),
   };
@@ -458,7 +467,6 @@ if (isMain(import.meta.url)) {
   const sides = plan(entries);
   const jobs = Math.max(1, Math.floor(availableParallelism() / 2));
   const started = monotonicNow();
-  const host = await thisHost();
   const commitOf = gitCommitOf(repo);
   const { runs, cleanups, cached } = await runSides(sides, {
     run: (side) => runSide(side, repo, deps),

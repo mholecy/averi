@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { GoldenCheck } from '../../scripts/differential/golden.js';
 import { WORKING_TREE } from '../../scripts/truth/side-run.js';
-import { decidedAsHost, harnessDigest, harnessImports, sideCache, sideKeys, thisHost, type Host, type LoadedRun } from '../../scripts/truth/side-cache.js';
+import { decidedAsHost, goldenEnv, harnessDigest, harnessImports, sideCache, sideKeys, thisHost, type Host, type LoadedRun } from '../../scripts/truth/side-cache.js';
 
 const HOST: Host = { node: 'v26.0.0', ocr: { asked: 'swift-driver version: 1.120.5 Apple Swift version 6.2; macOS 26A100' } };
 
@@ -220,11 +220,20 @@ describe('side-cache.ts — the cache on disk (sideCache)', () => {
   });
 });
 
+/** HOST where Vision does not run. */
+const SKIPPED: Host = { ...HOST, ocr: { skipped: 'Vision answers nilError' } };
+
+describe('side-cache.ts — the environment a side runs in (goldenEnv)', () => {
+  it('a host that asks the ocr rows requires them of every side; one that skips them leaves the environment as it is', () => {
+    expect(goldenEnv(HOST, { PATH: '/bin' })).toEqual({ PATH: '/bin', GOLDEN_OCR: 'require' });
+    expect(goldenEnv(SKIPPED, { PATH: '/bin' })).toEqual({ PATH: '/bin' });
+  });
+});
+
 describe("side-cache.ts — a run decided as the key's host (decidedAsHost)", () => {
   const ocr = (skipped?: string): GoldenCheck => ({ recording: 'r', target: 't', verb: 'ocr', reply: 'r', ...(skipped !== undefined && { skipped }) }) as GoldenCheck;
   const tap = { recording: 'r', target: 't', verb: 'tap', reply: 'r' } as GoldenCheck;
   const run = (...checks: GoldenCheck[]): LoadedRun => ({ checks: new Map(checks.map((c, i) => [`${i}`, c])) });
-  const SKIPPED: Host = { ...HOST, ocr: { skipped: 'Vision answers nilError' } };
 
   it('the host asks the rows: a run that asked them all fits; one that skipped any does not', () => {
     expect(decidedAsHost(run(tap, ocr(), ocr()), HOST)).toBe(true);

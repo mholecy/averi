@@ -337,6 +337,11 @@ describe('calibrate.ts — the wiring of runs to notes (results)', () => {
     expect(regressedElsewhere(entry(), before, after)).toEqual([KX]);
     // a row the before side did not ask (a new capture or target) is no regression, red as it is after
     expect(regressedElsewhere(entry(), side({ [K1]: 'Tapped' }), side({ [K1]: undefined, [KX]: 'not tapped' }))).toEqual([]);
+    // nor is one the before side skipped (no recognizer in its process): it was not green, it was not asked
+    const skippedBefore = side({ [K1]: 'Tapped', [KX]: undefined });
+    if ('error' in skippedBefore) throw new Error(skippedBefore.error);
+    skippedBefore.checks.set(KX, { ...skippedBefore.checks.get(KX)!, skipped: 'Vision answers nilError' });
+    expect(regressedElsewhere(entry(), skippedBefore, side({ [K1]: undefined, [KX]: 'read otherwise' }))).toEqual([]);
     // the note's own rows are its verdict's business, never "elsewhere"
     expect(regressedElsewhere(entry(), side({ [K1]: undefined }), side({ [K1]: 'Tapped' }))).toEqual([]);
     const runs = new Map([['aaaaaaa', before], ['bbbbbbb', after]]);
@@ -559,6 +564,11 @@ describe('calibrate.ts — a side that fails (runSide, failureOf, disposition)',
     expect(failureOf(killed)).toBe('killed by SIGKILL; stderr: fork: Resource temporarily unavailable');
     expect(failureOf(exited)).toBe('exit code 1; stderr: TypeError: x is not iterable | at golden.ts:12 | at main');
     expect(failureOf({ code: 'ENOENT', message: 'spawn node ENOENT' })).toBe('spawn error ENOENT; no stderr');
+  });
+
+  it("failureOf: node's error line above a stack longer than the tail is said too", () => {
+    const stderr = "/r/ocr-probe.ts:118\n  throw new Error('x')\n        ^\n\nError: GOLDEN_OCR=require, but no\n    at a\n    at b\n    at c\n\nNode.js v22.24.0\n";
+    expect(failureOf({ code: 1, stderr, message: 'Command failed' })).toBe('exit code 1; stderr: Error: GOLDEN_OCR=require, but no | at b | at c | Node.js v22.24.0');
   });
 
   it('killed by a signal, twice: run twice, the side does not load with the signal and the stderr', async () => {
