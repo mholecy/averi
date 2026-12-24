@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Run } from '../../scripts/truth/batch/bounded.js';
-import { dragsOver, idbPointOf, measure, SECRET, SECURE_CELLS, toldApartBy, type Leg, type MeasureLab } from '../../scripts/truth/measure-ios.js';
+import { BAND_YS, bandPoints, bandTaker, dragsOver, idbPointOf, measure, NESTED_TAGS, SECRET, SECURE_CELLS, toldApartBy, tookTap, type Leg, type MeasureLab } from '../../scripts/truth/measure-ios.js';
 import { keep, keepBetter } from '../../scripts/truth/measure-records.js';
 import { labId, type LabState } from '../../scripts/truth/schema.js';
 import { notScratch, OWNER_LAB_SIMULATOR, pickRuntime, SCRATCH_PREFIX, ScratchSims } from '../../scripts/truth/scratch-sims.js';
@@ -83,6 +83,34 @@ describe('what a reading is made of', () => {
     }
     expect(idbPointOf(screen, [100, 150], [7, 7])).toBeUndefined();
   });
+
+  it('bandPoints: each height under the clock, in the middle and under the battery, clear of the side insets', () => {
+    const points = bandPoints({ width: 1133, height: 744 }, { left: 0, right: 0 });
+    expect(points).toHaveLength(3 * BAND_YS.length);
+    expect(points.slice(0, 3)).toEqual([{ under: 'clock', at: [36, 4] }, { under: 'middle', at: [567, 4] }, { under: 'battery', at: [1102, 4] }]);
+    expect([...new Set(points.map((p) => p.at[1]))]).toEqual([4, 10, 16, 22, 28, 32, 36]);
+    expect(bandPoints({ width: 874, height: 402 }, { left: 62, right: 62 }).slice(0, 3).map((p) => p.at[0])).toEqual([98, 437, 781]);
+  });
+
+  it('bandTaker: the control only for a tap logged where it was sent; no log at all tells nothing', () => {
+    const [control, bar, touch] = [{ kind: 'tap', tag: '36.0,4.0' }, { kind: 'statusbar', tag: '' }, { kind: 'touch', tag: '36.0,4.0' }] as const;
+    expect(bandTaker([touch, control], [36, 4], true)).toBe("the app's control");
+    expect(bandTaker([bar], [36, 4], true)).toBe('the status bar');
+    expect(bandTaker([bar, control], [36, 4], true)).toBe('both');
+    expect(bandTaker([], [36, 4], false)).toBe('left the app');
+    expect(bandTaker([], [36, 4], true)).toBeUndefined();
+    expect(bandTaker([touch], [36, 4], true)).toBeUndefined();
+    expect(bandTaker([control], [36, 40], true)).toBeUndefined();
+  });
+
+  it('tookTap: which of the two logged the tap, both, or — nothing logged, or by another row — not told', () => {
+    const tap = (...tags: string[]) => tags.map((tag) => ({ kind: 'tap' as const, tag }));
+    expect(tookTap(tap('uikit.beside.over'), 'uikit.beside')).toBe('the control');
+    expect(tookTap(tap('uikit.beside'), 'uikit.beside')).toBe('the target');
+    expect(tookTap(tap('uikit.beside', 'uikit.beside.over'), 'uikit.beside')).toBe('both');
+    expect(tookTap([{ kind: 'touch', tag: '1,1' }], 'uikit.beside')).toBeUndefined();
+    expect(tookTap(tap('uikit.inside'), 'uikit.beside')).toBeUndefined();
+  });
 });
 
 const rect = { x: 0, y: 0, width: 402, height: 874 };
@@ -108,13 +136,40 @@ interface Fake {
   listAt?: typeof rect;
   /** WDA's answer, as recorded. */
   wda?: unknown;
+  /** The status bar takes a tap above this y, and says so unless `mute`. */
+  bar?: { y: number; mute?: boolean };
+  /** The full-bleed control starts here, not at the screen's top. */
+  controlFrom?: number;
+  /** The nested control takes no tap, nor does the target under it. */
+  dead?: boolean;
+  /** The app logs no frame of the nested cell's. */
+  frameless?: boolean;
 }
+const TOP_CELLS = ['top-control', 'top-control-landscape'];
+const NESTED_FRAMES = Object.fromEntries(
+  NESTED_TAGS.flatMap((t, i) => [[t, { x: 51, y: 80 + 84 * i, width: 300, height: 64 }], [`${t}.over`, { x: 151, y: 92 + 84 * i, width: 100, height: 40 }]]),
+);
 /** A fake lab and what it wrote; `launches`: the cells launched, in order. */
 function fakeLeg(o: Fake = {}) {
   let s: LabState;
   let front = 'dev.averi.lab';
   const files = new Map<string, string | Buffer>();
   const launches: string[] = [];
+  const within = (f: typeof rect, x: number, y: number) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
+  const tap = (tag: string) => s.events.push({ kind: 'tap', tag, at: 0 });
+  /** A tap as the measured cells log it: the status bar's or the full-bleed control's, or a nested row's. */
+  const press = (x: number, y: number) => {
+    if (TOP_CELLS.includes(s.cell) && o.bar !== undefined && y < o.bar.y) {
+      if (!o.bar.mute) s.events.push({ kind: 'statusbar', tag: '', at: 0 });
+      return;
+    }
+    touch(x, y);
+    if (TOP_CELLS.includes(s.cell)) tap(`${x}.0,${y}.0`);
+    if (s.cell !== 'nested-controls') return;
+    const row = NESTED_TAGS.find((t) => within(NESTED_FRAMES[t], x, y))!;
+    const onOver = within(NESTED_FRAMES[`${row}.over`], x, y);
+    if (!(onOver && o.dead)) tap(onOver && !row.endsWith('beneath') ? `${row}.over` : row);
+  };
   const touch = (x: number, y: number) => {
     s.events.push({ kind: 'touch', tag: `${x},${y}`, at: 0 });
     for (const [t, f] of Object.entries(s.frames)) if (s.fields && y >= f.y && y <= f.y + f.height) for (const k of Object.keys(s.fields)) s.fields[k].focused = k === t;
@@ -125,17 +180,18 @@ function fakeLeg(o: Fake = {}) {
     if (o.turned) touch(y, x);
     else touch(x, y);
   };
+  const nested = () => (s.cell === 'nested-controls' && !o.elsewhere ? Object.entries(NESTED_FRAMES).map(([t, frame]) => ({ id: labId(s.cell, t), frame })) : []);
   const nodes = () => Object.entries(s.fields ?? {}).map(([t, f]) => ({ AXUniqueId: labId(s.cell, t), AXValue: '••••', ...(f.value === '' ? { placeholder: '••••' } : {}), ...(f.focused ? { help: 'editing' } : {}) }));
   const title = () => (s.cell.includes('bare') ? 'Bare rows' : s.cell);
   const wdaTree = () => {
     if (o.wda !== undefined) return o.wda;
     if (o.elsewhere) return { value: { type: 'Application', name: 'SpringBoard', rect, children: [] } };
     const table = { type: 'Table', rect: list, children: o.rows === 'none' ? [] : [{ type: 'Cell', rect: { ...rect, y: 100, height: 88 }, ...(o.rows === 'named' ? { label: 'A row' } : {}), children: [] }] };
-    return { value: { type: 'Application', rect, children: [{ type: 'StaticText', label: title(), rect }, table, ...nodes().map((n) => ({ type: 'SecureTextField', rawIdentifier: n.AXUniqueId, value: n.AXValue, rect }))] } };
+    return { value: { type: 'Application', rect, children: [{ type: 'StaticText', label: title(), rect }, table, ...nodes().map((n) => ({ type: 'SecureTextField', rawIdentifier: n.AXUniqueId, value: n.AXValue, rect })), ...nested().map((n) => ({ type: 'Button', rawIdentifier: n.id, name: n.id, label: n.id, rect: n.frame }))] } };
   };
   const describeAll = async () => {
     if (o.noIdb) throw new Error('No translation object returned');
-    return JSON.stringify(o.elsewhere ? [] : [{ AXLabel: title() }, ...nodes()]);
+    return JSON.stringify(o.elsewhere ? [] : [{ AXLabel: title() }, ...nodes(), ...nested().map((n) => ({ AXUniqueId: n.id, AXLabel: n.id, type: 'Button', role: 'AXButton', enabled: true, frame: n.frame }))]);
   };
   const lab = {
     async launch(cell: string) {
@@ -143,13 +199,17 @@ function fakeLeg(o: Fake = {}) {
       if (o.cold && launches.length === 1) throw new Error('the app did not report ready within 10 s');
       front = 'dev.averi.lab';
       const tags = Object.values(SECURE_CELLS).find((c) => c.cell === cell)?.tags ?? [];
-      const screen = cell === 'insets-landscape' ? { ...rect, width: 874, height: 402 } : rect;
+      const screen = cell.endsWith('-landscape') ? { ...rect, width: 874, height: 402 } : rect;
       s = {
         cell,
         ready: true,
         screen,
         scale: 3,
-        frames: Object.fromEntries(tags.map((t, i) => [t, { x: 0, y: 100 + 50 * i, width: 300, height: 40 }])),
+        frames: {
+          ...Object.fromEntries(tags.map((t, i) => [t, { x: 0, y: 100 + 50 * i, width: 300, height: 40 }])),
+          ...(cell === 'nested-controls' && !o.frameless ? NESTED_FRAMES : {}),
+          ...(TOP_CELLS.includes(cell) ? { control: { ...screen, y: o.controlFrom ?? 0 } } : {}),
+        },
         events: [],
         safeArea: { top: 0, left: 0, right: 0, bottom: 20 },
         scrollViews: { list: o.listAt ?? list },
@@ -163,7 +223,7 @@ function fakeLeg(o: Fake = {}) {
       { source: 'wda', suffix: '.wda.json', payload: JSON.stringify(wdaTree()) },
       { source: 'idb', suffix: '.idb.json', payload: await describeAll() },
     ],
-    tap: async (x: number, y: number) => touch(x, y),
+    tap: async (x: number, y: number) => press(x, y),
     async idb(...args: string[]) {
       if (args[1] === 'swipe') drag(Number(args[2]), Number(args[3]));
       if (args[1] === 'text' && !o.deaf) for (const f of Object.values(s.fields!)) if (f.focused) f.value += args[2];
@@ -305,6 +365,71 @@ describe('the legs over a fake lab', () => {
     const a = await measure('a219', fakeLeg().leg, { apps: ['native'], drags: false });
     expect((a.readings as { drags: unknown[] }[]).map((r) => r.drags)).toEqual([[], []]);
     await expect(measure('a1', fakeLeg().leg, { apps: ['native'], drags: false })).rejects.toThrow('no leg a1');
+  });
+});
+
+describe('a245: which of two overlapping controls takes the tap', () => {
+  const run = (o: Fake = {}) => measure('a245', fakeLeg(o).leg, { apps: ['native'], drags: false });
+
+  it("every row: the one that fired, both raw nodes by each source, and averi's reply over that source's tree", async () => {
+    const { leg, files } = fakeLeg();
+    const a = await measure('a245', leg, { apps: ['native'], drags: false });
+    expect(a.missing).toEqual([]);
+    expect((a.readings as { tag: string; took: string }[]).map((r) => [r.tag, r.took])).toEqual(NESTED_TAGS.map((t) => [t, t.endsWith('beneath') ? 'the target' : 'the control']));
+    const id = 'lab.nested-controls.uikit.beside';
+    expect(a.readings.find((r) => (r as { tag: string }).tag === 'uikit.beside')).toMatchObject({
+      tappedAt: [201, 532],
+      wda: { target: { rawIdentifier: id }, over: { rawIdentifier: `${id}.over` }, averi: expect.stringContaining(`Tapped id:"${id}"`) },
+      idb: { target: { AXUniqueId: id }, over: { AXUniqueId: `${id}.over` }, averi: expect.stringContaining(id) },
+    });
+    expect([...files.keys()]).toEqual(expect.arrayContaining(['nested-controls.wda.json', 'nested-controls.idb.json', 'nested-controls.png']));
+  });
+
+  it('a tap neither logged, or a row the app tells no frame of, is missing and no reading', async () => {
+    const dead = await run({ dead: true });
+    expect(dead.readings).toEqual([]);
+    expect(dead.missing).toHaveLength(NESTED_TAGS.length);
+    expect(dead.missing[0]).toMatch(/^nested-controls swiftui\.inside: neither/);
+    expect(await run({ frameless: true })).toMatchObject({ readings: [], missing: NESTED_TAGS.map((t) => `nested-controls ${t}: the app reports no frame`) });
+  });
+
+  it('trees of another screen: missing, though what fired is kept', async () => {
+    const a = await run({ elsewhere: true });
+    expect(a.missing).toEqual([expect.stringMatching(/^nested-controls trees: the wda and idb trees do not show/)]);
+    expect(a.readings).toHaveLength(NESTED_TAGS.length);
+  });
+});
+
+describe("a243: whose is a tap at an iPad's top", () => {
+  interface Held { cell: string; held: string; safeArea: { bottom: number }; taps: { at: [number, number]; took?: string }[] }
+  const run = async (o: Fake = {}, upright = true) => {
+    const a = await measure('a243', fakeLeg(o).leg, { apps: ['native'], drags: false, upright });
+    return { missing: a.missing, readings: a.readings as Held[] };
+  };
+
+  it('every point upright and sideways, the insets beside them', async () => {
+    const { missing, readings } = await run({ bar: { y: 24 } });
+    expect(missing).toEqual([]);
+    expect(readings.map((r) => [r.held, r.safeArea.bottom, r.taps.length])).toEqual([['upright', 20, 21], ['sideways', 20, 21]]);
+    for (const t of readings.flatMap((r) => r.taps)) expect(t.took, t.at.join()).toBe(t.at[1] < 24 ? 'the status bar' : "the app's control");
+  });
+
+  it('sideways alone where upright is not asked', async () => {
+    expect((await run({}, false)).readings.map((r) => r.cell)).toEqual(['top-control-landscape']);
+  });
+
+  it('a tap nothing logged is missing, never the status bar for want of a word', async () => {
+    const { missing, readings } = await run({ bar: { y: 5, mute: true } });
+    expect(missing).toHaveLength(2 * 3);
+    expect(missing[0]).toMatch(/^top-control clock 36,4: neither/);
+    expect(readings[0].taps.filter((t) => t.took === undefined)).toHaveLength(3);
+  });
+
+  it('a control that does not lie up to the top, or that never logs, is measured no further', async () => {
+    const low = await run({ controlFrom: 32 });
+    expect(low.missing).toEqual(TOP_CELLS.map((c) => expect.stringMatching(new RegExp(`^${c}: the control does not`))));
+    expect(low.readings.map((r) => r.taps)).toEqual([[], []]);
+    expect((await run({ bar: { y: 999, mute: true } })).missing).toEqual(TOP_CELLS.map((c) => expect.stringMatching(new RegExp(`^${c}: a tap at 100,150`))));
   });
 });
 

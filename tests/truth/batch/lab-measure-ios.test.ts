@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { IOS_APP_PATH } from '../../../scripts/truth/batch/lab-build.js';
-import { rnBuildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS } from '../../../scripts/truth/batch/lab-measure-ios.js';
+import { rnBuildSteps, labMeasureIos, MEASURED_DEVICES, RN_APP_PATH, RN_CELLS, TOP_DEVICES } from '../../../scripts/truth/batch/lab-measure-ios.js';
 import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { FakeSeam, labWorld, until, type Answer } from './lab-fakes.js';
 
@@ -87,7 +87,8 @@ const go = (env: Record<string, string> = {}, argv: readonly string[] = []) =>
   labMeasureIos({ argv: ['--out', join(root, 'out'), '--repo', repo, ...argv], env, io: { fs: nodeFs, seam, terminal: (t: string) => void printed.push(t), clock: () => new Date(2026, 11, 23, 10, 0, 0), pid: 4242, graceMs: 5 }, wait: async () => {} });
 const summary = () => readFileSync(join(root, 'out/meta/run-20261223-100000-4242/summary.txt'), 'utf8').split('\n');
 const A219 = MEASURED_DEVICES.map((d) => d.leg);
-const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
+const A243 = TOP_DEVICES.map((d) => d.leg);
+const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'a245', ...A243, 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
 const verdicts = () => summary().filter((l) => / verdict: /.test(l)).map((l) => l.replace(/ — .*/, ''));
 const calls = (text: string) => seam.words.filter((w) => w.includes(text));
 
@@ -96,7 +97,7 @@ describe('lab-measure-ios.ts', () => {
     expect(await go()).toBe(0);
     expect(verdicts()).toEqual(all());
     expect(summary().find((l) => l.startsWith('a230'))).toContain('the catalog has no rn-wrapper, rn-row');
-    expect(calls('simctl create')).toHaveLength(1 + MEASURED_DEVICES.length);
+    expect(calls('simctl create')).toHaveLength(1 + MEASURED_DEVICES.length + TOP_DEVICES.length);
     expect(summary().find((l) => l.startsWith('a219-ipad-mini'))).toContain('insets only, no drags');
     expect(summary().find((l) => l.startsWith('a219-iphone-17'))).not.toContain('no drags');
     expect(calls('--leg a219').map((w) => w.includes('--no-drags'))).toEqual(MEASURED_DEVICES.map((d) => !d.drags));
@@ -142,6 +143,18 @@ describe('lab-measure-ios.ts', () => {
     expect(verdicts()).toEqual([`${A219[1]} verdict: PASS`, 'records verdict: PASS']);
     expect(calls('--leg a219')).toHaveLength(1);
     expect(calls('measure-records.ts')).toEqual([expect.stringMatching(new RegExp(`ios-measure ${A219[1]}=[^ ]+$`))]);
+  });
+
+  it("ONLY=a243,a245: both rows' legs and their records, on the native app alone; a leg that cannot tell is unproven and stops no other", async () => {
+    expect(await go({ ONLY: 'a243,a245' })).toBe(0);
+    expect(verdicts()).toEqual(['a245', ...A243, 'records'].map((b) => `${b} verdict: PASS`));
+    expect(calls('AveriLabRN')).toEqual([]);
+    expect(calls('--leg a243').map((w) => w.includes('--no-upright'))).toEqual(TOP_DEVICES.map((d) => !d.upright));
+    expect(calls('measure-records.ts')).toEqual([expect.stringMatching(new RegExp(['a245', ...A243].map((l) => `${l}=[^ ]+`).join(' ')))]);
+    rmSync(join(root, 'out'), { recursive: true });
+    seam.fails = ['--leg a245'];
+    expect(await go({ ONLY: 'a243,a245' })).toBe(3);
+    expect(verdicts()).toEqual(['a245 verdict: INCONCLUSIVE', ...[...A243, 'records'].map((b) => `${b} verdict: PASS`)]);
   });
 
   it('idb and WebDriverAgent are tried on the first simulator before the React Native build; failing, nothing more is built or measured', async () => {

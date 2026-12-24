@@ -422,9 +422,10 @@ export interface KeyboardState {
  * `held`; Held.swift, Held.kt) — the live ensure group's
  * clock (live-ensure.ts). `screen` a screen-change cell's drag replaced its page (`tag` `two`; Views.kt#swapScreen) —
  * the live changed cases' premise (live-changed.ts). `jump` a scroll cell's drag carried its list past every
- * row it showed (`tag` `list`; ViewsChromeSwap.kt#chromeScrollScreen) — the live scrolled cases' premise.
+ * row it showed (`tag` `list`; ViewsChromeSwap.kt#chromeScrollScreen) — the live scrolled cases' premise. `statusbar`
+ * iOS asked the app's scroll view to go to its top, which a tap on the status bar does (Measured.swift#TopControl).
  */
-export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase' | 'screen' | 'jump';
+export type EventKind = 'tap' | 'dismissed' | 'button' | 'focus' | 'submit' | 'select' | 'touch' | 'tab' | 'phase' | 'screen' | 'jump' | 'statusbar';
 
 /** One thing the app logged, as the truth keeps it. */
 export interface ProbeEvent {

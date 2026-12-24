@@ -135,7 +135,7 @@ struct LabEvent: Codable {
     /// "focus" (the field `tag` took the focus, "" none), "submit" (`tag` valid / invalid), "select" (a picker row);
     /// "touch" (a touch began in one of the app's windows, `tag` "x,y" in screen points — the probe's positive
     /// control); on a held cell "phase" (what it draws now: bare, spinner, welcome, home, or unconfigured —
-    /// Held.swift).
+    /// Held.swift); "statusbar" (iOS asked top-control's scroll view to go to its top — Measured.swift).
     let kind: String
     let tag: String
     let at: Double
@@ -249,7 +249,12 @@ final class Lab: ObservableObject {
 
     /// A touch began at `p` (screen points): logged, so a probe tap that never reached the app reads as undelivered.
     func touched(_ p: CGPoint) {
-        event("touch", String(format: "%.1f,%.1f", p.x, p.y))
+        event("touch", p)
+    }
+
+    /// An event whose tag is a point of the screen, `x,y`.
+    func event(_ kind: String, _ p: CGPoint) {
+        event(kind, String(format: "%.1f,%.1f", p.x, p.y))
     }
 
     /// A fresh state for `id`: what the last cell wrote is gone, so the capture script never reads it as this one's.
@@ -285,8 +290,8 @@ final class Lab: ObservableObject {
         write()
     }
 
-    /// The screen as it is held now, and its safe area (Measured.swift#InsetsScreen, both its cells): one of
-    /// them lies on its side. Every other cell's screen is the one the process started on.
+    /// The screen as it is held now, and its safe area (Measured.swift#InsetsScreen, all its cells): two of
+    /// them lie on their side. Every other cell's screen is the one the process started on.
     func windowGeometry() {
         state.screen = Frame(UIScreen.main.bounds)
         write()
@@ -414,13 +419,17 @@ enum TouchRecorder {
     @MainActor private static var installed = false
 }
 
+extension UITouch {
+    /// Where it is now, in screen points; nil once it has no window.
+    var onScreen: CGPoint? { window.map { $0.convert(location(in: $0), to: $0.screen.coordinateSpace) } }
+}
+
 extension UIApplication {
     /// After TouchRecorder.install this IS sendEvent, and `lab_sendEvent` the original.
     @objc func lab_sendEvent(_ event: UIEvent) {
         if event.type == .touches {
             for touch in event.allTouches ?? [] where touch.phase == .began {
-                guard let window = touch.window else { continue }
-                Lab.current?.touched(window.convert(touch.location(in: window), to: window.screen.coordinateSpace))
+                if let p = touch.onScreen { Lab.current?.touched(p) }
             }
         }
         lab_sendEvent(event)

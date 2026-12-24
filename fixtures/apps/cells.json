@@ -63,6 +63,27 @@
       "targets": []
     },
     {
+      "id": "nested-controls",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "top-control",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "top-control-landscape",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
       "id": "sheet-medium",
       "family": "presented",
       "layer": "sheet-medium",

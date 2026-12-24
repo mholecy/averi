@@ -80,7 +80,7 @@ struct CellScreen: View {
     }
 }
 
-/// The base family's screen: open-disabled's buttons (DisabledScreen), a measured cell's (Measured.swift), else the
+/// The base family's screen: open-disabled's buttons (DisabledScreen), a measured cell's (Measured.swift, Nested.swift), else the
 /// coloured-target host.
 struct BaseScreen: View {
     let cell: Cell
@@ -90,7 +90,8 @@ struct BaseScreen: View {
         case DisabledScreen.cell: DisabledScreen(cell: cell)
         case BareRows.swiftUI, BareRows.uiKit: BareRowsScreen(cell: cell)
         case SecureFieldsScreen.cell: SecureFieldsScreen(cell: cell)
-        case InsetsScreen.upright, InsetsScreen.sideways: InsetsScreen(cell: cell)
+        case InsetsScreen.upright, InsetsScreen.sideways, TopControl.upright, TopControl.sideways: InsetsScreen(cell: cell)
+        case NestedScreen.cell: NestedScreen(cell: cell)
         default: CellScreen(cell: cell)
         }
     }

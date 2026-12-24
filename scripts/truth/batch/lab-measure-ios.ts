@@ -16,13 +16,15 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
 
 /**
  * The owner's iOS measurement: one command, run once outside the agent's sandbox (which refuses the unix sockets idb
- * and WebDriverAgent need), for four open backlog rows (docs/plans/2026-10-30-performance-backlog.md). Each leg is a
- * block of its own, and one that fails stops no other:
+ * and WebDriverAgent need), for rows of docs/plans/2026-10-30-performance-backlog.md. Each leg is a block of its own,
+ * and one that fails stops no other:
  *
  * - `a188`, `a192`: scripts/truth/measure-ios.ts's legs on a fresh iPhone 17, native and React Native cells;
  * - `a219-…`: its leg on a fresh simulator of each device (MEASURED_DEVICES), a block a device;
  * - `a230`: scripts/truth/capture.ts over the React Native cells rn-wrapper and rn-row — SKIP while the checkout's
  *   catalog has none (their branch not merged);
+ * - `a245`: its leg on that iPhone 17, the native app's nested-controls;
+ * - `a243-…`: its leg on a fresh simulator of each device (TOP_DEVICES), a block a device;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
@@ -36,9 +38,10 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  *
  *     npm run truth:measure:ios -- --out <dir outside the checkout>
  *
- * `ONLY=a188,records` runs those blocks, `ONLY=a219` every device's, `ONLY=a219-iphone-air` one's; `ONLY=builds` leaves
- * all built for a later run, its one simulator deleted. On main as committed (the checkout precondition). Exit 0: every
- * block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven; 130 interrupted.
+ * `ONLY=a188` runs that leg and `records`, `ONLY=a219` or `ONLY=a243` every device's, `ONLY=a219-iphone-air` one's;
+ * `ONLY=builds` leaves all built for a later run, its one simulator deleted. On main as committed (the checkout
+ * precondition). Exit 0: every block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven (`a243` and
+ * `a245` when they cannot tell); 130 interrupted.
  */
 
 /**
@@ -51,16 +54,27 @@ export const MEASURED_DEVICES = [
   { leg: 'a219-ipad-pro-11', model: 'iPad Pro 11-inch (M5)', type: 'iPad-Pro-11-inch-M5-12GB', drags: true },
   { leg: 'a219-ipad-mini', model: 'iPad mini (A17 Pro)', type: 'iPad-mini-A17-Pro', drags: false },
 ] as const;
+/**
+ * A243's devices: the two iPads whose insets A219 read, upright too, and an iPhone, which draws no status bar on its side
+ * (upright its Dynamic Island takes the middle).
+ */
+export const TOP_DEVICES = [
+  { leg: 'a243-ipad-mini', model: 'iPad mini (A17 Pro)', type: 'iPad-mini-A17-Pro', upright: true },
+  { leg: 'a243-ipad-pro-11', model: 'iPad Pro 11-inch (M5)', type: 'iPad-Pro-11-inch-M5-12GB', upright: true },
+  { leg: 'a243-iphone-17', model: 'iPhone 17', type: 'iPhone-17', upright: false },
+] as const;
+/** The rows measured on several devices, a block a device: the row's name in ONLY stands for them all. */
+const DEVICE_ROWS: Readonly<Record<string, readonly string[]>> = { a219: MEASURED_DEVICES.map((d) => d.leg), a243: TOP_DEVICES.map((d) => d.leg) };
 const typeId = (type: string): string => `com.apple.CoreSimulator.SimDeviceType.${type}`;
 
 export const RN_CELLS = ['rn-wrapper', 'rn-row'] as const;
 export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release-iphonesimulator/AveriLabRN.app';
-export const LEGS: readonly string[] = ['a188', 'a192', ...MEASURED_DEVICES.map((d) => d.leg), 'a230'];
+export const LEGS: readonly string[] = ['a188', 'a192', ...DEVICE_ROWS.a219, 'a230', 'a245', ...DEVICE_ROWS.a243];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
 /**
  * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes).
  */
-const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900 } as const;
+const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1200 } as const;
 const NODE_MAJOR = 22;
 
 const IPHONE = 'iphone';
@@ -126,8 +140,9 @@ function once(build: Build): Build {
 const legDir = (blockDir: string): string => join(blockDir, 'readings');
 
 export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
-  // The row's name stands for each of its devices' blocks.
-  const only = o.env.ONLY?.split(/[\s,]+/).flatMap((n) => (n === 'a219' ? MEASURED_DEVICES.map((d) => d.leg) : [n])).join(',');
+  const named = o.env.ONLY?.split(/[\s,]+/).flatMap((n) => DEVICE_ROWS[n] ?? [n]);
+  // A leg asked for alone keeps its record too.
+  const only = (named?.some((n) => LEGS.includes(n)) ? [...named, 'records'] : named)?.join(',');
   const config = configOf(o.argv, only === undefined ? o.env : { ...o.env, ONLY: only }, o.repo);
   const selected = selectBlocks(MEASURE_BLOCK_IDS, only);
   const wanted = selected.ok ? selected.wanted : [];
@@ -218,20 +233,34 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   });
 
-  const a219 = MEASURED_DEVICES.map((d): Block => ({
+  /** A leg on a fresh simulator of `d`, deleted after it. `unmeasured`: the verdict when it is not whole. */
+  const deviceLeg = (d: { leg: string; model: string; type: string }, leg: 'a219' | 'a243', extra: readonly string[], what: string, unmeasured: 'FAIL' | 'INCONCLUSIVE'): Block => ({
     id: d.leg,
     label: `${d.leg} verdict`,
     needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
       const made = await make(ctx.bounded, d.model, d.type);
-      const why = made.ok ? ((await install(ctx, made.udid, 'native')) ?? (await probe(ctx, ctx.dir, 'a219', made.udid, d.drags ? [] : ['--no-drags']))) : made.why;
-      ctx.verdict(why === undefined ? 'PASS' : 'FAIL', why ?? `${d.model} measured${d.drags ? '' : ', insets only, no drags'}: ${join(legDir(ctx.dir), 'answer.json')}`);
+      const why = made.ok ? ((await install(ctx, made.udid, 'native')) ?? (await probe(ctx, ctx.dir, leg, made.udid, extra))) : made.why;
+      ctx.verdict(why === undefined ? 'PASS' : unmeasured, why ?? `${d.model} ${what}: ${join(legDir(ctx.dir), 'answer.json')}`);
       if (!made.ok) return;
       const { whys } = await sims.end(ctx.bounded, made.udid);
       if (whys.length > 0) ctx.step('WARN', `${d.leg}: its simulator's end: ${whys.join('; ')}`);
     },
-  }));
+  });
+  const a219 = MEASURED_DEVICES.map((d) => deviceLeg(d, 'a219', d.drags ? [] : ['--no-drags'], `measured${d.drags ? '' : ', insets only, no drags'}`, 'FAIL'));
+  const a243 = TOP_DEVICES.map((d) => deviceLeg(d, 'a243', d.upright ? [] : ['--no-upright'], `tapped at its top${d.upright ? ', upright and sideways' : ', sideways'}`, 'INCONCLUSIVE'));
+
+  const a245: Block = {
+    id: 'a245',
+    label: 'a245 verdict',
+    needs: [NATIVE_BUILD, IPHONE],
+    noRecords: true,
+    async run(ctx) {
+      const why = (await install(ctx, iphone!, 'native')) ?? (await probe(ctx, ctx.dir, 'a245', iphone!));
+      ctx.verdict(why === undefined ? 'PASS' : 'INCONCLUSIVE', why ?? `every nested row tapped: ${join(legDir(ctx.dir), 'answer.json')}`);
+    },
+  };
 
   const a230: Block = {
     id: 'a230',
@@ -283,7 +312,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
-  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, records];
+  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, a245, ...a243, records];
   const r = await runBatch({
     name: 'lab-measure-ios',
     blocks,
