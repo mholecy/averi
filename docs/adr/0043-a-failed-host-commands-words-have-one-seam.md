@@ -15,7 +15,8 @@ plain text. Amended 2026-12-11 (A189, with A180 and A181): a secure input's read
 bullets too, and every selector and assert matches a masked reading as printed. Amended 2026-12-11 (A166): an idb tree
 read that failed says what failed first. Amended 2026-12-12 (A214): appinfo's failing stderr recorded on a device, the
 shape A208 assumed. Amended 2026-12-22 (A229): a failure whose cause averi knows starts with a headline. Amended
-2026-12-23 (A192, iOS): a secure field reads empty where its source names the placeholder; idb's stays masked.
+2026-12-23 (A192, iOS): a secure field reads empty where its source names the placeholder; idb's stays masked. Amended
+2026-12-25 (A192, Android): from API 34 on the dump names the hint, measured; what is said of it stands.
 
 ## Context
 
@@ -415,7 +416,7 @@ Decided:
   may still show it (only four at once were typed). The note beneath `ui_snapshot` says on an idb tree that
   `app.ios.treeSource: wda` names the placeholder, once.
 - **Android** marks no mask character: Material's hidden field reads its plain text, which may equal its hint. Where a
-  dump names the hint (API 34, unmeasured), a value equal to it is said `(its placeholder: empty, or holding that very
+  dump names the hint (API 34 on; measured on API 37, the last amendment), a value equal to it is said `(its placeholder: empty, or holding that very
   text)`, a fill's wording; of a hint of bullets that line claims nothing. That holds whichever way the measurement falls, and no
   reply says such a field is empty: an assert that passes only by that reading says the tree cannot tell (a pass by
   the field's own label does not; a placeholder of bullets is said so under WebDriverAgent too), and a fill's
@@ -603,3 +604,24 @@ udid and no host path, so it stays runnable as printed. `lastResortText` leaves 
 Every failure without a headline is byte-identical. Tests: tests/adapters/failure-text.test.ts (a headline's host paths,
 the timeout, the note, the last resort), tests/adapters/exec.test.ts, tests/adapters/idb-companion.test.ts (the commands
 whole).
+
+## Amendment: Android's dump names the hint from API 34 on (2026-12-25, backlog A192, the Android half)
+
+Measured on the lab's API 33 and API 37 images, text then hint of the dump, `7391` typed at once and 3 s later
+(docs/truth/live-records/android-measure/a192-api33.json, a192-api37.json):
+
+| Field, its hint | API 33: empty; typed; later | API 37: empty; typed; later |
+| --- | --- | --- |
+| EditText, `Password` | `Password`; `•••1`; `••••` | the same, `hint="Password"` throughout |
+| EditText, `••••` | `••••`; `•••1`; `••••` | the same, `hint="••••"` throughout |
+| EditText, none | `''`; `•••1`; `••••` | the same, `hint=""` |
+| Material, hidden, `Password` | `Password`; `7391`; `7391` | the same, `hint="Password"` throughout |
+| Compose | `''`; `••••`; `••••` | the same, `hint=""` |
+
+No attribute says that the hint is showing, on either. So the decision of the A192 amendment above stands as built, now on
+measured dumps:
+
+- **API 34 on**: an empty field prints its hint, is found by it, and an assert's content line says `(its placeholder:
+  empty, or holding that very text)`. It stays that and not `empty`: Material's hidden field reads its plain text, so a
+  password that is the hint's own words reads the same. A hint of bullets stays a mask of unknown content.
+- **API 33 and older**: the dump names no hint, an empty field's stays masked, and the reply says the tree cannot tell.

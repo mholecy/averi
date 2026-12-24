@@ -1,4 +1,4 @@
-import { ANDROID, IDB_STROKE, idbUnmarkedTap, IOS, keys, NOT_YET_IN_TREE, twice, type KnownFile } from './known.js';
+import { ANDROID, ANDROID_37, IDB_STROKE, idbUnmarkedTap, IOS, keys, NOT_YET_IN_TREE, twice, type KnownFile } from './known.js';
 
 // The forms family's ratchet (fixtures/apps/cells/forms.json, phase 1b).
 // Struck off (no row here): L2, F2A1, FU1 — see scripts/truth/calibration.json.
@@ -25,6 +25,7 @@ export const forms: KnownFile = {
     [`${ANDROID}/form-basic.xml`]: 18,
     [`${ANDROID}/form-errors.xml`]: 19,
     [`${ANDROID}/form-keyboard.xml`]: 36,
+    [`${ANDROID_37}/form-keyboard.xml`]: 36,
     [`${ANDROID}/form-keyboard-floating.xml`]: 33,
     [`${ANDROID}/form-picker.xml`]: 11,
     [`${ANDROID}/form-prefilled.xml`]: 19,

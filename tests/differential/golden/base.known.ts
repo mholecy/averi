@@ -1,4 +1,4 @@
-import { ANDROID, IOS, type KnownFile } from './known.js';
+import { ANDROID, ANDROID_37, IOS, type KnownFile } from './known.js';
 
 // The base family's ratchet (fixtures/apps/cells/base.json): the open control — no known mismatch; card-tall (D89), one
 // tall target in no scroll view — none either (captured on Android, iOS idb and iOS WDA). open-disabled
@@ -11,6 +11,7 @@ export const base: KnownFile = {
   known: {},
   counts: {
     [`${ANDROID}/open.xml`]: 12,
+    [`${ANDROID_37}/open.xml`]: 12,
     [`${ANDROID}/card-tall.xml`]: 3,
     [`${ANDROID}/open-disabled.xml`]: 0,
     [`${IOS}/open.idb.json`]: 12,

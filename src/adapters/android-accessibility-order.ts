@@ -44,7 +44,8 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect, direction: Lay
  * order the eyes tell; placed.ts's named leaf drawn) judge its overlapping children, not "listed later is drawn over".
  * A SORT CHECK, as the WDA parser's (wda-source.ts#markWdaDialect): a run of classic Views passes it, AOSP having
  * sorted it so, wherever its ancestors cut it (`compareByLocation`'s cut edge). A run that passes by chance is marked
- * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. The direction is each ViewGroup's
+ * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. A run whose drawing order the dump
+ * names is not checked at all (the last paragraph but one). The direction is each ViewGroup's
  * own and the dump does not tell it, so either will do, but one for the WHOLE run: AOSP never sorts by both. Two children
  * side by side in one stripe, neither holding the other sideways, pass under one direction or the other however listed.
  * Classic runs that may fail:
@@ -54,19 +55,36 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect, direction: Lay
  * - one AOSP sorted by its fallback, COMPARISON_STRATEGY_LOCATION (no stripes), its sort having thrown on the stripe
  *   comparator's intransitivity.
  *
- * Never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
+ * Without a drawing order named, never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
  * Compose's, under a plain View with no ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a
  * ViewGroup with no provider, `addChildrenForAccessibility`): Compose lists its semantics children in composition order
  * — scroll-sticky's R before the header drawn over it, form-shared-id's field before the label drawn over its outline,
  * which happens to be location order — so its order is kept as draw order.
  *
+ * Where the dump names the children's DRAWING ORDER (`drawingOrder`: each node's `drawing-order` attribute, from API 34
+ * on), the run is a classic View's for certain, sorted or not, and its order is told: UiNode.drawOrderTold beside the
+ * mark, and each child its place where the two orders differ (UiNode.drawnAt). AOSP counts it after elevation and a
+ * custom child order (`View.populateAccessibilityNodeInfoDrawingOrderInParent`), and a node provider's children carry 0,
+ * so a run with a child of none, of 0, or two of the same is not told. Classic Views hosted in Compose (an AndroidView)
+ * are told so too, though they lie under a provider.
+ *
  * Returns `tree`. docs/adr/0015-flat-list-reading-order-break.md (its amendment "Android Views list children by
  * location" and "a run may be sorted right to left")
  */
-export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>): T {
+export function markLocationSorted<T extends UiNode>(tree: T, provided: ReadonlySet<UiNode>, drawingOrder: ReadonlyMap<UiNode, number> = new Map()): T {
   for (const node of everyNode(tree)) {
-    if (provided.has(node)) continue;
     const kids = node.children;
+    const drawn = [...new Set(kids.map((kid) => drawingOrder.get(kid) ?? 0))].filter((at) => at > 0).sort((a, b) => a - b);
+    if (drawn.length === kids.length) {
+      const places = kids.map((kid) => drawn.indexOf(drawingOrder.get(kid)!));
+      if (kids.length >= 2) {
+        node.readingOrder = true;
+        node.drawOrderTold = true;
+      }
+      if (places.some((at, i) => at !== i)) kids.forEach((kid, i) => (kid.drawnAt = places[i]));
+      continue;
+    }
+    if (provided.has(node)) continue;
     const sorted = (direction: LayoutDirection): boolean =>
       kids.every((child, i) => i === 0 || compareByLocation(kids[i - 1].rect, child.rect, node.rect, direction) <= 0);
     if (kids.length >= 2 && (sorted('ltr') || sorted('rtl'))) node.readingOrder = true;

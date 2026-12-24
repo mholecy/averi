@@ -98,6 +98,7 @@ const EXTERNAL_NAMES: readonly { origin: string; why: string; names: readonly st
       'textAllCaps',
       'ViewGroup.ViewLocationHolder.compareBoundsOfTree',
       'ViewGroup.addChildrenForAccessibility',
+      'View.populateAccessibilityNodeInfoDrawingOrderInParent',
       'addChildrenForAccessibility',
       'onInitializeAccessibilityNodeInfoInternal',
       'BottomSheetDialogFragment',

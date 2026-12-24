@@ -1,0 +1,186 @@
+{
+ "leg": "a192",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "readings": [
+  {
+   "cell": "views-secure",
+   "tag": "word",
+   "empty": {
+    "text": "Password",
+    "content-desc": "",
+    "focused": "false",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   },
+   "focused": {
+    "text": "Password",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   },
+   "typed": {
+    "text": "•••1",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": "7391"
+   },
+   "later": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": "7391"
+   }
+  },
+  {
+   "cell": "views-secure",
+   "tag": "dots",
+   "empty": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "false",
+    "password": "true",
+    "hint": "••••",
+    "holds": ""
+   },
+   "focused": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "••••",
+    "holds": ""
+   },
+   "typed": {
+    "text": "•••1",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "••••",
+    "holds": "7391"
+   },
+   "later": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "••••",
+    "holds": "7391"
+   }
+  },
+  {
+   "cell": "views-secure",
+   "tag": "none",
+   "empty": {
+    "text": "",
+    "content-desc": "",
+    "focused": "false",
+    "password": "true",
+    "hint": "",
+    "holds": ""
+   },
+   "focused": {
+    "text": "",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": ""
+   },
+   "typed": {
+    "text": "•••1",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": "7391"
+   },
+   "later": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": "7391"
+   }
+  },
+  {
+   "cell": "views-password-reveal",
+   "tag": "view.empty",
+   "empty": {
+    "text": "Password",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   },
+   "focused": {
+    "text": "Password",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   },
+   "typed": {
+    "text": "7391",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   },
+   "later": {
+    "text": "7391",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "Password",
+    "holds": ""
+   }
+  },
+  {
+   "cell": "views-password-reveal",
+   "tag": "compose.empty",
+   "empty": {
+    "text": "",
+    "content-desc": "",
+    "focused": "false",
+    "password": "true",
+    "hint": "",
+    "holds": ""
+   },
+   "focused": {
+    "text": "",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": ""
+   },
+   "typed": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": "7391"
+   },
+   "later": {
+    "text": "••••",
+    "content-desc": "",
+    "focused": "true",
+    "password": "true",
+    "hint": "",
+    "holds": "7391"
+   }
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+  "cell": "views-nested",
+  "layer": "none",
+  "device": "averi_lab37 emulator, Android 17 (API 37)",
+  "screen": {
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "targets": [],
+  "navigation": "gesture",
+  "windows": "views-nested.windows.txt",
+  "displays": "views-nested.displays.txt"
+}

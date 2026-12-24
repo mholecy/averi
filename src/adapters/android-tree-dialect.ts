@@ -62,6 +62,8 @@ interface RawNode {
   password?: string;
   /** "true"/"false" on every node of the API 33 dump (measured: the chooser's "Just once" "false") — UiNode.disabled. */
   enabled?: string;
+  /** Its place in the order its parent draws its children, from API 34 on; "0" on a node provider's. */
+  'drawing-order'?: string;
   bounds?: string;
   node?: RawNode | RawNode[];
 }
@@ -97,7 +99,8 @@ export function parseUiautomatorXml(xml: string, drawnOverStrip: DrawnOverStrip)
   // An arrow, not `roots.map(normalizeNode)`: map would hand its index in as `around`.
   const grown = new Map<UiNode, Rect>();
   const provided = new Set<UiNode>();
-  const children = roots.map((root) => normalizeNode(root, { grown, provided, inProvider: false }));
+  const drawingOrder = new Map<UiNode, number>();
+  const children = roots.map((root) => normalizeNode(root, { grown, provided, drawingOrder, inProvider: false }));
   // The source's marks: Compose lists a control's touch target as its wrapper (types.ts#UiNode.paddedTouchTargets),
   // the dump lists the active window only (`activeWindowOnly`), and that window, when the dump shows it presented, is
   // marked so (`presentation`, `presentedWindow`), and it cuts a node's bounds at the screen's edge
@@ -110,7 +113,7 @@ export function parseUiautomatorXml(xml: string, drawnOverStrip: DrawnOverStrip)
   // The one window's root, copied: what the provider rule said of it holds for its copy.
   if (children.length === 1 && provided.has(children[0])) provided.add(tree);
   // Each window's own tree: the root synthesized over several windows is no ViewGroup, its windows in no sorted order.
-  for (const window of children.length === 1 ? [tree] : children) markLocationSorted(window, provided);
+  for (const window of children.length === 1 ? [tree] : children) markLocationSorted(window, provided, drawingOrder);
   widenUnderCovers(tree, grown, drawnOverStrip);
   return tree;
 }
@@ -268,6 +271,8 @@ interface Around {
   inProvider: boolean;
   /** The dump's nodes whose children a node provider lists, not AOSP's sort (android-accessibility-order.ts#markLocationSorted skips them). */
   provided: Set<UiNode>;
+  /** Each node's `drawing-order`, where the dump names one. */
+  drawingOrder: Map<UiNode, number>;
 }
 
 /**
@@ -360,13 +365,12 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
     // Clickable, as the dump says it (types.ts#UiNode.clickable): any other value stays unknown.
     ...(raw.clickable === 'true' && { clickable: true as const }),
   };
-  // A `hint` attribute, on a text input, is the node's placeholder (types.ts#UiNode.placeholder). Read
-  // opportunistically, for a dumper that writes one: `uiautomator dump` on the lab's API 33 never does — every node of
-  // the captured corpus carries the same seventeen attributes, `NAF` where set, and nothing else (the census in
-  // tests/adapters/android-tree-dialect.test.ts). There an EMPTY classic EditText or AutoCompleteTextView dumps its
+  // A `hint` attribute, on a text input, is the node's placeholder (types.ts#UiNode.placeholder). `uiautomator dump`
+  // writes one from API 34 on (measured on the lab's API 37), never on API 33 (the census in
+  // tests/adapters/android-tree-dialect.test.ts). On both an EMPTY classic EditText or AutoCompleteTextView dumps its
   // hint AS its `text` (AccessibilityNodeInfo.getText() returns the hint while isShowingHintText()), with nothing that
-  // says so: the hint reads as the value and no placeholder is named — not told apart from the dump alone (A144,
-  // closed). Compose placeholders are not dumped as text at all (measured), so need none.
+  // says so: where no hint is named it reads as the value, not told apart from the dump alone (A144). Compose
+  // placeholders are dumped neither as text nor as a hint (measured on both).
   // docs/bugs/2026-10-09-android-clear-reads-edittext-hint-as-content.md
   const hint = isTextInput ? emptyToNull(raw.hint) : null;
   if (hint !== null) node.placeholder = hint;
@@ -375,6 +379,7 @@ function normalizeNode(raw: RawNode, around: Around): UiNode {
   if (isTextInput && (raw.password === 'true' || raw.password === 'false')) node.secure = raw.password === 'true';
   if (whole !== undefined) around.grown.set(node, whole);
   if (inProvider) around.provided.add(node);
+  if (raw['drawing-order'] !== undefined) around.drawingOrder.set(node, Number(raw['drawing-order']));
   return node;
 }
 

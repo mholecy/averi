@@ -784,6 +784,28 @@
       },
       "screenshot": "views-password-reveal.png",
       "truth": "views-password-reveal.truth.json"
+    },
+    {
+      "file": "views-secure.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-secure.png",
+      "truth": "views-secure.truth.json"
+    },
+    {
+      "file": "views-nested.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-nested.png",
+      "truth": "views-nested.truth.json"
     }
   ]
 }

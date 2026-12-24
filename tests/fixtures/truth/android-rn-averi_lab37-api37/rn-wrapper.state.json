@@ -1,0 +1,147 @@
+{
+  "cell": "rn-wrapper",
+  "ready": true,
+  "screen": {
+    "x": 0,
+    "y": 0,
+    "width": 1080,
+    "height": 2220
+  },
+  "scale": 1,
+  "density": 2.75,
+  "frames": {
+    "P.slot": {
+      "x": 73,
+      "y": 154,
+      "width": 935,
+      "height": 132
+    },
+    "P": {
+      "x": 73,
+      "y": 165,
+      "width": 935,
+      "height": 121
+    },
+    "H.slot": {
+      "x": 73,
+      "y": 391,
+      "width": 935,
+      "height": 137
+    },
+    "H": {
+      "x": 73,
+      "y": 408,
+      "width": 935,
+      "height": 121
+    },
+    "L.slot": {
+      "x": 73,
+      "y": 622,
+      "width": 935,
+      "height": 137
+    },
+    "L": {
+      "x": 73,
+      "y": 639,
+      "width": 935,
+      "height": 121
+    },
+    "A.slot": {
+      "x": 73,
+      "y": 853,
+      "width": 935,
+      "height": 137
+    },
+    "A": {
+      "x": 73,
+      "y": 870,
+      "width": 935,
+      "height": 121
+    },
+    "N.slot": {
+      "x": 73,
+      "y": 1084,
+      "width": 935,
+      "height": 137
+    },
+    "N": {
+      "x": 73,
+      "y": 1101,
+      "width": 935,
+      "height": 121
+    },
+    "D.slot": {
+      "x": 73,
+      "y": 1315,
+      "width": 935,
+      "height": 154
+    },
+    "D": {
+      "x": 73,
+      "y": 1350,
+      "width": 935,
+      "height": 121
+    },
+    "O.slot": {
+      "x": 73,
+      "y": 1540,
+      "width": 935,
+      "height": 110
+    },
+    "O": {
+      "x": 73,
+      "y": 1529,
+      "width": 935,
+      "height": 121
+    },
+    "K": {
+      "x": 73,
+      "y": 1794,
+      "width": 935,
+      "height": 121
+    },
+    "K.cover": {
+      "x": 73,
+      "y": 1777,
+      "width": 935,
+      "height": 137
+    },
+    "B.slot": {
+      "x": 73,
+      "y": 2008,
+      "width": 291,
+      "height": 137
+    },
+    "B": {
+      "x": 73,
+      "y": 2025,
+      "width": 291,
+      "height": 121
+    },
+    "V": {
+      "x": 394,
+      "y": 2025,
+      "width": 292,
+      "height": 121
+    },
+    "V.cover": {
+      "x": 394,
+      "y": 2008,
+      "width": 292,
+      "height": 137
+    },
+    "I": {
+      "x": 716,
+      "y": 2025,
+      "width": 292,
+      "height": 121
+    },
+    "I.cover": {
+      "x": 716,
+      "y": 2008,
+      "width": 292,
+      "height": 137
+    }
+  },
+  "events": []
+}

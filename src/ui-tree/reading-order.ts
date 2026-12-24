@@ -58,6 +58,12 @@ function listsInReadingOrder(parent: UiNode): boolean {
 }
 
 /**
+ * Whether the listing of `parent`'s children tells nothing of which is drawn on top: in reading order, and the source
+ * does not tell the draw order beside it (`UiNode.drawOrderTold`).
+ */
+export const listsOrderUntold = (parent: UiNode | undefined): boolean => parent !== undefined && listsInReadingOrder(parent) && parent.drawOrderTold !== true;
+
+/**
  * Whether `parent` lists its children in reading order in a NESTED tree (`listsInReadingOrder`, and no flat list): WDA's
  * run sorted by top, or uiautomator's classic run in AOSP's location order (lab note LR4) — where a sibling listed before a target may be drawn over it whatever it is (`peersOf`), and a
  * childless node the app named is drawn unless it wraps a sibling (placed.ts#FRAME_EXCUSES `structural`: React
@@ -73,7 +79,7 @@ export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: 
  * What a listing given in reading order says of a target's order against its siblings (`readingOrderOf`):
  * - `before`: the siblings listed BEFORE it that are drawn over it — covers the draw order alone would not give: the
  *   headings over it (`headingsOver`, their order `drawn`) and the controls whose order is not told (`peersOf`'s
- *   `before`); in the walk's order;
+ *   `before`), or, where the source tells the order, the siblings it draws after it (`toldOver`, `drawn`); in the walk's order;
  * - `unordered`, `listedBefore`, `coversAfter`: of the controls whose order the listing does not tell; `seenOver`,
  *   `seenUnder`: of those, the ones whose order a screenshot told (`peersOf`, its doc says each) — a heading is none
  *   of them.
@@ -109,7 +115,7 @@ export const NO_READING_ORDER: ReadingOrder = {
  * screen's bottom (`pinnedTargets`): a pinned bar is drawn over what scrolls under it, listed before it or not (the
  * pinned-bar cell's Continue, idb and WDA). Two kinds of sibling listed before it are drawn over it: a heading
  * (`headingsOver`), and a control whose order is not told (`peersOf`). The order SEEN (`seen`, ui-tree/seen-order.ts)
- * tells the second kind only.
+ * tells the second kind only. Where the source tells the order (`UiNode.drawOrderTold`), `toldOver` answers instead.
  */
 export function readingOrderOf(
   order: readonly Placed[],
@@ -119,10 +125,23 @@ export function readingOrderOf(
 ): ReadingOrder {
   const { target } = about;
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return NO_READING_ORDER;
+  if (target.parent.node.drawOrderTold === true) return { ...NO_READING_ORDER, before: toldOver(order, target, target.parent.node) };
   const headings = headingsOver(order, target);
   const peers = peersOf(order, about, pinnedTargets, seen, new Set(headings));
   if ((headings.length === 0 && peers === NO_READING_ORDER) || pinnedTargets().has(target)) return NO_READING_ORDER;
   return { ...peers, before: [...headings, ...peers.before].sort((a, b) => a.at - b.at) };
+}
+
+/**
+ * The target's siblings LISTED BEFORE it that its parent draws AFTER it (`run`, UiNode.drawOrderTold) and that overlap
+ * it apart: over it, their order told, each judged as a peer (draw-order.ts#drawOrder: what draws nothing is still none).
+ * They lie later in the walk, which is by draw order there, but no content of the target's own is listed before it, so
+ * none is excused as that. A sibling listed after it and drawn after it is the draw order's to judge, as in any run; one
+ * drawn before it is beneath it.
+ */
+function toldOver(order: readonly Placed[], target: Placed, run: UiNode): Placed[] {
+  const listedBefore = new Set(run.children.slice(0, run.children.indexOf(target.node)));
+  return order.filter((p) => p.at > target.at && p.parent === target.parent && listedBefore.has(p.node) && overlapsApart(p, target));
 }
 
 /**
@@ -149,7 +168,8 @@ export function controlsOn(order: readonly Placed[], about: ListingAbout, pinned
   if (target.parent === undefined || !listsInReadingOrder(target.parent.node)) return [];
   const drawnOver = flatListChrome(about) || pinnedTargets().has(target);
   const on = (p: Placed): boolean => overlapsUnwrapped(p, target) && (!drawnOver || rectWithinSlack(p.node.rect, target.node.rect));
-  return order.filter((p) => p.parent === target.parent && takesTap(p.node) && on(p));
+  const mayLieOver = (p: Placed): boolean => target.parent?.node.drawOrderTold !== true || p.at > target.at;
+  return order.filter((p) => p.parent === target.parent && takesTap(p.node) && mayLieOver(p) && on(p));
 }
 
 /** Whether `p` overlaps `target` past geometry.ts#PIXEL_OVERLAP_SLACK, neither holding it whole nor of its frame (its own wrapper; the target itself). */

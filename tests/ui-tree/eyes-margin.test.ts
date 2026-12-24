@@ -129,7 +129,10 @@ describe('marginText — over every Android capture', () => {
         }
       }
     }
-    expect(found).toEqual(MARGIN_TEXTS);
+    // The API 37 capture of form-keyboard, its two reads alike: the same pairs as API 33's.
+    const on37 = MARGIN_TEXTS.filter((pair) => pair.startsWith('form-keyboard.')).map((pair) => `truth/android-averi_lab37-api37/${pair}`);
+    expect(on37).toHaveLength(18);
+    expect(found).toEqual([...MARGIN_TEXTS, ...on37]);
   });
 });
 

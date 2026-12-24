@@ -452,17 +452,15 @@ const IME_SHOWING_LINE_RE = /^[ \t]*mIsImeShowing=(true|false)[ \t]*$/gm;
  *   API 36, a booted device that has not shown a keyboard yet (measured):
  *   NO ime entry — the list holds only
  *     InsetsSource id=ab460000 type=statusBars frame=[0,0][1080,66] visible=true flags= sideHint=TOP boundingRects=null
- *   API 34+, shown: `InsetsSource id=… type=ime frame=[l,t][r,b] visible=true …`
- *   — FROM AOSP's InsetsSource.dump, NOT captured on a device (the one API 36
- *   AVD available was PIN-locked, so no keyboard could be raised on it); the
- *   line's layout is verified on that device for the other types.
+ *   API 37, shown (tests/fixtures/truth/android-averi_lab37-api37/form-keyboard.ime.json):
+ *     InsetsSource id=3 type=ime frame=[0,1398][1080,2220] visibleFrame=[0,1398][1080,2220] visible=true flags= sideHint=BOTTOM
+ *   API 37, hidden again: `frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false flags=INVALID`
  *
  * What the measurements force:
  * - `visible=` decides, never the frame alone: a hidden keyboard keeps a
  *   non-empty `visibleFrame` (the nav-bar strip) and, while it animates out,
- *   its full `frame`. `visibleFrame` is not read at all (the API 34+ line is
- *   not measured here and its layout is AOSP's; API <= 33 prints it, see the
- *   table above).
+ *   its full `frame`. `visibleFrame` is not read at all (every version
+ *   measured prints it, see the table above).
  * - Only the `InsetsSource …` lines that START a line are read — the state
  *   list. The same text recurs as `mSource=InsetsSource …` under each
  *   provider, and `InsetsSourceControl …` is a different object.
@@ -582,8 +580,9 @@ export function parseStatusBand(dump: string): number | undefined {
  *   Pixel_3a, 1080x2220, gesture navigation):
  *     DisplayFrames w=1080 h=2220 r=0
  *     InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true insetsRoundedCornerFrame=false
- *   API 34+: `type=navigationBars` (WindowInsets.Type.toString), unmeasured —
- *   the API 36 fixture lists no navigation-bar entry at all.
+ *   API 37 (tests/fixtures/truth/android-averi_lab37-api37/open.displays.txt, the same screen):
+ *     InsetsSource id=… type=navigationBars frame=[0,2154][1080,2220] visible=true flags=SUPPRESS_SCRIM|ANIMATE_RESIZING sideHint=BOTTOM
+ *   The API 36 fixture lists no navigation-bar entry at all.
  *
  * The bottom is the display's own, read from the same dump: its
  * `DisplayFrames w=… h=… r=…` line, the size the insets frames are laid out
@@ -651,9 +650,11 @@ function uprightDisplaySize(block: string): { w: number; h: number } | undefined
  *     InsetsSource type=ITYPE_RIGHT_GESTURES frame=[998,0][1080,2220] visible=true insetsRoundedCornerFrame=false
  *   API 33, 3-button navigation (tests/fixtures/truth/android-averi_lab-api33/bands-three-button.displays.txt): the
  *     same entries with empty frames, `[0,0][0,2220]` and `[1080,0][1080,2220]` — no inset;
- *   API 34+: `type=systemGestures`, from AOSP's InsetsSource.dump, not captured with gesture navigation (the API 36
- *     fixture is a keyguard capture and lists none, which says nothing of an unlocked screen): a `systemGestures`
- *     entry of a side inset's shape is read as that side's, any other is skipped.
+ *   API 37, gesture navigation (tests/fixtures/truth/android-averi_lab37-api37/open.displays.txt):
+ *     InsetsSource id=… type=systemGestures frame=[0,0][82,2220] visible=true flags= sideHint=LEFT
+ *     InsetsSource id=… type=systemGestures frame=[998,0][1080,2220] visible=true flags= sideHint=RIGHT
+ *     The type is the bars' too: an entry of a side inset's shape is read as that side's, any other is skipped (the
+ *     API 36 fixture is a keyguard capture and lists none, which says nothing of an unlocked screen).
  *
  * The left inset is the frame's RIGHT edge (82), the right inset its LEFT edge (998), of a frame that runs down the
  * whole display (y 0 to `h`) from that side's edge, is not empty and is narrower than half the display. Never guesses,

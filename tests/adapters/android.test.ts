@@ -1149,10 +1149,10 @@ describe('typeText pacing (measured anti-flake behaviour)', () => {
  * - api36-no-ime-source: a freshly booted Pixel_4 AVD (API 36, 1080x2280) on
  *   its lock screen — it has not shown a keyboard since boot, and its insets
  *   list has NO ime entry.
- * A keyboard SHOWN on API 34+ was not captured (that AVD is PIN-locked): the
+ * None of them is a keyboard SHOWN on API 34+ (that AVD is PIN-locked): the
  * `type=ime` line below is built from AOSP's InsetsSource.dump on the layout
- * the API 36 fixture verifies for the other types — from documentation,
- * unverified on a device.
+ * the API 36 fixture verifies for the other types. The lab's API 37 captures
+ * hold measured ones (tests/fixtures/truth/android-averi_lab37-api37).
  */
 const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
 

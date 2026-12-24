@@ -237,8 +237,8 @@ export const titlesOf = (file: string, source: string): Line[] => {
 
 /** The words of a text: identifiers, and the words after an escape (`\nappAlive:` holds appAlive). */
 export function wordsOf(text: string, into = new Set<string>()): Set<string> {
-  for (const m of text.matchAll(/[A-Za-z_$][\w$]*/g)) into.add(m[0]);
-  for (const m of text.replace(/\\[nrtv]/g, ' ').matchAll(/[A-Za-z_$][\w$]*/g)) into.add(m[0]);
+  for (const m of text.matchAll(/(?<![\w$])[A-Za-z_$][\w$]*/g)) into.add(m[0]);
+  for (const m of text.replace(/\\[nrtv]/g, ' ').matchAll(/(?<![\w$])[A-Za-z_$][\w$]*/g)) into.add(m[0]);
   return into;
 }
 

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import type { CellFailure } from '../differential/corpus.js';
 import { capture, type CaptureResult } from './capture-run.js';
 import { loadCatalog, selectCells } from './catalog.js';
-import { AndroidLab, IosLab, LAB_APP, type LabDevice } from './lab-device.js';
+import { AndroidLab, LAB_AVDS, IosLab, LAB_APP, type LabDevice } from './lab-device.js';
 import { parseLabApp } from './schema.js';
 import { isMain } from '../is-main.js';
 
@@ -20,7 +20,7 @@ import { isMain } from '../is-main.js';
  * — never 8100/8101, the device-check simulator's — and a derived-data directory of its own) and the raw idb `ui
  * describe-all --json` list; probes with `idb ui tap`. Android: the raw `uiautomator dump /dev/tty` output; probes with
  * `adb -s <serial> shell input tap`; never restarts the adb server. The device must be the lab's — a simulator named
- * `averi-lab …` (never the device-check simulator), the `averi_lab` AVD — or the capture refuses before touching it
+ * `averi-lab …` (never the device-check simulator), one of the lab's AVDs (lab-device.ts#LAB_AVDS) — or the capture refuses before touching it
  * (lab-device.ts#IosLab.guard, #AndroidLab.guard); the manifest's device is what simctl / adb report, no label of
  * the caller's. `--family` keeps the cells of those families (schema.ts#FAMILIES), `--cells` those cells (both: the
  * named cells of those families; catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).
@@ -59,7 +59,7 @@ export async function main(platform: 'ios' | 'android', argv: string[] = process
   // The selection before the device: a name that matches nothing is refused without touching it.
   const catalog = await loadCatalog();
   const cells = selectCells(catalog, { families: values.family?.split(','), cells: values.cells?.split(',') });
-  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? 8120), app }) : new AndroidLab(id, { app });
+  const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? 8120), app }) : new AndroidLab(id, { avds: LAB_AVDS, app });
   const script = platform === 'ios' ? 'capture.ts' : 'capture-android.ts';
   const source = LAB_APP[app].source[platform];
   let result;

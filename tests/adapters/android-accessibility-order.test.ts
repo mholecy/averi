@@ -4,6 +4,7 @@ import { compareByLocation, type LayoutDirection } from '../../src/adapters/andr
 import { everyNode, type Rect, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
+import { androidTrees } from '../helpers/android-trees.js';
 import { byId } from '../helpers/covers.js';
 
 /**
@@ -355,5 +356,167 @@ describe('a classic run keeps its mark wherever its parent cuts it', () => {
     expect(parentOfId(t, 'lab.rn-wrapper.K').readingOrder).toBe(true);
     const { covers } = drawOrder(t).exposure(byId(t, 'lab.rn-wrapper.K'), { x: 0, y: 0, width: 1080, height: 2220 });
     expect(covers.map((c) => [c.node.identifier, c.order.kind])).toEqual([['lab.rn-wrapper.K.cover', 'untold']]);
+  });
+});
+
+/**
+ * From API 34 on the dump names each classic View's place in its parent's drawing order (`drawing-order`; backlog A244),
+ * so there the listing's location order is no longer all that is known. The run is rn-banner's shape: a cover listed
+ * before the button it is drawn over.
+ */
+describe('a run whose drawing order the dump names', () => {
+  const run = (cover: string, button: string, cls = 'android.view.ViewGroup'): UiNode =>
+    byId(
+      parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="${cls}" resource-id="run" bounds="[0,0][1080,2000]">
+        <node class="android.view.ViewGroup" resource-id="cover" text="Saved" bounds="[72,276][1007,419]" ${cover}/>
+        <node class="android.widget.Button" resource-id="button" clickable="true" bounds="[127,303][952,479]" ${button}/>
+      </node></node></hierarchy>`),
+      'run',
+    );
+  const at = (n: number): string => `drawing-order="${n}"`;
+  const read = (n: UiNode) => ({ readingOrder: n.readingOrder, told: n.drawOrderTold, drawnAt: n.children.map((c) => c.drawnAt) });
+
+  it('listed in another order: the run is told, and each child carries its place', () => {
+    expect(read(run(at(2), at(1)))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+    expect(read(run(at(7), at(3)))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+  });
+
+  it('listed as drawn: the run is told, and no child carries a place', () => {
+    expect(read(run(at(1), at(2)))).toEqual({ readingOrder: true, told: true, drawnAt: [undefined, undefined] });
+  });
+
+  it.each([
+    ['none named (API 33)', '', ''],
+    ['one child without', at(2), ''],
+    ['one child 0', at(1), at(0)],
+    ['two the same', at(1), at(1)],
+  ])('%s: listed by location, the order untold, as before', (_, cover, button) => {
+    expect(read(run(cover, button))).toEqual({ readingOrder: true, told: undefined, drawnAt: [undefined, undefined] });
+  });
+
+  it('a node provider\'s children, all 0: not marked, as before', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.view.View" resource-id="run" bounds="[0,0][1080,2220]"><node class="android.view.View" bounds="[0,0][10,10]" ${at(0)}/><node class="android.view.View" bounds="[0,20][10,30]" ${at(0)}/></node></hierarchy>`);
+    expect(read(byId(tree, 'run'))).toEqual({ readingOrder: undefined, told: undefined, drawnAt: [undefined, undefined] });
+  });
+
+  it('Views under a node provider\'s host (an AndroidView in Compose) are told as any', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.view.View" bounds="[0,0][1080,2220]"><node class="androidx.compose.ui.viewinterop.ViewFactoryHolder" resource-id="run" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[0,0][10,10]" ${at(2)}/><node class="android.view.ViewGroup" bounds="[0,5][10,15]" ${at(1)}/></node></node></hierarchy>`);
+    expect(read(byId(tree, 'run'))).toEqual({ readingOrder: true, told: true, drawnAt: [1, 0] });
+  });
+
+  it('the draw order takes them as drawn: the cover drawn later covers, told; drawn earlier it does not', () => {
+    const covers = (tree: UiNode) => drawOrder(tree).exposure(byId(tree, 'button'), tree.rect).covers.map((c) => [c.node.identifier, c.order.kind]);
+    expect(covers(run(at(2), at(1)))).toEqual([['cover', 'drawn']]);
+    expect(covers(run(at(1), at(2)))).toEqual([]);
+    expect(covers(run('', ''))).toEqual([['cover', 'untold']]);
+  });
+});
+
+describe('what a told order says of a sibling over the target (backlog A244)', () => {
+  const T = '[100,600][900,1000]';
+  const v = (id: string, bounds: string, order: number, more = 'clickable="true"', cls = 'android.view.ViewGroup'): string =>
+    `<node class="${cls}" resource-id="${id}" bounds="${bounds}" ${more} drawing-order="${order}"/>`;
+  const button = (order: number): string => v('T', T, order, 'clickable="true" text="Pay"', 'android.widget.Button');
+  const judge = (...run: string[]) => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[0,100][1080,2000]">${run.join('')}</node></node></hierarchy>`);
+    const e = drawOrder(tree).exposure(byId(tree, 'T'), tree.rect);
+    return { covers: e.covers.map((c) => c.node.identifier), kinds: [...new Set(e.covers.map((c) => c.order.kind))], tapAt: e.tapAt?.point, maybe: e.covers.some((c) => c.mayBeWrapper) };
+  };
+  const CENTRE = { x: 500, y: 800 };
+
+  it('listed before and drawn after: a cover though it looks like the target\'s own text, and the tap moves off it', () => {
+    const toast = (order: number) => v('toast', '[120,560][880,900]', order, 'text="Saved"', 'android.widget.TextView');
+    expect(judge(toast(2), button(1))).toMatchObject({ covers: ['toast'], kinds: ['drawn'], tapAt: { x: 500, y: 950 } });
+    expect(judge(toast(1), button(2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it('clear of the centre too, with no gate on it', () => {
+    expect(judge(v('badge', '[60,560][300,700]', 2), button(1)).covers).toEqual(['badge']);
+  });
+
+  it.each([
+    ['named', 'overlay', 'clickable="true"'],
+    ['unnamed', '', 'clickable="true"'],
+  ])('a %s bare layer that takes a tap, drawn over a target it holds whole: a cover, no wrapper of it', (_, id, more) => {
+    const layer = (order: number) => v(id, '[50,500][1000,1100]', order, more);
+    expect(judge(layer(2), button(1))).toEqual({ covers: [id === '' ? null : id], kinds: ['drawn'], tapAt: undefined, maybe: false });
+    expect(judge(layer(1), button(2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it.each([
+    ['named, holding it whole', 'deco', '[50,500][1000,1100]', ['deco']],
+    ['unnamed, holding it whole', '', '[50,500][1000,1100]', []],
+  ])('a bare layer that takes no tap, %s: the named one draws, being no wrapper of what is drawn before it', (_, id, bounds, covers) => {
+    expect(judge(v(id, bounds, 2, ''), button(1)).covers).toEqual(covers);
+  });
+
+  it('a layer that takes a tap and reaches past the target over its centre: the tap moves off it; whole in the target it is no cover', () => {
+    expect(judge(button(1), v('over', '[600,650][1000,1100]', 2), v('mid', '[450,700][940,900]', 3))).toMatchObject({ covers: ['over', 'mid'] });
+    expect(judge(button(1), v('mid', '[450,700][940,900]', 2)).tapAt).not.toEqual(CENTRE);
+    expect(judge(button(1), v('in', '[450,700][850,900]', 2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it('a scroll view that takes a tap, drawn over the target it holds, is a cover', () => {
+    const list = (order: number) => `<node class="android.widget.ScrollView" resource-id="list" bounds="[50,500][1000,1500]" clickable="true" drawing-order="${order}"><node class="android.widget.TextView" text="Row" bounds="[60,1300][900,1400]" drawing-order="1"/></node>`;
+    expect(judge(list(2), button(1)).covers).toEqual(['list']);
+    expect(judge(list(1), button(2)).covers).toEqual([]);
+  });
+
+  it('a text under its card\'s own touch layer: the tap is the card\'s, no refusal, and its pixels are read through a named one', () => {
+    const card = (id: string): UiNode => parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[100,600][1000,800]">${v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView')}${v(id, '[100,600][1000,800]', 2)}</node></node></hierarchy>`);
+    const bare = card('');
+    expect(drawOrder(bare).exposure(byId(bare, 'T'), bare.rect).covers).toEqual([]);
+    const scrim = v('scrim', '[0,100][1080,2220]', 2);
+    expect(judge(v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView'), scrim).covers).toEqual(['scrim']); // the screen's size: no card's layer
+    const named = card('press');
+    expect(drawOrder(named).paintsOver(byId(named, 'T'), named.rect)).toEqual([]);
+  });
+
+  it.each([
+    ['bare', '', []],
+    ['with a text of its own', '<node class="android.widget.TextView" text="Promo" bounds="[150,740][600,790]"/>', ['over']],
+  ])('pixels in a card under a touch layer %s, order named or not', (_, inside, covers) => {
+    for (const order of [(n: number) => `drawing-order="${n}"`, () => '']) {
+      const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[50,500][1030,1100]"><node class="android.widget.TextView" resource-id="T" text="Title" bounds="[150,650][600,720]" ${order(1)}/><node class="android.view.ViewGroup" resource-id="over" clickable="true" bounds="[100,600][1000,1000]" ${order(2)}>${inside}</node></node></node></hierarchy>`);
+      expect(drawOrder(tree).paintsOver(byId(tree, 'T'), tree.rect).map((c) => c.node.identifier)).toEqual(covers);
+    }
+  });
+
+  it('an image that takes a tap paints: a pixel cover', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[50,500][1030,1100]">${v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView')}${v('img', '[100,600][1000,1000]', 2, 'clickable="true"', 'android.widget.ImageView')}</node></node></hierarchy>`);
+    expect(drawOrder(tree).paintsOver(byId(tree, 'T'), tree.rect).map((c) => c.node.identifier)).toEqual(['img']);
+  });
+
+  it('a screen-sized one that takes a tap is a cover; one that takes none keeps the frame excuse', () => {
+    expect(judge(v('host', '[0,100][1080,2220]', 2), button(1)).covers).toEqual(['host']);
+    expect(judge(v('host', '[0,100][1080,2220]', 2, ''), button(1)).covers).toEqual([]);
+  });
+
+  it('a bare named cover holding a sibling drawn before it does not wrap that one: a cover', () => {
+    const banner = (order: number) => v('banner', '[50,500][1000,900]', order, '');
+    const icon = (order: number) => v('icon', '[60,520][90,560]', order, '');
+    expect(judge(banner(3), icon(2), button(1)).covers).toEqual(['banner']);
+    expect(judge(banner(2), icon(3), button(1)).covers).toEqual([]); // the icon is its content: a wrapper
+  });
+
+  it('a moved tap keeps off a control drawn over the target, not off one beneath it', () => {
+    const bar = v('bar', '[80,560][950,850]', 9, 'text="Bar"', 'android.widget.TextView');
+    const low = (order: number) => v('low', '[90,870][890,1100]', order);
+    const at = (order: number) => judge(bar, low(order), button(2)).tapAt;
+    expect(at(1)).toEqual({ x: 500, y: 925 });
+    expect(at(3)).toBeUndefined();
+  });
+});
+
+// The captures of the lab's API 37 image (backlog A244), each node that draws a box judged as a target.
+describe('the API 37 captures: no overlap is left untold', () => {
+  it('no cover of any node is untold there, and API 33\'s of the same cells leave some', async () => {
+    const untold = async (runs: RegExp): Promise<number> => {
+      const cells = (await androidTrees()).filter(([name]) => runs.test(name) && /(views-banner|views-drawn-over|rn-banner|rn-wrapper|rn-row|rn-rtl)\.xml$/.test(name));
+      expect(cells).toHaveLength(6);
+      return cells.flatMap(([, tree]) => [...everyNode(tree)].flatMap((n) => drawOrder(tree).exposure(n, tree.rect).covers)).filter((c) => c.order.kind === 'untold').length;
+    };
+    expect(await untold(/-api37\//)).toBe(0);
+    expect(await untold(/-api33\//)).toBeGreaterThan(0);
   });
 });

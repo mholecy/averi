@@ -20,12 +20,15 @@ package dev.averi.lab
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -54,6 +57,12 @@ import com.google.android.material.textfield.TextInputLayout
 
 /** The password cell's id. */
 internal const val PASSWORD_CELL = "views-password-reveal"
+
+/** The secure-hints cell's id (backlog A192): the Android twin of iOS's secure-fields. */
+internal const val SECURE_CELL = "views-secure"
+
+/** The secure-hints cell's rows: a plain EditText of the framework's, by the hint it names — a word, four bullets, none. */
+private val SECURE_HINTS = listOf("word" to "Password", "dots" to "\u2022\u2022\u2022\u2022", "none" to null)
 
 /** What the filled rows hold, and the label every field shows. */
 private const val SECRET = "Secret42"
@@ -121,6 +130,37 @@ internal fun passwordScreen(activity: Activity, cell: Cell, lab: Lab): View {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         topMargin = px(FIRST_TOP + ROW_HEIGHT * PASSWORD_ROWS.size + 20)
     })
+    settleWhenDrawn(screen, lab)
+    return screen
+}
+
+/**
+ * The secure-hints cell's screen: a classic EditText for a password per hint (lab.<cell>.<tag>), each empty at first and
+ * its text and focus reported to the state's `fields.<tag>`. The measurement types into it; it answers how a
+ * dump tells an empty secure field from a typed one.
+ */
+internal fun secureScreen(activity: Activity, cell: Cell, lab: Lab): View {
+    val px = Px(activity)
+    val screen = FrameLayout(activity).apply { setBackgroundColor(Color.WHITE) }
+    SECURE_HINTS.forEachIndexed { i, (tag, hinted) ->
+        val field = EditText(activity).apply {
+            hint = hinted
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val report = { lab.field(tag, field.text.toString(), field.hasFocus(), null) }
+        field.setOnFocusChangeListener { _, _ -> report() }
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = report()
+        })
+        identifiedOver(field, "lab.${cell.id}.$tag")
+        report()
+        screen.addView(field, FrameLayout.LayoutParams(px(SLOT_WIDTH), px(SLOT_HEIGHT)).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            topMargin = px(FIRST_TOP + ROW_HEIGHT * i)
+        })
+    }
     settleWhenDrawn(screen, lab)
     return screen
 }

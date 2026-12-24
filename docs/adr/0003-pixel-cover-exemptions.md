@@ -16,7 +16,7 @@ pixels. The owner's first ruling covered only the 2-unit edge (ADR 0002). These 
    cover hangs off one of the element's own branches (`ownBranch`). An own branch is the nearest shared ancestor, at
    most half the screen (`OWN_BRANCH_SCREEN_FRACTION`). In idb's flat list there are no branches. There the cover must
    say something, and nothing the element does not say (`wordsOf`).
-2. **A clickable layer.** This is an unlabelled, unvalued interactive node holding the element whole, on its own
+2. **A clickable layer.** This is an unlabelled, unvalued interactive node (since backlog A244 also a bare frame marked clickable) holding the element whole, on its own
    branch. Compose's ripple targets are an example. This exemption never applies in a flat list.
 3. **An overlap within the slack** (ADR 0002).
 

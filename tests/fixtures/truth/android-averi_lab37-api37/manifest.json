@@ -1,0 +1,96 @@
+{
+  "platform": "android",
+  "app": "AveriLab",
+  "device": "averi_lab37 emulator, Android 17 (API 37)",
+  "note": "Ground truth: the Android lab app (fixtures/apps/android), captured by scripts/truth/capture-android.ts",
+  "captures": [
+    {
+      "file": "open.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "open.png",
+      "truth": "open.truth.json"
+    },
+    {
+      "file": "form-keyboard.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "form-keyboard.png",
+      "truth": "form-keyboard.truth.json"
+    },
+    {
+      "file": "scroll-collapsing.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "scroll-collapsing.png",
+      "truth": "scroll-collapsing.truth.json"
+    },
+    {
+      "file": "views-banner.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-banner.png",
+      "truth": "views-banner.truth.json"
+    },
+    {
+      "file": "views-drawn-over.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-drawn-over.png",
+      "truth": "views-drawn-over.truth.json"
+    },
+    {
+      "file": "views-autocomplete.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-autocomplete.png",
+      "truth": "views-autocomplete.truth.json"
+    },
+    {
+      "file": "views-secure.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-secure.png",
+      "truth": "views-secure.truth.json"
+    },
+    {
+      "file": "views-nested.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "views-nested.png",
+      "truth": "views-nested.truth.json"
+    }
+  ]
+}

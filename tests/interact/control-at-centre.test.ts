@@ -42,8 +42,8 @@ const aimAt = async (tree: UiNode, target = byId(tree, 'T')): Promise<Aim> => {
   return (await judgeTap({ viewport: async () => BOX }, { id: 'T' }, { node: target, look }, undefined)).aim();
 };
 const CENTRE = { x: 500, y: 600 };
-/** What the tap says where T takes a tap itself. */
-const on = (named: string): Aim => ({ point: CENTRE, landsOn: { said: `its centre (500,600) is on ${named} inside it, and either may have taken the tap`, targetTakesTap: true } });
+/** What the tap says where T takes a tap itself: the control on top took it, or — `untold` — which of the two did is not told. */
+const on = (named: string, untold = false): Aim => ({ point: CENTRE, landsOn: { said: `its centre (500,600) is on ${named} inside it${untold ? ', and either may have taken the tap' : ': the tap went to that'}`, targetTakesTap: true } });
 /** T made a plain View, which takes no tap. */
 const plain = (tree: UiNode): UiNode => {
   delete byId(tree, 'T').clickable;
@@ -59,13 +59,44 @@ describe('a control inside the target over its centre: tapped at the centre, the
     ['of two nested ones, the inner', dump(view(T, view(['[300,500][800,700]', `${CLICKABLE} resource-id="B"`], view([ON_CENTRE, BUTTON])))), 'button "Go" (400,550 300x100)'],
     ['a frame two px less than the target\'s', child(['[100,400][900,798]', `${CLICKABLE} resource-id="B"`]), 'other id:B (100,400 800x398)'],
   ])('%s', async (_, tree, named) => {
-    expect(await aimAt(tree)).toEqual(on(named));
+    // In a run marked in reading order which of two siblings is on top is not told.
+    expect(await aimAt(tree)).toEqual(on(named, byId(tree, 'run').readingOrder === true));
+  });
+
+  it('a clickable sibling in a run not marked: named, the order not taken for told (a run of Views may fail the sort check)', async () => {
+    const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
+    delete byId(tree, 'run').readingOrder;
+    expect(await aimAt(tree)).toEqual(on('other id:B (400,550 300x100)', true));
+    // T takes no tap: whichever is on top, B alone does.
+    expect((await aimAt(plain(tree))).landsOn?.said).toBe('its centre (500,600) is on other id:B (400,550 300x100) inside it: the tap went to that');
+  });
+
+  // What fired there was measured on API 33 and 37 (docs/truth/live-records/android-measure/): the one on top, in all eight.
+  it.each([
+    // API 33: a run marked in reading order does not tell which of the two is on top.
+    ['averi_lab-api33', { 'view.beside': ', and either may have taken the tap', 'view.beneath': ', and either may have taken the tap' }],
+    // API 37: the dump names the drawing order (backlog A244).
+    ['averi_lab37-api37', { 'view.beside': ': the tap went to that', 'view.beneath': undefined }],
+  ])('the lab\'s nested cell, as captured on %s: the tap went to the control only where it did', async (device, views) => {
+    const [, tree] = (await androidTrees()).find(([name]) => name === `android-${device}/views-nested.xml`)!;
+    const said = async (tag: string) => (await aimAt(tree, byId(tree, `lab.views-nested.${tag}`))).landsOn?.said.replace(`its centre (540,${tapPoint(byId(tree, `lab.views-nested.${tag}`)).y}) is on `, '').replace(/^other "(\S+)\.over" \(.*\) inside it/, (all, on) => (on === tag ? '' : all));
+    const rows = ['view.inside', 'view.beside', 'view.handler', 'view.beneath', 'compose.inside', 'compose.beside', 'compose.handler', 'compose.beneath'];
+    expect(Object.fromEntries(await Promise.all(rows.map(async (row) => [row, await said(row)])))).toEqual({
+      'view.inside': ': the tap went to that',
+      ...views,
+      'view.handler': undefined, // a view that takes touches with no clickable mark: the dump does not tell it
+      'compose.inside': ': the tap went to that',
+      'compose.beside': ', and either may have taken the tap',
+      'compose.handler': undefined,
+      'compose.beneath': undefined,
+    });
+    expect(byId(tree, 'lab.views-nested.compose.beneath.over')).toBeUndefined(); // Compose lists no node that others hide whole
   });
 
   it('a role alone is enough where the source gives no clickable flag', async () => {
     const tree = child([ON_CENTRE, BUTTON]);
     delete [...everyNode(tree)].find((n) => n.label === 'Go')!.clickable;
-    expect(await aimAt(tree)).toEqual(on('button "Go" (400,550 300x100)'));
+    expect(await aimAt(tree)).toEqual(on('button "Go" (400,550 300x100)', true));
   });
 
   it('a password field labelled by its own text: said by its length, never quoted', async () => {
@@ -205,12 +236,6 @@ describe('silent, the tap at the centre as before', () => {
     expect(await aimAt(tree)).toEqual({ point: CENTRE });
   });
 
-  it('a sibling in a run not marked in reading order', async () => {
-    const tree = beside([ON_CENTRE, `${CLICKABLE} resource-id="B"`]);
-    for (const n of everyNode(tree)) delete n.readingOrder;
-    expect(await aimAt(tree)).toEqual({ point: CENTRE });
-  });
-
   it.each([
     ['after it', (b: string, x: string) => b + x],
     ['before it, the run in reading order', (b: string, x: string) => x + b],
@@ -279,7 +304,7 @@ describe('over the committed captures', () => {
     expect(landsOn).toEqual({ said: expect.stringMatching(/ is on textfield id:TextFieldWithComponentStyle \(42,364 280x21\) inside it$/) as string });
   });
 
-  // Frozen, so a widened rule shows here. Each is a child of the target; no committed capture holds the sibling shape.
+  // Frozen, so a widened rule shows here. Those not beneath their target are its siblings, all of them views-nested's.
   it('of every target with an id or a label, how many taps name a control', async () => {
     const trees = [...(await androidTrees()), ...(await iosTrees()), ...dumps(), ...snapshots()];
     let [named, beneath, targetTakesTap] = [0, 0, 0];
@@ -295,6 +320,6 @@ describe('over the committed captures', () => {
         if ([...everyNode(n)].includes(control)) beneath += 1;
       }
     }
-    expect({ trees: trees.length, named, beneath, targetTakesTap }).toEqual({ trees: 273, named: 55, beneath: 55, targetTakesTap: 0 });
+    expect({ trees: trees.length, named, beneath, targetTakesTap }).toEqual({ trees: 289, named: 76, beneath: 69, targetTakesTap: 9 });
   });
 });

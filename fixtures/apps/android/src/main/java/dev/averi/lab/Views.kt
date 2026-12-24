@@ -94,7 +94,8 @@ private object ViewsLayout {
 /**
  * The views family's screen for `cell`: its run of classic Views, each target's frame (and each cover's) reported. A
  * screen-change cell or its twin is `swapScreen`'s instead, laid out by its own rule; a scroll cell (kept-chrome or edge to edge) or its
- * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's; the password cell ViewsPassword.kt#passwordScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
+ * twin ViewsChromeSwap.kt#chromeScrollScreen's; a field cell ViewsAutoComplete.kt#fieldScreen's; the password cells ViewsPassword.kt#passwordScreen's and
+ * ViewsPassword.kt#secureScreen's; the nested-control cell ViewsNested.kt#nestedScreen's. A cell this file does not build, or one whose declared target it does not place (a renamed tag), is said on screen and
  * NEVER marked ready, as MainActivity's UnbuiltCell: a capture of it times out naming the cell.
  */
 fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
@@ -102,6 +103,8 @@ fun viewsScreen(activity: Activity, cell: Cell, lab: Lab): View {
     ChromeScrollCell.of(cell.id)?.let { return chromeScrollScreen(activity, cell, it, lab) }
     FieldCell.of(cell.id)?.let { return fieldScreen(activity, cell, it, lab) }
     if (cell.id == PASSWORD_CELL) return passwordScreen(activity, cell, lab)
+    if (cell.id == SECURE_CELL) return secureScreen(activity, cell, lab)
+    if (cell.id == NESTED_CELL) return nestedScreen(activity, cell, lab)
     val px = Px(activity)
     val density = px.density
     val screenWidth = activity.windowManager.maximumWindowMetrics.bounds.width()

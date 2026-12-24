@@ -1,0 +1,63 @@
+{
+  "platform": "android",
+  "app": "AveriLabRN",
+  "device": "averi_lab37 emulator, Android 17 (API 37)",
+  "note": "Ground truth: the Android react-native lab app (fixtures/apps/rn), captured by scripts/truth/capture-android.ts",
+  "captures": [
+    {
+      "file": "rn-banner.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-banner.png",
+      "truth": "rn-banner.truth.json"
+    },
+    {
+      "file": "rn-banner-role.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-banner-role.png",
+      "truth": "rn-banner-role.truth.json"
+    },
+    {
+      "file": "rn-wrapper.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-wrapper.png",
+      "truth": "rn-wrapper.truth.json"
+    },
+    {
+      "file": "rn-row.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-row.png",
+      "truth": "rn-row.truth.json"
+    },
+    {
+      "file": "rn-rtl.xml",
+      "source": "uiautomator",
+      "form": "raw",
+      "screen": {
+        "width": 1080,
+        "height": 2220
+      },
+      "screenshot": "rn-rtl.png",
+      "truth": "rn-rtl.truth.json"
+    }
+  ]
+}

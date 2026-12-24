@@ -438,7 +438,7 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
     expect(parseImeInsets(dump)).toEqual({ state: 'hidden' });
   });
 
-  it('API 34+ format, shown and hidden (FROM DOCUMENTATION, unverified on a device): `id=… type=ime`, no visibleFrame', () => {
+  it('API 34+ format, shown and hidden (the lines written by hand; the API 37 captures hold real ones): `id=… type=ime`, no visibleFrame', () => {
     const ime = (frame: string, visible: boolean) =>
       `        InsetsSource id=3 type=ime frame=${frame} visible=${visible} flags= sideHint=BOTTOM boundingRects=null`;
     expect(parseImeInsets(lines(STATUS_BAR_36, ime('[0,1344][1080,2280]', true)))).toEqual({
@@ -632,7 +632,7 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     const none = [...read].filter(([, insets]) => Object.keys(insets).length === 0).map(([name]) => name);
     expect(none.sort()).toEqual(['android-averi_lab-api33/bands-three-button.displays.txt', 'dumpsys-window-displays-api36-no-ime-source.txt']);
     for (const [name, insets] of read) if (!none.includes(name)) expect(insets, name).toStrictEqual(BOTH);
-    expect(read.size).toBe(67); // with the three two-display captures (below): 68 of 70 read 82 and 998
+    expect(read.size).toBe(82); // with the three two-display captures (below): 83 of 85 read 82 and 998
   });
 
   it('the two-display captures read display 0\'s, 82 and 998', () => {
@@ -684,7 +684,7 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     expect(parseSideGestureInsets(dump)).toStrictEqual({});
   });
 
-  it('API 34+\'s `systemGestures` entries of a side inset\'s shape read as that side\'s (synthetic: no capture holds one); others beside them are skipped', () => {
+  it('API 34+\'s `systemGestures` entries of a side inset\'s shape read as that side\'s (synthetic lines, one side at a time); others beside them are skipped', () => {
     expect(parseSideGestureInsets(lines(SYS('[0,0][82,2220]'), SYS('[998,0][1080,2220]')))).toStrictEqual(BOTH);
     expect(parseSideGestureInsets(lines(SYS('[0,2154][1080,2220]'), SYS('[0,0][90,2220]')))).toStrictEqual({ left: 90 });
     expect(parseSideGestureInsets(lines(SYS('[990,0][1080,2220]')))).toStrictEqual({ right: 990 });

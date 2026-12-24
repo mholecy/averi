@@ -62,8 +62,12 @@ let root: string;
 let repo: string;
 let seam: MeasureSeam;
 const printed: string[] = [];
+/** The node the run sees, whichever runs the suite: the React Native build refuses one under 22. */
+const versions = process.versions;
+const runUnder = (node: string) => Object.defineProperty(process, 'versions', { value: { ...versions, node }, configurable: true, enumerable: true });
 const catalog = (text: string) => writeFileSync(join(repo, 'fixtures/apps/cells.json'), text);
 beforeEach(() => {
+  runUnder('22.0.0');
   root = realpathSync(mkdtempSync(join(tmpdir(), 'batch-lab-measure-ios-')));
   repo = join(root, 'repo');
   mkdirSync(join(repo, 'fixtures/apps'), { recursive: true });
@@ -72,6 +76,7 @@ beforeEach(() => {
   printed.length = 0;
 });
 afterEach(() => {
+  Object.defineProperty(process, 'versions', { value: versions, configurable: true, enumerable: true });
   rmSync(root, { recursive: true, force: true });
   // Whatever the run was: only the simulator that was there is left, and no call names it or all of idb's.
   expect([...seam.sims.keys()]).toEqual([OTHER]);
@@ -116,6 +121,13 @@ describe('lab-measure-ios.ts', () => {
     expect(await go({ ONLY: 'a188' })).toBe(1);
     expect(calls('--leg a188')).toEqual([expect.stringMatching(/--apps native --unbuilt react-native$/)]);
     expect(summary().find((l) => l.startsWith('a188'))).toContain('react-native: xcodebuild -workspace');
+  });
+
+  it('under node 20 the React Native app is not built, and the leg says which node it needs', async () => {
+    runUnder('20.20.2');
+    expect(await go({ ONLY: 'a188' })).toBe(1);
+    expect(seam.words.filter((w) => w.includes('AveriLabRN.xcworkspace'))).toEqual([]);
+    expect(summary().find((l) => l.startsWith('a188'))).toContain('node 20.20.2: the React Native app builds under node 22 or newer');
   });
 
   it('a device that does not boot is named and the next ones are measured', async () => {

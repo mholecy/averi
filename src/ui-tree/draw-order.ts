@@ -2,12 +2,12 @@ import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, 
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
 import { framesOver, NO_FRAMES_OVER, unshownInside, type FramesOver } from './frame-shown.js';
-import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
+import { emptyFrame, FRAME_EXCUSES, fillsScreen, framesOnly, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, toldTapLayer, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
+import { controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -32,7 +32,8 @@ import { dialectOf } from './dialect.js';
  * cover listed before the target it is drawn over, lab note LR4) — the
  * uiautomator parser marks such a run `readingOrder`
  * (adapters/android-accessibility-order.ts), and the reading-order rules below
- * judge it as iOS's. And iOS's accessibility lists a SwiftUI container's elements in READING
+ * judge it as iOS's, but where the dump names the drawing order (API 34 on,
+ * `UiNode.drawOrderTold`): the walk takes that run as drawn. And iOS's accessibility lists a SwiftUI container's elements in READING
  * order, by their tops, not in draw order (`UiNode.readingOrder`: idb's flat
  * list, a WDA run of siblings sorted by top): there a control drawn on top
  * may be listed BEFORE the control it is drawn over (the lab's menu row W
@@ -259,7 +260,8 @@ export interface DrawOrder {
    *   52-pt row it hangs over (`Payee's country` at 24,776,
    *   idb-swift-form-scrolled-under-top-bar pos6), and its reach, run down
    *   to the screen's bottom, does not;
-   * - a CLICKABLE LAYER: an unlabelled, unvalued interactive node that
+   * - a CLICKABLE LAYER: an unlabelled, unvalued interactive node, or a
+   *   bare frame its source marks clickable (`framesOnly`), that
    *   holds the node's rect whole, on one of its own branches
    *   (`ownBranch`; never in a flat list, which gives no branches to tell
    *   a row's layer from a sheet's scrim) — Compose's card `button (66,275
@@ -312,7 +314,7 @@ export const minTapPiece = (screen: { readonly width: number; readonly height: n
 /** The control a tap at a target's centre lands on (`Exposure.centreControl`). */
 export interface CentreControl {
   readonly node: UiNode;
-  /** Another node that takes a tap at the centre, not round it, is listed before it in reading order: which of the two is on top is not told. */
+  /** Which of two nodes that take a tap at the centre is on top is not told: another, not round it, is listed before it in reading order, or it is itself a sibling of a target that takes one, in a run whose order the source does not tell. */
   readonly untold?: true;
 }
 
@@ -389,7 +391,7 @@ export interface Exposure {
    * rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
    * says is not shown or a screenshot saw beneath the node. Undefined where that one is disabled, has no label and no id
    * to name it by, is not whole in the node or is of its frame, is covered there itself, or is neither a descendant nor a
-   * sibling in a run listed in reading order.
+   * sibling.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
    */
   readonly centreControl?: CentreControl;
@@ -477,11 +479,12 @@ const repeats = (node: UiNode, target: UiNode): boolean => {
 const siblingOf = (placed: Placed, target: Placed): placed is Placed & { readonly parent: Placed } => placed.parent !== undefined && placed.parent === target.parent;
 
 /** The `onTarget` row's sibling: see the row. */
-const drawnOn = (placed: Placed, { target, ancestry }: SeenFor): boolean => {
+const drawnOn = (placed: Placed, { target, ancestry, screenArea }: SeenFor): boolean => {
   const { node } = placed;
   return (
     siblingOf(placed, target) &&
     !isInteractive(node) &&
+    (!toldTapLayer(placed, target, screenArea) || rectWithin(node.rect, target.node.rect)) &&
     (ancestry || repeats(node, target.node)) &&
     node.rect.width < target.node.rect.width &&
     node.rect.y + node.rect.height <= target.node.rect.y + target.node.rect.height &&
@@ -1759,12 +1762,13 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
 
   /**
    * `paintsOver`'s two exemptions (`DrawOrder.paintsOver`): the cover hangs off one of `target`'s own branches — the
-   * nearest ancestor of it holding the cover is at most half the screen (OWN_BRANCH_SCREEN_FRACTION).
+   * nearest ancestor of it holding the cover is at most half the screen (OWN_BRANCH_SCREEN_FRACTION),
+   * and no root of no area, which holds several windows (`stackedScreens`).
    */
   const ownBranch = (target: Placed, cover: Placed): boolean => {
     let shared = target.parent;
     while (shared !== undefined && !within(cover, shared)) shared = shared.parent;
-    return shared !== undefined && rectArea(shared.node.rect) <= seen.screenArea * OWN_BRANCH_SCREEN_FRACTION;
+    return shared !== undefined && rectArea(shared.node.rect) > 0 && rectArea(shared.node.rect) <= seen.screenArea * OWN_BRANCH_SCREEN_FRACTION;
   };
   /** `paintsOver`'s own content (`DrawOrder.paintsOver`): inside the node's rect and on its own branch — or, in a flat list, which has no branches, saying something and all of it the node's. */
   const ownContentOf = (target: Placed, cover: Placed, reach: Rect): boolean => {
@@ -1776,7 +1780,8 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   };
   const clickableLayer = (target: Placed, cover: Placed): boolean => {
     const n = cover.node;
-    return ancestry && isInteractive(n) && !n.label && !n.value && rectWithin(target.node.rect, n.rect) && ownBranch(target, cover);
+    const bareTouch = n.clickable === true && STRUCTURAL_ROLES.has(n.role) && framesOnly(n);
+    return ancestry && (isInteractive(n) || bareTouch) && !n.label && !n.value && rectWithin(target.node.rect, n.rect) && ownBranch(target, cover);
   };
 
   /**
@@ -1822,13 +1827,15 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       .at(-1);
     if (landing === undefined) return undefined;
     const { node } = landing;
-    const besideInReadingOrder = landing.parent === target.parent && landing.parent?.node.readingOrder === true;
-    if (!within(landing, target) && !besideInReadingOrder) return undefined;
+    if (!within(landing, target) && landing.parent !== target.parent) return undefined;
     if (node.disabled || !(node.label || node.identifier)) return undefined;
     if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
     // Covered there itself, it is not what the tap lands on.
     if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
-    const untold = order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && holderOf(landing, p)?.node.readingOrder === true);
+    // Of two siblings the listing alone does not tell the order for certain: a run of Views that fails the sort check
+    // (adapters/android-accessibility-order.ts) is no draw order either.
+    const overSibling = !within(landing, target) && takesTap(target.node) && target.parent?.node.drawOrderTold !== true;
+    const untold = overSibling || order.slice(0, landing.at).some((p) => takesTapThere(p) && !within(landing, p) && listsOrderUntold(holderOf(landing, p)?.node));
     return { node, ...(untold && { untold }) };
   };
 
@@ -1896,7 +1903,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       const met =
         shown === undefined || about === undefined
           ? []
-          : [...before, ...laterFor(places, about).filter((p) => peers?.seenUnder.has(p) !== true)]
+          : [...before, ...laterFor(places, about).filter((p) => peers?.seenUnder.has(p) !== true && !before.includes(p))]
               .filter((p) => rectIntersection(reachOf(p), shown) !== undefined)
               // A peer listed before it is judged as a peer (`drawsAsPeer`: no own-content excuse — it overlaps the target apart).
               .map((p) => ({ placed: p, node: p.node, reach: reachOf(p), draws: wholeScreen(p) || (peers?.before.includes(p) === true ? drawsAsPeer(p, about) : drawsOverTarget(p, about)), wholeScreen: wholeScreen(p) }));

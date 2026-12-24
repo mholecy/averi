@@ -12,8 +12,8 @@ import { monotonicNow } from './clock.js';
  * included, waits for it. The trigger is in the reading, so no rule on the pattern alone can tell which will.
  *
  * How, exact either way:
- * - A pattern V8's linear engine can run (no lookahead, no backreference, no counted repeat past 16, no `i` or `u`
- *   flag, on Node 22) is compiled with the `l` flag: matched in time linear in the input, same answers. Compiling
+ * - A pattern V8's linear engine can run (no lookahead, no backreference, no counted repeat past 16, no `i`, `u`, `v`
+ *   or `d` flag, no `(?i:…)`, no lookbehind with a group in it, and on Node 20 none at all: ADR 0048's A198 amendment) is compiled with the `l` flag: matched in time linear in the input, same answers. Compiling
  *   with `l` is itself the probe — V8 refuses a pattern its linear engine cannot run.
  * - Any other runs in a worker thread, the caller blocked on Atomics.wait for at most MATCH_BUDGET_MS; past it the
  *   worker is terminated and the match throws RegexTimeoutError. A timed-out match has no verdict: never a no-match,

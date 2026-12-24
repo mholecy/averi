@@ -159,7 +159,7 @@ export const ownContentText = ({ node, as }: OwnContent<QuotedNode>): string => 
  * screen (`screenArea`, placed.ts#fillsScreen): a loading layer, say. `besideListed`: the tree's `listsWrappersBeside`.
  */
 export const mayBeWrapper = (run: UiNode, besideListed: boolean, node: UiNode, peer: UiNode, screenArea: number): boolean =>
-  listsNestedReadingOrder({ node: run }, besideListed) && bareFrame(peer) && !fillsScreen(peer.rect, screenArea) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));
+  listsNestedReadingOrder({ node: run }, besideListed) && run.drawOrderTold !== true && bareFrame(peer) && !fillsScreen(peer.rect, screenArea) && (holds(peer, node) || (Boolean(peer.identifier) && onColumnsOf(peer, node)));
 
 /** `wrapper` holds `node` to within ROUNDING. */
 const holds = (wrapper: UiNode, node: UiNode): boolean => wrapsSibling(wrapper, node, ROUNDING);

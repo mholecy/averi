@@ -775,6 +775,6 @@ describe('clipsOf(tree).scrollViewsOf — the scroll views a stroke can move the
     }
     expect(asked).toBeGreaterThan(7000);
     expect(untold).toBeGreaterThan(500);
-    expect([...differ].sort()).toEqual(['android-averi_lab-api33/scroll-collapsing.xml', ...[...dumps].sort()]);
+    expect([...differ].sort()).toEqual(['android-averi_lab-api33/scroll-collapsing.xml', 'android-averi_lab37-api37/scroll-collapsing.xml', ...[...dumps].sort()]);
   });
 });

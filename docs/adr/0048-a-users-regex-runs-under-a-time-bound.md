@@ -4,8 +4,8 @@ Status: accepted 2026-12-11 (backlog row A195, docs/plans/2026-10-30-performance
 tool call must never block the MCP server for seconds or minutes). Golden unchanged. Reply words unchanged but for a
 match stopped at the bound, which is new. Amended 2026-12-12 (A197: a test seam for the worker's start bound, and
 the test it allows; A199: a selector's node decided by its first value that matches; A196: V8 compiles a pattern on
-its first match; A206: why `--no-regexp-tier-up` crashed, and the flags in use judged safe set at runtime) — their
-sections.
+its first match; A206: why `--no-regexp-tier-up` crashed, and the flags in use judged safe set at runtime) and
+2026-12-25 (A198, A210: both measured on Node 20 and 24) — their sections.
 
 ## Context
 
@@ -51,7 +51,7 @@ sections.
 - **A pre-check refusing dangerous patterns.** It is not exact, since the trigger is in the reading, and it would refuse
   patterns users rely on. Not taken.
 
-Node 20 and Node 24 were not available to measure (the sandbox has Node 22 only). The design does not depend on what
+Node 20 and Node 24 were not available to measure then; the A198 amendment, below, has them. The design does not depend on what
 their linear engines cover: on each, the `l` probe decides per pattern at runtime, and a Node that refuses the flag
 sends every pattern to the worker.
 
@@ -276,3 +276,32 @@ run hands the child its active mutant, since the flags this process set once wou
 another file. `npm run mutate -- --group ocr-fold --force`: user-regex.ts 92.94 % (270 mutants, 244 killed, 6 timeouts,
 18 survived, 1 without coverage, 1 runtime error; 91.45 % before), the four mutants of the flags' list among the killed: without the child's run they
 survived (on this branch's first run, 22 survived).
+
+## Amendment: A198, A210 — Node 20 and 24 measured (2026-12-25)
+
+From A195 and A206, whose measurements were Node 22's alone. Run on Node 20.20 (V8 11.3), 22.24 (12.4) and 24.24
+(13.6), macOS on arm64.
+
+What the `l` probe accepts:
+
+| Construct | Node 20 | Node 22 | Node 24 |
+| --- | --- | --- | --- |
+| alternation, lazy and open repeats, classes, `\b`, anchors, a named group | yes | yes | yes |
+| a counted repeat to 16; past 16, or nested past it (`(?:x{5}){5}`) | yes; no | yes; no | yes; no |
+| a lookbehind with no group in it | **no** | yes | yes |
+| a lookbehind with a group, a lookahead, a backreference | no | no | no |
+| the `m` and `s` flags | yes | yes | yes |
+| the `i`, `u`, `v` and `d` flags | no | no | no |
+| a modifier group (`(?i:…)`) | does not compile | does not compile | no |
+
+- `i` is off the linear engine on all three, so a case-insensitive get_logs `grep` stays in the worker.
+- On Node 20 a pattern with a lookbehind goes to the worker under the budget: the same answers, bounded. The timeout's
+  words do not name a lookbehind among what keeps a pattern there.
+- The stress of the A206 amendment, written again from its description (7,392 regexps; the answers compared with those
+  of the same patterns before the flags were set): no crash and no other answer, ten runs of ten on each Node with
+  the flags set by the script, plain and under tsx, by src/util/user-regex.ts under tsx, and by the built module. With
+  `--no-regexp-tier-up` in their place the same script crashed on every one: plain, 1, 5 and 6 runs of ten (Node 20,
+  22, 24), under tsx 2, 3 and 3. It crashed ten of ten in A206, so this script meets that state less often.
+- The whole suite runs on all three. Four things in it held on Node 22 alone, none a fault of averi's: a pattern too large to run (10,000
+  repeats run on Node 24, and past the budget on Node 20; 30,000 overflow on all), the lookbehind above, a test that
+  starts a child with a flag Node 20 lacks, and a batch test that needs the React Native build's Node 22.

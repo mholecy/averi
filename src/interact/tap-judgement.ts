@@ -253,18 +253,21 @@ export interface Aim {
 /** What a tap says of the control its target's centre lies on (ui-tree/draw-order.ts#Exposure.centreControl). */
 export interface LandsOn {
   readonly said: string;
-  /** The target takes a tap itself, so which of the two took it is not told. */
+  /** The target takes a tap itself, so a caller may have meant it and not the control: the reply says how to press it. */
   readonly targetTakesTap?: true;
 }
 
 /**
  * `LandsOn` of `node`. Where the tap went is said only of a control its source marks clickable (WDA and idb mark none),
- * with no other that may lie over it there (ui-tree/draw-order.ts#CentreControl.untold).
+ * with no other that may lie over it there (ui-tree/draw-order.ts#CentreControl.untold): such a control takes the tap
+ * from the target too, measured on Android for a child and for a sibling drawn over it.
+ * docs/adr/0015-flat-list-reading-order-break.md
  */
 function landsOnText(node: UiNode, centre: Point, { node: control, untold }: CentreControl): LandsOn {
   const on = `its centre (${centre.x},${centre.y}) is on ${nodeText(control)} inside it`;
-  if (takesTap(node) && !node.disabled) return { said: `${on}, and either may have taken the tap`, targetTakesTap: true };
-  return { said: control.clickable === true && untold !== true ? `${on}: the tap went to that` : on };
+  const said = control.clickable === true && untold !== true ? `${on}: the tap went to that` : on;
+  if (!takesTap(node) || node.disabled) return { said };
+  return { said: said === on ? `${on}, and either may have taken the tap` : said, targetTakesTap: true };
 }
 
 /**

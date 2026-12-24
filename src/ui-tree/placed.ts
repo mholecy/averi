@@ -1,6 +1,6 @@
 import { INPUT_ROLE, KEYBOARD_ROLE, rectArea, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
 import { rectWithin } from './geometry.js';
-import { listsNestedReadingOrder } from './reading-order.js';
+import { listsNestedReadingOrder, takesTap } from './reading-order.js';
 import { scrolls } from './scroll-containers.js';
 import { isInteractive } from './selectors.js';
 
@@ -32,9 +32,13 @@ export interface Placed {
   readonly parent: Placed | undefined;
 }
 
+/** `children` first drawn to last: by the source's word (`UiNode.drawnAt`), else as listed. */
+const asDrawn = (children: readonly UiNode[]): readonly UiNode[] =>
+  children.some((c) => c.drawnAt === undefined) ? children : [...children].sort((a, b) => a.drawnAt! - b.drawnAt!);
+
 /**
- * THE walk of `tree`, in pre-order, read as paint order (draw-order.ts#DrawOrder's doc says why): each node once per
- * place it holds, with its index, the end of its subtree, its nearest scrolling ancestor (scroll-containers.ts#scrolls),
+ * THE walk of `tree`, in pre-order, read as paint order (draw-order.ts#DrawOrder's doc says why), the children of a
+ * node taken as it draws them where the source says so (`asDrawn`): each node once per place it holds, with its index, the end of its subtree, its nearest scrolling ancestor (scroll-containers.ts#scrolls),
  * its parent, and whether it or an ancestor is the keyboard's own (`UiNode.ofKeyboard`, `KEYBOARD_ROLE`). Draw order
  * walks once and hands its walk to the presentation module (presentation.ts#presentationOf), which asks of the same
  * places.
@@ -45,7 +49,7 @@ export function walkOf(tree: UiNode): Placed[] {
     const inKeyboard = parent?.inKeyboard === true || node.ofKeyboard === true || node.role === KEYBOARD_ROLE;
     const placed: Placed = { node, at: order.length, end: 0, inKeyboard, scroller, parent };
     order.push(placed);
-    for (const child of node.children) walk(child, placed, scrolls(node) ? placed : scroller);
+    for (const child of asDrawn(node.children)) walk(child, placed, scrolls(node) ? placed : scroller);
     placed.end = order.length;
   };
   walk(tree, undefined, undefined);
@@ -172,11 +176,26 @@ const holdsWhole = (node: UiNode, target: Placed, screenArea: number): boolean =
  * host's icon in a run not so ordered: tests/ui-tree/draw-order.test.ts). WDA's flattening of React
  * Native's tree lists a View's content as the View's siblings — myport's login lists `login_username_field
  * 36,339 330x80`, childless, and after it the field's row `36,367 330x52` it wraps: such a wrapper draws through its
- * content, as any wrapper.
+ * content, as any wrapper. A wrapper is drawn before what it holds, so where the order is told (`UiNode.drawOrderTold`)
+ * only a sibling drawn after the node counts.
  */
 function flattenedWrapper(node: UiNode, parent: Placed | undefined): boolean {
-  return parent !== undefined && parent.node.children.some((c) => wrapsSibling(node, c));
+  if (parent === undefined) return false;
+  const run = parent.node.children;
+  const drawnAt = (c: UiNode): number => c.drawnAt ?? run.indexOf(c);
+  return run.some((c) => wrapsSibling(node, c) && (parent.node.drawOrderTold !== true || drawnAt(c) > drawnAt(node)));
 }
+
+/**
+ * `node` is a sibling that takes a tap (`UiNode.clickable`), over a target that takes one too, and the source tells it is
+ * drawn after the target (`UiNode.drawOrderTold`): no wrapper of the target's, which is drawn before what it holds, but
+ * what a tap there lands on instead. The frame excuses give way to it, and so does draw-order.ts's own-content rule where
+ * it reaches past the target. Over a target that takes no tap, a card's title under the card's own touch layer, the tap
+ * was never the target's to lose: the excuses stand, but for a layer of the screen's size (a scrim, a sheet's host),
+ * which is no card's.
+ */
+export const toldTapLayer = ({ node, at, parent }: Placed, target: Placed, screenArea: number): boolean =>
+  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at && (takesTap(target.node) || fillsScreen(node.rect, screenArea));
 
 /** `node` holds `sibling`, another node of some area, whole — or, given `slack`, to within that many tree units past each of its edges. */
 export const wrapsSibling = (node: UiNode, sibling: UiNode, slack = 0): boolean => {
@@ -196,10 +215,12 @@ export type FrameRow = 'structural' | 'screenSizedHost' | 'contentFramed';
  * (dialect.ts#TreeDialect) is handed in: `structural` asks it of a named leaf.
  */
 export const FRAME_EXCUSES = {
-  structural: ({ node, parent }: Placed, target: Placed, screenArea: number, ancestry: boolean): boolean =>
-    STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node))),
-  screenSizedHost: ({ node }: Placed, _target: Placed, screenArea: number): boolean => !isInteractive(node) && screenSized(node, screenArea),
+  structural: (placed: Placed, target: Placed, screenArea: number, ancestry: boolean): boolean => {
+    const { node, parent } = placed;
+    return !toldTapLayer(placed, target, screenArea) && STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node)));
+  },
+  screenSizedHost: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target, screenArea) && !isInteractive(placed.node) && screenSized(placed.node, screenArea),
   // `!isInteractive` is moot while `scrollable` is no interactive role (selectors.ts); it guards CONTENT_FRAMED_ROLES
   // growing one.
-  contentFramed: ({ node }: Placed, _target: Placed, _screenArea: number): boolean => !isInteractive(node) && node.children.length > 0 && CONTENT_FRAMED_ROLES.has(node.role),
+  contentFramed: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target, screenArea) && !isInteractive(placed.node) && placed.node.children.length > 0 && CONTENT_FRAMED_ROLES.has(placed.node.role),
 } as const satisfies Record<FrameRow, (placed: Placed, target: Placed, screenArea: number, ancestry: boolean) => boolean>;

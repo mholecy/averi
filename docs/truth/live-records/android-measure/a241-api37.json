@@ -1,0 +1,101 @@
+{
+ "leg": "a241",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "readings": [
+  {
+   "tag": "view.inside",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 253
+   },
+   "overListed": true,
+   "overClickable": true,
+   "fired": [
+    "view.inside.over"
+   ]
+  },
+  {
+   "tag": "view.beside",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 484
+   },
+   "overListed": true,
+   "overClickable": true,
+   "fired": [
+    "view.beside.over"
+   ]
+  },
+  {
+   "tag": "view.handler",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 715
+   },
+   "overListed": true,
+   "overClickable": false,
+   "fired": [
+    "view.handler.over"
+   ]
+  },
+  {
+   "tag": "view.beneath",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 946
+   },
+   "overListed": true,
+   "overClickable": true,
+   "fired": [
+    "view.beneath"
+   ]
+  },
+  {
+   "tag": "compose.inside",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 1177
+   },
+   "overListed": true,
+   "overClickable": true,
+   "fired": [
+    "compose.inside.over"
+   ]
+  },
+  {
+   "tag": "compose.beside",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 1408
+   },
+   "overListed": true,
+   "overClickable": true,
+   "fired": [
+    "compose.beside.over"
+   ]
+  },
+  {
+   "tag": "compose.handler",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 1639
+   },
+   "overListed": true,
+   "overClickable": false,
+   "fired": [
+    "compose.handler.over"
+   ]
+  },
+  {
+   "tag": "compose.beneath",
+   "tappedAt": {
+    "x": 539.5,
+    "y": 1870
+   },
+   "overListed": false,
+   "fired": [
+    "compose.beneath"
+   ]
+  }
+ ]
+}
