@@ -9,7 +9,8 @@ import { RegexEngineError, UserRegexError, userRegex } from '../util/user-regex.
  * Measured on device: macOS Vision reads Slovak `Prihlásiť sa` as
  * `Prihlásit sa` (combining marks dropped), a typographic `Payee’s name` as
  * `Payee's name` (curly punctuation read as its ASCII look-alike), `Ľubomír`
- * as `L'ubomír`, `dĺžeň` as `dížeň`, and on iOS `1 234,56 €` as `1234,56 €`.
+ * as `L'ubomír`, `dĺžeň` as `dížeň`, and on iOS `−12 345,00 EUR` as
+ * `-12345,00 EUR`.
  * None is on the screen — the screenshot shows the right glyphs — so an exact
  * compare of a READING against the app's copy fails on text that is correct.
  *
@@ -500,9 +501,9 @@ const MISREADINGS: Readonly<Record<string, readonly string[]>> = {
  * exactly 3, each after one space, and no digit (nor a space and a digit)
  * either side, nor a decimal mark after a digit before it (`1,234 567` is a
  * fraction's digits and another number): `1 234`, `12 345,00`, `1 234 567`. A space between its groups
- * the recognizer may read as nothing — Vision reads iOS's NBSP and narrow-NBSP
- * separators so (`1 234,56 €` as `1234,56 €`) — and leaving one out changes no
- * digit nor its place. Any other space stays: `12 34`, `1 2345`, `12 34 567`
+ * the recognizer may read as nothing — Vision reads iOS's narrow-NBSP separators so
+ * (`12 345,00` as `12345,00`), and its NBSP ones on macOS 27.0.1, not on 27.3 —
+ * and leaving one out changes no digit nor its place. Any other space stays: `12 34`, `1 2345`, `12 34 567`
  * and an IBAN's groups of four are two numbers, or no grouped one. Matched on
  * the copy as compared, whitespace collapsed (verify/text-parity.ts
  * `normalizeText`), so a typed ASCII space counts like the app's NBSP: the

@@ -17,9 +17,8 @@ import { usableOf } from '../helpers/pixels.js';
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
-// WHAT REACT NATIVE MOUNTS BESIDE A `testID` VIEW, UNDER WebDriverAgent, on the pixels the owner's measure run took
-// (iPhone 17 simulator, iOS 27.0; ADR 0015, 0019 and 0024, their amendments of 2026-12-23). The cells are the corpus'
-// captures.
+// WHAT REACT NATIVE MOUNTS BESIDE A `testID` VIEW, UNDER WebDriverAgent, on the corpus' captures
+// (iPhone 17 simulator, iOS 27.0; ADR 0015, 0019 and 0024, their amendments of 2026-12-23).
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 beforeEach(() => {
   resetSleeps();

@@ -328,7 +328,7 @@ D43 settings window, with the same exit codes.
 
 A question that needs iOS trees the agent's sandbox cannot read (it refuses the unix sockets of idb and WebDriverAgent)
 goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outside the checkout>`
-(`scripts/truth/batch/lab-measure-ios.ts`; today backlog A188, A192, A219 and A230's iOS half). It is a measurement and
+(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
 `answer.json` is read first, and a poorer run never replaces a richer record. idb and WebDriverAgent are tried on the
