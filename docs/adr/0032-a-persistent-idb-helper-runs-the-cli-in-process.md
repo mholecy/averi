@@ -247,7 +247,7 @@ it; it is a ~1 s wait inside CoreSimulator, worst beside a `simctl spawn launchc
   - An app that hides the status bar (a full-screen player, a game, a splash, a hero image under the bar) has its top
     62 pt no longer compared in a baseline diff. Accepted: averi's baselines target app UI, and the island makes that
     strip depend on the capture's source.
-  - An island device missing from `IOS_SAFE_AREA_TOPS` (adapters/ios-screen-bands.ts — the iPhone Air, 420x912) gets
+  - An island device missing from `IOS_SAFE_AREA_TOPS` (adapters/ios-screen-bands.ts — one newer than the table) gets
     the 20 pt fallback band, which does not cover the island: an old simctl baseline can still fail there on the
     island alone — a false failure, not a hidden regression.
 

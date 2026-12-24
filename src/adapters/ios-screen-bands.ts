@@ -44,12 +44,16 @@ import type { GestureBand } from './types.js';
  * The other sizes are Apple's published insets for the iPhones of those
  * sizes, NOT measured here (where two models share a size and differ — the
  * 375x812 X and 12 mini, 44 and 50; the 414x896 XS Max and XR, 44 and 48 —
- * the smaller). Not in it, stated: the iPhone Air (420x912) and every iPad,
- * which get `IOS_MIN_STATUS_BAND`: where the bar's hit area ends on them is
- * not probed, and a band too deep would refuse taps on the app's own bar.
+ * the smaller), but three the lab app read on its simulator, iOS 27.0
+ * (docs/truth/live-records/ios-measure/a219-*): the iPhone Air (420x912), 68,
+ * its clock drawn at y 31 to 46; the iPad mini (744x1133) and the 11-inch
+ * iPad Pro (M5, 834x1210), 32, their clock and icons ending at 22.5. Where the
+ * bar's hit area ends on those three is not probed. Not in it, stated: every
+ * other iPad, which gets `IOS_MIN_STATUS_BAND`: not measured.
  */
 const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
   '402x874': 62,
+  '420x912': 68,
   '440x956': 62,
   '393x852': 59,
   '430x932': 59,
@@ -60,6 +64,8 @@ const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
   '375x667': 20,
   '414x736': 20,
   '320x568': 20,
+  '744x1133': 32,
+  '834x1210': 32,
 };
 
 /**
@@ -67,7 +73,7 @@ const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
  * the classic status bar's height and the smallest any iOS device has in
  * portrait — so the band never reaches into a navigation bar on a screen it
  * was not measured on, and a point in the top 20 pt, which every status bar
- * takes, is still caught. Residual, stated: on such a screen (an iPhone Air,
+ * takes, is still caught. Residual, stated: on such a screen (an iPad not measured,
  * a Dynamic Island model newer than the table) a point between 20 pt and
  * its real inset is judged on screen.
  */

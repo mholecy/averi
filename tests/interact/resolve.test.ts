@@ -1551,9 +1551,12 @@ describe('iOS\'s status band (2026-10-09)', () => {
     });
   });
 
-  it('the band by the screen\'s size, held upright: measured 62 on 402x874, published insets elsewhere, 20 on a size not in the table (the iPhone Air, an iPad)', () => {
+  it('the band by the screen\'s size, held upright: measured on the 402x874, the iPhone Air and two iPads, published insets elsewhere, 20 on a size not in the table', () => {
     expect([iosStatusBand({ width: 402, height: 874 }), iosStatusBand({ width: 874, height: 402 }), iosStatusBand({ width: 393, height: 852 }), iosStatusBand({ width: 375, height: 667 })]).toEqual([62, 62, 59, 20]);
-    expect([iosStatusBand({ width: 420, height: 912 }), iosStatusBand({ width: 1024, height: 1366 })]).toEqual([IOS_MIN_STATUS_BAND, IOS_MIN_STATUS_BAND]);
+    // Read by the lab app (docs/truth/live-records/ios-measure/a219-*): the iPhone Air, the iPad mini, the 11-inch iPad Pro.
+    expect([iosStatusBand({ width: 420, height: 912 }), iosStatusBand({ width: 1133, height: 744 }), iosStatusBand({ width: 834, height: 1210 })]).toEqual([68, 32, 32]);
+    // An iPad not measured, and a size newer than the table.
+    expect([iosStatusBand({ width: 1024, height: 1366 }), iosStatusBand({ width: 500, height: 1000 })]).toEqual([IOS_MIN_STATUS_BAND, IOS_MIN_STATUS_BAND]);
   });
 
 });
