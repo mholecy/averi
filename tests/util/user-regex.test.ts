@@ -94,8 +94,9 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
   });
 
   it('what the engine throws in the worker is thrown as it came, not as a timeout', () => {
-    // Compiles, but too large to run: V8 compiles a pattern lazily, and its first match overflows the stack.
-    const re = userRegex(`(?=a)${'(?:a|b)'.repeat(10_000)}`);
+    // Compiles, but too large to run: V8 compiles a pattern lazily, and its first match overflows the stack. At 10,000
+    // repeats Node 24 runs it, and Node 20 past the budget.
+    const re = userRegex(`(?=a)${'(?:a|b)'.repeat(30_000)}`);
     expect(re.linear).toBe(false);
     const { error, ms } = timedThrow(() => re.test('ab'));
     expect(error).not.toBeInstanceOf(RegexTimeoutError);
@@ -556,12 +557,13 @@ describe('userRegex answers as RegExp does (A195)', () => {
 
   it('routes by what the linear engine runs: lookahead, backreference, a long counted repeat and i are off it', () => {
     expect(userRegex(String.raw`^(\w+\s?)+$`).linear).toBe(true);
-    expect(userRegex("(?<=')s").linear).toBe(true);
+    // A lookbehind: on V8 12.4 (Node 22) and 13.6 (Node 24), not on 11.3 (Node 20).
+    expect(userRegex("(?<=')s").linear).toBe(Number(process.versions.v8.split('.')[0]) >= 12);
     expect(userRegex('^(?!Error)').linear).toBe(false);
     expect(userRegex(String.raw`(\w)\1`).linear).toBe(false);
     expect(userRegex('x{0,100}y').linear).toBe(false);
     expect(userRegex('sign IN', 'i').linear).toBe(false);
-    // The longest counted repeat the linear engine runs, measured on Node 22: 16.
+    // The longest counted repeat the linear engine runs, measured on Node 20, 22 and 24: 16.
     expect(userRegex('x{16}').linear).toBe(true);
     expect(userRegex('x{0,16}').linear).toBe(true);
     expect(userRegex('x{17}').linear).toBe(false);

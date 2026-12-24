@@ -719,7 +719,9 @@ describe('readingMatch — a `(?` other than `(?:`, a lookaround or a named grou
     expect(readingMatch('^(?i:’)$', "'")).toBeUndefined();
   });
 
-  it('is not folded, on an engine with modifiers whatever runs the suite', () => {
+  // Node 20's V8 has no modifiers, behind a flag or not: no pattern with one compiles there.
+  const flagged = spawnSync(process.execPath, ['--v8-options'], { encoding: 'utf8' }).stdout.includes('--js-regexp-modifiers');
+  it.runIf(modifiers || flagged)('is not folded, on an engine with modifiers whatever runs the suite', () => {
     const module = pathToFileURL(fileURLToPath(new URL('../../src/verify/ocr-fold.ts', import.meta.url))).href;
     const code = `import { readingMatch } from ${JSON.stringify(module)};
       console.log(JSON.stringify([readingMatch('^’(?i:)(?<!’)$', "'"), readingMatch('^(?i:’)$', "'")]));`;
