@@ -443,6 +443,33 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
     expect(judge(layer(1), button(2))).toMatchObject({ covers: [], tapAt: CENTRE });
   });
 
+  it.each([
+    ['named, holding it whole', 'deco', '[50,500][1000,1100]', ['deco']],
+    ['unnamed, holding it whole', '', '[50,500][1000,1100]', []],
+  ])('a bare layer that takes no tap, %s: the named one draws, being no wrapper of what is drawn before it', (_, id, bounds, covers) => {
+    expect(judge(v(id, bounds, 2, ''), button(1)).covers).toEqual(covers);
+  });
+
+  it('a layer that takes a tap and reaches past the target over its centre: the tap moves off it; whole in the target it is no cover', () => {
+    expect(judge(button(1), v('over', '[600,650][1000,1100]', 2), v('mid', '[450,700][940,900]', 3))).toMatchObject({ covers: ['over', 'mid'] });
+    expect(judge(button(1), v('mid', '[450,700][940,900]', 2)).tapAt).not.toEqual(CENTRE);
+    expect(judge(button(1), v('in', '[450,700][850,900]', 2))).toMatchObject({ covers: [], tapAt: CENTRE });
+  });
+
+  it('a scroll view that takes a tap, drawn over the target it holds, is a cover', () => {
+    const list = (order: number) => `<node class="android.widget.ScrollView" resource-id="list" bounds="[50,500][1000,1500]" clickable="true" drawing-order="${order}"><node class="android.widget.TextView" text="Row" bounds="[60,1300][900,1400]" drawing-order="1"/></node>`;
+    expect(judge(list(2), button(1)).covers).toEqual(['list']);
+    expect(judge(list(1), button(2)).covers).toEqual([]);
+  });
+
+  it('a text under its card\'s own touch layer: the tap is the card\'s, no refusal, and its pixels are read through a named one', () => {
+    const card = (id: string): UiNode => parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[100,600][1000,800]">${v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView')}${v(id, '[100,600][1000,800]', 2)}</node></node></hierarchy>`);
+    const bare = card('');
+    expect(drawOrder(bare).exposure(byId(bare, 'T'), bare.rect).covers).toEqual([]);
+    const named = card('press');
+    expect(drawOrder(named).paintsOver(byId(named, 'T'), named.rect)).toEqual([]);
+  });
+
   it('a screen-sized one that takes a tap is a cover; one that takes none keeps the frame excuse', () => {
     expect(judge(v('host', '[0,100][1080,2220]', 2), button(1)).covers).toEqual(['host']);
     expect(judge(v('host', '[0,100][1080,2220]', 2, ''), button(1)).covers).toEqual([]);

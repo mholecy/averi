@@ -2,7 +2,7 @@ import { INPUT_ROLE, rectArea, rectIntersection, sameRect, sameRectWithinPixel, 
 import { coverAtPoint, type Cover } from './cover.js';
 import { containsPoint, flatListBarLine, largestRect, overlapsPastSlack, rectCentre, rectWithin, screenOf, subtract } from './geometry.js';
 import { framesOver, NO_FRAMES_OVER, unshownInside, type FramesOver } from './frame-shown.js';
-import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, walkOf, within, type FrameRow, type Placed } from './placed.js';
+import { emptyFrame, FRAME_EXCUSES, fillsScreen, holderOf, isScrollIndicator, itemless, placesBy, screenSized, stackedScreens, toldTapLayer, walkOf, within, type FrameRow, type Placed } from './placed.js';
 import { presentationOf, type Presentation, type PresentedOver } from './presentation.js';
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
@@ -32,7 +32,8 @@ import { dialectOf } from './dialect.js';
  * cover listed before the target it is drawn over, lab note LR4) — the
  * uiautomator parser marks such a run `readingOrder`
  * (adapters/android-accessibility-order.ts), and the reading-order rules below
- * judge it as iOS's. And iOS's accessibility lists a SwiftUI container's elements in READING
+ * judge it as iOS's, but where the dump names the drawing order (API 34 on,
+ * `UiNode.drawOrderTold`): the walk takes that run as drawn. And iOS's accessibility lists a SwiftUI container's elements in READING
  * order, by their tops, not in draw order (`UiNode.readingOrder`: idb's flat
  * list, a WDA run of siblings sorted by top): there a control drawn on top
  * may be listed BEFORE the control it is drawn over (the lab's menu row W
@@ -312,7 +313,7 @@ export const minTapPiece = (screen: { readonly width: number; readonly height: n
 /** The control a tap at a target's centre lands on (`Exposure.centreControl`). */
 export interface CentreControl {
   readonly node: UiNode;
-  /** Another node that takes a tap at the centre, not round it, is listed before it in reading order: which of the two is on top is not told. */
+  /** Which of two nodes that take a tap at the centre is on top is not told: another, not round it, is listed before it in reading order, or it is itself a sibling of a target that takes one, in a run whose order the source does not tell. */
   readonly untold?: true;
 }
 
@@ -389,7 +390,7 @@ export interface Exposure {
    * rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
    * says is not shown or a screenshot saw beneath the node. Undefined where that one is disabled, has no label and no id
    * to name it by, is not whole in the node or is of its frame, is covered there itself, or is neither a descendant nor a
-   * sibling in a run listed in reading order.
+   * sibling.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
    */
   readonly centreControl?: CentreControl;
@@ -482,6 +483,7 @@ const drawnOn = (placed: Placed, { target, ancestry }: SeenFor): boolean => {
   return (
     siblingOf(placed, target) &&
     !isInteractive(node) &&
+    (!toldTapLayer(placed, target) || rectWithin(node.rect, target.node.rect)) &&
     (ancestry || repeats(node, target.node)) &&
     node.rect.width < target.node.rect.width &&
     node.rect.y + node.rect.height <= target.node.rect.y + target.node.rect.height &&
@@ -1776,7 +1778,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   };
   const clickableLayer = (target: Placed, cover: Placed): boolean => {
     const n = cover.node;
-    return ancestry && isInteractive(n) && !n.label && !n.value && rectWithin(target.node.rect, n.rect) && ownBranch(target, cover);
+    return ancestry && takesTap(n) && !n.label && !n.value && rectWithin(target.node.rect, n.rect) && ownBranch(target, cover);
   };
 
   /**

@@ -443,7 +443,7 @@ export interface UiNode {
    * "holds `Company`". Set only where the source names the placeholder
    * separately: WDA's `placeholderValue` (wda-source.ts) and a uiautomator
    * dump's `hint` attribute on a text input (android-tree-dialect.ts — the API 33 dump
-   * has none; newer dumps may). idb names none. Absent, never null or "",
+   * has none, one from API 34 on does). idb names none. Absent, never null or "",
    * when there is none, so trees that carry none are unchanged.
    *
    * `value` is NOT rewritten: a selector on `value:"Company"` and the
@@ -668,7 +668,8 @@ export interface UiNode {
    * uiautomator parser on every node of a classic View whose two or more children are listed in AOSP's LOCATION order
    * (adapters/android-accessibility-order.ts#markLocationSorted: AOSP sorts a ViewGroup's accessibility children by
    * location, not by Z — the lab's rn-banner, every cover listed before the target it is drawn over, lab note LR4),
-   * also a sort check; never on the nodes a node provider lists (Compose's), whose order is kept as draw order. Printed
+   * also a sort check, never on the nodes a node provider lists (Compose's), whose order is kept as draw order; and, sorted or
+   * not, on every run whose drawing order the dump names (`drawOrderTold`), where which is on top IS told. Printed
    * by `ui_snapshot` with the node.
    * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md
    */

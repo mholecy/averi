@@ -1,6 +1,6 @@
 import { INPUT_ROLE, KEYBOARD_ROLE, rectArea, SCREEN_SIZED_FRACTION, STRUCTURAL_ROLES, type Rect, type UiNode } from '../adapters/types.js';
 import { rectWithin } from './geometry.js';
-import { listsNestedReadingOrder } from './reading-order.js';
+import { listsNestedReadingOrder, takesTap } from './reading-order.js';
 import { scrolls } from './scroll-containers.js';
 import { isInteractive } from './selectors.js';
 
@@ -187,13 +187,14 @@ function flattenedWrapper(node: UiNode, parent: Placed | undefined): boolean {
 }
 
 /**
- * `node` is a sibling that takes a tap (`UiNode.clickable`) and that the source tells is drawn after the target
- * (`UiNode.drawOrderTold`): no wrapper of the target's, which is drawn before what it holds, but what a tap there lands
- * on, whatever its frame. One that takes none keeps the frame excuses: a screen-sized host or a decoration lets the
- * target show and may let the touch through.
+ * `node` is a sibling that takes a tap (`UiNode.clickable`), over a target that takes one too, and the source tells it is
+ * drawn after the target (`UiNode.drawOrderTold`): no wrapper of the target's, which is drawn before what it holds, but
+ * what a tap there lands on instead. The frame excuses give way to it, and so does draw-order.ts's own-content rule where
+ * it reaches past the target. Over a target that takes no tap, a card's title under the card's own touch layer, the tap
+ * was never the target's to lose: the excuses stand.
  */
-const toldTapLayer = ({ node, at, parent }: Placed, target: Placed): boolean =>
-  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at;
+export const toldTapLayer = ({ node, at, parent }: Placed, target: Placed): boolean =>
+  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at && takesTap(target.node);
 
 /** `node` holds `sibling`, another node of some area, whole — or, given `slack`, to within that many tree units past each of its edges. */
 export const wrapsSibling = (node: UiNode, sibling: UiNode, slack = 0): boolean => {
@@ -220,5 +221,5 @@ export const FRAME_EXCUSES = {
   screenSizedHost: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target) && !isInteractive(placed.node) && screenSized(placed.node, screenArea),
   // `!isInteractive` is moot while `scrollable` is no interactive role (selectors.ts); it guards CONTENT_FRAMED_ROLES
   // growing one.
-  contentFramed: ({ node }: Placed, _target: Placed, _screenArea: number): boolean => !isInteractive(node) && node.children.length > 0 && CONTENT_FRAMED_ROLES.has(node.role),
+  contentFramed: (placed: Placed, target: Placed, _screenArea: number): boolean => !toldTapLayer(placed, target) && !isInteractive(placed.node) && placed.node.children.length > 0 && CONTENT_FRAMED_ROLES.has(placed.node.role),
 } as const satisfies Record<FrameRow, (placed: Placed, target: Placed, screenArea: number, ancestry: boolean) => boolean>;

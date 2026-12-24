@@ -145,7 +145,7 @@ export const LAB_SIMULATOR_PREFIX = 'averi-lab ';
 export const DEVICE_CHECK_SIMULATOR = '37956039-94EA-4F51-93E5-94F7723A4578';
 /** Whether `udid` is the device-check simulator, whatever its case: every lab guard and pattern refuses it. */
 export const isDeviceCheckSimulator = (udid: string): boolean => udid.toUpperCase() === DEVICE_CHECK_SIMULATOR;
-/** The lab's AVD (`adb emu avd name`), API 33: the one the live groups and the committed captures run on. */
+/** The lab's AVD (`adb emu avd name`), API 33: the one the live groups run on. */
 export const LAB_AVD = 'averi_lab';
 /** Every AVD of the lab's, API 33 and API 37 (backlog A192): a capture and a measurement take either (`opts.avds`). */
 export const LAB_AVDS: readonly string[] = [LAB_AVD, 'averi_lab37'];

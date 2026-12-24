@@ -422,7 +422,7 @@ is AOSP's, every classic ViewGroup's).
 - **Compose, and anything not location-sorted, stay on draw order.** A Compose sibling drawn over an earlier one with
   `zIndex` (or listed by a provider in another order) is read by its listing, as before. AndroidView interop — classic
   Views hosted inside Compose — sits under the provider's host, so it is never marked either, though AOSP sorts its own
-  ViewGroups.
+  ViewGroups; from API 34 on the dump tells its order (the A244 amendment).
 - A provider other than Compose (an `ExploreByTouchHelper` on a custom View) is caught by the same shape (any node of the
   class `android.view.View`); a WebView (`android.webkit.WebView`) is not, and its virtual DOM nodes are marked where they happen to
   be in location order: their overlaps then ask the eyes — a screenshot per tap, a refusal when the eyes cannot tell.
@@ -1154,14 +1154,23 @@ place, `UiNode.drawnAt`. In such a run:
 - a sibling listed before the target and drawn after it is a cover, its order told, wherever it overlaps the target
   apart (reading-order.ts#readingOrderOf): no gate on the centre, no screenshot, no `untold`. It is no content of the
   target's own, which is never listed before it;
-- a sibling drawn after the target that takes a tap of its own (clickable) is a cover whatever its frame: a bare layer, or
-  one that holds the target whole. A wrapper is drawn before what it holds (placed.ts#FRAME_EXCUSES);
+- over a target that takes a tap, a sibling drawn after it that takes one too (clickable) is a cover, a bare layer or a
+  list's frame among them, where it holds the target whole or reaches past it (placed.ts#toldTapLayer): the tap would be
+  the layer's. One lying whole in the target is the control the reply names (the A241 amendment);
+- a childless node the app named, drawn after the target it holds whole, is no wrapper of it, which is drawn before what
+  it holds: it draws, as any named leaf of such a run does (placed.ts#FRAME_EXCUSES), whether it takes a tap or not;
 - a sibling drawn before the target is beneath it, wherever listed: no cover, no control a moved tap keeps off, and no
   wrapper to ask about;
 - a sibling listed after it and drawn after it is judged as in any run, the own-content rule included.
 
-A layer that takes no tap and holds the target whole, drawn after it, keeps the frame excuses: it may be a decoration or a
-host that lets the target show and the touch through, and the dump does not say.
+Any other layer that takes no tap and holds the target whole, drawn after it (a screen-sized one, an unnamed frame), keeps
+the frame excuses: it may be a decoration or a host that lets the target show and the touch through, and the dump does not
+say. So does an unnamed touch layer over a target that takes no tap, a card's title under the card's own: the tap presses
+the card, as meant. A pixel assert reads a target through any bare touch layer over it in the same card
+(draw-order.ts#DrawOrder's `paintsOver`).
+
+Residuals: a touch layer of the target's exact frame drawn after it is not named; one drawn over it that is no sibling (a
+scrim beside the wrapper the target lies in, or inside a host) is judged by its frame, as before.
 
 The rules that ask only whether a run is one of real sibling Views (placed.ts#FRAME_EXCUSES's `structural`) see the mark
 as before. The tree, `ui_snapshot` and the selectors keep the order listed. Any other run is judged as before, API 33's

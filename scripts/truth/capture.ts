@@ -20,7 +20,7 @@ import { isMain } from '../is-main.js';
  * — never 8100/8101, the device-check simulator's — and a derived-data directory of its own) and the raw idb `ui
  * describe-all --json` list; probes with `idb ui tap`. Android: the raw `uiautomator dump /dev/tty` output; probes with
  * `adb -s <serial> shell input tap`; never restarts the adb server. The device must be the lab's — a simulator named
- * `averi-lab …` (never the device-check simulator), the `averi_lab` AVD — or the capture refuses before touching it
+ * `averi-lab …` (never the device-check simulator), one of the lab's AVDs (lab-device.ts#LAB_AVDS) — or the capture refuses before touching it
  * (lab-device.ts#IosLab.guard, #AndroidLab.guard); the manifest's device is what simctl / adb report, no label of
  * the caller's. `--family` keeps the cells of those families (schema.ts#FAMILIES), `--cells` those cells (both: the
  * named cells of those families; catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).

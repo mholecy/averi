@@ -79,7 +79,7 @@ export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: 
  * What a listing given in reading order says of a target's order against its siblings (`readingOrderOf`):
  * - `before`: the siblings listed BEFORE it that are drawn over it — covers the draw order alone would not give: the
  *   headings over it (`headingsOver`, their order `drawn`) and the controls whose order is not told (`peersOf`'s
- *   `before`); in the walk's order;
+ *   `before`), or, where the source tells the order, the siblings it draws after it (`toldOver`, `drawn`); in the walk's order;
  * - `unordered`, `listedBefore`, `coversAfter`: of the controls whose order the listing does not tell; `seenOver`,
  *   `seenUnder`: of those, the ones whose order a screenshot told (`peersOf`, its doc says each) — a heading is none
  *   of them.
@@ -115,7 +115,7 @@ export const NO_READING_ORDER: ReadingOrder = {
  * screen's bottom (`pinnedTargets`): a pinned bar is drawn over what scrolls under it, listed before it or not (the
  * pinned-bar cell's Continue, idb and WDA). Two kinds of sibling listed before it are drawn over it: a heading
  * (`headingsOver`), and a control whose order is not told (`peersOf`). The order SEEN (`seen`, ui-tree/seen-order.ts)
- * tells the second kind only.
+ * tells the second kind only. Where the source tells the order (`UiNode.drawOrderTold`), `toldOver` answers instead.
  */
 export function readingOrderOf(
   order: readonly Placed[],

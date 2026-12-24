@@ -44,7 +44,8 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect, direction: Lay
  * order the eyes tell; placed.ts's named leaf drawn) judge its overlapping children, not "listed later is drawn over".
  * A SORT CHECK, as the WDA parser's (wda-source.ts#markWdaDialect): a run of classic Views passes it, AOSP having
  * sorted it so, wherever its ancestors cut it (`compareByLocation`'s cut edge). A run that passes by chance is marked
- * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. The direction is each ViewGroup's
+ * too, and its overlaps ask the eyes; one that fails keeps its order as draw order. A run whose drawing order the dump
+ * names is not checked at all (the last paragraph but one). The direction is each ViewGroup's
  * own and the dump does not tell it, so either will do, but one for the WHOLE run: AOSP never sorts by both. Two children
  * side by side in one stripe, neither holding the other sideways, pass under one direction or the other however listed.
  * Classic runs that may fail:
@@ -54,7 +55,7 @@ export function compareByLocation(a: Rect, b: Rect, within: Rect, direction: Lay
  * - one AOSP sorted by its fallback, COMPARISON_STRATEGY_LOCATION (no stripes), its sort having thrown on the stripe
  *   comparator's intransitivity.
  *
- * Never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
+ * Without a drawing order named, never a node in `provided` — the nodes whose children a node provider lists (android-tree-dialect.ts#providesNodes:
  * Compose's, under a plain View with no ViewGroup child), in its own order, not AOSP's sort (AOSP sorts only a
  * ViewGroup with no provider, `addChildrenForAccessibility`): Compose lists its semantics children in composition order
  * — scroll-sticky's R before the header drawn over it, form-shared-id's field before the label drawn over its outline,
@@ -76,7 +77,10 @@ export function markLocationSorted<T extends UiNode>(tree: T, provided: Readonly
     const drawn = [...new Set(kids.map((kid) => drawingOrder.get(kid) ?? 0))].filter((at) => at > 0).sort((a, b) => a - b);
     if (drawn.length === kids.length) {
       const places = kids.map((kid) => drawn.indexOf(drawingOrder.get(kid)!));
-      Object.assign(node, kids.length >= 2 && { readingOrder: true, drawOrderTold: true });
+      if (kids.length >= 2) {
+        node.readingOrder = true;
+        node.drawOrderTold = true;
+      }
       if (places.some((at, i) => at !== i)) kids.forEach((kid, i) => (kid.drawnAt = places[i]));
       continue;
     }
