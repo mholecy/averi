@@ -12,6 +12,8 @@
 > `1234` would join two numbers: such a space, a fraction's digits then another number (`1,234 567`), an IBAN's groups
 > of four and a space between letters stay strict, and a space the reading has and the copy lacks
 > never passes. Named as the whole number (`12 345 vs 12345`), not as an invisible space.
+> **2026-12-24:** on macOS 27.3 Vision reads the NBSP of `1 234,56 €` as a space, so `H` no longer reproduces below; `I`
+> (narrow NBSP) does, and calibrates the note alone (scripts/truth/calibration.json).
 
 Lab note OC2. **Found 2026-10-16** by the golden mode's `ocr` rows on the real pixels (phase 4: scripts/differential/
 golden.ts, golden-spec/text.ts; the host's macOS Vision recognizer, averi's own, reading the captured screenshot) over

@@ -1096,5 +1096,5 @@ Measured: 11 checks fixed (K, V, I tap and colour; T, B, W, L and M colour), 0 o
   clear, as K, V and I did.
 - **The slack is a number measured on two cells.** A labelled accessible View that is no link, laid out as one on a row
   that holds its title, reads as one: the pair's order is then asked of a screenshot.
-- **rn-row is not in the golden corpus on iOS**: its P is faded at the top (the record's index.txt). It waits for a
-  capture of the moved cell; the replays run on the record until then (tests/verify/eyes-listed-beside-wda.test.ts).
+- **idb lists none of rn-row's rows**, bare Views all, only their titles and links (captured 2026-12-24): every call on
+  one says not found.

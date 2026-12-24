@@ -146,6 +146,8 @@ describe('over every iOS tree of the committed fixtures: the untold covers liste
       'rn-banner.wda.json: lab.rn-banner.T.cover under lab.rn-banner.T',
       'rn-banner.wda.json: lab.rn-banner.U.cover under lab.rn-banner.U',
       'rn-banner.wda.json: lab.rn-banner.C under lab.rn-banner.C.cover',
+      // A230: K's link is a real cover, over the row's centre; the links of the other rows miss it.
+      'rn-row.wda.json: lab.rn-row.K under Zrušiť filter',
     ]);
   });
 });

@@ -1,0 +1,134 @@
+{
+  "cell": "rn-row",
+  "events": [],
+  "frames": {
+    "B": {
+      "height": 24,
+      "width": 340,
+      "x": 31,
+      "y": 332
+    },
+    "B.link": {
+      "height": 32,
+      "width": 67,
+      "x": 292,
+      "y": 328
+    },
+    "H": {
+      "height": 46,
+      "width": 340,
+      "x": 31,
+      "y": 166
+    },
+    "H.link": {
+      "height": 44,
+      "width": 67,
+      "x": 292,
+      "y": 168
+    },
+    "K": {
+      "height": 32,
+      "width": 160,
+      "x": 31,
+      "y": 668
+    },
+    "K.link": {
+      "height": 44,
+      "width": 144,
+      "x": 39,
+      "y": 662
+    },
+    "L": {
+      "height": 32,
+      "width": 340,
+      "x": 31,
+      "y": 500
+    },
+    "L.link": {
+      "height": 44,
+      "width": 67,
+      "x": 292,
+      "y": 494
+    },
+    "M": {
+      "height": 32,
+      "width": 160,
+      "x": 211,
+      "y": 752
+    },
+    "M.link": {
+      "height": 44,
+      "width": 68,
+      "x": 299,
+      "y": 746
+    },
+    "N": {
+      "height": 32,
+      "width": 340,
+      "x": 31,
+      "y": 584
+    },
+    "N.link": {
+      "height": 44,
+      "width": 67,
+      "x": 292,
+      "y": 578
+    },
+    "P": {
+      "height": 44,
+      "width": 340,
+      "x": 31,
+      "y": 80
+    },
+    "P.link": {
+      "height": 15.666664123535156,
+      "width": 67,
+      "x": 292,
+      "y": 94.3333330154419
+    },
+    "S": {
+      "height": 32,
+      "width": 160,
+      "x": 31,
+      "y": 752
+    },
+    "S.link": {
+      "height": 44,
+      "width": 68,
+      "x": 119,
+      "y": 746
+    },
+    "T": {
+      "height": 32,
+      "width": 340,
+      "x": 31,
+      "y": 248
+    },
+    "T.link": {
+      "height": 44,
+      "width": 67,
+      "x": 292,
+      "y": 242
+    },
+    "W": {
+      "height": 32,
+      "width": 160,
+      "x": 31,
+      "y": 416
+    },
+    "W.link": {
+      "height": 44,
+      "width": 67,
+      "x": 112,
+      "y": 410
+    }
+  },
+  "ready": true,
+  "scale": 3,
+  "screen": {
+    "height": 874,
+    "width": 402,
+    "x": 0,
+    "y": 0
+  }
+}

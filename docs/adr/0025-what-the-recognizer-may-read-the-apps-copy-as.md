@@ -23,7 +23,8 @@ Amended 2026-12-11 (A195): every match of a `match` pattern, folded or not, runs
   per-character fold can only drop something OFF a character; it cannot say "read as other characters".
 - docs/bugs/2026-10-16-lab-ios-ocr-assert-fails-on-an-amount-whose-nbsp-thousands-separator-the-recognizer-reads-as-
   nothing.md (OC2): on iOS Vision reads `1 234,56 €` (NBSP) as `1234,56 €` and `−12 345,00 EUR` (narrow NBSP) as
-  `-12345,00 EUR` — SF's narrow gap is no word break to it. A fold never drops a space.
+  `-12345,00 EUR` — SF's narrow gap is no word break to it (on macOS 27.3 the NBSP is read as a
+  space, the narrow one still not). A fold never drops a space.
 - The recognizer's languages are no lever (measured in OC1's note on macOS 27.0.1): `sk-SK` is not among Vision's
   languages, and `cs-CZ` or `["cs-CZ", "en-US"]` read exactly what `en-US` reads, OC2's amount included.
 - Neither difference can be made symmetric safely: a canonical `L' → L` passes expected `L'Oréal` on a reading
@@ -78,8 +79,8 @@ is named. A unit's ways:
    `L'…`. Remedy: write `L'?` in the pattern, or assert `text`. No measured row.
 2. **R2 — the UNREAD guard.** The parity table's guard (`text-parity.ts#looseForm`, containment on a lossy form) has
    the fold only — no misreadings, no dropped separators: a single-part row whose `Ľ` is read `L'` or whose `ĺ` is
-   read `í`, and a single-part amount read without its thousands separator (`1 234,56 €` read `1234,56 €` — on iOS,
-   every such amount anchor), read OCCLUDED before the drift check is reached (the `Ľ` row and the amount pinned in
+   read `í`, and a single-part amount read without its thousands separator (`12 345,00` read `12345,00` — on iOS,
+   an amount with a narrow NBSP, and before macOS 27.3 one with an NBSP), read OCCLUDED before the drift check is reached (the `Ľ` row and the amount pinned in
    tests/verify/text-parity.test.ts). It fails safe — UNREAD, never a false pass — but the copy goes unchecked. A
    combined row with another part read whole reaches the drift check, which forgives it. Fix when a row is measured.
 3. **R3 — two numbers side by side, each in grouped shape** — a phone number in groups of three (`+421 905 123
@@ -89,7 +90,8 @@ is named. A unit's ways:
 ## Consequences
 
 - Golden with OCR against `73549ce7`: exactly ten rows turn green (text-sample B and C on idb, WDA and Android; H and
-  I on idb and WDA); nothing else changed. calibrate: OC1 and OC2 CALIBRATED.
+  I on idb and WDA); nothing else changed. calibrate: OC1 and OC2 CALIBRATED. Since 2026-12-24 OC2 is calibrated on I
+  alone: Vision on macOS 27.3 reads H's NBSP as a space, where 27.0.1 read nothing.
 - `ocr-fold.ts`'s exported surface shrinks: two functions out (`differsOnlyByOcrFold`, `foldDifference`), one in
   (`readingDifference`, with its type `RecognizerDifference`); `ocrFold`, `ocrFoldPattern`, `foldFree`, `readingFolds`,
   `foldReason` and `namePairs` were then unchanged in use (`namePairs` of no pair names the composed-vs-decomposed

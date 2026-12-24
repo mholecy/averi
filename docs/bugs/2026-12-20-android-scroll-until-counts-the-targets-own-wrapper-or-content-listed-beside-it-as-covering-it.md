@@ -21,11 +21,8 @@
 >   about as on Android: rn-row T, B, W and L pass. The wrapper is not asked about; the covers K, V and I, which read as
 >   clear there, are a bug of their own:
 >   docs/bugs/2026-12-23-lab-ios-wda-taps-a-react-native-target-under-a-cover-that-holds-it-whole.md.
-> - Owed: rn-row in the iOS corpus. Its P is faded at the top in the record, and the cell now starts lower on iOS. The
->   owner's command, the React Native lab app built from this source and installed on the lab simulator first
->   (fixtures/apps/rn/README.md):
->   `node --import tsx scripts/truth/capture.ts --udid <lab simulator> --app react-native --cells rn-row --out tests/fixtures/truth/ios-rn-iphone17-ios27`.
->   That run's manifest names the simulator "averi-lab iPhone 17"; another device needs an `--out` of its own.
+> - rn-row is in the iOS corpus since 2026-12-24, captured by the owner after the cell was moved clear of the top edge's
+>   fade. Under idb no row of it is listed (bare Views): not found, never a wrong tap.
 
 **Found 2026-12-20** by an agent verifying a React Native app through the installed averi 1.0.0 (npm), on macOS
 (Darwin 27.3), an Android emulator (API 37), React Native 0.86 on the New Architecture (Fabric). Reported from the
