@@ -48,7 +48,9 @@ import type { GestureBand } from './types.js';
  * (docs/truth/live-records/ios-measure/a219-*): the iPhone Air (420x912), 68,
  * its clock drawn at y 31 to 46; the iPad mini (744x1133) and the 11-inch
  * iPad Pro (M5, 834x1210), 32, their clock and icons ending at 22.5. Where the
- * bar's hit area ends on those three is not probed. Not in it, stated: every
+ * bar's hit area ends on those three is not probed, nor is another runtime:
+ * a tap on the app's own bar above the inset there is refused, the safe
+ * direction. Not in it, stated: every
  * other iPad, which gets `IOS_MIN_STATUS_BAND`: not measured.
  */
 const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
@@ -73,9 +75,9 @@ const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
  * the classic status bar's height and the smallest any iOS device has in
  * portrait — so the band never reaches into a navigation bar on a screen it
  * was not measured on, and a point in the top 20 pt, which every status bar
- * takes, is still caught. Residual, stated: on such a screen (an iPad not measured,
- * a Dynamic Island model newer than the table) a point between 20 pt and
- * its real inset is judged on screen.
+ * takes, is still caught. Residual, stated: on such a screen (an iPad not
+ * measured, a Dynamic Island model newer than the table) a point between
+ * 20 pt and its real inset is judged on screen.
  */
 export const IOS_MIN_STATUS_BAND = 20;
 
@@ -83,8 +85,8 @@ export const IOS_MIN_STATUS_BAND = 20;
  * The status band of a screen of this size held upright (its shorter side
  * as the width): `IOS_SAFE_AREA_TOPS`, else `IOS_MIN_STATUS_BAND`. The band
  * belongs to the portrait screen; a judgement in a landscape box cuts none
- * (an iPhone hides its status bar there; an iPad's landscape bar is not
- * seen, stated). Residual: an app that hides its status bar (a full-screen
+ * (an iPhone hides its status bar there; an iPad draws its own, the inset 32
+ * on the two measured, and a point on it is judged on screen: stated). Residual: an app that hides its status bar (a full-screen
  * player or game) has tap targets in the band refused — the safe direction.
  */
 export function iosStatusBand(screen: { width: number; height: number }): number {

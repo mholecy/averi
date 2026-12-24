@@ -126,8 +126,8 @@ describe('side-cache.ts — the harness the runs depend on (harnessImports, harn
 });
 
 describe('side-cache.ts — this host (thisHost): the probe golden decides by, and the recognizer that reads', () => {
-  /** A host whose swiftc answers `toolchain`, whose probe reads `reading`, whose sw_vers answers `build` (or fails). */
-  const host = (toolchain: string, reading: string, build?: string) => {
+  /** A host whose swiftc answers `toolchain`, whose probe reads `reading` (a list: one a run, the last again), whose sw_vers answers `build` (or fails). */
+  const host = (toolchain: string, reading: string | string[], build?: string) => {
     const probed: string[] = [];
     const exec = async (cmd: string, args: string[]) => {
       const out = (s: string) => ({ stdout: Buffer.from(s), stderr: '' });
@@ -142,7 +142,8 @@ describe('side-cache.ts — this host (thisHost): the probe golden decides by, a
         return out(`${build}\n`);
       }
       probed.push(args[0]);
-      return out(reading);
+      const readings = [reading].flat();
+      return out(readings[Math.min(probed.length, readings.length) - 1]);
     };
     return { exec, probed };
   };
@@ -165,6 +166,12 @@ describe('side-cache.ts — this host (thisHost): the probe golden decides by, a
       node: process.version,
       ocr: { skipped: 'Vision answers nilError (it does not run here: a sandbox)' },
     });
+  });
+
+  it.skipIf(process.platform !== 'darwin')('Vision refusing once, then reading: asked — a passing refusal is no host without a recognizer', async () => {
+    const h = host(toolchain, ['ERROR Error Domain=x Code=9 "nilError"\n', 'LOGIN\n'], '26A100');
+    expect((await thisHost(h.exec)).ocr).toEqual({ asked: `${toolchain.trim()}; macOS 26A100` });
+    expect(h.probed).toHaveLength(2);
   });
 });
 
