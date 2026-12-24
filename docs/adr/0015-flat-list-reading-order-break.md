@@ -1155,7 +1155,7 @@ place, `UiNode.drawnAt`. In such a run:
   apart (reading-order.ts#readingOrderOf): no gate on the centre, no screenshot, no `untold`. It is no content of the
   target's own, which is never listed before it;
 - over a target that takes a tap, a sibling drawn after it that takes one too (clickable) is a cover, a bare layer or a
-  list's frame among them, where it holds the target whole or reaches past it (placed.ts#toldTapLayer): the tap would be
+  list's frame among them, and over any target one of the screen's size (a scrim, a sheet's host), where it holds the target whole or reaches past it (placed.ts#toldTapLayer): the tap would be
   the layer's. One lying whole in the target is the control the reply names (the A241 amendment);
 - a childless node the app named, drawn after the target it holds whole, is no wrapper of it, which is drawn before what
   it holds: it draws, as any named leaf of such a run does (placed.ts#FRAME_EXCUSES), whether it takes a tap or not;

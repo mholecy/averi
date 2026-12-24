@@ -191,10 +191,11 @@ function flattenedWrapper(node: UiNode, parent: Placed | undefined): boolean {
  * drawn after the target (`UiNode.drawOrderTold`): no wrapper of the target's, which is drawn before what it holds, but
  * what a tap there lands on instead. The frame excuses give way to it, and so does draw-order.ts's own-content rule where
  * it reaches past the target. Over a target that takes no tap, a card's title under the card's own touch layer, the tap
- * was never the target's to lose: the excuses stand.
+ * was never the target's to lose: the excuses stand, but for a layer of the screen's size (a scrim, a sheet's host),
+ * which is no card's.
  */
-export const toldTapLayer = ({ node, at, parent }: Placed, target: Placed): boolean =>
-  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at && takesTap(target.node);
+export const toldTapLayer = ({ node, at, parent }: Placed, target: Placed, screenArea: number): boolean =>
+  node.clickable === true && parent !== undefined && parent === target.parent && parent.node.drawOrderTold === true && at > target.at && (takesTap(target.node) || fillsScreen(node.rect, screenArea));
 
 /** `node` holds `sibling`, another node of some area, whole — or, given `slack`, to within that many tree units past each of its edges. */
 export const wrapsSibling = (node: UiNode, sibling: UiNode, slack = 0): boolean => {
@@ -216,10 +217,10 @@ export type FrameRow = 'structural' | 'screenSizedHost' | 'contentFramed';
 export const FRAME_EXCUSES = {
   structural: (placed: Placed, target: Placed, screenArea: number, ancestry: boolean): boolean => {
     const { node, parent } = placed;
-    return !toldTapLayer(placed, target) && STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node)));
+    return !toldTapLayer(placed, target, screenArea) && STRUCTURAL_ROLES.has(node.role) && !node.label && !node.value && ((node.children.length === 0 && (!node.identifier || parent === undefined || !listsNestedReadingOrder(parent, ancestry) || flattenedWrapper(node, parent))) || holdsWhole(node, target, screenArea) || (!node.identifier && framesOnly(node)));
   },
-  screenSizedHost: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target) && !isInteractive(placed.node) && screenSized(placed.node, screenArea),
+  screenSizedHost: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target, screenArea) && !isInteractive(placed.node) && screenSized(placed.node, screenArea),
   // `!isInteractive` is moot while `scrollable` is no interactive role (selectors.ts); it guards CONTENT_FRAMED_ROLES
   // growing one.
-  contentFramed: (placed: Placed, target: Placed, _screenArea: number): boolean => !toldTapLayer(placed, target) && !isInteractive(placed.node) && placed.node.children.length > 0 && CONTENT_FRAMED_ROLES.has(placed.node.role),
+  contentFramed: (placed: Placed, target: Placed, screenArea: number): boolean => !toldTapLayer(placed, target, screenArea) && !isInteractive(placed.node) && placed.node.children.length > 0 && CONTENT_FRAMED_ROLES.has(placed.node.role),
 } as const satisfies Record<FrameRow, (placed: Placed, target: Placed, screenArea: number, ancestry: boolean) => boolean>;

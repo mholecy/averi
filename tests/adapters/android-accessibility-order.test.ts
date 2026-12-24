@@ -466,8 +466,25 @@ describe('what a told order says of a sibling over the target (backlog A244)', (
     const card = (id: string): UiNode => parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[100,600][1000,800]">${v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView')}${v(id, '[100,600][1000,800]', 2)}</node></node></hierarchy>`);
     const bare = card('');
     expect(drawOrder(bare).exposure(byId(bare, 'T'), bare.rect).covers).toEqual([]);
+    const scrim = v('scrim', '[0,100][1080,2220]', 2);
+    expect(judge(v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView'), scrim).covers).toEqual(['scrim']); // the screen's size: no card's layer
     const named = card('press');
     expect(drawOrder(named).paintsOver(byId(named, 'T'), named.rect)).toEqual([]);
+  });
+
+  it.each([
+    ['bare', '', []],
+    ['with a text of its own', '<node class="android.widget.TextView" text="Promo" bounds="[150,740][600,790]"/>', ['over']],
+  ])('pixels in a card under a touch layer %s, order named or not', (_, inside, covers) => {
+    for (const order of [(n: number) => `drawing-order="${n}"`, () => '']) {
+      const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[50,500][1030,1100]"><node class="android.widget.TextView" resource-id="T" text="Title" bounds="[150,650][600,720]" ${order(1)}/><node class="android.view.ViewGroup" resource-id="over" clickable="true" bounds="[100,600][1000,1000]" ${order(2)}>${inside}</node></node></node></hierarchy>`);
+      expect(drawOrder(tree).paintsOver(byId(tree, 'T'), tree.rect).map((c) => c.node.identifier)).toEqual(covers);
+    }
+  });
+
+  it('an image that takes a tap paints: a pixel cover', () => {
+    const tree = parseDump(`<hierarchy rotation="0"><node class="android.widget.FrameLayout" bounds="[0,0][1080,2220]"><node class="android.view.ViewGroup" bounds="[50,500][1030,1100]">${v('T', '[150,650][600,720]', 1, 'text="Title"', 'android.widget.TextView')}${v('img', '[100,600][1000,1000]', 2, 'clickable="true"', 'android.widget.ImageView')}</node></node></hierarchy>`);
+    expect(drawOrder(tree).paintsOver(byId(tree, 'T'), tree.rect).map((c) => c.node.identifier)).toEqual(['img']);
   });
 
   it('a screen-sized one that takes a tap is a cover; one that takes none keeps the frame excuse', () => {
