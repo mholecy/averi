@@ -4,6 +4,7 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sleep } from '../../src/util/sleep.js';
 
 /**
  * Whether the golden mode's `ocr` rows can be asked on this host (golden.ts#ocrAvailability) — decided by the HARNESS's
@@ -53,10 +54,15 @@ export interface ProbeOutcome {
 export function ocrSkip(o: ProbeOutcome): string | undefined {
   if (o.platform !== 'darwin') return `the macOS recognizer: this host is ${o.platform}`;
   if (o.compiler !== undefined && o.compiler.code === 'ENOENT') return 'no swiftc on this host (ENOENT)';
-  // Only the probe's own error line (PROBE_SWIFT: `ERROR <error>` on stdout): a string Vision READ can never skip.
-  if (o.run !== undefined && 'stdout' in o.run && /^ERROR .*\bnilError\b/m.test(o.run.stdout)) return 'Vision answers nilError (it does not run here: a sandbox)';
+  if (visionRefused(o)) return 'Vision answers nilError (it does not run here: a sandbox)';
   return undefined;
 }
+
+/**
+ * Whether Vision answered the probe `nilError`. Only the probe's own error line (PROBE_SWIFT: `ERROR <error>` on
+ * stdout) says so: a string Vision READ never does.
+ */
+const visionRefused = (o: ProbeOutcome): boolean => o.run !== undefined && 'stdout' in o.run && /^ERROR .*\bnilError\b/m.test(o.run.stdout);
 
 type HostExec = (cmd: string, args: string[]) => Promise<{ stdout: Buffer; stderr: string }>;
 
@@ -105,9 +111,20 @@ const OCR_PROBE_PNG = fileURLToPath(new URL('../../tests/fixtures/truth/ios-ipho
 /**
  * The harness's probe (probeRecognizer on its own image): one probe decides both whether the `ocr` rows are asked and
  * the host that calibrate's side cache is keyed by, run by each process: a run whose process decided otherwise than the
- * key's is not kept (side-cache.ts#decidedAsHost).
+ * key's is not kept (side-cache.ts#decidedAsHost). Asked again, REFUSAL_WAITS_MS apart, while Vision refuses: under
+ * load it refuses now and then a process it reads for a moment later, and a sandbox refuses every time.
  */
-export const probeHarness = (exec: HostExec): Promise<ProbeOutcome> => probeRecognizer(exec, OCR_PROBE_PNG);
+export async function probeHarness(exec: HostExec): Promise<ProbeOutcome> {
+  let outcome = await probeRecognizer(exec, OCR_PROBE_PNG);
+  for (const ms of REFUSAL_WAITS_MS) {
+    if (!visionRefused(outcome)) break;
+    await sleep(ms);
+    outcome = await probeRecognizer(exec, OCR_PROBE_PNG);
+  }
+  return outcome;
+}
+/** The waits before the second and the third probe of a host whose Vision refuses. */
+const REFUSAL_WAITS_MS = [250, 1000] as const;
 
 /**
  * What golden does with the probe's verdict (golden.ts#ocrAvailability): `ask` the rows (no reason to skip), `skip`

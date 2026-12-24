@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { GoldenCheck } from '../../scripts/differential/golden.js';
 import { WORKING_TREE } from '../../scripts/truth/side-run.js';
-import { decidedAsHost, harnessDigest, harnessImports, sideCache, sideKeys, thisHost, type Host, type LoadedRun } from '../../scripts/truth/side-cache.js';
+import { decidedAsHost, goldenEnv, harnessDigest, harnessImports, sideCache, sideKeys, thisHost, type Host, type LoadedRun } from '../../scripts/truth/side-cache.js';
 
 const HOST: Host = { node: 'v26.0.0', ocr: { asked: 'swift-driver version: 1.120.5 Apple Swift version 6.2; macOS 26A100' } };
 
@@ -126,8 +126,8 @@ describe('side-cache.ts — the harness the runs depend on (harnessImports, harn
 });
 
 describe('side-cache.ts — this host (thisHost): the probe golden decides by, and the recognizer that reads', () => {
-  /** A host whose swiftc answers `toolchain`, whose probe reads `reading`, whose sw_vers answers `build` (or fails). */
-  const host = (toolchain: string, reading: string, build?: string) => {
+  /** A host whose swiftc answers `toolchain`, whose probe reads `reading` (a list: one a run, the last again), whose sw_vers answers `build` (or fails). */
+  const host = (toolchain: string, reading: string | string[], build?: string) => {
     const probed: string[] = [];
     const exec = async (cmd: string, args: string[]) => {
       const out = (s: string) => ({ stdout: Buffer.from(s), stderr: '' });
@@ -142,7 +142,8 @@ describe('side-cache.ts — this host (thisHost): the probe golden decides by, a
         return out(`${build}\n`);
       }
       probed.push(args[0]);
-      return out(reading);
+      const readings = [reading].flat();
+      return out(readings[Math.min(probed.length, readings.length) - 1]);
     };
     return { exec, probed };
   };
@@ -165,6 +166,12 @@ describe('side-cache.ts — this host (thisHost): the probe golden decides by, a
       node: process.version,
       ocr: { skipped: 'Vision answers nilError (it does not run here: a sandbox)' },
     });
+  });
+
+  it.skipIf(process.platform !== 'darwin')('Vision refusing once, then reading: asked — a passing refusal is no host without a recognizer', async () => {
+    const h = host(toolchain, ['ERROR Error Domain=x Code=9 "nilError"\n', 'LOGIN\n'], '26A100');
+    expect((await thisHost(h.exec)).ocr).toEqual({ asked: `${toolchain.trim()}; macOS 26A100` });
+    expect(h.probed).toHaveLength(2);
   });
 });
 
@@ -220,11 +227,20 @@ describe('side-cache.ts — the cache on disk (sideCache)', () => {
   });
 });
 
+/** HOST where Vision does not run. */
+const SKIPPED: Host = { ...HOST, ocr: { skipped: 'Vision answers nilError' } };
+
+describe('side-cache.ts — the environment a side runs in (goldenEnv)', () => {
+  it('a host that asks the ocr rows requires them of every side; one that skips them leaves the environment as it is', () => {
+    expect(goldenEnv(HOST, { PATH: '/bin' })).toEqual({ PATH: '/bin', GOLDEN_OCR: 'require' });
+    expect(goldenEnv(SKIPPED, { PATH: '/bin' })).toEqual({ PATH: '/bin' });
+  });
+});
+
 describe("side-cache.ts — a run decided as the key's host (decidedAsHost)", () => {
   const ocr = (skipped?: string): GoldenCheck => ({ recording: 'r', target: 't', verb: 'ocr', reply: 'r', ...(skipped !== undefined && { skipped }) }) as GoldenCheck;
   const tap = { recording: 'r', target: 't', verb: 'tap', reply: 'r' } as GoldenCheck;
   const run = (...checks: GoldenCheck[]): LoadedRun => ({ checks: new Map(checks.map((c, i) => [`${i}`, c])) });
-  const SKIPPED: Host = { ...HOST, ocr: { skipped: 'Vision answers nilError' } };
 
   it('the host asks the rows: a run that asked them all fits; one that skipped any does not', () => {
     expect(decidedAsHost(run(tap, ocr(), ocr()), HOST)).toBe(true);
