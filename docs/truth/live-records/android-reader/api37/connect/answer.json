@@ -1,0 +1,132 @@
+{
+ "leg": "connect",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "secs": 3,
+ "judged": {
+  "verdict": "PASS",
+  "why": "connected 20 of 20, start 80 ms, connect 5 ms; a read at once gave a tree 18 times"
+ },
+ "readings": [
+  {
+   "ok": true,
+   "startMs": 132,
+   "connectMs": 9,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 77,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 80,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 80,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 79,
+   "connectMs": 6,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 76,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 74,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 75,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 74,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 82,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 81,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 80,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 80,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 81,
+   "connectMs": 6,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 84,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 81,
+   "connectMs": 6,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 83,
+   "connectMs": 6,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 81,
+   "connectMs": 5,
+   "first": "null-root: null root node"
+  },
+  {
+   "ok": true,
+   "startMs": 82,
+   "connectMs": 4,
+   "first": "null-root: null root node"
+  },
+  {
+   "ok": true,
+   "startMs": 80,
+   "connectMs": 6,
+   "first": "a tree"
+  }
+ ],
+ "missing": []
+}

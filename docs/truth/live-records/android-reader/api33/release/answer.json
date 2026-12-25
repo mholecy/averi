@@ -1,0 +1,112 @@
+{
+ "leg": "release",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 48,
+ "judged": {
+  "verdict": "PASS",
+  "why": "20 of 20 dumps after it let go"
+ },
+ "readings": [
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "asked",
+   "holds": false,
+   "ok": true
+  },
+  {
+   "by": "idle",
+   "holds": false,
+   "ok": true
+  }
+ ],
+ "missing": []
+}

@@ -1,0 +1,46 @@
+{
+ "leg": "holder",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 4,
+ "judged": {
+  "verdict": "PASS",
+  "why": "3 of 3 refusals said another process holds UiAutomation, not which; once it let go: connected; during a dump: busy"
+ },
+ "readings": [
+  {
+   "holder": "a reader",
+   "kind": "busy",
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+  },
+  {
+   "holder": "a reader",
+   "kind": "busy",
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+  },
+  {
+   "holder": "a reader",
+   "kind": "busy",
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+  },
+  {
+   "note": "a dump while a reader holds",
+   "said": "Killed",
+   "holders": [
+    "25578 app_process / dev.averi.reader.AveriReader 60000",
+    "25597 app_process / dev.averi.reader.AveriReader 60000"
+   ]
+  },
+  {
+   "holder": "none",
+   "kind": "connected",
+   "said": ""
+  },
+  {
+   "note": "a reader while a dump holds",
+   "kind": "busy",
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@89a95f4already registered!",
+   "dump": "a tree"
+  }
+ ],
+ "missing": []
+}

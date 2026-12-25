@@ -1,0 +1,537 @@
+{
+ "leg": "timing",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "secs": 49,
+ "judged": {
+  "verdict": "PASS",
+  "why": "walk and transfer 4 and 8.5 ms (at most 150); quiet 8 ms against the dump's 1981, after a tap 1036 against 1983"
+ },
+ "readings": [
+  {
+   "what": "quiet open",
+   "by": "dump",
+   "hostMs": 1997
+  },
+  {
+   "what": "quiet open",
+   "by": "dump",
+   "hostMs": 1970
+  },
+  {
+   "what": "quiet open",
+   "by": "dump",
+   "hostMs": 1965
+  },
+  {
+   "what": "quiet open",
+   "by": "dump",
+   "hostMs": 1950
+  },
+  {
+   "what": "quiet open",
+   "by": "dump",
+   "hostMs": 1971
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 12,
+   "quiet": 0,
+   "walk": 8,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 5,
+   "quiet": 0,
+   "walk": 3,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 4,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 4,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 4,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 3,
+   "quiet": 0,
+   "walk": 2,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once open",
+   "by": "reader",
+   "hostMs": 2,
+   "quiet": 0,
+   "walk": 1,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "dump",
+   "hostMs": 2012
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "dump",
+   "hostMs": 1986
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "dump",
+   "hostMs": 1983
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "dump",
+   "hostMs": 1978
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "dump",
+   "hostMs": 1984
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 20,
+   "quiet": 0,
+   "walk": 17,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 15,
+   "quiet": 0,
+   "walk": 13,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 11,
+   "quiet": 0,
+   "walk": 10,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 10,
+   "quiet": 0,
+   "walk": 9,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 9,
+   "quiet": 0,
+   "walk": 8,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "quiet form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 8,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 7,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 5,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "at once form-basic",
+   "by": "reader",
+   "hostMs": 7,
+   "quiet": 0,
+   "walk": 6,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "dump",
+   "hostMs": 1983
+  },
+  {
+   "what": "after a tap",
+   "by": "dump",
+   "hostMs": 1987
+  },
+  {
+   "what": "after a tap",
+   "by": "dump",
+   "hostMs": 1975
+  },
+  {
+   "what": "after a tap",
+   "by": "dump",
+   "hostMs": 1983
+  },
+  {
+   "what": "after a tap",
+   "by": "dump",
+   "hostMs": 1985
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1038,
+   "quiet": 1004,
+   "walk": 31,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1035,
+   "quiet": 1000,
+   "walk": 32,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1035,
+   "quiet": 1001,
+   "walk": 31,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1036,
+   "quiet": 1002,
+   "walk": 31,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1036,
+   "quiet": 1001,
+   "walk": 33,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1035,
+   "quiet": 1002,
+   "walk": 30,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1033,
+   "quiet": 1001,
+   "walk": 30,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1036,
+   "quiet": 1004,
+   "walk": 30,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1036,
+   "quiet": 1002,
+   "walk": 32,
+   "during": 0,
+   "connect": 0
+  },
+  {
+   "what": "after a tap",
+   "by": "reader",
+   "hostMs": 1031,
+   "quiet": 1000,
+   "walk": 29,
+   "during": 0,
+   "connect": 0
+  }
+ ],
+ "missing": []
+}

@@ -1,0 +1,1404 @@
+{
+ "leg": "trees",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 340,
+ "judged": {
+  "verdict": "PASS",
+  "why": "87 of 87 cells the same as averi reads them, 87 character for character, by a reader that held through the launch; 35 with no tree read before the launch"
+ },
+ "readings": [
+  {
+   "cell": "open",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 1,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "card-tall",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 2,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "open-disabled",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 3,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "sheet-medium",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 4,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "alert-dim",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 5,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "dialog-fullscreen",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 6,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "bottom-sheet-dialog",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 7,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "dialog-views-fullscreen",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 8,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "dialog-carousel-cut",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 9,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "dialog-carousel-lazy",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 10,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-basic",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 11,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-errors",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 12,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-keyboard",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 13,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-keyboard-floating",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 14,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-prefilled",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 15,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-picker",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 16,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-shared-id",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 17,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-format",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 18,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-grouped",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 19,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "form-focus-prefix",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 20,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-bounded",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 21,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-sticky",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 22,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-bounded-flush",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 23,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-sticky-cut",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 24,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-sticky-rest",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 25,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-sticky-view",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 26,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-top-edge",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 27,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-top-edge-end",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 28,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-in-list",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 29,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "scroll-collapsing",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 30,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-in-list-cut",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 31,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-lazy",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 32,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-recycler",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 33,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-lazy-free",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 34,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "carousel-recycler-free",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 35,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "bands",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 36,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "pinned-bar",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 37,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "tabbar-floating",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 38,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "fab",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 39,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "own-parts",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 40,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "text-sample",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 41,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "text-under-bar",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 42,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "text-nav-cut",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 43,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "held-no",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 44,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "held-no-spinner",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 45,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-banner",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 46,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-drawn-over",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 47,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 48,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-actionbar-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 49,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-dialog-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 50,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 51,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-actionbar-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 52,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-dialog-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 53,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-autocomplete",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 54,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 55,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 56,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 57,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 58,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-fling",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 59,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-collapse",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 60,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-fling-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 61,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-chrome-collapse-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 62,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-edge-collapse",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 63,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-list-swap",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 64,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-edge-collapse-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 65,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-list-swap-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 66,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-toolbar",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 67,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-actionmode",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 68,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-toolbar-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 69,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-appcompat-actionmode-two",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 70,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-password-reveal",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 71,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-secure",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 72,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "views-nested",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 73,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "keypad-static",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 74,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "keypad-shuffle",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 75,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "keypad-shuffle-late",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 76,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "keypad-slide",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 77,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-field",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 78,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-banner",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 79,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-format",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 80,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-format-eager",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 81,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-banner-role",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 82,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-spinner",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 83,
+     "primed": false,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-disabled",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 84,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-wrapper",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 85,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-row",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 86,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  },
+  {
+   "cell": "rn-rtl",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "attempts": [
+    {
+     "connection": 87,
+     "primed": true,
+     "equal": true,
+     "verbatim": true,
+     "differences": [],
+     "count": 0
+    }
+   ]
+  }
+ ],
+ "missing": []
+}

@@ -1,0 +1,132 @@
+{
+ "leg": "connect",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 4,
+ "judged": {
+  "verdict": "PASS",
+  "why": "connected 20 of 20, start 93 ms, connect 4 ms; a read at once gave a tree 20 times"
+ },
+ "readings": [
+  {
+   "ok": true,
+   "startMs": 242,
+   "connectMs": 10,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 98,
+   "connectMs": 7,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 99,
+   "connectMs": 7,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 110,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 83,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 95,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 91,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 95,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 94,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 91,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 88,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 90,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 4,
+   "first": "a tree"
+  }
+ ],
+ "missing": []
+}

@@ -1,0 +1,60 @@
+{
+ "leg": "killed",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 10,
+ "judged": {
+  "verdict": "PASS",
+  "why": "gone after 18, 21, 24, 29, 26, 10 ms (at most 1000)"
+ },
+ "readings": [
+  {
+   "who": "host",
+   "reading": false,
+   "end": "gone",
+   "ms": 18,
+   "adbLeft": false
+  },
+  {
+   "who": "host",
+   "reading": false,
+   "end": "gone",
+   "ms": 21,
+   "adbLeft": false
+  },
+  {
+   "who": "host",
+   "reading": true,
+   "end": "gone",
+   "ms": 24,
+   "adbLeft": false
+  },
+  {
+   "who": "host",
+   "reading": true,
+   "end": "gone",
+   "ms": 29,
+   "adbLeft": false
+  },
+  {
+   "who": "adb",
+   "reading": false,
+   "end": "gone",
+   "ms": 26,
+   "adbLeft": false
+  },
+  {
+   "who": "adb",
+   "reading": true,
+   "end": "gone",
+   "ms": 10,
+   "adbLeft": false
+  },
+  {
+   "who": "dump after",
+   "end": "gone",
+   "ms": 0,
+   "adbLeft": false
+  }
+ ],
+ "missing": []
+}

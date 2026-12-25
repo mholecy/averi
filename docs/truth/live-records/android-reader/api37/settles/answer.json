@@ -1,0 +1,453 @@
+{
+ "leg": "settles",
+ "device": "averi_lab37 emulator, Android 17 (API 37)",
+ "secs": 130,
+ "judged": {
+  "verdict": "PASS",
+  "why": "0 wrong settles in 60 trials seen moving, waited 995 ms"
+ },
+ "scope": "native lab app only: keypad-slide, scroll-collapsing, carousel-in-list; no React Native screen was moved",
+ "readings": [
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 988
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 959
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 963
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 964
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 965
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 961
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 881
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 962
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 967
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 873
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 965
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 970
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 874
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 960
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 878
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 977
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 967
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 979
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 912
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 961
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1437,
+   "offset": 2488,
+   "restOffset": 2488
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1881,
+   "offset": 418,
+   "restOffset": 418
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1880,
+   "offset": 2484,
+   "restOffset": 2484
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1894,
+   "offset": 429,
+   "restOffset": 429
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1755,
+   "offset": 2488,
+   "restOffset": 2488
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1883,
+   "offset": 438,
+   "restOffset": 438
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1668,
+   "offset": 2488,
+   "restOffset": 2488
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1867,
+   "offset": 457,
+   "restOffset": 457
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1673,
+   "offset": 2488,
+   "restOffset": 2488
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1877,
+   "offset": 417,
+   "restOffset": 417
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1897,
+   "offset": 2458,
+   "restOffset": 2458
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1855,
+   "offset": 350,
+   "restOffset": 350
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1897,
+   "offset": 2431,
+   "restOffset": 2431
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1876,
+   "offset": 320,
+   "restOffset": 320
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1895,
+   "offset": 2389,
+   "restOffset": 2389
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1895,
+   "offset": 281,
+   "restOffset": 281
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1895,
+   "offset": 2347,
+   "restOffset": 2347
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1918,
+   "offset": 329,
+   "restOffset": 329
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1891,
+   "offset": 2408,
+   "restOffset": 2408
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1850,
+   "offset": 307,
+   "restOffset": 307
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 997,
+   "offset": 3210,
+   "restOffset": 3210
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 854,
+   "restOffset": 854
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 3268,
+   "restOffset": 3268
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1000,
+   "offset": 785,
+   "restOffset": 785
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 996,
+   "offset": 3262,
+   "restOffset": 3262
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 996,
+   "offset": 833,
+   "restOffset": 833
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 3280,
+   "restOffset": 3280
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 997,
+   "offset": 804,
+   "restOffset": 804
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 3223,
+   "restOffset": 3223
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 748,
+   "restOffset": 748
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 3161,
+   "restOffset": 3161
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 740,
+   "restOffset": 740
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 998,
+   "offset": 3165,
+   "restOffset": 3165
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 989,
+   "offset": 675,
+   "restOffset": 675
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 3211,
+   "restOffset": 3211
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 958,
+   "offset": 788,
+   "restOffset": 788
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 998,
+   "offset": 3220,
+   "restOffset": 3220
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 991,
+   "offset": 793,
+   "restOffset": 793
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 3191,
+   "restOffset": 3191
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 733,
+   "restOffset": 733
+  }
+ ],
+ "missing": []
+}

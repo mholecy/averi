@@ -1,0 +1,66 @@
+{
+ "leg": "held",
+ "device": "averi_lab emulator, Android 13 (API 33)",
+ "secs": 35,
+ "judged": {
+  "verdict": "PASS",
+  "why": "launched while held, 0 of 6 cells differ from a launch without"
+ },
+ "readings": [
+  {
+   "cell": "form-basic",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  },
+  {
+   "cell": "form-keyboard",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  },
+  {
+   "cell": "views-banner",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  },
+  {
+   "cell": "carousel-recycler",
+   "app": "native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  },
+  {
+   "cell": "rn-field",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  },
+  {
+   "cell": "rn-banner",
+   "app": "react-native",
+   "equal": true,
+   "verbatim": true,
+   "differences": [],
+   "count": 0,
+   "framesSame": true
+  }
+ ],
+ "missing": []
+}

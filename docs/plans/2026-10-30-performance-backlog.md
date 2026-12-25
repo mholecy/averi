@@ -411,10 +411,12 @@ measured before and after.
 | A248 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): WDA's `/source` carries six attributes nothing reads; its start is polled every 500 ms; `clearState` waits for the wipe before `prepareForOpen`; the idb helper starts at the first verb and `describe --json` goes round it | device | done 2026-12-25 (353e0a4d): all four, ADRs 0032, 0046 and 0047 amended; the helper starts at the first launch, link or tree read. Open: the time saved and the live behaviour wait for the owner's simulator run |
 | A249 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): the step after a `fill` or `scroll_until` reads the screen the step before has just read. Hand it to a settle only, never to a verdict; the keyboard's dismissal may take it as "no keyboard" | device | done 2026-12-25, on Android only (ADR 0030): one read saved in a fill or scroll and the tap after it. Not on iOS: it saves at most 0.5 s there and moves the unseen gap to where lists and keyboards appear. Not the dismissal: a keyboard may rise after the read-back. Open: the time on a device |
 | A250 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): consecutive pixel asserts, and `verify`'s last frame after one, each take a new tree and capture pair | device | done 2026-12-25 (be3dda38; ADRs 0030, 0035): two to four passing `color` or `ocr` asserts in a row cost 1 tree and 3 captures (two were 2 and 4), on fakes 3.65 s where Android took 6.6. False passes swept against the asserts apart: no wider for a shift, a sheet or a wait; wider for a layout that changes and comes back, and a little for a toast (R4). Open: the time and the verdicts on a device |
-| A251 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): every Android verb is bound by `uiautomator dump` (~2.3 s). Spike a long-lived `app_process` reader over stdin and stdout, outside `src/`, against the go and no-go numbers of the A251 section | measure | open — the spike is written (d06723df): `npm run truth:measure:android-reader -- --serial <serial>` runs the go and no-go legs on one emulator; waits for the owner's runs on API 33 and 37 |
+| A251 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): every Android verb is bound by `uiautomator dump` (~2.3 s). Spike a long-lived `app_process` reader over stdin and stdout, outside `src/`, against the go and no-go numbers of the A251 section | measure | done 2026-12-25: **go**. Measured on API 33 and 37 with the spike (d06723df), every leg passed; numbers in the A251 section. The product's reader is A255 |
 | A252 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): on iOS measure WDA's per-node `wdCustomActions` call (patched copy) and `waitForIdleTimeout` 10 against 0 after a launch and with the keyboard up, with push, sheet and keyboard motion in the probe | measure | open — the legs are written: `ONLY=a252 npm run truth:measure:ios`; waits for the owner's run |
-| A253 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): measure before changing: `clearText` in two batched calls, the confirming read after a flush probe (Android), the capture pair's 300 ms, the engine's 500 ms poll, the focus delay, idb's stroke pace | measure | open — the `clearText` leg is written: `REPEAT=60 npm run truth:measure:android -- --serial <serial> --leg a253`; waits for the owner's run. The others have no leg yet |
+| A253 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): measure before changing: `clearText` in two batched calls, the confirming read after a flush probe (Android), the capture pair's 300 ms, the engine's 500 ms poll, the focus delay, idb's stroke pace | measure | open — `clearText` in two calls is refused (2026-12-25, API 33): the self-formatting IBAN field kept text in 13 of 60 batched wipes and in 0 of 60 as averi wipes today; the four other fields lost nothing either way (record: docs/truth/live-records/android-measure/a253-api33-r60). The other parts have no leg yet |
 | A254 | From A247's review (2026-12-25): the second look's early end (ADR 0033) counts wipes in the ladders only. A state ensured before a flow that wipes can end that look early, as it always could. Decide whether the request's flow and a flow's later steps count there too (`WipesAhead` knows them since A247) | reliability | won't do until a real averi.yaml meets it (2026-12-25). Real on fakes: a state that a prompt or a gate decides, reached while the session still loads (home at 8 s), then a flow whose `requires: logged_in` ladder ends in a wiping login: wiped at 7.4 s where the full look finds the session. No documented config has such a state. Counting the later wipes there took an ordinary `verify` from 3.8 to 20.8 s with nothing to protect. If it comes back: let the hold end early as today, keep the look's first deadline, and look until then before the later wipe (tried on fakes: 3.8 s stays 3.8, the wipe is avoided at 8.5 s) |
+| A255 | From A251 (2026-12-25): averi's Android tree reads go through a long-lived reader instead of `uiautomator dump`. Decide in an ADR first: how the jar is built and shipped, who owns the process and when it lets `UiAutomation` go, what a read does when another process holds it, and that averi's own input counts as the last action. Weigh ADR 0030's Android hand-overs again, for a fast read no longer waits a second by itself, and `swipeScreen`'s tree | device | open |
+| A256 | From A251's run (2026-12-25): an emulator with an older lab app runs a whole measurement and then reports its newest cells as "the app did not report ready within 10 s". The Android runners should compare the installed lab apps with the built ones before they start | lab | open |
 
 
 ## Notes
@@ -981,3 +983,39 @@ Go, on API 33 and 37, only if all hold: it connects 20 of 20 times; walk and tra
 quiet screen; the normalized tree equals `uiautomator dump`'s on every lab cell; 0 stale reads in 200 text changes; 0
 wrong settles in 60 moving trials; after it lets go a CLI dump succeeds 20 of 20; after the host is killed the reader is
 gone within 1 s; another holder is named in the failure.
+
+**Measured 2026-12-25** (docs/truth/live-records/android-reader):
+
+| | API 33 | API 37 |
+|---|---|---|
+| connected | 20 of 20 | 20 of 20 |
+| walk and transfer, median of each screen | 3.5 and 10.5 ms | 4 and 8.5 ms |
+| a read on a quiet screen, reader against dump | 5 against 1927 ms | 8 against 1981 ms |
+| a read after a tap, reader against dump | 1016 against 1933 ms | 1036 against 1983 ms |
+| lab cells whose tree equals the dump's | 87 of 87 | 87 of 87 |
+| stale reads in 200 text changes | 0 | 0 |
+| wrong settles in 60 moving trials | 0 | 0 |
+| dumps after it let go | 20 of 20 | 20 of 20 |
+| gone after the host is killed, slowest | 29 ms | 50 ms |
+
+API 33's first tree run read 81 of 87 cells: its lab apps were older than the six missing cells. With the current apps
+installed the leg was run again and read all 87; that is the committed record. The other API 33 legs ran on the older
+apps. Android says that another process holds `UiAutomation`, not which one; the failure says as much, and that is taken
+as meeting the last condition. The settle trials moved the native lab app only, no React Native screen.
+
+### 2026-12-25 before and after A247, A249 and A250 on a device
+averi_lab (API 33), native lab app, blocks A B B A A B of 3 repeats, 9 of 9 runs ok on every line; before is averi's
+`src/` at 04828c93, after 66ad73d1.
+
+| Scenario | Before, ms | After, ms | Change | Verdict of compare.ts |
+|---|---|---|---|---|
+| tap | 4271 4264 4283 | 4121 4087 4127 | -3.6 % | not shown |
+| color | 2643 2646 2596 | 2636 2660 2609 | -0.3 % | not shown |
+| assert-multi | 7141 7128 7118 | 4704 4727 4734 | -33.7 % | faster |
+| fill | 7326 7378 7395 | 7225 7225 7239 | -2.1 % | not shown |
+| verify-flow | 10862 10906 10874 | 10691 10706 10677 | -1.7 % | not shown |
+| ensure-cold | 9053 9037 9048 | 8877 8910 8877 | -1.9 % | not shown |
+| ensure-warm | 2534 2528 2532 | 2538 2531 2527 | 0.0 % | not shown |
+
+No scenario has a tap after a fill, so A249's hand-over is not measured here. What is left is dumps: two in a tap, three
+in a fill, four in `verify-flow` and in a cold ensure, about 2 s each. Only A255 shortens those.
