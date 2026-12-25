@@ -112,6 +112,22 @@ describe('Recorder — a window is a copy, closed at its end', () => {
   });
 });
 
+describe('Recorder.timed — one tool call: its value, its window and the wall clock around both', () => {
+  it('never gives a window longer than the wall clock, though a call was still open when it closed', async () => {
+    // A clock that moves on every read, so the order the two are read in shows.
+    let t = 0;
+    const rec = new Recorder(() => t++);
+    const { value, window, wallMs } = await rec.timed(async () => {
+      rec.call('adb', 'adb exec-out uiautomator dump');
+      return 'done';
+    });
+    expect(value).toBe('done');
+    const [{ startMs, endMs, pending }] = window.calls;
+    expect(pending).toBe(true);
+    expect(endMs - startMs).toBeLessThan(wallMs);
+  });
+});
+
 describe('recordingFetch', () => {
   it('records a WebDriverAgent request by method and path, the session id and query dropped', async () => {
     const c = clock();
@@ -122,6 +138,59 @@ describe('recordingFetch', () => {
     const r = await wrapped('http://127.0.0.1:8120/session/AB-12/source?format=json', { method: 'GET' });
     expect(await r.text()).toBe('{}');
     expect(rec.end().calls).toEqual([{ kind: 'wda', label: 'wda GET /session/:id/source', startMs: 5, endMs: 40, ok: true }]);
+  });
+
+  /** A response whose body arrives when `at` says it does, or fails there. */
+  const delayed = (c: ReturnType<typeof clock>, at: number, body: string | Error) =>
+    new Response(
+      new ReadableStream({
+        pull(controller) {
+          c.set(at);
+          if (body instanceof Error) return controller.error(body);
+          controller.enqueue(new TextEncoder().encode(body));
+          controller.close();
+        },
+      }, { highWaterMark: 0 }),
+    );
+
+  it('ends the call when the body has been read, not at the headers', async () => {
+    const c = clock();
+    const rec = new Recorder(c.now);
+    const wrapped = recordingFetch(async () => (c.set(40), delayed(c, 900, '{"value":1}')), rec);
+    rec.begin();
+    const r = await wrapped('http://127.0.0.1:8120/source');
+    expect(await r.json()).toEqual({ value: 1 });
+    expect(rec.end().calls).toMatchObject([{ startMs: 0, endMs: 900, ok: true }]);
+  });
+
+  it('records a body that failed on the way as not ok, ending where it failed, and rethrows', async () => {
+    const c = clock();
+    const rec = new Recorder(c.now);
+    const wrapped = recordingFetch(async () => (c.set(40), delayed(c, 700, new Error('terminated'))), rec);
+    rec.begin();
+    const r = await wrapped('http://127.0.0.1:8120/source');
+    await expect(r.json()).rejects.toThrow('terminated');
+    expect(rec.end().calls).toMatchObject([{ startMs: 0, endMs: 700, ok: false }]);
+  });
+
+  it('ends a call whose body nobody reads at its headers', async () => {
+    const c = clock();
+    const rec = new Recorder(c.now);
+    const wrapped = recordingFetch(async () => (c.set(40), delayed(c, 900, '{}')), rec);
+    rec.begin();
+    await wrapped('http://127.0.0.1:8120/status');
+    c.set(500);
+    expect(rec.end().calls).toEqual([{ kind: 'wda', label: 'wda GET /status', startMs: 0, endMs: 40, ok: true }]);
+  });
+
+  it('marks a call whose body was still being read when the window closed as pending', async () => {
+    const c = clock();
+    const rec = new Recorder(c.now);
+    const wrapped = recordingFetch(async () => (c.set(40), new Response(new ReadableStream())), rec);
+    rec.begin();
+    void (await wrapped('http://127.0.0.1:8120/source')).json();
+    c.set(500);
+    expect(rec.end().calls).toMatchObject([{ startMs: 0, endMs: 500, ok: false, pending: true }]);
   });
 
   it('records a rejected request as not ok and rethrows', async () => {

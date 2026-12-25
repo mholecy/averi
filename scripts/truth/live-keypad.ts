@@ -9,7 +9,7 @@ import { labId, type KeypadSpec, type LabState } from './schema.js';
  * on each keypad cell (fixtures/apps/cells/keypad.json, Keypad.kt), by id_pattern and by text_pattern — the digits the
  * app's model received (the state's `fields.pin`) the oracle. In the `forms` group (live-cases.ts#selectCases), Android
  * only, as the cells are; pure, pinned without a device (tests/truth/live-keypad.test.ts). `keypadFlow` is also the
- * flow of the perf baseline's pin-keypad scenarios (scripts/perf/baseline.ts).
+ * flow of the perf baseline's pin-keypad scenarios (scripts/perf/scenarios.ts).
  */
 
 /** The PIN every keypad case types: six digits, none twice, so a key pressed in another's place shows in the model. */

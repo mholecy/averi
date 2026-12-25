@@ -29,6 +29,13 @@ export function commitOf(root: string = ROOT): { head: string; subject: string; 
   }
 }
 
+/** What to say before a run of `commit` whose JSON compare.ts would refuse: it cannot be traced to a build. Undefined on a clean one. */
+export function uncleanWarning(commit: ReturnType<typeof commitOf>): string | undefined {
+  if (commit?.dirty === false) return undefined;
+  const why = commit === undefined ? 'no git commit is read here' : 'a tracked file is modified';
+  return `warning: ${why}, so scripts/perf/compare.ts will refuse this run: commit first to compare it`;
+}
+
 export interface AveriServer {
   client: Client;
   /** A tool call's reply as the judges read it (scripts/truth/replies.ts#callReply). */

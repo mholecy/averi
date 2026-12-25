@@ -715,7 +715,8 @@ only what the tool descriptions do not already say:
   saved tree through OLD's and NEW's tool handlers, each differing reply or device call reported. The golden corpus
   (`scripts/differential/golden.ts`) pins replies a change must not move.
 - **A performance baseline times the tools on the lab devices** (`scripts/perf/baseline.ts`), recording device calls,
-  host processes and sleeps per caller without changing `src/`.
+  host processes and sleeps per caller without changing `src/`; `scripts/perf/compare.ts` compares two builds' runs
+  scenario by scenario.
 - **The device batches' safety core is a tested module** (`scripts/truth/batch/`, backlog T2), and **one live case's
   device cycle is a module** (`scripts/truth/run-case.ts#runCase`, ADR 0044): what a case reads is declared on the
   case, never inferred. ADR 0020: the truth outranks a hand-written expectation.
