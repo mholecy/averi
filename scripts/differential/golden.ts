@@ -134,6 +134,33 @@ export interface GoldenResult {
 }
 
 /**
+ * The device a ground-truth capture was taken on, as the fake serves it: its screenshot, and on Android (uiautomator)
+ * what the device itself answered beside its tree, each file beside the truth — the IME's answers when captured with it
+ * up (the fake then starts each call with the keyboard shown), the dump of the screen after one back hid it
+ * (CellTruth.afterBack), its system bands with the IME down (CellTruth.displays: the navigation mode's own bar) and the
+ * window manager's word on the focused window (CellTruth.windows).
+ */
+export async function recordedProfile(recording: Recording, truth: CellTruth, screenshot: Buffer): Promise<DeviceProfile> {
+  const beside = async (file: string | undefined) => (file === undefined || recording.source !== 'uiautomator' ? undefined : readFile(join(dirname(recording.truth!), file), 'utf8'));
+  const png = PNG.sync.read(screenshot);
+  const imeJson = await beside(truth.ime);
+  const afterBackXml = await beside(truth.afterBack?.trees.uiautomator);
+  const windowDisplays = await beside(truth.displays);
+  const windowManager = await beside(truth.windows);
+  return {
+    platform: recording.platform,
+    screen: recording.screen ?? truth.screen,
+    frame: { width: png.width, height: png.height },
+    screenshot,
+    ...(recording.app !== undefined && { app: recording.app }),
+    ...(imeJson !== undefined && { ime: JSON.parse(imeJson) as ImeCapture }),
+    ...(afterBackXml !== undefined && { afterBackXml }),
+    ...(windowDisplays !== undefined && { windowDisplays }),
+    ...(windowManager !== undefined && { windowManager }),
+  };
+}
+
+/**
  * One capture through golden: each row asked and judged, then the leak judge over its replies (golden-spec/leak.ts,
  * ADR 0043's A54 rule) — `<capture> values leak` over the inputs' recorded texts where the tree holds one, and, where it
  * holds any input, `<capture> sentinels leak`: every row asked again over the tree with each input's text a sentinel
@@ -147,29 +174,8 @@ export async function goldenRecording(recording: Recording, side: Side, options:
   if (recording.form !== 'raw') throw new Error(`golden: ${recording.id} is a ${recording.form} capture — golden replays raw trees only`);
   const truth = JSON.parse(await readFile(recording.truth, 'utf8')) as CellTruth;
   const screenshot = await readFile(recording.screenshot);
-  const png = PNG.sync.read(screenshot);
   const result: GoldenResult = { recording: recording.id, checks: [], broken: [] };
-  // Android (uiautomator) only — what the device itself answered beside its tree, each file beside the truth: the IME's
-  // answers when captured with it up (the fake then starts each call with the keyboard shown), the dump of the screen
-  // after one back hid it (CellTruth.afterBack), and its system bands with the IME down (CellTruth.displays: the
-  // navigation mode's own bar).
-  const beside = (file: string | undefined) => (file === undefined || recording.source !== 'uiautomator' ? undefined : readFile(join(dirname(recording.truth!), file), 'utf8'));
-  const imeJson = await beside(truth.ime);
-  const ime = imeJson === undefined ? undefined : (JSON.parse(imeJson) as ImeCapture);
-  const afterBackXml = await beside(truth.afterBack?.trees.uiautomator);
-  const windowDisplays = await beside(truth.displays);
-  const windowManager = await beside(truth.windows);
-  const profile = {
-    platform: recording.platform,
-    screen: recording.screen ?? truth.screen,
-    frame: { width: png.width, height: png.height },
-    screenshot,
-    ...(recording.app !== undefined && { app: recording.app }),
-    ...(ime !== undefined && { ime }),
-    ...(afterBackXml !== undefined && { afterBackXml }),
-    ...(windowDisplays !== undefined && { windowDisplays }),
-    ...(windowManager !== undefined && { windowManager }),
-  };
+  const profile = await recordedProfile(recording, truth, screenshot);
   // The replay's averi.yaml, removed when the replay ends, however it ends (a refused connection, a throwing close).
   const configs = replayConfigs();
   try {
@@ -219,7 +225,7 @@ export async function goldenRecording(recording: Recording, side: Side, options:
     }
     const excuses = options.excuses ?? EXCUSES;
     // A capture no row asked (views-autocomplete) has no reply to judge: no leak check either.
-    const trees = [recording.payload, ...(afterBackXml === undefined ? [] : [afterBackXml])];
+    const trees = [recording.payload, ...(profile.afterBackXml === undefined ? [] : [profile.afterBackXml])];
     const inputs = trees.flatMap((t) => inputsIn(t, recording.source));
     if (asked.length > 0 && inputs.some((i) => i.value !== undefined)) result.checks.push(leakCheck(recording.id, 'values', asked.map((a) => a.row), inputs, excuses));
     if (asked.length > 0 && inputs.length > 0) result.checks.push(await sentinelReplay({ recording, side, profile, config }, asked, excuses, 'bullets'));
