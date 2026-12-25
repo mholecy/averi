@@ -145,9 +145,10 @@ run; if it does not, stop and tell the owner.
 **Its wall time.** About 52 min at the pace of A22's first run on main (2026-11-11, docs/truth/live-records/a22-gate-b/,
 its load not recorded): the build and the chooser group a few minutes, `forms` about 12 min, `visibility` about 31 min
 (181 cases then, about 10 s each; 184 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's
-dialog-carousel-cut, 194 since D89's card-tall), `ensure` under 2 min, `carousel` about 5 min. The `react-native` block
-comes on top: its live run took 7 min 24 s by hand (53 cases on main 68ea54b7, 2026-12-23, load 3 to 9 at its end,
-docs/truth/live-records/a234-react-native/), its app's Gradle build under 2 min the same day. The first Gate B with
+dialog-carousel-cut, 194 since D89's card-tall, 197 since D91's dialog-carousel-lazy), `ensure`
+under 2 min, `carousel` about 5 min. The `react-native` block comes on top: its live run took 7 min 24 s by hand (53
+cases on main 68ea54b7, 2026-12-23, load 3 to 9 at its end, docs/truth/live-records/a234-react-native/), its app's
+Gradle build under 2 min the same day. The first Gate B with
 it gives the block's own figures; write them here. Other agents' mutation runs on the same machine stretch every group:
 in A34's runs of the visibility group alone (docs/truth/live-records/a34-visibility/) a case took about 10 s while the
 load stayed under 15 and about 28 s at 50–65, which would take the group about 85 min, past its own bound, and the

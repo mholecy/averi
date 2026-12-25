@@ -4,7 +4,8 @@ import { ANDROID, IDB_STROKE, idbUnmarkedTap, IOS, keys, NO_CLOSE_IT_FIRST, NOT_
 // sheet-medium-edges, sheet-background, sheet-long-list, dim-cover, blur-menu and blur-menu-grouped (phase 3, B3, iOS);
 // chooser-over-list (round 16, iOS);
 // bottom-sheet-dialog and dialog-fullscreen (round 7, Android); dialog-views-fullscreen (Android); dialog-carousel-cut (Android,
-// backlog D37: its C cut at the dialog window's edge, tests/interact/scroll-dialog-edge-cell.test.ts); blur-menu-stacked and blur-menu-unhidden (round 16,
+// backlog D37: its C cut at the dialog window's edge, tests/interact/scroll-dialog-edge-cell.test.ts); dialog-carousel-lazy (Android, backlog D91:
+// the same dialog with a LazyRow, its axis untold); blur-menu-stacked and blur-menu-unhidden (round 16,
 // ADR 0018 residual 9's probes, iOS).
 // Struck off (no row here): L1, LW1, L3, NI1, and L4 (fixed by
 // docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md) — see
@@ -89,6 +90,7 @@ export const presented: KnownFile = {
     [`${ANDROID}/dialog-fullscreen.xml`]: 15,
     [`${ANDROID}/dialog-views-fullscreen.xml`]: 15,
     [`${ANDROID}/dialog-carousel-cut.xml`]: 2,
+    [`${ANDROID}/dialog-carousel-lazy.xml`]: 2,
     [`${IOS}/alert-dim.idb.json`]: 12,
     [`${IOS}/alert-dim.wda.json`]: 12,
     [`${IOS}/sheet-medium.idb.json`]: 15,

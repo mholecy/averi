@@ -289,9 +289,9 @@ golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, e
 (backlog A22). Every group runs by default; `--groups` names some of them, comma-joined. Each live run is bounded:
 `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s, backlog A34; 184
 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut, 194 since D89's
-card-tall); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes the
-larger of the two). The last block, `react-native`, is one live run of the React Native lab app over the same groups but
-the chooser's, its cases chosen by their cell's app, the two `cut-edge:` ones among them
+card-tall, 197 since D91's dialog-carousel-lazy); `B_LIVE` given bounds every other group, and can only raise the
+visibility group's bound (it takes the larger of the two). The last block, `react-native`, is one live run of the React
+Native lab app over the same groups but the chooser's, its cases chosen by their cell's app, the two `cut-edge:` ones among them
 (`scripts/truth/live-cut-edge.ts`, backlog A231). That app is built and installed for this block alone, after the native
 ones, and the APK on the device must be the one built (`scripts/truth/batch/android-rn.ts`); if any of that fails, only
 this block is INCONCLUSIVE, and the run exits 3. A LOUD that live-known.ts does not list fails this block, where in a

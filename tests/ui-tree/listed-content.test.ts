@@ -74,7 +74,7 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
   });
 
   it('every committed Android capture\'s main scroll view, its largest clipping one ('
-    + 'where a stroke for a target not in the tree goes) lists content that shows motion, along either axis', () => {
+    + 'where a stroke for a target not in the tree goes) lists content that shows motion, along either axis — but a LazyRow, whose axis the dump does not tell, up and down', () => {
     const dirs = ['../fixtures/truth/android-averi_lab-api33/', '../fixtures/truth/android-rn-averi_lab-api33/', '../fixtures/'].map((d) => new URL(d, import.meta.url));
     const read: string[] = [];
     const blank: string[] = [];
@@ -89,7 +89,9 @@ describe('Clips.contentToward — blank: the scroll view lists none of its conte
       }
     }
     expect(read.length).toBeGreaterThan(20);
-    expect(blank).toEqual([]);
+    // D91: the LazyRow's one listed card fills its height, and with the axis untold that reads blank; the same carousel
+    // told horizontal (dialog-carousel-cut) reads listed.
+    expect(blank).toEqual(['dialog-carousel-lazy.xml top', 'dialog-carousel-lazy.xml bottom']);
   });
 
   it('every committed WDA capture\'s main scroller (A178: the scroll view drawn largest, interact/scroll-read.ts#mainScrollerOf) lists content: never blank along either axis — `ends` where the tree shows its content ending, else listed', async () => {

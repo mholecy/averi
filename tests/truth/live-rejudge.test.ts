@@ -1609,6 +1609,19 @@ describe('D90: the pressed group after the fix, rejudged', () => {
   });
 });
 
+describe('D91: the strokes inside a scroll view whose axis the dump does not tell, rejudged', () => {
+  // dialog-carousel-lazy on the averi_lab AVD (API 33), three runs: a LazyRow holding card C, asked `down`. Before a
+  // read (the absent row) every stroke pressed C, six of six to maxSwipes; with C read, `fully: true`, three of three,
+  // the turned one among them. Not known (an open finding, no residual accepted), so the run exits 1.
+  it.each(['android-pressed-d91-1.json', 'android-pressed-d91-2.json', 'android-pressed-d91-3.json'])('%s: every stroke pressed C, unread and read', { timeout: 60_000 }, async (record) => {
+    const { code, out } = await rejudgeInProcess(record, 'pressed');
+    expect(out).toMatch(/^# Live golden: 2 cases, 0 ok, 0 loud, 2 mismatches \(2 not known\), 0 skipped$/m);
+    expect(out).toContain(`unread-untold: the strokes pressed ${Array(6).fill('tap C').join(', ')} — 6 touch(es)`);
+    expect(out).toContain('read-untold: the strokes pressed tap C, tap C, tap C — 3 touch(es)');
+    expect(code).toBe(1);
+  });
+});
+
 describe('ADR 0021 residual 1 again: Gate C\'s WDA visibility run of d7762d29, rejudged', () => {
   // Both of sheet-long-list L's cases at rest at 1945, 25 pt past its window 1172–1920, "CLIPPED at top, 61%" —
   // R-direction on `visible`. Its KNOWN entry is struck off since A200 (the final approach planned under the carry's
