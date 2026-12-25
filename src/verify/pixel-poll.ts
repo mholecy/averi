@@ -4,6 +4,7 @@ import { rectText, sameRect } from '../ui-tree/geometry.js';
 import { isUntold } from '../ui-tree/scroll-clips.js';
 import type { KeyboardLine } from '../ui-tree/keyboard-position.js';
 import { judgedWithOrder, type OrderEyes, type PairQuestion } from '../ui-tree/eyes.js';
+import { readKeyboard } from '../ui-tree/keyboard-cover.js';
 import { lookOn, type Look } from '../ui-tree/look.js';
 import { ownContent, ownContentText, type OwnContent } from '../ui-tree/listed-beside.js';
 import type { OrderSeen } from '../ui-tree/seen-order.js';
@@ -15,11 +16,13 @@ import { judgedScreen, usableScreen, type UsableScreen } from '../ui-tree/usable
 import { captureFrame, isMoving, unsettledReason, type Frame, type MeasuredFrame, type TreeFrame } from './capture.js';
 import { apartOfFrame, orderOfFrame, screenshotUntold, untoldAll } from './eyes.js';
 import { failClosed, type Unchecked } from './fail-closed.js';
+import type { FrameHandOff, SharedRound, StillFrame } from './frame-handoff.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
 import { asRound, notFound, pollVerdicts, type PixelMeasureInput, type PollVerdict, type RoundVerdict, type TimedOut, type Withdraw } from './poll-verdict.js';
 import { keyboardOver, pixelMissText } from './pixel-text.js';
+import { captureShot, type Shot } from './shot.js';
 
 /**
  * The pixel poll: what a polling pixel assert does, owned once. A pixel
@@ -32,8 +35,12 @@ import { keyboardOver, pixelMissText } from './pixel-text.js';
  * - the round's ORDER: tree read (the tree poll's) → find → deadline check →
  *   what lies over the element (`overElement`: the soft keyboard first, then
  *   the system bands, a cut and the app's covers) → capture with that tree
- *   and the deadline → stability gate → decode gate → measure. One
- *   exception moves the capture, never adds one: an element covered by a
+ *   and the deadline → stability gate → decode gate → measure. Two things
+ *   stand before the first round (`pollPixels`): the round the last pixel
+ *   assert left is judged in this order on its own tree and frame, with no
+ *   tree read and no capture; then, where a pixel assert follows, one
+ *   capture is taken before the first tree, which no verdict reads. Inside
+ *   a round one exception moves the capture: an element covered by a
  *   control the tree lists in reading order asks the eyes which is drawn on
  *   top (ADR 0024), answered from THE round's capture, taken first — on a
  *   frame that did not settle over the whole screen or decode, or a capture
@@ -64,7 +71,8 @@ import { keyboardOver, pixelMissText } from './pixel-text.js';
  *   goes on. A `measure` verdict marked `final` (poll-verdict.ts#FinalVerdict) ends the
  *   assert the same way with its own sentence — the ocr assert's, for a
  *   recognizer that will never read (no `swiftc`, a recognizer that did not
- *   compile).
+ *   compile). The capture before the first tree is the exception: refused,
+ *   it ends nothing, and the round is not handed on.
  * - the memory and the wording at the deadline (`PixelPollMemory`, private); the last
  *   finding is the verifier's poll's (poll-verdict.ts#LastFinding).
  *
@@ -105,7 +113,7 @@ import { keyboardOver, pixelMissText } from './pixel-text.js';
  * whole SCREEN is measured without the confirmation: two identical captures
  * already say nothing moved, the element included.
  *
- * WHAT LIES OVER THE ELEMENT (`overElement`), before anything is captured —
+ * WHAT LIES OVER THE ELEMENT (`overElement`), before the round's capture —
  * a miss naming it, never a measurement, and a finding like any other: the
  * poll goes on, a later round that finds the element clear withdraws it
  * (`pollPixels`, through poll-verdict.ts#Withdraw), and when every
@@ -199,6 +207,10 @@ interface PixelPollSpec {
    * measurement's own bug, not a verdict.
    */
   measure: (input: PixelMeasureInput) => Promise<PollVerdict> | PollVerdict;
+  /** Where a passing round's frame is kept for the next pixel assert, and taken from (`pollPixels`). */
+  frames: FrameHandOff;
+  /** A pixel assert follows, which may pass on this one's round: worth the capture that proves the round (`pollPixels`). */
+  handsOn: boolean;
 }
 
 /**
@@ -544,6 +556,20 @@ export const screenshotFailed = (reason: string, unchecked: Unchecked): string =
   failClosed(`screenshot failed: ${reason}`, unchecked);
 
 /**
+ * The keyboard lies as it did for the round `look` is of: that round read it before its frame, this asks again, and
+ * only one answer on both sides says what the frame shows of it. Android's keyboard is in no tree, so without this an
+ * element under it would be measured as clear. An unread state is no answer. Without an oracle the tree is the reading.
+ */
+async function sameKeyboard(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdvice'>, { tree, reading }: Look): Promise<boolean> {
+  if (adapter.keyboard === undefined) return true;
+  const now = readKeyboard(adapter, tree);
+  const state = await reading.anywhere();
+  if (state === 'unknown' || state !== (await now.anywhere())) return false;
+  const [then, here] = [(await reading.cover())?.rects ?? [], (await now.cover())?.rects ?? []];
+  return then.length === here.length && then.every((r, i) => sameRect(r, here[i]!));
+}
+
+/**
  * Poll until `measure` passes on a settled, decoded frame of the element, or
  * the deadline passes. `{ pass: true }` carries the passing verdict's
  * detail; `{ pass: false }` the timeout wording — the last measured finding
@@ -551,14 +577,35 @@ export const screenshotFailed = (reason: string, unchecked: Unchecked): string =
  * capture a settled frame, or — after a region-only round with nothing to
  * confirm it — to confirm the element's position), else "not found within
  * N s" with the last tree-read error.
+ *
+ * Before the poll, the round the last pixel assert left (`PixelPollSpec.frames`, ADR 0030's amendment A250), under the
+ * keyboard it was captured with (`sameKeyboard`): a pass on it is the verdict; anything else, a throw included, is
+ * dropped with all it remembered, and the poll starts then, with its whole timeout.
+ *
+ * What a passing round leaves: its frame, when the whole screen held still. And its look, for the next assert to pass
+ * on, only when the frame is proven to show what the tree listed — else that assert would measure its element where it
+ * no longer is. The proof is a capture taken before the tree (`handsOn` alone asks for it) that equals the settled
+ * frame whole: what changed between the tree and the frame differs from it. It says nothing of a screen that changed
+ * and came back, so the poll's first read only is handed on, the one right after that capture, and only when its first
+ * two captures agreed.
  */
 export async function pollPixels(
   adapter: Pick<DeviceAdapter, 'screenshot' | 'uiTree' | 'viewport' | 'keyboard' | 'keyboardAdvice' | 'focusedWindow'>,
   spec: PixelPollSpec,
 ): Promise<PollVerdict> {
-  const { element, timeoutMs, pollMs, unchecked, measure } = spec;
-  const memory = new PixelPollMemory(unchecked);
-  const round = async (tree: UiNode, deadline: number, finding: Withdraw<PixelMiss>): Promise<RoundVerdict<PixelMiss> | undefined> => {
+  const { element, timeoutMs, pollMs, unchecked, measure, frames, handsOn } = spec;
+  // The screen before the first tree, and how many trees were read: whether the round may be handed on (the doc above).
+  let before: Shot | undefined;
+  let reads = 0;
+  // One round on `look`: a fresh one captures its frame; `handed` is the frame of a round handed on.
+  const round = async (
+    look: Look,
+    memory: PixelPollMemory,
+    deadline: number,
+    finding: Withdraw<PixelMiss>,
+    handed?: StillFrame,
+  ): Promise<RoundVerdict<PixelMiss> | undefined> => {
+    const { tree } = look;
     const found = findBySpec(tree, element);
     if (found.length === 0) {
       memory.forgetRect();
@@ -567,18 +614,19 @@ export async function pollPixels(
     const { rect } = found[0];
     const previous = memory.foundAt(rect);
     if (memory.outOfTime(deadline)) return undefined;
-    // The keyboard, then the system bands and what of the app is drawn over it — never a measurement: one look a round.
-    const look = lookOn(adapter, tree);
+    // The keyboard, then the system bands and what of the app is drawn over it — never a measurement: one look a round
+    // (`look`).
     // One screen for the judge and the sampler: the one the standing was judged on (`judgedOn`), of which both ask THE
     // region (ui-tree/standing.ts#Scene.pixelRegion). Read where the judge reads it, after the keyboard: no extra device read.
     let screen: UsableScreen | undefined;
     const judgedOn = (s: UsableScreen): void => {
       screen = s;
     };
-    // The round's one capture, taken on first need: for the eyes' order question (an element covered by a control the
-    // listing does not order, ADR 0024) before the standing is decided, else after it — never a second one.
+    // The round's one capture (or the handed one), taken on first need: for the eyes' order question (an element covered
+    // by a control the listing does not order, ADR 0024) before the standing is decided, else after it — never a second
+    // one.
     let captured: Promise<TreeFrame> | undefined;
-    const capture = (): Promise<TreeFrame> => (captured ??= captureFrame(adapter, { tree, deadline, region: rect }));
+    const capture = (): Promise<TreeFrame> => (captured ??= handed !== undefined ? Promise.resolve(handed) : captureFrame(adapter, { tree, deadline, region: rect }));
     let content: readonly OwnContent[] = [];
     const eyes: OrderEyes = {
       order: async (question) => {
@@ -610,8 +658,30 @@ export async function pollPixels(
     const blends = spec.glyphs === true ? undefined : blendsUntold(look, found[0], measured, region);
     if (blends !== undefined) return pixelRound({ pass: false, detail: failClosed(blends, unchecked) });
     // A verdict marked final ends the poll at once, as a refused capture does.
-    return pixelRound(namingContent(await measure({ rect: region, shot, measured }), content));
+    const verdict = pixelRound(namingContent(await measure({ rect: region, shot, measured }), content));
+    if (verdict?.pass === true && handed === undefined && frame.settledOver === 'screen') {
+      const proven = reads === 1 && frame.captures === 2 && before?.equals(shot) === true;
+      frames.keep({ ...frame, settledOver: frame.settledOver }, proven ? look : undefined);
+    }
+    return verdict;
   };
+  const passOn = async ({ look, frame }: SharedRound): Promise<PollVerdict | undefined> => {
+    try {
+      if (!(await sameKeyboard(adapter, look))) return undefined;
+      const verdict = await round(look, new PixelPollMemory(unchecked), Infinity, { withdraw: () => {} }, frame);
+      return verdict?.pass === true ? { pass: true, detail: verdict.detail } : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const shared = frames.round();
+  if (shared !== undefined) {
+    const passed = await passOn(shared);
+    if (passed !== undefined) return passed;
+  }
+  // Before the poll's clock starts. A capture refused here proves nothing and fails nothing: the round's own will say it.
+  if (handsOn) before = await captureShot(adapter).catch(() => undefined);
+  const memory = new PixelPollMemory(unchecked);
   // Each round is timed from the start of its read, for the timeout wording: pollTree's observer sets this before every
   // predicate call, so the initial value only satisfies definite assignment.
   let readStarted = monotonicNow();
@@ -621,7 +691,7 @@ export async function pollPixels(
     adapter,
     async (tree, { deadline }, finding) => {
       try {
-        return await round(tree, deadline, finding);
+        return await round(lookOn(adapter, tree), memory, deadline, finding);
       } finally {
         memory.roundTook(monotonicNow() - readStarted);
       }
@@ -632,6 +702,7 @@ export async function pollPixels(
       observer: {
         read: ({ startedAt }) => {
           readStarted = startedAt;
+          reads++;
         },
       },
       // The window manager's word is asked only where the timeout words a not-found: a standing finding is the detail instead.

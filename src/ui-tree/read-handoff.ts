@@ -27,9 +27,9 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is handed to nobody, and it
  *   drops what was kept: the kept read is the LAST read or nothing. One exception, for a settle alone: the step that
  *   took the read offers it once it has succeeded (`offerToSettle`: a flow's fill and scroll_until).
- * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
- *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
- *   older epoch and is never handed on.
+ * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` calls neither a read nor
+ *   a capture (`frame`) bumps an epoch before and after it runs. A read that started before an action and ended after
+ *   it carries the older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
  * Three takes:
@@ -40,6 +40,9 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
  *   and the settle after them, may rest on one read (see there).
  *
+ * A frame is handed on beside it, by verify/frame-handoff.ts#FrameHandOff, which asks `lastCapture` here whether
+ * anything has read or touched the screen since.
+ *
  * Scope: one per engine run (flow/engine.ts) and one per Verifier — the `verify` tool's leg shares one between its
  * engine run and its asserts (run/verify.ts), the engine's in-flow asserts share the engine's. Never module-level,
  * never across tool calls: the agent acts between two calls, and nothing here would see it.
@@ -49,6 +52,7 @@ export class ReadHandOff implements FirstSample {
   private depth = 0;
   /** The last read. `serves`: any take, a settle's alone, or none — nobody has offered it. */
   private kept: (HandedRead & { epoch: number; serves: 'any' | 'settle' | 'none' }) | undefined;
+  private captured: LastCapture | undefined;
   /** The proxies this hand-off made, so `watch` of one of them returns it as is. */
   private readonly watched = new WeakSet<object>();
 
@@ -67,7 +71,9 @@ export class ReadHandOff implements FirstSample {
         if (typeof value !== 'function') return value;
         const fn = value as (...args: unknown[]) => unknown;
         if (key === 'uiTree') return (...args: unknown[]) => this.read(() => fn.apply(target, args) as Promise<UiNode>);
-        if (ADAPTER_SURFACE[key as keyof DeviceAdapter] === 'reads') return fn.bind(target);
+        const kind = ADAPTER_SURFACE[key as keyof DeviceAdapter];
+        if (kind === 'frame') return (...args: unknown[]) => this.capture(() => fn.apply(target, args) as Promise<unknown>);
+        if (kind === 'reads') return fn.bind(target);
         return async (...args: unknown[]) => {
           this.bump();
           try {
@@ -144,6 +150,14 @@ export class ReadHandOff implements FirstSample {
   readonly sharedLook: HandedLook = { first: this.forVerdict, afterHandedMiss: 'read' };
 
   /**
+   * The last capture, while no tree read, action or other capture has begun since: what a settled frame is handed on by
+   * (verify/frame-handoff.ts). A new object for each capture, so a holder tells its own from a later one.
+   */
+  get lastCapture(): LastCapture | undefined {
+    return this.captured;
+  }
+
+  /**
    * The kept read when it may serve `taker`, no action began or ended since it started and it ended at most
    * HANDOFF_MAX_AGE_MS ago.
    */
@@ -158,11 +172,21 @@ export class ReadHandOff implements FirstSample {
   private bump(): void {
     this.epoch++;
     this.kept = undefined;
+    this.captured = undefined;
+  }
+
+  private async capture<T>(fn: () => Promise<T>): Promise<T> {
+    const { epoch } = this;
+    this.captured = undefined;
+    const shot = await fn();
+    if (epoch === this.epoch) this.captured = { endedAt: monotonicNow() };
+    return shot;
   }
 
   private async read(fn: () => Promise<UiNode>): Promise<UiNode> {
     const epoch = this.epoch;
     const producing = this.depth > 0;
+    this.captured = undefined;
     const startedAt = monotonicNow();
     try {
       const tree = await fn();
@@ -174,6 +198,11 @@ export class ReadHandOff implements FirstSample {
       throw e;
     }
   }
+}
+
+/** A capture as the hand-off saw it: when it ended, on util/clock.ts#monotonicNow. */
+export interface LastCapture {
+  readonly endedAt: number;
 }
 
 /**
@@ -189,7 +218,8 @@ export const HANDOFF_MAX_AGE_MS = 1_000;
  * Every member of DeviceAdapter, classified — an EXHAUSTIVE record, so a member added to the interface fails to
  * compile here until someone says whether it reads or acts:
  * - `tree`: `uiTree`, the read that is kept.
- * - `reads`: asks the device without changing what it shows — a capture, the screen size, the window manager's word,
+ * - `frame`: a capture. The kept read stands across it, and it is the last capture (`ReadHandOff.lastCapture`).
+ * - `reads`: asks the device without changing what it shows — the screen size, the window manager's word,
  *   the keyboard oracle, the process table, the log. The kept read stands across them.
  * - `acts`: may change what the device shows (or tears the adapter down). Each call invalidates the kept read.
  * - `fact`: a value of the adapter, never called — no device call, so the kept read stands across it. Most are
@@ -199,14 +229,14 @@ export const HANDOFF_MAX_AGE_MS = 1_000;
  * `noteDroppedTail` is classed `reads`: it asks nothing of the device and changes nothing it shows (it tells the
  * adapter how to type from then on), so the kept read stands across it.
  */
-export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'reads' | 'acts' | 'fact'> = {
+export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 'reads' | 'acts' | 'fact'> = {
   platform: 'fact',
   install: 'acts',
   launch: 'acts',
   terminate: 'acts',
   openDeepLink: 'acts',
-  screenshot: 'reads',
-  capture: 'reads',
+  screenshot: 'frame',
+  capture: 'frame',
   uiTree: 'tree',
   viewport: 'reads',
   tap: 'acts',

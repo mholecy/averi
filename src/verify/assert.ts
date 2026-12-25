@@ -22,6 +22,7 @@ import {
   unsettledReason,
 } from './capture.js';
 import { failClosed } from './fail-closed.js';
+import { FrameHandOff } from './frame-handoff.js';
 import { pollPixels, screenshotFailed } from './pixel-poll.js';
 import { asRound, notFound, pollVerdicts, type PollVerdict, type RoundVerdict, type TimedOut } from './poll-verdict.js';
 import { colorSampleRect, DEFAULT_TOLERANCE_DE, evaluateColorAssert, normalizeHex, type ColorExpectation } from './color-parity.js';
@@ -199,6 +200,9 @@ const ocrAssert = z
 // surfaced for element-assert mistakes (their refine still wins).
 export const assertSpecSchema = z.union([rectAssert, colorAssert, ocrAssert, elementAssertSchema, screenshotAssert]);
 export type AssertSpec = z.infer<typeof assertSpecSchema>;
+
+/** An assert the pixel poll runs (verify/pixel-poll.ts). */
+const isPixel = (spec: AssertSpec): boolean => 'color' in spec || 'ocr' in spec;
 
 export interface AssertResult {
   description: string;
@@ -385,6 +389,11 @@ export class Verifier {
    * alone takes it, as a verdict that leaves it kept (see `assert`).
    */
   private readonly handOff: ReadHandOff;
+  /**
+   * The frame of the last passing color or ocr assert, for the next one (verify/frame-handoff.ts, ADR 0030's A250). A
+   * flow's `assert:` takes no pixel assert (verify/element-assert.ts), so no wipe is ever ahead of one.
+   */
+  private readonly frames: FrameHandOff;
   /** VerifierOptions.handed, else the shared take. */
   private readonly handed: HandedLook;
   /** The device, as `handOff` watches it: what an action through it would invalidate is never handed on. */
@@ -394,6 +403,7 @@ export class Verifier {
   constructor(adapter: DeviceAdapter, opts: VerifierOptions = {}) {
     this.persistentRead = opts.persistentRead ?? 'throw';
     ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
+    this.frames = new FrameHandOff(this.handOff);
     this.handed = opts.handed ?? this.handOff.sharedLook;
     this.baselineDir = opts.baselineDir ?? DEFAULT_BASELINE_DIR;
     this.pollMs = opts.pollMs ?? 300;
@@ -403,8 +413,17 @@ export class Verifier {
 
   async assertAll(specs: AssertSpec[]): Promise<AssertResult[]> {
     const results: AssertResult[] = [];
-    for (const spec of specs) results.push(await this.assert(spec));
+    for (const [i, spec] of specs.entries()) results.push(await this.assert(spec, specs[i + 1]));
     return results;
+  }
+
+  /**
+   * The settled frame the last color or ocr assert that passed rested on, while nothing has read or touched the screen
+   * since and it is young enough (verify/frame-handoff.ts#FrameHandOff.picture): what a `verify` leg may return as its
+   * last frame.
+   */
+  lastFrame(): Frame | undefined {
+    return this.frames.picture();
   }
 
   /**
@@ -414,12 +433,14 @@ export class Verifier {
    * pass on the handed tree passes; anything else reads fresh (pollTree's handed-round rule). It takes through
    * ReadHandOff.forVerdict, so a pass leaves the read kept and the element asserts in a row that pass share one read,
    * until it is HANDOFF_MAX_AGE_MS old (but in a flow with a wipe still ahead: VerifierOptions.handed). The others
-   * never take:
-   * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and the color,
-   * ocr and screenshot asserts locate pixels in a frame of their own.
+   * never take: an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and
+   * a screenshot assert reads no tree. A color or ocr assert takes no tree without the frame captured against it: the
+   * round a pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels). `next`, the spec
+   * asserted right after this one, tells such an assert whether to prove its round for another: when no color or ocr
+   * follows, it captures nothing extra and its own round carries no verdict on.
    */
-  async assert(spec: AssertSpec): Promise<AssertResult> {
-    return this.handOff.producing(() => this.decided(this.plan(spec)));
+  async assert(spec: AssertSpec, next?: AssertSpec): Promise<AssertResult> {
+    return this.handOff.producing(() => this.decided(this.plan(spec, next !== undefined && isPixel(next))));
   }
 
   /**
@@ -448,17 +469,16 @@ export class Verifier {
     }
   }
 
-  private plan(spec: AssertSpec): PlannedAssert {
+  private plan(spec: AssertSpec, handsOn: boolean): PlannedAssert {
     if ('screenshot' in spec) {
       return this.planScreenshot(spec.screenshot.baseline, spec.screenshot.threshold ?? 0.01);
     }
-    const pixel = 'color' in spec || 'ocr' in spec;
     const timeoutMs =
       spec.timeout !== undefined ? parseDuration(spec.timeout)
-      : (this.timeoutMs ?? (pixel ? PIXEL_ASSERT_TIMEOUT_MS : ASSERT_TIMEOUT_MS));
+      : (this.timeoutMs ?? (isPixel(spec) ? PIXEL_ASSERT_TIMEOUT_MS : ASSERT_TIMEOUT_MS));
     if ('rect' in spec) return this.planRect(spec.element, spec.rect, timeoutMs);
-    if ('color' in spec) return this.planColor(spec.element, spec.color, timeoutMs);
-    if ('ocr' in spec) return this.planOcr(spec.element, spec.ocr, timeoutMs);
+    if ('color' in spec) return this.planColor(spec.element, spec.color, timeoutMs, handsOn);
+    if ('ocr' in spec) return this.planOcr(spec.element, spec.ocr, timeoutMs, handsOn);
     if (spec.absent) return this.planAbsent(spec.element, timeoutMs);
     return this.planElement(spec.element, spec.text, spec.match, spec.error, timeoutMs);
   }
@@ -602,7 +622,7 @@ export class Verifier {
    * Unavailable OCR fails the assert with the reason rather than skipping it:
    * a check the caller asked for and did not get must never read as a pass.
    */
-  private planOcr(element: ElementSpec, expectation: OcrExpectation, timeoutMs: number): PlannedAssert {
+  private planOcr(element: ElementSpec, expectation: OcrExpectation, timeoutMs: number, handsOn: boolean): PlannedAssert {
     const wants = [
       expectation.text !== undefined ? `text ${JSON.stringify(expectation.text)}` : undefined,
       expectation.match !== undefined ? `matching /${expectation.match}/` : undefined,
@@ -623,6 +643,8 @@ export class Verifier {
         unchecked: 'rendered text',
         glyphs: true,
         measure: (input) => measureOcrAssert(engine, input, expectation),
+        frames: this.frames,
+        handsOn,
       });
     };
     return { description, run };
@@ -637,7 +659,7 @@ export class Verifier {
    * A frame that did not settle is a miss, never a sample — measuring the
    * last of six differing captures would call a number a verdict.
    */
-  private planColor(element: ElementSpec, expectation: ColorExpectation, timeoutMs: number): PlannedAssert {
+  private planColor(element: ElementSpec, expectation: ColorExpectation, timeoutMs: number, handsOn: boolean): PlannedAssert {
     const tol = expectation.deltaE ?? DEFAULT_TOLERANCE_DE;
     const expectedHex = normalizeHex(expectation.expected);
     const description =
@@ -651,6 +673,8 @@ export class Verifier {
         unchecked: 'color',
         reads: colorSampleRect,
         measure: ({ rect, measured }) => evaluateColorAssert(rect, expectation, measured),
+        frames: this.frames,
+        handsOn,
       });
     return { description, run };
   }
