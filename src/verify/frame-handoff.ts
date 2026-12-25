@@ -20,7 +20,7 @@ export interface SharedRound {
  * HANDOFF_MAX_AGE_MS old, counted from its last capture's end; a pass on it leaves it kept and never extends that.
  */
 export class FrameHandOff {
-  private kept: { frame: StillFrame; look: Look | undefined; by: LastCapture } | undefined;
+  private kept: { frame: StillFrame; look: Look | undefined; capture: LastCapture } | undefined;
 
   constructor(private readonly handOff: ReadHandOff) {}
 
@@ -30,8 +30,8 @@ export class FrameHandOff {
    * frame is a picture only, and no assert may pass on it.
    */
   keep(frame: StillFrame, look: Look | undefined): void {
-    const by = this.handOff.lastCapture;
-    this.kept = by === undefined ? undefined : { frame, look, by };
+    const capture = this.handOff.lastCapture;
+    this.kept = capture === undefined ? undefined : { frame, look, capture };
   }
 
   /** The round the next pixel assert may pass on. What it may decide is pixel-poll.ts#pollPixels' rule: a pass, nothing else. */
@@ -50,7 +50,7 @@ export class FrameHandOff {
 
   private eligible(): typeof this.kept {
     const { kept } = this;
-    if (kept === undefined || kept.by !== this.handOff.lastCapture) return undefined;
-    return monotonicNow() - kept.by.endedAt > HANDOFF_MAX_AGE_MS ? undefined : kept;
+    if (kept === undefined || kept.capture !== this.handOff.lastCapture) return undefined;
+    return monotonicNow() - kept.capture.endedAt > HANDOFF_MAX_AGE_MS ? undefined : kept;
   }
 }

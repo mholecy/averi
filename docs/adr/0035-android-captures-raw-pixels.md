@@ -3,7 +3,10 @@
 Status: accepted 2026-10-31 (performance backlog row D19, docs/plans/2026-10-30-performance-backlog.md, with D5's
 measurements). Implemented on `perf/d19-raw-capture`.
 Amended 2026-12-25 (A250): the PNG of a run's last frame (`ensure_state`, a `verify` leg) starts to be encoded as soon
-as the frame is in, beside the health check (`run/run-reply.ts#finalFrame`), not after it. It is still encoded once.
+as the frame is in, beside the health check (`run/run-reply.ts#finalFrame`), not after it. It is still encoded once,
+but where a `verify` leg drops the frame its last assert left because the app is not known to run
+(`run/verify.ts#runVerification`): that frame's PNG is encoded beside the health check, and the PNG of the frame
+captured in its place is a second one.
 
 ## Context
 

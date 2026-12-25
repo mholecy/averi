@@ -6,7 +6,7 @@ import type { EnvValues } from '../flow/credentials.js';
 import { preflight } from './preflight.js';
 import { formatTrace, FlowEngine, runRequestOf, type EngineContext, type TraceEntry } from '../flow/engine.js';
 import { Verifier, type AssertResult, type AssertSpec } from '../verify/assert.js';
-import { APP_ALIVE, appHealth } from './app-health.js';
+import { appHealth } from './app-health.js';
 import { finalFrame, legText, type FinalFrame } from './run-reply.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { errorMessage } from '../util/error-message.js';
@@ -425,12 +425,14 @@ export async function runVerification(
     // health line promises nothing about the frame's end, so it can overlap;
     // here overlapping would break that promise to save one pidof a leg (its
     // cost on run/commands.ts#runOnEngine).
+    // The exception is the frame captured again below: the app was already not known to run when it was asked, so it
+    // is not asked again, and the line is older than that picture.
     const left = contract === undefined ? verifier.lastFrame() : undefined;
     let final = await finalFrame(adapter, { readTree: contract !== undefined, left });
     const health = await appHealth(adapter, cfg);
-    // An app not known to run went after the frame the assert left: the leg's picture is what the screen shows now.
-    if (left !== undefined && health !== '' && health !== APP_ALIVE) final = await finalFrame(adapter);
-    return { trace, results, health, final };
+    // The app may have gone after the frame the assert left: the leg's picture is what the screen shows now.
+    if (left !== undefined && (health.state === 'gone' || health.state === 'unknown')) final = await finalFrame(adapter);
+    return { trace, results, health: health.line, final };
   };
 
   const runs = await Promise.allSettled(platforms.map(runOne));

@@ -109,7 +109,7 @@ export async function runEnsureState(
   // A broken adapter's throw from appHealth fails the call; the frame's reads then finish unawaited — reads only.
   const [health, final] = await Promise.all([appHealth(adapter, cfg), finalFrame(adapter)]);
   // The claim note (claims.ts) closes the reply, after the health line.
-  const text = claimed([adapter], legText({ trace, final, health }));
+  const text = claimed([adapter], legText({ trace, final, health: health.line }));
   return final.frame === undefined ? { text } : { text, shot: await final.frame.shot.png() };
 }
 
@@ -119,7 +119,7 @@ export async function runNamedFlow(
   resolveAdapter: ResolveAdapterFor,
 ): Promise<string> {
   const { adapter, trace } = await runOnEngine(call, resolveAdapter, { flow: call.flow });
-  return claimed([adapter], legText({ trace, health: await appHealth(adapter, call.project.cfg) }));
+  return claimed([adapter], legText({ trace, health: (await appHealth(adapter, call.project.cfg)).line }));
 }
 
 export interface AssertCall {
@@ -152,6 +152,6 @@ export async function runAsserts({ adapter, specs, baselineDir, cfg }: AssertCal
   // persistentRead: 'fail' — the reply IS the assert results: a read no wait cures (D21) is each assert's FAIL line,
   // its message the detail, rather than an error result that drops the asserts and the health line (VerifierOptions).
   const results = await new Verifier(adapter, { baselineDir, persistentRead: 'fail' }).assertAll(specs);
-  const health = cfg === undefined ? '' : await appHealth(adapter, cfg);
+  const health = cfg === undefined ? '' : (await appHealth(adapter, cfg)).line;
   return claimed([adapter], legText({ asserts: results, health }));
 }

@@ -46,18 +46,23 @@ function scanForCrashes(lines: string[], platform: Platform): string[] {
   return excerpt;
 }
 
-/** The line of an app that runs. */
-export const APP_ALIVE = 'appAlive: true';
+/** What the device said of the app, and the line a reply carries for it. */
+export interface AppHealth {
+  /** `unknown`: the device could not be asked. `unnamed`: averi.yaml names no app for the adapter's platform. */
+  readonly state: 'running' | 'gone' | 'unknown' | 'unnamed';
+  /** '' for `unnamed`. */
+  readonly line: string;
+}
 
 /**
- * The health line, or '' when averi.yaml names no app for the adapter's platform. When the app died, a crash excerpt
+ * The app's state and its health line. When the app died, a crash excerpt
  * from the last 60 s of logs follows, so a run that ended on a blank screen says why. Which replies carry it is the
  * callers' call, and where it sits in them is run/run-reply.ts#legText's; what it does on a failure is this module's
  * (above).
  */
-export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promise<string> {
+export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promise<AppHealth> {
   const appId = appIdOf(cfg, adapter.platform);
-  if (appId === undefined) return '';
+  if (appId === undefined) return { state: 'unnamed', line: '' };
   let running: boolean;
   try {
     running = await adapter.isAppRunning(appId);
@@ -69,19 +74,23 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
     const check = adapter.platform === 'android'
       ? 'check `adb devices` and host load'
       : 'check `xcrun simctl list devices booted` and host load (reboot the simulator if it does not answer)';
-    return (
-      `appAlive: unknown — could not ask the device whether ${appId} runs (${why}); ` +
-      `the device is unreachable or under load. NOT evidence that the app died — ${check}, then retry.`
-    );
+    return {
+      state: 'unknown',
+      line:
+        `appAlive: unknown — could not ask the device whether ${appId} runs (${why}); ` +
+        `the device is unreachable or under load. NOT evidence that the app died — ${check}, then retry.`,
+    };
   }
-  if (running) return APP_ALIVE;
+  if (running) return { state: 'running', line: 'appAlive: true' };
   // Inside a promise, so a read that throws before it returns one costs the excerpt as a rejected one does.
   const lines = await Promise.resolve()
     .then(() => adapter.logs(60))
     .catch(() => [] as string[]);
   const crashes = scanForCrashes(lines, adapter.platform).slice(0, 24);
-  return (
-    `appAlive: false — ${appId} is not running!` +
-    (crashes.length > 0 ? `\nCrash excerpt:\n${crashes.join('\n')}` : '\n(no crash signature in the last 60s of logs)')
-  );
+  return {
+    state: 'gone',
+    line:
+      `appAlive: false — ${appId} is not running!` +
+      (crashes.length > 0 ? `\nCrash excerpt:\n${crashes.join('\n')}` : '\n(no crash signature in the last 60s of logs)'),
+  };
 }

@@ -433,12 +433,11 @@ export class Verifier {
    * pass on the handed tree passes; anything else reads fresh (pollTree's handed-round rule). It takes through
    * ReadHandOff.forVerdict, so a pass leaves the read kept and the element asserts in a row that pass share one read,
    * until it is HANDOFF_MAX_AGE_MS old (but in a flow with a wipe still ahead: VerifierOptions.handed). The others
-   * never take:
-   * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and a screenshot
-   * assert reads no tree. A color or ocr assert takes no tree without the frame captured against it: the round the
-   * pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels). `next`, the spec asserted right after this one, is
-   * what tells such an assert whether to prove its round for another: alone or last, it captures nothing extra and
-   * hands no verdict on.
+   * never take: an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and
+   * a screenshot assert reads no tree. A color or ocr assert takes no tree without the frame captured against it: the
+   * round a pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels). `next`, the spec
+   * asserted right after this one, tells such an assert whether to prove its round for another: when no color or ocr
+   * follows, it captures nothing extra and its own round carries no verdict on.
    */
   async assert(spec: AssertSpec, next?: AssertSpec): Promise<AssertResult> {
     return this.handOff.producing(() => this.decided(this.plan(spec, next !== undefined && isPixel(next))));

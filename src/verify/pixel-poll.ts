@@ -35,8 +35,12 @@ import { captureShot, type Shot } from './shot.js';
  * - the round's ORDER: tree read (the tree poll's) → find → deadline check →
  *   what lies over the element (`overElement`: the soft keyboard first, then
  *   the system bands, a cut and the app's covers) → capture with that tree
- *   and the deadline → stability gate → decode gate → measure. One
- *   exception moves the capture, never adds one: an element covered by a
+ *   and the deadline → stability gate → decode gate → measure. Two things
+ *   stand before the first round (`pollPixels`): the round the last pixel
+ *   assert left is judged in this order on its own tree and frame, with no
+ *   tree read and no capture; then, where a pixel assert follows, one
+ *   capture is taken before the first tree, which no verdict reads. Inside
+ *   a round one exception moves the capture: an element covered by a
  *   control the tree lists in reading order asks the eyes which is drawn on
  *   top (ADR 0024), answered from THE round's capture, taken first — on a
  *   frame that did not settle over the whole screen or decode, or a capture
@@ -67,7 +71,8 @@ import { captureShot, type Shot } from './shot.js';
  *   goes on. A `measure` verdict marked `final` (poll-verdict.ts#FinalVerdict) ends the
  *   assert the same way with its own sentence — the ocr assert's, for a
  *   recognizer that will never read (no `swiftc`, a recognizer that did not
- *   compile).
+ *   compile). The capture before the first tree is the exception: refused,
+ *   it ends nothing, and the round is not handed on.
  * - the memory and the wording at the deadline (`PixelPollMemory`, private); the last
  *   finding is the verifier's poll's (poll-verdict.ts#LastFinding).
  *
@@ -108,7 +113,7 @@ import { captureShot, type Shot } from './shot.js';
  * whole SCREEN is measured without the confirmation: two identical captures
  * already say nothing moved, the element included.
  *
- * WHAT LIES OVER THE ELEMENT (`overElement`), before anything is captured —
+ * WHAT LIES OVER THE ELEMENT (`overElement`), before the round's capture —
  * a miss naming it, never a measurement, and a finding like any other: the
  * poll goes on, a later round that finds the element clear withdraws it
  * (`pollPixels`, through poll-verdict.ts#Withdraw), and when every
@@ -617,8 +622,9 @@ export async function pollPixels(
     const judgedOn = (s: UsableScreen): void => {
       screen = s;
     };
-    // The round's one capture (or the handed one), taken on first need: for the eyes' order question (an element covered by a control the
-    // listing does not order, ADR 0024) before the standing is decided, else after it — never a second one.
+    // The round's one capture (or the handed one), taken on first need: for the eyes' order question (an element covered
+    // by a control the listing does not order, ADR 0024) before the standing is decided, else after it — never a second
+    // one.
     let captured: Promise<TreeFrame> | undefined;
     const capture = (): Promise<TreeFrame> => (captured ??= handed !== undefined ? Promise.resolve(handed) : captureFrame(adapter, { tree, deadline, region: rect }));
     let content: readonly OwnContent[] = [];

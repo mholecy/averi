@@ -26,9 +26,9 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  *   `wait:`, an assert, the ladder's detect and its final wait, an optional tap's presence probe, a `branch:`'s arm
  *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops
  *   what was kept: the kept read is the LAST read or nothing.
- * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
- *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
- *   older epoch and is never handed on.
+ * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` calls neither a read nor
+ *   a capture (`frame`) bumps an epoch before and after it runs. A read that started before an action and ended after
+ *   it carries the older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
  * Two takes:
