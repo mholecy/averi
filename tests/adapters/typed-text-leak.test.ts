@@ -86,7 +86,7 @@ const HELPER_REPLIES = {
 
 /** A helper that takes every call `run` is offered and answers it so — or `unsent`, then the CLI types it. */
 function fakeHelper(reply: (argv: readonly string[], typed?: readonly number[]) => Promise<IdbHelperReply> | undefined): IdbHelper {
-  return { run: (argv: readonly string[], opts: { typed?: readonly number[] }) => reply(argv, opts.typed), dispose: async () => {} } as unknown as IdbHelper;
+  return { run: (argv: readonly string[], opts: { typed?: readonly number[] }) => reply(argv, opts.typed), warm: () => undefined, dispose: async () => {} } as unknown as IdbHelper;
 }
 
 const NO_TREE: IosTreeSource = {

@@ -451,6 +451,13 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     'xcrun simctl spawn AAAA-1111 defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true',
   ];
   const simctlCalls = (calls: { full: string }[]) => calls.map((c) => c.full).filter((f) => f.startsWith('xcrun simctl'));
+  /** A `clearState` launch's calls (A248): the terminate before the container's lookup, the writes beside them, the launch after them all. */
+  const expectWipeAndWritesThenLaunch = (made: string[]) => {
+    const wipe = ['xcrun simctl terminate AAAA-1111 com.app', 'xcrun simctl get_app_container AAAA-1111 com.app data'];
+    expect(made.filter((c) => wipe.includes(c))).toEqual(wipe);
+    expect(made.slice(0, -1).filter((c) => !wipe.includes(c))).toEqual(WRITES);
+    expect(made.at(-1)).toBe('xcrun simctl launch AAAA-1111 com.app');
+  };
   let stderr: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
@@ -493,12 +500,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       expect(calls).toEqual([]); // nothing terminated, wiped, written or launched while the start runs
       done();
       await launching;
-      expect(simctlCalls(calls)).toEqual([
-        'xcrun simctl terminate AAAA-1111 com.app',
-        'xcrun simctl get_app_container AAAA-1111 com.app data',
-        ...WRITES,
-        'xcrun simctl launch AAAA-1111 com.app',
-      ]);
+      expectWipeAndWritesThenLaunch(simctlCalls(calls));
     } finally {
       await rm(devices, { recursive: true, force: true });
     }
@@ -597,7 +599,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     expect(simctlCalls(calls)).toEqual([...WRITES, 'xcrun simctl launch AAAA-1111 com.app']);
   });
 
-  it('a clearState launch: terminate and wipe first, the writes right before the launch', async () => {
+  it('a clearState launch: terminate, then the wipe, the writes beside them, and the launch after both', async () => {
     const devices = await mkdtemp(join(tmpdir(), 'averi-test-devices-'));
     const container = join(devices, 'AAAA-1111', 'data', 'Containers', 'Data', 'Application', '95E78B94-6D6B-4B15-8D47-45D88DDC2ABD');
     try {
@@ -605,12 +607,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       await writeFile(join(container, 'Documents', 'x'), '');
       const { fn, calls } = fakeExec({ 'xcrun simctl get_app_container AAAA-1111 com.app data': `${container}\n` });
       await new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE }).launch('com.app', { clearState: true });
-      expect(simctlCalls(calls)).toEqual([
-        'xcrun simctl terminate AAAA-1111 com.app',
-        'xcrun simctl get_app_container AAAA-1111 com.app data',
-        ...WRITES,
-        'xcrun simctl launch AAAA-1111 com.app',
-      ]);
+      expectWipeAndWritesThenLaunch(simctlCalls(calls));
       // The wipe happened, and left a fresh install's folders (A44, ADR 0047): Documents/ present and empty.
       expect((await readdir(container)).sort()).toEqual(['Documents', 'Library', 'SystemData', 'tmp']);
       expect(await readdir(join(container, 'Documents'))).toEqual([]);
@@ -632,6 +629,57 @@ describe('IosAdapter re-enables accessibility automation before every launch and
     } finally {
       await rm(elsewhere, { recursive: true, force: true });
     }
+  });
+
+  // A248: the wipe (terminate, lookup, files) and the defaults writes touch different things, so neither waits for the
+  // other; the launch waits for both, whatever became of either.
+  describe('a clearState launch runs the wipe beside the writes (A248)', () => {
+    /** An exec whose terminate, or whose writes, are held until the test lets them go. */
+    function held(hold: 'terminate' | 'defaults', responses: Record<string, string> = {}) {
+      const { fn, calls } = fakeExec(responses);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => { release = resolve; });
+      const exec: ExecFn = async (cmd, args, opts) => {
+        const result = await fn(cmd, args, opts); // recorded as it begins
+        if (args.includes(hold)) await gate;
+        return result;
+      };
+      return { exec, calls, release };
+    }
+    const turn = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+    it('both begin before either ends', async () => {
+      const { exec, calls, release } = held('terminate', { 'xcrun simctl get_app_container': '/elsewhere\n' });
+      const launching = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).launch('com.app', { clearState: true });
+      launching.catch(() => undefined);
+      await turn();
+      expect(simctlCalls(calls)).toEqual(['xcrun simctl terminate AAAA-1111 com.app', ...WRITES]);
+      release();
+      await expect(launching).rejects.toThrow('Unexpected app container path: /elsewhere');
+    });
+
+    it('a failed wipe never launches, and fails the launch only once the writes have ended: nothing of it runs on unseen', async () => {
+      const { exec, calls, release } = held('defaults', { 'xcrun simctl get_app_container': '/elsewhere\n' });
+      let settled = false;
+      const launching = new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).launch('com.app', { clearState: true });
+      launching.catch(() => undefined).finally(() => { settled = true; });
+      await turn();
+      expect(simctlCalls(calls)).toContain('xcrun simctl get_app_container AAAA-1111 com.app data'); // the wipe has failed by now
+      expect(settled).toBe(false);
+      release();
+      await expect(launching).rejects.toThrow('Unexpected app container path: /elsewhere');
+      expect(simctlCalls(calls)).not.toContain('xcrun simctl launch AAAA-1111 com.app');
+    });
+
+    it('a failed wipe and failed writes: the wipe\'s error is the launch\'s, the writes\' their stderr line', async () => {
+      const { fn, calls } = fakeExec({ 'xcrun simctl get_app_container': '/elsewhere\n' });
+      const exec: ExecFn = (cmd, args, opts) => (args.includes('defaults') ? Promise.reject(new Error('no write')) : fn(cmd, args, opts));
+      await expect(new IosAdapter({ udid: 'AAAA-1111', exec, treeSource: NO_TREE }).launch('com.app', { clearState: true })).rejects.toThrow(
+        'Unexpected app container path: /elsewhere',
+      );
+      expect(stderr).toHaveBeenCalledTimes(1);
+      expect(simctlCalls(calls)).not.toContain('xcrun simctl launch AAAA-1111 com.app');
+    });
   });
 
   it('a deep link writes first too — `simctl openurl` can cold-start the app, which is a launch', async () => {

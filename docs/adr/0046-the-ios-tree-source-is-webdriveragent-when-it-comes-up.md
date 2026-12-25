@@ -21,7 +21,8 @@ Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being
 Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section. Amended
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
 its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
-section.
+section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads; a start is looked at every
+100 ms) — its section.
 
 ## Context
 
@@ -991,3 +992,41 @@ first call need nothing of their own. An app's tree costs one comparison of the 
 - `WdaTreeSource.systemAlert` and the raw `WdaServer.source` (scripts/truth/measure-ios.ts) are unchanged.
 
 Tests: tests/adapters/wda-springboard-tree.test.ts, over the recorded trees.
+
+## Amendment: A248 — `/source` without the attributes nothing reads; a start looked at every 100 ms (2026-12-25)
+
+**Decision.** averi asks one route, `wda.ts#SOURCE_ROUTE`: `/source?format=json&excluded_attributes=` with `frame`,
+`nativeFrame`, `focused`, `nativeAccessibilityElement`, `minValue` and `maxValue`. `source()` and `quickSourceIfUp()`
+both send it.
+
+Read in WebDriverAgent 16.1.7 (XCUIApplication+FBHelpers.m, `dictionaryForElement:recursive:excludedAttributes:`): each
+of the six has a block of its own, and a name in the set skips the block, so the value is not computed either. `rect`,
+`type`, `label`, `value` and `rawIdentifier` are written before the blocks and always stay. A name it does not know
+matches no block. A WebDriverAgent without the parameter sends every key, and the parser passes over them. So there is
+no switch to turn it off.
+
+They are 31 to 38 % of the bytes of the 71 committed raw captures that carry them (`minValue` and `maxValue`, which only
+a slider or a stepper has, are in none). What this saves in time is
+unmeasured. A capture recorded through averi's own server from now on (scripts/truth/capture.ts, measure-ios.ts) lacks
+the six keys. scripts/truth/a216-probe.ts asks the same route of the runner it starts itself.
+
+Tests: tests/adapters/wda-source-unread.test.ts (every raw WebDriverAgent payload under tests/fixtures parses to the
+same tree without the keys, and a made-up slider and stepper for `minValue` and `maxValue`); both reads' URL in tests/adapters/wda.test.ts and wda-tree-source.test.ts.
+
+**The ready poll.** The pause between two looks for a start's readiness (`wda.ts#POLL_INTERVAL_MS`) is 100 ms, before
+500. A start is found up at most 100 ms after WebDriverAgent answers, 50 on average, where it was 500 and 250. Nothing
+else about the poll moves:
+
+- Looks follow one another and never overlap. Each has its own 1 s (`wda-runner.ts#STATUS_PROBE_TIMEOUT_MS`), so a
+  listener that hangs is asked every 1.1 s, where it was 1.5 s.
+- The 60 s ready timeout is a time on the elapsed clock. Nothing counts looks.
+- The port's claim is made before the spawn, and every look still classifies what answers: a stranger is found sooner
+  and gives the start up as before (A90, A173). The session is opened on the first answer, as before (A191).
+- WebDriverAgent registers its routes before its server listens (FBWebServer.m), so an earlier `POST /session` meets
+  no half-made server. It is still asked once more if it fails.
+
+scripts/truth/a216-probe.ts polls the runner it starts itself at the same interval, so its two kinds of start compare.
+Its record of 2026-12-12 was made at 500 ms for both.
+
+Tests: tests/adapters/wda-clock.test.ts (ready 120 ms after the spawn is up at 200; one that never answers has its whole
+60 s).

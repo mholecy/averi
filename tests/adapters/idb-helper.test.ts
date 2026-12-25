@@ -9,7 +9,9 @@ import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { IDB_HELPER_CALL_START, runIdb, type IdbHelperCall } from '../../src/adapters/idb.js';
 import { IdbHelper, IdbHelperTimeout, idbInterpreter, killIdbHelpersOnExit, MAX_FAILURES_IN_A_ROW, type IdbHelperSpawn } from '../../src/adapters/idb-helper.js';
 import { IosAdapter } from '../../src/adapters/ios.js';
-import { createIosTreeSource } from '../../src/adapters/ios-tree-source.js';
+import { createIosTreeSource, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
+import { SHUTDOWN_BUDGET_MS } from '../../src/mcp/lifecycle.js';
+import { IDB_TYPING } from '../helpers/ios-typing.js';
 
 // IdbHelper (D7a) through runIdb, the one door every idb call takes: a fake child speaking the helper's protocol
 // (requests on stdin, `ready` and replies on fd 3) stands in for Python; a fake exec stands in for the CLI. What is
@@ -89,9 +91,9 @@ class FakeChild extends EventEmitter {
 /** A spawn that hands out fresh fake children and remembers them. */
 function fakeSpawn() {
   const children: FakeChild[] = [];
-  const calls: { cmd: string; args: readonly string[] }[] = [];
-  const spawn: IdbHelperSpawn = (cmd, args) => {
-    calls.push({ cmd, args });
+  const calls: { cmd: string; args: readonly string[]; env?: NodeJS.ProcessEnv }[] = [];
+  const spawn: IdbHelperSpawn = (cmd, args, opts) => {
+    calls.push({ cmd, args, env: opts.env });
     const c = new FakeChild();
     children.push(c);
     return c as unknown as ChildProcess;
@@ -183,7 +185,7 @@ describe('runIdb with an IdbHelper', () => {
   });
 
   it.each([
-    ['the viewport read', ['describe', '--json']],
+    ['a describe averi never sends', ['describe', '--json', '--diagnostics']],
     ['a tap short of a coordinate', ['ui', 'tap', '10']],
     ['a coordinate that is no plain decimal', ['ui', 'tap', '1e3', '20']],
     ['a button averi never presses', ['ui', 'button', 'SIRI']],
@@ -196,6 +198,16 @@ describe('runIdb with an IdbHelper', () => {
     await runIdb(cli.exec, UDID, args, { helper });
     expect(cli.idbCalls.at(-1)).toEqual([...args, '--udid', UDID]);
     expect(s.children[0].requests).toEqual([]);
+  });
+
+  it('serves the viewport read, `describe --json` (A248)', async () => {
+    const { helper, s, cli } = await readyHelper();
+    const read = runIdb(cli.exec, UDID, ['describe', '--json'], { helper });
+    await settle();
+    expect(s.children[0].requests).toEqual([{ id: 1, argv: ['describe', '--json', '--udid', UDID] }]);
+    s.children[0].answer(0, '{"screen_dimensions":{}}');
+    expect((await read).stdout.toString()).toBe('{"screen_dimensions":{}}');
+    expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
   });
 
   it('sends a read to the CLI while the helper is busy with another', async () => {
@@ -751,6 +763,137 @@ describe('the adapter\'s input through the helper (D7b) — one HID call at a ti
     await clear;
     expect(cli.idbCalls).toEqual([CLI_ARGV]); // the starting call only
     await adapter.dispose();
+  });
+});
+
+describe('the helper warmed before its first call (A248)', () => {
+  /** An adapter over a helper nothing has started, its exec telling every call; `source` reads one screen without idb. */
+  function unwarmed(opts: { interpreter?: typeof interpreter } = {}) {
+    const s = fakeSpawn();
+    const helper = new IdbHelper({ spawn: s.spawn, interpreter: opts.interpreter ?? interpreter, log });
+    const calls: string[] = [];
+    const exec: ExecFn = async (cmd, args) => {
+      calls.push([cmd, ...args].join(' '));
+      return { stdout: Buffer.alloc(0), stderr: '' };
+    };
+    const treeSource: IosTreeSource = {
+      kind: 'wda',
+      read: async () => ({ role: 'container', label: null, identifier: null, value: null, rect: { x: 0, y: 0, width: 402, height: 874 }, children: [] }),
+      applicationLabel: async () => ({ kind: 'declined' }),
+      dispose: async () => undefined,
+      ...IDB_TYPING,
+    };
+    return { adapter: new IosAdapter({ udid: UDID, exec, treeSource, idbHelper: helper }), helper, s, calls };
+  }
+  const verbs: [string, (a: IosAdapter) => Promise<unknown>][] = [
+    ['a launch', (a) => a.launch('com.app')],
+    ['a deep link', (a) => a.openDeepLink('https://example.com')],
+    ['a tree read', (a) => a.uiTree()],
+  ];
+
+  it('an adapter only built starts no process', async () => {
+    const { s, calls } = unwarmed();
+    await settle();
+    expect(s.calls).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it.each(verbs)('%s starts it, sends it nothing, and the next idb call is the helper\'s', async (_, verb) => {
+    const { adapter, s, calls } = unwarmed();
+    await verb(adapter);
+    await settle();
+    expect(s.children).toHaveLength(1);
+    s.children[0].ready();
+    await settle();
+    expect(s.children[0].requests).toEqual([]);
+    const tap = adapter.tap(1, 2);
+    await settle();
+    s.children[0].answer(0, '');
+    await tap;
+    expect(calls.filter((c) => c.startsWith('idb'))).toEqual([]);
+    await verb(adapter);
+    await settle();
+    expect(s.children).toHaveLength(1);
+    await adapter.dispose();
+  });
+
+  it('it starts in the Xcode env the first real call would give it, probed once for both', async () => {
+    delete process.env.DEVELOPER_DIR;
+    const { adapter, s, calls } = unwarmed();
+    await adapter.uiTree();
+    await settle();
+    await adapter.tap(1, 2);
+    expect(calls.filter((c) => c === 'xcrun --find simctl')).toHaveLength(1);
+    expect(s.children).toHaveLength(1);
+    await adapter.dispose();
+
+    const direct = fakeSpawn();
+    const helper = new IdbHelper({ spawn: direct.spawn, interpreter, log });
+    helper.warm(async () => ({ DEVELOPER_DIR: '/from/the/probe' }));
+    await settle();
+    expect(direct.calls[0].env?.DEVELOPER_DIR).toBe('/from/the/probe');
+    await helper.dispose();
+  });
+
+  it('a start that hangs delays no verb: the CLI serves it', async () => {
+    const { adapter, s, calls } = unwarmed({ interpreter: () => new Promise<never>(() => undefined) });
+    await adapter.launch('com.app');
+    await adapter.tap(1, 2);
+    expect(calls.at(-1)).toBe(`idb ui tap 1 2 --udid ${UDID}`);
+    expect(s.calls).toEqual([]);
+    await adapter.dispose();
+  });
+
+  it('an env that cannot be told starts nothing and throws nothing: the first real call says why', async () => {
+    const s = fakeSpawn();
+    const helper = new IdbHelper({ spawn: s.spawn, interpreter, log });
+    expect(() => helper.warm(() => Promise.reject(new Error('no Xcode')))).not.toThrow();
+    await settle(); // an unhandled rejection would fail the run
+    expect(s.calls).toEqual([]);
+    expect(logged).toEqual([]);
+  });
+
+  it('AVERI_IDB_HELPER=off: nothing is started, nothing probed for it', async () => {
+    process.env.AVERI_IDB_HELPER = 'off';
+    delete process.env.DEVELOPER_DIR;
+    const { adapter, s, calls } = unwarmed();
+    await adapter.uiTree();
+    await settle();
+    expect(s.calls).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('it never revives a helper that died: that is the next idb call\'s', async () => {
+    const { adapter, s } = unwarmed();
+    await adapter.uiTree();
+    await settle();
+    s.children[0].die();
+    await settle();
+    await adapter.uiTree();
+    await settle();
+    expect(s.children).toHaveLength(1);
+    await adapter.tap(1, 2);
+    await settle();
+    expect(s.children).toHaveLength(2);
+    await adapter.dispose();
+  });
+
+  it('dispose kills one no verb ever used, well inside the shutdown\'s budget; one still being started never spawns', async () => {
+    const used = unwarmed();
+    await used.adapter.uiTree();
+    await settle();
+    const before = performance.now();
+    await used.adapter.dispose();
+    expect(performance.now() - before).toBeLessThan(SHUTDOWN_BUDGET_MS / 10);
+    expect(used.s.children[0].signals).toEqual(['SIGKILL']);
+
+    const early = unwarmed();
+    const reading = early.adapter.uiTree();
+    await early.adapter.dispose();
+    await reading;
+    await settle();
+    expect(early.s.calls).toEqual([]);
+    expect(logged).toEqual([]);
   });
 });
 

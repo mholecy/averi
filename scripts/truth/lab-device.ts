@@ -304,7 +304,10 @@ export class IosLab implements LabDevice {
     return (await read().catch(async () => (await pause(2_000), read()))).stdout;
   }
 
-  /** WDA's raw `/source?format=json` body and idb's raw `ui describe-all --json` list. */
+  /**
+   * WDA's raw `/source` body, without the six attributes averi's route leaves out (src/adapters/wda.ts#SOURCE_ROUTE),
+   * and idb's raw `ui describe-all --json` list.
+   */
   async trees(): Promise<RawTree[]> {
     this.wdaServer ??= this.wda();
     const source = await this.wdaServer.source();

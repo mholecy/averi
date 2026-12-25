@@ -47,6 +47,16 @@ const BUILD_TIMEOUT_MS = 600_000;
  * answer into a "could not check" note.
  */
 const ACTIVE_APP_TIMEOUT_MS = 2_000;
+/**
+ * What WebDriverAgent computes for every node of a JSON `/source` and nothing in averi reads (wda-source.ts#WdaElement):
+ * left out, by the names its FBExclusionAttribute constants give them (`focused` is the key `isFocused`). `rect`, which
+ * averi reads, is no such attribute and always stays. A WebDriverAgent that knows no exclusion, or not one of these
+ * names, sends the key and the parser passes over it. They are 31–38 % of the bytes of the committed raw captures
+ * that carry them (ADR 0046).
+ */
+const UNREAD_ATTRIBUTES = ['frame', 'nativeFrame', 'focused', 'nativeAccessibilityElement', 'minValue', 'maxValue'] as const;
+/** The one tree read averi asks: source()'s and quickSourceIfUp's. Errors name it `/source`. */
+export const SOURCE_ROUTE = `/source?format=json&excluded_attributes=${UNREAD_ATTRIBUTES.join(',')}`;
 /** /source on deep trees is the known WDA weakness. */
 const SOURCE_TIMEOUT_MS = 30_000;
 /**
@@ -79,7 +89,12 @@ export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * charac
 export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 /** types.ts#WDA_READY_TIMEOUT_MS: post-build, the first app-install on the simulator dominates this. */
 const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
-const POLL_INTERVAL_MS = 500;
+/**
+ * The pause between two looks for a start's readiness (wda-runner.ts#WdaRunner.awaitReady): at most this is lost once
+ * WebDriverAgent answers. Looks never overlap, each has its own budget, and the deadline is a time, not a count; a look
+ * at a port nobody listens on yet is one refused local connection.
+ */
+export const POLL_INTERVAL_MS = 100;
 
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 
@@ -278,7 +293,7 @@ export class WdaServer {
   }
 
   /**
-   * GET /source?format=json (sessionless — no WebDriver session needed).
+   * GET SOURCE_ROUTE (sessionless — no WebDriver session needed).
    * Returns the raw WDA envelope `{ value: <root element>, sessionId }`;
    * wda-source.ts#parseWdaSourceValue unwraps it, so callers pass it as-is. Sent only while a start of ours is up
    * (ownStart), else it fails (notUp) with nothing sent; an answer that does not carry that start's session id is not
@@ -332,7 +347,7 @@ export class WdaServer {
   }
 
   /**
-   * GET /source?format=json ONCE, under the short SYSTEM_ALERT_SOURCE_TIMEOUT_MS, and only from a WDA of ours that is
+   * GET SOURCE_ROUTE ONCE, under the short SYSTEM_ALERT_SOURCE_TIMEOUT_MS, and only from a WDA of ours that is
    * up with its session open (ownStart) — undefined, with no call, when none is (D54: the read of a deep link's wait at
    * its bound); an answer that does not carry that session's id is refused (ownAnswer).
    * Unlike source(), it NEVER starts WDA (no ensureRunning), never probes /status and never restarts it: the read is
@@ -343,7 +358,7 @@ export class WdaServer {
   async quickSourceIfUp(): Promise<unknown> {
     const start = this.ownStart();
     if (start === undefined) return undefined;
-    return this.ownAnswer(start, '/source', await this.askOnce('/source?format=json', SYSTEM_ALERT_SOURCE_TIMEOUT_MS, '/source'));
+    return this.ownAnswer(start, '/source', await this.askOnce(SOURCE_ROUTE, SYSTEM_ALERT_SOURCE_TIMEOUT_MS, '/source'));
   }
 
   /**
@@ -546,7 +561,7 @@ export class WdaServer {
     if (start === undefined) throw this.notUp('/source was not sent');
     let res: Awaited<ReturnType<FetchFn>>;
     try {
-      res = await this.request('/source?format=json', SOURCE_TIMEOUT_MS);
+      res = await this.request(SOURCE_ROUTE, SOURCE_TIMEOUT_MS);
     } catch (err) {
       // A bare "fetch failed"/"TimeoutError" names neither device nor server —
       // keep the log-path contract even for connection-level failures.

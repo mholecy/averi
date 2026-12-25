@@ -94,8 +94,9 @@ const PRESENTATIONS: readonly (readonly [string, TypedPresentationKind])[] = [
 /**
  * Relevant subset of a WDA source node. `rawIdentifier` is THE
  * accessibilityIdentifier; `name` merely mirrors it with label fallbacks —
- * never read `name`. `rect` is points with clean numbers (the string `frame`
- * and `nativeFrame` also exist; ignore them). `isVisible`/`isEnabled` are
+ * never read `name`. `rect` is points with clean numbers (WDA's string `frame`
+ * and `nativeFrame` are left out of the read: wda.ts#SOURCE_ROUTE; a key added
+ * here must not be one it leaves out). `isVisible`/`isEnabled` are
  * "1"/"0" strings; invisible nodes are KEPT — iOS keeps off-screen nodes in
  * its tree and the assert layer relies on that (see `absent` in flow/config).
  * This parser reads `isVisible` for whether a `Keyboard` is on screen

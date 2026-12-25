@@ -110,7 +110,6 @@ describe('runIdb on a companion in trouble', () => {
     expect(byCli.message).toBe(`${STALE_LINE}\nCommand failed (exit 1): idb ${shown(args)}\n${STALE_TAP.trim()}`);
     expect(byCli).toMatchObject({ exitCode: 1, stderr: STALE_TAP, timedOut: false });
     expect(c.calls).toEqual([shown(args)]);
-    if (args[0] === 'describe') return; // the CLI's alone
     const none = cli();
     expect((await failureOf(runIdb(none.exec, UDID, args, { helper: helperSaying(STALE_TAP) }))).message).toBe(byCli.message);
     expect(none.calls).toEqual([]);

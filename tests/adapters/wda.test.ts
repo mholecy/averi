@@ -556,11 +556,11 @@ describe('WdaServer.source', () => {
     return { server, fetcher };
   }
 
-  it('GETs /source?format=json and returns the {value, sessionId} envelope', async () => {
+  it('GETs /source without the attributes nothing reads, and returns the {value, sessionId} envelope', async () => {
     const value = { type: 'XCUIElementTypeApplication', label: 'MyPort', children: [] };
     const { server, fetcher } = await readySetup(() => ({ status: 200, body: { value, sessionId: null } }));
     await expect(server.source()).resolves.toEqual({ value, sessionId: fakeSessionId(1) }); // the session the start opened
-    expect(fetcher.urls.at(-1)).toBe(`http://127.0.0.1:${server.port}/source?format=json`);
+    expect(fetcher.urls.at(-1)).toBe(`http://127.0.0.1:${server.port}/source?format=json&excluded_attributes=frame,nativeFrame,focused,nativeAccessibilityElement,minValue,maxValue`);
     server.stop();
   });
 

@@ -37,7 +37,9 @@ ONE source per adapter, never two trees; ADR 0046).
 Amended 2026-12-02 (A109: the section "Error parity" builds its ExecError from one object, `exec.ts#ExecFailure` —
 ADR 0043's A109 amendment; the replies byte for byte).
 Amended 2026-12-22 (A229: runIdb reads a failure for what it says of the simulator's companion, and recovers from one
-kind — see the amendment at the end).
+kind — see the amendment below).
+Amended 2026-12-25 (A248: the helper is started at a launch, a link or a tree read, before its first call, and serves
+`describe --json` too — see the amendment at the end).
 
 ## Context
 
@@ -128,7 +130,8 @@ D7 measured `ui tap` 219.0 → 96.5 ms through a persistent client (−122); D7b
   `ui key-sequence K…` with one or more codes (clearText: `42`… then `76`…), `ui key 40` and `ui button HOME`
   (pressKey) — besides D7a's `ui describe-all --json`. A number is a plain decimal (`-?\d+(\.\d+)?`, what `String(x)`
   writes for averi's coordinates and durations); `T` is any string. Anything else — another button, a coordinate
-  `String()` printed in exponent form, `describe --json` (the viewport, memoized: one call an adapter) — is the CLI's.
+  `String()` printed in exponent form — is the CLI's. So was `describe --json` (the viewport, memoized: one call an
+  adapter) until A248 gave it to the helper.
   A text the two would receive differently is the CLI's too: a lone surrogate reaches the CLI's argv as U+FFFD (node
   encodes it so) but the helper's JSON as itself, and a NUL makes execFile refuse the call where the helper would type
   it (both measured 2026-10-31, node 22).
@@ -999,3 +1002,36 @@ repeated goes through. After a SIGTERM the socket file is gone: averi's second r
 lands. After a SIGKILL the socket file stays and idb says `[Errno 61]`: averi says it, and the tap lands after the
 `idb disconnect` it names. That kind stays said only: a refused connection, unlike a missing file, does not show that
 the companion is gone, and clearing the entry of a live one would cut another tool off. Two servers recovering one simulator at once are not coordinated, as fb-idb's own first start is not.
+
+## Amendment: the helper is started before its first call, and serves the viewport (2026-12-25, backlog A248)
+
+**Context.** The first idb call of an adapter started the helper and ran on the CLI, and so did each call until the
+helper was ready. On a WebDriverAgent tree source that first call is often the viewport or the first tap.
+
+**Decision: where it starts.** `IosAdapter` starts it (`idb.ts#warmIdbHelper`, `IdbHelper.warm`) at its first launch,
+deep link or tree read. Each is followed by a tap, a screenshot or the viewport, which are idb's on every tree source.
+Not when the registry builds the adapter: a session that only installs, terminates or reads logs would run a Python
+process it never asks.
+
+- It starts in the env a real call gives it, from the same memoized Xcode probe, and is sent nothing.
+- The verb does not wait for it, and nothing of it reaches the verb: an env that cannot be told starts nothing, and the
+  first real call fails in its own words. Until `ready`, the CLI serves, as before.
+- Once per adapter. A helper that died is restarted by the next idb call alone, so reads through WebDriverAgent do not
+  use up MAX_FAILURES_IN_A_ROW.
+- `AVERI_IDB_HELPER=off` starts nothing and probes nothing.
+- It is disposed as before, used or not: SIGKILL at once, nothing awaited, so the 1 500 ms of
+  `mcp/lifecycle.ts#SHUTDOWN_BUDGET_MS` stay the tree source's. One disposed while its start is under way is never
+  spawned.
+
+**Decision: `describe --json` is a read the helper serves** (`READ_ARGV`). In the installed fb-idb,
+`TargetDescribeCommand` prints `json.dumps` of what the companion answered, through a client built for that call, and
+keeps nothing between calls. The helper runs the same `gen_main`, so the bytes are the CLI's. The JSON is ASCII, so the
+stream's encoding does not matter either. `describe` with any other flag stays the CLI's.
+
+**Residuals.**
+- The time saved is unmeasured, and so is the output on a live companion: read in the source, not compared on a device.
+- A session that only launches now runs the Python process, as every session that tapped once did.
+- A helper that cannot start says so on stderr at the second try, as before. One of those tries may now be the early one.
+
+Tests: tests/adapters/idb-helper.test.ts ("the helper warmed before its first call"); the viewport's shape there, in
+idb-companion.test.ts and, against the real fb-idb, in idb-helper-contract.test.ts.

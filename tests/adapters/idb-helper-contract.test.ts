@@ -132,6 +132,19 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
     expect(byHelper.stderr).toMatch(/companion/);
   }, 60_000);
 
+  // A248: the viewport, `describe --json` — a read the helper serves.
+  it('fails `describe --json` with the same code and stderr as the CLI (A248)', async () => {
+    const argv = ['--companion', 'localhost:1', 'describe', '--json', '--udid', UDID];
+    const [byHelper, byCli] = [await viaHelper(argv), await cli(argv)];
+    expect(byHelper.kind).toBe('answer');
+    if (byHelper.kind !== 'answer') return;
+    expect(byCli.code).not.toBe(0);
+    expect(byHelper.code).toBe(byCli.code);
+    expect(byHelper.stderr).toBe(byCli.stderr);
+    expect(byHelper.stdout.equals(byCli.stdout)).toBe(true);
+    expect(byHelper.stderr).toMatch(/companion/);
+  }, 60_000);
+
   it('prints the same stdout bytes for `screenshot --help` (D26b)', async () => {
     const argv = ['screenshot', '--help'];
     const [byHelper, byCli] = [await viaHelper(argv), await cli(argv)];
