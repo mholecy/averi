@@ -387,10 +387,10 @@ export interface Exposure {
    */
   readonly centreExcused: readonly UiNode[];
   /**
-   * The control inside it that a tap at its clear centre lands on: of what lies in the node, or over it excused by the
-   * rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
+   * The control inside it that a tap at its clear centre lands on: of what idb lists as lying on the node
+   * (reading-order.ts#controlBeneath), what lies in it, or over it excused by the rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
    * says is not shown or a screenshot saw beneath the node. Undefined where that one is disabled, has no label and no id
-   * to name it by, is not whole in the node or is of its frame, is covered there itself, or is neither a descendant nor a
+   * to name it by, is not whole in the node or is of its frame, is covered there itself by another than the node, or is neither a descendant nor a
    * sibling.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
    */
@@ -1741,7 +1741,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       ...base,
       framesOver: framesOverTarget,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding, beneath: () => beneathOf(target) }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding }, pinnedTargets, orderSeen));
       },
     };
   };

@@ -1210,21 +1210,26 @@ button on top was refused as "under" the target, "drawn over it".
    one it lies whole on, though it starts lower (reading-order.ts#controlBeneath), and holding its centre. The tap stays
    at the centre: "either may have taken the tap; to press the target itself, tap x/y clear of that", as of any control
    in the target (the A236 amendment).
-2. **A tap on the control itself is refused with the order not told**, no longer as drawn under the target: the reply
-   says to look at a screenshot, and to tap by coordinates if it is the one on top. A card or a toast listed right after
-   a control it hides gives the same list, so the tap is not let through; and the eyes cannot tell the pair, the control
-   having no part of its own beside the overlap (verify/eyes.ts#judgeOrder).
-3. **Only where nothing else stands between the two** in the list but what lies on the same target, and the one beneath
-   is not the screen's size. Neither is a cover of the other by this: `scroll_until` and the pixel asserts are as before.
+2. **Only where nothing else stands between the two** in the list but what lies on the same target, and the one beneath
+   is not the screen's size.
+3. **No cover, no order and no tap point changes**: a card or a toast listed right after a control it hides gives the
+   same list, so the list does not tell which is on top.
 4. **iOS never says "the tap went to that"**: neither source marks what takes a tap, and WebDriverAgent lists the control
    on top and the one beneath in the same order.
 
-Rejected: reading the pair as told, the first listed on top. It pressed a toast for the control under it with a plain
-`Tapped`, and as a cover the control kept `scroll_until` from ever stopping on its card.
+Rejected:
+
+- **Reading the pair as told, the first listed on top**: a tap on a control under a toast then pressed the toast with a
+  plain `Tapped`, and as a cover the control kept `scroll_until` from ever stopping on its card.
+- **Calling the order not told where the control itself is tapped**: that remedy advises no scroll, so `scroll_until`
+  gave up on a row under a toast which one swipe clears.
 
 ### Residuals
 
-- **A control on top is refused under idb** until it is tapped by coordinates, or read by WebDriverAgent.
+- **A control on top is still refused under idb**, as "drawn over" by the target, where nothing but the target covers it:
+  a false refusal, the safe direction. Tap it by coordinates, or use `treeSource: wda`. No screenshot can tell the pair:
+  the control has no part of its own beside the overlap (verify/eyes.ts#judgeOrder).
+- **A tap on a toast names the control it hides**, "either may have taken the tap": the same list.
 - **A button in a button** is in neither tree: the reply is a plain `Tapped`, and the inner one fires.
 - **A tap gesture with no role of a control** keeps the reply plain where it is no cover: it is listed as a label is.
 - **A control beneath the target** is said to be "drawn over it" where it is listed after, in both sources. The tap moves

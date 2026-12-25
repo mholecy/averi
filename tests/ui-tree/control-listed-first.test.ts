@@ -53,25 +53,22 @@ describe('a control idb lists before the one it lies whole on', () => {
     expect(read(raw(), TARGET).seen).toMatchObject({ covers: [], shows: 1 });
   });
 
-  it('a tap on the control itself is refused, the order not told: a card hiding it would be listed the same', async () => {
+  it('a tap on the control itself is refused as under the other, scroll advised: a toast hiding it would be listed the same', async () => {
     const { at, seen } = read(raw(), OVER);
-    expect(tagged(seen.covers)).toEqual([{ node: at(TARGET), order: 'untold', presented: false }]);
+    expect(tagged(seen.covers)).toEqual([{ node: at(TARGET), order: 'drawn', presented: false }]);
     const { said, points } = await tapped(raw(), OVER);
     expect(points).toEqual([]);
-    expect(said).toContain('which is drawn on top is not told');
-    expect(said).toContain('tap it by coordinates');
+    expect(said).toContain('scroll_until it first');
   });
 
   it('one clear of the centre is not named', () => {
     expect(read(edited(OVER, 221, { x: 60, width: 40, height: 20 }), TARGET).seen).not.toHaveProperty('centreControl');
   });
 
-  it("a control the size of the screen, one past another container's node, or one level with it: drawn over it, as listed", () => {
+  it("a control the size of the screen, one past another container's node, or one level with it: not named", () => {
     const past = raw();
     past.splice(indexOf(past, TARGET), 0, { ...past[indexOf(past, 'swiftui.inside')], AXUniqueId: 'elsewhere', AXLabel: 'elsewhere', frame: { x: 51, y: 600, width: 300, height: 64 } });
     for (const list of [edited(TARGET, 0, { x: 0, width: 402, height: 874 }), past, edited(OVER, 209)]) {
-      const { at, seen } = read(list, OVER);
-      expect(tagged(seen.covers)).toEqual([{ node: at(TARGET), order: 'drawn', presented: false }]);
       expect(read(list, TARGET).seen).not.toHaveProperty('centreControl');
     }
   });
