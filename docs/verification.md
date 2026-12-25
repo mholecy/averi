@@ -344,8 +344,8 @@ that is up with the lab apps installed; it starts no emulator and installs nothi
 way, at most 20; `REPEAT=60`, which a yes needs, about 42, at most 60. Exit 0: safe and worth it; 1: a key was lost; 2:
 refused; 3: it cannot tell, or safe and not worth it. It leaves `answer.json` under `--out` and, scrubbed of host paths,
 uncommitted in the checkout, `docs/truth/live-records/android-measure/a253-api<level>-r<REPEAT>`; the line above the
-SUMMARY names both. `npm run truth:measure:ios` refuses a changed tree, so commit or remove that record before it, or
-run the iOS one first and commit its records.
+SUMMARY names both. A new record is an untracked file, which `npm run truth:measure:ios` allows; one that rewrites a
+committed record changes the tree, and that run is refused until it is committed or restored.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
