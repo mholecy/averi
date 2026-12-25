@@ -55,6 +55,8 @@ public final class AveriReader {
     private final AtomicLong eventCount = new AtomicLong();
     private final long idleMs;
     private volatile UiAutomation held;
+    /** How many times UiAutomation was taken: a host tells by it whether two reads came by one connection. */
+    private int connections;
 
     private AveriReader(long idleMs) {
         this.idleMs = idleMs;
@@ -105,7 +107,7 @@ public final class AveriReader {
         try {
             long at = SystemClock.uptimeMillis();
             if (op.equals("read")) read(id, at, Long.parseLong(r[2]), Long.parseLong(r[3]), Long.parseLong(r[4]));
-            else if (op.equals("connect")) answer(id, "ok", "connect=" + connect(), "");
+            else if (op.equals("connect")) answer(id, "ok", "connect=" + connect() + " connection=" + connections, "");
             else if (op.equals("release")) {
                 release();
                 answer(id, "ok", "", "");
@@ -138,11 +140,16 @@ public final class AveriReader {
         } catch (InvocationTargetException e) {
             for (Throwable t = e; t != null; t = t.getCause()) {
                 if (String.valueOf(t.getMessage()).contains("already registered")) throw new Failure("busy", "another process holds UiAutomation: " + t.getMessage());
-                if (t instanceof TimeoutException) throw new Failure("connect-timeout", String.valueOf(t.getMessage()));
+                if (t instanceof TimeoutException) {
+                    // Registered, and never told so: left there, the next connect would meet it as another holder.
+                    disconnect(ua);
+                    throw new Failure("connect-timeout", String.valueOf(t.getMessage()));
+                }
             }
             throw e;
         }
         held = ua;
+        connections++;
         lastEvent.set(SystemClock.uptimeMillis());
         ua.setOnAccessibilityEventListener(event -> {
             lastEvent.set(SystemClock.uptimeMillis());
@@ -157,7 +164,10 @@ public final class AveriReader {
     private synchronized void release() {
         UiAutomation ua = held;
         held = null;
-        if (ua == null) return;
+        if (ua != null) disconnect(ua);
+    }
+
+    private static void disconnect(UiAutomation ua) {
         try {
             UiAutomation.class.getMethod("disconnect").invoke(ua);
         } catch (ReflectiveOperationException e) {
@@ -185,7 +195,7 @@ public final class AveriReader {
         if (root == null) throw new Failure("null-root", "null root node");
         String xml = dump(root);
         long done = SystemClock.uptimeMillis();
-        answer(id, "ok", "connect=" + connect + " quiet=" + (walk - from) + " walk=" + (done - walk) + " during=" + (eventCount.get() - before) + " events=" + before, xml);
+        answer(id, "ok", "connect=" + connect + " connection=" + connections + " quiet=" + (walk - from) + " walk=" + (done - walk) + " during=" + (eventCount.get() - before) + " events=" + before, xml);
     }
 
     /** UiAutomation#clearCache is there from API 34; before it, the client's own by the connection's id. */

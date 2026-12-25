@@ -123,9 +123,10 @@ export const READER_PROCESS = 'AveriReader';
 export const spawnReader = (serial: string, remote: string, idleMs: number): ReaderChild =>
   spawn('adb', ['-s', serial, 'shell', readerCommand(remote, idleMs)], { stdio: ['pipe', 'pipe', 'pipe'] });
 
-/** One read: the XML, the device's own times (`quiet` the wait, `walk` the walk, events `during` it) and the host's whole time. */
+/** One read: the XML, the `connection` it came by (the reader's count of them), the device's own times (`quiet` the wait, `walk` the walk, events `during` it) and the host's whole time. */
 export interface TreeRead {
   xml: string;
+  connection: number;
   connect: number;
   quiet: number;
   walk: number;
@@ -218,7 +219,7 @@ export class AndroidReader {
     const since = this.lastAction === undefined ? -1 : Math.floor(from - this.lastAction);
     const { facts, body } = await this.ask('read', [quietMs, since, MAX_WAIT_MS], MAX_WAIT_MS + ANSWER_MS);
     const n = (key: string) => Number(facts[key]);
-    return { xml: body, connect: n('connect'), quiet: n('quiet'), walk: n('walk'), during: n('during'), hostMs: Math.round(performance.now() - from) };
+    return { xml: body, connection: n('connection'), connect: n('connect'), quiet: n('quiet'), walk: n('walk'), during: n('during'), hostMs: Math.round(performance.now() - from) };
   }
 
   async release(): Promise<void> {
@@ -316,6 +317,35 @@ export class ReaderRun {
 /** execFile as the lab's Exec, each call ended at `ms`. */
 export const boundedExec = (run: (file: string, args: string[], opts: { timeout: number; maxBuffer: number }) => Promise<{ stdout: string }>, ms: number): Exec =>
   (file, args) => run(file, args, { timeout: ms, maxBuffer: 64 << 20 });
+
+/**
+ * An Exec whose calls lead a process group of their own, each ended at `ms`: a terminal's Ctrl-C goes to the run's
+ * group, so the cleanup's calls are not ended by a second one (execFile starts none so).
+ */
+export const detachedExec = (ms: number): Exec => (file, args) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(file, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const said = { stdout: '', stderr: '' };
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      try {
+        process.kill(-child.pid!, 'SIGKILL');
+      } catch {
+        // Gone meanwhile.
+      }
+    }, ms);
+    for (const from of ['stdout', 'stderr'] as const) child[from].setEncoding('utf8').on('data', (text: string) => (said[from] += text));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve({ stdout: said.stdout });
+      else reject(Object.assign(new Error(late ? `${file} past its bound of ${ms} ms` : said.stderr.trim() || `${file}: exit ${code}`), { code, stderr: said.stderr }));
+    });
+  });
 
 // --- the comparison ---
 

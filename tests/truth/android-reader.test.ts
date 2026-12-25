@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { AndroidReader, boundsOf, compareTrees, Frames, jdkHome, newest, readerCommand, ReaderFailure, ReaderRun, treeText, type ReaderChild } from '../../scripts/truth/android-reader.js';
+import { AndroidReader, boundsOf, compareTrees, detachedExec, Frames, jdkHome, newest, readerCommand, ReaderFailure, ReaderRun, treeText, type ReaderChild } from '../../scripts/truth/android-reader.js';
 
 /** A child that answers what it is told to: `on` maps a request's op to its answer, none leaving it unanswered. */
 class FakeChild extends EventEmitter implements ReaderChild {
@@ -62,10 +62,10 @@ describe('the reader’s answers in its stdout', () => {
 
 describe('AndroidReader', () => {
   it('gives a read its quiet, the age of the last action, and the device’s times', async () => {
-    const child = new FakeChild({ read: `ok connect=0 quiet=700 walk=20 during=1 events=5 bytes=${Buffer.byteLength(TREE)}\n${TREE}\n` });
+    const child = new FakeChild({ read: `ok connect=0 connection=2 quiet=700 walk=20 during=1 events=5 bytes=${Buffer.byteLength(TREE)}\n${TREE}\n` });
     const reader = await AndroidReader.over(child);
     expect(reader.devicePid).toBe(41);
-    expect(await reader.read(0)).toMatchObject({ xml: TREE, quiet: 700, walk: 20, during: 1 });
+    expect(await reader.read(0)).toMatchObject({ xml: TREE, connection: 2, quiet: 700, walk: 20, during: 1 });
     expect(child.asked[0]).toBe('r1 read 0 -1 10000');
     reader.acted();
     await reader.read();
@@ -205,5 +205,16 @@ describe('what the build runs under', () => {
     expect(jdkHome('/jdk', ['/jvms'], list, has)).toBe('/jdk');
     expect(jdkHome('/jre', ['/jvms'], list, has)).toBe('/jvms/zulu-17.jdk/Contents/Home');
     expect(jdkHome(undefined, ['/jvms'], () => ['zulu-8.jdk'], has)).toBeUndefined();
+  });
+});
+
+describe('the calls of the cleanup', () => {
+  it('lead a process group of their own, which a terminal’s Ctrl-C does not reach', async () => {
+    expect((await detachedExec(5_000)('sh', ['-c', 'kill -0 -$$ && echo leads'])).stdout).toBe('leads\n');
+  });
+
+  it('a failed one rejects with what it said; one past its bound is ended', async () => {
+    await expect(detachedExec(5_000)('sh', ['-c', 'echo why >&2; exit 3'])).rejects.toMatchObject({ code: 3, stderr: 'why\n' });
+    await expect(detachedExec(50)('sleep', ['5'])).rejects.toThrow('past its bound');
   });
 });
