@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import type { AndroidReader, TreeRead } from '../../scripts/truth/android-reader.js';
 import { ReaderFailure } from '../../scripts/truth/android-reader.js';
-import { appsMissing, askedOf, dotsIn, exitOf, GO, judge, LEG_RUNS, LEGS, median, onInterrupt, serialOf, settingsLine, settingsOf, watchCommand, type Ground, type Leg, type LegLab } from '../../scripts/truth/measure-reader.js';
+import { appsMissing, appsOf, askedOf, dotsIn, exitOf, GO, judge, LEG_RUNS, LEGS, median, onInterrupt, serialOf, settingsLine, settingsOf, watchCommand, type Ground, type Leg, type LegLab } from '../../scripts/truth/measure-reader.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
 describe('the command line', () => {
@@ -306,11 +306,11 @@ describe('trees on a fake phone', () => {
 describe('before and after the legs', () => {
   const gone = Object.assign(new Error('Command failed'), { code: 1, stderr: '' });
   it('names a lab app that is not there with the command that installs it, only one a leg needs', async () => {
-    const asked = (legs: Leg[]) => appsMissing(legs, 'emulator-5560', async (pkg) => (pkg.endsWith('.rn') ? Promise.reject(gone) : 'package:/x'), () => true);
+    const asked = (legs: Leg[]) => appsMissing(appsOf(legs), 'emulator-5560', async (pkg) => (pkg.endsWith('.rn') ? Promise.reject(gone) : 'package:/x'), () => true);
     expect(await asked(['stale'])).toEqual([]);
     expect(await asked(['trees'])).toEqual([expect.stringMatching(/^AveriLabRN is not installed: adb -s emulator-5560 install -r \S+app-release\.apk$/)]);
-    expect(await appsMissing(['stale'], 'e', async () => Promise.reject(new Error('device offline')), () => true)).toEqual(['whether AveriLab is installed is not known: device offline']);
-    expect((await appsMissing(['stale'], 'e', async () => '', () => false))[0]).toContain('not built in this checkout');
+    expect(await appsMissing(['native'], 'e', async () => Promise.reject(new Error('device offline')), () => true)).toEqual(['whether AveriLab is installed is not known: device offline']);
+    expect((await appsMissing(['native'], 'e', async () => '', () => false))[0]).toContain('not built in this checkout');
   });
 
   it('a second interrupt changes nothing: one cleanup, one exit, after it', async () => {

@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 import { isMain } from '../../is-main.js';
 import { LAB_APP } from '../lab-device.js';
 import { LEFT, MEASURE_RECORDS } from '../measure-records.js';
+import { WDA_LEGS, type WdaLeg } from '../measure-wda.js';
 import { endWda, MEASURE_WDA_PORT, registryUdids, ScratchSims, SCRATCH_PREFIX, listedSims } from '../scratch-sims.js';
 import type { LabApp } from '../schema.js';
 import type { Run } from './bounded.js';
@@ -25,6 +26,8 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  *   catalog has none (their branch not merged);
  * - `a245`: its leg on that iPhone 17, the native app's nested-controls;
  * - `a243-…`: its leg on a fresh simulator of each device (TOP_DEVICES), a block a device;
+ * - `a252-actions`, `a252-idle`: scripts/truth/measure-wda.ts's, on that iPhone 17 and the native app: about 5 and 7
+ *   minutes, the second up to 14 when many places seem to wait; bounded at 8 and 15, the builds before them aside;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
@@ -38,10 +41,11 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  *
  *     npm run truth:measure:ios -- --out <dir outside the checkout>
  *
- * `ONLY=a188` runs that leg and `records`, `ONLY=a219` or `ONLY=a243` every device's, `ONLY=a219-iphone-air` one's;
+ * `ONLY=a188` runs that leg and `records`, `ONLY=a219` or `ONLY=a243` every device's, `ONLY=a219-iphone-air` one's,
+ * `ONLY=a252` both of A252's;
  * `ONLY=builds` leaves all built for a later run, its one simulator deleted. On main as committed (the checkout
- * precondition). Exit 0: every block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven (`a243` and
- * `a245` when they cannot tell); 130 interrupted.
+ * precondition). Exit 0: every block PASSed, or SKIPped for its reason; 1 a FAIL; 2 refused; 3 unproven (`a243`,
+ * `a245` and A252's when they cannot tell); 130 interrupted.
  */
 
 /**
@@ -63,20 +67,22 @@ export const TOP_DEVICES = [
   { leg: 'a243-ipad-pro-11', model: 'iPad Pro 11-inch (M5)', type: 'iPad-Pro-11-inch-M5-12GB', upright: true },
   { leg: 'a243-iphone-17', model: 'iPhone 17', type: 'iPhone-17', upright: false },
 ] as const;
-/** The rows measured on several devices, a block a device: the row's name in ONLY stands for them all. */
-const DEVICE_ROWS: Readonly<Record<string, readonly string[]>> = { a219: MEASURED_DEVICES.map((d) => d.leg), a243: TOP_DEVICES.map((d) => d.leg) };
+/** The rows of several blocks, a block a device or a question: the row's name in ONLY stands for them all. */
+const ROWS = { a219: MEASURED_DEVICES.map((d) => d.leg), a243: TOP_DEVICES.map((d) => d.leg), a252: Object.keys(WDA_LEGS) as WdaLeg[] } as const;
+const legsOf = (name: string): readonly string[] => (name in ROWS ? ROWS[name as keyof typeof ROWS] : [name]);
 const typeId = (type: string): string => `com.apple.CoreSimulator.SimDeviceType.${type}`;
 
 export const RN_CELLS = ['rn-wrapper', 'rn-row'] as const;
 export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release-iphonesimulator/AveriLabRN.app';
-export const LEGS: readonly string[] = ['a188', 'a192', ...DEVICE_ROWS.a219, 'a230', 'a245', ...DEVICE_ROWS.a243];
+export const LEGS: readonly string[] = ['a188', 'a192', ...ROWS.a219, 'a230', 'a245', ...ROWS.a243, ...ROWS.a252];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
 /**
  * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too
  * (src/adapters/wda.ts gives it 10 minutes), and `a243` every point asked twice with the cell launched again each time:
- * a leg cut short leaves no answer.
+ * a leg cut short leaves no answer. A252's end themselves at their own bound (measure-wda.ts#WDA_LEGS), so theirs here is
+ * past it by one build and one start.
  */
-const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800 } as const;
+const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800, 'a252-actions': WDA_LEGS['a252-actions'].secs + 240, 'a252-idle': WDA_LEGS['a252-idle'].secs + 120 } as const;
 const NODE_MAJOR = 22;
 
 const IPHONE = 'iphone';
@@ -142,7 +148,7 @@ function once(build: Build): Build {
 const legDir = (blockDir: string): string => join(blockDir, 'readings');
 
 export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
-  const named = o.env.ONLY?.split(/[\s,]+/).flatMap((n) => DEVICE_ROWS[n] ?? [n]);
+  const named = o.env.ONLY?.split(/[\s,]+/).flatMap(legsOf);
   // A leg asked for alone keeps its record too.
   const only = (named?.some((n) => LEGS.includes(n)) ? [...named, 'records'] : named)?.join(',');
   const config = configOf(o.argv, only === undefined ? o.env : { ...o.env, ONLY: only }, o.repo);
@@ -175,17 +181,21 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     return `${exitText(r)} (${log})${held === undefined ? '' : `; ${held}`}`;
   };
 
+  /** What a leg's answer.json says; nothing when it was cut short before or in its writing: the exit says the rest. */
+  const answerIn = (c: Pick<NeedCtx, 'fs'>, dir: string): { missing?: string[]; said?: string; wrong?: string } => {
+    try {
+      return JSON.parse(c.fs.read(join(legDir(dir), 'answer.json')) ?? '{}') as ReturnType<typeof answerIn>;
+    } catch {
+      return {};
+    }
+  };
+
   /** measure-ios.ts run for one leg: why it is not whole, or undefined. */
   const probe = async (c: NeedCtx, dir: string, leg: keyof typeof LEG_SECS, udid: string, extra: readonly string[] = []): Promise<string | undefined> => {
     const out = legDir(dir);
     const why = await script(c, udid, [...tsx(c.config.repo, 'measure-ios.ts'), '--leg', leg, '--udid', udid, '--out', out, ...extra], LEG_SECS[leg], join(dir, `${leg}.log`));
     if (why === undefined) return undefined;
-    let missing: string[] = [];
-    try {
-      missing = (JSON.parse(c.fs.read(join(out, 'answer.json')) ?? '{}') as { missing?: string[] }).missing ?? [];
-    } catch {
-      // Cut short in its writing: the exit says the rest.
-    }
+    const { missing = [] } = answerIn(c, dir);
     return `${missing.length > 0 ? `missing ${missing.length}, first: ${missing[0].replace(/[\r\n]+/g, ' ')}; ` : ''}${why}`;
   };
 
@@ -264,6 +274,24 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
+  /** Where A252's legs copy and build WebDriverAgent, a folder each: removed by the leg, and at the run's end if it was cut short. */
+  const wdaWorks: string[] = [];
+  const a252 = ROWS.a252.map((leg): Block => ({
+    id: leg,
+    label: `${leg} verdict`,
+    needs: [NATIVE_BUILD, IPHONE],
+    noRecords: true,
+    async run(ctx) {
+      const wdaWork = join(ctx.dir, 'wda-work');
+      wdaWorks.push(wdaWork);
+      const why = (await install(ctx, iphone!, 'native')) ?? (await probe(ctx, ctx.dir, leg, iphone!, ['--work', wdaWork]));
+      const { said, wrong } = answerIn(ctx, ctx.dir);
+      const at = `${said ?? 'nothing was told'} (${join(legDir(ctx.dir), 'answer.json')})`;
+      if (wrong !== undefined) return ctx.verdict('FAIL', `${wrong}; ${at}`);
+      ctx.verdict(why === undefined ? 'PASS' : 'INCONCLUSIVE', why === undefined ? at : `${why}${said === undefined ? '' : `; as far as read: ${said}`}`);
+    },
+  }));
+
   const a230: Block = {
     id: 'a230',
     label: 'a230 verdict',
@@ -314,7 +342,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
-  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, a245, ...a243, records];
+  const blocks: Block[] = [buildsBlock, appsLeg('a188', 'the bare lists read'), appsLeg('a192', 'the secure fields read'), ...a219, a230, a245, ...a243, ...a252, records];
   const r = await runBatch({
     name: 'lab-measure-ios',
     blocks,
@@ -331,6 +359,13 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
         const now = registryUdids();
         const lost = (registry ?? []).filter((u) => !(now ?? []).includes(u));
         if (lost.length > 0) step('WARN', `idb's registry no longer names ${lost.join(', ')}, which it did at the start (not this run's; idb starts a companion again at the next call)`);
+      },
+      // After its simulator's end, which ends a build still writing there.
+      async ({ run, step }) => {
+        for (const work of wdaWorks) {
+          const gone = await run('rm', ['-rf', work], { secs: 60 });
+          if (failedCall(gone)) step('WARN', `the copies of WebDriverAgent are left: ${exitText(gone)} — by hand: rm -rf ${work}`);
+        }
       },
     ],
   });

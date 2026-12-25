@@ -715,11 +715,12 @@ const killPid = (pid: number): void => {
 // --- before and after the legs ---
 
 const APKS: Record<LabApp, string> = { native: APK_PATH, 'react-native': RN_APK_PATH };
+/** The lab apps the legs drive. */
+export const appsOf = (legs: readonly Leg[]): readonly LabApp[] => LAB_APPS.filter((app) => app === 'native' || legs.includes('trees') || legs.includes('held'));
 /** Why the legs cannot start for a lab app: each a line with the command that installs it. */
-export async function appsMissing(legs: readonly Leg[], serial: string, pathOf: (pkg: string) => Promise<string>, built: (apk: string) => boolean): Promise<string[]> {
+export async function appsMissing(apps: readonly LabApp[], serial: string, pathOf: (pkg: string) => Promise<string>, built: (apk: string) => boolean): Promise<string[]> {
   const whys: string[] = [];
-  for (const app of LAB_APPS) {
-    if (app === 'react-native' && !legs.includes('trees') && !legs.includes('held')) continue;
+  for (const app of apps) {
     const { name, package: pkg } = LAB_APP[app];
     // `pm path` exits 1 and says nothing of a package that is not there; whatever else failed says something.
     const there = await pathOf(pkg).then((out) => out.includes('package:'), (e: { code?: unknown; stderr?: unknown }) => (e.code === 1 && e.stderr === '' ? false : adbSaid(e)));
@@ -749,11 +750,11 @@ export function settingsLine(before: AccessibilitySettings, after: Accessibility
 }
 
 /** The first signal cleans up and exits; the handler stays, so that a second one ends neither. */
-export function onInterrupt(proc: { on(signal: string, heard: () => void): unknown }, cleanUp: () => Promise<unknown>, exit: (code: number) => void, say: (line: string) => void): void {
+export function onInterrupt(proc: { on(signal: string, heard: () => void): unknown }, cleanUp: () => Promise<unknown>, exit: (code: number) => void, say: (line: string) => void, doing = 'ending the readers and removing the pushed file'): void {
   let heard = false;
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     proc.on(signal, () => {
-      say(heard ? `${signal}: still cleaning up` : `${signal}: ending the readers and removing the pushed file`);
+      say(heard ? `${signal}: still cleaning up` : `${signal}: ${doing}`);
       if (heard) return;
       heard = true;
       void cleanUp().finally(() => exit(STANDING_EXIT.interrupted));
@@ -787,7 +788,7 @@ async function main(): Promise<number> {
     return refused(why(e));
   }
   const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const absent = await appsMissing(asked.legs, serial, async (pkg) => (await labs.native.adb('shell', 'pm', 'path', pkg)).stdout, (apk) => existsSync(join(repo, apk)));
+  const absent = await appsMissing(appsOf(asked.legs), serial, async (pkg) => (await labs.native.adb('shell', 'pm', 'path', pkg)).stdout, (apk) => existsSync(join(repo, apk)));
   if (absent.length > 0) return refused(absent.join('; '));
   const settings = () => settingsOf(async (key) => (await labs.native.adb('shell', 'settings', 'get', 'secure', key)).stdout);
   const before = await settings();

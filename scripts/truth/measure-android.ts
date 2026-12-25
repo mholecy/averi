@@ -13,7 +13,10 @@ import { labId, type LabState } from './schema.js';
  *   typed (`7391`) at once and 3 s later, beside what the app holds.
  * - `a241`: views-nested — a raw tap at each target's centre, and which control logged it.
  *
- *   node --import tsx scripts/truth/measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>
+ * - `a253`: averi's `clearText` against the same keys in two calls (measure-wipe.ts, which says its bound, exits and go).
+ *
+ *   npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>
+ *   npm run truth:measure:android -- --serial <lab emulator> --leg a253 [--out <dir>]
  */
 
 const TYPED = '7391';
@@ -93,12 +96,13 @@ async function a241(lab: Lab, write: (file: string, text: string) => void): Prom
   return readings;
 }
 
-if (isMain(import.meta.url)) {
+async function main(): Promise<number> {
   const { values } = parseArgs({ options: { serial: { type: 'string' }, leg: { type: 'string' }, out: { type: 'string' } } });
+  if (values.leg === 'a253') return (await import('./measure-wipe.js')).wipeMain({ serial: values.serial, out: values.out, repeat: process.env.REPEAT });
   const legs = { a192, a241 } as const;
   const { serial, out } = values;
   const leg = values.leg as keyof typeof legs | undefined;
-  if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>');
+  if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>, or --leg a253 [--serial <lab emulator>] [--out <dir>]');
   const lab = new AndroidLab(serial, { avds: LAB_AVDS });
   const device = await lab.describe();
   mkdirSync(out, { recursive: true });
@@ -106,4 +110,8 @@ if (isMain(import.meta.url)) {
   const answer = { leg, device, readings: await legs[leg](lab, write) };
   write('answer.json', `${JSON.stringify(answer, null, 1)}\n`);
   console.log(JSON.stringify(answer, null, 1));
+  return 0;
 }
+
+// Not awaited: measure-wipe.ts's imports read this file, which must have ended its evaluation by then.
+if (isMain(import.meta.url)) void main().then((code) => process.exit(code));

@@ -328,14 +328,24 @@ D43 settings window, with the same exit codes.
 
 A question that needs iOS trees the agent's sandbox cannot read (it refuses the unix sockets of idb and WebDriverAgent)
 goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outside the checkout>`
-(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243 and A245). It is a measurement and
+(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245 and A252). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
 `answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
 leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
-`a219-iphone-air`); A243's and A245's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+`a219-iphone-air`; `a252`, or one leg of it); A243's, A245's and A252's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+
+Its Android counterpart is `npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>`, or
+`--leg a253 [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
+that is up with the lab apps installed; it starts no emulator and installs nothing. `a253` asks whether averi's
+`clearText` may send its deletes in two calls (`scripts/truth/measure-wipe.ts`): about 14 minutes at 20 trials a field and
+way, at most 20; `REPEAT=60`, which a yes needs, about 42, at most 60. Exit 0: safe and worth it; 1: a key was lost; 2:
+refused; 3: it cannot tell, or safe and not worth it. It leaves `answer.json` under `--out` and, scrubbed of host paths,
+uncommitted in the checkout, `docs/truth/live-records/android-measure/a253-api<level>-r<REPEAT>`; the line above the
+SUMMARY names both. A new record is an untracked file, which `npm run truth:measure:ios` allows; one that rewrites a
+committed record changes the tree, and that run is refused until it is committed or restored.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that

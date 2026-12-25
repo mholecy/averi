@@ -26,6 +26,8 @@ class MeasureSeam extends FakeSeam {
   tree = (cell: string) => `[{"AXUniqueId":"lab.${cell}.P"}]`;
   /** What a fake measure-records.ts prints. */
   recorded = 'a188: 3 files\n';
+  /** What a leg of A252 leaves as its answer.json. */
+  answered: Record<string, unknown> = { missing: [], said: 'LEAVE it: x' };
   /** How many times port 8130 still answers once a leg has failed. */
   held = 0;
   private made = 0;
@@ -37,6 +39,12 @@ class MeasureSeam extends FakeSeam {
       mkdirSync(app, { recursive: true });
       writeFileSync(join(app, 'cells.json'), readFileSync(join(repo, 'fixtures/apps/cells.json')));
       expect(options.cwd).toContain('fixtures/apps');
+    }
+    if (said.includes('--leg a252')) {
+      const out = args[args.indexOf('--out') + 1];
+      mkdirSync(out, { recursive: true });
+      writeFileSync(join(out, 'answer.json'), JSON.stringify(this.answered));
+      return { code: this.answered.wrong === undefined && (this.answered.missing as string[]).length === 0 ? 0 : 1, out: '', err: '' };
     }
     if (cmd === 'curl') return this.held-- > 0 ? ok() : { code: 7, out: '', err: '' };
     if (said.includes('measure-records.ts')) return ok(this.recorded);
@@ -88,7 +96,8 @@ const go = (env: Record<string, string> = {}, argv: readonly string[] = []) =>
 const summary = () => readFileSync(join(root, 'out/meta/run-20261223-100000-4242/summary.txt'), 'utf8').split('\n');
 const A219 = MEASURED_DEVICES.map((d) => d.leg);
 const A243 = TOP_DEVICES.map((d) => d.leg);
-const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'a245', ...A243, 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
+const A252 = ['a252-actions', 'a252-idle'];
+const all = (over: Record<string, string> = {}) => ['builds', 'a188', 'a192', ...A219, 'a230', 'a245', ...A243, ...A252, 'records'].map((b) => `${b} verdict: ${over[b] ?? (b === 'a230' ? 'SKIP' : 'PASS')}`);
 const verdicts = () => summary().filter((l) => / verdict: /.test(l)).map((l) => l.replace(/ — .*/, ''));
 const calls = (text: string) => seam.words.filter((w) => w.includes(text));
 
@@ -155,6 +164,42 @@ describe('lab-measure-ios.ts', () => {
     seam.fails = ['--leg a245'];
     expect(await go({ ONLY: 'a243,a245' })).toBe(3);
     expect(verdicts()).toEqual(['a245 verdict: INCONCLUSIVE', ...[...A243, 'records'].map((b) => `${b} verdict: PASS`)]);
+  });
+
+  it("ONLY=a252: both legs on one simulator and the native app alone, the answer in the verdict, the copies removed after the simulator's end", async () => {
+    expect(await go({ ONLY: 'a252' })).toBe(0);
+    expect(verdicts()).toEqual([...A252, 'records'].map((b) => `${b} verdict: PASS`));
+    expect(summary().find((l) => l.startsWith('a252-actions'))).toContain('PASS — LEAVE it: x (');
+    expect(calls('simctl create')).toHaveLength(1);
+    expect(calls('AveriLabRN')).toEqual([]);
+    expect(calls('--leg a252')).toEqual(A252.map((l) => expect.stringMatching(new RegExp(`--leg ${l} --udid SIM-1 .*--work [^ ]+/wda-work$`))));
+    expect(calls('measure-records.ts')).toEqual([expect.stringMatching(/a252-actions=[^ ]+ a252-idle=[^ ]+$/)]);
+    const at = (text: string) => seam.words.findIndex((w) => w.includes(text));
+    expect(at('rm -rf ')).toBeGreaterThan(at('simctl delete SIM-1'));
+    const works = calls('--leg a252').map((w) => /--work ([^ ]+)/.exec(w)![1]);
+    expect(new Set(works).size).toBe(2);
+    expect(calls('rm -rf').map((w) => w.split(' ').at(-1))).toEqual(works);
+  });
+
+  it("A252: a wrong tree is a FAIL, a leg that is not whole INCONCLUSIVE with what it read", async () => {
+    seam.answered = { missing: [], said: 'CHANGE averi: x', wrong: "averi's tree is another one" };
+    expect(await go({ ONLY: 'a252-actions' })).toBe(1);
+    expect(summary().find((l) => l.startsWith('a252-actions'))).toContain("FAIL — averi's tree is another one");
+    rmSync(join(root, 'out'), { recursive: true });
+    seam.answered = { missing: ['the patch does not fit'] };
+    expect(await go({ ONLY: 'a252-actions' })).toBe(3);
+    expect(summary().find((l) => l.startsWith('a252-actions'))).toContain('INCONCLUSIVE — missing 1, first: the patch does not fit');
+  });
+
+  it('interrupted in a leg of A252: its simulator and its copies of WebDriverAgent gone, exit 130', async () => {
+    seam.hang = '--leg a252-actions';
+    const run = go({ ONLY: 'a252' });
+    await until(() => calls('--leg a252').length > 0);
+    seam.handlers!.signal('SIGINT');
+    await run;
+    expect([...seam.exits, await run]).toContain(130);
+    expect(calls('simctl delete')).toEqual(['xcrun simctl delete SIM-1']);
+    expect(calls('rm -rf')).toEqual([expect.stringMatching(/\/wda-work$/)]);
   });
 
   it('idb and WebDriverAgent are tried on the first simulator before the React Native build; failing, nothing more is built or measured', async () => {
