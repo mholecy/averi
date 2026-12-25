@@ -144,9 +144,26 @@ export interface PollOptions {
    * decide is `pollTree`'s rule: only a value ends the poll on it.
    */
   first?: FirstSample;
+  /**
+   * What follows a handed round that did not end the poll. `pause` (the default): the pause its read is owed, as after
+   * any round — for a predicate that compares two reads (the settle), whose snapshots must lie apart. `read`: the fresh
+   * read at once — for a predicate that judges each tree by itself (a detect, a wait, an assert, a presence probe),
+   * where the pause only delays the read that decides.
+   */
+  afterHandedMiss?: 'pause' | 'read';
+  /**
+   * No floor under the pause where the adapter's read itself settles (adapters/types.ts#DeviceAdapter.treeReadSettles):
+   * asked by the settle alone (interact/resolve.ts#resolveSettled), whose two snapshots the read then keeps apart. A
+   * poll for a verdict keeps the floor on every adapter: its pause is time the screen may still change in, and the
+   * verdict may be a ladder's last look before a wipe.
+   */
+  noFloorWhereReadSettles?: boolean;
   /** Told of each fresh read, beside what the predicate sees (`PollObserver`). */
   observer?: PollObserver;
 }
+
+/** How a poll takes a handed-on read, from whoever decides it (flow/engine.ts#FlowEngine.handed) to the poll. */
+export type HandedLook = Pick<PollOptions, 'first' | 'afterHandedMiss'>;
 
 /** When a tree read started and ended, on util/clock.ts#monotonicNow — the clock of a poll's deadline and cadence. */
 export interface ReadSpan {
@@ -272,14 +289,16 @@ export function readErrorLine(message: string): string | undefined {
 }
 
 /**
- * The least pause between two reads of a poll, for a pollMs at or above it — the rule, and why 150, are
- * `pauseAfterRead`'s.
+ * The least pause between two reads of a poll, for a pollMs at or above it — the rule, why 150, and the one poll
+ * without it are `pauseAfterRead`'s.
  */
 export const SETTLE_FLOOR_MS = 150;
 
 /**
  * The pause `pollTree` sleeps after a round whose read took `readMs`:
- * `min(pollMs, max(SETTLE_FLOOR_MS, pollMs − readMs))` (docs/adr/0029-poll-cadence-counts-the-read.md).
+ * `min(pollMs, max(floorMs, pollMs − readMs))` (docs/adr/0029-poll-cadence-counts-the-read.md), `floorMs` being
+ * SETTLE_FLOOR_MS, or 0 for a settle on an adapter whose read waits for the screen at rest before it snapshots
+ * (`PollOptions.noFloorWhereReadSettles`).
  * Reads START about pollMs apart, rather than pollMs after the previous read ENDS: a read's own cost added on top of
  * every pause would make idb's ~167 ms read turn a 500 ms poll into a ~667 ms one, and Android's 2.2–2.5 s
  * `uiautomator dump` turn it into ~3 s.
@@ -292,7 +311,9 @@ export const SETTLE_FLOOR_MS = 150;
  * took, and a read's cost says nothing about where inside the read its snapshot fell. The gap between two snapshots,
  * per source:
  * - Android: a dump snapshots after its own idle wait of at least a second (AOSP DumpCommand's
- *   `waitForIdle(1000, 10000)`, not measured here), so two are ≥ 1 s + the floor apart.
+ *   `waitForIdle(1000, 10000)`, not measured here), so two are ≥ 1 s apart with no floor, and the settle has none
+ *   (but in a flow with a wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device
+ *   gone) is fast, and `pollMs − readMs` still paces the next.
  * - idb: the read is short, so the remainder is slept; two snapshots are at least pollMs − the first read apart,
  *   typically ≈ pollMs — for the settle, idb's measured cadence, 300 (ios-tree-source.ts#IDB_SETTLE_CADENCE_MS; the
  *   settle's pollMs is interact/resolve.ts#settleCadence's, docs/adr/0040-the-settle-cadence-is-the-tree-sources.md).
@@ -304,15 +325,15 @@ export const SETTLE_FLOOR_MS = 150;
  * Why 150 ms: the settle proof already accepts two snapshots about that close — resolveSettled's run-of-one late read
  * (interact/resolve.ts, the `run === 1` branch) reads again back to back, ~167 ms apart on idb, and takes the same
  * rect as settled; it is nine frames at 60 Hz, so an element in visible motion moves between two snapshots that far
- * apart; and it is small beside the read it follows on the slow sources, so the saving survives: an Android round
- * pays 150 ms where it paid the whole 500. A judgement, not a measurement; the device numbers are on the ADR.
+ * apart; and it is small beside the read it follows on the slow sources, so the saving survives. A judgement, not a
+ * measurement; the device numbers are on the ADR.
  *
  * `min(pollMs, …)` keeps the pause from ever exceeding the caller's cadence: a pollMs below the floor is slept whole,
  * and a handed-on read's span (`PollOptions.first`, stamped by its producer — on another clock it may end before it
  * starts, a negative `readMs`) cannot lengthen it; a fresh read's, on util/clock.ts#monotonicNow, is never negative.
  */
-export const pauseAfterRead = (pollMs: number, readMs: number): number =>
-  Math.min(pollMs, Math.max(SETTLE_FLOOR_MS, pollMs - readMs));
+export const pauseAfterRead = (pollMs: number, readMs: number, floorMs: number): number =>
+  Math.min(pollMs, Math.max(floorMs, pollMs - readMs));
 
 /**
  * What a predicate is told of its round: the poll's `deadline`, and `handedOn` when the tree is a handed-on read
@@ -383,7 +404,8 @@ export interface PollRound {
  *   overwrite, so it propagates) — is discarded, nothing of it reaches the
  *   outcome (`treesRead`, `lastTree`, `undecidedTree` count fresh reads only),
  *   the deadline is not checked, and the first fresh read follows the pause
- *   `pauseAfterRead` gives after the handed read, counted from when it ended.
+ *   `pauseAfterRead` gives after the handed read, counted from when it ended
+ *   — or at once, where the caller asks so (`afterHandedMiss`).
  *   So a handed read is a positive verdict or a first sample, never an absence
  *   and never the sole evidence of a timeout.
  * - An observer (`opts.observer`, A31: `PollObserver`) is told of each fresh
@@ -397,7 +419,7 @@ export interface PollRound {
  * nothing about wording.
  */
 export async function pollTree<T>(
-  adapter: Pick<DeviceAdapter, 'uiTree'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles'>,
   predicate: (
     tree: UiNode,
     round: PollRound,
@@ -405,6 +427,7 @@ export async function pollTree<T>(
   opts: PollOptions,
 ): Promise<PollOutcome<T>> {
   const deadline = monotonicNow() + opts.timeoutMs;
+  const floorMs = opts.noFloorWhereReadSettles === true && adapter.treeReadSettles === true ? 0 : SETTLE_FLOOR_MS;
   let readError: Error | undefined;
   let treesRead = 0;
   let undecidedTree: UiNode | undefined;
@@ -421,11 +444,13 @@ export async function pollTree<T>(
     if (verdict !== undefined && verdict !== Undecided) {
       return { timedOut: false, value: verdict };
     }
-    // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
-    // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
-    // clock than monotonicNow): never a longer pause.
-    const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
-    await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt) - sinceEnded));
+    if (opts.afterHandedMiss !== 'read') {
+      // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
+      // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
+      // clock than monotonicNow): never a longer pause.
+      const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
+      await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt, floorMs) - sinceEnded));
+    }
   }
   for (;;) {
     const readStart = monotonicNow();
@@ -442,6 +467,6 @@ export async function pollTree<T>(
       if (verdict !== undefined && verdict !== Undecided) return { timedOut: false, value: verdict };
     }
     if (monotonicNow() >= deadline) return { timedOut: true, readError, treesRead, undecidedTree, lastTree };
-    await sleep(pauseAfterRead(opts.pollMs, readMs));
+    await sleep(pauseAfterRead(opts.pollMs, readMs, floorMs));
   }
 }

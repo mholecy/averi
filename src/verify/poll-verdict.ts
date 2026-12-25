@@ -1,5 +1,5 @@
 import type { DeviceAdapter, Rect, UiNode } from '../adapters/types.js';
-import { pollTree, Undecided, type FirstSample, type PollObserver, type PollRound } from '../ui-tree/read-tree.js';
+import { pollTree, Undecided, type FirstSample, type PollObserver, type PollOptions, type PollRound } from '../ui-tree/read-tree.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { missOf, unreadAdvice, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { Target } from '../ui-tree/selectors.js';
@@ -134,6 +134,8 @@ export interface VerdictPollOptions<M> {
   pollMs: number;
   /** A handed-on read (ui-tree/read-tree.ts#PollOptions.first): only a pass ends the poll on it. */
   first?: FirstSample;
+  /** What follows a miss on it (PollOptions.afterHandedMiss). */
+  afterHandedMiss?: PollOptions['afterHandedMiss'];
   observer?: PollObserver;
   /**
    * The target whose not-found the timeout words, given the miss that stands — what the window manager's word is asked
@@ -160,7 +162,7 @@ export async function pollVerdicts<M>(
     poll: PollRound,
     finding: Withdraw<M>,
   ) => Promise<RoundVerdict<M> | typeof Undecided | undefined> | RoundVerdict<M> | typeof Undecided | undefined,
-  { timeoutMs, pollMs, first, observer, missing, timeoutDetail }: VerdictPollOptions<M>,
+  { timeoutMs, pollMs, first, afterHandedMiss, observer, missing, timeoutDetail }: VerdictPollOptions<M>,
 ): Promise<PollVerdict> {
   const finding = new LastFinding<M>();
   const outcome = await pollTree(
@@ -173,7 +175,7 @@ export async function pollVerdicts<M>(
       finding.found(verdict.miss);
       return undefined;
     },
-    { timeoutMs, pollMs, ...(first !== undefined && { first }), ...(observer !== undefined && { observer }) },
+    { timeoutMs, pollMs, ...(first !== undefined && { first, afterHandedMiss }), ...(observer !== undefined && { observer }) },
   );
   if (!outcome.timedOut) return outcome.value.pass ? { pass: true, detail: outcome.value.detail } : { pass: false, detail: outcome.value.detail };
   const miss = finding.last;

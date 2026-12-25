@@ -17,7 +17,7 @@ import {
   pollTree,
   readErrorLine,
   Undecided,
-  type FirstSample,
+  type HandedLook,
 } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
@@ -333,6 +333,15 @@ const noVerdictIn = (e: unknown): boolean => {
  */
 type Detection = { answer: 'yes' } | { answer: 'no'; heldMs?: number } | UnreadProbe;
 
+/** Who asks `FlowEngine.handed` for the kept read. */
+type Look = 'entry detect' | 're-detect' | 'wait' | 'assert' | 'optional probe' | 'settle';
+
+/** What a look takes of the kept read, for its poll's options. */
+interface Handed extends HandedLook {
+  /** The settle's alone (interact/resolve.ts#SettleOptions.keepFloor). */
+  keepFloor?: boolean;
+}
+
 /** The answers on which the ladder will not run a destructive rung: the probe learned nothing about the screen. */
 const learnedNothing = (d: Detection): d is UnreadProbe => d.answer === 'unknown' || d.answer === 'bare';
 
@@ -524,7 +533,7 @@ export class FlowEngine {
   /** The session this run counts its wipes toward (EngineOptions.session). */
   private readonly session: EngineSession;
   private secrets = new Set<string>();
-  /** "Is a wipe ahead?" for the second look's hold (flow/wipes-ahead.ts#WipesAhead, ADR 0033). */
+  /** "Is a wipe ahead?" for the second look's hold (ADR 0033) and the shared read (`handed`), flow/wipes-ahead.ts. */
   private readonly wipes: WipesAhead;
   /** >0 while inside an `optional` block, whose failures are swallowed by design (see runStep). */
   private swallowDepth = 0;
@@ -567,13 +576,15 @@ export class FlowEngine {
    */
   private readonly eyes: Eyes;
   /**
-   * The run's hand-off of its last read (ui-tree/read-handoff.ts, ADR 0030). PRODUCERS here: the detect probe, a
-   * `wait:` step, an `assert:` step (its Verifier shares this hand-off), an optional tap's presence probe, a
-   * `branch:`'s arm poll. TAKERS, each only as the hand-off's rules allow: the ladder's re-detect after a rung (a
-   * positive verdict, and only on a detect that asks no absence), a flow's tap and fill (the settle's first sample),
-   * an `assert:` step's element asserts (a positive verdict), an optional tap's presence probe (a sighting only,
-   * through `forVerdict`, which leaves the read for that tap's settle). Nothing else is handed anything — the entry
-   * probe, the second look, a `wait:`, a `branch:` and a scroll read fresh.
+   * The run's hand-off of its last read (ui-tree/read-handoff.ts, ADR 0030). PRODUCERS here: the detect probe, the
+   * ladder's final wait for the state, a `wait:` step, an `assert:` step (its Verifier shares this hand-off), an
+   * optional tap's presence probe, a `branch:`'s arm poll. TAKERS, each only as the hand-off's rules allow:
+   * - as a verdict, a `yes` only: the ladder's entry detect, its re-detect after a rung and a `wait:` (all three only
+   *   on a condition that asks no absence), an `assert:` step's element asserts, an optional tap's presence probe;
+   * - as the settle's first sample: a flow's tap and fill.
+   * How each takes it, and that less is shared with a wipe ahead, is `handed`'s.
+   * Nothing else is handed anything — the second look, the final wait, the salvage and recovery probes, a `branch:`
+   * and a scroll read fresh.
    */
   private readonly handOff: ReadHandOff;
   /**
@@ -641,7 +652,7 @@ export class FlowEngine {
   private async runOnce({ state, flow }: RunRequest): Promise<TraceEntry[]> {
     this.logEnvironment();
     await this.guard(async () => {
-      if (state !== undefined) await this.ensureStateInner(state);
+      if (state !== undefined) await this.wipes.beforeFlow(flow, () => this.ensureStateInner(state));
       if (flow !== undefined) await this.runFlowInner(flow);
     });
     return this.redactedTrace();
@@ -730,7 +741,9 @@ export class FlowEngine {
     const state = this.cfg.states[name];
     // The probe immediately before the next rung: this entry check for rung
     // 0, then each rung's own re-check. Its answer gates a destructive rung.
-    let probe = await this.detects(state.detect, 0);
+    // The step before may have read this screen (a `requires:` right after the state it names was ensured, or after a
+    // `wait:`): that read answers `yes` or nothing (ADR 0030), so every answer a rung runs on is a fresh read's.
+    let probe = await this.detects(state.detect, 0, { handed: this.handed('entry detect', { cond: state.detect }) });
     if (probe.answer === 'yes') {
       this.log(`state ${name}`, 'already active');
       return;
@@ -949,14 +962,18 @@ export class FlowEngine {
       // The rung's last read may answer it (ADR 0030): a rung that ended in a `wait:` or an assert, with no action
       // since, read the screen it left — D0's cold ensure read the same screen again 2.2 s later. Taken only as a
       // `yes`, never on a detect that asks an absence; anything else reads fresh.
-      probe = await this.detects(state.detect, grace, { first: this.handedFor(state.detect) });
+      probe = await this.detects(state.detect, grace, {
+        handed: this.handed('re-detect', { cond: state.detect, wipeAhead: !this.wipes.noneAfterRung(state.reach, i) }),
+      });
       if (probe.answer === 'yes') {
         this.log(`state ${name}`, `reached after ${flow}`);
         return;
       }
     }
     try {
-      await this.waitFor({ state: name }, this.ensureTimeoutMs, `state ${name} after reach flows`);
+      // The read that found the state is the screen the next step meets, so it may be kept for it (ADR 0030).
+      const reached = (): Promise<void> => this.waitFor({ state: name }, this.ensureTimeoutMs, `state ${name} after reach flows`);
+      await (this.finalWaitKeepsReads() ? this.handOff.producing(reached) : reached());
     } catch (e) {
       // The mirror of the escalation above, and the other half of "idempotent
       // — call it freely". The ladder is one-shot and forward-only, so the
@@ -1133,9 +1150,9 @@ export class FlowEngine {
    * it (round-3 device check, 2026-10-08). Its line says `(second look over
    * 20 s)` — the window it polled, which an unanswered look spent whole.
    *
-   * `first` is a read handed on to the probe (ADR 0030; the ladder's
-   * re-detect after a rung passes `handedFor`): it may answer `yes` and
-   * nothing else, see below.
+   * `handed` is a read handed on to the probe (ADR 0030; the ladder's
+   * entry check and its re-detect after a rung pass one, as the method
+   * `handed` decides): it may answer `yes` and nothing else, see below.
    *
    * `holdMs` (D2, docs/adr/0033-a-held-rendered-no-ends-the-second-look-
    * before-a-cheap-rung.md; passed only by the second look when no wipe lies
@@ -1155,7 +1172,7 @@ export class FlowEngine {
   private async detects(
     cond: Condition,
     windowMs: number,
-    { look, first, holdMs }: { look?: 'second look'; first?: FirstSample; holdMs?: number } = {},
+    { look, handed, holdMs }: { look?: 'second look'; handed?: HandedLook; holdMs?: number } = {},
   ): Promise<Detection> {
     const subject = `${describeCondition(cond)} treated as not detected${look === undefined ? '' : ` (${look} over ${formatSeconds(windowMs)})`}`;
     // Trees that held something rendered, and the last bare one's shape —
@@ -1171,7 +1188,7 @@ export class FlowEngine {
     let rendered = 0;
     let lastBareTree: UiNode | undefined;
     const hold = holdMs === undefined ? undefined : holdTracker(holdMs);
-    // A handed-on round (`first`, ADR 0030) may only answer `yes`: it never counts as rendered or bare, so the
+    // A handed-on round (`handed`, ADR 0030) may only answer `yes`: it never counts as rendered or bare, so the
     // probe's `no`, `bare` and `unknown` — the answers the ladder escalates and refuses a wipe on — rest on fresh
     // reads alone. And the probe produces: its reads may be handed to the next step.
     const outcome = await this.handOff.producing(() =>
@@ -1188,7 +1205,8 @@ export class FlowEngine {
         {
           timeoutMs: windowMs,
           pollMs: this.pollMs,
-          ...(first !== undefined && { first }),
+          first: handed?.first,
+          afterHandedMiss: handed?.afterHandedMiss,
           // A failed read restarts the hold (HoldTracker.observe): pollTree shows the predicate only the reads that
           // returned a tree, and tells its observer of the others (A31, ui-tree/read-tree.ts#PollObserver).
           ...(hold !== undefined && {
@@ -1243,10 +1261,15 @@ export class FlowEngine {
     if (!defines('flow', name, this.cfg)) throw new SetupError(unknownName('flow', name, this.cfg));
     const flow = this.cfg.flows[name];
     const requires = flow.requires;
-    if (requires) await this.within(`flows.${name}`, () => this.ensureStateInner(requires));
+    if (requires) await this.wipes.beforeStepsOf(name, () => this.within(`flows.${name}`, () => this.ensureStateInner(requires)));
     this.log(`flow ${name}`, 'start');
-    for (const step of flow.steps) await this.runStep(step);
+    await this.wipes.inFlow(name, () => this.eachStep(flow.steps));
     this.log(`flow ${name}`, 'done');
+  }
+
+  /** Run the steps in turn, each with those after it counted for a wipe ahead (`wipes`). */
+  private async eachStep(steps: Step[]): Promise<void> {
+    for (const [i, step] of steps.entries()) await this.wipes.beforeSteps(steps.slice(i + 1), () => this.runStep(step));
   }
 
   /**
@@ -1466,7 +1489,7 @@ export class FlowEngine {
         ...this.acting,
         clear,
         timeoutMs: this.tapTimeoutMs,
-        first: this.handOff,
+        ...this.handed('settle'),
         // The value poll is the engine's cadence, 500 in production — not the settle's (ADR 0040): its five rounds
         // are the window a late-arriving value (RN on WDA) has to land in.
         valuePollMs: this.pollMs,
@@ -1515,6 +1538,7 @@ export class FlowEngine {
       pollMs: this.pollMs,
       timeoutMs: this.assertTimeoutMs,
       handOff: this.handOff,
+      handed: this.handed('assert'),
     });
     const results = await verifier.assertAll(specs);
     for (const r of results) this.log(r.pass ? 'assert PASS' : 'assert FAIL', resultText(r));
@@ -1531,8 +1555,9 @@ export class FlowEngine {
   private async runWait(spec: StepPayload<'wait'>): Promise<void> {
     const timeoutMs = spec.timeout !== undefined ? parseDuration(spec.timeout) : this.waitTimeoutMs;
     const cond: Condition = spec.element ? { element: spec.element } : { state: spec.state };
-    // A producer of the hand-off (ADR 0030): the read that ended the wait is the screen the next step meets.
-    await this.handOff.producing(() => this.waitFor(cond, timeoutMs, describeCondition(cond)));
+    // A producer of the hand-off (ADR 0030): the read that ended the wait is the screen the next step meets. And a
+    // taker: the read of the step before may already show what is waited for, and never says it is not there.
+    await this.handOff.producing(() => this.waitFor(cond, timeoutMs, describeCondition(cond), this.handed('wait', { cond })));
     this.log('wait', describeCondition(cond));
   }
 
@@ -1566,7 +1591,7 @@ export class FlowEngine {
       ),
     );
     this.log('branch', `matched ${describeCondition(arm.when)}`);
-    for (const s of arm.do) await this.runStep(s);
+    await this.eachStep(arm.do);
   }
 
   /**
@@ -1587,9 +1612,9 @@ export class FlowEngine {
 
   /** Rethrow a terminal error, or write the skip line of a step that failed (swallowDepth > 0: runStep logged no ✗). */
   private async runOptionalSteps(steps: StepPayload<'optional'>): Promise<void> {
-    for (const s of steps) {
+    for (const [i, s] of steps.entries()) {
       try {
-        await this.runStep(s, this.optionalTimeoutMs);
+        await this.wipes.beforeSteps(steps.slice(i + 1), () => this.runStep(s, this.optionalTimeoutMs));
       } catch (e) {
         // A config refusal is not an absent interstitial: an empty secret, a
         // `type_pin` value with no digits, an undeclared credential (a
@@ -1685,7 +1710,7 @@ export class FlowEngine {
    */
   private async probedTap(spec: ElementSpec, presenceMs: number): Promise<void> {
     await this.handOff.producing(() =>
-      resolvePresent(this.adapter, spec, { ...this.acting, timeoutMs: presenceMs, first: this.handOff.forVerdict }),
+      resolvePresent(this.adapter, spec, { ...this.acting, timeoutMs: presenceMs, ...this.handed('optional probe') }),
     );
     try {
       await this.tapSpec(spec, this.tapTimeoutMs);
@@ -1723,7 +1748,7 @@ export class FlowEngine {
    */
   private async tapSpec(spec: ElementSpec, timeoutMs: number, quiet = false): Promise<void> {
     const { disabled, landsOn } = await this.tracingDismissal('⚠ tap', describeElementSpec(spec), () =>
-      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, first: this.handOff }),
+      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, ...this.handed('settle') }),
     );
     if (disabled === true) this.log('⚠ tap', DISABLED_TAP);
     if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
@@ -1780,11 +1805,45 @@ export class FlowEngine {
   }
 
   /**
-   * The hand-off for a detect of `cond`, or nothing when `cond` asks an absence (flow/condition.ts#asksAbsence, ADR
-   * 0030): a `yes` resting on something being gone is read fresh.
+   * THE policy for sharing a read (ADR 0030, amendment A247): what each look of a run takes of the read before it, and
+   * what follows a miss on that read. Every look that takes one asks here, so none decides for itself.
+   *
+   * With no wipe ahead a verdict shares (ui-tree/read-handoff.ts#ReadHandOff.sharedLook). With a wipe ahead
+   * (`wipeAhead`; who counts is flow/wipes-ahead.ts#WipesAhead's) a look takes no more than it did before reads were
+   * shared, and pauses as long. There a flow spends its time in reads and pauses, and the state that would save the
+   * app from the wipe may arrive in that time: each one saved would make the last look before the wipe come sooner
+   * (tests/flow/wipe-timing.test.ts holds the times).
+   *
+   * A verdict on a `cond` that asks an absence (flow/condition.ts#asksAbsence) takes nothing: a `yes` resting on
+   * something being gone is read fresh.
    */
-  private handedFor(cond: Condition): FirstSample | undefined {
-    return asksAbsence(cond, (name) => this.detectOf(name)) ? undefined : this.handOff;
+  private handed(
+    look: Look,
+    { cond, wipeAhead = !this.wipes.noneAfterRunning() }: { cond?: Condition; wipeAhead?: boolean } = {},
+  ): Handed {
+    const asksGone = cond !== undefined && asksAbsence(cond, (name) => this.detectOf(name));
+    const { sharedLook } = this.handOff;
+    switch (look) {
+      case 'entry detect':
+      case 'wait':
+        return asksGone || wipeAhead ? {} : sharedLook;
+      case 're-detect':
+      case 'assert':
+        if (asksGone) return {};
+        return wipeAhead ? { first: this.handOff, afterHandedMiss: 'pause' } : sharedLook;
+      case 'optional probe':
+        return wipeAhead ? { ...sharedLook, afterHandedMiss: 'pause' } : sharedLook;
+      case 'settle':
+        return { first: this.handOff, keepFloor: wipeAhead };
+    }
+  }
+
+  /**
+   * Whether the ladder's final wait keeps its reads for the next step (ADR 0030, amendment A247): not with a wipe
+   * ahead, for `handed`'s reason. It takes nothing itself: the last rung's re-detect has just refused the kept read.
+   */
+  private finalWaitKeepsReads(): boolean {
+    return this.wipes.noneAfterRunning();
   }
 
   /** A state's detect, by name — a SetupError for a name the config does not declare. */
@@ -1812,14 +1871,15 @@ export class FlowEngine {
    * Wait for `cond` to be `yes`. `no` and `unknown` both keep polling: the
    * screen may still change either way, and a wait on a state detected by
    * an absence must not pass on a cold launch's decor. A timeout says why
-   * beneath its headline (pollUntil, of `cond`).
+   * beneath its headline (pollUntil, of `cond`). `handed` is a read handed on
+   * to the wait (the method `handed`): only its `yes` ends it.
    */
-  private async waitFor(cond: Condition, timeoutMs: number, what: string): Promise<void> {
+  private async waitFor(cond: Condition, timeoutMs: number, what: string, handed?: HandedLook): Promise<void> {
     await this.pollUntil(
       async (tree) => pollOnVerdict(await this.evaluate(cond, tree), true),
       timeoutMs,
       what,
-      cond,
+      { cond, handed },
     );
   }
 
@@ -1852,9 +1912,14 @@ export class FlowEngine {
     fn: (tree: UiNode) => Promise<T | undefined | typeof Undecided>,
     timeoutMs: number,
     what: string,
-    cond?: Condition,
+    { cond, handed }: { cond?: Condition; handed?: HandedLook } = {},
   ): Promise<T> {
-    const outcome = await pollTree(this.adapter, fn, { timeoutMs, pollMs: this.pollMs });
+    const outcome = await pollTree(this.adapter, fn, {
+      timeoutMs,
+      pollMs: this.pollMs,
+      first: handed?.first,
+      afterHandedMiss: handed?.afterHandedMiss,
+    });
     if (!outcome.timedOut) return outcome.value;
     const lastTree = await markedForMiss(this.adapter, outcome, cond === undefined ? undefined : missedElement(cond));
     throw waitTimeoutError(cond, what, timeoutMs, lastReadOf(outcome, lastTree));

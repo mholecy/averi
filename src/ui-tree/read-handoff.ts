@@ -1,38 +1,43 @@
 import type { DeviceAdapter, UiNode } from '../adapters/types.js';
 import { monotonicNow } from '../util/clock.js';
-import type { FirstSample, HandedRead } from './read-tree.js';
+import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
 
 /**
  * The hand-off of the last tree read to the next poll that may use it
  * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, performance backlog D3).
  *
- * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow reads the tree again where nothing has happened since
- * the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5 s
- * and the re-detect read the same screen again at 10.7 s), an assert after an assert, the first sample of a tap
- * after a `wait:`. This object keeps that last read and gives it to the next poll as its FIRST round — never as
- * anything else. `pollTree` (read-tree.ts) owns what a handed round may decide: only a value ends the poll on it; a
- * miss, an undecided round or a predicate's throw is discarded and the next round reads fresh,
- * without the deadline being checked. So a handed read is a positive verdict or a first sample whose fresh second
- * read must agree (resolveSettled), never a stability proof, never an absence.
+ * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow would read the tree again where nothing has happened
+ * since the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5
+ * s and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
+ * `wait:` after a `wait:`, an assert after an assert, the first sample of a tap after a `wait:`. This object keeps
+ * that last read and gives it to the next poll as its FIRST round — never as anything else. `pollTree` (read-tree.ts)
+ * owns what a handed round may decide: only a value ends the poll on it; a miss, an undecided round or a predicate's
+ * throw is discarded and the next round reads fresh, without the deadline being checked. So a handed read is a
+ * positive verdict or a first sample whose fresh second read must agree (resolveSettled), never a stability proof,
+ * never an absence.
  *
  * Deliberately NOT a transparent cache. A cache under `uiTree` would also answer the second read of a settle, and two
  * reads of one snapshot agree by construction: the settle proof would pass on an element still moving. Here the
- * consumer asks for the hand-off by name (`PollOptions.first`, `SettleOptions.first`), once, and every other read is
- * a device read.
+ * consumer asks for the hand-off by name (`PollOptions.first`, `SettleOptions.first`), once a poll, and every other
+ * read is a device read.
  *
  * What makes a read eligible, all three:
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
- *   `wait:`, an assert, the ladder's detect, an optional tap's presence probe, a `branch:`'s arm poll. A read anywhere
- *   else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops what was kept: the kept
- *   read is the LAST read or nothing.
+ *   `wait:`, an assert, the ladder's detect and its final wait, an optional tap's presence probe, a `branch:`'s arm
+ *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops
+ *   what was kept: the kept read is the LAST read or nothing.
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
  *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
  *   older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
- * And it is handed on once: `take` empties the slot whatever it returns, so a second poll — the keyboard guard's
- * re-look inside the same tap, the next assert — reads fresh. The one exception is `forVerdict`, the optional tap's
- * presence probe's take, which leaves the slot for the settle of that step's own tap (see there).
+ * Two takes:
+ * - `take`: handed on once. It empties the slot whatever it returns, so a second poll — the keyboard guard's re-look
+ *   inside the same tap — reads fresh. A settle's first sample is taken so; and, in a flow with a wipe still ahead, so
+ *   is the read for the ladder's re-detect and for an element assert, which then share none
+ *   (flow/engine.ts#FlowEngine.handed says why).
+ * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
+ *   and the settle after them, may rest on one read (see there).
  *
  * Scope: one per engine run (flow/engine.ts) and one per Verifier — the `verify` tool's leg shares one between its
  * engine run and its asserts (run/verify.ts), the engine's in-flow asserts share the engine's. Never module-level,
@@ -95,7 +100,7 @@ export class ReadHandOff implements FirstSample {
     }
   }
 
-  /** The kept read, when it is still eligible — and the slot emptied either way: a read is handed on once. */
+  /** The kept read, when it is still eligible — and the slot emptied either way: this take hands a read on once. */
   take(): HandedRead | undefined {
     const handed = this.eligible();
     this.kept = undefined;
@@ -103,12 +108,22 @@ export class ReadHandOff implements FirstSample {
   }
 
   /**
-   * The one exception to "handed on once" (ADR 0030, amendment A84): the kept read under `take`'s checks, the slot
-   * left as it was. For the optional tap's presence probe alone (flow/engine.ts#FlowEngine.probedTap), whose
-   * pass on a handed read reads and sends nothing — so the read is still the last read when that step's own tap
-   * settles, and the settle's `take` empties the slot. Any read or action in between empties or replaces it as ever.
+   * The take of a poll that asks for a verdict (ADR 0030, amendments A84 and A247): the kept read under `take`'s
+   * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
+   * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handed), the
+   * element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
+   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between
+   * empties or replaces it, and the age runs from the read's end whoever took it: no pass extends it. Never for a
+   * settle, which must not meet one snapshot twice. With a wipe still ahead in a flow only the optional probe takes so:
+   * the re-detect and the element assert use `take`, the entry detect and a `wait:` take nothing.
    */
   readonly forVerdict: FirstSample = { take: () => this.eligible() };
+
+  /**
+   * How a verdict shares the kept read, for the flow engine and the Verifier alike: it leaves the read for the next
+   * (`forVerdict`), and a miss on it is followed by the fresh read at once.
+   */
+  readonly sharedLook: HandedLook = { first: this.forVerdict, afterHandedMiss: 'read' };
 
   /** The kept read when no action began or ended since it started and it ended at most HANDOFF_MAX_AGE_MS ago. */
   private eligible(): HandedRead | undefined {

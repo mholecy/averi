@@ -402,6 +402,50 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
+    // A247: a dump waits out its own second of quiet before it snapshots, so a settle's two are apart without the floor.
+    const forASettle = { noFloorWhereReadSettles: true };
+    it('where the read itself settles (treeReadSettles), a settle has no floor: a slow read is followed by the next at once', async () => {
+      useVirtualTime();
+      resetSleeps();
+      try {
+        const start = performance.now();
+        const { adapter, starts } = timedAdapter(2300);
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 4000, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([0]);
+        expect(starts.map((t) => t - start)).toEqual([0, 2300]);
+        resetSleeps();
+        // The same after a handed read, for a settle: 2300 ms long, it leaves nothing to wait out.
+        const dumped = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() };
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => dumped }, ...forASettle });
+        expect(sleeps).toEqual([0]);
+        resetSleeps();
+        // Any other poll keeps the floor there, and a settle keeps it where the read does not settle.
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 2400, pollMs: 500 });
+        await pollTree(adapter, () => undefined, { timeoutMs: 2400, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([SETTLE_FLOOR_MS, SETTLE_FLOOR_MS]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('where the read itself settles, a read that fails fast still waits out the cadence: no hot loop on a device that is gone', async () => {
+      useVirtualTime();
+      resetSleeps();
+      try {
+        const adapter = {
+          treeReadSettles: true as const,
+          uiTree: async () => {
+            vi.advanceTimersByTime(50);
+            throw new Error('device offline');
+          },
+        };
+        await pollTree(adapter, () => undefined, { timeoutMs: 900, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([450, 450]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('a pollMs below the floor is slept whole, never more: the floor never lengthens the caller\'s cadence', async () => {
       useVirtualTime();
       resetSleeps();
@@ -662,6 +706,23 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
       const described = handing({ tree, startedAt: performance.now() - 150, endedAt: performance.now() - 50 });
       await pollTree(counting().adapter, () => undefined, { timeoutMs: 0, pollMs: 500, first: described.first });
       expect(sleeps).toEqual([350]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // A247: the predicate judges each tree by itself, so nothing needs the two snapshots apart. Only the round after the
+  // handed one changes: the poll's own cadence does not.
+  it('afterHandedMiss `read`: the fresh read follows the missed handed round at once, and later rounds keep the pause', async () => {
+    useVirtualTime();
+    resetSleeps();
+    try {
+      const now = performance.now();
+      const { adapter, reads } = counting();
+      const described = handing({ tree, startedAt: now - 100, endedAt: now });
+      await pollTree(adapter, () => undefined, { timeoutMs: 300, pollMs: 500, first: described.first, afterHandedMiss: 'read' });
+      expect(reads()).toBe(2);
+      expect(sleeps).toEqual([500]);
     } finally {
       vi.useRealTimers();
     }

@@ -153,8 +153,9 @@ question:
   amendments) and a masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
-  counts the read, ADR 0029; a `PollObserver` is told each fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the
-  last read handed to the next poll only as a first sample or a positive verdict, ADR 0030).
+  counts the read, with no floor under a settle where the read itself settles, ADR 0029; a `PollObserver` is told each
+  fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the last read handed to the next poll only as a first sample
+  or a positive verdict, which leaves it for the next verdict, ADR 0030).
 - **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
   (`screenIdentity`, `sameScreen`) and whether the strokes between them replaced it (`screenChangedUnder`,
   `ScreenChange`, ADR 0018's amendments: a screen frame's or a framework's id names no screen, a page swapped inside a
@@ -314,14 +315,16 @@ line excepted: `interact/fill-text.ts`).
   `EngineSession` counts wipes per server; `launchedLine` the one spelling.
 - `tool-config.ts` — the MCP tools' config policy carried out (`loadForCall`: at most one read per call, handed down
   as a value; `iosToolSettings`).
-- `hold-tracker.ts`, `wipes-ahead.ts` — the reach ladder's second look before a cheap rung (ADR 0033).
+- `hold-tracker.ts`, `wipes-ahead.ts` — the reach ladder's second look before a cheap rung (ADR 0033); `wipes-ahead.ts`
+  also says whether a wipe can still follow, and with one ahead a look shares no more reads than it did (ADR 0030,
+  A247).
 
 Vocabulary: **state** — a named screen with a `detect`; **flow** — named steps; **reach ladder** — a state's `reach:`
 flows, cheapest first; **rung** — one of them; **destructive** — a flow that wipes app data; **recovery pass** — the
 run's one re-run of the earlier rungs; **trace** — the run's lines (`⚠`, `✗`, `↻`, `⛔`); **environment** — a named
 credential overlay; **session** — the server's wipe count.
 
-Decisions: ADR 0033; §4's design points.
+Decisions: ADR 0030, ADR 0033; §4's design points.
 
 #### Orchestration (`run/`)
 

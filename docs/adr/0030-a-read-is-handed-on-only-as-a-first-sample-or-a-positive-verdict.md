@@ -9,6 +9,7 @@ the lab emulator (below).
 Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the optional tap's probe produces and takes
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
+Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
 
 ## Context
 
@@ -38,9 +39,9 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
   `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
   declare — bump an epoch before and after they run.
-- **One-shot** (amended, A84: one exception, the optional probe's `forVerdict`): `take` empties the slot whatever it
-  returns. The keyboard guard's re-look inside the same tap, the next assert, the late read of a run of one: all read
-  fresh.
+- **One-shot** (amended, A84 and A247: a verdict takes through `forVerdict`, which leaves the slot; with a wipe ahead
+  the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
+  guard's re-look inside the same tap and the late read of a run of one both read fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
   (`verify/poll-verdict.ts#pollVerdicts`). A miss, `Undecided` or a predicate's throw is discarded; `treesRead`,
@@ -48,7 +49,8 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   as if the handed read had been this poll's previous round (`pauseAfterRead` of its duration, less what has passed
   since it ended, ADR 0029). A predicate that keeps a tally across rounds is told `handedOn` and keeps the handed
   round out of it.
-- **Takers** (amended, A84: a fourth, the optional tap's presence probe, as a sighting only):
+- **Takers** (amended, A247: also the ladder's entry detect and a `wait:`, as a `yes` only; A84: a fourth, the optional
+  tap's presence probe, as a sighting only):
   1. The ladder's re-detect after a rung (`detects(state.detect, grace)`), as a `yes` only, and only when the
      detect asks no absence (`flow/condition.ts#asksAbsence`, through the states it names). The handed round never
      counts as rendered or bare, so the probe's `no`/`bare`/`unknown` — what the ladder escalates and refuses a wipe
@@ -63,14 +65,14 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   re-detect, the salvage and recovery probes (the entry probe's read → the rung's first tap; a re-detect's `yes` →
   the flow's first tap or, in `verify`, the leg's first element assert) — a `wait:`, an assert. The ladder's final
   wait for the state after the last rung (`waitFor`, an engine poll outside `detects`) is not a producer: a state
-  reached only there hands nothing on.
+  reached only there hands nothing on (amended, A247: it is one).
   The detect probe as a producer is one step beyond the brief's list (a tap after a `wait:`/`assert:`); its read is
   the same kind — a look at a screen with no action since — and its taker is the same first sample.
 - **Scope**: one per engine run (`FlowEngine.run`), shared with that run's `assert:` steps; one per `Verifier`; one per
   `verify` leg, shared by its engine run and its asserts (`run/verify.ts`). Never module-level, never across tool
   calls: the agent acts between two calls and nothing here sees it. Not taken (amended, A84: the optional tap's
-  presence probe takes, as a sighting only): the entry probe, the second look, the salvage and recovery probes, a
-  `wait:`, a `branch:`, `scroll_until`, the final frame.
+  presence probe takes, as a sighting only; A247: the entry probe and a `wait:` take, as a `yes` only): the entry
+  probe, the second look, the salvage and recovery probes, a `wait:`, a `branch:`, `scroll_until`, the final frame.
 
 ## Why it is safe
 
@@ -115,9 +117,10 @@ Each use is one of two things.
 
 ## Costs accepted
 
-- (C1) A handed round that does not decide pays the pause before the fresh read where there was none: a 0 ms detect
-  window (the last rung's re-detect) on Android ~150 ms less the few ms since the read ended; on idb up to pollMs −
-  the read (~333 ms under the engine's 500). Paid only when the rung's last read does not answer the detect.
+- (C1) (Amended, A247: by a settle, or with a wipe ahead, only.) A handed round that does not decide pays the pause
+  before the fresh read where there was none: a 0 ms detect window (the last rung's re-detect) on Android ~150 ms less
+  the few ms since the read ended; on idb up to pollMs − the read (~333 ms under the engine's 500). Paid only when the
+  rung's last read does not answer the detect.
 - (C2) One extra predicate evaluation per handed round (CPU, sub-millisecond on a lab tree).
 - (C3) Every adapter call in an engine run, a Verifier and a `verify` leg goes through a Proxy.
 
@@ -191,11 +194,66 @@ first step, present, 3 → 2; a platform override's optional tap, present, 2 →
 absent ~3 → 1; `wait:` → `branch:` → `tap:` 4 → 3. Pinned in tests/flow/read-handoff.test.ts and
 tests/ui-tree/read-handoff.test.ts.
 
-**Cost.** C1's pause, paid when the handed round misses (`wait:` → an optional tap whose element is absent, or
-appears only after the wait's read).
+**Cost** (since A247 only with a wipe ahead). C1's pause, paid when the handed round misses (`wait:` → an optional tap
+whose element is absent, or appears only after the wait's read).
 
 **Residual.** R1 applies to the handed sighting: an interstitial that leaves between the wait's read and the tap is
 sighted on the handed read and then not found by the settle — still a skip, worded with the tap's own timeout (the
 failure came after finding). Such a skip costs the committed tap's budget (tapTimeoutMs) instead of
 `optionalTimeoutMs`, as a fresh sighting that then leaves always did; the handed read widens the window in which the
 interstitial can leave by up to its age.
+
+## Amendment: A247 — verdicts share one read (2026-12-25)
+
+From the review of the 2× plan (docs/plans/2026-12-25-perf-2x-review.md). Counted in fakes; no device run yet.
+
+**Element asserts.** The one-shot `take` made every second passing element assert read afresh: N asserts cost
+ceil(N/2) reads. The element assert now takes through `forVerdict`, as A84's optional probe does, so the element
+asserts that pass within `HANDOFF_MAX_AGE_MS` of the read's end cost one read: 3 or 4 in a row, 2 → 1. A pass never
+extends the age. A miss still reads fresh, and that read replaces the kept one. `absent`, `rect`, `color`, `ocr` and
+`screenshot` asserts take nothing, as before. The asserts of one call now judge one screen where they judged several;
+R1 bounds how old it is, unchanged.
+
+**The ladder's entry detect and `wait:`** take the kept read as a `yes` only, and only for a condition that asks no
+absence (`asksAbsence`), as the re-detect after a rung does. All three take through `forVerdict`, so a `yes` leaves the
+read for the next verdict or the next tap's first sample. A `no`, a bare or an undecided handed tree still reads fresh,
+so every answer a rung or a wipe rests on is a fresh read's. **The ladder's final wait** produces and does not take:
+the re-detect just before it has refused the kept read. The second look, the salvage and recovery probes, a `branch:`
+and `scroll_until` still read fresh.
+
+Reads: a `wait:` after a `wait:` that its read answers 2 → 1; a state ensured, then a flow that requires it and opens
+with a tap 3 → 2; a tap after a state the final wait reached, 2 → 1.
+
+**No pause after a handed miss.** The pause C1 charged keeps two snapshots apart for a settle that compares them. A
+detect, a `wait:`, an element assert and the optional probe judge each tree by itself, so their fresh read now follows a
+handed miss at once (`ui-tree/read-tree.ts#PollOptions.afterHandedMiss`: `read`); the settle keeps the default, `pause`.
+
+**Never nearer to a wipe.** All of the above holds only while no wipe can follow what is running. A flow spends its time
+in reads and pauses, and a state that arrives by itself in that time saves the app from the wipe: each read or pause
+saved makes the last look before the wipe come sooner. With three passing asserts in a cheap rung, 2.3 s reads and a
+state that arrives at 5 s, sharing alone made the last look end at 4.6 s, and the ladder wiped; before it, the
+last look ended at 6.9 s and found that state. So `flow/engine.ts#FlowEngine.handed`, the one place that decides what a
+look takes, what follows a miss and whether its reads are kept, gives with a wipe ahead exactly what a look had before
+this amendment:
+
+| look | no wipe ahead | a wipe ahead |
+|---|---|---|
+| the ladder's entry detect, a `wait:` | shared, then read at once | takes nothing |
+| the re-detect after a rung, an element assert | shared, then read at once | takes it once, then the pause |
+| the optional probe | shared, then read at once | shared, then the pause |
+| the ladder's final wait | its read is kept | its read is not kept |
+| a tap's or fill's settle | ADR 0029's amendment: no floor on Android | the floor |
+
+`flow/wipes-ahead.ts#WipesAhead` says whether a wipe is ahead: in the rungs after the running one, in this ladder or an
+enclosing one; in the request's flow, its `requires:` followed, while the request's state is ensured; in a flow's own
+later steps, a `branch:` arm and an `optional:` included, also while its `requires:` is ensured; anywhere in a flow
+marked `destructive: true`. A ladder's own entry detect does not count its own rungs: a `yes` there ends the ladder with
+no wipe, and a miss is followed by the read it always made, at the time it always made it. What follows the run counts
+for nothing: a `verify` leg's asserts and frame wipe nothing, and between two calls the agent decides. The second look,
+the salvage and recovery probes and a `branch:`'s poll are handed nothing and are unchanged. The second look's hold
+(ADR 0033) still asks about the ladders alone. tests/flow/wipe-timing.test.ts holds, for twelve ways to a wipe and three
+costs of a read, when each read starts and when the wipe comes, as measured before this amendment.
+
+**Accepted.** A blind step (`swipe`, `type`) after a `wait:` now goes out sooner by the reads the wait saved: up to a
+dump, ~2.3 s on Android. It never had a look of its own; a flow that leaned on the wait's slowness needs a `wait:` for
+what the step acts on.

@@ -184,8 +184,8 @@ describe('ReadHandOff', () => {
     expect(handOff.take()).toBeDefined();
   });
 
-  // The optional tap's presence probe (flow/engine.ts#FlowEngine.probedTap) takes through `forVerdict`: the
-  // same read, under the same epoch and age checks, but the slot stays full for the settle of that step's own tap.
+  // A poll that asks for a verdict takes through `forVerdict`: the same read, under the same epoch and age checks, but
+  // the slot stays full for the next verdict, or for the settle of the tap after it.
   describe('forVerdict — the take that leaves the read kept', () => {
     it('hands on the kept read and leaves it: the plain take still gets it, once', async () => {
       const handOff = new ReadHandOff();
