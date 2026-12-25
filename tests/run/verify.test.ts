@@ -1380,6 +1380,107 @@ describe('tree read is gated and ordered', () => {
     expect(ops).toEqual(['screenshot', 'screenshot']);
   });
 
+  const color = { element: { id: 'card' }, color: { expected: '#FFFFFF' } };
+  const settledPair = ['uiTree', 'screenshot', 'screenshot'];
+
+  it('returns the settled frame its last colour assert left, no new capture, and asks the health after it', async () => {
+    const { adapter, ops } = tracked();
+    adapter.isAppRunning = async () => {
+      ops.push('health');
+      return true;
+    };
+    const out = await runVerification(request({ platforms: ['android'], specs: [color, color] }), async () => adapter);
+    expect(ops).toEqual(['screenshot', ...settledPair, 'health']);
+    expect(out.screenshots).toEqual([adapter.nextScreenshot]);
+    expect(out.sections[0]).toMatch(/\nappAlive: true$/);
+  });
+
+  it('captures a new frame when the health check finds the app gone, or cannot ask: the picture is of the screen now', async () => {
+    const home = Buffer.from('the home screen');
+    for (const [answer, line] of [
+      [() => Promise.resolve(false), 'appAlive: false'],
+      [() => Promise.reject(new Error('device offline')), 'appAlive: unknown'],
+    ] as const) {
+      const { adapter, ops } = tracked();
+      adapter.isAppRunning = async () => {
+        ops.push('health');
+        adapter.nextScreenshot = home;
+        return answer();
+      };
+      const out = await runVerification(request({ platforms: ['android'], specs: [color] }), async () => adapter);
+      expect(ops).toEqual([...settledPair, 'health', 'screenshot', 'screenshot']);
+      expect(out.screenshots).toEqual([home]);
+      expect(out.sections[0]).toContain(line);
+    }
+  });
+
+  it('captures a new frame where a contract needs a tree, or the last assert read afresh or failed', async () => {
+    const withContract = tracked();
+    await runVerification(
+      request({ platforms: ['android'], specs: [color], contract: contract([{ id: 'card', x: 10, w: 40 }]) }),
+      async () => withContract.adapter,
+    );
+    expect(withContract.ops).toEqual([...settledPair, 'screenshot', 'screenshot', 'uiTree']);
+    const read = tracked();
+    await runVerification(request({ platforms: ['android'], specs: [color, { element: { id: 'card' }, rect: { x: 10, frameWidth: 100 } }] }), async () => read.adapter);
+    expect(read.ops).toEqual([...settledPair, 'uiTree', 'screenshot', 'screenshot']);
+    useVirtualTime();
+    const wrong = { ...color, color: { expected: '#000000' }, timeout: '1s' };
+    const alone = tracked();
+    await new Verifier(alone.adapter).assert(wrong);
+    const failed = tracked();
+    await runVerification(request({ platforms: ['android'], specs: [wrong] }), async () => failed.adapter);
+    expect(failed.ops).toEqual([...alone.ops, 'screenshot', 'screenshot']);
+  });
+
+  it('captures a new frame after one that settled over the element alone: a clock ticked elsewhere on it', async () => {
+    const { adapter, ops } = tracked();
+    const image = PNG.sync.read(whitePng());
+    let tick = 0;
+    adapter.screenshot = async () => {
+      ops.push('screenshot');
+      if (tick < 4) image.data[image.data.length - 4] = ++tick;
+      return PNG.sync.write(image);
+    };
+    const out = await runVerification(request({ platforms: ['android'], specs: [color] }), async () => adapter);
+    expect(out.sections[0]).toContain('All 1 asserts passed');
+    expect(ops).toEqual([...settledPair, ...settledPair, 'screenshot', 'screenshot']);
+  });
+
+  it('captures a new frame once the one left is over a second old', async () => {
+    useVirtualTime();
+    const { adapter, ops } = tracked();
+    const engine: OcrEngine = {
+      recognize: async (_png, regions) => {
+        vi.advanceTimersByTime(1_001);
+        return regions.map((r) => ({ id: r.id, lines: [{ text: 'OK', confidence: 1, x: 0, y: 0, w: 20, h: 10 }] }));
+      },
+    };
+    await runVerification(request({ platforms: ['android'], specs: [{ element: { id: 'card' }, ocr: { text: 'OK' } }], ocrEngine: engine }), async () => adapter);
+    expect(ops).toEqual([...settledPair, 'screenshot', 'screenshot']);
+  });
+
+  it('starts the PNG encode beside the health check; one that fails fails the call, not the process', async () => {
+    const { adapter, ops } = tracked();
+    // Not a spy: one handles the promise it returns, and would hide a rejection nobody else does.
+    const { png } = Shot.prototype;
+    Shot.prototype.png = () => {
+      ops.push('encode');
+      return Promise.reject(new Error('no room'));
+    };
+    adapter.isAppRunning = async () => {
+      ops.push('health');
+      await new Promise((r) => setTimeout(r, 5));
+      return true;
+    };
+    try {
+      await expect(runVerification(request({ platforms: ['android'] }), async () => adapter)).rejects.toThrow('no room');
+    } finally {
+      Shot.prototype.png = png;
+    }
+    expect(ops.slice(0, 4)).toEqual(['screenshot', 'screenshot', 'encode', 'health']);
+  });
+
   /**
    * The captured frame takes the png first, until it settles, then the
    * tree. The settled png is the evidence the screen stopped moving, and

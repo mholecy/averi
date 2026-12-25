@@ -275,17 +275,18 @@ Asserts, the layout contract, rect/colour/text parity, OCR and screenshot diffin
   (`pngScale`, `windowWidth`). `shot.ts` (a capture as pixels or PNG, ADR 0035), `png.ts` (the one decoder).
 - **Asserts** — `assert.ts` (the `Verifier`; three tiers, cheapest first), `element-assert.ts` (exists / absent / text
   / match / error, shared with averi.yaml's inline `assert:`), `pixel-poll.ts` (`pollPixels`: the colour and OCR
-  asserts' one round, budget and deadline), `pixel-text.ts` (the pixel verb's words), `poll-verdict.ts`
-  (`pollVerdicts`: the verifier's one poll — its last finding, final misses and the one timeout tail),
-  `fail-closed.ts` (the one sentence of a check not done: never a pass), `text-hint.ts` (why an exact text missed while
-  on screen).
+  asserts' one round, budget and deadline), `frame-handoff.ts` (`FrameHandOff`: a passing pixel assert's settled
+  frame, for the next one to pass on and a `verify` leg to return, ADR 0030, A250), `pixel-text.ts` (the pixel verb's
+  words), `poll-verdict.ts` (`pollVerdicts`: the verifier's one poll — its last finding, final misses and the one
+  timeout tail), `fail-closed.ts` (the one sentence of a check not done: never a pass), `text-hint.ts` (why an exact
+  text missed while on screen).
 - **OCR** — `ocr.ts` (anchored OCR: what the user sees inside an element's rect, macOS Vision), `ocr-fold.ts`
   (`readingDifference`: the one notion of a recognizer difference, and `readingMatch`, what a `match` pattern accepts
   of a reading; ADR 0025).
 - **Parity** — `layout-contract.ts` (one contract feeds every dimension), `rect-parity.ts`, `color-parity.ts`
   (`ciede2000.ts`), `text-parity.ts`, `contribution.ts` (what one leg contributes), `table.ts` (column mechanics only;
   deliberately not a reporting framework).
-- **The eyes' judge** — `eyes.ts` (`eyesOn`: one screenshot per question, judged; handed into the verbs at the
+- **The eyes' judge** — `eyes.ts` (`eyesOn`: one screenshot per question, or for both of one tree, judged; handed into the verbs at the
   composition roots, required by their options), `listed-beside.ts` (the judges of a target's own wrapper and of a row's
   link), `region-colours.ts` (what colours a region of a screenshot shows: the leaf both judge by).
 

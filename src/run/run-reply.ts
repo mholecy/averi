@@ -19,17 +19,23 @@ import { captureFrame, unsettledNote, type Frame } from '../verify/capture.js';
  * trace, the assert results, the health line and the ⚠ lines of a run that
  * took minutes — the same loss run/verify.ts's leg forbids for a tree or
  * screen read. So it is caught here, for this one capture, and the run
- * returns no image and says so. Only `captureFrame` is inside: its own doc
- * says nothing past the screenshot itself throws.
+ * returns no image and says so. Only `captureFrame` can throw here: its own
+ * doc says nothing past the screenshot itself does.
+ *
+ * `left`: a settled frame the run already has of this screen (verify/assert.ts#Verifier.lastFrame), returned in place of
+ * a new one. The frame's PNG starts to be encoded here (verify/shot.ts#Shot.png encodes once), so it runs beside
+ * whatever the caller asks next; the caller that awaits it meets its failure.
  */
 export type FinalFrame = { frame: Frame; failed?: undefined } | { frame?: undefined; failed: string };
 
 export async function finalFrame(
   adapter: Pick<DeviceAdapter, 'screenshot' | 'uiTree' | 'viewport'>,
-  opts: { readTree?: boolean } = {},
+  { readTree = false, left }: { readTree?: boolean; left?: Frame } = {},
 ): Promise<FinalFrame> {
   try {
-    return { frame: await captureFrame(adapter, { readTree: opts.readTree === true }) };
+    const frame = left ?? (await captureFrame(adapter, { readTree }));
+    frame.shot.png().catch(() => undefined);
+    return { frame };
   } catch (e) {
     return { failed: errorHeadline(e) };
   }

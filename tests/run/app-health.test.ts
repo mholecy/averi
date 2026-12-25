@@ -21,7 +21,7 @@ function fake(platform: Platform): FakeAdapter {
 
 describe('appHealth', () => {
   it('reports a live app', async () => {
-    expect(await appHealth(fake('android'), CFG)).toBe('appAlive: true');
+    expect(await appHealth(fake('android'), CFG)).toEqual({ state: 'running', line: 'appAlive: true' });
   });
 
   // Measured 2026-09-17 (finportal, host load avg 28): a timed-out `adb shell pidof`
@@ -31,7 +31,8 @@ describe('appHealth', () => {
     loaded.isAppRunning = async () => {
       throw new Error('Command timed out: adb -s emulator-5554 shell pidof com.example.app');
     };
-    const health = await appHealth(loaded, CFG);
+    const { state, line: health } = await appHealth(loaded, CFG);
+    expect(state).toBe('unknown');
     expect(health).toContain('appAlive: unknown');
     expect(health).toContain('Command timed out');
     expect(health).toContain('NOT evidence that the app died');
@@ -43,7 +44,8 @@ describe('appHealth', () => {
     dead.appRunning = false;
     dead.logLines = ['FATAL EXCEPTION: main', 'at com.example.app.Main.onCreate(Main.kt:42)'];
 
-    const health = await appHealth(dead, CFG);
+    const { state, line: health } = await appHealth(dead, CFG);
+    expect(state).toBe('gone');
     expect(health).toContain('appAlive: false — com.example.app is not running!');
     expect(health).toContain('Crash excerpt:');
     expect(health).toContain('Main.kt:42');
@@ -72,12 +74,12 @@ describe('appHealth', () => {
     dead.appRunning = false;
     dead.logLines = ['nothing interesting here'];
 
-    expect(await appHealth(dead, CFG)).toContain('(no crash signature in the last 60s of logs)');
+    expect((await appHealth(dead, CFG)).line).toContain('(no crash signature in the last 60s of logs)');
   });
 
   it('is silent for a platform the config does not declare', async () => {
     const cfg = parseConfig('app:\n  android: { package: com.example.app }\n');
-    expect(await appHealth(fake('ios'), cfg)).toBe('');
+    expect(await appHealth(fake('ios'), cfg)).toEqual({ state: 'unnamed', line: '' });
   });
 });
 
@@ -86,13 +88,13 @@ describe('crash scanning is platform-specific', () => {
     const dead = fake('ios');
     dead.appRunning = false;
     dead.logLines = ['Terminating app due to uncaught exception NSRangeException'];
-    expect(await appHealth(dead, CFG)).toContain('Crash excerpt:');
+    expect((await appHealth(dead, CFG)).line).toContain('Crash excerpt:');
 
     // An Android-only signature must NOT be picked up on an iOS leg.
     const other = fake('ios');
     other.appRunning = false;
     other.logLines = ['FATAL EXCEPTION: main'];
-    expect(await appHealth(other, CFG)).toContain('(no crash signature in the last 60s of logs)');
+    expect((await appHealth(other, CFG)).line).toContain('(no crash signature in the last 60s of logs)');
   });
 });
 
@@ -106,7 +108,7 @@ describe('the crash excerpt', () => {
       '07-08 11:00:01.001  5678  5678 E AndroidRuntime: java.lang.NullPointerException',
       '07-08 11:00:01.002  5678  5678 E AndroidRuntime:   at md.bank.app.MainActivity.onCreate',
     ];
-    expect(await appHealth(dead, CFG)).toBe(
+    expect((await appHealth(dead, CFG)).line).toBe(
       'appAlive: false — com.example.app is not running!\nCrash excerpt:\n' + dead.logLines.slice(1).join('\n'),
     );
   });
@@ -115,7 +117,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 40 }, (_, i) => (i % 10 === 0 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).split('Crash excerpt:\n')[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG)).line.split('Crash excerpt:\n')[1].split('\n');
     expect(excerpt).toHaveLength(24);
     expect(excerpt.slice(0, 9)).toEqual([...dead.logLines.slice(0, 8), 'FATAL EXCEPTION 10']);
   });
@@ -124,7 +126,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 16 }, (_, i) => (i === 0 || i === 7 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).split('Crash excerpt:\n')[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG)).line.split('Crash excerpt:\n')[1].split('\n');
     expect(excerpt).toEqual(dead.logLines.slice(0, 8));
   });
 
@@ -132,7 +134,7 @@ describe('the crash excerpt', () => {
     const dead = fake('ios');
     dead.appRunning = false;
     dead.logLines = ['all quiet', 'Terminating app due to uncaught exception NSRangeException'];
-    expect(await appHealth(dead, CFG)).toBe(
+    expect((await appHealth(dead, CFG)).line).toBe(
       'appAlive: false — com.example.app is not running!\nCrash excerpt:\n' +
         'Terminating app due to uncaught exception NSRangeException',
     );
@@ -154,7 +156,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
       loaded.isAppRunning = async () => {
         throw new Error('Command timed out\nsecond line');
       };
-      expect(await appHealth(loaded, CFG)).toBe(
+      expect((await appHealth(loaded, CFG)).line).toBe(
         'appAlive: unknown — could not ask the device whether com.example.app runs (Command timed out); ' +
           `the device is unreachable or under load. NOT evidence that the app died — ${check}, then retry.`,
       );
@@ -167,7 +169,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     dead.logs = async () => {
       throw new Error('adb: device offline');
     };
-    expect(await appHealth(dead, CFG)).toBe(
+    expect((await appHealth(dead, CFG)).line).toBe(
       'appAlive: false — com.example.app is not running!\n(no crash signature in the last 60s of logs)',
     );
   });
@@ -180,7 +182,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     dead.logs = () => {
       throw new Error('adb: device offline');
     };
-    expect(await appHealth(dead, CFG)).toBe(
+    expect((await appHealth(dead, CFG)).line).toBe(
       'appAlive: false — com.example.app is not running!\n(no crash signature in the last 60s of logs)',
     );
   });

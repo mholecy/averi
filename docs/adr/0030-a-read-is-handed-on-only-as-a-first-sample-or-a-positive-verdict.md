@@ -11,6 +11,7 @@ through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
 Amended 2026-12-25 (A249): on Android a fill and a scroll_until offer their last read to a settle only — see "Amendment: A249".
+Amended 2026-12-25 (A250): pixel asserts share a settled frame — see "Amendment: A250" below.
 
 ## Context
 
@@ -27,7 +28,9 @@ Amended 2026-12-25 (A249): on Android a fill and a scroll_until offer their last
 ## Decision
 
 **A read is handed on only as a first sample or a positive verdict — never as a stability proof, a pixel locator or
-an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll asks for it by name, once.
+an absence.** (Amended, A250: a pixel assert may locate its element on a handed tree, but only together with the frame
+captured against that tree, and only to pass.) `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll asks
+for it by name, once.
 
 - **Eligible read**, all of: taken inside a PRODUCER (`ReadHandOff.producing`: the engine's detect probe, a `wait:`
   step, every `Verifier` assert — amended, A84: the optional tap's presence probe and `branch:`'s arm poll too); no
@@ -37,12 +40,13 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
 - **Actions**: the adapter is wrapped (`ReadHandOff.watch`, a Proxy) and every DeviceAdapter member is classified in
   `ADAPTER_SURFACE`, an exhaustive `Record<keyof DeviceAdapter, …>` — a new member fails to compile until classified.
   `uiTree` is the kept read; `screenshot`, `viewport`, `focusedWindow`, `keyboard` (its oracle's queries), `logs`,
-  `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
-  `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
-  declare — bump an epoch before and after they run.
+  `isAppRunning` are reads that leave it standing (amended, A250: `screenshot` and `capture` are classed `frame`; they
+  leave the kept read standing too, and are reported as the last capture); `install`, `launch`, `terminate`,
+  `openDeepLink`, `tap`, `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the
+  interface does not declare — bump an epoch before and after they run.
 - **One-shot** (amended, A84, A247 and A249: a verdict takes through `forVerdict`, which leaves the slot, a settle
-  through `forSettle`; with a wipe ahead the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
-  guard's re-look inside the same tap and the late read of a run of one both read fresh.
+  through `forSettle`; with a wipe ahead the re-detect and the element assert still use `take`): `take` empties the slot
+  whatever it returns. The keyboard guard's re-look inside the same tap and the late read of a run of one both read fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
   (`verify/poll-verdict.ts#pollVerdicts`). A miss, `Undecided` or a predicate's throw is discarded; `treesRead`,
@@ -57,7 +61,8 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
      counts as rendered or bare, so the probe's `no`/`bare`/`unknown` — what the ladder escalates and refuses a wipe
      on — rest on fresh reads.
   2. A `Verifier` element assert (present, with or without `text`/`match`/`error`), as a pass only. Never `absent`,
-     `rect`, `color`, `ocr` or `screenshot`.
+     `rect`, `color`, `ocr` or `screenshot` (amended, A250: a `color` or `ocr` assert takes the round of an earlier one,
+     tree and frame together, as a pass only).
   3. A flow's `tap:` and `fill:` (and a `type_pin` keypad key), as the settle's FIRST sample: `resolveSettled`
      takes the handed rect as the one the first fresh read must match; it is not a sighting, not a run, and never
      the tree returned. So the settle always needs one fresh read that agrees with it.
@@ -208,12 +213,12 @@ interstitial can leave by up to its age.
 
 From the review of the 2× plan (docs/plans/2026-12-25-perf-2x-review.md). Counted in fakes; no device run yet.
 
-**Element asserts.** The one-shot `take` made every second passing element assert read afresh: N asserts cost
-ceil(N/2) reads. The element assert now takes through `forVerdict`, as A84's optional probe does, so the element
-asserts that pass within `HANDOFF_MAX_AGE_MS` of the read's end cost one read: 3 or 4 in a row, 2 → 1. A pass never
-extends the age. A miss still reads fresh, and that read replaces the kept one. `absent`, `rect`, `color`, `ocr` and
-`screenshot` asserts take nothing, as before. The asserts of one call now judge one screen where they judged several;
-R1 bounds how old it is, unchanged.
+**Element asserts.** The one-shot `take` made every second passing element assert read afresh: N asserts cost ceil(N/2)
+reads. The element assert now takes through `forVerdict`, as A84's optional probe does, so the element asserts that
+pass within `HANDOFF_MAX_AGE_MS` of the read's end cost one read: 3 or 4 in a row, 2 → 1. A pass never extends the age.
+A miss still reads fresh, and that read replaces the kept one. `absent`, `rect`, `color`, `ocr` and `screenshot`
+asserts take nothing, as before (amended, A250: `color` and `ocr` take a round). The asserts of one call now judge one
+screen where they judged several; R1 bounds how old it is, unchanged.
 
 **The ladder's entry detect and `wait:`** take the kept read as a `yes` only, and only for a condition that asks no
 absence (`asksAbsence`), as the re-detect after a rung does. All three take through `forVerdict`, so a `yes` leaves the
@@ -302,3 +307,63 @@ snapshot falls decides. A new case: a spinner that shows at 2.8 s with its list 
 one read sooner too, but it is no measure for this: a wait sets nothing off, and typing does. A flow that knows of such
 a list needs a `wait:` for it.
 tests/flow/read-handoff.test.ts pins the gap. A target the kept read does not show at its place costs C1's pause.
+
+## Amendment: A250 — pixel asserts share a settled frame (2026-12-25)
+
+From the same review. Counted in fakes; no device run yet.
+
+**What is handed on.** A `color` or `ocr` assert that passes on a frame whose whole screen held still leaves its round:
+the tree, the keyboard reading and the frame (`verify/frame-handoff.ts#FrameHandOff`, one per `Verifier`). The next
+`color` or `ocr` assert judges its element on it first. Only a pass counts. A miss, a cover or an error is dropped with
+everything it remembered, and the assert then polls as before, with its whole timeout and its own words. The round is
+at most `HANDOFF_MAX_AGE_MS` old, counted from the end of its last capture, and a pass on it does not extend that. A
+tree read, an action or another capture drops it. `screenshot`, `rect` and `absent` asserts neither take nor give.
+An assert proves its own round only when the next spec is a `color` or an `ocr` (below); otherwise it takes no extra
+capture. A round already proven also outlives an element assert that passes on the same tree, which reads nothing: a
+later `color` or `ocr` may still pass on it, within the second. That is accepted.
+
+| Passing pixel asserts | before | after |
+|---|---|---|
+| one | 1 tree, 2 captures | the same |
+| two in a row | 2 trees, 4 captures | 1 tree, 3 captures |
+| four in a row | 4 trees, 8 captures | 1 tree, 3 captures |
+| one, then `verify`'s last frame, no contract | 1 tree, 4 captures | 1 tree, 2 captures |
+| two, then `verify`'s last frame, no contract | 2 trees, 6 captures | 1 tree, 3 captures |
+
+**The keyboard.** Android's soft keyboard is in no tree, and the round read it before its frame. The next assert reads
+it once more and takes the frame only when both readings agree on the state and the area; an unread state never agrees.
+That costs what the round it replaces paid for its own reading.
+
+**The capture before the tree.** A round's tree is read before its frame, so a change in between leaves the two showing
+different screens. `[title, card red]`: a red banner lands there and pushes the card down. The title passes; the card,
+looked up in the old tree, is measured where the banner now is and passes. Alone, the card has that window once, in its
+own round; on a shared round, unproven, it would have it twice. So where the next spec is a `color` or an `ocr`, the
+assert takes one capture before its first tree, and hands the round on only when that capture equals the settled frame
+whole. The next assert passes on it or not; followed by another pixel assert, it leaves the same round, with no new
+capture. Swept over the time the banner lands, on fakes with each source's costs, the card passes falsely exactly as
+often as when each assert reads for itself: for 1400 ms of arrival times on Android, 550 on WDA, 200 on idb (steps of
+50 ms). Without the capture it is about twice that. The same holds when an element assert waits for a text and the
+layout shifts 300 ms later.
+
+A capture that equals the frame does not see a screen that changed and came back. Two rules stay for that, each held by
+a test: only the poll's first read is handed on, since after a miss the last tree may be of the screen in between; and
+only when the first two captures agreed.
+
+**`verify`'s last frame.** With no contract, a leg returns the frame its last pixel assert left, under the same age and
+the same drops. It needs no capture before the tree: no verdict rests on it. The app's health is still asked after it,
+and when the app is gone or the device cannot say, the leg captures again, so the picture is of the screen now. With a
+contract the leg reads and captures as before.
+
+**The eyes** answer both questions of one tree from one screenshot. In a flow with a wipe ahead they take one each, as
+before, for A247's reason. A flow's `assert:` has no pixel asserts, so nothing else here can bring a wipe nearer.
+
+**Residual.** (R4) What the asserts of one round share, right or wrong, where each used to look for itself:
+- A change that came and went between the capture before the tree and the frame, with the tree read during it. The
+  arrival times at which a layout that shifts and comes back gives a false pass can double on Android: 300 to 600 ms
+  for a shift of 300 ms, 1300 to 1950 ms for one of 2 s (fakes).
+- A tree that does not describe the pixels although nothing moved: iOS lists where an element will be before its
+  animation starts, and a source may lag behind the screen.
+- What no tree lists. A toast over the card is measured as the card, as in one assert alone. Both captures show it, so
+  they agree; a later look of the card's own might have found it gone. For a toast of 2 s before two asserts in a row
+  the arrival times that give a false pass are up to 250 ms wider on idb (fakes).
+- A change after the frame, for up to a second (R1).

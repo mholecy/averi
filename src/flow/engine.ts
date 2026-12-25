@@ -570,7 +570,8 @@ export class FlowEngine {
   private readonly acting: Omit<TapOptions, 'timeoutMs'>;
   /**
    * The eyes (verify/eyes.ts#eyesOn over the adapter the run acts through), made once per run and handed to every
-   * verb that asks them — `acting`'s order question and a `scroll_until:` step's — wired here: interact/ may not
+   * verb that asks them — `acting`'s order question and a `scroll_until:` step's, whose two share a screenshot only
+   * with no wipe ahead (`handed` says why) — wired here: interact/ may not
    * import verify/. The verbs REQUIRE them (A30; ADR 0024, amendment A30), so a site that forgot them would not
    * typecheck.
    */
@@ -615,7 +616,7 @@ export class FlowEngine {
     this.wipes = new WipesAhead(cfg);
     this.assertTimeoutMs = opts.assertTimeoutMs;
     this.pinKeyDelayMs = opts.pinKeyDelayMs ?? 300;
-    this.eyes = eyesOn(this.adapter);
+    this.eyes = eyesOn(this.adapter, () => this.wipes.noneAfterRunning());
     this.acting = {
       ambiguous: FLOW_AMBIGUITY,
       // Only a pinned pollMs (tests) is the settle's: otherwise a tap's and a fill's settle runs at the adapter's

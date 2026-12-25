@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
+/** What the engine tells its eyes: whether two questions may share a screenshot now. */
+let eyesShare: (() => boolean) | undefined;
+vi.mock('../../src/verify/eyes.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../src/verify/eyes.js')>();
+  return { ...real, eyesOn: (...args: Parameters<typeof real.eyesOn>) => ((eyesShare = args[1]), real.eyesOn(...args)) };
+});
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine } from '../../src/flow/engine.js';
@@ -66,6 +72,21 @@ describe('FlowEngine — a rung with a wipe after it saves no read', () => {
     const { fake } = loading(2300, 5000);
     await ensureHome(fake, ladder(THREE_ASSERTS, 'wipe'));
     expect(fake.launches).toEqual([]);
+  });
+
+  it('the eyes share no screenshot in a rung with a wipe after it, and do in one without', async () => {
+    for (const [after, shares] of [['wipe', false], ['relaunch', true]] as const) {
+      const { fake, reads } = loading(2300, 60_000);
+      const read = fake.uiTree;
+      const said: (boolean | undefined)[] = [];
+      fake.uiTree = async () => {
+        said.push(eyesShare?.());
+        return read();
+      };
+      await ensureHome(fake, ladder(THREE_ASSERTS.replaceAll('{ element: { id: go } }', '{ element: { id: go }, absent: true, timeout: 0s }'), after));
+      expect(reads()).toBeGreaterThan(1);
+      expect(said[1]).toBe(shares);
+    }
   });
 
   for (const [what, look] of LOOKING_RUNGS) {

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { describe, expect, it, vi } from 'vitest';
 import { everyNode, type Rect, type ScreenCapture, type UiNode } from '../../src/adapters/types.js';
-import { eyesQuestion, type EyesQuestion } from '../../src/ui-tree/eyes.js';
+import { eyesQuestion, type EyesQuestion, type PairQuestion } from '../../src/ui-tree/eyes.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { eyesOn, judgeEyes } from '../../src/verify/eyes.js';
 import { decodePng } from '../../src/verify/png.js';
@@ -203,6 +203,51 @@ describe('eyesOn — one screenshot, never a throw', () => {
     const q = eyesQuestion(sceneOf(tree), tree, byId(tree, 'lab.form-keyboard.phone'), undefined, 'stop') as EyesQuestion;
     expect(await eyesOn(fake).fully(q)).toMatchObject({ sees: 'surface', depth: 28 });
     expect(fake.screenshots).toHaveLength(1);
+  });
+
+  /** The fake, its fully question, and an order question of `tree` with nothing to order: only the captures count here. */
+  const asking = async () => {
+    const tree = await k7Tree();
+    const fake = new FakeAdapter({ s: tree }, 's');
+    fake.viewportSize = { width: 1080, height: 2220 };
+    fake.nextScreenshot = await k7Png();
+    const node = byId(tree, 'lab.form-keyboard.phone');
+    const fully = eyesQuestion(sceneOf(tree), tree, node, undefined, 'stop') as EyesQuestion;
+    const order = (of: UiNode): PairQuestion => ({ asks: 'order', tree: of, node, pairs: [] }) as unknown as PairQuestion;
+    return { tree, fake, fully, order };
+  };
+
+  it('both questions of one tree: one screenshot; of two trees, or one question twice: one each', async () => {
+    const { tree, fake, fully, order } = await asking();
+    const eyes = eyesOn(fake);
+    await eyes.order(order(tree));
+    expect(await eyes.fully(fully)).toMatchObject({ sees: 'surface', depth: 28 });
+    expect(fake.screenshots).toHaveLength(1);
+    await eyes.order(order(tree)); // the shared one is used up
+    expect(fake.screenshots).toHaveLength(2);
+    await eyes.order(order(tree));
+    expect(fake.screenshots).toHaveLength(3);
+    await eyes.order(order(await k7Tree()));
+    await eyes.fully(fully);
+    expect(fake.screenshots).toHaveLength(5);
+  });
+
+  it('a screenshot that failed is not shared, nor any where sharing is refused', async () => {
+    const { tree, fake, fully, order } = await asking();
+    const real = fake.screenshot.bind(fake);
+    let failing = true;
+    fake.screenshot = async () => {
+      if (failing) throw new Error('device offline');
+      return real();
+    };
+    const eyes = eyesOn(fake);
+    await eyes.order(order(tree));
+    failing = false;
+    expect(await eyes.fully(fully)).toMatchObject({ sees: 'surface' });
+    const apart = eyesOn(fake, () => false);
+    await apart.order(order(tree));
+    await apart.fully(fully);
+    expect(fake.screenshots).toHaveLength(3);
   });
 
   it("D19: an adapter that captures raw pixels is read from them — the same answer, no screenshot()", async () => {
