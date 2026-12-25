@@ -92,5 +92,7 @@ read is cheap now, and the offer moved the last look before a press earlier. A24
 
 ## Unproven
 
-No device has run this. To prove on API 33 and 37: the shipped jar through `npm run truth:measure:android-reader`, the live
-groups through `npm run truth:lab`, and `scripts/perf/baseline.ts` with the reader off and on.
+No device has run this. To prove: the shipped jar on API 33 and 37 through `npm run truth:measure:android-reader`; on
+API 33 the live groups through `npm run truth:lab` (from main) and `scripts/perf/baseline.ts` with the reader off and on.
+Those two take the `averi_lab` AVD only, so on API 37 the host's side (`AndroidReader`: its start, its fall back, its
+count of averi's actions) stays unproven by them; the measuring script talks to the jar through `ReaderSession` alone.
