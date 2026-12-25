@@ -5,8 +5,8 @@ orchestrator's decision on the owner's standing: fast AND stable). Implemented o
 (the read counted), `3e551237` (the 150 ms floor, R2 pinned), `57017e11` (the rule named `pauseAfterRead`); this
 record `bbfb0244`, `fa1cdedf` and the measurement below.
 Amended 2026-11-02 (D35: the settle's `pollMs` is the adapter's — see the amendment below).
-Amended 2026-12-25 (A247: no floor under a settle where the read itself settles; replaced the same day by A255: the
-whole cadence there — see the amendments below).
+Amended 2026-12-25 (A247: no floor under a settle where the read itself settles; narrowed the same day by A255: the
+whole cadence after a read by Android's reader — see the amendments below).
 
 ## Context
 
@@ -136,12 +136,12 @@ else stands:
 Risk: R2 for the settle, by up to 150 ms a round. What moves without raising an accessibility event is read as still as
 it was (ADR 0021 decision 7's residual), its two snapshots up to 150 ms closer. Not measured on a device.
 
-## Amendment: a settle waits its whole cadence where the read itself settles (2026-12-25, A255)
+## Amendment: a settle's floor is the one its last read asks for (2026-12-25, A255)
 
-This replaces A247's floor of 0. A dump waited its second before it snapshot, so two snapshots were that far apart
+A247's floor of 0 stays after a dump. A dump waited its second before it snapshot, so two snapshots were that far apart
 whatever the pause. Android's reader (ADR 0050) counts the second from the last event or action: on a quiet screen it
-answers at once, and two snapshots would lie milliseconds apart. So where `treeReadSettles` holds, `resolveSettled`
-pauses all of `pollMs` after a read, however long the read took (`PollOptions.fullPauseWhereReadSettles`), and before the
-one read after the budget too. Two snapshots are then at least 500 ms apart on either path. A settle by dumps pays up to
-0.5 s for a rule that does not depend on which path answered. With a wipe ahead the reads are dumps and the pause is the
-floor, as it was (`SettleOptions.keepFloor`). Every other poll is unchanged.
+answers at once, and two snapshots would lie milliseconds apart. So after a read whose snapshot was its end
+(`DeviceAdapter.snapshotEndsRead`, asked of each tree), `resolveSettled` pauses all of `pollMs`, however long the read
+took (`PollOptions.floorByRead`), and before the one read after the budget too. Two snapshots are then at least 500 ms
+apart by the reader and a second apart by dumps, and a settle by dumps takes what it took. With a wipe ahead the reads
+are dumps and the pause is the floor, as it was (`SettleOptions.keepFloor`). Every other poll is unchanged.

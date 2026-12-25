@@ -153,7 +153,7 @@ question:
   amendments) and a masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
-  counts the read, but a settle's is whole where the read itself settles, ADR 0029; a `PollObserver` is told each
+  counts the read, but a settle's is whole after a read by Android's reader, ADR 0029; a `PollObserver` is told each
   fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the last read handed to the next poll only as a first sample
   or a positive verdict, which leaves it for the next verdict, ADR 0030).
 - **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
@@ -448,6 +448,8 @@ byte for detectors.
   it only asks as an action, and the reader counts its quiet second from the last one's end.
   `android-reader-protocol.ts` is the host's side of the pipe, `android-reader-jar.ts` the generated jar of
   `android-reader/AveriReader.java` (`npm run build:android-reader`).
+- `press-memory.ts`: the last press, however it was sent. By the reader's fast reads the next one is held until the screen
+  has answered it (`interact/resolve.ts#PRESS_ANSWER_MS`, ADR 0050).
 - Input: `adb shell input`; `input text` types printable ASCII only (`typeable`), and `input-text.ts` says what it does
   with a control character.
 

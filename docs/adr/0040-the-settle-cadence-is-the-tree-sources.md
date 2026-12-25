@@ -85,8 +85,8 @@ when a later read in the window moves the rect.
 - **WDA**: none, so 500. It is unmeasured. At most 200 ms is left to gain, because the floor binds for r ≥ 350
   (follow-up D35b). Superseded by A41b, below: 300, measured (`wda-tree-source.ts#WDA_SETTLE_CADENCE_MS`).
 - **Android**: none, and moot. A 2.2–2.5 s dump makes `pauseAfterRead(p, r)` the 150 ms floor for any p ≤ r + 150.
-  (Since 2026-12-25, A255, no longer moot: a settle on Android pauses the whole 500 after each read unless a wipe is
-  ahead, ADR 0029's last amendment.)
+  (Since 2026-12-25, A255, no longer moot: a settle on Android pauses the whole 500 after each read by the reader,
+  ADR 0029's last amendment.)
 
 ## Consequences
 

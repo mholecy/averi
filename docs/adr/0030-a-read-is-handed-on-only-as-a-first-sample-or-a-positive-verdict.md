@@ -247,7 +247,7 @@ this amendment:
 | the re-detect after a rung, an element assert | shared, then read at once | takes it once, then the pause |
 | the optional probe | shared, then read at once | shared, then the pause |
 | the ladder's final wait | its read is kept | its read is not kept |
-| a tap's or fill's settle | ADR 0029's amendments: on Android the whole cadence between its reads | the floor, its reads dumps (ADR 0050) |
+| a tap's or fill's settle | ADR 0029's amendments: on Android the whole cadence after a read by the reader, no floor after a dump | the floor, its reads dumps (ADR 0050) |
 
 `flow/wipes-ahead.ts#WipesAhead` says whether a wipe is ahead: in the rungs after the running one, in this ladder or an
 enclosing one; in the request's flow, its `requires:` followed, while the request's state is ensured; in a flow's own
@@ -272,7 +272,8 @@ after either read once instead of twice. Its own record said to weigh it again i
 **Withdrawn** with ADR 0050, on both of Android's paths. A second read on a quiet screen now costs milliseconds and the
 settle's cadence, not a dump. And the offer had a price: whatever comes after a settle's last snapshot goes unseen, and a
 saved read moves that moment earlier, right after the typing, where a suggestion list, a late keyboard or a re-flow
-appears. A fill and a scroll_until hand nothing on, on any platform, as before the amendment.
+appears. A fill and a scroll_until hand nothing on, on any platform, as before the amendment. Where only dumps read, a tap
+or fill after either costs that one dump, about 2 s, again.
 
 **Still decided: the dismissal does not take the fill's read as "no keyboard here".** An app busy when the field is tapped
 can take the focus late: the text lands, the read-back shows it, and only then does the keyboard come up. The dismissal
