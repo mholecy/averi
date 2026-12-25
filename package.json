@@ -45,6 +45,7 @@
     "truth:lab:ios": "node --import tsx scripts/truth/batch/lab-run-ios.ts",
     "truth:lab:ios:a41": "node --import tsx scripts/truth/batch/lab-a41-ios.ts",
     "truth:measure:ios": "node --import tsx scripts/truth/batch/lab-measure-ios.ts",
+    "truth:measure:android-reader": "node --import tsx scripts/truth/measure-reader.ts",
     "release:smoke": "node --import tsx scripts/release/pack-smoke.ts"
   },
   "dependencies": {
