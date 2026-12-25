@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { exec as averiExec, ExecError } from '../../src/adapters/exec.js';
-import { WdaServer, type FetchFn, type SpawnFn } from '../../src/adapters/wda.js';
+import { POLL_INTERVAL_MS, SOURCE_ROUTE, WdaServer, type FetchFn, type SpawnFn } from '../../src/adapters/wda.js';
 import { WdaRunner } from '../../src/adapters/wda-runner.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { detectXcodeEnv, simctl as averiSimctl } from '../../src/adapters/xcode-env.js';
@@ -278,7 +278,7 @@ async function a191Start(udid: string, lab: IosLab, out: string, record: boolean
   return rec;
 }
 
-/** One start as before A191: the runner alone (claim, spawn, ready), no session; the same reads, raw. */
+/** One start as before A191: the runner alone (claim, spawn, ready), no session; the server's own ready poll and `/source` route, the reads raw. */
 async function preStart(udid: string, lab: IosLab): Promise<StartRecord> {
   const rec: StartRecord = { kind: 'pre-a191', startMs: 0, sourceMs: [], activeMs: [], statusMs: [], carried: [] };
   const xctestrun = labXctestrun();
@@ -292,7 +292,7 @@ async function preStart(udid: string, lab: IosLab): Promise<StartRecord> {
     spawnFn: countedSpawn,
     killProcess: (pid, signal) => process.kill(pid, signal),
     readyTimeoutMs: 60_000,
-    pollIntervalMs: 500,
+    pollIntervalMs: POLL_INTERVAL_MS,
   });
   const none = (): void => {};
   const base = `http://127.0.0.1:${LAB_WDA_PORT}`;
@@ -314,7 +314,7 @@ async function preStart(udid: string, lab: IosLab): Promise<StartRecord> {
       rec.carried.push((r.value as { sessionId?: string | null }).sessionId);
     }
     for (let i = 0; i < SOURCE_READS; i++) {
-      const r = await timed(() => get('/source?format=json', 30_000));
+      const r = await timed(() => get(SOURCE_ROUTE, 30_000));
       rec.sourceMs.push(r.ms);
       rec.carried.push((r.value as { sessionId?: string | null }).sessionId);
     }

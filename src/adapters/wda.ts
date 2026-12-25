@@ -93,7 +93,7 @@ const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
  * WebDriverAgent answers. Looks never overlap, each has its own budget, and the deadline is a time, not a count; a look
  * at a port nobody listens on yet is one refused local connection.
  */
-const POLL_INTERVAL_MS = 100;
+export const POLL_INTERVAL_MS = 100;
 
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 

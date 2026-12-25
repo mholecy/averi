@@ -1005,12 +1005,13 @@ of the six has a block of its own, and a name in the set skips the block, so the
 matches no block. A WebDriverAgent without the parameter sends every key, and the parser passes over them. So there is
 no switch to turn it off.
 
-The six are 31 to 38 % of the bytes of the 71 committed raw captures that carry them. What this saves in time is
+They are 31 to 38 % of the bytes of the 71 committed raw captures that carry them (`minValue` and `maxValue`, which only
+a slider or a stepper has, are in none). What this saves in time is
 unmeasured. A capture recorded through averi's own server from now on (scripts/truth/capture.ts, measure-ios.ts) lacks
-the six keys. scripts/truth/a216-probe.ts asks its own route for the runner it starts itself, and still gets them.
+the six keys. scripts/truth/a216-probe.ts asks the same route of the runner it starts itself.
 
 Tests: tests/adapters/wda-source-unread.test.ts (every raw WebDriverAgent payload under tests/fixtures parses to the
-same tree without the keys); both reads' URL in tests/adapters/wda.test.ts and wda-tree-source.test.ts.
+same tree without the keys, and a made-up slider and stepper for `minValue` and `maxValue`); both reads' URL in tests/adapters/wda.test.ts and wda-tree-source.test.ts.
 
 **The ready poll.** The pause between two looks for a start's readiness (`wda.ts#POLL_INTERVAL_MS`) is 100 ms, before
 500. A start is found up at most 100 ms after WebDriverAgent answers, 50 on average, where it was 500 and 250. Nothing
@@ -1024,8 +1025,8 @@ else about the poll moves:
 - WebDriverAgent registers its routes before its server listens (FBWebServer.m), so an earlier `POST /session` meets
   no half-made server. It is still asked once more if it fails.
 
-scripts/truth/a216-probe.ts passes 500 of its own to the runner it starts, so its two kinds of start are no longer
-polled alike.
+scripts/truth/a216-probe.ts polls the runner it starts itself at the same interval, so its two kinds of start compare.
+Its record of 2026-12-12 was made at 500 ms for both.
 
 Tests: tests/adapters/wda-clock.test.ts (ready 120 ms after the spawn is up at 200; one that never answers has its whole
 60 s).

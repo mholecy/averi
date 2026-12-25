@@ -204,10 +204,10 @@ interface Pending {
  * One persistent fb-idb client per adapter, started by warm() or by the first call it could serve — an input too, so a
  * wda-backed adapter starts one as well (its input is idb's), and a simulator served under both tree sources at once
  * runs two, which happens only across two projects (D7,
- * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, section "D7b" and amendment D41): a Python process that imported idb's CLI once and runs it in-process per request
- * (idb-helper-script.ts), so a call does not pay the CLI's Python start-up — measured 114.3 → 24.7 ms a
- * `describe-all` (D7, n = 20, the lab simulator). Shared, like `exec`, by the adapter and its idb tree source; runIdb
- * (idb.ts) decides which argv may come here.
+ * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, section "D7b" and amendment D41): a Python
+ * process that imported idb's CLI once and runs it in-process per request (idb-helper-script.ts), so a call does not pay
+ * the CLI's Python start-up — measured 114.3 → 24.7 ms a `describe-all` (D7, n = 20, the lab simulator). Shared, like
+ * `exec`, by the adapter and its idb tree source; runIdb (idb.ts) decides which argv may come here.
  *
  * Its whole contract is that it is never worse than the CLI:
  * - `run` answers undefined — "use the CLI" — whenever it is not READY and idle: not started yet (it starts now, in

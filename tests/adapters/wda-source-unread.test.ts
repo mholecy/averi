@@ -5,7 +5,8 @@ import { SOURCE_ROUTE } from '../../src/adapters/wda.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 
 // What the read leaves out (wda.ts#SOURCE_ROUTE, A248) is nothing the parser reads: every raw WebDriverAgent payload
-// under tests/fixtures parses to the same tree with those keys gone.
+// under tests/fixtures parses to the same tree with those keys gone. None of them holds a slider or a stepper, the only
+// elements with `minValue` and `maxValue`, so SLIDER_AND_STEPPER, made up, stands in for those two.
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/', import.meta.url));
 
@@ -39,6 +40,15 @@ const payloads = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
   .map((file) => ({ file, payload: JSON.parse(readFileSync(`${FIXTURES}${file}`, 'utf8')) as unknown }))
   .filter(({ payload }) => isWdaRoot(payload) || (isObject(payload) && isWdaRoot(payload.value)));
 
+const ranged = (type: string, y: number) => ({
+  type, rawIdentifier: `${type}.id`, name: type, label: type, value: '50 %', rect: { x: 20, y, width: 300, height: 40 },
+  frame: `{{20, ${y}}, {300, 40}}`, isVisible: '1', isAccessible: '1', isEnabled: '1', minValue: '0', maxValue: '100',
+});
+const SLIDER_AND_STEPPER = {
+  value: { type: 'Application', label: 'Made up', rect: { x: 0, y: 0, width: 402, height: 874 }, isVisible: '1', children: [ranged('Slider', 100), ranged('Stepper', 200)] },
+  sessionId: null,
+};
+
 describe('the attributes /source leaves out are none the parser reads', () => {
   it('the committed payloads carry them, so removing them is a test', () => {
     expect(payloads.length).toBeGreaterThan(60);
@@ -48,5 +58,11 @@ describe('the attributes /source leaves out are none the parser reads', () => {
 
   it.each(payloads)('$file parses to the same tree without them', ({ payload }) => {
     expect(parseWdaSourceValue(withoutExcluded(payload).payload)).toEqual(parseWdaSourceValue(payload));
+  });
+
+  it('a slider and a stepper parse to the same nodes without their minValue and maxValue', () => {
+    const { payload, removed } = withoutExcluded(SLIDER_AND_STEPPER);
+    expect(removed).toBe(6); // frame, minValue and maxValue of each
+    expect(parseWdaSourceValue(payload)).toEqual(parseWdaSourceValue(SLIDER_AND_STEPPER));
   });
 });
