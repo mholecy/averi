@@ -1908,13 +1908,19 @@ one among them).
 **Decision.** (1) Inside such a scroll view (`src/interact/stroke-plan.ts#StrokeRoom.untold`) a stroke that would touch
 down and lift off on one node that takes a click is moved into a lane beside it, by D90's judgement (`#pressLane`): the
 lane lies inside the scroll view and clear of the system bands, and its line does not touch down on what is drawn over
-the scroll view, nor on a scroll view nested in it told across the stroke. Its ends along the stroke stay. The `fully`
+the scroll view, nor on a scroll view nested in it told across the stroke. Where the stroke as drawn touches down in a
+nested scroll view, the drag is that one's (`#laneOf`): of untold axis, the lane is searched inside it only, and told
+along the stroke, the stroke stands. Its ends along the stroke stay. The `fully`
 flush check's probe follows the same rule. A stroke with an end off every such node stands, to the pixel.
 (2) With no lane the stroke is sent as drawn: a LazyColumn's axis is untold too, and a list along the stroke takes the
 drag, which cancels the press, so tall full-width rows keep scrolling. Once the read after such a stroke finds the whole
 tree as it was, and no stroke of the call has changed it, it is not repeated: the call ends on D90's `clickable` stop,
-with its own words (`src/interact/scroll-text.ts#untoldPressText`): the swipe moved nothing, the axis is not told, the
-node by name that it may have pressed. A list a stroke has moved ends as before, after two strokes that change nothing;
+with its own words (`src/interact/scroll-text.ts#untoldPressText`): the swipe moved nothing and may have
+pressed the node, by name; look at the screen, then the same direction again if the node did not react, or the other
+axis if the scroll view scrolls that way. It claims no end of the content, which one stroke does not prove. A target cut
+in the frame keeps its diagnosis: taller or wider than its scroll view, no scroll shows it whole, and no direction is
+offered; else both causes (the swipes do not scroll it, or a layout defect) and only the directions toward its cut
+edges. A list a stroke has moved ends as before, after two strokes that change nothing;
 so does one whose strokes lie on no single node. No device read is added.
 
 **After** (the same AVD, android-pressed-d91-fixed-1.json to -3): the same 9 strokes a run on x 439, 24 px beside C,
@@ -1925,9 +1931,11 @@ unchanged.
 the tree would be the same had the list moved, so nothing is shown and the strokes go on to the bound, each perhaps
 pressing it. (2) Nor is a press that changes the tree told from a stroke that moved the list. (3) A list at its end from
 the start, under one row holding both ends, now ends after one stroke, not two, and gets no stroke back the other way;
-the reply says which way to ask. (4) A bound reached first (`maxSwipes: 1`) says the bound, not the press. (5) The
-no-lane stop has no lab cell: unit- and round-pinned only. (6) idb's half and WDA's are pinned by unit tests only, and no
-simulator run has been made.
+the reply says which way to ask. So too a first stroke that something ate (a snackbar it dismissed, a stale read): the
+second, which would have scrolled, is not sent, and the caller has to ask again. (4) A bound reached
+first (`maxSwipes: 1`) says the bound, not the press. (5) The no-lane stop has no lab cell: unit- and round-pinned only. (6) No simulator run has been made. Unit tests pin idb's half on
+built flat trees, the lane only, and WDA's on built trees of unclipped frames whose scroll view tells no axis: the lane,
+and the no-lane stop.
 
 **Rejected.** Refusing with no lane, as over the screen box: it would stop every LazyColumn of tall rows. Taking a
 LazyRow's axis from its shape or its children's: one card listed tells neither. A read or a short trial stroke to learn

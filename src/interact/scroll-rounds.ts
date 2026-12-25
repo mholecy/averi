@@ -563,7 +563,8 @@ export const SETTLE_CONFIRM_READS = 3;
  * was still coming up while the witness denied the stale window — after which the next stroke scrolls. ONE ends the call
  * too, not as exhausted, where the stroke lay on one node that takes a click inside a scroll view whose axis the tree
  * does not tell and no stroke of the call has changed the tree (the `clickable` stop's `unmoved`,
- * stroke-plan.ts#UntoldPress): a second may press that node again. ONE suffices
+ * stroke-plan.ts#UntoldPress): a second may press that node again, so a transient that eats the first one ends such a
+ * call, which claims no end of the content and says to ask again. ONE suffices
  * where the tree itself proves the end (`Observed.ends`, the owner's decision with the end turn, `EndTurn`): the read
  * after it unmoved, and the scroll view it went over listing its content ending the way it went (WDA's unclipped
  * frames; never Android's or idb's) — a transient can leave a stroke untaken, not make the content end there. Only the

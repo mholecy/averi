@@ -465,7 +465,11 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
     const still = replay(FULLY_LEFT, Array.from({ length: 8 }, () => rowAt(900)));
     expect(still.outcome?.kind).not.toBe('unfit');
     // Inside the list, on a line beside its rows, which take a click (D91).
-    for (const s of still.steps) if (s.do === 'stroke') expect(rectIntersection(s.box, LIST)).toEqual(s.box);
+    for (const s of still.steps) if (s.do === 'stroke') {
+      expect(rectIntersection(s.box, LIST)).toEqual(s.box);
+      const pressed = [...everyNode(rowAt(900).tree!)].filter((n) => n.clickable === true && containsPoint(n.rect, s.points.from) && containsPoint(n.rect, s.points.to));
+      expect(pressed).toEqual([]);
+    }
     // Moved, but up and down (not along the call): no unfit either.
     const vertical = replay(FULLY_LEFT, [900, 800, 700, 600, 500, 400, 300, 250].map(rowAt));
     expect(vertical.outcome?.kind).not.toBe('unfit');

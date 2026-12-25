@@ -1,4 +1,4 @@
-import type { DeviceScreen, Point, Rect, ScrollAxis, UiNode } from '../adapters/types.js';
+import { sameRect, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
 import { axisOfEdge, containsPoint, frameText, OPPOSITE_EDGE, rectText, wholePast, type Edge } from '../ui-tree/geometry.js';
 import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
@@ -15,7 +15,7 @@ import { revealText, SIDES } from '../ui-tree/sides.js';
 import { countOf } from '../util/count.js';
 import { CHECKED_AFTER_HOLDS } from './flush-check.js';
 import { absenceError, describeTarget, type WaitEvidence } from './resolve.js';
-import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, type Judged, type Unfit } from './scroll-read.js';
+import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, type ClipCause, type Judged, type Unfit } from './scroll-read.js';
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
 import type { ClickableUnder, PresentedTouchDown, RoomSide, StrokedAcross, StrokedBeside, TouchedOn, UntoldPress } from './stroke-plan.js';
@@ -269,8 +269,12 @@ const unknownPastText = (unknownPast: readonly Edge[] | undefined): string =>
  * screen's edge, why the share is only an upper bound. One spelling for the stuck sentence at a scroll view's edge and
  * the `unfit` one (`unfitText`), so the two cannot drift apart.
  */
-const clippedDrawnHead = (describe: string, swipes: number, where: string, at: string, { visible, unknownPast }: Omit<ClipFacts, 'clipped'>): string =>
-  `scroll_until ${describe} failed after ${swipesText(swipes)} — element is ${where} but CLIPPED at ${at}: ${shareText(visible, unknownPast)} of it is drawn${unknownPastText(unknownPast)}`;
+const clippedDrawnHead = (describe: string, swipes: number, where: string, at: string, facts: Omit<ClipFacts, 'clipped'>): string =>
+  `scroll_until ${describe} failed after ${swipesText(swipes)} — ${clippedDrawn(where, at, facts)}`;
+
+/** `clippedDrawnHead`'s clause of the element, for a sentence that opens otherwise. */
+const clippedDrawn = (where: string, at: string, { visible, unknownPast }: Omit<ClipFacts, 'clipped'>): string =>
+  `element is ${where} but CLIPPED at ${at}: ${shareText(visible, unknownPast)} of it is drawn${unknownPastText(unknownPast)}`;
 
 /** `1 swipe`, `3 swipes` — the one spelling of the count every scroll sentence quotes. */
 const swipesText = (n: number): string => countOf(n, 'swipe');
@@ -608,6 +612,22 @@ const CONTENT_STOPS_SHORT: Record<ScrollViewCut['stopsShort'], string> = {
 };
 
 /**
+ * A match its scroll view cuts, in words: `at`, each clipped edge with what cuts it, and `rest`, why the rest of it may
+ * stay past them — it is longer than what of that scroll view shows, else either cause.
+ */
+function cutWords({ edges, scroller, longer, stopsShort }: ScrollViewCut, clipped: readonly Edge[]): { at: string; rest: string } {
+  const byScreen = clipped.filter((edge) => !edges.includes(edge));
+  const past = byScreen.length > 0 ? 'those edges' : edges.length > 1 ? "that scroll view's edges" : "that scroll view's edge";
+  return {
+    at: `${edges.join('/')} ${outsideScrollViewText(scroller, 'by')}${byScreen.length === 0 ? '' : ` and at ${byScreen.join('/')} by the viewport`}`,
+    rest:
+      longer !== undefined
+        ? `It is ${longer} than what of its scroll view the screen shows: no scroll shows it whole`
+        : `The rest lies past ${past}: either the swipes do not scroll that scroll view (swipe inside it), or ${CONTENT_STOPS_SHORT[stopsShort]}`,
+  };
+}
+
+/**
  * `scrollFailure`'s sentence, one case per kind, the evidence of absence for the kinds judged by it (`covered`,
  * `bound`), and the read error the sentence quotes on one line (`unread`, `quotedRead`).
  */
@@ -723,18 +743,11 @@ function failureText(
         // Its scroll view's edge inside the screen, at an edge or more: each edge named with what cuts it, the part
         // drawn quoted, and why the rest may stay past that scroll view — no overlay diagnosed for its edge.
         case 'scrollView': {
-          const { edges, scroller, longer, stopsShort } = short.cause.cut;
-          const byScreen = clipped.filter((edge) => !edges.includes(edge));
-          const at = `${edges.join('/')} ${outsideScrollViewText(scroller, 'by')}${byScreen.length === 0 ? '' : ` and at ${byScreen.join('/')} by the viewport`}`;
-          const past = byScreen.length > 0 ? 'those edges' : edges.length > 1 ? "that scroll view's edges" : "that scroll view's edge";
-          const rest =
-            longer !== undefined
-              ? `It is ${longer} than what of its scroll view the screen shows: no scroll shows it whole.`
-              : `The rest lies past ${past}: either the swipes do not scroll that scroll view (swipe inside it), or ${CONTENT_STOPS_SHORT[stopsShort]}.`;
+          const { at, rest } = cutWords(short.cause.cut, clipped);
           return {
             message:
               `${clippedDrawnHead(describe, o.swipes, 'in the viewport', at, facts)}, and the content is exhausted: ` +
-                `swiping ${o.lastStroke} no longer moves it${neither}. ${rest} ${last}`,
+                `swiping ${o.lastStroke} no longer moves it${neither}. ${rest}. ${last}`,
           };
         }
         // The viewport's edge. A cover clipping only the top still words the frame (`judged.under`): that is the
@@ -875,10 +888,15 @@ function failureText(
       // untold axis may have (scroll-rounds.ts#ScrollOutcome's `clickable`): what the read judged of the target, as `across` says it, then why no swipe was sent.
       const { judged, viewport, short } = o;
       const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
-      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
+      const cut = judged === undefined || held || judged.standing.kind !== 'clipped' ? undefined : shortOf(judged);
+      const cause = o.unmoved !== undefined && cut?.of === 'clipped' ? cut.cause : undefined;
+      const words = judged !== undefined && cause?.of === 'scrollView' ? cutWords(cause.cut, judged.standing.facts.clipped) : undefined;
+      const where =
+        judged === undefined || held ? shortText(short) : words !== undefined ? clippedDrawn('in the viewport', words.at, judged.standing.facts) : notInViewportText(judged, viewport);
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      const why = o.unmoved === undefined ? clickableStopText(o.node, o.toward, o.swipes, o.unsearched) : untoldPressText(o.unmoved, { judged, cause, rest: words?.rest, unsearched: o.unsearched });
       return {
-        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${o.unmoved === undefined ? clickableStopText(o.node, o.toward, o.swipes, o.unsearched) : untoldPressText(o.unmoved)}${last}`,
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${why}${last}`,
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
@@ -915,11 +933,8 @@ function zoneStopText(rect: Rect, toward: Direction, line: number, swipes: numbe
  */
 function clickableStopText(node: QuotedNode, toward: Direction, swipes: number, unsearched: ClickableUnder['unsearched']): string {
   const sent = swipes === 0 ? ', and none was sent' : '';
-  const line =
-    unsearched === undefined
-      ? 'no line across the screen keeps a swipe clear of it'
-      : `a line clear of it is looked for only on a screen taller than wide, and this one reads ${unsearched.width}x${unsearched.height}`;
-  const upright = unsearched === undefined ? '' : ' — or, if the device is held sideways, turn it upright, where such a line is looked for';
+  const line = noLineText('the screen', unsearched);
+  const upright = unsearched === undefined ? '' : UPRIGHT;
   return (
     `a swipe ${toward} over the screen whole would touch down and lift off inside ${nodeText(node)}, which takes a click, and may press it — ` +
     `${line}${sent} — if the element lies in content that scrolls there, swipe that content ` +
@@ -927,20 +942,49 @@ function clickableStopText(node: QuotedNode, toward: Direction, swipes: number, 
   );
 }
 
+/** Why no swipe clear of a node was drawn: no line across `over` is, or none was looked for (`ClickableUnder.unsearched`). */
+const noLineText = (over: string, unsearched: ClickableUnder['unsearched']): string =>
+  unsearched === undefined
+    ? `no line across ${over} keeps a swipe clear of it`
+    : `a line clear of it is looked for only on a screen taller than wide, and this one reads ${unsearched.width}x${unsearched.height}`;
+
+/** The way out `noLineText`'s second case adds. */
+const UPRIGHT = ' — or, if the device is held sideways, turn it upright, where such a line is looked for';
+
 /**
  * Why no further swipe was sent after one inside a scroll view of untold axis that moved nothing (scroll-rounds.ts
- * #ScrollOutcome's `clickable`, its `unmoved`, D91): `the last swipe down, over the scroll view <rect>, moved nothing;
- * the tree does not tell which way that scroll view scrolls, and the swipe touched down and lifted off inside <node>,
- * which takes a click, so it may have pressed it — look at the screen first; then, if that scroll view scrolls
- * sideways, scroll_until with direction left or right, else its content ends that way: scroll_until with direction up`.
+ * #ScrollOutcome's `clickable`, its `unmoved`, D91): `the swipe down over the scroll view <rect> moved nothing, and it
+ * touched down and lifted off inside <node>, which takes a click, so it may have pressed it (no line across that scroll
+ * view keeps a swipe clear of it) — look at the screen first; if it did not react, scroll_until it again with direction
+ * down; if that scroll view scrolls horizontally, which the tree does not tell, scroll_until it with direction left or
+ * right`. One swipe proves no end of the content, so none is claimed. The node is `the element itself` when it is the
+ * target. Of a target cut in the frame (`cause`), what keeps the rest of it out is said first (`rest`, `cutWords`'s),
+ * and only directions toward its cut edges are offered: none for one longer than its scroll view.
  */
-function untoldPressText({ node, view, toward }: UntoldPress): string {
+function untoldPressText(
+  { node, view, toward }: UntoldPress,
+  { judged, cause, rest, unsearched }: { judged: Judged | undefined; cause: ClipCause | undefined; rest: string | undefined; unsearched: ClickableUnder['unsearched'] },
+): string {
+  const target = judged?.node;
+  const itself = target !== undefined && sameRect(target.rect, node.rect) && target.identifier === node.identifier && target.label === node.label;
+  const pressed =
+    `the swipe ${toward} over the scroll view ${rectText(view)} moved nothing, and it touched down and lifted off inside ${itself ? 'the element itself' : nodeText(node)}, ` +
+    `which takes a click, so it may have pressed it (${noLineText('that scroll view', unsearched)})`;
+  const LOOK = 'look at the screen first';
+  if (cause?.of === 'scrollView' && cause.cut.longer !== undefined) return `${pressed} — ${LOOK}. ${rest}`;
   const across = OTHER_AXIS[axisOf(toward)];
-  return (
-    `the last swipe ${toward}, over the scroll view ${rectText(view)}, moved nothing; the tree does not tell which way that scroll view scrolls, ` +
-    `and the swipe touched down and lifted off inside ${nodeText(node)}, which takes a click, so it may have pressed it — look at the screen first; ` +
-    `then, if that scroll view scrolls ${across}ly, scroll_until with direction ${DIRECTIONS_ON[across]}, else its content ends that way: scroll_until with direction ${OPPOSITE[toward]}`
-  );
+  // The directions that can bring what is missing: toward the cut edges, or the same again and the other axis.
+  const ways = cause === undefined || judged === undefined ? undefined : new Set(judged.standing.facts.clipped.map((edge) => SIDES[edge].reveals));
+  const sideways = ways === undefined ? DIRECTIONS_ON[across] : [...ways].filter((way) => axisOf(way) === across).join(' or ');
+  const offers = [
+    ...(ways === undefined || ways.has(toward) ? [`if it did not react, scroll_until it again with direction ${toward}`] : []),
+    ...(ways?.has(OPPOSITE[toward]) === true ? [`scroll_until it with direction ${OPPOSITE[toward]}`] : []),
+    ...(sideways === '' ? [] : [`if that scroll view scrolls ${across}ly, which the tree does not tell, scroll_until it with direction ${sideways}`]),
+  ].join('; ');
+  const advice = `${LOOK}; ${offers}${unsearched === undefined ? '' : UPRIGHT}`;
+  if (cause?.of === 'keyboard') return `${pressed}. The soft keyboard covers the rest — ${hideToJudgeWholeScreen(cause.keyboard.remedy)} — ${LOOK}`;
+  if (cause?.of === 'viewport') return `${pressed}. The rest lies past the viewport's edge: either the swipe was not taken, or it cannot be fully revealed (a layout defect: no clearance for an overlay?) — ${advice}`;
+  return rest === undefined ? `${pressed} — ${advice}` : `${pressed}. ${rest} — ${advice}`;
 }
 
 /**

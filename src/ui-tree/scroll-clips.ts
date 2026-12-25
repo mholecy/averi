@@ -289,7 +289,7 @@ export interface ScrollAxes {
 }
 
 /** A scroll view nested in another, as `Clips.axesOf` gives it: its rect and its axis, undefined where the tree cannot tell. */
-interface NestedScrollView {
+export interface NestedScrollView {
   readonly rect: Rect;
   readonly axis: ScrollAxis | undefined;
 }

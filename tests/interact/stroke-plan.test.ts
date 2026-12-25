@@ -1310,6 +1310,30 @@ describe('the press lane inside a scroll view whose axis the tree does not tell 
     expect(from(planStroke(first.memory, { ...ask, unmoved: true })).x).toBe(540);
   });
 
+  it('a nested scroll view under the touch-down has the drag: of untold axis, the lane lies inside it or the stroke stands; told along the stroke, it stands', () => {
+    const OUTER: Rect = { x: 0, y: 200, width: 1080, height: 1900 };
+    const PAGER: Rect = { x: 0, y: 800, width: 1080, height: 700 };
+    const nest = (page: Rect, axis?: ScrollAxis): UiNode =>
+      screenOf([node({ role: 'container', rect: OUTER, clipsDescendants: true, children: [node({ role: 'container', rect: PAGER, clipsDescendants: true, ...(axis && { scrollAxis: axis }), children: [card(page)] })] })]);
+    const whole: Rect = { x: 60, y: 800, width: 960, height: 700 };
+    for (const toward of ['right', 'left'] as const) {
+      const plan = planOn(nest(whole), toward, { usable: BANDED });
+      expect(from(plan).y).toBe(1150);
+      const again = planStroke(strokeSent(plan.memory), { kind: 'full', toward, reach: 1, gesture: BOX, usable: BANDED, read: { facts: factsOf(nest(whole)), target: undefined }, unmoved: true });
+      expect(refusal(again)).toMatchObject({ of: 'clickable', unmoved: { view: PAGER } });
+      expect(from(planOn(nest({ ...whole, height: 500 }), toward, { usable: BANDED })).y).toBe(1324);
+      expect(from(planOn(nest({ ...whole, height: 500 }, 'horizontal'), toward, { usable: BANDED })).y).toBe(1150);
+    }
+  });
+
+  it('WDA: a scroll view whose content fits its frame tells no axis — the stroke keeps off a Button in it the same way', () => {
+    const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
+    const list = (axis?: ScrollAxis) =>
+      node({ role: 'container', unclippedFrames: true, rect: PHONE, children: [node({ role: 'scrollable', rect: { x: 0, y: 200, width: 402, height: 500 }, ...(axis && { scrollAxis: axis }), children: [node({ role: 'button', identifier: 'card', rect: { x: 0, y: 200, width: 300, height: 500 } })] })] });
+    expect(from(planOn(list(), 'down', { gesture: PHONE })).x).toBe(324);
+    expect(from(planOn(list('vertical'), 'down', { gesture: PHONE })).x).toBe(201);
+  });
+
   it('the flush check\'s probe moves beside the card as well', () => {
     const tree = screenOf([view([WIDE])]);
     const probe = (t: UiNode) => from(planProbe(startStrokes(), { toward: 'down', reach: 0.25, maxTravel: 177, gesture: BOX, usable: BANDED, facts: factsOf(t), scrollViews: [VIEW], keyboardTop: undefined })).x;
