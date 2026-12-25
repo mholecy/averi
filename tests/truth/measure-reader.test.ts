@@ -334,6 +334,9 @@ describe('before and after the legs', () => {
     expect(read).toEqual({ accessibility_enabled: '0', enabled_accessibility_services: 'null' });
     expect(settingsLine(read, read)).toMatch(/: OK/);
     expect(settingsLine(read, { ...read, accessibility_enabled: '1' })).toMatch(/: WARN — accessibility_enabled was 0, is 1/);
+    // Never set and off are one: Android writes 0 when the last UiAutomation lets go.
+    const neverSet = await settingsOf(async () => 'null\n');
+    expect(settingsLine(neverSet, read)).toMatch(/: OK/);
     const unread = await settingsOf(async () => Promise.reject(new Error('offline')));
     expect(settingsLine(read, unread)).toMatch(/: WARN — accessibility_enabled not compared/);
   });

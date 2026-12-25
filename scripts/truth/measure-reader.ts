@@ -741,6 +741,8 @@ export function settingsLine(before: AccessibilitySettings, after: Accessibility
   const off = SETTINGS.flatMap((key) => {
     const [was, is] = [before[key], after[key]];
     if (was === undefined || is === undefined) return [`${key} not compared (${was === undefined ? 'before' : 'after'}: not read)`];
+    // Never set and off are one: Android writes 0 when the last UiAutomation lets go.
+    if (key === 'accessibility_enabled' && [was, is].every((v) => v === 'null' || v === '0')) return [];
     return was === is ? [] : [`${key} was ${was}, is ${is}`];
   });
   return verdictLine('a251 accessibility settings', off.length === 0 ? 'OK' : 'WARN', off.length === 0 ? 'as before the run' : firstLineOf(off.join('; ')));
