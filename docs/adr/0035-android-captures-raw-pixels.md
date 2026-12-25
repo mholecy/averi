@@ -81,7 +81,7 @@ keeps it as pixels. A PNG is encoded on the host only where one leaves the proce
   2664 / 2609 → 2588, `ensure-cold` 9005 / 8939 → 9017 (its 2 captures 273 → 203 ms, under ~8 s of tree dumps). On the
   lab's flat screens the gain is small; on content that makes `-p` slow it is ~0.5 s a frame. Host CPU (gunzip,
   compare, encode; the device-side `-p` cost no host CPU): one settled frame plus its PNG +34 ms on a UI screen
-  (3 → 37), +119 ms on the photo (16 → 135); baseline.ts's `screenshot` call on the lab `open` cell, which takes 4
+  (3 → 37), +119 ms on the photo (16 → 135); the perf baseline's `screenshot` call on the lab `open` cell, which takes 4
   captures, 14 → 159 ms, the instrumented MCP server's figure.
 - The PNG an agent receives from Android is averi's, not the device's: the same pixels; on lab UI frames smaller
   than the device's (0.76–0.93×), on a full photo 1.12×. Stored baselines are averi's PNGs; ones stored before

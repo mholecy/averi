@@ -802,7 +802,7 @@ export function summaryLines(r: A41Report): string[] {
 
 // ------------------------------------------------------------------------------------------- the files summed
 
-/** The A41b table's scenarios: scripts/perf/baseline.ts's ids, in the row's order. */
+/** The A41b table's scenarios: scripts/perf/scenarios.ts's ids, in the row's order. */
 export const A41B_SCENARIOS = ['tree', 'tap', 'fill', 'scroll', 'ensure-cold', 'ensure-warm'] as const;
 
 /** A probe file's meta, as a41-probe.ts and baseline.ts write it (the fields read here). */

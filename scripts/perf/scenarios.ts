@@ -67,7 +67,7 @@ const KEYBOARD_COVERED = 'fill-kbd-covered';
 const SCROLL_TIMEOUT_MS = 90_000;
 /** The keypad flows' cell: a pad that never moves (Keypad.kt), so every key's settle is the engine's alone. */
 const KEYPAD_CELL = 'keypad-static';
-/** The sources that list a scroll clip, a keyboard and React Native's ids; idb lists none of them. */
+/** The sources that list a field beneath the keyboard and rn-row's ids: idb's captures hold neither. */
 const THROUGH_WDA = ['auto', 'wda'] as const;
 
 /** Every scenario, in the order it runs. */
