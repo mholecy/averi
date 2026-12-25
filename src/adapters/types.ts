@@ -1461,7 +1461,8 @@ export interface DeviceAdapter {
    * a stop judged on it is reported at once, with no confirming read, and no settle pause is spent between the stroke
    * and the read (interact/scroll.ts). A settle puts no floor under the pause between two such reads
    * (ui-tree/read-tree.ts#PollOptions.noFloorWhereReadSettles): each has its own wait. In a flow with a wipe still
-   * ahead it keeps the floor (interact/resolve.ts#SettleOptions.keepFloor). A platform fact, so the adapter's — which
+   * ahead it keeps the floor (interact/resolve.ts#SettleOptions.keepFloor). A flow's `fill` and `scroll_until` offer
+   * their last read to the next settle only under it (flow/engine.ts#FlowEngine.offerToSettle). A platform fact, so the adapter's — which
    * tree source waits and how long the platform's strokes carry on are the platform's; the scroll is
    * platform-agnostic.
    *

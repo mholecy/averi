@@ -40,8 +40,8 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
   `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
   declare — bump an epoch before and after they run.
-- **One-shot** (amended, A84 and A247: a verdict takes through `forVerdict`, which leaves the slot; with a wipe ahead
-  the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
+- **One-shot** (amended, A84, A247 and A249: a verdict takes through `forVerdict`, which leaves the slot, a settle
+  through `forSettle`; with a wipe ahead the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
   guard's re-look inside the same tap and the late read of a run of one both read fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
@@ -252,7 +252,7 @@ marked `destructive: true`. A ladder's own entry detect does not count its own r
 no wipe, and a miss is followed by the read it always made, at the time it always made it. What follows the run counts
 for nothing: a `verify` leg's asserts and frame wipe nothing, and between two calls the agent decides. The second look,
 the salvage and recovery probes and a `branch:`'s poll are handed nothing and are unchanged. The second look's hold
-(ADR 0033) still asks about the ladders alone. tests/flow/wipe-timing.test.ts holds, for twelve ways to a wipe and three
+(ADR 0033) still asks about the ladders alone. tests/flow/wipe-timing.test.ts holds, for every way to a wipe it lists and three
 costs of a read, when each read starts and when the wipe comes, as measured before this amendment.
 
 **Accepted.** A blind step (`swipe`, `type`) after a `wait:` now goes out sooner by the reads the wait saved: up to a
