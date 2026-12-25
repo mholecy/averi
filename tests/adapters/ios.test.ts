@@ -210,8 +210,8 @@ describe('IosAdapter interactions', () => {
     const adapter = new IosAdapter({ udid: 'AAAA-1111', exec: fn, treeSource: NO_TREE });
     expect(await adapter.viewport()).toEqual({ width: 402, height: 874, statusBand: 62, gestureBand: { upright: 840, sideways: 382 } });
     responses['idb describe --json'] = JSON.stringify({ screen_dimensions: { width_points: 820, height_points: 1180 } });
-    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: { upright: 1160, sideways: 800 } });
-    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, gestureBand: { upright: 1160, sideways: 800 } });
+    expect(await adapter.viewport({ fresh: true })).toEqual({ width: 820, height: 1180, statusBand: 20, sidewaysStatusBand: 20, gestureBand: { upright: 1160, sideways: 800 } });
+    expect(await adapter.viewport()).toEqual({ width: 820, height: 1180, statusBand: 20, sidewaysStatusBand: 20, gestureBand: { upright: 1160, sideways: 800 } });
     expect(calls.filter((c) => c.full.startsWith('idb describe'))).toHaveLength(2);
   });
 

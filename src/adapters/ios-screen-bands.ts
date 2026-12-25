@@ -5,7 +5,8 @@ import type { GestureBand } from './types.js';
  *
  * iOS's STATUS BAND (the owner's decision on device check C3-1.3 of
  * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-
- * chrome.md): the top of a portrait screen down to the safe area,
+ * chrome.md): the top of the screen down to the safe area,
+ * upright, and sideways on an iPad (`iosSidewaysStatusBand`),
  * which the layers above count as OFF the screen for the point a tap
  * presses — the tap's on-screen rule, where a moved tap may go, and
  * `scroll_until`'s stop on that point (ui-tree/geometry.ts#belowStatusBand).
@@ -47,10 +48,12 @@ import type { GestureBand } from './types.js';
  * the smaller), but three the lab app read on its simulator, iOS 27.0
  * (docs/truth/live-records/ios-measure/a219-*): the iPhone Air (420x912), 68,
  * its clock drawn at y 31 to 46; the iPad mini (744x1133) and the 11-inch
- * iPad Pro (M5, 834x1210), 32, their clock and icons ending at 22.5. Where the
- * bar's hit area ends on those three is not probed, nor is another runtime:
- * a tap on the app's own bar above the inset there is refused, the safe
- * direction. Not in it, stated: every
+ * iPad Pro (M5, 834x1210), 32, their clock and icons ending at 22.5. On the two
+ * iPads a tap at y 4 to 28 was the status bar's and one at y 32 the app's, at
+ * the clock, the middle and the battery alike (iOS 27.0,
+ * docs/truth/live-records/ios-measure/a243-*). Where the bar's hit area ends
+ * on the Air is not probed, nor is another runtime: a tap on the app's own bar
+ * above the inset there is refused, the safe direction. Not in it, stated: every
  * other iPad, which gets `IOS_MIN_STATUS_BAND`: not measured.
  */
 const IOS_SAFE_AREA_TOPS: Readonly<Record<string, number>> = {
@@ -84,13 +87,26 @@ export const IOS_MIN_STATUS_BAND = 20;
 /**
  * The status band of a screen of this size held upright (its shorter side
  * as the width): `IOS_SAFE_AREA_TOPS`, else `IOS_MIN_STATUS_BAND`. The band
- * belongs to the portrait screen; a judgement in a landscape box cuts none
- * (an iPhone hides its status bar there; an iPad draws its own, the inset 32
- * on the two measured, and a point on it is judged on screen: stated). Residual: an app that hides its status bar (a full-screen
+ * belongs to the portrait screen; a landscape box is cut by
+ * `iosSidewaysStatusBand`. Residual: an app that hides its status bar (a full-screen
  * player or game) has tap targets in the band refused — the safe direction.
  */
 export function iosStatusBand(screen: { width: number; height: number }): number {
   return IOS_SAFE_AREA_TOPS[portraitKey(screen)] ?? IOS_MIN_STATUS_BAND;
+}
+
+/** The shorter side of the smallest iPad (the iPad mini's 744), under which a screen is an iPhone's: the largest iPhone's is 440. */
+const IPAD_SHORT_SIDE = 744;
+
+/**
+ * The status band of a screen of this size held SIDEWAYS: an iPad's own (`iosStatusBand`: its bar lies along the top
+ * whichever way it is held), none on an iPhone, which draws no status bar there. Measured on iOS 27.0
+ * (docs/truth/live-records/ios-measure/a243-*): on the iPad mini and the 11-inch iPad Pro the insets and the taps were
+ * the upright ones, the bar's at y 4 to 28 and the app's from y 32; on the iPhone 17 the app took a tap at y 4. An iPad
+ * not measured gets `IOS_MIN_STATUS_BAND`, as upright.
+ */
+export function iosSidewaysStatusBand(screen: { width: number; height: number }): number | undefined {
+  return Math.min(screen.width, screen.height) >= IPAD_SHORT_SIDE ? iosStatusBand(screen) : undefined;
 }
 
 /** The size held upright, width by height with the shorter side first (402x874): the tables' key. */

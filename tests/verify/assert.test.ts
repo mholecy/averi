@@ -1709,6 +1709,20 @@ describe('screenshot baseline asserts — the iOS status band is left out of the
     expect(result).toMatchObject({ pass: false, detail: '0.56% of pixels differ (status band excluded: the top 20 px rows)' });
   });
 
+  it("a frame held sideways: an iPad's sideways band is left out, an iPhone, which tells none, compared whole", async () => {
+    const turned = async (viewport: { width: number; height: number; statusBand: number; sidewaysStatusBand?: number }) => {
+      const fake = dashboardFake();
+      fake.platform = 'ios';
+      fake.viewportSize = viewport;
+      await mkdir(join(dir, 'ios'), { recursive: true });
+      await writeFile(join(dir, 'ios', 'dash.png'), png(200, 100));
+      fake.nextScreenshot = png(200, 100, (p) => p.data.fill(0, 0, 10 * 200 * 4));
+      return new Verifier(fake, { ...FAST, baselineDir: dir }).assert({ screenshot: { baseline: 'dash' } });
+    };
+    expect(await turned({ ...VIEWPORT, sidewaysStatusBand: 5 })).toMatchObject({ pass: true, detail: '0.00% of pixels differ (status band excluded: the top 10 px rows)' });
+    expect(await turned(VIEWPORT)).toMatchObject({ pass: false, detail: '10.00% of pixels differ' });
+  });
+
   it('leaves Android as it was: the whole frame, the band included', async () => {
     expect(await diffOn('android', island)).toMatchObject({ pass: false, detail: '5.40% of pixels differ' });
   });
@@ -1717,10 +1731,10 @@ describe('screenshot baseline asserts — the iOS status band is left out of the
     expect(await diffOn('ios', island, { viewport: 'fails' })).toMatchObject({ pass: false, detail: '5.40% of pixels differ' });
   });
 
-  it('diffs the whole iOS frame when the png is not the viewport at one scale (a turned frame): no band to place', async () => {
+  it('diffs the whole iOS frame when the png is not the viewport at one scale: no band to place', async () => {
     const fake = dashboardFake();
     fake.platform = 'ios';
-    fake.viewportSize = { width: 100, height: 50, statusBand: 10 };
+    fake.viewportSize = { ...VIEWPORT, height: 80 };
     await mkdir(join(dir, 'ios'), { recursive: true });
     await writeFile(join(dir, 'ios', 'dash.png'), png(100, 200));
     fake.nextScreenshot = png(100, 200, island);

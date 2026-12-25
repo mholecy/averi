@@ -547,21 +547,21 @@ export function subtract(from: Rect, cut: Rect): Rect[] {
 export const largestRect = (rects: readonly Rect[]): Rect | undefined =>
   rects.reduce<Rect | undefined>((best, r) => (best === undefined || rectArea(r) > rectArea(best) ? r : best), undefined);
 
+/** The status band's height on a screen of this shape: the upright one's, the sideways one's, none on a square — `gestureTopOn`'s twin. */
+export const statusBandOn = (screen: { statusBand?: number; sidewaysStatusBand?: number } | undefined, shape: { width: number; height: number }): number =>
+  (shape.height > shape.width ? screen?.statusBand : shape.width > shape.height ? screen?.sidewaysStatusBand : undefined) ?? 0;
+
 /**
- * `box` less the screen's status band (`DeviceScreen.statusBand`, carried as
- * ui-tree/usable-screen.ts#UsableScreen's) at its top when `box` is portrait — the
- * part of it a point or a rect is judged on screen in; `box` itself with no
- * band, in landscape, or with no screen. `shape` is the screen box the band
- * belongs to when `box` was cut from it (the screen above a keyboard): its
- * shape, not the cut's, says portrait.
+ * `box` less the screen's status band (`statusBandOn`, carried as ui-tree/usable-screen.ts#UsableScreen's) at its top —
+ * the part of it a point or a rect is judged on screen in; `box` itself with no band told for its shape, or with no
+ * screen. `shape` is the screen box the band belongs to when `box` was cut from it (the screen above a keyboard): its
+ * shape, not the cut's, says which way the screen is held.
  *
- * Portrait only is iOS's rule (an iPhone hides its status bar in
- * landscape); Android's landscape status bar is the standing's residual
- * (ui-tree/standing.ts#Scene). Here as rect arithmetic, below interact/.
+ * Android tells no sideways band: its landscape status bar is the standing's residual (ui-tree/standing.ts#Scene).
  */
-export function belowStatusBand(box: Rect, screen: { statusBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
-  const band = screen?.statusBand ?? 0;
-  if (band <= 0 || shape.height <= shape.width) return box;
+export function belowStatusBand(box: Rect, screen: { statusBand?: number; sidewaysStatusBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
+  const band = statusBandOn(screen, shape);
+  if (band <= 0) return box;
   const top = Math.max(box.y, band);
   return { ...box, y: top, height: Math.max(0, box.y + box.height - top) };
 }
@@ -571,7 +571,7 @@ export function belowStatusBand(box: Rect, screen: { statusBand?: number } | und
  * screen a swipe can reach and a reader sees. A navigation band reaching above the status band's bottom fails open, as
  * `aboveNavigationBand` says.
  */
-export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; navigationBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
+export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; sidewaysStatusBand?: number; navigationBand?: number } | undefined, shape: { width: number; height: number } = box): Rect {
   return aboveNavigationBand(belowStatusBand(box, screen, shape), screen, shape);
 }
 
@@ -580,9 +580,9 @@ export function clearOfSystemBands(box: Rect, screen: { statusBand?: number; nav
  * line) — `clearOfSystemBands`, then the gesture band cut as `aboveNavigationBand` cuts its band, `shape` as there:
  * where a press lane may lie (interact/stroke-plan.ts#pressLane) and the bound names scroll views. A stroke's alone: a tap in the
  * gesture band is the app's, so the judgements of a point (standing.ts#Scene) keep `clearOfSystemBands`. On a landscape
- * `shape` the gesture band alone is cut, at its sideways line.
+ * `shape` the navigation band is not cut, the other two at their sideways lines where told.
  */
-export function clearForStrokes(box: Rect, screen: { statusBand?: number; navigationBand?: number; gestureBand?: GestureBand } | undefined, shape: { width: number; height: number } = box): Rect {
+export function clearForStrokes(box: Rect, screen: { statusBand?: number; sidewaysStatusBand?: number; navigationBand?: number; gestureBand?: GestureBand } | undefined, shape: { width: number; height: number } = box): Rect {
   return cutBelow(clearOfSystemBands(box, screen, shape), gestureTopOn(screen, shape));
 }
 

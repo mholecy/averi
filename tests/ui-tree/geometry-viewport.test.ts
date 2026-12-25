@@ -273,7 +273,7 @@ describe('gestureLine — the gesture band\'s top line where it cuts a portrait 
   });
 });
 
-describe('belowStatusBand — a portrait box less the status band at its top', () => {
+describe('belowStatusBand — a box less the status band at its top', () => {
   const SCREEN = rect(0, 0, 402, 874);
 
   it("the iPhone's 62-pt band off a portrait screen; the box itself with no band, a band of 0, or no screen", () => {
@@ -283,7 +283,13 @@ describe('belowStatusBand — a portrait box less the status band at its top', (
     expect(belowStatusBand(SCREEN, undefined)).toEqual(SCREEN);
   });
 
-  it('portrait only: a landscape box (an iPhone hides its bar) and a square keep their top', () => {
+  it("a landscape box by the sideways band alone (an iPad's), whatever the upright one", () => {
+    expect(belowStatusBand(rect(0, 0, 1133, 744), { statusBand: 20, sidewaysStatusBand: 32 })).toEqual(rect(0, 32, 1133, 712));
+    expect(belowStatusBand(rect(0, 0, 744, 1133), { sidewaysStatusBand: 32 })).toEqual(rect(0, 0, 744, 1133));
+    expect(clearOfSystemBands(rect(0, 0, 1133, 744), { sidewaysStatusBand: 32, navigationBand: 700 })).toEqual(rect(0, 32, 1133, 712));
+  });
+
+  it('a landscape box with no sideways band (an iPhone hides its bar) and a square keep their top', () => {
     expect(belowStatusBand(rect(0, 0, 874, 402), { statusBand: 62 })).toEqual(rect(0, 0, 874, 402));
     expect(belowStatusBand(rect(0, 0, 400, 400), { statusBand: 62 })).toEqual(rect(0, 0, 400, 400));
   });

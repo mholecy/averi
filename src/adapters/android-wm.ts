@@ -542,8 +542,8 @@ export function parseImeInsets(dump: string): SoftKeyboard {
  * The band is the frame's BOTTOM, of a frame that starts at the screen's
  * top and is not empty. Not measured: a hidden bar (an immersive app) —
  * read by `visible=false`, as a hidden keyboard is, so no band; a
- * landscape screen, whose bar is still at the top (no band is cut in
- * landscape — a residual of ui-tree/standing.ts#Scene).
+ * landscape screen, whose bar is still at the top (Android tells none
+ * there — a residual of ui-tree/standing.ts#Scene).
  *
  * Never guesses — no band (the judgements fail open) on: no status-bar entry; one that does not read fully (type, frame,
  * visible); a hidden one; an empty frame or one below the top; several

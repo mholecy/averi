@@ -7,7 +7,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
+import { controlBeneath, controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -387,10 +387,10 @@ export interface Exposure {
    */
   readonly centreExcused: readonly UiNode[];
   /**
-   * The control inside it that a tap at its clear centre lands on: of what lies in the node, or over it excused by the
-   * rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
+   * The control inside it that a tap at its clear centre lands on: of what idb lists as lying on the node
+   * (reading-order.ts#controlBeneath), what lies in it, or over it excused by the rows, the last in pre-order that takes a tap (reading-order.ts#takesTap) and holds the centre, but one its source
    * says is not shown or a screenshot saw beneath the node. Undefined where that one is disabled, has no label and no id
-   * to name it by, is not whole in the node or is of its frame, is covered there itself, or is neither a descendant nor a
+   * to name it by, is not whole in the node or is of its frame, is covered there itself by another than the node, or is neither a descendant nor a
    * sibling.
    * docs/adr/0015-flat-list-reading-order-break.md (its amendment "a tap names the control at the target's centre")
    */
@@ -1819,10 +1819,15 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
    */
   const roleOnly = (n: UiNode): boolean => tellsClicks && n.role !== 'slider' && n.clickable !== true && !n.label && !n.identifier;
 
+  /** The control `on` lies on, listed after it in idb's flat list (reading-order.ts#controlBeneath). */
+  const beneathOf = (on: Placed): Placed | undefined => controlBeneath(order, on, { ancestry, contentFrom, bottomChrome }, screenArea);
+
   /** `Exposure.centreControl` of `target`, whose `centre` nothing covers; `excused`: what the rows excuse over it. */
   const centreControlOf = (target: Placed, centre: Point, excused: readonly Placed[]): CentreControl | undefined => {
     const takesTapThere = ({ node: n }: Placed): boolean => takesTap(n) && containsPoint(n.rect, centre);
-    const landing = [...order.slice(target.at + 1, target.end), ...excused]
+    // idb lists a control lying on the target before it, and no row meets it there.
+    const listedFirst = ancestry ? [] : order.slice(0, target.at).filter((p) => takesTapThere(p) && beneathOf(p) === target);
+    const landing = [...listedFirst, ...order.slice(target.at + 1, target.end), ...excused]
       .filter((p) => takesTapThere(p) && !p.node.hidden && !roleOnly(p.node) && orderSeen?.between(target.node, p.node)?.seen !== 'over')
       .at(-1);
     if (landing === undefined) return undefined;
@@ -1830,8 +1835,8 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     if (!within(landing, target) && landing.parent !== target.parent) return undefined;
     if (node.disabled || !(node.label || node.identifier)) return undefined;
     if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
-    // Covered there itself, it is not what the tap lands on.
-    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
+    // Covered there itself by another than the target, it is not what the tap lands on.
+    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers.filter((c) => c.node !== target.node), centre) !== undefined) return undefined;
     // Of two siblings the listing alone does not tell the order for certain: a run of Views that fails the sort check
     // (adapters/android-accessibility-order.ts) is no draw order either.
     const overSibling = !within(landing, target) && takesTap(target.node) && target.parent?.node.drawOrderTold !== true;

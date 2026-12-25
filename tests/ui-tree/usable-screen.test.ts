@@ -211,7 +211,12 @@ describe('usableScreen — the system bands, the device\'s only', () => {
     expect(got).toEqual({ box: box(402, 874), boxes: [box(402, 874)], oriented: box(402, 874), from: 'window' });
   });
 
-  it('a landscape tree keeps the band as data — the cut is portrait only (geometry.ts#belowStatusBand)', async () => {
+  it("carries an iPad's sideways status band", async () => {
+    const got = await usableOf(device(node({ rect: box(1133, 744) }), { width: 744, height: 1133, statusBand: 32, sidewaysStatusBand: 32 }));
+    expect(got).toMatchObject({ box: box(1133, 744), statusBand: 32, sidewaysStatusBand: 32 });
+  });
+
+  it('a landscape tree keeps the upright band as data — the cut there is the sideways one\'s (geometry.ts#statusBandOn)', async () => {
     const got = await usableOf(device(node({ rect: box(874, 402) }), { width: 402, height: 874, statusBand: 62 }));
     expect(got).toEqual({ box: box(874, 402), boxes: [box(874, 402)], oriented: box(874, 402), from: 'device', statusBand: 62 });
   });

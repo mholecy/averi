@@ -1,0 +1,414 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a243",
+ "question": "Does a tap at the screen's top reach a control of the app lying there, or the status bar?",
+ "missing": [],
+ "readings": [
+  {
+   "cell": "top-control-landscape",
+   "held": "sideways",
+   "turnedBy": "the app",
+   "screen": {
+    "height": 402,
+    "width": 874,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 62,
+    "right": 62,
+    "top": 0
+   },
+   "control": {
+    "height": 402,
+    "width": 874,
+    "x": 0,
+    "y": 0
+   },
+   "taps": [
+    {
+     "under": "clock",
+     "at": [
+      98,
+      4
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,4.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,4.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      4
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,4.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,4.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      4
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,4.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,4.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      10
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,10.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,10.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      10
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,10.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,10.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      10
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,10.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,10.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      16
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,16.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,16.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      16
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,16.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,16.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      16
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,16.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,16.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      22
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,22.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,22.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      22
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,22.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,22.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      22
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,22.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,22.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      28
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,28.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,28.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      28
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,28.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,28.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      28
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,28.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,28.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      98,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "98.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "98.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      437,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "437.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "437.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      781,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "781.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "781.0,36.0"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

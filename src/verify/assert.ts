@@ -29,6 +29,7 @@ import { ocrEngineFor, type OcrEngineChoice } from './ocr.js';
 import { decodePng, type RawImage } from './png.js';
 import { DEFAULT_TOLERANCE_PCT, evaluateRectAssert, type RectExpectation } from './rect-parity.js';
 import { measureOcrAssert, type OcrExpectation } from './text-parity.js';
+import { statusBandOn } from '../ui-tree/geometry.js';
 import { findBySpec, textsOf } from '../ui-tree/selectors.js';
 import { absenceVerdict } from '../ui-tree/verdict.js';
 import { lastReadOf, missOf, missUndecided, withMissNote } from '../ui-tree/miss.js';
@@ -907,9 +908,10 @@ export class Verifier {
  * status bar's and the island's, never the app's to assert on — the same band a tap counts as off the screen.
  *
  * This LOOSENS the check, so it is held to exactly that: iOS only (Android's captures have one source), the band's
- * rows only — `ceil(statusBand × scale)`, the scale the png's width over the viewport's. A png that is not the viewport
- * at one scale (both axes within 2 %) is compared whole (defensive; whether a rotated simulator's capture is ever
- * landscape is unmeasured). A viewport that cannot be read is compared whole too — the diff never fails on it.
+ * rows only — `ceil(band × scale)`, the band of the way the png is held (ui-tree/geometry.ts#statusBandOn: an iPad's
+ * sideways too, simctl's capture of a turned one being landscape), the scale the png's width over the viewport's so turned. A png that is not the viewport
+ * at one scale (both axes within 2 %) is compared whole (defensive; whether idb's capture of a turned simulator is
+ * landscape is not measured). A viewport that cannot be read is compared whole too — the diff never fails on it.
  */
 async function iosBandRows(adapter: DeviceAdapter, width: number, height: number): Promise<number> {
   let viewport;
@@ -918,10 +920,12 @@ async function iosBandRows(adapter: DeviceAdapter, width: number, height: number
   } catch {
     return 0;
   }
-  const { statusBand } = viewport;
-  if (statusBand === undefined || !(statusBand > 0) || !(viewport.width > 0) || !(viewport.height > 0)) return 0;
-  const scale = width / viewport.width;
-  if (Math.abs(height / viewport.height - scale) > 0.02 * scale) return 0;
+  const turned = width > height !== viewport.width > viewport.height;
+  const held = turned ? { width: viewport.height, height: viewport.width } : { width: viewport.width, height: viewport.height };
+  const statusBand = statusBandOn(viewport, held);
+  if (!(statusBand > 0) || !(held.width > 0) || !(held.height > 0)) return 0;
+  const scale = width / held.width;
+  if (Math.abs(height / held.height - scale) > 0.02 * scale) return 0;
   const rows = Math.ceil(statusBand * scale);
   return rows < height ? rows : 0;
 }

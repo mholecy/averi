@@ -1,0 +1,551 @@
+{
+ "value": {
+  "customActions": null,
+  "nativeFrame": "{{0, 0}, {402, 874}}",
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "frame": "{{0, 0}, {402, 874}}",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "nativeFrame": "{{0, 0}, {402, 874}}",
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "frame": "{{0, 0}, {402, 874}}",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "nativeFrame": "{{0, 0}, {402, 874}}",
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "frame": "{{0, 0}, {402, 874}}",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "nativeFrame": "{{0, 0}, {402, 874}}",
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "frame": "{{0, 0}, {402, 874}}",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "nativeFrame": "{{0, 0}, {402, 874}}",
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "frame": "{{0, 0}, {402, 874}}",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "nativeFrame": "{{0, 0}, {402, 874}}",
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "frame": "{{0, 0}, {402, 874}}",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 125}, {300, 64}}",
+              "label": "swiftui.inside",
+              "rawIdentifier": "lab.nested-controls.swiftui.inside",
+              "traits": "Button",
+              "frame": "{{51, 125}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.inside",
+              "rect": {
+               "y": 125,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 209}, {300, 64}}",
+              "label": "swiftui.beside",
+              "rawIdentifier": "lab.nested-controls.swiftui.beside",
+              "traits": "Button",
+              "frame": "{{51, 209}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.beside",
+              "rect": {
+               "y": 209,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{151, 221}, {100, 40}}",
+              "label": "swiftui.beside.over",
+              "rawIdentifier": "lab.nested-controls.swiftui.beside.over",
+              "traits": "Button",
+              "frame": "{{151, 221}, {100, 40}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.beside.over",
+              "rect": {
+               "y": 221,
+               "x": 151,
+               "width": 100,
+               "height": 40
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 293}, {300, 64}}",
+              "label": "swiftui.handler",
+              "rawIdentifier": "lab.nested-controls.swiftui.handler",
+              "traits": "Button",
+              "frame": "{{51, 293}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.handler",
+              "rect": {
+               "y": 293,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{151, 305}, {100, 40}}",
+              "label": "swiftui.handler.over",
+              "rawIdentifier": "lab.nested-controls.swiftui.handler.over",
+              "traits": "",
+              "frame": "{{151, 305}, {100, 40}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.handler.over",
+              "rect": {
+               "y": 305,
+               "x": 151,
+               "width": 100,
+               "height": 40
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 377}, {300, 64}}",
+              "label": "swiftui.beneath",
+              "rawIdentifier": "lab.nested-controls.swiftui.beneath",
+              "traits": "Button",
+              "frame": "{{51, 377}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.beneath",
+              "rect": {
+               "y": 377,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{151, 389}, {100, 40}}",
+              "label": "swiftui.beneath.over",
+              "rawIdentifier": "lab.nested-controls.swiftui.beneath.over",
+              "traits": "Button",
+              "frame": "{{151, 389}, {100, 40}}",
+              "isVisible": "1",
+              "type": "Button",
+              "value": null,
+              "isEnabled": "1",
+              "isAccessible": "1",
+              "isNativeAccessibilityElement": "1",
+              "isFocused": "0",
+              "name": "lab.nested-controls.swiftui.beneath.over",
+              "rect": {
+               "y": 389,
+               "x": 151,
+               "width": 100,
+               "height": 40
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 461}, {300, 64}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{51, 461}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{51, 461}, {300, 64}}",
+                "label": "uikit.inside",
+                "rawIdentifier": "lab.nested-controls.uikit.inside",
+                "traits": "Button",
+                "frame": "{{51, 461}, {300, 64}}",
+                "isVisible": "1",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.inside",
+                "rect": {
+                 "y": 461,
+                 "x": 51,
+                 "width": 300,
+                 "height": 64
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 461,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 545}, {300, 64}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{51, 545}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{51, 545}, {300, 64}}",
+                "label": "uikit.beside",
+                "rawIdentifier": "lab.nested-controls.uikit.beside",
+                "traits": "Button",
+                "frame": "{{51, 545}, {300, 64}}",
+                "isVisible": "1",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.beside",
+                "rect": {
+                 "y": 545,
+                 "x": 51,
+                 "width": 300,
+                 "height": 64
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{151, 557}, {100, 40}}",
+                "label": "uikit.beside.over",
+                "rawIdentifier": "lab.nested-controls.uikit.beside.over",
+                "traits": "Button",
+                "frame": "{{151, 557}, {100, 40}}",
+                "isVisible": "1",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.beside.over",
+                "rect": {
+                 "y": 557,
+                 "x": 151,
+                 "width": 100,
+                 "height": 40
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 545,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 629}, {300, 64}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{51, 629}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{51, 629}, {300, 64}}",
+                "label": "uikit.handler",
+                "rawIdentifier": "lab.nested-controls.uikit.handler",
+                "traits": "Button",
+                "frame": "{{51, 629}, {300, 64}}",
+                "isVisible": "1",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.handler",
+                "rect": {
+                 "y": 629,
+                 "x": 51,
+                 "width": 300,
+                 "height": 64
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{151, 641}, {100, 40}}",
+                "label": "uikit.handler.over",
+                "rawIdentifier": "lab.nested-controls.uikit.handler.over",
+                "traits": "",
+                "frame": "{{151, 641}, {100, 40}}",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.handler.over",
+                "rect": {
+                 "y": 641,
+                 "x": 151,
+                 "width": 100,
+                 "height": 40
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 629,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             },
+             {
+              "customActions": null,
+              "nativeFrame": "{{51, 713}, {300, 64}}",
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "frame": "{{51, 713}, {300, 64}}",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "nativeFrame": "{{51, 713}, {300, 64}}",
+                "label": "uikit.beneath",
+                "rawIdentifier": "lab.nested-controls.uikit.beneath",
+                "traits": "Button",
+                "frame": "{{51, 713}, {300, 64}}",
+                "isVisible": "1",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.beneath",
+                "rect": {
+                 "y": 713,
+                 "x": 51,
+                 "width": 300,
+                 "height": 64
+                }
+               },
+               {
+                "customActions": null,
+                "nativeFrame": "{{151, 725}, {100, 40}}",
+                "label": "uikit.beneath.over",
+                "rawIdentifier": "lab.nested-controls.uikit.beneath.over",
+                "traits": "Button",
+                "frame": "{{151, 725}, {100, 40}}",
+                "isVisible": "0",
+                "type": "Button",
+                "value": null,
+                "isEnabled": "1",
+                "isAccessible": "1",
+                "isNativeAccessibilityElement": "1",
+                "isFocused": "0",
+                "name": "lab.nested-controls.uikit.beneath.over",
+                "rect": {
+                 "y": 725,
+                 "x": 151,
+                 "width": 100,
+                 "height": 40
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "isNativeAccessibilityElement": "0",
+              "isFocused": "0",
+              "name": null,
+              "rect": {
+               "y": 713,
+               "x": 51,
+               "width": 300,
+               "height": 64
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "isNativeAccessibilityElement": "0",
+            "isFocused": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "isNativeAccessibilityElement": "0",
+          "isFocused": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "isNativeAccessibilityElement": "0",
+        "isFocused": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "isNativeAccessibilityElement": "0",
+      "isFocused": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "isNativeAccessibilityElement": "0",
+    "isFocused": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "isNativeAccessibilityElement": "0",
+  "isFocused": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "A42756FB-0E3A-4314-9D52-A4F5B7B71ABF"
+}

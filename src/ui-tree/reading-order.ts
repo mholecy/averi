@@ -1,4 +1,4 @@
-import { sameRectWithinPixel, type UiNode } from '../adapters/types.js';
+import { rectArea, sameRectWithinPixel, SCREEN_SIZED_FRACTION, type UiNode } from '../adapters/types.js';
 import { containsPoint, overlapsPastSlack, rectWithin, rectWithinSlack } from './geometry.js';
 import type { Placed } from './placed.js';
 import { isInteractive, tapPoint } from './selectors.js';
@@ -16,11 +16,13 @@ import type { SeenOrder } from './seen-order.js';
  * (`listsNestedReadingOrder`: WDA's, uiautomator's classic run), any sibling listed before or after it that draws
  * there, whose order is not told either (React Native's covers, lab note LR3; a sibling listed after, D84) — which
  * covers' order is not told, which siblings a moved tap must keep clear of (`listedBefore`, `controlsOn`), and which controls listed AFTER it stay
- * covers past the draw order's reading-order break (`coversAfter`). It knows nothing of the draw order's rows,
+ * covers past the draw order's reading-order break (`coversAfter`); and, for a tap's reply, which control idb's list says lies
+ * on another (`controlBeneath`). It knows nothing of the draw order's rows,
  * presented layers or reaches.
  * docs/adr/0015-flat-list-reading-order-break.md (its amendments, "covers listed before the target", "a heading
  * listed before", "a control past the break that holds the centre", "React Native's covers listed before the
- * target", "D84 — a sibling listed after the target, of any kind" and "a moved tap keeps off a control in the target")
+ * target", "D84 — a sibling listed after the target, of any kind", "a moved tap keeps off a control in the target" and "idb lists the control on
+ * top first")
  * docs/adr/0024-the-eyes-tell-the-order-of-two-controls-listed-in-reading-order.md
  */
 
@@ -145,6 +147,22 @@ function toldOver(order: readonly Placed[], target: Placed, run: UiNode): Placed
 }
 
 /**
+ * THE CONTROL `on` LIES ON, listed after it in idb's flat list: one that holds it whole, starts above it and is smaller
+ * than the screen, with nothing between the two in the list but what lies on it as well. By their tops it would be
+ * listed first. SwiftUI's pair is listed so with `on` drawn on top (the lab's nested-controls, `beside`), but so is a
+ * control under a card or a toast of a later container: which is on top is not told. So it only names the control in a
+ * tap's reply, and changes no cover. WebDriverAgent lists the pair by their tops.
+ * docs/adr/0015-flat-list-reading-order-break.md (its amendment "idb lists the control on top first")
+ */
+export function controlBeneath(order: readonly Placed[], on: Placed, { ancestry, contentFrom, bottomChrome }: Omit<ListingAbout, 'target'>, screenArea: number): Placed | undefined {
+  if (ancestry || !isInteractive(on.node) || on.at < contentFrom || bottomChrome.has(on)) return undefined;
+  const liesOn = (p: Placed, under: Placed): boolean => rectWithin(p.node.rect, under.node.rect) && p.node.rect.y > under.node.rect.y;
+  const under = order.slice(on.at + 1).find((p) => liesOn(on, p));
+  if (under === undefined || !isInteractive(under.node) || bottomChrome.has(under) || rectArea(under.node.rect) >= screenArea * SCREEN_SIZED_FRACTION) return undefined;
+  return order.slice(on.at + 1, under.at).every((p) => liesOn(p, under)) ? under : undefined;
+}
+
+/**
  * Whether the target is a flat list's own chrome: its top bar (before `contentFrom`, ADR 0004) or its bottom chrome,
  * drawn over the content they overlap wherever listed.
  */
@@ -237,7 +255,8 @@ function headingsOver(order: readonly Placed[], target: Placed): Placed[] {
  *   (`exposure`'s `tapAt`): W `51,690 300x40` listed before C `51,700 300x120` under a pinned
  *   Continue `0,740`, had C's tap moved to (201,720), on W.
  * A peer held whole by the target, or holding it whole, is no peer: before or after, it is the control's own wrapper or
- * its own content (the draw order's own-content rule excuses the latter listed after it, `ownContentOf`) — but a frame
+ * its own content (the draw order's own-content rule excuses the latter listed after it, `ownContentOf`; idb's control
+ * listed before the one it lies on is named in a tap's reply, `controlBeneath`) — but a frame
  * holding it whole that hides it by the source's word (`ReadingOrderAbout.hiding`), which is one.
  * A heading listed before it is none (`headings`): it is drawn over it (`headingsOver`).
  * docs/bugs/2026-10-16-lab-ios-swiftui-menu-row-listed-in-reading-order-reads-covered-by-the-row-beneath.md

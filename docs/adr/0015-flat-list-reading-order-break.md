@@ -25,7 +25,8 @@ the control at the target's centre" below. Amended 2026-12-23 (backlog A230's iO
 allows for a row's own nodes, and its visibility tells a wrapper from a cover — see "Amendment: WebDriverAgent's run of
 React Native's siblings" below. Amended 2026-12-25 (backlog A241): on Android the control on top takes the tap, and the
 reply says so — see "Amendment: the control on top takes the tap, on Android" below. Amended 2026-12-25 (backlog A244):
-from API 34 on the dump names the drawing order — see "Amendment: a dump that names the drawing order" below.
+from API 34 on the dump names the drawing order — see "Amendment: a dump that names the drawing order" below. Amended 2026-12-25 (backlog A245): idb lists a control drawn
+whole on another before it — see "Amendment: idb lists the control on top first" below.
 
 ## Context
 
@@ -1046,7 +1047,7 @@ Rejected:
 
 Residuals:
 
-- **Not proven live on iOS**: which of the two fires there is not measured. Android's is (the next amendment).
+- ~~**Not proven live on iOS**~~ Measured 2026-12-25: the amendment "idb lists the control on top first".
 - **An unnamed or disabled control on top** keeps the reply plain, also where a named one lies round it or beneath it.
 - **A row its scroll view does not draw at the centre** keeps the reply plain too, even over a control that is there.
 - **WDA and idb carry no clickable flag**: only roles count there, so a Pressable listed as a plain `Other` is not named,
@@ -1182,3 +1183,56 @@ Rejected:
   inside the target read as its content. Eight golden checks of the API 37 captures failed on it, wrong taps among them.
 - **Reordering the children in the tree**: `index` picks a match by the order listed, and a reader reads top to bottom.
 - **Handing it in as the order seen** (seen-order.ts): that is one screenshot's answer about one pair, said so in replies.
+
+## Amendment: idb lists the control on top first (2026-12-25, backlog A245)
+
+### Context
+
+The lab's `nested-controls` is the iOS twin of `views-nested`: a 300x64 target with a 100x40 control at its centre, in
+SwiftUI and UIKit. The owner's run on iOS 27.0 (docs/truth/live-records/ios-measure/a245) tapped each centre:
+
+| The control | Fired | WebDriverAgent lists it | idb lists it |
+| --- | --- | --- | --- |
+| a button in the target, both kits | the control | not at all | not at all |
+| a button drawn over it, SwiftUI | the control | after the target | right BEFORE the target |
+| the same, UIKit | the control | after the target | after the target |
+| a view with a tap gesture over it, SwiftUI | the control | after, no role of a control | right BEFORE the target, no role of a control |
+| the same, UIKit | the control | after, no role of a control | after, no role of a control |
+| a button beneath the target, SwiftUI | the target | after the target | after the target |
+| the same, UIKit | the target | after, not visible | after the target |
+
+By averi's rules over the recorded idb tree, the tap on a SwiftUI target was then a plain `Tapped`, and a tap on the
+button on top was refused as "under" the target, "drawn over it".
+
+### Decision
+
+1. **The tap names the control** (draw-order.ts#Exposure.centreControl): in idb's flat list a control listed before the
+   one it lies whole on, though it starts lower (reading-order.ts#controlBeneath), and holding its centre. The tap stays
+   at the centre: "either may have taken the tap; to press the target itself, tap x/y clear of that", as of any control
+   in the target (the A236 amendment).
+2. **Only where nothing else stands between the two** in the list but what lies on the same target, and the one beneath
+   is not the screen's size.
+3. **No cover, no order and no tap point changes**: a card or a toast listed right after a control it hides gives the
+   same list, so the list does not tell which is on top.
+4. **iOS never says "the tap went to that"**: neither source marks what takes a tap, and WebDriverAgent lists the control
+   on top and the one beneath in the same order.
+
+Rejected:
+
+- **Reading the pair as told, the first listed on top**: a tap on a control under a toast then pressed the toast with a
+  plain `Tapped`, and as a cover the control kept `scroll_until` from ever stopping on its card.
+- **Calling the order not told where the control itself is tapped**: that remedy advises no scroll, so `scroll_until`
+  gave up on a row under a toast which one swipe clears.
+
+### Residuals
+
+- **A control on top is still refused under idb**, as "drawn over" by the target, where nothing but the target covers it:
+  a false refusal, the safe direction. Tap it by coordinates, or use `treeSource: wda`. No screenshot can tell the pair:
+  the control has no part of its own beside the overlap (verify/eyes.ts#judgeOrder).
+- **A tap on a toast names the control it hides**, "either may have taken the tap": the same list.
+- **A button in a button** is in neither tree: the reply is a plain `Tapped`, and the inner one fires.
+- **A tap gesture with no role of a control** keeps the reply plain where it is no cover: it is listed as a label is.
+- **A control beneath the target** is said to be "drawn over it" where it is listed after, in both sources. The tap moves
+  to a clear part and fires the target all the same.
+- **Equal tops, a target pinned at the list's bottom, a control on a control on a third**: as before this amendment.
+- Measured in one cell, on iOS 27.0; React Native is not.

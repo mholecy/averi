@@ -8,7 +8,7 @@ import { scrollAxis } from '../ui-tree/scroll-containers.js';
 import { isInteractive, tapPoint } from '../ui-tree/selectors.js';
 import { accessoryDismissButton } from '../ui-tree/soft-keyboard.js';
 import { presentedRemedy } from '../ui-tree/remedy-text.js';
-import { gestureLine } from '../ui-tree/geometry.js';
+import { belowStatusBand, gestureLine } from '../ui-tree/geometry.js';
 import { outsideItsScrollView, type TapStanding } from '../ui-tree/standing.js';
 import { judgedScreen, type UsableScreen } from '../ui-tree/usable-screen.js';
 import type { KeyboardDismissal } from './keyboard-model.js';
@@ -355,7 +355,7 @@ async function blankPoint({ look, screen, target }: DismissalGround): Promise<Bl
   // The area is bounded by the judged screen's box even where the touch fails open (a root of no area: the largest on-layout node, geometry.ts#screenOf).
   const judged = judgedScreen(screen, look.tree);
   const box = judged.box;
-  const top = Math.max(box.y, judged.statusBand ?? box.y);
+  const top = belowStatusBand(box, judged).y;
   const cover = await look.reading.cover();
   const area = rectIntersection(scroller.rect, {
     x: box.x + SCREEN_EDGE,
