@@ -16,8 +16,8 @@ import type { DeviceCall, Sleep, Window } from './stats.js';
  *   `syncBuiltinESMExports()` into every ESM `import { execFile }` of it — the technique
  *   scripts/differential/fake-device.ts uses to replace the device; here the real one is kept and only timed.
  * - WebDriverAgent: its HTTP goes through the global `fetch` (src/adapters/wda.ts#defaultFetch reads it per call);
- *   `recordingFetch` wraps that, and a request lasts until its body is read. The xcodebuild that serves WDA is a long-running `spawn`, a server and not a call, and
- *   is not counted.
+ *   `recordingFetch` wraps that, and a request lasts until its body is read. The xcodebuild that serves WDA is a
+ *   long-running `spawn`, a server and not a call, and is not counted.
  * - The idb helper (D7a): a call it serves is no process — it is published on src/adapters/idb.ts's diagnostics
  *   channels, and `recordHelperCalls` records it as the `idb` call it stands for (`idb ui describe-all`,
  *   `via: helper`), so a breakdown still names it. The helper's own start is a server, as WDA's xcodebuild is, and is

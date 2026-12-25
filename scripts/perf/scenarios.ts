@@ -3,7 +3,7 @@ import { idbFallbackNote } from '../../src/adapters/auto-tree-source.js';
 import type { Platform } from '../../src/adapters/types.js';
 import { LAB_APP } from '../truth/lab-device.js';
 import { KEYPAD_PIN, keypadFlow } from '../truth/live-keypad.js';
-import { allPassed, claimsDone, claimsTap, claimsVisible, firstLine, flowDone, isError, OCR_FAILED_CLOSED } from '../truth/replies.js';
+import { allPassed, claimsDone, claimsTap, claimsVisible, firstLine, flowDone, fullyHedged, isError, OCR_FAILED_CLOSED } from '../truth/replies.js';
 import { labId, labSelector, type LabApp } from '../truth/schema.js';
 
 /**
@@ -54,6 +54,8 @@ export interface Target {
 
 const id = labSelector;
 const answered = (reply: string) => !isError(reply);
+/** A `fully: true` stop that claims the whole element: a hedged one gave up on the check the scenario measures. */
+const claimsWhole = (reply: string) => claimsVisible(reply) && !fullyHedged(reply);
 /** 20 characters: Android types one `input text` per character, 100 ms apart (src/adapters/android.ts#TYPING_PACE_MS). */
 const TWENTY = 'Jan Novak Bratislava';
 const STATE = 'lab_open';
@@ -168,7 +170,7 @@ const everyScenario = (platform: Platform): Scenario[] => [
     setup: { cell: 'scroll-bounded' },
     tool: 'scroll_until',
     args: { selector: id('scroll-bounded', 'S'), direction: 'down', fully: true, timeoutMs: SCROLL_TIMEOUT_MS },
-    ok: claimsVisible,
+    ok: claimsWhole,
   },
   {
     id: 'launch',
@@ -177,7 +179,8 @@ const everyScenario = (platform: Platform): Scenario[] => [
     setup: 'stopped',
     tool: 'launch_app',
     args: { appId: platform === 'android' ? LAB_APP.native.package : LAB_APP.native.bundle },
-    ok: (reply) => reply.startsWith('Launched '),
+    // A `⚠` line says the app was not seen in front: the call then measured the wait for it running out.
+    ok: (reply) => reply.startsWith('Launched ') && !/^⚠ /m.test(reply),
   },
   { id: 'ensure-cold', says: `ensure_state ${STATE}, the app stopped: detect, launch, tap the catalog row, wait`, app: 'native', setup: 'stopped', tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /reached after open_from_catalog/.test(reply) },
   { id: 'ensure-warm', says: `ensure_state ${STATE} again, already there: detect alone`, app: 'native', setup: { after: 'ensure-cold' }, tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /already active/.test(reply) },
@@ -213,7 +216,7 @@ const everyScenario = (platform: Platform): Scenario[] => [
     setup: { cell: 'rn-row' },
     tool: 'scroll_until',
     args: { selector: id('rn-row', 'T'), direction: 'down', fully: true, timeoutMs: SCROLL_TIMEOUT_MS },
-    ok: (reply) => claimsVisible(reply) && / after 0 swipes/.test(reply),
+    ok: (reply) => claimsWhole(reply) && / after 0 swipes/.test(reply),
   },
 ];
 
@@ -254,9 +257,10 @@ export function assertFollows(scenarios: readonly Pick<Scenario, 'id' | 'setup'>
 /**
  * The averi.yaml of a run: the lab app, and for ensure_state one state — the open cell's target A on the screen —
  * reached by launching the app (which, with no cell asked, shows the catalog) and tapping the catalog's `open` row; and
- * the flows of the keypad scenarios (live-keypad.ts#keypadFlow) and of verify-flow. The covered fill alone brings a
- * keyboard dismissal, the form's title: every other scenario runs as a project that configures none, and under idb the
- * list would be inert (src/flow/config.ts#inertKeyboardDismissNote).
+ * the flows of the keypad scenarios (live-keypad.ts#keypadFlow) and of verify-flow. A run that selects the covered fill
+ * configures a keyboard dismissal, the form's title, and every scenario of that run is called under it; a run without
+ * that fill configures none. Never under idb, where the list would be inert
+ * (src/flow/config.ts#inertKeyboardDismissNote).
  */
 export function configOf({ app, treeSource }: Target, scenarios: readonly Pick<Scenario, 'id'>[]): Record<string, unknown> {
   const dismisses = treeSource !== 'idb' && scenarios.some((s) => s.id === KEYBOARD_COVERED);

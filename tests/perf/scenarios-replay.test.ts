@@ -23,6 +23,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPED = /the typing did not reach it, or the field refused it/;
 const STROKED = /failed after [1-9]\d* swipes? — element is in the viewport but (?:CLIPPED at bottom|its bottom \d+ pt)/;
 
+const NOT_IN_FRONT = /Launched dev\.averi\.lab on ios\n⚠ 3 s after launching dev\.averi\.lab/;
+
 /** How a still screen ends a scenario that cannot claim on one. */
 const STILL: Record<string, RegExp> = {
   fill: TYPED,
@@ -39,10 +41,14 @@ const STILL: Record<string, RegExp> = {
 };
 /**
  * What a capture's source changes in that: under WebDriverAgent the still keyboard never leaves, so the configured title
- * is tapped, averi's own drag follows, and the fill is refused.
+ * is tapped, averi's own drag follows, and the fill is refused; and its
+ * app in front is the replay's own, never the one launched, so a launch says it was not seen there.
  */
 const STILL_BY_SOURCE: Partial<Record<Recording['source'], Record<string, RegExp>>> = {
-  wda: { 'fill-kbd-covered': /Tapped text:"Transfer details" at .* to hide the soft keyboard covering id:"lab\.form-keyboard\.vs", but it is still up/ },
+  wda: {
+    launch: NOT_IN_FRONT,
+    'fill-kbd-covered': /Tapped text:"Transfer details" at .* to hide the soft keyboard covering id:"lab\.form-keyboard\.vs", but it is still up/,
+  },
 };
 /**
  * Scenarios no capture can replay: the keypad has none, a cold ensure_state needs the catalog's screen, and the picker's

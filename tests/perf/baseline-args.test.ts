@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { uncleanWarning } from '../../scripts/perf/session.js';
 
 // baseline.ts's arguments, asked of the script itself: every refusal below comes before it asks a device anything, and
 // the one of an unknown scenario names the tree source the run would have had.
@@ -11,6 +12,15 @@ function refusal(...argv: string[]): string {
   expect(r.status).toBe(1);
   return /^Error: (.*)$/m.exec(r.stderr)?.[1] ?? r.stderr;
 }
+
+describe('uncleanWarning — said before a run whose JSON compare.ts would refuse', () => {
+  const commit = { head: 'a', subject: 's', dirty: false };
+  it('warns of a modified tracked file, and of no commit at all, never of a clean one', () => {
+    expect(uncleanWarning(commit)).toBeUndefined();
+    expect(uncleanWarning({ ...commit, dirty: true })).toBe('warning: a tracked file is modified, so scripts/perf/compare.ts will refuse this run: commit first to compare it');
+    expect(uncleanWarning(undefined)).toBe('warning: no git commit is read here, so scripts/perf/compare.ts will refuse this run: commit first to compare it');
+  });
+});
 
 describe('baseline.ts --tree-source', () => {
   it.each(['native', 'react-native'])('is the product\'s default, auto, for the %s app', (app) => {

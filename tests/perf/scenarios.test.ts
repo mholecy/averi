@@ -123,6 +123,18 @@ describe('what a scenario\'s reply must claim', () => {
     expect(ok('verify-flow', reply.replace('All 2 asserts passed', '1/2 asserts FAILED'))).toBe(false);
     expect(ok('verify-flow', reply.replace('flow fill_basic_name: done\n', ''))).toBe(false);
   });
+  it('launch: the app said to be in front, for one still waited for measured that wait', () => {
+    expect(ok('launch', 'Launched dev.averi.lab on android')).toBe(true);
+    expect(ok('launch', 'Launched dev.averi.lab on ios\n⚠ 3 s after launching dev.averi.lab, WebDriverAgent still read differential.app as the active app')).toBe(false);
+  });
+  it.each([
+    ['scroll-fully', 'native', 'lab.scroll-bounded.S'],
+    ['rn-fully-in-view', 'react-native', 'lab.rn-row.T'],
+  ] as const)('%s: whole, not a stop that could not confirm it', (scenario, app, target) => {
+    const stop = (claim: string) => ok(scenario, `Element id:"${target}" ${claim}`, app);
+    expect(stop('fully visible after 0 swipes')).toBe(true);
+    expect(stop('visible after 0 swipes, NOT CONFIRMED WHOLE: its bottom edge lies on its scroll container\'s')).toBe(false);
+  });
   it('rn-fully-in-view: no swipe, for one would measure a scroll', () => {
     const reply = (n: number) => `Element id:"lab.rn-row.T" fully visible after ${n} swipes`;
     expect([ok('rn-fully-in-view', reply(0), 'react-native'), ok('rn-fully-in-view', reply(2), 'react-native')]).toEqual([true, false]);

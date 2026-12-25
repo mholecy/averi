@@ -7,17 +7,22 @@ import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats
 /**
  * Two builds' performance baselines, scenario by scenario: what a change did to each call an agent makes.
  *
- *   node --import tsx scripts/perf/compare.ts --before a1.json [a2.json …] --after b1.json [b2.json …] [--json]
+ *   node --import tsx scripts/perf/compare.ts --before a1.json a2.json a3.json --after b1.json b2.json b3.json [--json]
  *
  * Each file is one block: a results JSON of baseline.ts (`--out`), one session of one build. Run the blocks in the order
- * A, B, B, A — the build before, the one after twice, the one before again — on one device, with the same arguments and
- * nothing else on the host: a host that warms or slows steadily over the session then weighs on both builds alike,
- * where A, A, B, B would show it as the change.
+ * A, B, B, A, A, B — A the build before, B the one after — on one device, with the same arguments and nothing else on
+ * the host: a host that warms or slows over the session then weighs on both builds nearly alike, where A, A, A, B, B, B
+ * would show it as the change.
  *
- * A scenario is `faster` or `slower` only where every block after lies on the same side of every block before (their
- * median walls) and the change of the pooled median is larger than the largest gap between two blocks of one build. All
- * else is `not shown`, one block on a side always: nothing then says how far one build's own blocks lie apart. With two
- * blocks a side the order alone falls out right by chance once in three, so a small `faster` is worth two more blocks.
+ * A scenario is `faster` or `slower` only where all of these hold, and `not shown` otherwise:
+ * - each side has at least MIN_BLOCKS blocks, and no block lost an ok run of it;
+ * - every block after lies on the same side of every block before (their median walls);
+ * - the pooled median changed by more than the largest gap between two blocks of one build, and by at least
+ *   MIN_CHANGE_PCT of the median before.
+ * Measured on 3 000 simulated sessions (20 scenarios, 5 repeats, three blocks a side; tests/perf/compare.test.ts draws
+ * 300 of the same): an unchanged build whose runs vary by 2 % exits 1 in none, and in 5.5 % where whole blocks vary by
+ * another 2 %; a real 15 % win is found in over 99.9 % of scenarios either way. So a lone `slower` near the limit on a
+ * restless host is worth a second session.
  * There is no score over the scenarios: a mean hides the call that got slower.
  *
  * Walls are over the ok runs with no stalled screenshot where every block has some (D26, stats.ts#scenarioStalls; the
@@ -51,11 +56,18 @@ export interface Block {
   json: BlockJson;
 }
 
+/** The fewest blocks a side a verdict is given on: two of each fall apart by chance once in three, three once in ten. */
+const MIN_BLOCKS = 3;
+/** The smallest change called one, in % of the median before. */
+const MIN_CHANGE_PCT = 5;
+
 export type Verdict = 'faster' | 'slower' | 'not shown';
 
 /** One scenario's runs of one build. */
 export interface Side {
   ok: number;
+  /** A block has fewer ok runs than the repeats asked for. */
+  short: boolean;
   /** The runs asked for: a session that ended early made fewer. */
   planned: number;
   /** Each block's median wall, in the order given; undefined for a block with none to time. */
@@ -121,8 +133,10 @@ const change = (before: number | undefined, after: number | undefined) => (befor
 
 function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Side {
   const pooled = blocks.flat();
+  const okRuns = (runs: Runs) => runs.filter((r) => r.status === 'ok').length;
   return {
-    ok: pooled.filter((r) => r.status === 'ok').length,
+    ok: okRuns(pooled),
+    short: blocks.some((runs) => okRuns(runs) < repeat),
     planned: repeat * blocks.length,
     blockWallMs: blocks.map((runs) => wallOf(runs, stallFree)),
     wallMs: wallOf(pooled, stallFree),
@@ -131,11 +145,13 @@ function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Si
 
 /** Whether the blocks show a change (the module's comment has the rule). */
 function verdictOf(before: Side, after: Side): Verdict {
-  const [b, a] = [before, after].map((s) => s.blockWallMs.filter((ms) => ms !== undefined));
-  if (b.length < 2 || a.length < 2 || b.length < before.blockWallMs.length || a.length < after.blockWallMs.length) return 'not shown';
+  if (before.short || after.short) return 'not shown';
+  // No block is short, so each has a wall and the pool has one.
+  const [b, a] = [before, after].map((s) => s.blockWallMs as number[]);
+  if (b.length < MIN_BLOCKS || a.length < MIN_BLOCKS) return 'not shown';
   const gap = Math.max(Math.max(...b) - Math.min(...b), Math.max(...a) - Math.min(...a));
-  const delta = after.wallMs! - before.wallMs!;
-  if (Math.abs(delta) <= gap) return 'not shown';
+  const delta = Math.abs(after.wallMs! - before.wallMs!);
+  if (delta <= gap || delta < (MIN_CHANGE_PCT / 100) * before.wallMs!) return 'not shown';
   if (Math.max(...a) < Math.min(...b)) return 'faster';
   return Math.min(...a) > Math.max(...b) ? 'slower' : 'not shown';
 }
@@ -182,7 +198,7 @@ export const exitCodeOf = (c: Comparison): 0 | 1 => (c.scenarios.some((s) => s.v
 const signed = (x: number, digits = 0) => `${x > 0 ? '+' : ''}${x.toFixed(digits)}`;
 const orDash = (x: number | undefined, text: (x: number) => string) => (x === undefined ? '—' : text(x));
 
-export function comparisonTable({ scenarios }: Comparison): string[] {
+export function comparisonTable({ before, after, scenarios }: Comparison): string[] {
   const head = ['scenario', 'ok before', 'ok after', 'wall ms before', 'wall ms after', 'Δ wall ms', 'Δ dev calls', 'Δ slept ms', 'verdict'];
   const rows = scenarios.map((s) => [
     `${s.id}${s.stallFree ? '*' : ''}`,
@@ -198,7 +214,12 @@ export function comparisonTable({ scenarios }: Comparison): string[] {
   const last = head.length - 1;
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
   const line = (cells: string[]) => cells.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : i === last ? c : c.padStart(widths[i]))).join('  ');
-  return [line(head), ...rows.map(line), ...(scenarios.some((s) => s.stallFree) ? ['* walls over the runs with no stalled screenshot'] : [])];
+  return [
+    line(head),
+    ...rows.map(line),
+    ...(scenarios.some((s) => s.stallFree) ? ['* walls over the runs with no stalled screenshot'] : []),
+    ...(Math.min(before.files.length, after.files.length) < MIN_BLOCKS ? [`no verdict: faster and slower need ${MIN_BLOCKS} blocks a side, in the order A, B, B, A, A, B`] : []),
+  ];
 }
 
 // --- the command line ---

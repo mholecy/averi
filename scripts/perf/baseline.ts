@@ -9,7 +9,7 @@ import { AndroidLab, IosLab, LAB_APP, LAB_WDA_PORT } from '../truth/lab-device.j
 import { firstLine, isError } from '../truth/replies.js';
 import { parseLabApp, type LabApp } from '../truth/schema.js';
 import { installRecorder, Recorder } from './instrument.js';
-import { averiServer, commitOf } from './session.js';
+import { averiServer, commitOf, uncleanWarning } from './session.js';
 import { fmtMs, reportTable } from './report.js';
 import { autoFellBack, configOf, selectScenarios, toolArgs, type Scenario, type Setup, type Target } from './scenarios.js';
 import {
@@ -109,6 +109,10 @@ if (!Number.isInteger(wdaPort) || wdaPort < 1024 || wdaPort > 65535) throw new E
 const target: Target = { platform, app, treeSource };
 const scenarios = selectScenarios(target, values.scenarios?.split(','));
 
+const commit = commitOf();
+const unclean = uncleanWarning(commit);
+if (unclean !== undefined) console.error(unclean);
+
 /** The environment that changes what averi runs on a device: kept in the meta, so compare.ts tells two settings apart. */
 const MEASURED_ENV = ['AVERI_IDB_HELPER', 'AVERI_IOS_SCREENSHOT'] as const;
 
@@ -129,8 +133,6 @@ async function setUp(setup: Setup): Promise<void> {
   if (lab instanceof AndroidLab) await lab.adb('shell', 'am', 'force-stop', LAB_APP[app].package);
   else await lab.simctl('terminate', device, LAB_APP[app].bundle).catch(() => undefined);
 }
-
-const commit = commitOf();
 
 // --- the server, and the recorder in the process boundary ---
 
