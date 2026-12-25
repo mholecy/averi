@@ -1,4 +1,5 @@
 import { AndroidAdapter } from '../adapters/android.js';
+import { AndroidReader } from '../adapters/android-reader.js';
 import { IosAdapter } from '../adapters/ios.js';
 import { DEFAULT_IOS_TREE_SOURCE, type IosTreeSourceSetting } from '../adapters/ios-node.js';
 import { createIosTreeSource, type IosTreeSourceDeps } from '../adapters/ios-tree-source.js';
@@ -46,10 +47,11 @@ export type AdapterFactory = (
  * is the one piece of wiring they cannot see. Which backend serves a kind
  * is NOT decided here — adapters/ios-tree-source.ts owns that; this only
  * hands it the bound device id — and, to Android's parser, the draw order's
- * judgement it asks before widening a node (adapters/types.ts#DrawnOverStrip).
+ * judgement it asks before widening a node (adapters/types.ts#DrawnOverStrip), and to Android's adapter the reader of
+ * its trees, one per adapter (ADR 0050): building it starts no process, the first tree read does.
  */
 export const defaultFactory: AdapterFactory = (platform, deviceId, opts) => {
-  if (platform === 'android') return new AndroidAdapter({ serial: deviceId, drawnOverStrip });
+  if (platform === 'android') return new AndroidAdapter({ serial: deviceId, drawnOverStrip, reader: new AndroidReader({ serial: deviceId }) });
   // The registry hands over the resolved kind (kindFor); the fallback only
   // serves a direct caller of the factory, and names the same default.
   return iosAdapterFor(deviceId, opts?.treeSource ?? DEFAULT_IOS_TREE_SOURCE);

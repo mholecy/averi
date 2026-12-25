@@ -2,14 +2,15 @@ import type { execFile as ExecFileFn } from 'node:child_process';
 import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { basename } from 'node:path';
 import { promisify } from 'node:util';
+import { ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
 import { IDB_HELPER_CALL_END, IDB_HELPER_CALL_START, type IdbHelperCall } from '../../src/adapters/idb.js';
 import { SLEEP_OWNER } from '../differential/clock.js';
 import type { DeviceCall, Sleep, Window } from './stats.js';
 
 /**
  * What the performance baseline (baseline.ts) counts, and how it sees it with nothing in src/ injected: averi reaches
- * the device through three doors, and the harness stands in each for the length of one tool call — and a fourth, the
- * idb helper, publishes its calls itself.
+ * the device through three doors, and the harness stands in each for the length of one tool call — and two processes
+ * that serve calls themselves, the idb helper and Android's tree reader, publish them.
  *
  * - Processes: every adb, simctl, idb (and the OCR recognizer, swiftc, lsof) goes through `child_process.execFile`.
  *   `recordingExecFile` wraps it, and `installRecorder` puts the wrapper into the builtin module and
@@ -22,9 +23,12 @@ import type { DeviceCall, Sleep, Window } from './stats.js';
  *   channels, and `recordHelperCalls` records it as the `idb` call it stands for (`idb ui describe-all`,
  *   `via: helper`), so a breakdown still names it. The helper's own start is a server, as WDA's xcodebuild is, and is
  *   not counted.
+ * - The Android reader (ADR 0050): a tree it serves is published on src/adapters/android-reader.ts's channels, and
+ *   `recordHelperCalls` records it as `READER_LABEL`, `via: helper`, beside the `adb exec-out uiautomator dump` it
+ *   stands for. A read it could not serve is not ok there, and the dump that followed is counted as a process.
  * - Sleeps: averi has one sleep owner, src/util/sleep.ts ("waits, not sleeps"), and it is the only `setTimeout` in
- *   src/ outside the process shutdown and the idb helper's deadlines (src/adapters/idb-helper.ts: a request's timeout and a
- *   start's ready deadline — bounds, not sleeps). `recordingSetTimeout` tells its timers from every other one (the
+ *   src/ outside the process shutdown and the helpers' deadlines (src/adapters/idb-helper.ts, android-reader-protocol.ts: a
+ *   request's timeout and a start's ready deadline — bounds, not sleeps). `recordingSetTimeout` tells its timers from every other one (the
  *   MCP SDK's, node's) by the stack, as scripts/differential/clock.ts does, and records each with the file:line that called `sleep` — the
  *   settle or poll a D row names. Nothing is faked: the timer runs for its real length.
  *
@@ -156,9 +160,13 @@ export function recordingExecFile(original: typeof ExecFileFn, rec: Recorder): t
   return wrapped as unknown as typeof ExecFileFn;
 }
 
+/** A tree the Android reader served, in the breakdown. */
+export const READER_LABEL = 'adb reader tree';
+
 /**
- * Record each call the idb helper serves (D7a), labelled as the CLI call would be (classify) and marked `via: helper`;
- * returns the unsubscribe. The end is published with the start's own object, so that object keys the record.
+ * Record each call the idb helper serves (D7a), labelled as the CLI call would be (classify), and each tree the Android
+ * reader does (`READER_LABEL`), both marked `via: helper`; returns the unsubscribe. The end is published with the
+ * start's own object, so that object keys the record.
  */
 export function recordHelperCalls(rec: Recorder): () => void {
   const open = new WeakMap<object, ReturnType<Recorder['call']>>();
@@ -166,12 +174,17 @@ export function recordHelperCalls(rec: Recorder): () => void {
     const { kind, label } = classify('idb', (m as IdbHelperCall).argv);
     open.set(m as object, rec.call(kind, label, 'helper'));
   };
-  const onEnd = (m: unknown) => open.get(m as object)?.((m as IdbHelperCall).ok === true);
+  const onRead = (m: unknown) => void open.set(m as object, rec.call('adb', READER_LABEL, 'helper'));
+  const onEnd = (m: unknown) => open.get(m as object)?.((m as IdbHelperCall | AndroidReaderCall).ok === true);
   IDB_HELPER_CALL_START.subscribe(onStart);
   IDB_HELPER_CALL_END.subscribe(onEnd);
+  ANDROID_READER_CALL_START.subscribe(onRead);
+  ANDROID_READER_CALL_END.subscribe(onEnd);
   return () => {
     IDB_HELPER_CALL_START.unsubscribe(onStart);
     IDB_HELPER_CALL_END.unsubscribe(onEnd);
+    ANDROID_READER_CALL_START.unsubscribe(onRead);
+    ANDROID_READER_CALL_END.unsubscribe(onEnd);
   };
 }
 
@@ -245,7 +258,7 @@ export function recordingSetTimeout(original: typeof setTimeout, rec: Recorder, 
 }
 
 /**
- * Put the three wrappers in, and the idb helper's subscriber, for the rest of the process. Called after the harness's
+ * Put the three wrappers in, and the helpers' subscriber, for the rest of the process. Called after the harness's
  * own imports: scripts/truth/lab-device.ts binds `promisify(execFile)` at load, and stays on the original.
  */
 export function installRecorder(rec: Recorder): void {

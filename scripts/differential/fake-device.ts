@@ -497,4 +497,6 @@ export function installFakeDevice(): void {
   // No idb helper (D7a, src/adapters/idb-helper.ts): it is a spawned Python, not an execFile, so this fake could not
   // answer it — and the call log pins the CLI's argv per call. Every idb call stays the CLI.
   process.env.AVERI_IDB_HELPER = 'off';
+  // Nor the Android reader (ADR 0050), a spawned `adb shell` for the same reason: every tree is a `uiautomator dump`.
+  process.env.AVERI_ANDROID_READER = 'off';
 }

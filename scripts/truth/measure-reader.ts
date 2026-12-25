@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { hostPaths } from '../release/clean-log.js';
 import { isMain } from '../is-main.js';
-import { AndroidReader, boundedExec, boundsOf, buildReader, compareTrees, detachedExec, QUIET_MS, READER_PROCESS, ReaderFailure, ReaderRun, spawnReader, treeText, type Comparison, type TreeRead } from './android-reader.js';
+import { READER_JAR_BASE64 } from '../../src/adapters/android-reader-jar.js';
+import { QUIET_MS, READER_PROCESS, ReaderFailure, spawnReader, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
+import { AndroidReader, boundedExec, boundsOf, compareTrees, detachedExec, ReaderRun, treeText, type Comparison } from './android-reader.js';
 import { RN_APK_PATH } from './batch/android-rn.js';
 import { STANDING_EXIT } from './batch/standing.js';
 import { failsIn, firstLineOf, messageOf, parseVerdictLine, SUMMARY_MARKER, verdictLine, type Verdict } from './batch/words.js';
@@ -17,7 +19,7 @@ import { keepBetter } from './measure-records.js';
 import { LAB_APPS, labId, type LabApp, type LabState } from './schema.js';
 
 /**
- * Backlog A251's spike on a running lab emulator: does a process that holds UiAutomation (android-reader.ts) replace
+ * The shipped Android reader (ADR 0050, src/adapters/android-reader-jar.ts) on a running lab emulator: does it replace
  * `uiautomator dump`, safely? One command, run by the owner with the emulator up and both lab apps on it:
  *
  *   npm run truth:measure:android-reader -- --serial <lab emulator> [--out <dir>]
@@ -32,7 +34,7 @@ import { LAB_APPS, labId, type LabApp, type LabState } from './schema.js';
  * Exit 0: every leg PASSed; 1 a FAIL; 2 refused; 3 a leg could not tell, or a WARN; 130 interrupted.
  */
 export const READER_RECORDS = 'docs/truth/live-records/android-reader';
-const REMOTE = '/data/local/tmp/averi-reader-spike.jar';
+const REMOTE = '/data/local/tmp/averi-reader-measured.jar';
 /** The emulator never taken unasked. */
 const NOT_UNASKED = 'emulator-5554';
 
@@ -825,7 +827,8 @@ async function main(): Promise<number> {
 
   const lines: string[] = [];
   try {
-    const jar = await buildReader(join(out, 'build'), (file, args, env) => promisify(execFile)(file, args, { env, timeout: 120_000 }));
+    const jar = join(out, 'averi-reader.jar');
+    writeFileSync(jar, Buffer.from(READER_JAR_BASE64, 'base64'));
     await run.push(jar);
     const catalog = await loadCatalog();
     const navigation = await labs.native.navigation();

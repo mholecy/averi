@@ -1,0 +1,298 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeReaderChild } from '../helpers/reader-child.js';
+import { AndroidReader, ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, androidReaderDisabled, IDLE_MS, killAndroidReadersOnExit, READER_PATH, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
+import { READER_JAR_BASE64, READER_JAR_SHA256 } from '../../src/adapters/android-reader-jar.js';
+import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
+
+const XML = '<hierarchy rotation="0"/>';
+const answered = `ok connect=0 connection=1 quiet=0 walk=1 during=0 events=0 bytes=${XML.length}\n${XML}\n`;
+const failing = (kind: string) => `error kind=${kind} bytes=1\nx\n`;
+const SWITCH = process.env.AVERI_ANDROID_READER;
+
+beforeEach(() => {
+  delete process.env.AVERI_ANDROID_READER;
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  if (SWITCH === undefined) delete process.env.AVERI_ANDROID_READER;
+  else process.env.AVERI_ANDROID_READER = SWITCH;
+});
+
+/** A device of API `sdk` with the reader's file `there` or not; each start takes the next of `children`. */
+function setup(o: { sdk?: number; there?: boolean; children?: (() => FakeReaderChild)[]; exec?: ExecFn } = {}) {
+  const calls: string[] = [];
+  const stdins: (string | undefined)[] = [];
+  const said: string[] = [];
+  const started: FakeReaderChild[] = [];
+  const children = o.children ?? [() => new FakeReaderChild({ read: answered, release: 'ok bytes=0\n\n' })];
+  const exec: ExecFn = o.exec ?? (async (_cmd, args, opts) => {
+    calls.push(args.slice(3).join(' '));
+    stdins.push(opts?.stdin);
+    return { stdout: Buffer.from(args[3].startsWith('getprop') ? `${o.sdk ?? 33}\n${o.there === false ? 'absent' : 'there'}\n` : ''), stderr: '' };
+  });
+  const reader = new AndroidReader({
+    serial: 'S',
+    exec,
+    spawn: () => {
+      const child = children[Math.min(started.length, children.length - 1)]();
+      started.push(child);
+      return child;
+    },
+    log: (line) => said.push(line),
+  });
+  const dump = vi.fn(async () => 'dumped');
+  /** A read, and what of the start or the end it set off. */
+  const read = async (opts?: Parameters<AndroidReader['tree']>[1]) => {
+    const xml = reader.tree(dump, opts);
+    await vi.advanceTimersByTimeAsync(0);
+    return xml;
+  };
+  return { reader, dump, read, calls, stdins, said, started };
+}
+
+describe('the start', () => {
+  it('is set off by the first read, which the dump serves without waiting for it; the next read is the reader’s', async () => {
+    const { read, calls, started, dump } = setup();
+    expect(calls).toEqual([]);
+    expect(await read()).toBe('dumped');
+    expect(started).toHaveLength(1);
+    expect(await read()).toBe(XML);
+    expect(started[0].asked).toEqual(['r1 read 1000 -1 10000']);
+    expect(dump).toHaveBeenCalledOnce();
+  });
+
+  it('pushes the jar, checked against its hash, only where the device lacks it', async () => {
+    const there = setup();
+    await there.read();
+    expect(there.calls).toHaveLength(1);
+    const absent = setup({ there: false });
+    await absent.read();
+    expect(absent.calls).toHaveLength(2);
+    expect(absent.stdins).toEqual([undefined, READER_JAR_BASE64]);
+    for (const word of ['base64 -d', READER_JAR_SHA256, 'chmod 444', `mv -f $t ${READER_PATH}`]) expect(absent.calls[1]).toContain(word);
+    expect(READER_PATH).toContain(READER_JAR_SHA256.slice(0, 16));
+  });
+
+  it('below API 33 there is none: the dump alone, asked once and silently', async () => {
+    const { read, calls, started, said } = setup({ sdk: 32 });
+    for (let i = 0; i < 4; i++) expect(await read()).toBe('dumped');
+    expect({ calls: calls.length, started, said }).toEqual({ calls: 1, started: [], said: [] });
+  });
+
+  it('a device that does not answer is no failure: asked again at each read', async () => {
+    let asked = 0;
+    const { read, said } = setup({
+      exec: async () => {
+        asked++;
+        throw new ExecError({ command: 'adb', exitCode: 1, stderr: 'error: device offline' });
+      },
+    });
+    for (let i = 0; i < 4; i++) await read();
+    expect(asked).toBe(4);
+    expect(said).toEqual([]);
+  });
+
+  it('off after two failed starts in a row, said once', async () => {
+    const { read, started, said } = setup({ children: [() => new FakeReaderChild({}, { hello: false, deaf: true })] });
+    for (let i = 0; i < 4; i++) {
+      expect(await read()).toBe('dumped');
+      await vi.advanceTimersByTimeAsync(15_000);
+    }
+    expect(started).toHaveLength(2);
+    expect(started.map((c) => c.signals)).toEqual([['SIGKILL'], ['SIGKILL']]);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/^averi: device S: android reader off for this process \(2 failures in a row, the last: no-answer.*uiautomator dump/);
+  });
+});
+
+describe('a read', () => {
+  it('counts its quiet from the END of the last action, a failed one too; one under way is no age at all', async () => {
+    const { reader, read, started } = setup();
+    await read();
+    let end!: () => void;
+    const acting = reader.acting(() => new Promise<void>((r) => (end = r)));
+    await vi.advanceTimersByTimeAsync(700);
+    await read();
+    end();
+    await acting;
+    await vi.advanceTimersByTimeAsync(300);
+    await read();
+    await reader.acting(() => Promise.reject(new Error('x'))).catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(20);
+    await read();
+    expect(started[0].asked).toEqual(['r1 read 1000 0 10000', 'r2 read 1000 300 10000', 'r3 read 1000 20 10000']);
+  });
+
+  it('gives a caller’s shorter wait', async () => {
+    const { read, started } = setup();
+    await read();
+    await read({ waitMs: 5_000 });
+    expect(started[0].asked).toEqual(['r1 read 1000 -1 5000']);
+  });
+
+  it('what the reader could not read is said in the dump’s words, and is no failure', async () => {
+    for (const [kind, words] of [['null-root', 'ERROR: null root node returned by UiTestAutomationBridge.'], ['not-quiet', 'ERROR: could not get idle state.']]) {
+      const { read, dump, said } = setup({ children: [() => new FakeReaderChild({ read: failing(kind) })] });
+      await read();
+      for (let i = 0; i < 3; i++) expect(await read()).toBe(words);
+      expect(dump).toHaveBeenCalledOnce();
+      expect(said).toEqual([]);
+    }
+  });
+
+  it('that fails is a dump, the reader ended before it; two in a row turn it off', async () => {
+    const events: string[] = [];
+    const child = () => {
+      const c = new FakeReaderChild({ read: failing('failed') });
+      c.on('close', () => events.push('ended'));
+      return c;
+    };
+    const { reader, dump, read, started, said } = setup({ children: [child] });
+    dump.mockImplementation(async () => (events.push('dump'), 'dumped'));
+    for (let i = 0; i < 6; i++) expect(await read()).toBe('dumped');
+    // Start, fail, start, fail, then the dump alone.
+    expect(events).toEqual(['dump', 'ended', 'dump', 'dump', 'ended', 'dump', 'dump', 'dump']);
+    expect(started).toHaveLength(2);
+    expect(said).toHaveLength(1);
+    await reader.dispose();
+  });
+
+  it('an answer between two failures keeps it on', async () => {
+    let n = 0;
+    const flaky = () => {
+      const c = new FakeReaderChild({ read: answered });
+      const write = c.stdin.write;
+      c.stdin.write = (line: string) => (++n % 2 === 0 ? c.emit('close', 137) : write(line));
+      return c;
+    };
+    const { read, said } = setup({ children: [flaky] });
+    for (let i = 0; i < 12; i++) expect(['dumped', XML]).toContain(await read());
+    expect(n).toBeGreaterThan(5);
+    expect(said).toEqual([]);
+  });
+
+  it('with no answer in its bound kills the reader, on the device too, then dumps', async () => {
+    const { reader, dump, read, started, calls } = setup({ children: [() => new FakeReaderChild({}, { deaf: true })] });
+    await read();
+    const hung = reader.tree(dump);
+    await vi.advanceTimersByTimeAsync(14_900);
+    expect(dump).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(await hung).toBe('dumped');
+    expect(started[0].signals).toEqual(['SIGKILL']);
+    expect(calls.at(-1)).toBe('grep -q AveriReader /proc/41/cmdline && kill -9 41');
+  });
+
+  it('with UiAutomation held by another process waits past an idle reader’s hold, then dumps, and never turns the reader off', async () => {
+    const { reader, dump, read, said, started } = setup({ children: [() => new FakeReaderChild({ read: failing('busy') })] });
+    for (let i = 0; i < 4; i++) {
+      await read();
+      const calls = dump.mock.calls.length;
+      const busy = reader.tree(dump);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
+      expect(dump).toHaveBeenCalledTimes(calls);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(await busy).toBe('dumped');
+    }
+    expect(started).toHaveLength(4);
+    expect(said).toEqual([]);
+  });
+
+  it('waits for the one before it: no dump beside a read, no read beside a dump', async () => {
+    const { reader, read, started } = setup({ children: [() => new FakeReaderChild({})] });
+    await read();
+    let dumped!: (s: string) => void;
+    const slow = reader.tree(() => new Promise((r) => (dumped = r)), { byDump: true });
+    const next = reader.tree(async () => 'never');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started[0].asked).toEqual(['r1 release']);
+    started[0].say('averi r1 ok bytes=0\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(started[0].asked).toHaveLength(1);
+    dumped('dumped');
+    expect(await slow).toBe('dumped');
+    await vi.advanceTimersByTimeAsync(0);
+    started[0].say(`averi r2 ${answered}`);
+    expect(await next).toBe(XML);
+  });
+
+  it('rejects as its dump does, and the next is read', async () => {
+    const { reader, read } = setup();
+    await expect(reader.tree(() => Promise.reject(new Error('dump')))).rejects.toThrow('dump');
+    expect(await read()).toBe(XML);
+  });
+
+  it('by the dump lets UiAutomation go first and keeps the reader', async () => {
+    const { read, started, dump } = setup();
+    await read();
+    expect(await read({ byDump: true })).toBe('dumped');
+    expect(started[0].asked).toEqual(['r1 release']);
+    expect(await read()).toBe(XML);
+    expect(dump).toHaveBeenCalledTimes(2);
+    expect(started).toHaveLength(1);
+  });
+
+  it('is published for whoever counts reads, with whether it was answered', async () => {
+    const seen: string[] = [];
+    const [start, end] = [() => seen.push('start'), (m: unknown) => seen.push(`end ${(m as AndroidReaderCall).ok}`)];
+    ANDROID_READER_CALL_START.subscribe(start);
+    ANDROID_READER_CALL_END.subscribe(end);
+    try {
+      const { read } = setup({ children: [() => new FakeReaderChild({ read: answered }), () => new FakeReaderChild({ read: failing('failed') })] });
+      await read();
+      await read();
+      const failed = setup({ children: [() => new FakeReaderChild({ read: failing('failed') })] });
+      await failed.read();
+      await failed.read();
+    } finally {
+      ANDROID_READER_CALL_START.unsubscribe(start);
+      ANDROID_READER_CALL_END.unsubscribe(end);
+    }
+    expect(seen).toEqual(['start', 'end true', 'start', 'end false']);
+  });
+});
+
+describe('the end', () => {
+  it('AVERI_ANDROID_READER=off, read at each call: nothing is started, a reader that runs is ended before the dump', async () => {
+    expect(androidReaderDisabled({ AVERI_ANDROID_READER: 'off' })).toBe(true);
+    process.env.AVERI_ANDROID_READER = 'off';
+    const { read, calls, started } = setup();
+    expect(await read()).toBe('dumped');
+    expect(calls).toEqual([]);
+    delete process.env.AVERI_ANDROID_READER;
+    await read();
+    const closed = vi.fn();
+    started[0].on('close', closed);
+    process.env.AVERI_ANDROID_READER = 'off';
+    expect(await read()).toBe('dumped');
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('dispose ends the reader, and one still starting; none is started after', async () => {
+    const { reader, read, started } = setup();
+    const closed = vi.fn();
+    await read();
+    started[0].on('close', closed);
+    await reader.dispose();
+    expect(closed).toHaveBeenCalledOnce();
+    expect(await read()).toBe('dumped');
+    expect(started).toHaveLength(1);
+
+    const slow = setup({ children: [() => new FakeReaderChild({}, { hello: false })] });
+    await slow.read();
+    slow.started[0].on('close', closed);
+    await slow.reader.dispose();
+    slow.started[0].say('averi hello ok pid=9 sdk=33 bytes=0\n\n');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(closed).toHaveBeenCalledTimes(2);
+    expect(slow.said).toEqual([]);
+  });
+
+  it('the process’s exit kills what dispose did not reach', async () => {
+    const { read, started } = setup();
+    await read();
+    killAndroidReadersOnExit();
+    expect(started[0].signals).toEqual(['SIGKILL']);
+  });
+});

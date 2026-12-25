@@ -114,7 +114,7 @@ const unclean = uncleanWarning(commit);
 if (unclean !== undefined) console.error(unclean);
 
 /** The environment that changes what averi runs on a device: kept in the meta, so compare.ts tells two settings apart. */
-const MEASURED_ENV = ['AVERI_IDB_HELPER', 'AVERI_IOS_SCREENSHOT'] as const;
+const MEASURED_ENV = ['AVERI_ANDROID_READER', 'AVERI_IDB_HELPER', 'AVERI_IOS_SCREENSHOT'] as const;
 
 // --- the device and the config ---
 

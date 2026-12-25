@@ -4,6 +4,7 @@ import { sleep } from '../../src/util/sleep.js';
 import { classify, Recorder, recordHelperCalls, recordingExecFile, recordingFetch, recordingSetTimeout } from '../../scripts/perf/instrument.js';
 import type { ExecFn } from '../../src/adapters/exec.js';
 import { runIdb } from '../../src/adapters/idb.js';
+import { ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
 import type { IdbHelper } from '../../src/adapters/idb-helper.js';
 
 // instrument.ts: the baseline's wrappers over the process boundary (child_process.execFile, fetch) and averi's sleep
@@ -289,6 +290,26 @@ describe('recordHelperCalls — a call the idb helper serves is no process, and 
       stop();
       if (saved === undefined) delete process.env.DEVELOPER_DIR;
       else process.env.DEVELOPER_DIR = saved;
+    }
+  });
+
+  it('records a tree the Android reader served (ADR 0050), and one it did not as not ok', () => {
+    const c = clock();
+    const rec = new Recorder(c.now);
+    const stop = recordHelperCalls(rec);
+    try {
+      rec.begin();
+      for (const ok of [true, false]) {
+        const call: AndroidReaderCall = {};
+        ANDROID_READER_CALL_START.publish(call);
+        c.set(7);
+        call.ok = ok;
+        ANDROID_READER_CALL_END.publish(call);
+      }
+      const read = { kind: 'adb', label: 'adb reader tree', endMs: 7, via: 'helper' };
+      expect(rec.end().calls).toEqual([{ ...read, startMs: 0, ok: true }, { ...read, startMs: 7, ok: false }]);
+    } finally {
+      stop();
     }
   });
 

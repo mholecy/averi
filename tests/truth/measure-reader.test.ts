@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import type { AndroidReader, TreeRead } from '../../scripts/truth/android-reader.js';
-import { ReaderFailure } from '../../scripts/truth/android-reader.js';
+import type { AndroidReader } from '../../scripts/truth/android-reader.js';
+import { ReaderFailure, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
 import { appsMissing, appsOf, askedOf, dotsIn, exitOf, GO, judge, LEG_RUNS, LEGS, median, onInterrupt, serialOf, settingsLine, settingsOf, watchCommand, type Ground, type Leg, type LegLab } from '../../scripts/truth/measure-reader.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
