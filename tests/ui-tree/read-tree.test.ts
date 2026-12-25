@@ -667,6 +667,23 @@ describe('pollTree — a handed-on first sample (ADR 0030)', () => {
     }
   });
 
+  // A247: the predicate judges each tree by itself, so nothing needs the two snapshots apart. Only the round after the
+  // handed one changes: the poll's own cadence does not.
+  it('afterHandedMiss `read`: the fresh read follows the missed handed round at once, and later rounds keep the pause', async () => {
+    useVirtualTime();
+    resetSleeps();
+    try {
+      const now = performance.now();
+      const { adapter, reads } = counting();
+      const described = handing({ tree, startedAt: now - 100, endedAt: now });
+      await pollTree(adapter, () => undefined, { timeoutMs: 300, pollMs: 500, first: described.first, afterHandedMiss: 'read' });
+      expect(reads()).toBe(2);
+      expect(sleeps).toEqual([500]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A handed read stamped after now (it ended "5 s from now", a `first` whose span is on another clock than the
   // poll's): nothing has passed, so the pause is the 100 ms read's 400 — not 5 s longer.
   it('a handed read that ends after now: the pause is its read\'s, never lengthened', async () => {

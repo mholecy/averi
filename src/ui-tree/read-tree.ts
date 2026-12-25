@@ -144,6 +144,13 @@ export interface PollOptions {
    * decide is `pollTree`'s rule: only a value ends the poll on it.
    */
   first?: FirstSample;
+  /**
+   * What follows a handed round that did not end the poll. `pause` (the default): the pause its read is owed, as after
+   * any round — for a predicate that compares two reads (the settle), whose snapshots must lie apart. `read`: the fresh
+   * read at once — for a predicate that judges each tree by itself (a detect, a wait, an assert, a presence probe),
+   * where the pause only delays the read that decides.
+   */
+  afterHandedMiss?: 'pause' | 'read';
   /** Told of each fresh read, beside what the predicate sees (`PollObserver`). */
   observer?: PollObserver;
 }
@@ -383,7 +390,8 @@ export interface PollRound {
  *   overwrite, so it propagates) — is discarded, nothing of it reaches the
  *   outcome (`treesRead`, `lastTree`, `undecidedTree` count fresh reads only),
  *   the deadline is not checked, and the first fresh read follows the pause
- *   `pauseAfterRead` gives after the handed read, counted from when it ended.
+ *   `pauseAfterRead` gives after the handed read, counted from when it ended
+ *   — or at once, where the caller compares no two reads (`afterHandedMiss`).
  *   So a handed read is a positive verdict or a first sample, never an absence
  *   and never the sole evidence of a timeout.
  * - An observer (`opts.observer`, A31: `PollObserver`) is told of each fresh
@@ -421,11 +429,13 @@ export async function pollTree<T>(
     if (verdict !== undefined && verdict !== Undecided) {
       return { timedOut: false, value: verdict };
     }
-    // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
-    // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
-    // clock than monotonicNow): never a longer pause.
-    const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
-    await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt) - sinceEnded));
+    if (opts.afterHandedMiss !== 'read') {
+      // The fresh read starts as if the handed read had been this poll's previous round: pauseAfterRead of its read,
+      // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
+      // clock than monotonicNow): never a longer pause.
+      const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
+      await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt) - sinceEnded));
+    }
   }
   for (;;) {
     const readStart = monotonicNow();

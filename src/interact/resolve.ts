@@ -489,7 +489,8 @@ export async function resolvePresent(
   const outcome = await pollTree(adapter, (tree) => resolveNow(tree, target, opts), {
     timeoutMs,
     pollMs: opts.pollMs ?? DEFAULT_POLL_MS,
-    ...(opts.first !== undefined && { first: opts.first }),
+    // One sighting is enough, so no two reads are compared: a handed miss is followed by the fresh look at once.
+    ...(opts.first !== undefined && { first: opts.first, afterHandedMiss: 'read' as const }),
   });
   if (!outcome.timedOut) return outcome.value;
   throw await notFound(adapter, target, { timeoutMs, timeoutFixed: opts.timeoutFixed }, outcome);

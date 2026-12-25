@@ -18,6 +18,7 @@ import {
   readErrorLine,
   Undecided,
   type FirstSample,
+  type PollOptions,
 } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import type { Eyes } from '../ui-tree/eyes.js';
@@ -955,7 +956,12 @@ export class FlowEngine {
       // The rung's last read may answer it (ADR 0030): a rung that ended in a `wait:` or an assert, with no action
       // since, read the screen it left — D0's cold ensure read the same screen again 2.2 s later. Taken only as a
       // `yes`, never on a detect that asks an absence; anything else reads fresh.
-      probe = await this.detects(state.detect, grace, { first: this.handedFor(state.detect) });
+      // After a FAILED rung the ladder escalates on one look (grace 0), so that look keeps the pause after a handed
+      // miss: the state may still show in it, and the next rung may be the wipe.
+      probe = await this.detects(state.detect, grace, {
+        first: this.handedFor(state.detect),
+        afterHandedMiss: failed ? 'pause' : 'read',
+      });
       if (probe.answer === 'yes') {
         this.log(`state ${name}`, `reached after ${flow}`);
         return;
@@ -1145,7 +1151,9 @@ export class FlowEngine {
    *
    * `first` is a read handed on to the probe (ADR 0030; the ladder's
    * entry check passes `handedToLook`, its re-detect after a rung
-   * `handedFor`): it may answer `yes` and nothing else, see below.
+   * `handedFor`): it may answer `yes` and nothing else, see below. When it
+   * does not, the fresh read follows at once, unless `afterHandedMiss` says
+   * `pause` (the ladder's look after a failed rung).
    *
    * `holdMs` (D2, docs/adr/0033-a-held-rendered-no-ends-the-second-look-
    * before-a-cheap-rung.md; passed only by the second look when no wipe lies
@@ -1165,7 +1173,12 @@ export class FlowEngine {
   private async detects(
     cond: Condition,
     windowMs: number,
-    { look, first, holdMs }: { look?: 'second look'; first?: FirstSample; holdMs?: number } = {},
+    {
+      look,
+      first,
+      afterHandedMiss = 'read',
+      holdMs,
+    }: { look?: 'second look'; first?: FirstSample; afterHandedMiss?: PollOptions['afterHandedMiss']; holdMs?: number } = {},
   ): Promise<Detection> {
     const subject = `${describeCondition(cond)} treated as not detected${look === undefined ? '' : ` (${look} over ${formatSeconds(windowMs)})`}`;
     // Trees that held something rendered, and the last bare one's shape —
@@ -1198,7 +1211,7 @@ export class FlowEngine {
         {
           timeoutMs: windowMs,
           pollMs: this.pollMs,
-          ...(first !== undefined && { first }),
+          ...(first !== undefined && { first, afterHandedMiss }),
           // A failed read restarts the hold (HoldTracker.observe): pollTree shows the predicate only the reads that
           // returned a tree, and tells its observer of the others (A31, ui-tree/read-tree.ts#PollObserver).
           ...(hold !== undefined && {
@@ -1884,7 +1897,11 @@ export class FlowEngine {
     what: string,
     { cond, first }: { cond?: Condition; first?: FirstSample } = {},
   ): Promise<T> {
-    const outcome = await pollTree(this.adapter, fn, { timeoutMs, pollMs: this.pollMs, ...(first !== undefined && { first }) });
+    const outcome = await pollTree(this.adapter, fn, {
+      timeoutMs,
+      pollMs: this.pollMs,
+      ...(first !== undefined && { first, afterHandedMiss: 'read' as const }),
+    });
     if (!outcome.timedOut) return outcome.value;
     const lastTree = await markedForMiss(this.adapter, outcome, cond === undefined ? undefined : missedElement(cond));
     throw waitTimeoutError(cond, what, timeoutMs, lastReadOf(outcome, lastTree));

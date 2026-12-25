@@ -132,7 +132,7 @@ export interface TimedOut<M> {
 export interface VerdictPollOptions<M> {
   timeoutMs: number;
   pollMs: number;
-  /** A handed-on read (ui-tree/read-tree.ts#PollOptions.first): only a pass ends the poll on it. */
+  /** A handed-on read (ui-tree/read-tree.ts#PollOptions.first): only a pass ends the poll on it, and a miss reads at once. */
   first?: FirstSample;
   observer?: PollObserver;
   /**
@@ -173,7 +173,7 @@ export async function pollVerdicts<M>(
       finding.found(verdict.miss);
       return undefined;
     },
-    { timeoutMs, pollMs, ...(first !== undefined && { first }), ...(observer !== undefined && { observer }) },
+    { timeoutMs, pollMs, ...(first !== undefined && { first, afterHandedMiss: 'read' as const }), ...(observer !== undefined && { observer }) },
   );
   if (!outcome.timedOut) return outcome.value.pass ? { pass: true, detail: outcome.value.detail } : { pass: false, detail: outcome.value.detail };
   const miss = finding.last;

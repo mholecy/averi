@@ -116,7 +116,7 @@ Each use is one of two things.
 
 ## Costs accepted
 
-- (C1) A handed round that does not decide pays the pause before the fresh read where there was none: a 0 ms detect
+- (C1) (Amended, A247: by a settle, and the look after a failed rung, only.) A handed round that does not decide pays the pause before the fresh read where there was none: a 0 ms detect
   window (the last rung's re-detect) on Android ~150 ms less the few ms since the read ended; on idb up to pollMs −
   the read (~333 ms under the engine's 500). Paid only when the rung's last read does not answer the detect.
 - (C2) One extra predicate evaluation per handed round (CPU, sub-millisecond on a lab tree).
@@ -192,7 +192,7 @@ first step, present, 3 → 2; a platform override's optional tap, present, 2 →
 absent ~3 → 1; `wait:` → `branch:` → `tap:` 4 → 3. Pinned in tests/flow/read-handoff.test.ts and
 tests/ui-tree/read-handoff.test.ts.
 
-**Cost.** C1's pause, paid when the handed round misses (`wait:` → an optional tap whose element is absent, or
+**Cost** (gone since A247: the probe reads at once). C1's pause, paid when the handed round misses (`wait:` → an optional tap whose element is absent, or
 appears only after the wait's read).
 
 **Residual.** R1 applies to the handed sighting: an interstitial that leaves between the wait's read and the tap is
@@ -229,3 +229,10 @@ found the state at 6.9 s. So while a wipe follows the running rung (`flow/wipes-
 the rung reads as it did before this amendment: its asserts take the kept read once, its `wait:`s and the entry detects
 of its `requires:` take nothing, and an inner ladder's final wait keeps nothing. Pinned in
 tests/flow/read-handoff-wipe.test.ts.
+
+**No pause after a handed miss.** The pause C1 charged keeps two snapshots apart for a settle that compares them. A
+detect, a `wait:`, an element assert and the optional probe judge each tree by itself, so their fresh read now follows a
+handed miss at once (`ui-tree/read-tree.ts#PollOptions.afterHandedMiss`: `read`); the settle keeps the default, `pause`.
+One detect keeps it too: the ladder's look after a FAILED rung, a single read the ladder escalates on. There the pause
+is time the state may still show in, and without it a state that shows 300 ms late met the wipe. Pinned in
+tests/flow/handed-miss-pause.test.ts.
