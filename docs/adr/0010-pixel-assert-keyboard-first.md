@@ -1916,8 +1916,8 @@ flush check's probe follows the same rule. A stroke with an end off every such n
 drag, which cancels the press, so tall full-width rows keep scrolling. Once the read after such a stroke finds the whole
 tree as it was, and no stroke of the call has changed it, it is not repeated: the call ends on D90's `clickable` stop,
 with its own words (`src/interact/scroll-text.ts#untoldPressText`): the swipe moved nothing and may have
-pressed the node, by name; look at the screen, then the same direction again if the node did not react, or the other
-axis if the scroll view scrolls that way. It claims no end of the content, which one stroke does not prove. A target cut
+pressed the node, by name; look at the screen, then the same direction again if the node did not react, the opposite one if
+that stops here too, or the other axis if the scroll view scrolls that way. It claims no end of the content, which one stroke does not prove. A target cut
 in the frame keeps its diagnosis: taller or wider than its scroll view, no scroll shows it whole, and no direction is
 offered; else both causes (the swipes do not scroll it, or a layout defect) and only the directions toward its cut
 edges. A list a stroke has moved ends as before, after two strokes that change nothing;
@@ -1935,7 +1935,10 @@ the reply says which way to ask. So too a first stroke that something ate (a sna
 second, which would have scrolled, is not sent, and the caller has to ask again. (4) A bound reached
 first (`maxSwipes: 1`) says the bound, not the press. (5) The no-lane stop has no lab cell: unit- and round-pinned only. (6) No simulator run has been made. Unit tests pin idb's half on
 built flat trees, the lane only, and WDA's on built trees of unclipped frames whose scroll view tells no axis: the lane,
-and the no-lane stop.
+and the no-lane stop. (7) A lane beside a nested scroll view of untold axis is not taken: the drag is the nested one's, a
+vertical list as well as a row, and which it is the tree does not tell. Where it is a row and has no lane, the first
+stroke may press as before. (8) A lane may lie in the zone of Android's back gesture (x 1041 of 1080 beside 63-px margins,
+the zone 82 px): the gesture is a sideways drag and the stroke an upright one, which is not measured there.
 
 **Rejected.** Refusing with no lane, as over the screen box: it would stop every LazyColumn of tall rows. Taking a
 LazyRow's axis from its shape or its children's: one card listed tells neither. A read or a short trial stroke to learn

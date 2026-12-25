@@ -2962,7 +2962,7 @@ describe('round — fully: true on a row its scroll view cuts, the content exhau
         'look at the screen first; if it did not react, scroll_until it again with direction down. Last rect',
     );
     const above = play({ ...IPHONE, direction: 'down', fully: true }, Array.from({ length: 2 }, () => listRow({ y: 456, height: 355 }, 430, 340)));
-    expect(failureOf(above, 'id:row_7').message).toMatch(/a layout defect\) — look at the screen first; (if it did not react, scroll_until it again|scroll_until it) with direction up\. Last rect/);
+    expect(failureOf(above, 'id:row_7').message).toMatch(/a layout defect\) — look at the screen first; if it did not react, scroll_until it again with direction up\. Last rect/);
   });
 
   it('cut at its left by its scroll view and at its bottom by the screen (a row from x 20, the list from 31 running past the screen): the rest lies past those edges, its content beginning after it', () => {
@@ -4084,7 +4084,7 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     expect(failureOf(played, 'id:absent').message).toContain(
       'the swipe down over the scroll view 199,1059 682x234 moved nothing, and it touched down and lifted off inside ' +
         'other "Target C" (199,1100 682x193), which takes a click, so it may have pressed it (no line across that scroll view keeps a swipe clear of it) — look at the screen first; ' +
-        'if it did not react, scroll_until it again with direction down; if that scroll view scrolls horizontally, which the tree does not tell, scroll_until it with direction left or right',
+        'if it did not react, scroll_until it again with direction down; if it stops here again, the content may end that way: scroll_until it with direction up; if that scroll view scrolls horizontally, which the tree does not tell, scroll_until it with direction left or right',
     );
     // A screen box not taller than wide: no lane was looked for, and the reply says so.
     const wide: Rect = { x: 0, y: 0, width: 2220, height: 1500 };

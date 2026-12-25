@@ -956,7 +956,8 @@ const UPRIGHT = ' — or, if the device is held sideways, turn it upright, where
  * #ScrollOutcome's `clickable`, its `unmoved`, D91): `the swipe down over the scroll view <rect> moved nothing, and it
  * touched down and lifted off inside <node>, which takes a click, so it may have pressed it (no line across that scroll
  * view keeps a swipe clear of it) — look at the screen first; if it did not react, scroll_until it again with direction
- * down; if that scroll view scrolls horizontally, which the tree does not tell, scroll_until it with direction left or
+ * down; if it stops here again, the content may end that way: scroll_until it with direction up; if that scroll view
+ * scrolls horizontally, which the tree does not tell, scroll_until it with direction left or
  * right`. One swipe proves no end of the content, so none is claimed. The node is `the element itself` when it is the
  * target. Of a target cut in the frame (`cause`), what keeps the rest of it out is said first (`rest`, `cutWords`'s),
  * and only directions toward its cut edges are offered: none for one longer than its scroll view.
@@ -979,10 +980,11 @@ function untoldPressText(
   const offers = [
     ...(ways === undefined || ways.has(toward) ? [`if it did not react, scroll_until it again with direction ${toward}`] : []),
     ...(ways?.has(OPPOSITE[toward]) === true ? [`scroll_until it with direction ${OPPOSITE[toward]}`] : []),
+    ...(ways === undefined ? [`if it stops here again, the content may end that way: scroll_until it with direction ${OPPOSITE[toward]}`] : []),
     ...(sideways === '' ? [] : [`if that scroll view scrolls ${across}ly, which the tree does not tell, scroll_until it with direction ${sideways}`]),
   ].join('; ');
   const advice = `${LOOK}; ${offers}${unsearched === undefined ? '' : UPRIGHT}`;
-  if (cause?.of === 'keyboard') return `${pressed}. The soft keyboard covers the rest — ${hideToJudgeWholeScreen(cause.keyboard.remedy)} — ${LOOK}`;
+  if (cause?.of === 'keyboard') return `${pressed} — ${LOOK}. The soft keyboard covers the rest — ${hideToJudgeWholeScreen(cause.keyboard.remedy)}`;
   if (cause?.of === 'viewport') return `${pressed}. The rest lies past the viewport's edge: either the swipe was not taken, or it cannot be fully revealed (a layout defect: no clearance for an overlay?) — ${advice}`;
   return rest === undefined ? `${pressed} — ${advice}` : `${pressed}. ${rest} — ${advice}`;
 }
