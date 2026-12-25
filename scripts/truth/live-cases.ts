@@ -717,8 +717,8 @@ export async function selectCases({ platform, app, groups, only, onlyCells }: Se
     ...ENSURE.map(({ judgeOf, ...c }) => ({ ...c, group: 'ensure' as const, judge: judgeOf(heldOf(c.cell)) })),
     ...CAROUSEL_CASES.map((c) => ({ ...c, group: 'carousel' as const })),
     ...CHOOSER_CASES.map((c) => ({ ...c, group: 'chooser' as const })),
-    // D89: a scroll_until for a row no cell has, its strokes sent before any read, judged by what they pressed
-    // (live-pressed.ts). `--cells` narrows them as it narrows the visibility cases.
+    // D89, D91: a scroll_until for a row no cell has — or, on one path, for a target the cell has, `fully: true` — judged
+    // by what its strokes pressed (live-pressed.ts). `--cells` narrows them as it narrows the visibility cases.
     ...pressedCases(platform)
       .filter((c) => onlyCells === undefined || onlyCells.includes(c.cell))
       .map((c) => ({ ...c, group: 'pressed' as const })),

@@ -121,8 +121,8 @@ import { parseLabApp, type LabApp } from './schema.js';
  * (device-state.ts#deviceLabelling).
  *
  * `pressed` (D89, not in the default groups): a scroll_until for a row no cell has, its strokes sent before any read
- * over a clickable — the screen box over `open` and `card-tall`, dialog-carousel-cut's carousel told across the stroke
- * (live-pressed.ts) — judged by whether the app logged a `tap` or a `dismissed` before the state read after the call.
+ * over a clickable — the screen box over `open` and `card-tall`, dialog-carousel-cut's carousel told across the stroke,
+ * dialog-carousel-lazy's whose axis is untold (D91; there C asked `fully` too) (live-pressed.ts) — judged by whether the app logged a `tap` or a `dismissed` before the state read after the call.
  *
  * `chooser` (T7b, Android, not in the default groups): launch_app and open_deep_link around Android's "Open with"
  * chooser (live-chooser.ts) — lc1 the `-p` start that raises it, named; lc2 a one-handler link, no note; lc3 `.Twin`

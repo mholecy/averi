@@ -7,6 +7,8 @@ import UIKit
 // - `bare-rows`, `bare-rows-uikit` (backlog A188): a list whose rows draw something and name nothing.
 // - `secure-fields` (A192): secure fields, SwiftUI's and UIKit's, to be read empty and typed into.
 // - `insets`, `insets-landscape` (A219): the window's safe area and every touch, held upright or on its side.
+// - `top-control`, `top-control-landscape` (A243): one control over the whole screen from y 0, held the same two ways.
+// `nested-controls` (A245) is Nested.swift's.
 
 /// The bare lists' shape: a named header over a list of `rows` plain coloured rows, so the list is the screen's one
 /// scroll view and ends above nothing.
@@ -161,8 +163,9 @@ struct SecureUITextField: UIViewRepresentable {
     }
 }
 
-/// `insets`, `insets-landscape`: a bare screen reporting its bounds and safe area as they are now, whatever the
-/// device; every touch is in the state's events already (TouchRecorder). LabDelegate holds each to its orientation.
+/// `insets`, `insets-landscape`: a bare screen, and `top-control`, `top-control-landscape`: TopControl over all of it —
+/// each reporting its bounds and safe area as they are now, whatever the device; every touch is in the state's events
+/// already (TouchRecorder). LabDelegate holds each to its orientation.
 struct InsetsScreen: View {
     static let upright = "insets"
     static let sideways = "insets-landscape"
@@ -171,13 +174,18 @@ struct InsetsScreen: View {
 
     var body: some View {
         ZStack {
-            Color.white
-            Text(cell.id)
+            if cell.id == TopControl.upright || cell.id == TopControl.sideways {
+                TopControl(cell: cell, lab: lab)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { lab.frame("control", $0) }
+            } else {
+                Color.white
+                Text(cell.id)
+            }
         }
         .ignoresSafeArea()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in lab.windowGeometry() }
         .task {
-            if cell.id == Self.sideways { Self.turn() }
+            if LabDelegate.isSideways(cell.id) { Self.turn() }
             // The rotation and the insets it changes land within a second of the launch.
             try? await Task.sleep(for: .milliseconds(1500))
             lab.windowGeometry()
@@ -192,10 +200,66 @@ struct InsetsScreen: View {
     }
 }
 
-/// Every cell upright, as when the app listed portrait alone, but `insets-landscape`, on its side. The cell is the
+/// The one control of `top-control` and `top-control-landscape` (lab.<cell>.control, labelled with the cell's id), over
+/// the whole screen: a tap it takes logs `tap` with its point. It lies in a scroll view that is off its top, the
+/// screen's only one, which logs `statusbar` when iOS asks it to go there, and does not go.
+struct TopControl: UIViewRepresentable {
+    static let upright = "top-control"
+    static let sideways = "top-control-landscape"
+    let cell: Cell
+    let lab: Lab
+
+    func makeUIView(context: Context) -> Scroller { Scroller(cell: cell, lab: lab) }
+    func updateUIView(_ view: Scroller, context: Context) {}
+
+    final class Scroller: UIScrollView, UIScrollViewDelegate {
+        private static let offTop: CGFloat = 200
+        private let control = UIControl()
+        private let lab: Lab
+
+        init(cell: Cell, lab: Lab) {
+            self.lab = lab
+            super.init(frame: .zero)
+            contentInsetAdjustmentBehavior = .never
+            delaysContentTouches = false
+            delegate = self
+            control.backgroundColor = UIColor(red: 0.73, green: 0.87, blue: 0.98, alpha: 1)
+            control.isAccessibilityElement = true
+            control.accessibilityTraits = .button
+            control.accessibilityLabel = cell.id
+            control.accessibilityIdentifier = "lab.\(cell.id).control"
+            control.addTarget(self, action: #selector(pressed(_:event:)), for: .touchUpInside)
+            addSubview(control)
+        }
+
+        required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+        /// Laid out again only for a new size: a scroll view lays out on every move too.
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard control.bounds.size != bounds.size else { return }
+            contentSize = CGSize(width: bounds.width, height: bounds.height + 2 * Self.offTop)
+            contentOffset = CGPoint(x: 0, y: Self.offTop)
+            control.frame = CGRect(x: 0, y: Self.offTop, width: bounds.width, height: bounds.height)
+        }
+
+        @objc private func pressed(_ sender: UIControl, event: UIEvent) {
+            if let p = event.allTouches?.first?.onScreen { lab.event("tap", p) }
+        }
+
+        func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+            lab.event("statusbar", "")
+            return false
+        }
+    }
+}
+
+/// Every cell upright, as when the app listed portrait alone, but the two `-landscape` ones, on their side. The cell is the
 /// launch argument's: the system asks before the lab's model is up.
 final class LabDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        UserDefaults.standard.string(forKey: "cell") == InsetsScreen.sideways ? .landscapeRight : .portrait
+        Self.isSideways(UserDefaults.standard.string(forKey: "cell")) ? .landscapeRight : .portrait
     }
+
+    static func isSideways(_ cell: String?) -> Bool { cell == InsetsScreen.sideways || cell == TopControl.sideways }
 }

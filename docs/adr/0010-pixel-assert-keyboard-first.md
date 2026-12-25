@@ -17,6 +17,7 @@ Amended 2026-12-12 (A218): on the lab simulator no drag averi injects in the zon
 Amended 2026-12-12 (A228): a raw `swipe` moving inward from Android's side gesture insets gets the ⚠ note iOS's zone gets (below).
 Amended 2026-12-23 (A188): on WDA a list of rows that name nothing is a main scroller when its frames run on past it (below).
 Amended 2026-12-23 (A219): on iOS the home indicator's zone is told for a screen held sideways too; the drags measured in it change no rule (below).
+Amended 2026-12-25 (D91): inside a scroll view whose axis the tree does not tell, a stroke keeps off a node that takes a click and would hold both its ends; with no lane it is sent once (below); idb unmeasured.
 
 ## Context
 
@@ -1388,7 +1389,8 @@ or the Android gesture inset (WDA card-tall sideways at y 44; Android card-tall 
 **Golden.** Against 10b94c67's base: 0 checks changed of 1854, mismatches 107 as before; the iOS card-tall captures
 are not in that base.
 
-**Residuals.** (1) Path 3 (idb, a read target, the stroke over the region its motion showed) is unmeasured: D91. (2)
+**Residuals.** (1) Path 3 (idb, a read target, the stroke over the region its motion showed) is unmeasured on idb; Android's
+counterpart, a scroll view of untold axis, is measured and fixed (D91, below). (2)
 Path 1 on WDA has no lab cell. (3) The edge insets: the emulator reports gesture insets of 82 px at either side
 (card-tall.displays.txt, `ITYPE_RIGHT_GESTURES [998,0][1080,2220]`), where gesture navigation takes a sideways drag as
 back. card-tall's line, 976, lies outside it; a lane narrower than TOUCH_SLOP plus the inset at the edge still puts the
@@ -1890,3 +1892,55 @@ more. (2) A raw swipe in the sideways zone whose coordinates all fit the upright
 screen whose tree reads sideways (`src/ui-tree/geometry.ts#windowTurnsScreen`'s known costs) gets the sideways line;
 its box is wrong already. (4) An iPad split view: a 600x834 pane of the 834x1210 iPad held sideways reads upright, so
 its line is 1190 where the real one is 814, and a stroke there may touch down in the zone. (5) No planned stroke has been run on a sideways simulator.
+
+## Amendment: D91 — no stroke presses a card inside a scroll view whose axis is not told (2026-12-25)
+
+**Context.** D90 refuses a stroke across a scroll view TOLD across it, and moves the screen box's stroke off a node it
+would press. Between them lay the scroll view whose axis the tree does not tell: a Compose lazy list and a RecyclerView
+on Android, a scroll view whose content fits its frame on WDA, and on idb the region the strokes' motion showed and a
+target's row. The plan strokes inside it, along the call's direction, and asked nothing of what lay there.
+
+**Measured** (averi_lab AVD, API 33; android-pressed-d91-1.json to -3 in docs/truth/live-records/): in
+dialog-carousel-lazy, a LazyRow `199,1059 682x234` holding the clickable card C, `scroll_until` `down` drew
+`540 1246 → 1106` inside C and pressed it on 9 strokes of 9 a run, C unread (6) and read, `fully: true` (3, the turned
+one among them).
+
+**Decision.** (1) Inside such a scroll view (`src/interact/stroke-plan.ts#StrokeRoom.untold`) a stroke that would touch
+down and lift off on one node that takes a click is moved into a lane beside it, by D90's judgement (`#pressLane`): the
+lane lies inside the scroll view and clear of the system bands, and its line does not touch down on what is drawn over
+the scroll view, nor on a scroll view nested in it told across the stroke. Where the stroke as drawn touches down in a
+nested scroll view, the drag is that one's (`#laneOf`): of untold axis, the lane is searched inside it only, and told
+along the stroke, the stroke stands. Its ends along the stroke stay. The `fully`
+flush check's probe follows the same rule. A stroke with an end off every such node stands, to the pixel.
+(2) With no lane the stroke is sent as drawn: a LazyColumn's axis is untold too, and a list along the stroke takes the
+drag, which cancels the press, so tall full-width rows keep scrolling. Once the read after such a stroke finds the whole
+tree as it was, and no stroke of the call has changed it, it is not repeated: the call ends on D90's `clickable` stop,
+with its own words (`src/interact/scroll-text.ts#untoldPressText`): the swipe moved nothing and may have
+pressed the node, by name; look at the screen, then the same direction again if the node did not react, the opposite one if
+that stops here too, or the other axis if the scroll view scrolls that way. It claims no end of the content, which one stroke does not prove. A target cut
+in the frame keeps its diagnosis: taller or wider than its scroll view, no scroll shows it whole, and no direction is
+offered; else both causes (the swipes do not scroll it, or a layout defect) and only the directions toward its cut
+edges. A list a stroke has moved ends as before, after two strokes that change nothing;
+so does one whose strokes lie on no single node. No device read is added.
+
+**After** (the same AVD, android-pressed-d91-fixed-1.json to -3): the same 9 strokes a run on x 439, 24 px beside C,
+none pressing anything. The first stroke of every other lab capture, four ways, unread and toward each target, is
+unchanged.
+
+**Residuals.** (1) A card that fills the scroll view is a blank read (`src/ui-tree/scroll-clips.ts#Clips.contentToward`):
+the tree would be the same had the list moved, so nothing is shown and the strokes go on to the bound, each perhaps
+pressing it. (2) Nor is a press that changes the tree told from a stroke that moved the list. (3) A list at its end from
+the start, under one row holding both ends, now ends after one stroke, not two, and gets no stroke back the other way;
+the reply says which way to ask. So too a first stroke that something ate (a snackbar it dismissed, a stale read): the
+second, which would have scrolled, is not sent, and the caller has to ask again. (4) A bound reached
+first (`maxSwipes: 1`) says the bound, not the press. (5) The no-lane stop has no lab cell: unit- and round-pinned only. (6) No simulator run has been made. Unit tests pin idb's half on
+built flat trees, the lane only, and WDA's on built trees of unclipped frames whose scroll view tells no axis: the lane,
+and the no-lane stop. (7) A lane beside a nested scroll view of untold axis is not taken: the drag is the nested one's, a
+vertical list as well as a row, and which it is the tree does not tell. Where it is a row and has no lane, the first
+stroke may press as before. (8) A lane may lie in the zone of Android's back gesture (x 1041 of 1080 beside 63-px margins,
+the zone 82 px): the gesture is a sideways drag and the stroke an upright one, which is not measured there.
+
+**Rejected.** Refusing with no lane, as over the screen box: it would stop every LazyColumn of tall rows. Taking a
+LazyRow's axis from its shape or its children's: one card listed tells neither. A read or a short trial stroke to learn
+the axis: it costs a device call, and the trial can press as well. Moving every stroke off clickable rows: rows shorter
+than the stroke are not pressed, and the lines are measured where they are.

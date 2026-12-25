@@ -29,9 +29,9 @@ import kotlin.math.roundToInt
  * `dialog-fullscreen` and `bottom-sheet-dialog` are Android's own (Presented.kt): the windows ADR 0018's residual 19
  * covers, closed by its amendment on the window manager's word; `dialog-views-fullscreen` a Views dialog at an
  * activity's shape; `dialog-carousel` a dialog narrower than the screen holding a carousel cut past its edge (ADR
- * 0021's dialog root edge).
+ * 0021's dialog root edge), `dialog-carousel-lazy` the same with a LazyRow, whose axis the dump does not tell.
  */
-val SUPPORTED_LAYERS = setOf("none", "sheet-medium", "alert", "dialog-fullscreen", "bottom-sheet-dialog", "dialog-views-fullscreen", "dialog-carousel")
+val SUPPORTED_LAYERS = setOf("none", "sheet-medium", "alert", "dialog-fullscreen", "bottom-sheet-dialog", "dialog-views-fullscreen", "dialog-carousel", "dialog-carousel-lazy")
 
 /**
  * `text`: a text target (B5's own-parts) — this text drawn on its coloured control, the control's box `<tag>.box`;

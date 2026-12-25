@@ -2904,7 +2904,9 @@ describe('round — fully: true on a row its scroll view cuts, the content exhau
     });
     return { tree, found: [row] };
   };
-  const failure = (row: Row): string => failureOf(play({ ...IPHONE, fully: true }, [row, row, row, row]), 'id:row_7').message;
+  const failure = (row: Row, reads = 4): string => failureOf(play({ ...IPHONE, fully: true }, Array.from({ length: reads }, () => row)), 'id:row_7').message;
+  // A row that takes a click, holding the stroke over a list of untold axis: one stroke, not repeated (D91).
+  const LAY_ON_IT = (list: string) => `the swipe down over the scroll view ${list} moved nothing, and it touched down and lifted off inside the element itself, which takes a click, so it may have pressed it (no line across that scroll view keeps a swipe clear of it)`;
   const EITHER = 'either the swipes do not scroll that scroll view (swipe inside it), or ';
   // One sentence row per cause and per side the content stops short at; the rest of the classification
   // (scroll-read.ts#ClipCause, ui-tree/standing.ts#ScrollViewCut) is pinned in tests/interact/scroll-read.test.ts.
@@ -2938,21 +2940,29 @@ describe('round — fully: true on a row its scroll view cuts, the content exhau
   });
 
   it('taller than its scroll view (a 400-pt row in a 355-pt list), cut at both its edges: no scroll shows it whole', () => {
-    const message = failure(listRow({ y: 456, height: 355 }, 440, 400));
-    expect(message).toContain(
-      'element is in the viewport but CLIPPED at top/bottom by its scroll view scrollable id:country_list (31,456 340x355): 89% of it is drawn, and the content is exhausted: ' +
-        'swiping down no longer moves it, nor does swiping up. It is taller than what of its scroll view the screen shows: no scroll shows it whole. Last rect',
+    const message = failure(listRow({ y: 456, height: 355 }, 440, 400), 2);
+    expect(message).toBe(
+      'scroll_until id:row_7 stopped after 1 swipe, without swiping further — element is in the viewport but CLIPPED at top/bottom by its scroll view scrollable id:country_list (31,456 340x355): 89% of it is drawn — ' +
+        `${LAY_ON_IT('31,456 340x355')} — look at the screen first. It is taller than what of its scroll view the screen shows: no scroll shows it whole. Last rect {"x":31,"y":440,"width":340,"height":400} in a 402x874 viewport`,
     );
-    expect(message).not.toContain('layout defect');
   });
 
   it('cut at its top by its scroll view and at its bottom by the screen (a list from 456 to the screen\'s foot): each edge named with what cuts it, the part drawn quoted, no overlay diagnosed', () => {
-    const message = failure(listRow({ y: 456, height: 418 }, 440, 500));
-    expect(message).toContain(
-      'element is in the viewport but CLIPPED at top by its scroll view scrollable id:country_list (31,456 340x418) and at bottom by the viewport: 84% of it is drawn, and the content is exhausted: ',
-    );
+    const message = failure(listRow({ y: 456, height: 418 }, 440, 500), 2);
+    expect(message).toContain('element is in the viewport but CLIPPED at top by its scroll view scrollable id:country_list (31,456 340x418) and at bottom by the viewport: 84% of it is drawn — ');
     expect(message).toContain('It is taller than what of its scroll view the screen shows: no scroll shows it whole. Last rect');
+    expect(message).not.toContain('scroll_until it');
     expect(message).not.toContain('no clearance for an overlay');
+  });
+
+  it('cut at one edge under a stroke that lay on it (a 340-pt row, 26 pt past the list\'s bottom, or its top): both causes said, a layout defect among them, and only the direction toward that edge offered', () => {
+    const below = failure(listRow({ y: 456, height: 355 }, 497, 340), 2);
+    expect(below).toContain(
+      `${LAY_ON_IT('31,456 340x355')}. The rest lies past that scroll view's edge: ${EITHER}its content ends before the element does (no room after it — a layout defect) — ` +
+        'look at the screen first; if it did not react, scroll_until it again with direction down. Last rect',
+    );
+    const above = play({ ...IPHONE, direction: 'down', fully: true }, Array.from({ length: 2 }, () => listRow({ y: 456, height: 355 }, 430, 340)));
+    expect(failureOf(above, 'id:row_7').message).toMatch(/a layout defect\) — look at the screen first; if it did not react, scroll_until it again with direction up\. Last rect/);
   });
 
   it('cut at its left by its scroll view and at its bottom by the screen (a row from x 20, the list from 31 running past the screen): the rest lies past those edges, its content beginning after it', () => {
@@ -3266,12 +3276,12 @@ describe('round — a read that lists none of the stroked scroll view\'s content
     expect(touchDowns(played)).toHaveLength(0);
   });
 
-  it('the real form-picker list (14 full-width rows, its axis unnamed by its class), stroked sideways: the rows show no x motion, yet they are its content — two unchanged reads end it', () => {
+  it('the real form-picker list (14 full-width rows, its axis unnamed by its class), stroked sideways: the rows show no x motion, yet they are its content — one unchanged read after a stroke inside one row ends it, the row named (D91)', () => {
     const tree = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/form-picker.xml', import.meta.url), 'utf8'));
     for (const direction of ['right', 'left'] as const) {
-      const played = play({ ...DEFAULTS, direction }, [read(tree), read(tree), read(tree)]);
-      expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', unchanged: 'tree' } });
-      expect(touchDowns(played)).toHaveLength(2);
+      const played = play({ ...DEFAULTS, direction }, [read(tree), read(tree)]);
+      expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 1, unmoved: { toward: direction, view: { x: 0, y: 221, width: 1080, height: 1933 } } });
+      expect(touchDowns(played)).toHaveLength(1);
     }
   });
 
@@ -4047,6 +4057,49 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     const sideways = (screen: UsableScreen, reads = 2) => play({ ...IPHONE, direction: 'right' }, Array.from({ length: reads }, () => ({ tree: feedTree, found: [card], screen })));
     expect(ends(sideways(untold))[0]?.from).toEqual({ x: 322, y: 860 });
     expect(sideways(told, 1).outcome).toMatchObject({ kind: 'zone', swipes: 0, toward: 'right', rect: carousel, line: 840 });
+  });
+
+  /** dialog-carousel-lazy as captured (a LazyRow of untold axis, 199,1059 682x234), its card C at `x`, `width` wide, its top inside the carousel. */
+  const lazyRow = (x: number, width: number): UiNode => {
+    const tree = parseDump(truth('android-averi_lab-api33/dialog-carousel-lazy.xml'));
+    const c = [...everyNode(tree)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    (c as { rect: Rect }).rect = { x, y: 1100, width, height: 193 };
+    return tree;
+  };
+
+  it('dialog-carousel-lazy, Android, down (D91): the carousel\'s axis is untold, and every stroke runs inside it beside C, unread and with C read — none on C', () => {
+    const tree = parseDump(truth('android-averi_lab-api33/dialog-carousel-lazy.xml'));
+    const c = [...everyNode(tree)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    for (const [rules, found] of [[ANDROID, []], [{ ...ANDROID, fully: true }, [c]]] as const) {
+      const played = play({ ...rules, direction: 'down' }, [{ tree, found: [...found] }, { tree, found: [...found] }]);
+      expect(ends(played)).toEqual(Array(2).fill({ from: { x: 439, y: 1246 }, to: { x: 439, y: 1106 } }));
+    }
+  });
+
+  it('a card over the LazyRow\'s whole width (D91): no lane, so the first stroke goes as drawn; once a read finds the tree as it was it is not repeated, and the stop names the card', () => {
+    const tree = lazyRow(199, 682);
+    const played = play({ ...ANDROID, direction: 'down' }, [{ tree, found: [] }, { tree, found: [] }]);
+    expect(ends(played)).toEqual([{ from: { x: 540, y: 1246 }, to: { x: 540, y: 1106 } }]);
+    expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 1, unmoved: { toward: 'down' } });
+    expect(failureOf(played, 'id:absent').message).toContain(
+      'the swipe down over the scroll view 199,1059 682x234 moved nothing, and it touched down and lifted off inside ' +
+        'other "Target C" (199,1100 682x193), which takes a click, so it may have pressed it (no line across that scroll view keeps a swipe clear of it) — look at the screen first; ' +
+        'if it did not react, scroll_until it again with direction down; if it stops here again, the content may end that way: scroll_until it with direction up; if that scroll view scrolls horizontally, which the tree does not tell, scroll_until it with direction left or right',
+    );
+    // A screen box not taller than wide: no lane was looked for, and the reply says so.
+    const wide: Rect = { x: 0, y: 0, width: 2220, height: 1500 };
+    const screen: UsableScreen = { box: wide, boxes: [wide], oriented: wide, from: 'device' };
+    const turned = play({ ...ANDROID, direction: 'down' }, [{ tree, found: [], screen }, { tree, found: [], screen }]);
+    expect(failureOf(turned, 'id:absent').message).toMatch(/\(a line clear of it is looked for only on a screen taller than wide, and this one reads 2220x1500\) — .* turn it upright, where such a line is looked for/);
+  });
+
+  it('a list of untold axis that a stroke moved (D91) ends as any list does: two strokes that change nothing, "content exhausted"', () => {
+    const [far, end] = [lazyRow(199, 682), lazyRow(199, 682)];
+    const c = [...everyNode(far)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    (c as { rect: Rect }).rect = { x: 199, y: 1080, width: 682, height: 213 };
+    const played = play({ ...ANDROID, direction: 'down' }, [{ tree: far, found: [] }, { tree: end, found: [] }, { tree: end, found: [] }, { tree: end, found: [] }]);
+    expect(ends(played)).toHaveLength(3);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 3, by: { of: 'exhausted', unchanged: 'tree' } });
   });
 
   it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {

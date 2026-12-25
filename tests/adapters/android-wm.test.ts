@@ -632,7 +632,7 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
     const none = [...read].filter(([, insets]) => Object.keys(insets).length === 0).map(([name]) => name);
     expect(none.sort()).toEqual(['android-averi_lab-api33/bands-three-button.displays.txt', 'dumpsys-window-displays-api36-no-ime-source.txt']);
     for (const [name, insets] of read) if (!none.includes(name)) expect(insets, name).toStrictEqual(BOTH);
-    expect(read.size).toBe(82); // with the three two-display captures (below): 83 of 85 read 82 and 998
+    expect(read.size).toBe(83); // with the three two-display captures (below): 84 of 86 read 82 and 998
   });
 
   it('the two-display captures read display 0\'s, 82 and 998', () => {

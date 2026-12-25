@@ -289,9 +289,9 @@ golden's other Android groups, `forms`, `visibility`, `ensure` and `carousel`, e
 (backlog A22). Every group runs by default; `--groups` names some of them, comma-joined. Each live run is bounded:
 `B_LIVE`, 1800 s by default, and the visibility group by its own 3000 s (its 181 cases ran past 1800 s, backlog A34; 184
 since A136, 186 since A139, 188 since A141, 190 since A145, 193 since D37's dialog-carousel-cut, 194 since D89's
-card-tall); `B_LIVE` given bounds every other group, and can only raise the visibility group's bound (it takes the
-larger of the two). The last block, `react-native`, is one live run of the React Native lab app over the same groups but
-the chooser's, its cases chosen by their cell's app, the two `cut-edge:` ones among them
+card-tall, 197 since D91's dialog-carousel-lazy); `B_LIVE` given bounds every other group, and can only raise the
+visibility group's bound (it takes the larger of the two). The last block, `react-native`, is one live run of the React
+Native lab app over the same groups but the chooser's, its cases chosen by their cell's app, the two `cut-edge:` ones among them
 (`scripts/truth/live-cut-edge.ts`, backlog A231). That app is built and installed for this block alone, after the native
 ones, and the APK on the device must be the one built (`scripts/truth/batch/android-rn.ts`); if any of that fails, only
 this block is INCONCLUSIVE, and the run exits 3. A LOUD that live-known.ts does not list fails this block, where in a
@@ -328,13 +328,14 @@ D43 settings window, with the same exit codes.
 
 A question that needs iOS trees the agent's sandbox cannot read (it refuses the unix sockets of idb and WebDriverAgent)
 goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outside the checkout>`
-(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23). It is a measurement and
+(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243 and A245). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
-`answer.json` is read first, and a poorer run never replaces a richer record. idb and WebDriverAgent are tried on the
+`answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
+leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
-everything ahead of it, and `ONLY=<leg>,records` repeats one leg (`a219`, or one device of it, such as
-`a219-iphone-air`). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
+`a219-iphone-air`); A243's and A245's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that

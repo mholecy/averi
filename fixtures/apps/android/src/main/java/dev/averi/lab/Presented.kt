@@ -6,7 +6,8 @@ package dev.averi.lab
 // — a ModalBottomSheet partially expanded with its own target, an AlertDialog; for ADR 0018's residual 19 (the windows
 // the uiautomator parser does not mark), a full-screen Compose Dialog and a Views BottomSheetDialog, each with its own
 // target; for residual 19's amendment (the window manager's word), a Views Dialog laid full screen; and, for ADR
-// 0021's dialog root edge (backlog D37), a dialog at the platform's default width holding a carousel cut past its edge.
+// 0021's dialog root edge (backlog D37), a dialog at the platform's default width holding a carousel cut past its edge,
+// its axis told by the dump or (a LazyRow, backlog D91) not.
 // RecordWindowTouches is every Compose dialog's or sheet's touch log (a window of its own), for any family;
 // recordTouches a Views dialog's.
 
@@ -21,6 +22,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,6 +121,7 @@ internal fun PresentedLayer(cell: Cell, lab: Lab) {
     var viewsSheet by remember { mutableStateOf(false) }
     var viewsFullScreen by remember { mutableStateOf(false) }
     var dialogCarousel by remember { mutableStateOf(false) }
+    var dialogCarouselLazy by remember { mutableStateOf(false) }
     if (sheet) {
         // Partially expanded (the medium detent): content taller than half the screen, so the sheet stops at half,
         // the scrim over the rest; a tap on the scrim dismisses it.
@@ -150,7 +154,8 @@ internal fun PresentedLayer(cell: Cell, lab: Lab) {
     if (fullScreen) FullScreenDialog(cell, lab) { fullScreen = false }
     if (viewsSheet) ViewsBottomSheet(cell, lab) { viewsSheet = false }
     if (viewsFullScreen) ViewsFullScreenDialog(cell, lab) { viewsFullScreen = false }
-    if (dialogCarousel) DialogCarousel(cell, lab) { dialogCarousel = false }
+    if (dialogCarousel) DialogCarousel(cell, lab, lazy = false) { dialogCarousel = false }
+    if (dialogCarouselLazy) DialogCarousel(cell, lab, lazy = true) { dialogCarouselLazy = false }
     LaunchedEffect(Unit) {
         // The layer is raised after the screen beneath has appeared — as an app raises it — and the state marked ready
         // once its animation has had time to finish.
@@ -162,6 +167,7 @@ internal fun PresentedLayer(cell: Cell, lab: Lab) {
             "bottom-sheet-dialog" -> viewsSheet = true
             "dialog-views-fullscreen" -> viewsFullScreen = true
             "dialog-carousel" -> dialogCarousel = true
+            "dialog-carousel-lazy" -> dialogCarouselLazy = true
         }
         delay(if (cell.layer == "none") 300 else 1500)
         lab.settled()
@@ -314,48 +320,62 @@ private object DialogCarouselLayout {
  * at all; the app's own frame (Lab.kt#screenFrame from the dialog's root view, unclipped) is the truth. The carousel
  * reports its clip, offset and strokes as `carousel` (Lab.scrollView, ReportScroll). A tap outside the window, or back,
  * dismisses it.
+ *
+ * `lazy` (`dialog-carousel-lazy`, backlog D91): the same dialog, clip, cards and offset, the cards in a LazyRow — a
+ * container whose node carries no scroll axis in the dump — so a vertical stroke inside it is one the tree does not
+ * tell to be across.
  */
 @Composable
-private fun DialogCarousel(cell: Cell, lab: Lab, dismissed: () -> Unit) {
+private fun DialogCarousel(cell: Cell, lab: Lab, lazy: Boolean, dismissed: () -> Unit) {
     Dialog(onDismissRequest = { dismissed(); lab.event("dismissed", "dialog") }) {
         RecordWindowTouches(lab)
         val view = LocalView.current
         val density = LocalDensity.current
         val l = DialogCarouselLayout
         val cardWidth = l.WIDTH - l.INSET * 2
-        val carousel = rememberScrollState(with(density) { cardWidth.roundToPx() - l.C_IN.roundToPx() })
-        ReportScroll(lab, "carousel", { carousel.isScrollInProgress }, { carousel.value })
+        val card = with(density) { cardWidth.roundToPx() }
+        val start = card - with(density) { l.C_IN.roundToPx() }
         Column(
             Modifier.width(l.WIDTH).background(Color(0xFFECEFF1)).semantics { testTagsAsResourceId = true }.padding(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Text("Lab dialog carousel", Modifier.padding(horizontal = l.INSET))
-            Box(
-                Modifier
-                    .padding(horizontal = l.INSET)
-                    .size(cardWidth, l.CARD_HEIGHT)
-                    .onGloballyPositioned { lab.scrollView("carousel", screenFrame(view, it, inRoot = true)) }
-                    .horizontalScroll(carousel),
-            ) {
-                Row {
-                    val c = cell.targets.firstOrNull { it.tag == "C" && it.onLayer }
-                    for (i in 0 until l.CARDS) {
-                        if (i == 1 && c != null) {
-                            Box(
-                                Modifier
-                                    .size(cardWidth, l.CARD_HEIGHT)
-                                    .testTag("lab.${cell.id}.${c.tag}")
-                                    .semantics { contentDescription = "Target ${c.tag}" }
-                                    .background(Color(c.color))
-                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { lab.event("tap", c.tag) }
-                                    .onGloballyPositioned { lab.frame(c.tag, screenFrame(view, it, inRoot = true)) },
-                            )
-                        } else {
-                            Box(Modifier.size(cardWidth, l.CARD_HEIGHT).background(Color(0xFF90A4AE)))
-                        }
-                    }
+            val clip = Modifier
+                .padding(horizontal = l.INSET)
+                .size(cardWidth, l.CARD_HEIGHT)
+                .onGloballyPositioned { lab.scrollView("carousel", screenFrame(view, it, inRoot = true)) }
+            if (lazy) {
+                val carousel = rememberLazyListState(0, start)
+                ReportScroll(lab, "carousel", { carousel.isScrollInProgress }, { carousel.firstVisibleItemIndex * card + carousel.firstVisibleItemScrollOffset })
+                LazyRow(clip, state = carousel) { items(l.CARDS) { i -> DialogCard(cell, lab, i) } }
+            } else {
+                val carousel = rememberScrollState(start)
+                ReportScroll(lab, "carousel", { carousel.isScrollInProgress }, { carousel.value })
+                Box(clip.horizontalScroll(carousel)) {
+                    Row { for (i in 0 until l.CARDS) DialogCard(cell, lab, i) }
                 }
             }
         }
+    }
+}
+
+/** DialogCarousel's card `i`, as wide as the carousel's clip: C, the layer's target, the second; a filler any other. */
+@Composable
+private fun DialogCard(cell: Cell, lab: Lab, i: Int) {
+    val view = LocalView.current
+    val l = DialogCarouselLayout
+    val size = Modifier.size(l.WIDTH - l.INSET * 2, l.CARD_HEIGHT)
+    val c = cell.targets.firstOrNull { it.tag == "C" && it.onLayer }
+    if (i == 1 && c != null) {
+        Box(
+            size
+                .testTag("lab.${cell.id}.${c.tag}")
+                .semantics { contentDescription = "Target ${c.tag}" }
+                .background(Color(c.color))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { lab.event("tap", c.tag) }
+                .onGloballyPositioned { lab.frame(c.tag, screenFrame(view, it, inRoot = true)) },
+        )
+    } else {
+        Box(size.background(Color(0xFF90A4AE)))
     }
 }

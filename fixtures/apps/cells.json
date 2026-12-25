@@ -63,6 +63,27 @@
       "targets": []
     },
     {
+      "id": "nested-controls",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "top-control",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
+      "id": "top-control-landscape",
+      "family": "base",
+      "layer": "none",
+      "platforms": ["ios"],
+      "targets": []
+    },
+    {
       "id": "sheet-medium",
       "family": "presented",
       "layer": "sheet-medium",
@@ -249,6 +270,15 @@
       "id": "dialog-carousel-cut",
       "family": "presented",
       "layer": "dialog-carousel",
+      "platforms": ["android"],
+      "targets": [
+        { "tag": "C", "color": "#D81B60", "slot": 0, "in": "layer", "declared": "open", "scrollView": "carousel" }
+      ]
+    },
+    {
+      "id": "dialog-carousel-lazy",
+      "family": "presented",
+      "layer": "dialog-carousel-lazy",
       "platforms": ["android"],
       "targets": [
         { "tag": "C", "color": "#D81B60", "slot": 0, "in": "layer", "declared": "open", "scrollView": "carousel" }

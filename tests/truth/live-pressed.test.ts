@@ -38,15 +38,27 @@ describe('judgeStrokePressed', () => {
   it('the absent row claimed visible is MISMATCH stop-claim', () => {
     expect(judgeStrokePressed(SCREEN_BOX, [VISIBLE], launched, launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stop-claim' });
   });
+
+  it('a target the cell has, asked fully, claimed visible: no stop-claim here; a tap its strokes fired is stroke-pressed', () => {
+    const ask = { path: 'read-untold', fully: 'C' } as const;
+    expect(judgeStrokePressed(ask, [VISIBLE], launched, launched).outcome).toBe('ok');
+    expect(judgeStrokePressed(ask, [VISIBLE], state([{ kind: 'tap', tag: 'C' }]), launched)).toMatchObject({ outcome: 'MISMATCH', cls: 'stroke-pressed' });
+  });
 });
 
 describe('the pressed cases', () => {
   it('one scroll_until per row of the table on the platform, for the absent row, the row\'s direction', () => {
     for (const platform of ['android', 'ios'] as const) {
-      expect(pressedCases(platform).map((c) => [c.id, c.calls])).toEqual(
-        STROKE_PRESSED.filter((a) => a.platforms === undefined || a.platforms.includes(platform)).map((a) => [`pressed:${a.cell}.${a.direction}`, [{ tool: 'scroll_until', args: { selector: `id:"lab.${a.cell}.absent"`, direction: a.direction } }]]),
+      expect(pressedCases(platform).filter((c) => !c.id.includes('.fully.')).map((c) => [c.id, c.calls])).toEqual(
+        STROKE_PRESSED.filter((a) => a.fully === undefined).filter((a) => a.platforms === undefined || a.platforms.includes(platform)).map((a) => [`pressed:${a.cell}.${a.direction}`, [{ tool: 'scroll_until', args: { selector: `id:"lab.${a.cell}.absent"`, direction: a.direction } }]]),
       );
     }
+  });
+
+  it('a row with `fully` asks the cell\'s own target, fully: true', () => {
+    expect(pressedCases('android').filter((c) => c.id.includes('.fully.')).map((c) => [c.id, c.calls])).toEqual([
+      ['pressed:dialog-carousel-lazy.C.fully.down', [{ tool: 'scroll_until', args: { selector: 'id:"lab.dialog-carousel-lazy.C"', direction: 'down', fully: true } }]],
+    ]);
   });
 
   it('names the strokes the hook logged', () => {
@@ -65,7 +77,7 @@ describe('the pressed cases', () => {
   it('in the pressed group alone, per platform, `--cells` narrowing them', async () => {
     const ids = async (platform: 'android' | 'ios', groups: string[], onlyCells?: string[]) =>
       (await selectCases({ platform, app: 'native', groups, ...(onlyCells !== undefined && { onlyCells }) })).filter((c) => c.id.startsWith('pressed:')).map((c) => `${c.group} ${c.id}`);
-    expect(await ids('android', ['pressed'])).toEqual(['pressed pressed:open.up', 'pressed pressed:card-tall.down', 'pressed pressed:card-tall.up', 'pressed pressed:dialog-carousel-cut.down']);
+    expect(await ids('android', ['pressed'])).toEqual(['pressed pressed:open.up', 'pressed pressed:card-tall.down', 'pressed pressed:card-tall.up', 'pressed pressed:dialog-carousel-cut.down', 'pressed pressed:dialog-carousel-lazy.down', 'pressed pressed:dialog-carousel-lazy.C.fully.down']);
     expect(await ids('ios', ['pressed'])).toEqual(['pressed pressed:open.down', 'pressed pressed:card-tall.down', 'pressed pressed:card-tall.up']);
     expect(await ids('android', ['visibility', 'forms', 'carousel'])).toEqual([]);
     expect(await ids('android', ['pressed'], ['card-tall'])).toEqual(['pressed pressed:card-tall.down', 'pressed pressed:card-tall.up']);
