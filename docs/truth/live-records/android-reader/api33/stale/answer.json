@@ -1,7 +1,7 @@
 {
  "leg": "stale",
  "device": "averi_lab emulator, Android 13 (API 33)",
- "secs": 76,
+ "secs": 80,
  "judged": {
   "verdict": "PASS",
   "why": "0 stale in 200 text changes; 0 wrong after 250 ms of quiet and right after 1000"
@@ -12,281 +12,701 @@
    "cell": "keypad-static",
    "holds": 1,
    "shown": 1,
-   "quiet": 253,
-   "walk": 25
+   "quiet": 250,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 2,
    "shown": 2,
-   "quiet": 256,
-   "walk": 17
+   "quiet": 250,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 3,
    "shown": 3,
-   "quiet": 219,
-   "walk": 17
+   "quiet": 220,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 4,
    "shown": 4,
    "quiet": 225,
-   "walk": 16
+   "walk": 35
   },
   {
    "cell": "keypad-static",
    "holds": 5,
    "shown": 5,
-   "quiet": 220,
-   "walk": 16
+   "quiet": 218,
+   "walk": 28
   },
   {
    "cell": "keypad-static",
    "holds": 6,
    "shown": 6,
-   "quiet": 223,
-   "walk": 17
+   "quiet": 219,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 7,
    "shown": 7,
    "quiet": 224,
-   "walk": 21
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 8,
    "shown": 8,
-   "quiet": 223,
-   "walk": 16
+   "quiet": 218,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 9,
    "shown": 9,
-   "quiet": 224,
-   "walk": 16
+   "quiet": 220,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 10,
    "shown": 10,
-   "quiet": 224,
-   "walk": 14
+   "quiet": 218,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 11,
    "shown": 11,
-   "quiet": 222,
-   "walk": 16
+   "quiet": 217,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 12,
    "shown": 12,
-   "quiet": 222,
-   "walk": 14
+   "quiet": 218,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 13,
    "shown": 13,
-   "quiet": 220,
-   "walk": 15
+   "quiet": 218,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 14,
    "shown": 14,
-   "quiet": 223,
-   "walk": 12
+   "quiet": 218,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 15,
    "shown": 15,
-   "quiet": 227,
-   "walk": 20
+   "quiet": 220,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 16,
    "shown": 16,
-   "quiet": 222,
-   "walk": 17
+   "quiet": 220,
+   "walk": 26
   },
   {
    "cell": "keypad-static",
    "holds": 17,
    "shown": 17,
-   "quiet": 223,
-   "walk": 11
+   "quiet": 219,
+   "walk": 23
   },
   {
    "cell": "keypad-static",
    "holds": 18,
    "shown": 18,
-   "quiet": 222,
-   "walk": 11
+   "quiet": 213,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 19,
    "shown": 19,
-   "quiet": 224,
-   "walk": 13
+   "quiet": 218,
+   "walk": 24
   },
   {
    "cell": "keypad-static",
    "holds": 20,
    "shown": 20,
-   "quiet": 224,
-   "walk": 9
+   "quiet": 222,
+   "walk": 37
   },
   {
    "cell": "keypad-static",
    "holds": 1,
    "shown": 1,
-   "quiet": 323,
-   "walk": 24
+   "quiet": 318,
+   "walk": 40
   },
   {
    "cell": "keypad-static",
    "holds": 2,
    "shown": 2,
-   "quiet": 276,
-   "walk": 18
+   "quiet": 249,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 3,
    "shown": 3,
    "quiet": 224,
-   "walk": 15
+   "walk": 12
   },
   {
    "cell": "keypad-static",
    "holds": 4,
    "shown": 4,
-   "quiet": 222,
-   "walk": 16
+   "quiet": 224,
+   "walk": 23
   },
   {
    "cell": "keypad-static",
    "holds": 5,
    "shown": 5,
-   "quiet": 224,
-   "walk": 15
+   "quiet": 230,
+   "walk": 36
   },
   {
    "cell": "keypad-static",
    "holds": 6,
    "shown": 6,
-   "quiet": 222,
-   "walk": 16
+   "quiet": 221,
+   "walk": 34
   },
   {
    "cell": "keypad-static",
    "holds": 7,
    "shown": 7,
-   "quiet": 230,
-   "walk": 30
+   "quiet": 216,
+   "walk": 34
   },
   {
    "cell": "keypad-static",
    "holds": 8,
    "shown": 8,
-   "quiet": 227,
+   "quiet": 220,
    "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 9,
    "shown": 9,
-   "quiet": 218,
-   "walk": 15
+   "quiet": 220,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 10,
    "shown": 10,
-   "quiet": 224,
-   "walk": 16
+   "quiet": 216,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 11,
    "shown": 11,
-   "quiet": 223,
-   "walk": 21
+   "quiet": 218,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 12,
    "shown": 12,
-   "quiet": 227,
-   "walk": 18
+   "quiet": 219,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 13,
    "shown": 13,
-   "quiet": 220,
-   "walk": 17
+   "quiet": 216,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 14,
    "shown": 14,
    "quiet": 222,
-   "walk": 12
+   "walk": 25
   },
   {
    "cell": "keypad-static",
    "holds": 15,
    "shown": 15,
-   "quiet": 219,
-   "walk": 12
+   "quiet": 220,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 16,
    "shown": 16,
+   "quiet": 219,
+   "walk": 24
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 17,
+   "shown": 17,
+   "quiet": 221,
+   "walk": 26
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 18,
+   "shown": 18,
+   "quiet": 214,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 19,
+   "shown": 19,
+   "quiet": 217,
+   "walk": 11
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 20,
+   "shown": 20,
    "quiet": 225,
-   "walk": 12
+   "walk": 33
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 1,
+   "shown": 1,
+   "quiet": 321,
+   "walk": 50
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 2,
+   "shown": 2,
+   "quiet": 233,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 3,
+   "shown": 3,
+   "quiet": 221,
+   "walk": 33
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 4,
+   "shown": 4,
+   "quiet": 223,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 5,
+   "shown": 5,
+   "quiet": 219,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 6,
+   "shown": 6,
+   "quiet": 228,
+   "walk": 23
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 7,
+   "shown": 7,
+   "quiet": 224,
+   "walk": 32
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 8,
+   "shown": 8,
+   "quiet": 220,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 9,
+   "shown": 9,
+   "quiet": 219,
+   "walk": 19
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 10,
+   "shown": 10,
+   "quiet": 217,
+   "walk": 13
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 11,
+   "shown": 11,
+   "quiet": 224,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 12,
+   "shown": 12,
+   "quiet": 223,
+   "walk": 29
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 13,
+   "shown": 13,
+   "quiet": 217,
+   "walk": 32
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 14,
+   "shown": 14,
+   "quiet": 216,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 15,
+   "shown": 15,
+   "quiet": 227,
+   "walk": 25
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 16,
+   "shown": 16,
+   "quiet": 220,
+   "walk": 28
   },
   {
    "cell": "keypad-static",
    "holds": 17,
    "shown": 17,
    "quiet": 218,
-   "walk": 14
+   "walk": 25
   },
   {
    "cell": "keypad-static",
    "holds": 18,
    "shown": 18,
-   "quiet": 223,
-   "walk": 10
+   "quiet": 219,
+   "walk": 24
   },
   {
    "cell": "keypad-static",
    "holds": 19,
    "shown": 19,
-   "quiet": 224,
-   "walk": 21
+   "quiet": 220,
+   "walk": 26
   },
   {
    "cell": "keypad-static",
    "holds": 20,
    "shown": 20,
+   "quiet": 221,
+   "walk": 23
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 1,
+   "shown": 1,
+   "quiet": 321,
+   "walk": 47
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 2,
+   "shown": 2,
+   "quiet": 246,
+   "walk": 34
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 3,
+   "shown": 3,
+   "quiet": 219,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 4,
+   "shown": 4,
+   "quiet": 218,
+   "walk": 33
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 5,
+   "shown": 5,
+   "quiet": 224,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 6,
+   "shown": 6,
+   "quiet": 218,
+   "walk": 32
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 7,
+   "shown": 7,
+   "quiet": 216,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 8,
+   "shown": 8,
+   "quiet": 225,
+   "walk": 34
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 9,
+   "shown": 9,
+   "quiet": 220,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 10,
+   "shown": 10,
+   "quiet": 220,
+   "walk": 25
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 11,
+   "shown": 11,
+   "quiet": 220,
+   "walk": 27
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 12,
+   "shown": 12,
+   "quiet": 219,
+   "walk": 12
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 13,
+   "shown": 13,
+   "quiet": 216,
+   "walk": 34
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 14,
+   "shown": 14,
+   "quiet": 222,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 15,
+   "shown": 15,
+   "quiet": 218,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 16,
+   "shown": 16,
+   "quiet": 224,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 17,
+   "shown": 17,
+   "quiet": 220,
+   "walk": 10
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 18,
+   "shown": 18,
+   "quiet": 221,
+   "walk": 25
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 19,
+   "shown": 19,
+   "quiet": 219,
+   "walk": 27
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 20,
+   "shown": 20,
+   "quiet": 219,
+   "walk": 27
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 1,
+   "shown": 1,
+   "quiet": 318,
+   "walk": 55
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 2,
+   "shown": 2,
+   "quiet": 239,
+   "walk": 36
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 3,
+   "shown": 3,
+   "quiet": 220,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 4,
+   "shown": 4,
    "quiet": 223,
-   "walk": 11
+   "walk": 29
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 5,
+   "shown": 5,
+   "quiet": 221,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 6,
+   "shown": 6,
+   "quiet": 215,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 7,
+   "shown": 7,
+   "quiet": 219,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 8,
+   "shown": 8,
+   "quiet": 221,
+   "walk": 19
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 9,
+   "shown": 9,
+   "quiet": 217,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 10,
+   "shown": 10,
+   "quiet": 217,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 11,
+   "shown": 11,
+   "quiet": 225,
+   "walk": 29
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 12,
+   "shown": 12,
+   "quiet": 219,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 13,
+   "shown": 13,
+   "quiet": 225,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 14,
+   "shown": 14,
+   "quiet": 227,
+   "walk": 25
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 15,
+   "shown": 15,
+   "quiet": 219,
+   "walk": 29
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 16,
+   "shown": 16,
+   "quiet": 220,
+   "walk": 30
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 17,
+   "shown": 17,
+   "quiet": 222,
+   "walk": 31
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 18,
+   "shown": 18,
+   "quiet": 219,
+   "walk": 28
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 19,
+   "shown": 19,
+   "quiet": 221,
+   "walk": 29
+  },
+  {
+   "cell": "keypad-static",
+   "holds": 20,
+   "shown": 20,
+   "quiet": 222,
+   "walk": 28
   },
   {
    "cell": "keypad-static",
@@ -299,1113 +719,693 @@
    "cell": "keypad-static",
    "holds": 2,
    "shown": 2,
-   "quiet": 255,
-   "walk": 15
+   "quiet": 249,
+   "walk": 40
   },
   {
    "cell": "keypad-static",
    "holds": 3,
    "shown": 3,
-   "quiet": 221,
-   "walk": 17
+   "quiet": 225,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 4,
    "shown": 4,
-   "quiet": 223,
-   "walk": 16
+   "quiet": 218,
+   "walk": 19
   },
   {
    "cell": "keypad-static",
    "holds": 5,
    "shown": 5,
-   "quiet": 224,
-   "walk": 16
+   "quiet": 219,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 6,
    "shown": 6,
-   "quiet": 220,
-   "walk": 18
+   "quiet": 219,
+   "walk": 35
   },
   {
    "cell": "keypad-static",
    "holds": 7,
    "shown": 7,
-   "quiet": 225,
-   "walk": 17
+   "quiet": 220,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 8,
    "shown": 8,
    "quiet": 222,
-   "walk": 17
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 9,
    "shown": 9,
-   "quiet": 223,
-   "walk": 16
+   "quiet": 219,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 10,
    "shown": 10,
-   "quiet": 215,
-   "walk": 14
+   "quiet": 221,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 11,
    "shown": 11,
-   "quiet": 222,
-   "walk": 13
+   "quiet": 218,
+   "walk": 34
   },
   {
    "cell": "keypad-static",
    "holds": 12,
    "shown": 12,
-   "quiet": 220,
-   "walk": 17
+   "quiet": 219,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 13,
    "shown": 13,
    "quiet": 220,
-   "walk": 10
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 14,
    "shown": 14,
-   "quiet": 224,
-   "walk": 16
+   "quiet": 221,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 15,
    "shown": 15,
-   "quiet": 225,
-   "walk": 20
+   "quiet": 218,
+   "walk": 26
   },
   {
    "cell": "keypad-static",
    "holds": 16,
    "shown": 16,
-   "quiet": 221,
-   "walk": 12
+   "quiet": 220,
+   "walk": 25
   },
   {
    "cell": "keypad-static",
    "holds": 17,
    "shown": 17,
-   "quiet": 223,
-   "walk": 11
+   "quiet": 216,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 18,
    "shown": 18,
-   "quiet": 221,
-   "walk": 15
+   "quiet": 218,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 19,
    "shown": 19,
-   "quiet": 218,
-   "walk": 11
+   "quiet": 215,
+   "walk": 28
   },
   {
    "cell": "keypad-static",
    "holds": 20,
    "shown": 20,
-   "quiet": 223,
-   "walk": 10
+   "quiet": 220,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 1,
    "shown": 1,
-   "quiet": 322,
-   "walk": 21
+   "quiet": 318,
+   "walk": 45
   },
   {
    "cell": "keypad-static",
    "holds": 2,
    "shown": 2,
-   "quiet": 255,
-   "walk": 19
+   "quiet": 245,
+   "walk": 23
   },
   {
    "cell": "keypad-static",
    "holds": 3,
    "shown": 3,
-   "quiet": 218,
-   "walk": 15
+   "quiet": 219,
+   "walk": 40
   },
   {
    "cell": "keypad-static",
    "holds": 4,
    "shown": 4,
-   "quiet": 221,
-   "walk": 16
+   "quiet": 216,
+   "walk": 28
   },
   {
    "cell": "keypad-static",
    "holds": 5,
    "shown": 5,
-   "quiet": 223,
+   "quiet": 222,
    "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 6,
    "shown": 6,
-   "quiet": 222,
-   "walk": 8
+   "quiet": 214,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 7,
    "shown": 7,
-   "quiet": 224,
-   "walk": 19
+   "quiet": 216,
+   "walk": 18
   },
   {
    "cell": "keypad-static",
    "holds": 8,
    "shown": 8,
-   "quiet": 223,
-   "walk": 15
+   "quiet": 221,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 9,
    "shown": 9,
-   "quiet": 220,
-   "walk": 12
+   "quiet": 221,
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 10,
    "shown": 10,
    "quiet": 221,
-   "walk": 9
+   "walk": 35
   },
   {
    "cell": "keypad-static",
    "holds": 11,
    "shown": 11,
-   "quiet": 221,
-   "walk": 25
+   "quiet": 219,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 12,
    "shown": 12,
-   "quiet": 221,
-   "walk": 12
+   "quiet": 220,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 13,
    "shown": 13,
    "quiet": 219,
-   "walk": 14
+   "walk": 32
   },
   {
    "cell": "keypad-static",
    "holds": 14,
    "shown": 14,
-   "quiet": 224,
-   "walk": 12
+   "quiet": 225,
+   "walk": 30
   },
   {
    "cell": "keypad-static",
    "holds": 15,
    "shown": 15,
    "quiet": 222,
-   "walk": 24
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 16,
    "shown": 16,
-   "quiet": 224,
-   "walk": 16
+   "quiet": 221,
+   "walk": 34
   },
   {
    "cell": "keypad-static",
    "holds": 17,
    "shown": 17,
-   "quiet": 222,
-   "walk": 13
+   "quiet": 225,
+   "walk": 11
   },
   {
    "cell": "keypad-static",
    "holds": 18,
    "shown": 18,
-   "quiet": 217,
-   "walk": 20
+   "quiet": 221,
+   "walk": 22
   },
   {
    "cell": "keypad-static",
    "holds": 19,
    "shown": 19,
-   "quiet": 225,
-   "walk": 14
+   "quiet": 223,
+   "walk": 25
   },
   {
    "cell": "keypad-static",
    "holds": 20,
    "shown": 20,
-   "quiet": 219,
-   "walk": 10
+   "quiet": 212,
+   "walk": 23
   },
   {
    "cell": "keypad-static",
    "holds": 1,
    "shown": 1,
    "quiet": 319,
-   "walk": 28
+   "walk": 48
   },
   {
    "cell": "keypad-static",
    "holds": 2,
    "shown": 2,
-   "quiet": 253,
-   "walk": 18
+   "quiet": 237,
+   "walk": 38
   },
   {
    "cell": "keypad-static",
    "holds": 3,
    "shown": 3,
-   "quiet": 226,
-   "walk": 18
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 4,
-   "shown": 4,
-   "quiet": 224,
-   "walk": 13
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 5,
-   "shown": 5,
-   "quiet": 224,
-   "walk": 16
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 6,
-   "shown": 6,
-   "quiet": 221,
-   "walk": 15
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 7,
-   "shown": 7,
-   "quiet": 223,
-   "walk": 28
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 8,
-   "shown": 8,
-   "quiet": 221,
-   "walk": 15
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 9,
-   "shown": 9,
-   "quiet": 224,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 10,
-   "shown": 10,
-   "quiet": 224,
-   "walk": 8
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 11,
-   "shown": 11,
-   "quiet": 221,
-   "walk": 12
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 12,
-   "shown": 12,
-   "quiet": 222,
-   "walk": 27
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 13,
-   "shown": 13,
-   "quiet": 224,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 14,
-   "shown": 14,
-   "quiet": 222,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 15,
-   "shown": 15,
-   "quiet": 224,
-   "walk": 9
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 16,
-   "shown": 16,
-   "quiet": 224,
-   "walk": 29
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 17,
-   "shown": 17,
-   "quiet": 223,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 18,
-   "shown": 18,
-   "quiet": 222,
-   "walk": 10
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 19,
-   "shown": 19,
-   "quiet": 225,
-   "walk": 27
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 20,
-   "shown": 20,
-   "quiet": 223,
-   "walk": 9
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 1,
-   "shown": 1,
-   "quiet": 321,
-   "walk": 30
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 2,
-   "shown": 2,
-   "quiet": 265,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 3,
-   "shown": 3,
-   "quiet": 221,
-   "walk": 14
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 4,
-   "shown": 4,
-   "quiet": 223,
-   "walk": 18
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 5,
-   "shown": 5,
-   "quiet": 224,
-   "walk": 22
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 6,
-   "shown": 6,
-   "quiet": 222,
-   "walk": 13
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 7,
-   "shown": 7,
-   "quiet": 221,
-   "walk": 14
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 8,
-   "shown": 8,
-   "quiet": 224,
-   "walk": 20
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 9,
-   "shown": 9,
-   "quiet": 224,
-   "walk": 12
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 10,
-   "shown": 10,
-   "quiet": 217,
-   "walk": 23
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 11,
-   "shown": 11,
-   "quiet": 221,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 12,
-   "shown": 12,
-   "quiet": 217,
-   "walk": 13
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 13,
-   "shown": 13,
-   "quiet": 223,
-   "walk": 10
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 14,
-   "shown": 14,
-   "quiet": 221,
-   "walk": 13
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 15,
-   "shown": 15,
-   "quiet": 224,
-   "walk": 7
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 16,
-   "shown": 16,
-   "quiet": 216,
-   "walk": 12
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 17,
-   "shown": 17,
-   "quiet": 219,
-   "walk": 22
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 18,
-   "shown": 18,
-   "quiet": 217,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 19,
-   "shown": 19,
-   "quiet": 222,
-   "walk": 14
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 20,
-   "shown": 20,
-   "quiet": 228,
-   "walk": 9
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 1,
-   "shown": 1,
-   "quiet": 321,
-   "walk": 39
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 2,
-   "shown": 2,
-   "quiet": 261,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 3,
-   "shown": 3,
-   "quiet": 225,
-   "walk": 14
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 4,
-   "shown": 4,
-   "quiet": 221,
-   "walk": 12
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 5,
-   "shown": 5,
-   "quiet": 222,
-   "walk": 25
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 6,
-   "shown": 6,
-   "quiet": 223,
-   "walk": 13
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 7,
-   "shown": 7,
-   "quiet": 221,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 8,
-   "shown": 8,
-   "quiet": 224,
-   "walk": 18
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 9,
-   "shown": 9,
    "quiet": 220,
-   "walk": 14
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 10,
-   "shown": 10,
-   "quiet": 221,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 11,
-   "shown": 11,
-   "quiet": 221,
-   "walk": 15
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 12,
-   "shown": 12,
-   "quiet": 223,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 13,
-   "shown": 13,
-   "quiet": 220,
-   "walk": 11
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 14,
-   "shown": 14,
-   "quiet": 220,
-   "walk": 12
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 15,
-   "shown": 15,
-   "quiet": 225,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 16,
-   "shown": 16,
-   "quiet": 220,
-   "walk": 7
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 17,
-   "shown": 17,
-   "quiet": 220,
-   "walk": 29
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 18,
-   "shown": 18,
-   "quiet": 222,
-   "walk": 9
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 19,
-   "shown": 19,
-   "quiet": 221,
-   "walk": 10
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 20,
-   "shown": 20,
-   "quiet": 221,
-   "walk": 19
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 1,
-   "shown": 1,
-   "quiet": 326,
    "walk": 31
   },
   {
    "cell": "keypad-static",
-   "holds": 2,
-   "shown": 2,
-   "quiet": 267,
-   "walk": 17
-  },
-  {
-   "cell": "keypad-static",
-   "holds": 3,
-   "shown": 3,
-   "quiet": 220,
-   "walk": 6
-  },
-  {
-   "cell": "keypad-static",
    "holds": 4,
    "shown": 4,
-   "quiet": 224,
-   "walk": 17
+   "quiet": 226,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 5,
    "shown": 5,
-   "quiet": 224,
-   "walk": 29
+   "quiet": 222,
+   "walk": 34
   },
   {
    "cell": "keypad-static",
    "holds": 6,
    "shown": 6,
-   "quiet": 221,
-   "walk": 16
+   "quiet": 217,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 7,
    "shown": 7,
-   "quiet": 222,
-   "walk": 10
+   "quiet": 216,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 8,
    "shown": 8,
-   "quiet": 225,
-   "walk": 16
+   "quiet": 223,
+   "walk": 37
   },
   {
    "cell": "keypad-static",
    "holds": 9,
    "shown": 9,
-   "quiet": 224,
-   "walk": 23
+   "quiet": 219,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 10,
    "shown": 10,
-   "quiet": 223,
-   "walk": 13
+   "quiet": 218,
+   "walk": 20
   },
   {
    "cell": "keypad-static",
    "holds": 11,
    "shown": 11,
-   "quiet": 221,
-   "walk": 24
+   "quiet": 217,
+   "walk": 31
   },
   {
    "cell": "keypad-static",
    "holds": 12,
    "shown": 12,
-   "quiet": 222,
-   "walk": 11
+   "quiet": 217,
+   "walk": 33
   },
   {
    "cell": "keypad-static",
    "holds": 13,
    "shown": 13,
-   "quiet": 225,
-   "walk": 12
+   "quiet": 216,
+   "walk": 35
   },
   {
    "cell": "keypad-static",
    "holds": 14,
    "shown": 14,
    "quiet": 223,
-   "walk": 25
+   "walk": 17
   },
   {
    "cell": "keypad-static",
    "holds": 15,
    "shown": 15,
-   "quiet": 223,
-   "walk": 10
+   "quiet": 217,
+   "walk": 25
   },
   {
    "cell": "keypad-static",
    "holds": 16,
    "shown": 16,
-   "quiet": 224,
-   "walk": 14
+   "quiet": 219,
+   "walk": 27
   },
   {
    "cell": "keypad-static",
    "holds": 17,
    "shown": 17,
-   "quiet": 224,
-   "walk": 18
+   "quiet": 221,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 18,
    "shown": 18,
-   "quiet": 218,
-   "walk": 13
+   "quiet": 219,
+   "walk": 26
   },
   {
    "cell": "keypad-static",
    "holds": 19,
    "shown": 19,
-   "quiet": 224,
-   "walk": 7
+   "quiet": 222,
+   "walk": 29
   },
   {
    "cell": "keypad-static",
    "holds": 20,
    "shown": 20,
-   "quiet": 223,
-   "walk": 28
+   "quiet": 220,
+   "walk": 26
   },
   {
    "cell": "views-autocomplete",
    "holds": 1,
    "shown": 1,
-   "quiet": 229,
-   "walk": 2
+   "quiet": 221,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 2,
    "shown": 2,
-   "quiet": 232,
-   "walk": 2
+   "quiet": 227,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 3,
    "shown": 3,
-   "quiet": 225,
-   "walk": 3
+   "quiet": 216,
+   "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 4,
    "shown": 4,
-   "quiet": 232,
+   "quiet": 235,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 5,
    "shown": 5,
-   "quiet": 220,
-   "walk": 3
+   "quiet": 214,
+   "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 6,
    "shown": 6,
-   "quiet": 226,
-   "walk": 4
+   "quiet": 222,
+   "walk": 3
   },
   {
    "cell": "views-autocomplete",
    "holds": 7,
    "shown": 7,
+   "quiet": 228,
+   "walk": 4
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 8,
+   "shown": 8,
+   "quiet": 217,
+   "walk": 5
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 9,
+   "shown": 9,
+   "quiet": 211,
+   "walk": 5
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 10,
+   "shown": 10,
+   "quiet": 212,
+   "walk": 5
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 11,
+   "shown": 11,
+   "quiet": 208,
+   "walk": 4
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 12,
+   "shown": 12,
+   "quiet": 227,
+   "walk": 4
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 13,
+   "shown": 13,
+   "quiet": 211,
+   "walk": 5
+  },
+  {
+   "cell": "views-autocomplete",
+   "holds": 14,
+   "shown": 14,
    "quiet": 230,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
-   "holds": 8,
-   "shown": 8,
-   "quiet": 227,
-   "walk": 4
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 9,
-   "shown": 9,
-   "quiet": 217,
-   "walk": 4
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 10,
-   "shown": 10,
-   "quiet": 229,
-   "walk": 4
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 11,
-   "shown": 11,
-   "quiet": 220,
-   "walk": 4
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 12,
-   "shown": 12,
-   "quiet": 220,
-   "walk": 5
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 13,
-   "shown": 13,
-   "quiet": 222,
-   "walk": 3
-  },
-  {
-   "cell": "views-autocomplete",
-   "holds": 14,
-   "shown": 14,
-   "quiet": 222,
-   "walk": 4
-  },
-  {
-   "cell": "views-autocomplete",
    "holds": 15,
    "shown": 15,
-   "quiet": 227,
+   "quiet": 214,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 16,
    "shown": 16,
-   "quiet": 223,
-   "walk": 5
+   "quiet": 211,
+   "walk": 1
   },
   {
    "cell": "views-autocomplete",
    "holds": 17,
    "shown": 17,
-   "quiet": 225,
+   "quiet": 227,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 18,
    "shown": 18,
-   "quiet": 226,
+   "quiet": 217,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 19,
    "shown": 19,
-   "quiet": 236,
+   "quiet": 224,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 20,
    "shown": 20,
-   "quiet": 221,
+   "quiet": 207,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 1,
    "shown": 1,
-   "quiet": 231,
-   "walk": 2
+   "quiet": 215,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 2,
    "shown": 2,
-   "quiet": 225,
-   "walk": 4
+   "quiet": 218,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 3,
    "shown": 3,
-   "quiet": 228,
-   "walk": 4
+   "quiet": 215,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 4,
    "shown": 4,
-   "quiet": 228,
-   "walk": 3
+   "quiet": 208,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 5,
    "shown": 5,
-   "quiet": 220,
+   "quiet": 219,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 6,
    "shown": 6,
-   "quiet": 227,
+   "quiet": 214,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 7,
    "shown": 7,
-   "quiet": 228,
-   "walk": 5
+   "quiet": 212,
+   "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 8,
    "shown": 8,
-   "quiet": 218,
-   "walk": 2
+   "quiet": 213,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 9,
    "shown": 9,
-   "quiet": 222,
-   "walk": 4
+   "quiet": 213,
+   "walk": 3
   },
   {
    "cell": "views-autocomplete",
    "holds": 10,
    "shown": 10,
-   "quiet": 223,
+   "quiet": 242,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 11,
    "shown": 11,
-   "quiet": 225,
-   "walk": 4
+   "quiet": 209,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 12,
    "shown": 12,
-   "quiet": 218,
-   "walk": 3
+   "quiet": 219,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 13,
    "shown": 13,
-   "quiet": 231,
-   "walk": 4
+   "quiet": 218,
+   "walk": 5
   },
   {
    "cell": "views-autocomplete",
    "holds": 14,
    "shown": 14,
-   "quiet": 220,
+   "quiet": 224,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 15,
    "shown": 15,
-   "quiet": 225,
+   "quiet": 218,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 16,
    "shown": 16,
-   "quiet": 217,
-   "walk": 3
+   "quiet": 209,
+   "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 17,
    "shown": 17,
-   "quiet": 237,
+   "quiet": 214,
    "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 18,
    "shown": 18,
-   "quiet": 222,
-   "walk": 3
+   "quiet": 221,
+   "walk": 4
   },
   {
    "cell": "views-autocomplete",
    "holds": 19,
    "shown": 19,
-   "quiet": 217,
-   "walk": 4
+   "quiet": 224,
+   "walk": 3
   },
   {
    "cell": "views-autocomplete",
    "holds": 20,
    "shown": 20,
-   "quiet": 225,
+   "quiet": 218,
    "walk": 4
   }
  ],

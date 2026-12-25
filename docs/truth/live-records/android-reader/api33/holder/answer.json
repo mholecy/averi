@@ -10,24 +10,24 @@
   {
    "holder": "a reader",
    "kind": "busy",
-   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@1705c84already registered!"
   },
   {
    "holder": "a reader",
    "kind": "busy",
-   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@1705c84already registered!"
   },
   {
    "holder": "a reader",
    "kind": "busy",
-   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@9774830already registered!"
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@1705c84already registered!"
   },
   {
    "note": "a dump while a reader holds",
    "said": "Killed",
    "holders": [
-    "25578 app_process / dev.averi.reader.AveriReader 60000",
-    "25597 app_process / dev.averi.reader.AveriReader 60000"
+    "8995 app_process / dev.averi.reader.AveriReader 60000",
+    " 9013 app_process / dev.averi.reader.AveriReader 60000"
    ]
   },
   {
@@ -38,7 +38,7 @@
   {
    "note": "a reader while a dump holds",
    "kind": "busy",
-   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@89a95f4already registered!",
+   "said": "busy: another process holds UiAutomation: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@fd33a08already registered!",
    "dump": "a tree"
   }
  ],

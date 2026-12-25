@@ -1,24 +1,24 @@
 {
  "leg": "killed",
  "device": "averi_lab emulator, Android 13 (API 33)",
- "secs": 10,
+ "secs": 9,
  "judged": {
   "verdict": "PASS",
-  "why": "gone after 18, 21, 24, 29, 26, 10 ms (at most 1000)"
+  "why": "gone after 22, 16, 24, 29, 24, 31 ms (at most 1000)"
  },
  "readings": [
   {
    "who": "host",
    "reading": false,
    "end": "gone",
-   "ms": 18,
+   "ms": 22,
    "adbLeft": false
   },
   {
    "who": "host",
    "reading": false,
    "end": "gone",
-   "ms": 21,
+   "ms": 16,
    "adbLeft": false
   },
   {
@@ -39,14 +39,14 @@
    "who": "adb",
    "reading": false,
    "end": "gone",
-   "ms": 26,
+   "ms": 24,
    "adbLeft": false
   },
   {
    "who": "adb",
    "reading": true,
    "end": "gone",
-   "ms": 10,
+   "ms": 31,
    "adbLeft": false
   },
   {

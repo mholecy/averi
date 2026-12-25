@@ -1,10 +1,10 @@
 {
  "leg": "trees",
  "device": "averi_lab37 emulator, Android 17 (API 37)",
- "secs": 346,
+ "secs": 347,
  "judged": {
   "verdict": "PASS",
-  "why": "87 of 87 cells the same as averi reads them, 87 character for character, by a reader that held through the launch; 12 with no tree read before the launch"
+  "why": "87 of 87 cells the same as averi reads them, 87 character for character, by a reader that held through the launch"
  },
  "readings": [
   {
@@ -31,7 +31,7 @@
    "attempts": [
     {
      "connection": 2,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -127,7 +127,7 @@
    "attempts": [
     {
      "connection": 8,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -255,7 +255,7 @@
    "attempts": [
     {
      "connection": 16,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -335,7 +335,7 @@
    "attempts": [
     {
      "connection": 21,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -431,7 +431,7 @@
    "attempts": [
     {
      "connection": 27,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -511,7 +511,7 @@
    "attempts": [
     {
      "connection": 32,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -831,7 +831,7 @@
    "attempts": [
     {
      "connection": 52,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1183,7 +1183,7 @@
    "attempts": [
     {
      "connection": 74,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1215,7 +1215,7 @@
    "attempts": [
     {
      "connection": 76,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1311,7 +1311,7 @@
    "attempts": [
     {
      "connection": 82,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1359,7 +1359,7 @@
    "attempts": [
     {
      "connection": 85,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1391,7 +1391,7 @@
    "attempts": [
     {
      "connection": 87,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],

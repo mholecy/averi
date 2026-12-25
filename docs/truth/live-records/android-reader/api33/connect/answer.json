@@ -9,37 +9,43 @@
  "readings": [
   {
    "ok": true,
-   "startMs": 242,
-   "connectMs": 10,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 98,
-   "connectMs": 7,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 99,
-   "connectMs": 7,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 110,
-   "connectMs": 3,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 93,
+   "startMs": 125,
    "connectMs": 4,
    "first": "a tree"
   },
   {
    "ok": true,
-   "startMs": 83,
+   "startMs": 97,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 97,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 99,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 98,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 95,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
    "connectMs": 5,
    "first": "a tree"
   },
@@ -52,79 +58,73 @@
   {
    "ok": true,
    "startMs": 91,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
    "connectMs": 4,
    "first": "a tree"
   },
   {
    "ok": true,
-   "startMs": 95,
+   "startMs": 93,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 91,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 92,
+   "connectMs": 4,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 91,
+   "connectMs": 5,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 90,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 93,
+   "connectMs": 3,
+   "first": "a tree"
+  },
+  {
+   "ok": true,
+   "startMs": 94,
    "connectMs": 4,
    "first": "a tree"
   },
   {
    "ok": true,
    "startMs": 94,
-   "connectMs": 3,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 93,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 92,
-   "connectMs": 4,
+   "connectMs": 5,
    "first": "a tree"
   },
   {
    "ok": true,
    "startMs": 91,
    "connectMs": 5,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 88,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 93,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 92,
-   "connectMs": 5,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 92,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 93,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 90,
-   "connectMs": 4,
-   "first": "a tree"
-  },
-  {
-   "ok": true,
-   "startMs": 93,
-   "connectMs": 4,
    "first": "a tree"
   }
  ],

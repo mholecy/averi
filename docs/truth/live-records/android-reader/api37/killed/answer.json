@@ -4,49 +4,49 @@
  "secs": 10,
  "judged": {
   "verdict": "PASS",
-  "why": "gone after 50, 19, 36, 30, 10, 10 ms (at most 1000)"
+  "why": "gone after 47, 26, 24, 41, 28, 37 ms (at most 1000)"
  },
  "readings": [
   {
    "who": "host",
    "reading": false,
    "end": "gone",
-   "ms": 50,
+   "ms": 47,
    "adbLeft": false
   },
   {
    "who": "host",
    "reading": false,
    "end": "gone",
-   "ms": 19,
+   "ms": 26,
    "adbLeft": false
   },
   {
    "who": "host",
    "reading": true,
    "end": "gone",
-   "ms": 36,
+   "ms": 24,
    "adbLeft": false
   },
   {
    "who": "host",
    "reading": true,
    "end": "gone",
-   "ms": 30,
+   "ms": 41,
    "adbLeft": false
   },
   {
    "who": "adb",
    "reading": false,
    "end": "gone",
-   "ms": 10,
+   "ms": 28,
    "adbLeft": false
   },
   {
    "who": "adb",
    "reading": true,
    "end": "gone",
-   "ms": 10,
+   "ms": 37,
    "adbLeft": false
   },
   {

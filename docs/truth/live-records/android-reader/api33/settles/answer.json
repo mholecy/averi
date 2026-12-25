@@ -1,7 +1,7 @@
 {
  "leg": "settles",
  "device": "averi_lab emulator, Android 13 (API 33)",
- "secs": 129,
+ "secs": 130,
  "judged": {
   "verdict": "PASS",
   "why": "0 wrong settles in 60 trials seen moving, waited 995 ms"
@@ -12,43 +12,13 @@
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 999
+   "quiet": 987
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 961
-  },
-  {
-   "cell": "keypad-slide",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 964
-  },
-  {
-   "cell": "keypad-slide",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 961
-  },
-  {
-   "cell": "keypad-slide",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 965
-  },
-  {
-   "cell": "keypad-slide",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 965
-  },
-  {
-   "cell": "keypad-slide",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 982
+   "quiet": 940
   },
   {
    "cell": "keypad-slide",
@@ -60,25 +30,37 @@
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 963
+   "quiet": 961
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 968
+   "quiet": 944
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 973
+   "quiet": 966
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 973
+   "quiet": 976
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 972
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 965
   },
   {
    "cell": "keypad-slide",
@@ -90,7 +72,13 @@
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 968
+   "quiet": 965
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 970
   },
   {
    "cell": "keypad-slide",
@@ -108,199 +96,275 @@
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 975
+   "quiet": 970
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 968
+   "quiet": 974
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 964
+   "quiet": 976
   },
   {
    "cell": "keypad-slide",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 979
+   "quiet": 985
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 974
+  },
+  {
+   "cell": "keypad-slide",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 976
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 1413,
+   "quiet": 1417,
    "offset": 2488,
    "restOffset": 2488
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1858,
-   "offset": 475,
-   "restOffset": 475
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1670,
-   "offset": 2488,
-   "restOffset": 2488
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1882,
-   "offset": 443,
-   "restOffset": 443
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1790,
-   "offset": 2488,
-   "restOffset": 2488
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1885,
-   "offset": 443,
-   "restOffset": 443
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1834,
-   "offset": 2488,
-   "restOffset": 2488
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1880,
-   "offset": 423,
-   "restOffset": 423
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
    "quiet": 1864,
-   "offset": 2474,
-   "restOffset": 2474
+   "offset": 398,
+   "restOffset": 398
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 1909,
-   "offset": 438,
-   "restOffset": 438
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1771,
-   "offset": 2488,
-   "restOffset": 2488
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1878,
-   "offset": 395,
-   "restOffset": 395
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1894,
-   "offset": 2487,
-   "restOffset": 2487
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1878,
-   "offset": 431,
-   "restOffset": 431
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1958,
-   "offset": 2470,
-   "restOffset": 2470
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1938,
-   "offset": 427,
-   "restOffset": 427
-  },
-  {
-   "cell": "scroll-collapsing",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 1862,
-   "offset": 2473,
-   "restOffset": 2473
+   "quiet": 1876,
+   "offset": 2409,
+   "restOffset": 2409
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
    "quiet": 1896,
-   "offset": 357,
-   "restOffset": 357
+   "offset": 348,
+   "restOffset": 348
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 1866,
-   "offset": 2454,
-   "restOffset": 2454
+   "quiet": 1870,
+   "offset": 2389,
+   "restOffset": 2389
   },
   {
    "cell": "scroll-collapsing",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 1903,
-   "offset": 361,
-   "restOffset": 361
+   "quiet": 1920,
+   "offset": 353,
+   "restOffset": 353
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1868,
+   "offset": 2429,
+   "restOffset": 2429
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1886,
+   "offset": 323,
+   "restOffset": 323
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1885,
+   "offset": 2389,
+   "restOffset": 2389
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1906,
+   "offset": 318,
+   "restOffset": 318
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1891,
+   "offset": 2373,
+   "restOffset": 2373
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1873,
+   "offset": 275,
+   "restOffset": 275
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1871,
+   "offset": 2291,
+   "restOffset": 2291
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1909,
+   "offset": 212,
+   "restOffset": 212
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1888,
+   "offset": 2281,
+   "restOffset": 2281
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1873,
+   "offset": 180,
+   "restOffset": 180
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1928,
+   "offset": 2233,
+   "restOffset": 2233
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1924,
+   "offset": 185,
+   "restOffset": 185
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1881,
+   "offset": 2234,
+   "restOffset": 2234
+  },
+  {
+   "cell": "scroll-collapsing",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1945,
+   "offset": 195,
+   "restOffset": 195
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 992,
+   "offset": 3296,
+   "restOffset": 3296
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 991,
+   "offset": 799,
+   "restOffset": 799
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 990,
+   "offset": 3214,
+   "restOffset": 3214
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 787,
+   "restOffset": 787
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
    "quiet": 996,
-   "offset": 3240,
-   "restOffset": 3240
+   "offset": 3290,
+   "restOffset": 3290
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
    "quiet": 997,
+   "offset": 930,
+   "restOffset": 930
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
+   "offset": 3374,
+   "restOffset": 3374
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 990,
+   "offset": 914,
+   "restOffset": 914
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 994,
+   "offset": 3358,
+   "restOffset": 3358
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 995,
    "offset": 877,
    "restOffset": 877
   },
@@ -308,145 +372,81 @@
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 995,
-   "offset": 3247,
-   "restOffset": 3247
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 990,
-   "offset": 761,
-   "restOffset": 761
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
    "quiet": 993,
-   "offset": 3203,
-   "restOffset": 3203
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 996,
-   "offset": 766,
-   "restOffset": 766
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 992,
-   "offset": 3207,
-   "restOffset": 3207
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 999,
-   "offset": 760,
-   "restOffset": 760
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 989,
-   "offset": 3199,
-   "restOffset": 3199
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 998,
-   "offset": 825,
-   "restOffset": 825
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 988,
-   "offset": 3272,
-   "restOffset": 3272
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 994,
-   "offset": 804,
-   "restOffset": 804
+   "offset": 3442,
+   "restOffset": 3442
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
    "quiet": 997,
-   "offset": 3238,
-   "restOffset": 3238
+   "offset": 1011,
+   "restOffset": 1011
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 995,
-   "offset": 846,
-   "restOffset": 846
+   "quiet": 998,
+   "offset": 3485,
+   "restOffset": 3485
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 991,
-   "offset": 3317,
-   "restOffset": 3317
+   "quiet": 1000,
+   "offset": 999,
+   "restOffset": 999
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 994,
-   "offset": 841,
-   "restOffset": 841
-  },
-  {
-   "cell": "carousel-in-list",
-   "seenMoving": true,
-   "wrong": false,
-   "quiet": 995,
-   "offset": 3297,
-   "restOffset": 3297
+   "quiet": 989,
+   "offset": 3476,
+   "restOffset": 3476
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
    "quiet": 992,
-   "offset": 883,
-   "restOffset": 883
+   "offset": 1019,
+   "restOffset": 1019
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 992,
-   "offset": 3264,
-   "restOffset": 3264
+   "quiet": 998,
+   "offset": 3433,
+   "restOffset": 3433
   },
   {
    "cell": "carousel-in-list",
    "seenMoving": true,
    "wrong": false,
-   "quiet": 999,
-   "offset": 831,
-   "restOffset": 831
+   "quiet": 1002,
+   "offset": 982,
+   "restOffset": 982
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 1000,
+   "offset": 3362,
+   "restOffset": 3362
+  },
+  {
+   "cell": "carousel-in-list",
+   "seenMoving": true,
+   "wrong": false,
+   "quiet": 997,
+   "offset": 942,
+   "restOffset": 942
   }
  ],
  "missing": []

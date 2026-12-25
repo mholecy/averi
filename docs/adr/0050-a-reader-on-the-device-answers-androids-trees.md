@@ -1,7 +1,7 @@
 # 50. A reader on the device answers Android's trees
 
 Status: accepted 2026-12-25 (performance backlog row A255, docs/plans/2026-10-30-performance-backlog.md; the go is
-A251's, measured on API 33 and 37). Implemented; not yet run on a device as the product's own read.
+A251's, measured on API 33 and 37). Implemented and run on both lab emulators (below).
 
 ## Context
 
@@ -67,10 +67,10 @@ with it, the same read goes through `uiautomator dump`.**
 ## What leaned on the two seconds
 
 **When a dump looks.** Measured (docs/truth/live-records/android-reader, the `timing` legs): a dump asked for right after
-a tap took 1 919 to 1 957 ms in all on API 33 and 1 975 to 1 987 ms on API 37. By AOSP's source a second of that is its
+a tap took 1 919 to 2 003 ms in all on API 33 and 1 966 to 1 990 ms on API 37 (two runs of 5 each). By AOSP's source a second of that is its
 wait. Not measured: where the other 0.9 to 1 s lies, before the snapshot or after it. The estimate is 0.7 s before, so a
 snapshot at 1.7 s; the records do not support it (a bare `app_process` starts and connects in about 0.1 s), and they
-only bound the snapshot: before 2 s. The reader takes the bound. Its look after an action is 2 s after it, later than
+only bound the snapshot: before the dump's end, at about 2 s. The reader takes the bound. Its look after an action is 2 s after it, later than
 any recorded dump's, about 0.3 s later than the estimate. On a device slower than the two emulators a dump may look later.
 
 The reader's snapshot falls at the end of the read, and on a screen already quiet, with no action of averi's in the last
@@ -165,11 +165,19 @@ presses are not held by this rule. That is unchanged here.
 - A tool other than averi that asks for `UiAutomation` within a second of averi's last read is refused. Two averi
   servers that both keep reading one device can still meet: a dump is refused twice when the other's poll outlasts 1.2 s.
 
+## Proven on the lab emulators
+
+2026-12-25, commit 3f091321, `averi_lab` (API 33) and `averi_lab37` (API 37):
+
+- `npm run truth:measure:android-reader` on both: every leg of the shipped jar passed. The trees are the dump's character
+  for character on 87 of 87 cells, 0 stale reads in 200 text changes, 0 wrong settles in 60 moving trials (records:
+  docs/truth/live-records/android-reader).
+- `npm run truth:lab` on API 33: 336 cases, no difference that was not known, and no reader turned off. Among them
+  `type_pin` on pads that move or re-deal their digits, 1.5 s after the press too.
+- `scripts/perf/baseline.ts` before and after, on both: 162 of 162 runs ok on each, 20 to 78 % less time in eight of nine
+  scenarios, a scroll 5 % (the table is in the backlog, "A255 on the lab emulators").
+
 ## Unproven
 
-No device has run this. To prove: the shipped jar on API 33 and 37 through `npm run truth:measure:android-reader`; on
-API 33 the live groups through `npm run truth:lab` (from main); on both `scripts/perf/baseline.ts` on
-the build before this one and on this one (compare.ts refuses two sides whose `AVERI_ANDROID_READER` differs).
-The live groups take the `averi_lab` AVD only, so on API 37 the host's side (`AndroidReader`: its start, its fall back,
-its count of averi's actions) is proven by the harness alone; the measuring script talks to the jar through
-`ReaderSession`.
+The live groups take the `averi_lab` AVD only, so on API 37 what averi says and does by the reader is seen in the nine
+speed scenarios alone. No physical device has run it.

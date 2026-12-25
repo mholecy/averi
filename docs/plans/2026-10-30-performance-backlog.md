@@ -415,8 +415,10 @@ measured before and after.
 | A252 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): on iOS measure WDA's per-node `wdCustomActions` call (patched copy) and `waitForIdleTimeout` 10 against 0 after a launch and with the keyboard up, with push, sheet and keyboard motion in the probe | measure | done 2026-12-25 (iPhone 17 simulator, iOS 27.0): both stay as they are. `wdCustomActions` is 12 % of a 242-node read (1017 against 894 ms) and 17 % of a 15-node one (43 against 36), under the bar of 20 %. `waitForIdleTimeout` 10 makes no read wait: at most 19 ms more than 0 after a launch, a push, a sheet, a rising keyboard and beside endless spinners (records: docs/truth/live-records/ios-measure/a252-actions and a252-idle) |
 | A253 | From the review of the 2× plan (2026-12-25-perf-2x-review.md): measure before changing: `clearText` in two batched calls, the confirming read after a flush probe (Android), the capture pair's 300 ms, the engine's 500 ms poll, the focus delay, idb's stroke pace | measure | open — `clearText` in two calls is refused (2026-12-25, API 33): the self-formatting IBAN field kept text in 13 of 60 batched wipes and in 0 of 60 as averi wipes today; the four other fields lost nothing either way (record: docs/truth/live-records/android-measure/a253-api33-r60). The other parts have no leg yet |
 | A254 | From A247's review (2026-12-25): the second look's early end (ADR 0033) counts wipes in the ladders only. A state ensured before a flow that wipes can end that look early, as it always could. Decide whether the request's flow and a flow's later steps count there too (`WipesAhead` knows them since A247) | reliability | won't do until a real averi.yaml meets it (2026-12-25). Real on fakes: a state that a prompt or a gate decides, reached while the session still loads (home at 8 s), then a flow whose `requires: logged_in` ladder ends in a wiping login: wiped at 7.4 s where the full look finds the session. No documented config has such a state. Counting the later wipes there took an ordinary `verify` from 3.8 to 20.8 s with nothing to protect. If it comes back: let the hold end early as today, keep the look's first deadline, and look until then before the later wipe (tried on fakes: 3.8 s stays 3.8, the wipe is avoided at 8.5 s) |
-| A255 | From A251 (2026-12-25): averi's Android tree reads go through a long-lived reader instead of `uiautomator dump`. Decide in an ADR first: how the jar is built and shipped, who owns the process and when it lets `UiAutomation` go, what a read does when another process holds it, and that averi's own input counts as the last action. Weigh ADR 0030's Android hand-overs again, for a fast read no longer waits a second by itself, and `swipeScreen`'s tree | device | implemented 2026-12-25 (ADR 0050), not yet run on a device: to prove on API 33 and 37 with `truth:measure:android-reader`, and on API 33 with `truth:lab` and the before and after of scripts/perf/baseline.ts |
+| A255 | From A251 (2026-12-25): averi's Android tree reads go through a long-lived reader instead of `uiautomator dump`. Decide in an ADR first: how the jar is built and shipped, who owns the process and when it lets `UiAutomation` go, what a read does when another process holds it, and that averi's own input counts as the last action. Weigh ADR 0030's Android hand-overs again, for a fast read no longer waits a second by itself, and `swipeScreen`'s tree | device | done 2026-12-25 (0edc16e1, ADR 0050), proven on both lab emulators: every reader leg on API 33 and 37, `truth:lab` on API 33 with no new difference, eight of nine scenarios 20 to 78 % faster ("A255 on the lab emulators") |
 | A256 | From A251's run (2026-12-25): an emulator with an older lab app runs a whole measurement and then reports its newest cells as "the app did not report ready within 10 s". The Android runners should compare the installed lab apps with the built ones before they start | lab | open |
+| A257 | From A255's run (2026-12-25): a scroll gained 5 %, for every read after a stroke waits 2 s (ADR 0050, decision 4) and four strokes are 4 s of pauses. Look 1 s after a stroke, and where that tree shows the stroke moved nothing, look again at 2 s before anything is concluded from it. Only for `scroll_until`'s own strokes: `type_pin` and taps keep the 2 s, as a pad may re-deal its digits 1.5 s after a press | device | open |
+| A258 | From A255's run (2026-12-25): the first read of a call that comes after a pause waits a whole second, as the reader let `UiAutomation` go after 1 s and cannot know what happened since. Hold it longer? | device | won't do (2026-12-26): it would save 1 s a call, and refuse a Maestro, an Appium or a `uiautomator dump` an agent starts seconds after averi's answer. A tool that fails costs more than a second |
 
 
 ## Notes
@@ -1036,3 +1038,23 @@ line; after is 4716d450, whose `src/` is 66ad73d1's):
 | ensure-warm | 498 492 493 | 491 499 499 | +0.7 % | not shown |
 
 A248's smaller `/source` shows in none of them; its start of WebDriverAgent and its wipe have no scenario here.
+
+### A255 on the lab emulators (2026-12-25)
+
+Blocks A B B A A B of 3 repeats, native lab app, 9 of 9 runs ok on every line; before is 1d6e4922 with `averi_lab37`
+allowed in the harness, after is 3f091321. Medians of a block, ms:
+
+| Scenario | API 33 before | after | Change | API 37 before | after | Change |
+|---|---|---|---|---|---|---|
+| tap | 4098 4075 4113 | 2274 2263 2272 | -44.6 % | 4077 4106 4096 | 2291 2272 2278 | -44.4 % |
+| color | 2655 2643 2626 | 1700 1708 1701 | -35.6 % | 2644 2646 2661 | 1683 1689 1675 | -36.5 % |
+| assert-multi | 4718 4714 4739 | 2815 2817 2821 | -40.3 % | 4708 4708 4726 | 2813 2806 2826 | -40.3 % |
+| fill | 7226 7196 7259 | 5280 5270 5265 | -27.1 % | 7181 7152 7213 | 5279 5283 5327 | -26.4 % |
+| verify-flow | 10730 10657 10649 | 6267 6292 6287 | -41.0 % | 10733 10714 10712 | 6360 6351 6315 | -40.7 % |
+| scroll | 15270 15254 15381 | 14534 14518 14481 | -5.3 % | 15236 15246 15288 | 14521 14499 14545 | -5.0 % |
+| ensure-cold | 8930 8899 8895 | 7061 7046 7048 | -20.8 % | 10148 10189 10195 | 8109 8098 8089 | -20.5 % |
+| ensure-warm | 2512 2528 2531 | 547 553 552 | -78.1 % | 2518 2507 2517 | 539 546 545 | -78.3 % |
+| pin-keypad | 24480 24490 24521 | 15614 15652 15680 | -36.1 % | 24339 24358 24396 | 15681 15644 15697 | -35.7 % |
+
+compare.ts calls all of them faster but `scroll` on API 37 (not shown). The rest of a verb's time is mostly pauses averi
+keeps on purpose: 2 s after an action, a second of quiet on a fresh connection, 500 ms between a settle's two samples.

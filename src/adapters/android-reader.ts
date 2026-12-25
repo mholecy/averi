@@ -18,7 +18,7 @@ export const IDLE_MS = 1_000;
 /**
  * How long after averi's last action a read's quiet second may start, so that its snapshot is never sooner after the
  * action than a dump's would be. A dump asked for as the action ends starts, waits its second, snapshots and ends; what
- * is recorded is the whole, at most 1 987 ms after a tap (docs/truth/live-records/android-reader), not where in it the
+ * is recorded is the whole, at most 2 003 ms after a tap (docs/truth/live-records/android-reader), not where in it the
  * snapshot falls. So this is all of it but the second: no recorded dump snapshot later. The app's own events add nothing.
  */
 export const AFTER_ACTION_MS = 1_000;

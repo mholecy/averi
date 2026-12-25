@@ -1,10 +1,10 @@
 {
  "leg": "trees",
  "device": "averi_lab emulator, Android 13 (API 33)",
- "secs": 340,
+ "secs": 345,
  "judged": {
   "verdict": "PASS",
-  "why": "87 of 87 cells the same as averi reads them, 87 character for character, by a reader that held through the launch; 35 with no tree read before the launch"
+  "why": "87 of 87 cells the same as averi reads them, 87 character for character, by a reader that held through the launch"
  },
  "readings": [
   {
@@ -31,7 +31,7 @@
    "attempts": [
     {
      "connection": 2,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -79,7 +79,7 @@
    "attempts": [
     {
      "connection": 5,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -95,7 +95,7 @@
    "attempts": [
     {
      "connection": 6,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -111,7 +111,7 @@
    "attempts": [
     {
      "connection": 7,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -127,7 +127,7 @@
    "attempts": [
     {
      "connection": 8,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -143,7 +143,7 @@
    "attempts": [
     {
      "connection": 9,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -159,7 +159,7 @@
    "attempts": [
     {
      "connection": 10,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -175,7 +175,7 @@
    "attempts": [
     {
      "connection": 11,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -207,7 +207,7 @@
    "attempts": [
     {
      "connection": 13,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -271,7 +271,7 @@
    "attempts": [
     {
      "connection": 17,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -287,7 +287,7 @@
    "attempts": [
     {
      "connection": 18,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -415,7 +415,7 @@
    "attempts": [
     {
      "connection": 26,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -431,7 +431,7 @@
    "attempts": [
     {
      "connection": 27,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -511,7 +511,7 @@
    "attempts": [
     {
      "connection": 32,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -527,7 +527,7 @@
    "attempts": [
     {
      "connection": 33,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -559,7 +559,7 @@
    "attempts": [
     {
      "connection": 35,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -575,7 +575,7 @@
    "attempts": [
     {
      "connection": 36,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -639,7 +639,7 @@
    "attempts": [
     {
      "connection": 40,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -655,7 +655,7 @@
    "attempts": [
     {
      "connection": 41,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -671,7 +671,7 @@
    "attempts": [
     {
      "connection": 42,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -703,7 +703,7 @@
    "attempts": [
     {
      "connection": 44,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -735,7 +735,7 @@
    "attempts": [
     {
      "connection": 46,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -815,7 +815,7 @@
    "attempts": [
     {
      "connection": 51,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -831,7 +831,7 @@
    "attempts": [
     {
      "connection": 52,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -943,7 +943,7 @@
    "attempts": [
     {
      "connection": 59,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -959,7 +959,7 @@
    "attempts": [
     {
      "connection": 60,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -975,7 +975,7 @@
    "attempts": [
     {
      "connection": 61,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1071,7 +1071,7 @@
    "attempts": [
     {
      "connection": 67,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1103,7 +1103,7 @@
    "attempts": [
     {
      "connection": 69,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1151,7 +1151,7 @@
    "attempts": [
     {
      "connection": 72,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1231,7 +1231,7 @@
    "attempts": [
     {
      "connection": 77,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1247,7 +1247,7 @@
    "attempts": [
     {
      "connection": 78,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1295,7 +1295,7 @@
    "attempts": [
     {
      "connection": 81,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1311,7 +1311,7 @@
    "attempts": [
     {
      "connection": 82,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
@@ -1327,7 +1327,7 @@
    "attempts": [
     {
      "connection": 83,
-     "primed": false,
+     "primed": true,
      "equal": true,
      "verbatim": true,
      "differences": [],
