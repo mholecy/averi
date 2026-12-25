@@ -236,16 +236,16 @@ export interface SettleOptions extends ResolveOptions {
  */
 export const PRESS_ANSWER_MS = 4_000;
 
-/** Whether a press at `at` on `tree` fell on a node of `node`'s role, id and label. */
+/** Whether a press at `at` on `tree` fell on `node`, known by its role and id; without an id by its label, which the press may change. */
 const pressedAs = (tree: UiNode, at: Point, node: UiNode): boolean =>
-  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && n.label === node.label && containsPoint(n.rect, at));
+  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && (n.identifier !== undefined || n.label === node.label) && containsPoint(n.rect, at));
 
 /**
  * What is left of PRESS_ANSWER_MS after the adapter's last press, asked of a read just ended that resolved `node`; 0 where
  * the press was answered. The two trees are compared by what they list (ui-tree/screen-identity.ts#treeFingerprint: each
  * node's role, texts, id, value and place). A mark alone that changed, a node disabled say, counts as no change: that
  * can only wait longer. No tree to compare with counts as none too, one of averi's own actions since the press included.
- * What was pressed is known by its role, id and label where the press fell: a banner may have moved it since.
+ * What was pressed is known where the press fell (`pressedAs`): a banner may have moved it since.
  */
 function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPress'>, samePlaceAgain: boolean): (tree: UiNode, node: UiNode) => number {
   const press = adapter.lastPress?.();
@@ -319,6 +319,11 @@ export interface ResolvedSettled extends Resolved {
  * The rect comparison restarts whenever a round finds nothing: a node that
  * vanishes and returns has to prove it holds still again.
  *
+ * Two reads that agree are not enough while the adapter's last press is unanswered (PRESS_ANSWER_MS, `unansweredMs`):
+ * the reads go on, and the tree that gives the target is always asked, the late read's too. So a target may come up to
+ * that long after the press, past a shorter `timeoutMs`, as two dumps gave it. A target the answer moved as the time ran
+ * out gets one more read to agree with.
+ *
  * Throws the shared poll-timeout wording, in one of two sentences, so an
  * element that was never on screen does not look like one that would not
  * stop moving:
@@ -349,6 +354,7 @@ export interface ResolvedSettled extends Resolved {
  *   the budget did not find it again)" when it read a tree without it —
  *   "found on the last read" in place of "found once" when an earlier run
  *   had seen it too.
+ *   One that two reads agreed on, but too soon after a press, says that instead of either.
  * The read error, when the last round could not read a tree, rides beneath
  * either so a dead device never looks like a slow screen.
  *
@@ -377,7 +383,8 @@ export async function resolveSettled(
   let run = 0; // consecutive rounds that resolved it, up to the last tree read
   const unanswered = unansweredMs(adapter, opts.samePlaceAgain === true);
   let last: { tree: UiNode; node: UiNode } | undefined; // the last fresh read that resolved it, and what it found
-  let held = false; // the last read proved it still, too soon after a press
+  let agreed = false; // two reads in a row have agreed on its place, too soon after a press
+  let waited = false; // the settle went on for the last press's sake
   const outcome = await pollTree(
     adapter,
     (tree, { handedOn }) => {
@@ -386,7 +393,6 @@ export async function resolveSettled(
         lastRect = resolved === undefined ? undefined : JSON.stringify(resolved.node.rect);
         return undefined;
       }
-      held = false;
       if (resolved === undefined) {
         lastRect = undefined;
         run = 0;
@@ -398,8 +404,8 @@ export async function resolveSettled(
       run++;
       const rect = JSON.stringify(resolved.node.rect);
       if (rect === lastRect) {
-        held = unanswered(tree, resolved.node) > 0;
-        return held ? undefined : { ...resolved, tree };
+        if (unanswered(tree, resolved.node) <= 0) return { ...resolved, tree };
+        agreed = waited = true;
       }
       lastRect = rect;
       return undefined;
@@ -413,33 +419,42 @@ export async function resolveSettled(
   );
   if (!outcome.timedOut) return outcome.value;
   let { readError } = outcome;
-  // A run of one: the last tree read saw it, the one before it did not. Or it was still, too soon after a press.
-  if (run === 1 || held) {
+  // A run of one: the last tree read saw it, the one before it did not. Or two agreed too soon after a press, and it may
+  // stand at its new place since. One read past the budget then, and another only where the hold asked for it: once more
+  // when it is not over, once more when the answer it waited for moved the target.
+  let moved = false;
+  while (last !== undefined && run > 0 && (run === 1 || waited)) {
     // After a read whose snapshot was its end a second one on a quiet screen answers at once: the two are held as far
     // apart as any two of this settle (PollOptions.floorByRead), and this one past the press's time to be answered.
-    if (last !== undefined && adapter.snapshotEndsRead?.(last.tree) === true) await sleep(Math.max(settleCadence(adapter, opts), unanswered(last.tree, last.node)));
+    const left = unanswered(last.tree, last.node);
+    waited ||= left > 0;
+    if (adapter.snapshotEndsRead?.(last.tree) === true) await sleep(Math.max(settleCadence(adapter, opts), left));
     const late = await readTreeOrMiss(adapter);
     readError = late.error; // the late read is now the last one
     const resolved = late.tree === undefined ? undefined : resolveNow(late.tree, target, opts);
-    if (late.tree !== undefined && resolved !== undefined && JSON.stringify(resolved.node.rect) === lastRect) return { ...resolved, tree: late.tree };
-    if (resolved === undefined) {
+    if (late.tree === undefined || resolved === undefined) {
       const found = sightings === 1 ? 'found once' : 'found on the last read';
       const after =
-        late.tree === undefined
-          ? `${found}, but no second read came within the budget to confirm its position`
-          : `${found}; the one read after the budget did not find it again`;
+        late.tree !== undefined
+          ? `${found}; the one read after the budget did not find it again`
+          : agreed
+            ? `${found}, but the read after the wait for the last press to be answered failed`
+            : `${found}, but no second read came within the budget to confirm its position`;
       throw timeoutError(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${after})`, timeoutMs, readError), readError);
     }
+    const rect = JSON.stringify(resolved.node.rect);
+    sightings++;
+    if (rect === lastRect) {
+      if (unanswered(late.tree, resolved.node) <= 0) return { ...resolved, tree: late.tree };
+      agreed = waited = true;
+    } else if (waited && !moved) moved = true;
+    else break;
+    lastRect = rect;
+    last = { tree: late.tree, node: resolved.node };
   }
   if (sighted) {
-    throw timeoutError(
-      pollTimeoutMessage(
-        `element ${describeTarget(target)} to hold still (found, but never at the same position in two consecutive reads)`,
-        timeoutMs,
-        readError,
-      ),
-      readError,
-    );
+    const how = agreed ? 'found, but it did not stay where it was until the last press had its time to be answered' : 'found, but never at the same position in two consecutive reads';
+    throw timeoutError(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${how})`, timeoutMs, readError), readError);
   }
   throw await notFound(adapter, target, { timeoutMs, timeoutFixed: opts.timeoutFixed }, outcome);
 }

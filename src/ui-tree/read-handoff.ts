@@ -7,7 +7,7 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, performance backlog D3).
  *
  * A tree read is the slowest thing a flow does (a `uiautomator dump` 2.2–2.5 s; through Android's reader, ADR 0050,
- * up to a second right after an action), and a flow would read the tree again where nothing has happened since the last
+ * 2 s right after an action and little on a quiet screen), and a flow would read the tree again where nothing has happened since the last
  * read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5
  * s and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
  * `wait:` after a `wait:`, an assert after an assert, the first sample of a tap after a `wait:`. This object keeps

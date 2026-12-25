@@ -22,14 +22,15 @@ const xmlOf = (shown: readonly Shown[]): string => {
 };
 
 /**
- * The real Android adapter over a device in virtual time (tests/helpers/virtual-time.ts), its trees by the reader or by
- * dumps of 2 s: 0.7 s to start, a second without an event, a snapshot, 0.3 s to end. `screen` says what is shown and
+ * The real Android adapter over a device in virtual time (tests/helpers/virtual-time.ts), its trees by the reader, by
+ * dumps, or by the reader after a first dump: dumps of 2 s: 0.7 s to start, a second without an event, a snapshot, 0.3 s to end. `screen` says what is shown and
  * when that last raised an event; `did` is told each input command, sent in no time.
  */
-export function timedAndroid(by: 'reader' | 'dump', screen: (now: number) => { shown: readonly Shown[]; event: number }, did: (command: string, now: number) => void = () => {}) {
+export function timedAndroid(by: 'reader' | 'dump' | 'dump, then reader', screen: (now: number) => { shown: readonly Shown[]; event: number }, did: (command: string, now: number) => void = () => {}) {
   const now = () => performance.now();
   const spend = (ms: number) => void vi.advanceTimersByTime(ms);
   let acted = -Infinity;
+  let up = false;
   const snapshots: number[] = [];
   const snapshot = (quietFrom: () => number): string => {
     while (now() < quietFrom() + 1_000) spend(10);
@@ -49,7 +50,10 @@ export function timedAndroid(by: 'reader' | 'dump', screen: (now: number) => { s
     return { stdout: Buffer.from(out), stderr: '' };
   };
   const reader = {
-    tree: async () => ({ said: snapshot(() => Math.max(acted + AFTER_ACTION_MS, screen(now()).event)), byReader: true }),
+    tree: async (dump: () => Promise<string>) => {
+      if (by === 'dump, then reader' && !up) return (up = true), { said: await dump(), byReader: false };
+      return { said: snapshot(() => Math.max(acted + AFTER_ACTION_MS, screen(now()).event)), byReader: true };
+    },
     acting: async <T>(run: () => Promise<T>) => {
       try {
         return await run();
@@ -59,6 +63,6 @@ export function timedAndroid(by: 'reader' | 'dump', screen: (now: number) => { s
     },
     dispose: async () => {},
   } as unknown as AndroidReader;
-  const adapter = new AndroidAdapter({ serial: 'S', exec, drawnOverStrip, ...(by === 'reader' && { reader }) });
+  const adapter = new AndroidAdapter({ serial: 'S', exec, drawnOverStrip, ...(by !== 'dump' && { reader }) });
   return { adapter, snapshots };
 }

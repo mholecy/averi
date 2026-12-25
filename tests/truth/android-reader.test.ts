@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FakeReaderChild } from '../helpers/reader-child.js';
-import { AndroidReader, boundsOf, compareTrees, detachedExec, ReaderRun, treeText } from '../../scripts/truth/android-reader.js';
+import { MeasuredReader, boundsOf, compareTrees, detachedExec, ReaderRun, treeText } from '../../scripts/truth/android-reader.js';
 
 const node = (attributes: string, inside = '') => `<node class="android.widget.TextView" ${attributes}>${inside}</node>`;
 const dump = (inside: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0">${inside}</hierarchy>`;
@@ -9,7 +9,7 @@ const TREE = dump(node('text="Žltý" bounds="[0,0][10,10]"'));
 describe('the runner’s own actions', () => {
   it('are what its reads count their quiet from', async () => {
     const child = new FakeReaderChild({ read: `ok connect=0 connection=1 quiet=0 walk=1 during=0 events=0 bytes=${Buffer.byteLength(TREE)}\n${TREE}\n` });
-    const reader = await AndroidReader.over(child);
+    const reader = await MeasuredReader.over(child);
     await reader.read(0);
     reader.acted();
     await reader.read();

@@ -42,6 +42,8 @@ const RESTART_MS = 1_000;
 const RESTART_MAX_MS = 60_000;
 /** The least time worth giving a dump that a bounded read falls back to: one takes about 2 s. */
 const LEAST_DUMP_MS = 2_000;
+/** How often a read that waits for an action under way looks whether it has ended. */
+const ACTION_LOOK_MS = 100;
 /** What a bounded read keeps of its time for the walk and the way back. */
 const BOUNDED_WALK_MS = 500;
 
@@ -124,8 +126,8 @@ function unref(child: ReaderChild): void {
  *   failure: a holder that may let go, a device that does not answer (the dump says so) or is still booting, an API level
  *   below MIN_SDK (the dump alone, silently).
  *
- * The longest read, a reader that hangs right after an action and a dump that times out: 1 s, 15 s, 3 s to end it, 15 s; MAX_HANGS times a device in
- * a process at most.
+ * The longest read, a reader that hangs right after an action and a dump that times out: 1 s, 15 s, 3 s to end it, 15 s,
+ * and up to MAX_WAIT_MS before it for an action another call keeps running; MAX_HANGS times a device in a process at most.
  */
 export class AndroidReader {
   private readonly serial: string;
@@ -224,7 +226,7 @@ export class AndroidReader {
     const call: AndroidReaderCall = { ok: false };
     ANDROID_READER_CALL_START.publish(call);
     try {
-      const quietSince = await this.pastAction();
+      const quietSince = await this.pastAction(until);
       const boundMs = until === undefined ? undefined : Math.max(1, Math.round(until - monotonicNow()));
       const waitMs = boundMs === undefined ? MAX_WAIT_MS : Math.max(0, boundMs - BOUNDED_WALK_MS);
       const { xml } = await session.read(QUIET_MS, quietSince, waitMs, boundMs);
@@ -243,18 +245,20 @@ export class AndroidReader {
   }
 
   /**
-   * Waits until AFTER_ACTION_MS past the last action, one that ends meanwhile included; answers how long ago that was, -1
-   * with no action so far. One still under way counts as ended when it was first asked, as for a dump started then.
+   * Waits until AFTER_ACTION_MS past the END of the last action, one under way or begun meanwhile included; answers how
+   * long ago that was, -1 with no action so far. An action another call keeps running is waited for MAX_WAIT_MS at most (an
+   * install takes minutes), as a screen that never goes quiet, and never into the time `until` leaves for the read.
    */
-  private async pastAction(): Promise<number> {
-    const asked = monotonicNow();
-    for (;;) {
-      const acted = this.actionsUnderWay > 0 ? asked : this.lastActionEnd;
-      if (acted === undefined) return -1;
-      const past = monotonicNow() - acted - AFTER_ACTION_MS;
-      if (past >= 0) return past;
-      await sleep(-past);
+  private async pastAction(until: number | undefined): Promise<number> {
+    const giveUp = Math.min(monotonicNow() + MAX_WAIT_MS, until === undefined ? Infinity : until - QUIET_MS - BOUNDED_WALK_MS);
+    while (this.actionsUnderWay > 0 || this.lastActionEnd !== undefined) {
+      const now = monotonicNow();
+      const past = this.actionsUnderWay > 0 ? undefined : now - this.lastActionEnd! - AFTER_ACTION_MS;
+      if (past !== undefined && past >= 0) return past;
+      if (now >= giveUp) return 0;
+      await sleep(Math.min(past === undefined ? ACTION_LOOK_MS : -past, giveUp - now));
     }
+    return -1;
   }
 
   /** The file on the device, the process started, its hello heard. It takes UiAutomation at its first read, not here. */

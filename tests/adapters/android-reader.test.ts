@@ -146,7 +146,7 @@ describe('a read', () => {
     expect(await untilAsked(reader, child)).toEqual({ after: 0, asked: 'read 1000 400 10000' });
   });
 
-  it('counts an action that ends while it waits, and one still under way as ended when the read was asked', async () => {
+  it('counts from the end of an action still under way when it was asked, but waits 10 s for it at most', async () => {
     const { reader, read, started } = setup();
     await read();
     const [child] = started as [FakeReaderChild];
@@ -155,9 +155,12 @@ describe('a read', () => {
     expect(await untilAsked(reader, child)).toEqual({ after: 600 + AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
     await short;
     const long = act(5_000);
-    expect(await untilAsked(reader, child)).toEqual({ after: AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
-    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await untilAsked(reader, child)).toEqual({ after: 5_000 + AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
     await long;
+    const install = act(60_000);
+    expect(await untilAsked(reader, child)).toEqual({ after: 10_000, asked: 'read 1000 0 10000' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await install;
   });
 
   it('keeps within a caller’s own time, reader and dump together', async () => {

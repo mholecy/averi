@@ -271,8 +271,9 @@ export class AndroidAdapter implements DeviceAdapter {
   /**
    * The `adb` binary with a complete argv — `typed` indexes this argv (exec's). Every adb call of this adapter goes
    * through here, and counts as an action, from whose end the reader's next read counts its quiet
-   * (android-reader.ts#AndroidReader.acting), unless it says it only `asks`: a mark forgotten on a new read costs
-   * 2 s, never a tree read too early.
+   * (android-reader.ts#AndroidReader.acting), unless it says it only `asks`: a mark forgotten on a new read makes
+   * the next tree wait up to 2 s and holds a press that follows another to 4 s (press-memory.ts#PressMemory.acted), never a
+   * tree read too early.
    */
   private runAdb(argv: string[], opts: ShellCallOptions) {
     const run = () => this.exec('adb', argv, execOptions(opts.timeoutMs, opts.typed));

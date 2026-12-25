@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import type { AndroidReader } from '../../scripts/truth/android-reader.js';
-import { ReaderFailure, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
+import type { MeasuredReader } from '../../scripts/truth/android-reader.js';
+import { ReaderFailure, type FailureKind, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
 import { appsMissing, appsOf, askedOf, dotsIn, exitOf, GO, judge, LEG_RUNS, LEGS, median, onInterrupt, serialOf, settingsLine, settingsOf, watchCommand, type Ground, type Leg, type LegLab } from '../../scripts/truth/measure-reader.js';
 import type { LabState } from '../../scripts/truth/schema.js';
 
@@ -124,7 +124,7 @@ describe('the verdicts', () => {
 });
 
 /** A phone that holds `typed` characters and a scroll offset; the tree shows what `shows` makes of them. */
-function groundOf(shows: (typed: number, quietMs: number) => number, o: { over?: () => boolean; kinds?: string[]; positions?: readonly number[]; noOffsets?: boolean; nullRoot?: boolean } = {}) {
+function groundOf(shows: (typed: number, quietMs: number) => number, o: { over?: () => boolean; kinds?: (FailureKind | 'connected')[]; positions?: readonly number[]; noOffsets?: boolean; nullRoot?: boolean } = {}) {
   let typed = 0;
   let cell = '';
   let accepted = 0;
@@ -161,7 +161,7 @@ function groundOf(shows: (typed: number, quietMs: number) => number, o: { over?:
       if (kind !== undefined && kind !== 'connected') throw new ReaderFailure(kind, 'held');
       return { id: 'r', ok: true, facts: { connect: '5' }, body: '' };
     },
-  } as unknown as AndroidReader;
+  } as unknown as MeasuredReader;
   const ground: Ground = {
     labs: { native: lab, 'react-native': lab },
     run: { start: async () => reader, end: async () => void ended.push(1) },
@@ -200,7 +200,7 @@ describe('the legs on a fake phone', () => {
   });
 
   it('holder: three refusals that name the other one, then the connection', async () => {
-    const kinds = ['connected', 'busy', 'busy', 'busy', 'connected', 'busy'];
+    const kinds: (FailureKind | 'connected')[] = ['connected', 'busy', 'busy', 'busy', 'connected', 'busy'];
     expect(await ranOn('holder', groundOf((n) => n, { kinds }).ground)).toMatchObject({ verdict: 'PASS', why: expect.stringContaining('3 of 3 refusals') });
     expect((await ranOn('holder', groundOf((n) => n, { kinds: ['connected', 'busy', 'failed', 'busy'] }).ground)).verdict).toBe('FAIL');
   });
@@ -269,7 +269,7 @@ function treesOn(o: { stale?: boolean; drops?: boolean; ticks?: number; phases?:
       return { xml, connection, connect: 0, quiet: 0, walk: 0, during: 0, hostMs: 0 };
     },
     release: async () => void ([held, cached] = [false, undefined]),
-  } as unknown as AndroidReader;
+  } as unknown as MeasuredReader;
   return { log, ground: { ...ground, labs: { native: lab, 'react-native': lab }, run: { start: async () => reader, end: async () => undefined } } };
 }
 

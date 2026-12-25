@@ -40,6 +40,8 @@ describe('ReaderSession', () => {
   it('throws the reader’s own word for a failure: another holder is busy', async () => {
     const reader = await ReaderSession.over(new FakeReaderChild({ connect: 'error kind=busy bytes=4\nheld\n' }));
     await expect(reader.ask('connect')).rejects.toMatchObject({ kind: 'busy', message: 'busy: held' });
+    const odd = await ReaderSession.over(new FakeReaderChild({ connect: 'error kind=new-word bytes=1\nx\n' }));
+    await expect(odd.ask('connect')).rejects.toMatchObject({ kind: 'failed' });
   });
 
   it('a request with no answer in its bound fails, and a late answer to it is nobody’s', async () => {

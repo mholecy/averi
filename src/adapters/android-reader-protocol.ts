@@ -55,9 +55,15 @@ export interface ReaderChild {
   kill(signal: 'SIGKILL'): unknown;
 }
 
-/** The reader's failure: its own word (`busy`, `not-quiet`, `null-root`, …), or the host's: `gone`, `no-answer`. */
+/** The words adapters/android-reader/AveriReader.java gives for a failure of its own. */
+const SAID_KINDS = ['busy', 'not-quiet', 'null-root', 'connect-timeout', 'cache', 'bad-request', 'failed'] as const;
+/** The reader's own word, or the host's: `gone` (its process ended), `no-answer` (nothing within the bound). */
+export type FailureKind = (typeof SAID_KINDS)[number] | 'gone' | 'no-answer';
+const saidKind = (said: string | undefined): FailureKind => SAID_KINDS.find((kind) => kind === said) ?? 'failed';
+
+
 export class ReaderFailure extends Error {
-  constructor(readonly kind: string, message: string) {
+  constructor(readonly kind: FailureKind, message: string) {
     super(`${kind}: ${message}`);
   }
 }
@@ -152,7 +158,7 @@ export class ReaderSession {
     const heard = this.answer(id, boundMs);
     if (this.gone === undefined) this.child.stdin.write(`${[id, op, ...args].join(' ')}\n`);
     const a = await heard;
-    if (!a.ok) throw new ReaderFailure(a.facts.kind ?? 'failed', a.body);
+    if (!a.ok) throw new ReaderFailure(saidKind(a.facts.kind), a.body);
     return a;
   }
 

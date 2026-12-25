@@ -22,7 +22,7 @@ const DELAYS = [500, 1000, 1500, 2000, 2500, 3000, 3500];
 type Act = (adapter: DeviceAdapter) => Promise<unknown>;
 
 /** Which `go` each press hit, and when, counted from the first; `during` is what the first screen shows while the request runs. */
-async function presses(act: Act, o: { by?: 'reader' | 'dump'; load: number; during?: readonly Shown[] }): Promise<{ hit: string[]; at: number[] }> {
+async function presses(act: Act, o: { by?: Parameters<typeof timedAndroid>[0]; load: number; during?: readonly Shown[] }): Promise<{ hit: string[]; at: number[] }> {
   let first = Infinity;
   const hit: string[] = [];
   const at: number[] = [];
@@ -96,8 +96,51 @@ describe('a second press on the same target', () => {
     for (const timeoutMs of [1_000, 2_000]) {
       const act: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs }));
       expect((await presses(act, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(4_000);
-      await expect(presses(act, { load: 3_000 })).rejects.toThrow('hold still');
+      // The answer came while it waited and moved the target: one read more agrees with its new place.
+      expect((await presses(act, { load: 3_000 })).hit).toEqual(['first', 'second']);
     }
+  });
+
+  it('is held by the tree that gives the target, a late read by the reader after a dump too', async () => {
+    for (const timeoutMs of [1_000, 1_500, 5_000]) {
+      const act: Act = async (a) => (await a.tap(200, 350), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs }));
+      expect((await presses(act, { load: 1e6, by: 'dump, then reader' })).at[1]).toBeGreaterThanOrEqual(4_000);
+      expect((await presses(act, { load: 3_500, by: 'dump, then reader' })).hit).toEqual(['first', 'second']);
+    }
+  });
+
+  it('nor where the button pressed moved and changed its label', async () => {
+    const during = [button('busy', 0), button('go', 500, 'Sending'), button('other', 1100)];
+    for (const load of [...DELAYS, 3_900]) expect((await presses(tapGo2, { load, during })).hit).toEqual(['first', 'second']);
+  });
+
+  it('takes one more read of a target the answer moved as the time ran out', async () => {
+    for (const timeoutMs of [4_600, 5_000]) {
+      const act: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs }));
+      for (let load = 3_500; load < 4_000; load += 50) expect((await presses(act, { load })).hit).toEqual(['first', 'second']);
+    }
+  });
+
+  it('that cannot be sent says two reads agreed, not that none came', async () => {
+    const failing = (adapter: DeviceAdapter, from: number): DeviceAdapter =>
+      Object.assign(Object.create(adapter) as DeviceAdapter, {
+        uiTree: async (...o: Parameters<DeviceAdapter['uiTree']>) => {
+          if (performance.now() >= from) throw new Error('adb: device offline');
+          return adapter.uiTree(...o);
+        },
+      });
+    const { adapter } = timedAndroid('reader', () => ({ shown: [button('go', 300)], event: -Infinity }));
+    await tapGo(adapter);
+    const from = performance.now();
+    const second = tapElement(failing(adapter, from + 3_900), 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs: 2_600 });
+    await expect(second).rejects.toThrow('to hold still (found on the last read, but the read after the wait for the last press to be answered failed)');
+  });
+
+  it('that moves on and on says it did not stay, not that no two reads agreed', async () => {
+    let first = Infinity;
+    const { adapter } = timedAndroid('reader', (now) => ({ shown: [button('go', now < first + 3_000 ? 300 : 300 + Math.floor((now - first) / 100) * 20)], event: -Infinity }), (_c, now) => void (first = Math.min(first, now)));
+    await tapGo(adapter);
+    await expect(tapGo(adapter)).rejects.toThrow('did not stay where it was until the last press had its time to be answered');
   });
 });
 

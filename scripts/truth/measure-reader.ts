@@ -8,7 +8,7 @@ import { hostPaths } from '../release/clean-log.js';
 import { isMain } from '../is-main.js';
 import { READER_JAR_BASE64 } from '../../src/adapters/android-reader-jar.js';
 import { QUIET_MS, READER_PROCESS, ReaderFailure, spawnReader, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
-import { AndroidReader, boundedExec, boundsOf, compareTrees, detachedExec, ReaderRun, treeText, type Comparison } from './android-reader.js';
+import { MeasuredReader, boundedExec, boundsOf, compareTrees, detachedExec, ReaderRun, treeText, type Comparison } from './android-reader.js';
 import { RN_APK_PATH } from './batch/android-rn.js';
 import { STANDING_EXIT } from './batch/standing.js';
 import { failsIn, firstLineOf, messageOf, parseVerdictLine, SUMMARY_MARKER, verdictLine, type Verdict } from './batch/words.js';
@@ -113,7 +113,7 @@ const dumpOf = async (lab: LegLab): Promise<string> => (await lab.adb('exec-out'
 const why = (e: unknown): string => firstLineOf(e instanceof ReaderFailure ? e.message : messageOf(e));
 
 /** `work` with a reader that is ended whatever it does. */
-async function withReader<T>(g: Pick<Ground, 'run'>, work: (r: AndroidReader) => Promise<T>, idleMs?: number): Promise<T> {
+async function withReader<T>(g: Pick<Ground, 'run'>, work: (r: MeasuredReader) => Promise<T>, idleMs?: number): Promise<T> {
   const reader = await g.run.start(idleMs);
   try {
     return await work(reader);
@@ -322,7 +322,7 @@ async function holder(g: Ground): Promise<Reading> {
   const readings: unknown[] = [];
   const missing: string[] = [];
   await lab.launch('open');
-  const told = async (r: AndroidReader): Promise<{ kind: string; said: string }> =>
+  const told = async (r: MeasuredReader): Promise<{ kind: string; said: string }> =>
     r.ask('connect').then(
       () => ({ kind: 'connected', said: '' }),
       (e: unknown) => ({ kind: e instanceof ReaderFailure ? e.kind : 'failed', said: why(e) }),
@@ -670,7 +670,7 @@ export function exitOf(lines: readonly string[]): number {
 const HOLD = '--hold-for-the-killed-leg';
 async function holdMain(serial: string, reading: boolean): Promise<void> {
   const child = spawnReader(serial, REMOTE, 60_000);
-  const reader = await AndroidReader.over(child);
+  const reader = await MeasuredReader.over(child);
   await reader.ask('connect');
   // A wait that no screen ends within the leg: the kill meets a read under way.
   if (reading) void reader.read(9_000).catch(() => undefined);

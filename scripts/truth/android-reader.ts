@@ -10,7 +10,7 @@ import type { Exec } from './lab-device.js';
  */
 
 /** A reader's process that counts its reads from the runner's own actions. */
-export class AndroidReader extends ReaderSession {
+export class MeasuredReader extends ReaderSession {
   private lastAction: number | undefined;
 
   /** The host's action has just ended: the next reads count their quiet from here at the earliest. */
@@ -27,7 +27,7 @@ export class AndroidReader extends ReaderSession {
 
 /** Every reader a run starts, and the file it pushed: ended and removed together, on a failure or an interrupt too. */
 export class ReaderRun {
-  private readonly live = new Set<AndroidReader>();
+  private readonly live = new Set<MeasuredReader>();
   /** Started, their hello not heard yet. */
   private readonly starting = new Set<ReaderChild>();
   private over = false;
@@ -42,12 +42,12 @@ export class ReaderRun {
   }
 
   /** A reader that lets UiAutomation go after `idleMs` without a request. */
-  async start(idleMs = 60_000): Promise<AndroidReader> {
+  async start(idleMs = 60_000): Promise<MeasuredReader> {
     if (this.over) throw new Error('the run is over: no reader is started');
     const child = this.spawnOne(idleMs);
     this.starting.add(child);
     try {
-      const reader = await AndroidReader.over(child);
+      const reader = await MeasuredReader.over(child);
       this.live.add(reader);
       this.pids.add(reader.devicePid);
       return reader;
@@ -61,7 +61,7 @@ export class ReaderRun {
     this.pids.add(devicePid);
   }
 
-  async end(reader: AndroidReader): Promise<void> {
+  async end(reader: MeasuredReader): Promise<void> {
     await reader.close();
     this.live.delete(reader);
   }
