@@ -1,0 +1,293 @@
+{
+ "value": {
+  "customActions": null,
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "isVisible": "1",
+              "type": "ScrollView",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": "lab.scroll-bounded.W",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 120,
+                   "x": 51,
+                   "width": 300,
+                   "height": 64
+                  },
+                  "value": null,
+                  "label": "Target W",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "lab.scroll-bounded.W"
+                 },
+                 {
+                  "rawIdentifier": "lab.scroll-bounded.P",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 290,
+                   "x": 51,
+                   "width": 300,
+                   "height": 64
+                  },
+                  "value": null,
+                  "label": "Target P",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "lab.scroll-bounded.P"
+                 }
+                ],
+                "isAccessible": "0",
+                "name": null,
+                "rect": {
+                 "y": 110,
+                 "x": 0,
+                 "width": 402,
+                 "height": 700
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "name": null,
+              "rect": {
+               "y": 110,
+               "x": 0,
+               "width": 402,
+               "height": 220
+              }
+             },
+             {
+              "customActions": null,
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "isVisible": "1",
+              "type": "ScrollView",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": "lab.scroll-bounded.S",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 552,
+                   "x": 51,
+                   "width": 300,
+                   "height": 64
+                  },
+                  "value": null,
+                  "label": "Target S",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "lab.scroll-bounded.S"
+                 },
+                 {
+                  "rawIdentifier": "lab.scroll-bounded.O",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 620,
+                   "x": 51,
+                   "width": 300,
+                   "height": 64
+                  },
+                  "value": null,
+                  "label": "Target O",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "lab.scroll-bounded.O"
+                 },
+                 {
+                  "rawIdentifier": "lab.scroll-bounded.F",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 1380,
+                   "x": 51,
+                   "width": 300,
+                   "height": 64
+                  },
+                  "value": null,
+                  "label": "Target F",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "lab.scroll-bounded.F"
+                 }
+                ],
+                "isAccessible": "0",
+                "name": null,
+                "rect": {
+                 "y": 380,
+                 "x": 0,
+                 "width": 402,
+                 "height": 1300
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "name": null,
+              "rect": {
+               "y": 380,
+               "x": 0,
+               "width": 402,
+               "height": 180
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "8E8125ED-7339-4C88-97D3-D4D01C1C5DCF"
+}

@@ -1,0 +1,1112 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a252-idle",
+ "question": "Does waitForIdleTimeout 10 make a /source read wait, how long, and does 0 give a tree that still moves?",
+ "missing": [],
+ "readings": [
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 376.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 377.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 500,
+   "at": 500,
+   "ms": 155.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 500,
+   "at": 502,
+   "ms": 158.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 184.9,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 171,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 153.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 169.1,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 385.1,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 403.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 157.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 157.8,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 168,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 175.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 900,
+   "at": 902,
+   "ms": 168.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 174.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 439.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 390.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 500,
+   "at": 502,
+   "ms": 156.9,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 500,
+   "at": 500,
+   "ms": 150,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 700,
+   "at": 700,
+   "ms": 165,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 700,
+   "at": 702,
+   "ms": 156.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 0,
+   "offset": 900,
+   "at": 902,
+   "ms": 172.8,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "launch",
+   "cell": "form-basic",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 168.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 336.5,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 353.7,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 500,
+   "at": 500,
+   "ms": 172.9,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 173.3,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 199.4,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 208.1,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 135.9,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 135.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 339.9,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 100,
+   "at": 100,
+   "ms": 336,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 500,
+   "at": 499,
+   "ms": 173.3,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 171.7,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 209.2,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 700,
+   "at": 702,
+   "ms": 271.8,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 141.9,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 900,
+   "at": 902,
+   "ms": 148,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 336.4,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 337.3,
+   "differs": 8,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 173.4,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 500,
+   "at": 500,
+   "ms": 173.8,
+   "differs": 13,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 700,
+   "at": 702,
+   "ms": 205.3,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 206.4,
+   "differs": 11,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 0,
+   "offset": 900,
+   "at": 902,
+   "ms": 139.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "push",
+   "cell": "tabbar-hidden-push",
+   "idle": 10,
+   "offset": 900,
+   "at": 902,
+   "ms": 139.5,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 157.9,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 162,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 500,
+   "at": 500,
+   "ms": 140.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 141.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 165,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 166.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 144.5,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 142.5,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 100,
+   "at": 100,
+   "ms": 152.7,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 157,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 141.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 500,
+   "at": 502,
+   "ms": 140.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 700,
+   "at": 699,
+   "ms": 162.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 700,
+   "at": 700,
+   "ms": 174.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 900,
+   "at": 900,
+   "ms": 129.8,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 141.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 153.5,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 129.3,
+   "differs": 16,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 139.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 142.5,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 172.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 700,
+   "at": 700,
+   "ms": 164.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 142.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "sheet",
+   "cell": "sheet-medium",
+   "idle": 10,
+   "offset": 900,
+   "at": 902,
+   "ms": 142.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 100,
+   "at": 100,
+   "ms": 682.8,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 671.1,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 530.5,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 507.8,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 700,
+   "at": 700,
+   "ms": 397.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 390.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 384.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 374.3,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 640.5,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 637.5,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 509.1,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 500,
+   "at": 502,
+   "ms": 501.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 395.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 388.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 363.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 385.7,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 100,
+   "at": 101,
+   "ms": 658.1,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 100,
+   "at": 101,
+   "ms": 644.3,
+   "differs": 70,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 500,
+   "at": 501,
+   "ms": 516.4,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 500,
+   "at": 501,
+   "ms": 502.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 700,
+   "at": 701,
+   "ms": 395,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 700,
+   "at": 701,
+   "ms": 391.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "offset": 900,
+   "at": 901,
+   "ms": 385.2,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard rising",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "offset": 900,
+   "at": 901,
+   "ms": 382.6,
+   "differs": 0,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "ms": 383.3,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "ms": 307,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "ms": 308.3,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "ms": 306.1,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "ms": 305.1,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "ms": 303.2,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "ms": 307.3,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "ms": 305.9,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 10,
+   "ms": 306.3,
+   "pass": 1
+  },
+  {
+   "moment": "keyboard up",
+   "cell": "form-keyboard",
+   "idle": 0,
+   "ms": 304.5,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 10,
+   "ms": 102.7,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 0,
+   "ms": 32.3,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 0,
+   "ms": 32.2,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 10,
+   "ms": 32.4,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 10,
+   "ms": 32.3,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 0,
+   "ms": 31.8,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 0,
+   "ms": 32.1,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 10,
+   "ms": 32,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 10,
+   "ms": 31.9,
+   "pass": 1
+  },
+  {
+   "moment": "endless spinners",
+   "cell": "held-spinners",
+   "idle": 0,
+   "ms": 31.7,
+   "pass": 1
+  }
+ ],
+ "said": "LEAVE it, no wait of 100 ms: launch does not wait (at most 19 ms at 100, still moving 0 of 12 under 0 and 0 of 12 under 10); push does not wait (at most 0 ms at 500, still moving 9 of 12 under 0 and 9 of 12 under 10); sheet does not wait (at most 8 ms at 700, still moving 3 of 12 under 0 and 3 of 12 under 10); keyboard rising does not wait (at most 14 ms at 100, still moving 3 of 12 under 0 and 3 of 12 under 10); keyboard up does not wait (at most -1 ms); endless spinners does not wait (at most 0 ms)"
+}

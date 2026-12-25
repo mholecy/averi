@@ -1,0 +1,1971 @@
+{
+ "value": {
+  "customActions": null,
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": "Transfer details",
+                "traits": "",
+                "isVisible": "1",
+                "type": "NavigationBar",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": null,
+                  "traits": "Header",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 73,
+                   "x": 139,
+                   "width": 124,
+                   "height": 22
+                  },
+                  "value": "Transfer details",
+                  "label": "Transfer details",
+                  "customActions": null,
+                  "type": "StaticText",
+                  "name": "Transfer details"
+                 }
+                ],
+                "isAccessible": "0",
+                "name": "Transfer details",
+                "rect": {
+                 "y": 62,
+                 "x": 0,
+                 "width": 402,
+                 "height": 54
+                }
+               },
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "label": null,
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "isVisible": "1",
+                  "type": "Other",
+                  "value": null,
+                  "isEnabled": "1",
+                  "children": [
+                   {
+                    "customActions": null,
+                    "label": null,
+                    "rawIdentifier": null,
+                    "traits": "",
+                    "isVisible": "1",
+                    "type": "Other",
+                    "value": null,
+                    "isEnabled": "1",
+                    "children": [
+                     {
+                      "customActions": null,
+                      "label": null,
+                      "rawIdentifier": null,
+                      "traits": "",
+                      "isVisible": "0",
+                      "type": "Other",
+                      "value": null,
+                      "isEnabled": "1",
+                      "children": [
+                       {
+                        "customActions": null,
+                        "label": null,
+                        "rawIdentifier": null,
+                        "traits": "",
+                        "isVisible": "1",
+                        "type": "ScrollView",
+                        "value": null,
+                        "isEnabled": "1",
+                        "children": [
+                         {
+                          "customActions": null,
+                          "label": null,
+                          "rawIdentifier": null,
+                          "traits": "",
+                          "isVisible": "1",
+                          "type": "Other",
+                          "value": null,
+                          "isEnabled": "1",
+                          "children": [
+                           {
+                            "rawIdentifier": null,
+                            "traits": "",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "0",
+                            "rect": {
+                             "y": 0,
+                             "x": 0,
+                             "width": 402,
+                             "height": 156
+                            },
+                            "value": null,
+                            "label": null,
+                            "customActions": null,
+                            "type": "Other",
+                            "name": null
+                           }
+                          ],
+                          "isAccessible": "0",
+                          "name": null,
+                          "rect": {
+                           "y": 0,
+                           "x": 0,
+                           "width": 402,
+                           "height": 874
+                          }
+                         },
+                         {
+                          "rawIdentifier": null,
+                          "traits": "",
+                          "isEnabled": "1",
+                          "isVisible": "1",
+                          "isAccessible": "0",
+                          "rect": {
+                           "y": 0,
+                           "x": 0,
+                           "width": 402,
+                           "height": 874
+                          },
+                          "value": null,
+                          "label": null,
+                          "customActions": null,
+                          "type": "Other",
+                          "name": null
+                         },
+                         {
+                          "customActions": null,
+                          "label": null,
+                          "rawIdentifier": null,
+                          "traits": "",
+                          "isVisible": "1",
+                          "type": "Other",
+                          "value": null,
+                          "isEnabled": "1",
+                          "children": [
+                           {
+                            "rawIdentifier": "lab.form-keyboard.reference.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 136,
+                             "x": 20,
+                             "width": 129,
+                             "height": 18
+                            },
+                            "value": "Payment reference",
+                            "label": "Payment reference",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.reference.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.reference",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.reference",
+                            "rect": {
+                             "y": 160,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.message.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 210,
+                             "x": 20,
+                             "width": 175,
+                             "height": 18
+                            },
+                            "value": "Message for the recipient",
+                            "label": "Message for the recipient",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.message.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.message",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.message",
+                            "rect": {
+                             "y": 234,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.street.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 284,
+                             "x": 20,
+                             "width": 113,
+                             "height": 18
+                            },
+                            "value": "Street & number",
+                            "label": "Street & number",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.street.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.street",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.street",
+                            "rect": {
+                             "y": 308,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.city.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 358,
+                             "x": 20,
+                             "width": 73,
+                             "height": 18
+                            },
+                            "value": "City / town",
+                            "label": "City / town",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.city.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.city",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.city",
+                            "rect": {
+                             "y": 382,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.postcode.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 432,
+                             "x": 20,
+                             "width": 65,
+                             "height": 18
+                            },
+                            "value": "Postcode",
+                            "label": "Postcode",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.postcode.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.postcode",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.postcode",
+                            "rect": {
+                             "y": 456,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.phone.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 506,
+                             "x": 20,
+                             "width": 115,
+                             "height": 18
+                            },
+                            "value": "Phone – optional",
+                            "label": "Phone – optional",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.phone.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.phone",
+                            "traits": "",
+                            "isVisible": "1",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.phone",
+                            "rect": {
+                             "y": 530,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.vs.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "0",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 580,
+                             "x": 20,
+                             "width": 109,
+                             "height": 18
+                            },
+                            "value": "Variable symbol",
+                            "label": "Variable symbol",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.vs.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.vs",
+                            "traits": "",
+                            "isVisible": "0",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.vs",
+                            "rect": {
+                             "y": 604,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.ks.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "0",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 654,
+                             "x": 20,
+                             "width": 116,
+                             "height": 18
+                            },
+                            "value": "Constant symbol",
+                            "label": "Constant symbol",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.ks.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.ks",
+                            "traits": "",
+                            "isVisible": "0",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.ks",
+                            "rect": {
+                             "y": 678,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.ss.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "0",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 728,
+                             "x": 20,
+                             "width": 109,
+                             "height": 18
+                            },
+                            "value": "Specific symbol",
+                            "label": "Specific symbol",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.ss.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.ss",
+                            "traits": "",
+                            "isVisible": "0",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.ss",
+                            "rect": {
+                             "y": 752,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           },
+                           {
+                            "rawIdentifier": "lab.form-keyboard.note.title",
+                            "traits": "StaticText",
+                            "isEnabled": "1",
+                            "isVisible": "0",
+                            "isAccessible": "1",
+                            "rect": {
+                             "y": 802,
+                             "x": 20,
+                             "width": 95,
+                             "height": 18
+                            },
+                            "value": "Note “for me”",
+                            "label": "Note “for me”",
+                            "customActions": null,
+                            "type": "StaticText",
+                            "name": "lab.form-keyboard.note.title"
+                           },
+                           {
+                            "customActions": null,
+                            "label": "",
+                            "rawIdentifier": "lab.form-keyboard.note",
+                            "traits": "",
+                            "isVisible": "0",
+                            "type": "TextField",
+                            "value": null,
+                            "isEnabled": "1",
+                            "placeholderValue": "",
+                            "isAccessible": "1",
+                            "name": "lab.form-keyboard.note",
+                            "rect": {
+                             "y": 826,
+                             "x": 20,
+                             "width": 362,
+                             "height": 34
+                            }
+                           }
+                          ],
+                          "isAccessible": "0",
+                          "name": null,
+                          "rect": {
+                           "y": 116,
+                           "x": 0,
+                           "width": 402,
+                           "height": 764
+                          }
+                         },
+                         {
+                          "customActions": null,
+                          "label": "Vertical scroll bar, 2 pages",
+                          "rawIdentifier": null,
+                          "traits": "Adjustable",
+                          "isVisible": "1",
+                          "type": "Other",
+                          "value": "0 %",
+                          "isEnabled": "1",
+                          "children": [
+                           {
+                            "rawIdentifier": null,
+                            "traits": "",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "0",
+                            "rect": {
+                             "y": 119,
+                             "x": 396,
+                             "width": 3,
+                             "height": 263
+                            },
+                            "value": null,
+                            "label": null,
+                            "customActions": null,
+                            "type": "Other",
+                            "name": null
+                           }
+                          ],
+                          "isAccessible": "0",
+                          "name": "Vertical scroll bar, 2 pages",
+                          "rect": {
+                           "y": 116,
+                           "x": 369,
+                           "width": 30,
+                           "height": 383
+                          }
+                         },
+                         {
+                          "customActions": null,
+                          "label": "Vertical scroll bar, 2 pages",
+                          "rawIdentifier": null,
+                          "traits": "Adjustable",
+                          "isVisible": "1",
+                          "type": "Other",
+                          "value": "0 %",
+                          "isEnabled": "1",
+                          "children": [
+                           {
+                            "rawIdentifier": null,
+                            "traits": "",
+                            "isEnabled": "1",
+                            "isVisible": "1",
+                            "isAccessible": "0",
+                            "rect": {
+                             "y": 119,
+                             "x": 396,
+                             "width": 3,
+                             "height": 263
+                            },
+                            "value": null,
+                            "label": null,
+                            "customActions": null,
+                            "type": "Other",
+                            "name": null
+                           }
+                          ],
+                          "isAccessible": "0",
+                          "name": "Vertical scroll bar, 2 pages",
+                          "rect": {
+                           "y": 116,
+                           "x": 369,
+                           "width": 30,
+                           "height": 383
+                          }
+                         }
+                        ],
+                        "isAccessible": "0",
+                        "name": null,
+                        "rect": {
+                         "y": 0,
+                         "x": 0,
+                         "width": 402,
+                         "height": 874
+                        }
+                       },
+                       {
+                        "rawIdentifier": "lab.form-keyboard.submit",
+                        "traits": "Button",
+                        "isEnabled": "1",
+                        "isVisible": "1",
+                        "isAccessible": "1",
+                        "rect": {
+                         "y": 516,
+                         "x": 20,
+                         "width": 362,
+                         "height": 47
+                        },
+                        "value": null,
+                        "label": "Continue",
+                        "customActions": null,
+                        "type": "Button",
+                        "name": "lab.form-keyboard.submit"
+                       }
+                      ],
+                      "isAccessible": "0",
+                      "name": null,
+                      "rect": {
+                       "y": 0,
+                       "x": 0,
+                       "width": 402,
+                       "height": 874
+                      }
+                     }
+                    ],
+                    "isAccessible": "0",
+                    "name": null,
+                    "rect": {
+                     "y": 0,
+                     "x": 0,
+                     "width": 402,
+                     "height": 874
+                    }
+                   }
+                  ],
+                  "isAccessible": "0",
+                  "name": null,
+                  "rect": {
+                   "y": 0,
+                   "x": 0,
+                   "width": 402,
+                   "height": 874
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "name": null,
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 402,
+                 "height": 874
+                }
+               },
+               {
+                "customActions": null,
+                "label": "Toolbar",
+                "rawIdentifier": "Toolbar",
+                "traits": "",
+                "isVisible": "0",
+                "type": "Toolbar",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 0,
+                   "x": 0,
+                   "width": 402,
+                   "height": 874
+                  },
+                  "value": null,
+                  "label": null,
+                  "customActions": null,
+                  "type": "Other",
+                  "name": null
+                 }
+                ],
+                "isAccessible": "0",
+                "name": "Toolbar",
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 402,
+                 "height": 874
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "name": null,
+              "rect": {
+               "y": 0,
+               "x": 0,
+               "width": 402,
+               "height": 874
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   },
+   {
+    "customActions": null,
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "isVisible": "0",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "isVisible": "0",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "rawIdentifier": null,
+        "traits": "",
+        "isEnabled": "1",
+        "isVisible": "0",
+        "isAccessible": "0",
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        },
+        "value": null,
+        "label": null,
+        "customActions": null,
+        "type": "Other",
+        "name": null
+       },
+       {
+        "customActions": null,
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "isVisible": "0",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "rawIdentifier": "inputView",
+          "traits": "",
+          "isEnabled": "1",
+          "isVisible": "0",
+          "isAccessible": "0",
+          "rect": {
+           "y": 573,
+           "x": 0,
+           "width": 402,
+           "height": 301
+          },
+          "value": null,
+          "label": null,
+          "customActions": null,
+          "type": "Other",
+          "name": "inputView"
+         }
+        ],
+        "isAccessible": "0",
+        "name": null,
+        "rect": {
+         "y": 573,
+         "x": 0,
+         "width": 402,
+         "height": 301
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   },
+   {
+    "customActions": null,
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "isVisible": "1",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "rawIdentifier": null,
+              "traits": "",
+              "isEnabled": "1",
+              "isVisible": "1",
+              "isAccessible": "0",
+              "rect": {
+               "y": 573,
+               "x": 0,
+               "width": 402,
+               "height": 302
+              },
+              "value": null,
+              "label": null,
+              "customActions": null,
+              "type": "Other",
+              "name": null
+             }
+            ],
+            "isAccessible": "0",
+            "name": null,
+            "rect": {
+             "y": 573,
+             "x": 0,
+             "width": 402,
+             "height": 302
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "name": null,
+          "rect": {
+           "y": 573,
+           "x": 0,
+           "width": 402,
+           "height": 302
+          }
+         },
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "isVisible": "1",
+            "type": "Keyboard",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": "UIKeyboardLayoutStar Preview",
+                "traits": "",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Left",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Left"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 4,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "q",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "q"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 44,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "w",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "w"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 83,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "e",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "e"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 122,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "r",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "r"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 162,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "t",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "t"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 202,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "y",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "y"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 241,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "u",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "u"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 281,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "i",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "i"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 320,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "o",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "o"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 597,
+                   "x": 360,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "p",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "p"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Right",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Right"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Left",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Left"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 24,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "a",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "a"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 63,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "s",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "s"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 103,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "d",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "d"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 142,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "f",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "f"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 182,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "g",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "g"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 221,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "h",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "h"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 261,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "j",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "j"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 300,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "k",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "k"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 651,
+                   "x": 340,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "l",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "l"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Right",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Right"
+                 },
+                 {
+                  "rawIdentifier": "shift",
+                  "traits": "PlaysSound, KeyboardKey, Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 4,
+                   "width": 52,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "shift",
+                  "customActions": "Caps Lock",
+                  "type": "Button",
+                  "name": "shift"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Left",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Left"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 63,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "z",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "z"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 103,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "x",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "x"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 142,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "c",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "c"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 182,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "v",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "v"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 221,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "b",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "b"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 261,
+                   "width": 40,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "n",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "n"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 300,
+                   "width": 41,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "m",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "m"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 590,
+                   "x": 0,
+                   "width": 0,
+                   "height": 0
+                  },
+                  "value": null,
+                  "label": "Padding-Right",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "Padding-Right"
+                 },
+                 {
+                  "rawIdentifier": "delete",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 705,
+                   "x": 348,
+                   "width": 52,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "delete",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "delete"
+                 },
+                 {
+                  "rawIdentifier": "more",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 759,
+                   "x": 4,
+                   "width": 50,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "numbers",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "more"
+                 },
+                 {
+                  "rawIdentifier": "emoji",
+                  "traits": "PlaysSound, KeyboardKey, Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 759,
+                   "x": 53,
+                   "width": 51,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "Emoji",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "emoji"
+                 },
+                 {
+                  "rawIdentifier": "space",
+                  "traits": "PlaysSound, KeyboardKey",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 759,
+                   "x": 103,
+                   "width": 198,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "space",
+                  "customActions": null,
+                  "type": "Key",
+                  "name": "space"
+                 },
+                 {
+                  "rawIdentifier": "Return",
+                  "traits": "PlaysSound, KeyboardKey, Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 759,
+                   "x": 300,
+                   "width": 100,
+                   "height": 54
+                  },
+                  "value": null,
+                  "label": "return",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "Return"
+                 }
+                ],
+                "isAccessible": "0",
+                "name": "UIKeyboardLayoutStar Preview",
+                "rect": {
+                 "y": 590,
+                 "x": 0,
+                 "width": 402,
+                 "height": 226
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "name": null,
+              "rect": {
+               "y": 590,
+               "x": 0,
+               "width": 402,
+               "height": 226
+              }
+             }
+            ],
+            "isAccessible": "0",
+            "name": null,
+            "rect": {
+             "y": 590,
+             "x": 0,
+             "width": 402,
+             "height": 226
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "name": null,
+          "rect": {
+           "y": 590,
+           "x": 0,
+           "width": 402,
+           "height": 226
+          }
+         },
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "0",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": "Next keyboard",
+            "rawIdentifier": null,
+            "traits": "KeyboardKey, Button",
+            "isVisible": "1",
+            "type": "Button",
+            "value": "Slovenčina",
+            "isEnabled": "1",
+            "children": [
+             {
+              "rawIdentifier": null,
+              "traits": "StaticText",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 805,
+               "x": 8,
+               "width": 1,
+               "height": 1
+              },
+              "value": null,
+              "label": null,
+              "customActions": null,
+              "type": "StaticText",
+              "name": null
+             }
+            ],
+            "isAccessible": "0",
+            "name": "Next keyboard",
+            "rect": {
+             "y": 805,
+             "x": 8,
+             "width": 69,
+             "height": 70
+            }
+           },
+           {
+            "customActions": null,
+            "label": "Dictate",
+            "rawIdentifier": "dictation",
+            "traits": "KeyboardKey, Button",
+            "isVisible": "1",
+            "type": "Button",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "rawIdentifier": null,
+              "traits": "StaticText",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 805,
+               "x": 325,
+               "width": 1,
+               "height": 1
+              },
+              "value": null,
+              "label": null,
+              "customActions": null,
+              "type": "StaticText",
+              "name": null
+             }
+            ],
+            "isAccessible": "0",
+            "name": "dictation",
+            "rect": {
+             "y": 805,
+             "x": 325,
+             "width": 69,
+             "height": 70
+            }
+           },
+           {
+            "customActions": null,
+            "label": "Dictate",
+            "rawIdentifier": "dictation",
+            "traits": "KeyboardKey, Button",
+            "isVisible": "1",
+            "type": "Button",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "rawIdentifier": null,
+              "traits": "StaticText",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 805,
+               "x": 325,
+               "width": 1,
+               "height": 1
+              },
+              "value": null,
+              "label": null,
+              "customActions": null,
+              "type": "StaticText",
+              "name": null
+             }
+            ],
+            "isAccessible": "0",
+            "name": "dictation",
+            "rect": {
+             "y": 805,
+             "x": 325,
+             "width": 69,
+             "height": 70
+            }
+           }
+          ],
+          "isAccessible": "1",
+          "name": null,
+          "rect": {
+           "y": 590,
+           "x": 0,
+           "width": 402,
+           "height": 284
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "name": null,
+        "rect": {
+         "y": 573,
+         "x": 0,
+         "width": 402,
+         "height": 301
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "8C0035D8-D9DF-4160-882A-E9BC6F4F5902"
+}

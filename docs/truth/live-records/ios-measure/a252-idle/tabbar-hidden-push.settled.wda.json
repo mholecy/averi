@@ -1,0 +1,443 @@
+{
+ "value": {
+  "customActions": null,
+  "label": "AveriLab",
+  "rawIdentifier": null,
+  "traits": "",
+  "isVisible": "1",
+  "type": "Application",
+  "value": null,
+  "isEnabled": "1",
+  "children": [
+   {
+    "customActions": null,
+    "label": null,
+    "rawIdentifier": null,
+    "traits": "",
+    "isVisible": "1",
+    "type": "Window",
+    "value": null,
+    "isEnabled": "1",
+    "children": [
+     {
+      "customActions": null,
+      "label": null,
+      "rawIdentifier": null,
+      "traits": "",
+      "isVisible": "1",
+      "type": "Other",
+      "value": null,
+      "isEnabled": "1",
+      "children": [
+       {
+        "customActions": null,
+        "label": null,
+        "rawIdentifier": null,
+        "traits": "",
+        "isVisible": "1",
+        "type": "Other",
+        "value": null,
+        "isEnabled": "1",
+        "children": [
+         {
+          "customActions": null,
+          "label": null,
+          "rawIdentifier": null,
+          "traits": "",
+          "isVisible": "1",
+          "type": "Other",
+          "value": null,
+          "isEnabled": "1",
+          "children": [
+           {
+            "customActions": null,
+            "label": null,
+            "rawIdentifier": null,
+            "traits": "",
+            "isVisible": "0",
+            "type": "Other",
+            "value": null,
+            "isEnabled": "1",
+            "children": [
+             {
+              "customActions": null,
+              "label": null,
+              "rawIdentifier": null,
+              "traits": "",
+              "isVisible": "1",
+              "type": "Other",
+              "value": null,
+              "isEnabled": "1",
+              "children": [
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": "Pushed",
+                "traits": "",
+                "isVisible": "1",
+                "type": "NavigationBar",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": "BackButton",
+                  "traits": "Button",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 62,
+                   "x": 16,
+                   "width": 44,
+                   "height": 44
+                  },
+                  "value": null,
+                  "label": "Host",
+                  "customActions": null,
+                  "type": "Button",
+                  "name": "BackButton"
+                 },
+                 {
+                  "rawIdentifier": null,
+                  "traits": "Header",
+                  "isEnabled": "1",
+                  "isVisible": "1",
+                  "isAccessible": "1",
+                  "rect": {
+                   "y": 119,
+                   "x": 15,
+                   "width": 121,
+                   "height": 42
+                  },
+                  "value": "Pushed",
+                  "label": "Pushed",
+                  "customActions": null,
+                  "type": "StaticText",
+                  "name": "Pushed"
+                 }
+                ],
+                "isAccessible": "0",
+                "name": "Pushed",
+                "rect": {
+                 "y": 62,
+                 "x": 0,
+                 "width": 402,
+                 "height": 106
+                }
+               },
+               {
+                "customActions": null,
+                "label": null,
+                "rawIdentifier": null,
+                "traits": "",
+                "isVisible": "1",
+                "type": "Other",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "customActions": null,
+                  "label": null,
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "isVisible": "1",
+                  "type": "Other",
+                  "value": null,
+                  "isEnabled": "1",
+                  "children": [
+                   {
+                    "customActions": null,
+                    "label": null,
+                    "rawIdentifier": null,
+                    "traits": "",
+                    "isVisible": "1",
+                    "type": "Other",
+                    "value": null,
+                    "isEnabled": "1",
+                    "children": [
+                     {
+                      "customActions": null,
+                      "label": null,
+                      "rawIdentifier": null,
+                      "traits": "",
+                      "isVisible": "0",
+                      "type": "Other",
+                      "value": null,
+                      "isEnabled": "1",
+                      "children": [
+                       {
+                        "rawIdentifier": "lab.tabbar-hidden-push.A",
+                        "traits": "Button",
+                        "isEnabled": "1",
+                        "isVisible": "1",
+                        "isAccessible": "1",
+                        "rect": {
+                         "y": 608,
+                         "x": 51,
+                         "width": 300,
+                         "height": 64
+                        },
+                        "value": null,
+                        "label": "Target A",
+                        "customActions": null,
+                        "type": "Button",
+                        "name": "lab.tabbar-hidden-push.A"
+                       },
+                       {
+                        "rawIdentifier": "lab.tabbar-hidden-push.B",
+                        "traits": "Button",
+                        "isEnabled": "1",
+                        "isVisible": "1",
+                        "isAccessible": "1",
+                        "rect": {
+                         "y": 698,
+                         "x": 51,
+                         "width": 300,
+                         "height": 64
+                        },
+                        "value": null,
+                        "label": "Target B",
+                        "customActions": null,
+                        "type": "Button",
+                        "name": "lab.tabbar-hidden-push.B"
+                       },
+                       {
+                        "rawIdentifier": "lab.tabbar-hidden-push.C",
+                        "traits": "Button",
+                        "isEnabled": "1",
+                        "isVisible": "1",
+                        "isAccessible": "1",
+                        "rect": {
+                         "y": 778,
+                         "x": 51,
+                         "width": 300,
+                         "height": 64
+                        },
+                        "value": null,
+                        "label": "Target C",
+                        "customActions": null,
+                        "type": "Button",
+                        "name": "lab.tabbar-hidden-push.C"
+                       }
+                      ],
+                      "isAccessible": "0",
+                      "name": null,
+                      "rect": {
+                       "y": 0,
+                       "x": 0,
+                       "width": 402,
+                       "height": 874
+                      }
+                     }
+                    ],
+                    "isAccessible": "0",
+                    "name": null,
+                    "rect": {
+                     "y": 0,
+                     "x": 0,
+                     "width": 402,
+                     "height": 874
+                    }
+                   }
+                  ],
+                  "isAccessible": "0",
+                  "name": null,
+                  "rect": {
+                   "y": 0,
+                   "x": 0,
+                   "width": 402,
+                   "height": 874
+                  }
+                 }
+                ],
+                "isAccessible": "0",
+                "name": null,
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 402,
+                 "height": 874
+                }
+               },
+               {
+                "customActions": null,
+                "label": "Toolbar",
+                "rawIdentifier": "Toolbar",
+                "traits": "",
+                "isVisible": "0",
+                "type": "Toolbar",
+                "value": null,
+                "isEnabled": "1",
+                "children": [
+                 {
+                  "rawIdentifier": null,
+                  "traits": "",
+                  "isEnabled": "1",
+                  "isVisible": "0",
+                  "isAccessible": "0",
+                  "rect": {
+                   "y": 0,
+                   "x": 0,
+                   "width": 402,
+                   "height": 874
+                  },
+                  "value": null,
+                  "label": null,
+                  "customActions": null,
+                  "type": "Other",
+                  "name": null
+                 }
+                ],
+                "isAccessible": "0",
+                "name": "Toolbar",
+                "rect": {
+                 "y": 0,
+                 "x": 0,
+                 "width": 402,
+                 "height": 874
+                }
+               }
+              ],
+              "isAccessible": "0",
+              "name": null,
+              "rect": {
+               "y": 0,
+               "x": 0,
+               "width": 402,
+               "height": 874
+              }
+             },
+             {
+              "rawIdentifier": "lab.tabbar-hidden-push.tab.home",
+              "traits": "Button",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 754,
+               "x": 37,
+               "width": 82,
+               "height": 64
+              },
+              "value": null,
+              "label": "Home",
+              "customActions": null,
+              "type": "Button",
+              "name": "lab.tabbar-hidden-push.tab.home"
+             },
+             {
+              "rawIdentifier": "lab.tabbar-hidden-push.tab.transactions",
+              "traits": "Button",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 754,
+               "x": 119,
+               "width": 82,
+               "height": 64
+              },
+              "value": null,
+              "label": "Transactions",
+              "customActions": null,
+              "type": "Button",
+              "name": "lab.tabbar-hidden-push.tab.transactions"
+             },
+             {
+              "rawIdentifier": "lab.tabbar-hidden-push.tab.cards",
+              "traits": "Button",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 754,
+               "x": 201,
+               "width": 82,
+               "height": 64
+              },
+              "value": null,
+              "label": "Cards",
+              "customActions": null,
+              "type": "Button",
+              "name": "lab.tabbar-hidden-push.tab.cards"
+             },
+             {
+              "rawIdentifier": "lab.tabbar-hidden-push.tab.more",
+              "traits": "Button",
+              "isEnabled": "1",
+              "isVisible": "0",
+              "isAccessible": "0",
+              "rect": {
+               "y": 754,
+               "x": 283,
+               "width": 82,
+               "height": 64
+              },
+              "value": null,
+              "label": "More",
+              "customActions": null,
+              "type": "Button",
+              "name": "lab.tabbar-hidden-push.tab.more"
+             }
+            ],
+            "isAccessible": "0",
+            "name": null,
+            "rect": {
+             "y": 0,
+             "x": 0,
+             "width": 402,
+             "height": 874
+            }
+           }
+          ],
+          "isAccessible": "0",
+          "name": null,
+          "rect": {
+           "y": 0,
+           "x": 0,
+           "width": 402,
+           "height": 874
+          }
+         }
+        ],
+        "isAccessible": "0",
+        "name": null,
+        "rect": {
+         "y": 0,
+         "x": 0,
+         "width": 402,
+         "height": 874
+        }
+       }
+      ],
+      "isAccessible": "0",
+      "name": null,
+      "rect": {
+       "y": 0,
+       "x": 0,
+       "width": 402,
+       "height": 874
+      }
+     }
+    ],
+    "isAccessible": "0",
+    "name": null,
+    "rect": {
+     "y": 0,
+     "x": 0,
+     "width": 402,
+     "height": 874
+    }
+   }
+  ],
+  "isAccessible": "0",
+  "name": "AveriLab",
+  "rect": {
+   "y": 0,
+   "x": 0,
+   "width": 402,
+   "height": 874
+  }
+ },
+ "sessionId": "8C0035D8-D9DF-4160-882A-E9BC6F4F5902"
+}
