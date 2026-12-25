@@ -53,12 +53,64 @@ flows:
 const ensureHome = (fake: FakeAdapter, cfg: ReturnType<typeof ladder>) =>
   FlowEngine.run(cfg, fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 100 }, { state: 'home' }).catch(() => undefined);
 
+/** Rungs that act on nothing: each passes on the loading screen, whose reads are all the time it takes. */
+const LOOKING_RUNGS: [string, string][] = [
+  ['a wait after a wait', '{ steps: [ { wait: { element: { id: go } } }, { wait: { element: { id: other } } } ] }'],
+  ['a `requires:` state already active, then a wait', '{ requires: loading, steps: [ { wait: { element: { id: other } } } ] }'],
+];
+
 const THREE_ASSERTS = '{ steps: [ { assert: [ { element: { id: go } }, { element: { id: other } }, { element: { id: go } } ] } ] }';
 
 describe('FlowEngine — a rung with a wipe after it saves no read', () => {
   it('asserts: the state that arrives while the rung looks is found, and nothing is wiped', async () => {
     const { fake } = loading(2300, 5000);
     await ensureHome(fake, ladder(THREE_ASSERTS, 'wipe'));
+    expect(fake.launches).toEqual([]);
+  });
+
+  for (const [what, look] of LOOKING_RUNGS) {
+    it(`${what}: the state that arrives while the rung looks is found, and nothing is wiped`, async () => {
+      const { fake } = loading(2300, 8000); // the entry, the rung's two reads (to 6.9 s), then the re-detect's
+      await ensureHome(fake, ladder(look, 'wipe'));
+      expect(fake.launches).toEqual([]);
+    });
+
+    it(`${what}, no wipe after the rung: the entry read answers them (entry 1, re-detect 1)`, async () => {
+      const { fake, reads } = loading(2300, 4000);
+      await ensureHome(fake, ladder(look, 'relaunch'));
+      expect(fake.launches).toEqual([]);
+      expect(reads()).toBe(2);
+    });
+  }
+
+  it('an inner ladder\'s final wait hands its read to no assert of a rung with a wipe after it', async () => {
+    const { fake } = loading(2300, 12_500);
+    const cfg = parseConfig(`
+app:
+  android: { package: com.example.app }
+states:
+  home:
+    detect: { element: { id: home } }
+    reach: [look, wipe]
+  inner:
+    detect: { element: { id: late } }
+    reach: [glance]
+flows:
+  look: { requires: inner, steps: [ { assert: [ { element: { id: go } } ] } ] }
+  glance: { steps: [ { assert: [ { element: { id: go } } ] } ] }
+  wipe:
+    steps: [ { launch: { clearState: true } } ]
+`);
+    const plain = fake.uiTree;
+    let reads = 0;
+    // `late` shows from the 4th read: outer entry, inner entry, inner re-detect, then the inner ladder's final wait.
+    fake.uiTree = async () => {
+      const tree = await plain();
+      if (++reads >= 4) tree.children.push(node({ identifier: 'late', rect: { x: 0, y: 400, width: 200, height: 40 } }));
+      return tree;
+    };
+    await FlowEngine.run(cfg, fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 100 }, { state: 'home' }).catch(() => undefined);
+    // The assert reads for itself (5th, to 11.5 s), so the outer re-detect's read ends at 13.8 s, with home on it.
     expect(fake.launches).toEqual([]);
   });
 

@@ -6,11 +6,11 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  * The hand-off of the last tree read to the next poll that may use it
  * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, performance backlog D3).
  *
- * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow reads the tree again where nothing has happened since
- * the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5 s
- * and the re-detect read the same screen again at 10.7 s), an assert after an assert, the first sample of a tap
- * after a `wait:`. This object keeps that last read and gives it to the next poll as its FIRST round — never as
- * anything else. `pollTree` (read-tree.ts) owns what a handed round may decide: only a value ends the poll on it; a
+ * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow would read the tree again where nothing has happened
+ * since the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5 s
+ * and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
+ * `wait:` after a `wait:`, an assert after an assert, the first sample of a tap after a `wait:`. This object keeps
+ * that last read and gives it to the next poll as its FIRST round — never as anything else. `pollTree` (read-tree.ts) owns what a handed round may decide: only a value ends the poll on it; a
  * miss, an undecided round or a predicate's throw is discarded and the next round reads fresh,
  * without the deadline being checked. So a handed read is a positive verdict or a first sample whose fresh second
  * read must agree (resolveSettled), never a stability proof, never an absence.
@@ -22,9 +22,9 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  *
  * What makes a read eligible, all three:
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
- *   `wait:`, an assert, the ladder's detect, an optional tap's presence probe, a `branch:`'s arm poll. A read anywhere
- *   else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops what was kept: the kept
- *   read is the LAST read or nothing.
+ *   `wait:`, an assert, the ladder's detect and its final wait, an optional tap's presence probe, a `branch:`'s arm
+ *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops
+ *   what was kept: the kept read is the LAST read or nothing.
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
  *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
  *   older epoch and is never handed on.
@@ -107,9 +107,9 @@ export class ReadHandOff implements FirstSample {
   /**
    * The take of a poll that asks for a verdict (ADR 0030, amendments A84 and A247): the kept read under `take`'s
    * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
-   * probe (flow/engine.ts#FlowEngine.probedTap) and the element assert (verify/assert.ts#Verifier.assert). Such a pass
-   * reads and sends nothing, so the read is still the last read for the next verdict, or for the settle whose `take`
-   * empties the slot. Any read or action in between empties or replaces it, and the age runs from the read's end
+   * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handedToLook),
+   * the element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
+   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between empties or replaces it, and the age runs from the read's end
    * whoever took it: no pass extends it. Never for a settle, which must not meet one snapshot twice.
    */
   readonly forVerdict: FirstSample = { take: () => this.eligible() };

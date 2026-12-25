@@ -5,6 +5,7 @@ vi.mock('../../src/util/sleep.js', () => ({ sleep: () => new Promise((r) => setT
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, type RunRequest } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
+import { ReadHandOff } from '../../src/ui-tree/read-handoff.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
 // The flow engine's share of the read hand-off (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-
@@ -32,6 +33,12 @@ states:
   guarded:
     detect: { element: { id: home } }
     reach: [wait_go, wipe]
+  no_prompt:
+    detect: { element: { id: prompt }, absent: true }
+    reach: [tap_home]
+  home_later:
+    detect: { element: { id: home } }
+    reach: [wait_go]
 flows:
   open_home:
     steps:
@@ -50,6 +57,21 @@ flows:
   tap_go:
     steps:
       - tap: { id: go }
+  wait_twice:
+    steps:
+      - wait: { element: { id: go } }
+      - wait: { element: { id: other } }
+  wait_no_prompt:
+    steps:
+      - wait: { element: { id: go } }
+      - wait: { state: no_prompt }
+  at_home:
+    requires: home
+    steps:
+      - tap: { id: home }
+  tap_other:
+    steps:
+      - tap: { id: other }
   wipe:
     steps:
       - launch: { clearState: true }
@@ -107,6 +129,131 @@ describe('FlowEngine — the read hand-off', () => {
     await run(fake, { flow: 'wait_then_tap' });
     expect(fake.taps).toEqual(['go']);
     expect(reads()).toBe(2);
+  });
+
+  // A247: the ladder's entry detect and a `wait:` take the kept read too — a `yes` ends them on it, and leaves it for
+  // the next tap's settle.
+  it('a wait after a wait passes on the first one\'s read (1 read)', async () => {
+    const { fake, reads } = counted();
+    await run(fake, { flow: 'wait_twice' });
+    expect(reads()).toBe(1);
+  });
+
+  it('a wait that asks an absence reads fresh after a wait (2 reads)', async () => {
+    const { fake, reads } = counted();
+    await run(fake, { flow: 'wait_no_prompt' });
+    expect(reads()).toBe(2);
+  });
+
+  it('a prompt that comes after the wait\'s read is seen by the entry detect of a state that asks its absence', async () => {
+    const { fake, reads } = counted();
+    const counting = fake.uiTree;
+    fake.uiTree = async () => {
+      const tree = await counting();
+      if (reads() === 1) fake.live().children.push(node({ identifier: 'prompt', rect: { x: 0, y: 400, width: 200, height: 40 } }));
+      return tree;
+    };
+    const cfg = parseConfig(`
+app:
+  android: { package: com.example.app }
+states:
+  no_prompt:
+    detect: { element: { id: prompt }, absent: true }
+    reach: [go_home]
+flows:
+  go_home:
+    steps: [ { tap: { id: go } } ]
+  needs_none:
+    requires: no_prompt
+    steps: [ { wait: { element: { id: home } } } ]
+  f:
+    steps: [ { wait: { element: { id: go } } } ]
+`);
+    const session = new EngineSession();
+    const handOff = new ReadHandOff();
+    await FlowEngine.run(cfg, fake, { ...OPTS, session, handOff }, { flow: 'f' });
+    await FlowEngine.run(cfg, fake, { ...OPTS, session, handOff }, { flow: 'needs_none' });
+    expect(fake.taps).toEqual(['go']); // not "already active" on the read before the prompt
+  });
+
+  it('a state, then a flow that requires it, then its tap: one read answers both detects and starts the settle (2 reads)', async () => {
+    const { fake, reads } = counted();
+    fake.current = 'home';
+    const trace = await run(fake, { state: 'home', flow: 'at_home' });
+    expect(trace.filter((t) => t.detail === 'already active')).toHaveLength(2);
+    expect(fake.taps).toEqual(['home']);
+    expect(reads()).toBe(2);
+  });
+
+  // Typing, not a tap: a tap's own settle reads the tree, which drops the kept read before the action does.
+  it('an action between drops the read: the wait after it reads fresh, and never passes on the screen before it', async () => {
+    const { fake, reads } = counted();
+    fake.typeText = async () => {
+      fake.current = 'home';
+    };
+    const failure = await FlowEngine.run(
+      parseConfig(`
+app:
+  android: { package: com.example.app }
+flows:
+  f:
+    steps:
+      - wait: { element: { id: go } }
+      - type: { value: x }
+      - wait: { element: { id: go }, timeout: 20ms }
+`),
+      fake,
+      { ...OPTS, session: new EngineSession() },
+      { flow: 'f' },
+    ).then(() => undefined, (e: unknown) => e);
+    expect(failure).toBeInstanceOf(FlowError);
+    expect(reads()).toBeGreaterThan(1);
+  });
+
+  it('a handed `no` is never believed: a wait and an entry detect whose element came after the read find it fresh', async () => {
+    for (const request of [{ flow: 'wait_home' }, { flow: 'needs_home' }]) {
+      const { fake, reads } = counted();
+      const cfg = parseConfig(`
+app:
+  android: { package: com.example.app }
+states:
+  home:
+    detect: { element: { id: home } }
+    reach: [wipe]
+flows:
+  wait_go:
+    steps: [ { wait: { element: { id: go } } } ]
+  wait_home:
+    steps: [ { wait: { element: { id: home } } } ]
+  needs_home:
+    requires: home
+    steps: [ { wait: { element: { id: home } } } ]
+  wipe:
+    steps: [ { launch: { clearState: true } } ]
+`);
+      const handOff = new ReadHandOff();
+      const opts = { ...OPTS, session: new EngineSession(), handOff };
+      await FlowEngine.run(cfg, fake, opts, { flow: 'wait_go' });
+      fake.current = 'home'; // by itself: no action went through the run's adapter
+      await FlowEngine.run(cfg, fake, opts, request);
+      expect(fake.launches).toEqual([]);
+      expect(reads()).toBe(2);
+    }
+  });
+
+  // The rung's wait and the re-detect (entry 1, wait 0: the entry's read shows `go`; detect 1) miss `home`, which the
+  // ladder's final wait then finds (1): that read is the first sample of the flow's tap (settle 1).
+  it('a state reached in the ladder\'s final wait hands that read to the flow\'s first tap', async () => {
+    const { fake, reads } = counted();
+    const counting = fake.uiTree;
+    fake.uiTree = async () => {
+      if (reads() === 2) fake.current = 'home';
+      return counting();
+    };
+    const trace = await run(fake, { state: 'home_later', flow: 'tap_other' });
+    expect(trace).toContainEqual({ action: 'state home_later', detail: 'reached' });
+    expect(fake.taps).toEqual(['other']);
+    expect(reads()).toBe(4);
   });
 
   it('nothing crosses runs: a run that starts with a tap settles on two fresh reads', async () => {
