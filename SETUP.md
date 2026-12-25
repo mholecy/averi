@@ -373,6 +373,12 @@ one happens by itself.
   under is reported, not repeated: look at the screen before you repeat the step). To rule it out, set
   `AVERI_IDB_HELPER=off` in the environment the MCP host starts the server with (an `env` block in its server entry)
   and reconnect: every idb call is then the `idb` CLI.
+- **Another tool on the emulator (Maestro, Appium, `uiautomator dump`) fails with `UiAutomationService … already
+  registered`, or an Android tree read behaves differently than `uiautomator dump` run by hand** — Android lets one
+  process at a time read the screen's tree. averi reads it through a small reader it keeps on the device (API 33 and up)
+  and lets go a second after its last read, so try again then. averi falls back to `uiautomator dump` by itself when the
+  reader cannot start, dies or finds the place taken. To rule it out, set `AVERI_ANDROID_READER=off` the same way and
+  reconnect: every tree read is then a `uiautomator dump`, about 2 s each.
 - **iOS input fails with `this simulator's idb companion was started before the simulator's last reboot`, or an idb call
   with `idb's registry names a companion for this simulator that is gone`** — idb keeps one `idb_companion` per simulator
   and reuses it across reboots, though it can no longer send input after one. averi did not start it and does not stop

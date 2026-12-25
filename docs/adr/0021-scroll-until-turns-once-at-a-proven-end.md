@@ -39,6 +39,9 @@ read; implemented on `feat/t6d-unfit-cell`. Its capture is the owner's.
 2026-12-11 (performance backlog A178): the amendment "the end proof over WDA's main scroller" (below): WDA's
 strokes go over a scroll view, so the proof applies to absent targets there; implemented on
 `fix/a178-wda-main-scroll-view`. Gate C owed.
+2026-12-25 (performance backlog A255, ADR 0050): Android's tree comes from a reader on the device that keeps decision 7's
+rule by its own count. It answers sooner than a dump, so a read that says a stroke moved nothing has to end 2 s after the
+stroke, and a presented hold's confirming read 2 s after the read it confirms (`scroll-rounds.ts#LATE_CONTENT_MS`).
 
 ## Context
 
