@@ -1485,7 +1485,7 @@ export interface DeviceAdapter {
    * (ios-tree-source.ts#IosTreeSource.settleCadenceMs): idb's describe-all, 300 (IDB_SETTLE_CADENCE_MS); WDA's
    * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none, and needs none: after a
    * 2.2–2.5 s dump, which waits for the screen itself (`treeReadSettles`), a settle has no pause at any cadence up to
-   * the read.
+   * the read (150 ms in a flow with a wipe ahead: resolve.ts#SettleOptions).
    */
   readonly settleCadenceMs?: number;
   /**

@@ -17,7 +17,7 @@ import { flowIsDestructive, flowItselfIsDestructive, stepsAreDestructive, type A
  *   the same immediate wipe. `running` keeps that count.
  *
  * A read saved asks more (`noneAfterRunning`, `noneAfterRung`;
- * docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample- or-a-positive-verdict.md, amendment A247): a wipe the run
+ * docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, amendment A247): a wipe the run
  * comes to outside the ladders counts too — the request's flow while its state is ensured (`beforeFlow`), and a flow's
  * own later steps (`beforeStepsOf`, `inFlow`, `beforeSteps`: a `branch:` arm that wipes is chosen on a look like any
  * other). The hold does not ask these: ADR 0033 weighed ladders only.
