@@ -4,7 +4,7 @@ import { lookOn } from '../ui-tree/look.js';
 import { listedText, type NamingPolicy } from '../ui-tree/node-words.js';
 import { dialectOf } from '../ui-tree/dialect.js';
 import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUndecided, presentedAloneHeadline, timeoutError, type Miss } from '../ui-tree/miss.js';
-import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample } from '../ui-tree/read-tree.js';
+import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample, type PollOptions } from '../ui-tree/read-tree.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { keyboardMayCoverText, keyboardUp } from './target-text.js';
@@ -204,6 +204,16 @@ export interface SettleOptions extends ResolveOptions {
    * takes it as a sighting only: pollTree discards a miss on it and reads fresh, so a timeout rests on fresh reads.
    */
   first?: FirstSample;
+  /**
+   * What follows a handed read that did not sight the target (ui-tree/read-tree.ts#PollOptions.afterHandedMiss):
+   * resolvePresent's alone. resolveSettled compares two reads and always keeps the pause.
+   */
+  afterHandedMiss?: PollOptions['afterHandedMiss'];
+  /**
+   * Keep the 150 ms floor under resolveSettled's pause where the read itself settles too. Set by a flow with a wipe
+   * still ahead (flow/engine.ts#FlowEngine.handed): no pause saved brings that nearer.
+   */
+  keepFloor?: boolean;
 }
 
 /**
@@ -342,7 +352,12 @@ export async function resolveSettled(
       lastRect = rect;
       return undefined;
     },
-    { timeoutMs, pollMs: settleCadence(adapter, opts), ...(opts.first !== undefined && { first: opts.first }) },
+    {
+      timeoutMs,
+      pollMs: settleCadence(adapter, opts),
+      noFloorWhereReadSettles: opts.keepFloor !== true,
+      ...(opts.first !== undefined && { first: opts.first }),
+    },
   );
   if (!outcome.timedOut) return outcome.value;
   let { readError } = outcome;
@@ -481,7 +496,7 @@ function keyboardMissNote(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdv
  * that fresh look still follows, so a never-found error rests on fresh reads.
  */
 export async function resolvePresent(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice'>,
   target: Target,
   opts: SettleOptions,
 ): Promise<Resolved> {
@@ -489,8 +504,7 @@ export async function resolvePresent(
   const outcome = await pollTree(adapter, (tree) => resolveNow(tree, target, opts), {
     timeoutMs,
     pollMs: opts.pollMs ?? DEFAULT_POLL_MS,
-    // One sighting is enough, so no two reads are compared: a handed miss is followed by the fresh look at once.
-    ...(opts.first !== undefined && { first: opts.first, afterHandedMiss: 'read' as const }),
+    ...(opts.first !== undefined && { first: opts.first, afterHandedMiss: opts.afterHandedMiss }),
   });
   if (!outcome.timedOut) return outcome.value;
   throw await notFound(adapter, target, { timeoutMs, timeoutFixed: opts.timeoutFixed }, outcome);

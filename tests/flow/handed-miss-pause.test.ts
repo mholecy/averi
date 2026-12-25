@@ -12,7 +12,7 @@ import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
 // What follows a handed read that did not answer (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-
 // positive-verdict.md, amendment A247): a poll for a verdict reads at once; a settle, whose proof is two snapshots
-// apart, keeps the pause; and so does the one look a ladder escalates on after a failed rung.
+// apart, keeps the pause; and so does every look with a wipe ahead (wipe-timing.test.ts holds those times).
 
 beforeEach(() => {
   useVirtualTime();
@@ -101,7 +101,7 @@ describe('after a handed read that did not answer', () => {
 
   // Entry read to 100 ms, the rung's wait to 200 and failed; the state shows at 400. One look at 200–300 would hand the
   // ladder to its wipe; the look after the pause, at 600–700, finds it.
-  it('the one look after a failed rung keeps the pause: a state that shows meanwhile is not wiped', async () => {
+  it('the one look after a failed rung, a wipe behind it, keeps the pause: a state that shows meanwhile is not wiped', async () => {
     const fake = device(400);
     const trace = await run(fake, { state: 'late' });
     expect(fake.launches).toEqual([]);

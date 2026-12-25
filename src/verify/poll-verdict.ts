@@ -1,5 +1,5 @@
 import type { DeviceAdapter, Rect, UiNode } from '../adapters/types.js';
-import { pollTree, Undecided, type FirstSample, type PollObserver, type PollRound } from '../ui-tree/read-tree.js';
+import { pollTree, Undecided, type FirstSample, type PollObserver, type PollOptions, type PollRound } from '../ui-tree/read-tree.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
 import { missOf, unreadAdvice, unreadWords, withMissNote } from '../ui-tree/miss.js';
 import type { Target } from '../ui-tree/selectors.js';
@@ -132,8 +132,10 @@ export interface TimedOut<M> {
 export interface VerdictPollOptions<M> {
   timeoutMs: number;
   pollMs: number;
-  /** A handed-on read (ui-tree/read-tree.ts#PollOptions.first): only a pass ends the poll on it, and a miss reads at once. */
+  /** A handed-on read (ui-tree/read-tree.ts#PollOptions.first): only a pass ends the poll on it. */
   first?: FirstSample;
+  /** What follows a miss on it (PollOptions.afterHandedMiss). */
+  afterHandedMiss?: PollOptions['afterHandedMiss'];
   observer?: PollObserver;
   /**
    * The target whose not-found the timeout words, given the miss that stands — what the window manager's word is asked
@@ -154,13 +156,13 @@ export interface VerdictPollOptions<M> {
  * a positive verdict or a first sample), so a miss is only ever a fresh read's.
  */
 export async function pollVerdicts<M>(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow'>,
   round: (
     tree: UiNode,
     poll: PollRound,
     finding: Withdraw<M>,
   ) => Promise<RoundVerdict<M> | typeof Undecided | undefined> | RoundVerdict<M> | typeof Undecided | undefined,
-  { timeoutMs, pollMs, first, observer, missing, timeoutDetail }: VerdictPollOptions<M>,
+  { timeoutMs, pollMs, first, afterHandedMiss, observer, missing, timeoutDetail }: VerdictPollOptions<M>,
 ): Promise<PollVerdict> {
   const finding = new LastFinding<M>();
   const outcome = await pollTree(
@@ -173,7 +175,7 @@ export async function pollVerdicts<M>(
       finding.found(verdict.miss);
       return undefined;
     },
-    { timeoutMs, pollMs, ...(first !== undefined && { first, afterHandedMiss: 'read' as const }), ...(observer !== undefined && { observer }) },
+    { timeoutMs, pollMs, ...(first !== undefined && { first, afterHandedMiss }), ...(observer !== undefined && { observer }) },
   );
   if (!outcome.timedOut) return outcome.value.pass ? { pass: true, detail: outcome.value.detail } : { pass: false, detail: outcome.value.detail };
   const miss = finding.last;

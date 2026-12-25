@@ -791,7 +791,7 @@ const SAFE_LEAVES = {
   wait: true,
 } as const satisfies Record<Exclude<StepKind, 'launch' | ContainerKind>, true>;
 
-function stepsAreDestructive(steps: Step[]): boolean {
+export function stepsAreDestructive(steps: Step[]): boolean {
   return steps.some((step) => {
     if ('launch' in step) return step.launch.clearState === true;
     const children = childSteps(step);

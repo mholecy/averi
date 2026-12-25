@@ -4,7 +4,7 @@ import pixelmatch from 'pixelmatch';
 import { z } from 'zod';
 import { PersistentReadError, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { describeElementSpec, elementSpecSchema, type ElementSpec } from '../ui-tree/element-spec.js';
-import { pollOnVerdict, Undecided, type FirstSample, type PollRound } from '../ui-tree/read-tree.js';
+import { pollOnVerdict, Undecided, type HandedLook, type PollRound } from '../ui-tree/read-tree.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { durationSchema, formatSeconds, parseDuration } from '../util/duration.js';
 import { errorHeadline } from '../util/error-message.js';
@@ -307,11 +307,11 @@ export interface VerifierOptions {
    */
   handOff?: ReadHandOff;
   /**
-   * How an element assert takes the kept read of `handOff`. Unset, `handOff.forVerdict`: the asserts that pass share it.
-   * The flow engine passes the one-shot take where a read saved could bring a wipe nearer (engine.ts#FlowEngine
-   * .verdictRead).
+   * How an element assert takes the kept read of `handOff`. Unset, shared: the asserts that pass rest on one read, and
+   * a miss on it is followed by the fresh read at once. The flow engine passes its own
+   * (flow/engine.ts#FlowEngine.handed), which shares nothing while a wipe can follow.
    */
-  verdictRead?: FirstSample;
+  handed?: HandedLook;
   /**
    * What an assert does on a tree read no wait cures (adapters/types.ts#PersistentReadError, D21 — idb's wedged
    * accessibility service). `throw` (the default, safe): the error propagates as it came, after the assert's one
@@ -353,7 +353,7 @@ interface PollSpec<M = never> {
    */
   missing?: ElementSpec;
   /** Where this assert may take a handed-on read as its first round — the element assert only (see `assert`). */
-  first?: FirstSample;
+  handed?: HandedLook;
 }
 
 /**
@@ -384,8 +384,8 @@ export class Verifier {
    * alone takes it, as a verdict that leaves it kept (see `assert`).
    */
   private readonly handOff: ReadHandOff;
-  /** VerifierOptions.verdictRead, else the shared take. */
-  private readonly verdictRead: FirstSample;
+  /** VerifierOptions.handed, else the shared take. */
+  private readonly handed: HandedLook;
   /** The device, as `handOff` watches it: what an action through it would invalidate is never handed on. */
   private readonly adapter: DeviceAdapter;
   private readonly persistentRead: PersistentReadMode;
@@ -393,7 +393,7 @@ export class Verifier {
   constructor(adapter: DeviceAdapter, opts: VerifierOptions = {}) {
     this.persistentRead = opts.persistentRead ?? 'throw';
     ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
-    this.verdictRead = opts.verdictRead ?? this.handOff.forVerdict;
+    this.handed = opts.handed ?? { first: this.handOff.forVerdict, afterHandedMiss: 'read' };
     this.baselineDir = opts.baselineDir ?? DEFAULT_BASELINE_DIR;
     this.pollMs = opts.pollMs ?? 300;
     this.timeoutMs = opts.timeoutMs;
@@ -412,7 +412,7 @@ export class Verifier {
    * Only the element assert (present, with or without text/match/error) TAKES one, and only as a positive verdict: a
    * pass on the handed tree passes; anything else reads fresh (pollTree's handed-round rule). It takes through
    * ReadHandOff.forVerdict, so a pass leaves the read kept and the element asserts in a row that pass share one read,
-   * until it is HANDOFF_MAX_AGE_MS old (but in a rung with a wipe after it: VerifierOptions.verdictRead). The others
+   * until it is HANDOFF_MAX_AGE_MS old (but in a flow with a wipe still ahead: VerifierOptions.handed). The others
    * never take:
    * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and the color,
    * ocr and screenshot asserts locate pixels in a frame of their own.
@@ -529,7 +529,7 @@ export class Verifier {
         {
           timeoutMs,
           missing: element,
-          first: this.verdictRead,
+          handed: this.handed,
           timeoutDetail: ({ miss, readError, lastTree }) => {
             if (readError !== undefined) return notFound(timeoutMs, { readError }, element);
             const base =
@@ -702,7 +702,7 @@ export class Verifier {
     return pollVerdicts(this.adapter, evaluate, {
       timeoutMs: spec.timeoutMs,
       pollMs: this.pollMs,
-      ...(spec.first !== undefined && { first: spec.first }),
+      ...spec.handed,
       // A standing miss is the finding, and no not-found is worded beside it.
       ...(missing !== undefined && { missing: (miss: M | undefined) => (miss === undefined ? missing : undefined) }),
       timeoutDetail: spec.timeoutDetail,

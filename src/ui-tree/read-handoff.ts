@@ -7,13 +7,14 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, performance backlog D3).
  *
  * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow would read the tree again where nothing has happened
- * since the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5 s
- * and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
+ * since the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5
+ * s and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
  * `wait:` after a `wait:`, an assert after an assert, the first sample of a tap after a `wait:`. This object keeps
- * that last read and gives it to the next poll as its FIRST round — never as anything else. `pollTree` (read-tree.ts) owns what a handed round may decide: only a value ends the poll on it; a
- * miss, an undecided round or a predicate's throw is discarded and the next round reads fresh,
- * without the deadline being checked. So a handed read is a positive verdict or a first sample whose fresh second
- * read must agree (resolveSettled), never a stability proof, never an absence.
+ * that last read and gives it to the next poll as its FIRST round — never as anything else. `pollTree` (read-tree.ts)
+ * owns what a handed round may decide: only a value ends the poll on it; a miss, an undecided round or a predicate's
+ * throw is discarded and the next round reads fresh, without the deadline being checked. So a handed read is a
+ * positive verdict or a first sample whose fresh second read must agree (resolveSettled), never a stability proof,
+ * never an absence.
  *
  * Deliberately NOT a transparent cache. A cache under `uiTree` would also answer the second read of a settle, and two
  * reads of one snapshot agree by construction: the settle proof would pass on an element still moving. Here the
@@ -107,10 +108,11 @@ export class ReadHandOff implements FirstSample {
   /**
    * The take of a poll that asks for a verdict (ADR 0030, amendments A84 and A247): the kept read under `take`'s
    * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
-   * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handedToLook),
-   * the element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
-   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between empties or replaces it, and the age runs from the read's end
-   * whoever took it: no pass extends it. Never for a settle, which must not meet one snapshot twice.
+   * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handed), the
+   * element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
+   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between
+   * empties or replaces it, and the age runs from the read's end whoever took it: no pass extends it. Never for a
+   * settle, which must not meet one snapshot twice.
    */
   readonly forVerdict: FirstSample = { take: () => this.eligible() };
 

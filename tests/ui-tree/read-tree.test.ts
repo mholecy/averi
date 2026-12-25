@@ -402,21 +402,27 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
-    // A247: a dump waits out its own second of quiet before it snapshots, so two of them are apart without the floor.
-    it('where the read itself settles (treeReadSettles), a slow read is followed by the next at once: no floor', async () => {
+    // A247: a dump waits out its own second of quiet before it snapshots, so a settle's two are apart without the floor.
+    const forASettle = { noFloorWhereReadSettles: true };
+    it('where the read itself settles (treeReadSettles), a settle has no floor: a slow read is followed by the next at once', async () => {
       useVirtualTime();
       resetSleeps();
       try {
         const start = performance.now();
         const { adapter, starts } = timedAdapter(2300);
-        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 4000, pollMs: 500 });
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 4000, pollMs: 500, ...forASettle });
         expect(sleeps).toEqual([0]);
         expect(starts.map((t) => t - start)).toEqual([0, 2300]);
         resetSleeps();
         // The same after a handed read, for a settle: 2300 ms long, it leaves nothing to wait out.
         const dumped = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() };
-        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => dumped } });
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => dumped }, ...forASettle });
         expect(sleeps).toEqual([0]);
+        resetSleeps();
+        // Any other poll keeps the floor there, and a settle keeps it where the read does not settle.
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 2400, pollMs: 500 });
+        await pollTree(adapter, () => undefined, { timeoutMs: 2400, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([SETTLE_FLOOR_MS, SETTLE_FLOOR_MS]);
       } finally {
         vi.useRealTimers();
       }
@@ -433,7 +439,7 @@ describe('pollTree — the one deadline loop', () => {
             throw new Error('device offline');
           },
         };
-        await pollTree(adapter, () => undefined, { timeoutMs: 900, pollMs: 500 });
+        await pollTree(adapter, () => undefined, { timeoutMs: 900, pollMs: 500, ...forASettle });
         expect(sleeps).toEqual([450, 450]);
       } finally {
         vi.useRealTimers();

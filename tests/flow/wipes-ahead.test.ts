@@ -26,6 +26,10 @@ flows:
   wipe:
     steps:
       - launch: { clearState: true }
+  marked:
+    destructive: true
+    steps:
+      - tap: { id: log_out }
   via_wipe:
     requires: wiped
     steps:
@@ -71,6 +75,50 @@ describe('WipesAhead.noneAfterRunning', () => {
     expect(await asked(['cheap', 'wipe'], 1)).toBe(true);
     expect(await asked(['cheap', 'wipe'], 0)).toBe(false);
     expect(await asked(['cheap', 'via_wipe'], 0)).toBe(false);
+  });
+});
+
+describe('WipesAhead — a wipe outside the ladders', () => {
+  const asked = (wipes: WipesAhead) => async () => ({ read: wipes.noneAfterRunning(), rung: wipes.noneAfterRung(['cheap', 'cheap2'], 0), hold: wipes.noneAheadOf(['cheap'], 0) });
+  const steps = (name: string) => cfg.flows[name].steps;
+  // The hold is the ladder's question alone (ADR 0033), so none of these moves it.
+  const none = { read: true, rung: true, hold: true };
+  const ahead = { read: false, rung: false, hold: true };
+
+  it('the flow that runs after: its own steps and its `requires:` count, no flow is none', async () => {
+    const wipes = fresh();
+    expect(await wipes.beforeFlow('via_wipe', asked(wipes))).toEqual(ahead);
+    expect(await wipes.beforeFlow('wipe', asked(wipes))).toEqual(ahead);
+    expect(await wipes.beforeFlow('cheap', asked(wipes))).toEqual(none);
+    expect(await wipes.beforeFlow(undefined, asked(wipes))).toEqual(none);
+  });
+
+  it('while a flow\'s `requires:` is ensured, its own steps count, and the `requires:` itself does not', async () => {
+    const wipes = fresh();
+    expect(await wipes.beforeStepsOf('wipe', asked(wipes))).toEqual(ahead);
+    expect(await wipes.beforeStepsOf('via_wipe', asked(wipes))).toEqual(none);
+  });
+
+  it('the steps after the running one count; every step of a flow marked `destructive: true` does', async () => {
+    const wipes = fresh();
+    expect(await wipes.beforeSteps(steps('wipe'), asked(wipes))).toEqual(ahead);
+    expect(await wipes.beforeSteps(steps('cheap'), asked(wipes))).toEqual(none);
+    expect(await wipes.inFlow('marked', asked(wipes))).toEqual(ahead);
+    expect(await wipes.inFlow('wipe', asked(wipes))).toEqual(none);
+    expect(await wipes.inFlow('unknown', asked(wipes))).toEqual(none);
+  });
+
+  it('after a rung, only the rungs behind it count, and an enclosing ladder\'s', async () => {
+    const wipes = fresh();
+    expect(wipes.noneAfterRung(['cheap', 'wipe'], 0)).toBe(false);
+    expect(wipes.noneAfterRung(['wipe', 'cheap'], 0)).toBe(true);
+    expect(await wipes.running(['cheap', 'wipe'], 0, asked(wipes))).toEqual({ read: false, rung: false, hold: false });
+  });
+
+  it('restores on throw', async () => {
+    const wipes = fresh();
+    await expect(wipes.beforeFlow('wipe', () => Promise.reject(new Error('failed')))).rejects.toThrow('failed');
+    expect(await asked(wipes)()).toEqual(none);
   });
 });
 
