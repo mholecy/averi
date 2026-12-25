@@ -27,7 +27,7 @@ import { exitText, failedCall, parseVerdictLine } from './words.js';
  * - `a245`: its leg on that iPhone 17, the native app's nested-controls;
  * - `a243-…`: its leg on a fresh simulator of each device (TOP_DEVICES), a block a device;
  * - `a252-actions`, `a252-idle`: scripts/truth/measure-wda.ts's, on that iPhone 17 and the native app: about 5 and 7
- *   minutes, with the builds before them under 20;
+ *   minutes, the second up to 14 when many places seem to wait; bounded at 8 and 15, the builds before them aside;
  * - `records`: every leg's folder scrubbed into a folder of its own (scripts/truth/measure-records.ts#MEASURE_RECORDS).
  *
  * Before them, `builds`: the native lab app, then idb and WebDriverAgent tried with it on the first simulator (which
@@ -274,15 +274,16 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     },
   };
 
-  /** What A252's first leg copies and builds WebDriverAgent in: removed by the leg, and at the run's end if it was cut short. */
-  let wdaWork: string | undefined;
+  /** Where A252's legs copy and build WebDriverAgent, a folder each: removed by the leg, and at the run's end if it was cut short. */
+  const wdaWorks: string[] = [];
   const a252 = ROWS.a252.map((leg): Block => ({
     id: leg,
     label: `${leg} verdict`,
     needs: [NATIVE_BUILD, IPHONE],
     noRecords: true,
     async run(ctx) {
-      wdaWork = join(ctx.dir, 'wda-work');
+      const wdaWork = join(ctx.dir, 'wda-work');
+      wdaWorks.push(wdaWork);
       const why = (await install(ctx, iphone!, 'native')) ?? (await probe(ctx, ctx.dir, leg, iphone!, ['--work', wdaWork]));
       const { said, wrong } = answerIn(ctx, ctx.dir);
       const at = `${said ?? 'nothing was told'} (${join(legDir(ctx.dir), 'answer.json')})`;
@@ -361,9 +362,10 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
       },
       // After its simulator's end, which ends a build still writing there.
       async ({ run, step }) => {
-        if (wdaWork === undefined) return;
-        const gone = await run('rm', ['-rf', wdaWork], { secs: 60 });
-        if (failedCall(gone)) step('WARN', `the copies of WebDriverAgent are left: ${exitText(gone)} — by hand: rm -rf ${wdaWork}`);
+        for (const work of wdaWorks) {
+          const gone = await run('rm', ['-rf', work], { secs: 60 });
+          if (failedCall(gone)) step('WARN', `the copies of WebDriverAgent are left: ${exitText(gone)} — by hand: rm -rf ${work}`);
+        }
       },
     ],
   });

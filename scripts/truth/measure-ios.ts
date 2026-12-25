@@ -46,8 +46,9 @@ import { MEASURE_WDA_PORT, notScratch } from './scratch-sims.js';
  * A tree counts only when it shows the cell: one of another screen is missing, never a reading. `treesOf` reads both
  * together and asks again; `keepHeld` reads each by itself and asks again, so that one failing leaves the other.
  *
- *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219|a245|a243 --udid <scratch simulator> --out <dir>
- *        [--apps native,react-native] [--unbuilt react-native] [--no-drags] [--no-upright] [--work <dir>]
+ *   node --import tsx scripts/truth/measure-ios.ts --leg drivers|a188|a192|a219|a245|a243|a252-actions|a252-idle
+ *        --udid <scratch simulator> --out <dir> [--apps native,react-native] [--unbuilt react-native] [--no-drags] [--no-upright]
+ *        [--work <dir>]
  *
  * Exit 0: the leg measured everything it was asked (its answer may be any); 1: something is missing (`missing`).
  */

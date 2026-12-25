@@ -18,12 +18,13 @@ import { MEASURE_WDA_PORT } from './scratch-sims.js';
  *   The package is copied twice into `--work`, one copy patched to leave it out when excluded (patchedSource), both built
  *   as averi builds it, and the same read timed under each, a start a block (BLOCKS), on a small and a big cell. The two
  *   trees must be equal once averi has parsed them. A source the patch does not fit leaves the leg with nothing measured.
- * - `a252-idle` (about 7 minutes, its bound 12): whether `waitForIdleTimeout` 10, what averi's session has, makes a read
+ * - `a252-idle` (about 7 minutes, up to 14 when many places seem to wait, its bound 15): whether `waitForIdleTimeout` 10, what averi's session has, makes a read
  *   wait, against 0. The setting is switched live by `POST /session/:id/appium/settings` (FBSettingsHandler.m sets the
  *   same FBConfiguration value the capability does), so one WebDriverAgent serves both. Each trial launches a cell that
  *   moves by itself about 0.3 s after its screen appears (MOMENTS), reads once at an offset from the app's start, and
  *   again once all is still. Two screens at rest are read too: the keyboard up, and spinners that never end, which stand
- *   for a JS animation: the React Native lab app has none.
+ *   for a JS animation: the React Native lab app has none. Where a read seems to wait, or its times are too far apart to
+ *   say, it is read again in pairs (PAIRS), and those fresh reads alone tell.
  */
 
 // ------------------------------------------------------------------------------------------------ the ground
@@ -55,6 +56,8 @@ export interface WdaAnswer {
   question: string;
   missing: string[];
   readings: unknown[];
+  /** What broke off and was read again. */
+  notes?: string[];
   said?: string;
   wrong?: string;
 }
@@ -269,6 +272,15 @@ export const REST = [{ moment: 'keyboard up', cell: 'form-keyboard' }, { moment:
 /** What averi's session has (FBConfiguration.m's own value), and none. */
 export const IDLES = [10, 0] as const;
 export const IDLE_REPEAT = 3;
+/**
+ * The second pass's reads under each setting, at one place. With no wait, all of one setting's lie above all of the
+ * other's once in 924 (12 choose 6): under 2 % for all 18 places together, were every one read again.
+ */
+export const PAIRS = 6;
+/** Pairs tried for PAIRS that count. */
+const PAIR_TRIES = 9;
+/** The two reads of a pair began within this of each other, from the app's first word: else they met other screens. */
+const TOGETHER_MS = 100;
 const REST_READS = 5;
 /** From the app's first word until a cell is still: past the `ready` of each. */
 const SETTLED_MS = 2800;
@@ -288,6 +300,66 @@ interface IdleReading {
   ms: number;
   /** Nodes unlike the later settled read's; the whole tree when another screen was read. */
   differs?: number;
+  /** 1: every place; 2: again, where the first left a doubt, `pair` the two read together. */
+  pass: 1 | 2;
+  pair?: number;
+}
+
+/** A moment and offset, or a screen at rest: what is compared under the two settings. */
+interface Place {
+  moment: string;
+  cell: string;
+  offset?: number;
+}
+const PLACES: readonly Place[] = [...MOMENTS.flatMap(({ moment, cell }) => OFFSETS_MS.map((offset) => ({ moment, cell, offset }))), ...REST];
+const nameOf = ({ moment, offset }: Place): string => (offset === undefined ? moment : `${moment} at ${offset} ms`);
+const spread = (ms: readonly number[]): number => Math.max(...ms) - Math.min(...ms);
+const movingOf = (reads: readonly IdleReading[], seconds: number): number => reads.filter((r) => r.idle === seconds && (r.differs ?? 0) > 0).length;
+
+interface Told {
+  place: Place;
+  /** `unread`: not under both settings; `unclear`: neither a wait nor none is shown. */
+  is: 'waits' | 'still' | 'unclear' | 'unread';
+  /** How much longer the median read under 10 took: the second pass's once it is whole. */
+  lost: number;
+  /** The first pass alone says that it waits. */
+  candidate: boolean;
+  /** The pairs that count. */
+  pairs: number;
+  /** More trees still moved under 0 than under 10, of as many reads. */
+  unsafe: boolean;
+}
+
+/** What one place's reads tell. A wait is told by the second pass alone: the first one chose the place by its times. */
+function toldAt(place: Place, all: readonly IdleReading[]): Told {
+  const mine = all.filter((r) => r.moment === place.moment && r.offset === place.offset);
+  const [ten, none] = IDLES.map((s) => mine.filter((r) => r.pass === 1 && r.idle === s));
+  if (ten.length === 0 || none.length === 0) return { place, is: 'unread', lost: 0, candidate: false, pairs: 0, unsafe: false };
+  const times = (reads: readonly IdleReading[]) => reads.map((r) => r.ms);
+  const began = (reads: readonly IdleReading[]) => median(reads.map((r) => r.at ?? 0));
+  const lost = median(times(ten)) - median(times(none));
+  const candidate = lost >= WAITS_MS;
+  const doubt = candidate || [ten, none].some((reads) => spread(times(reads)) >= WAITS_MS) || Math.abs(began(ten) - began(none)) > TOGETHER_MS;
+  const more = (reads: readonly IdleReading[]) => movingOf(reads, 0) > movingOf(reads, 10);
+  if (!doubt) return { place, is: 'still', lost, candidate, pairs: 0, unsafe: more([...ten, ...none]) };
+  const pairs = pairsOf(mine).slice(0, PAIRS);
+  if (pairs.length < PAIRS) return { place, is: 'unclear', lost, candidate, pairs: pairs.length, unsafe: more([...ten, ...none, ...pairs.flat()]) };
+  const [ten2, none2] = [0, 1].map((i) => times(pairs.map((p) => p[i])));
+  const again = median(ten2) - median(none2);
+  /** Without the longest and the shortest: one stray read is no doubt. */
+  const inner = (ms: readonly number[]) => spread([...ms].sort((a, b) => a - b).slice(1, -1));
+  const waits = again >= WAITS_MS && Math.min(...ten2) > Math.max(...none2);
+  const still = again < WAITS_MS && inner(ten2) < WAITS_MS && inner(none2) < WAITS_MS;
+  return { place, is: waits ? 'waits' : still ? 'still' : 'unclear', lost: again, candidate, pairs: pairs.length, unsafe: more(pairs.flat()) };
+}
+
+/** The second pass's whole pairs, under 10 first, whose reads began together. */
+function pairsOf(mine: readonly IdleReading[]): [IdleReading, IdleReading][] {
+  const second = mine.filter((r) => r.pass === 2);
+  return [...new Set(second.map((r) => r.pair))].flatMap((pair) => {
+    const [ten, none] = IDLES.map((s) => second.find((r) => r.pair === pair && r.idle === s));
+    return ten !== undefined && none !== undefined && Math.abs((ten.at ?? 0) - (none.at ?? 0)) <= TOGETHER_MS ? [[ten, none]] : [];
+  });
 }
 
 export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer> {
@@ -319,7 +391,8 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
     }
     throw new Error(`${cell} did not start within ${START_MS / 1000} s`);
   };
-  const trial = async (moment: string, cell: string, seconds: number, offset: number): Promise<IdleReading> => {
+  type Read = Omit<IdleReading, 'pass' | 'pair'>;
+  const trial = async (moment: string, cell: string, seconds: number, offset: number): Promise<Read> => {
     await set(seconds);
     const from = await start(cell);
     await g.wait(Math.max(0, offset - (g.now() - from)));
@@ -334,81 +407,119 @@ export async function idle(g: WdaGround, over: () => boolean): Promise<WdaAnswer
     if (differs > 0) keep(`${cell}.moving-idle-${seconds}.wda.json`, first.body);
     return { moment, cell, idle: seconds, offset, at: Math.round(at), ms: tenth(first.ms), differs };
   };
-  const attempt = async (what: string, f: () => Promise<IdleReading>) => {
-    if (over()) return void answer.missing.push(`${what}: past the leg's bound`);
-    try {
-      answer.readings.push(await f());
-    } catch (e) {
-      answer.missing.push(`${what}: ${why(e)}`);
+  const rest = async (moment: string, cell: string, seconds: number): Promise<Read> => {
+    await set(seconds);
+    const { ms, body } = await wda.read(SOURCE_ROUTE);
+    if (!shows(parseWdaSourceValue(body), cell)) throw new Error('the tree does not show the cell');
+    return { moment, cell, idle: seconds, ms: tenth(ms) };
+  };
+  const read = ({ moment, cell, offset }: Place, seconds: number) => (offset === undefined ? rest(moment, cell, seconds) : trial(moment, cell, seconds, offset));
+  const notes: string[] = [];
+  /** The first pass's read, once more when it broke off. */
+  const attempt = async (place: Place, seconds: number, r: number) => {
+    const what = `${nameOf(place)}, idle ${seconds}, ${r + 1}`;
+    let broke: string | undefined;
+    for (let tries = 0; tries < 2; tries++) {
+      if (over()) return void answer.missing.push(`${what}: past the leg's bound`);
+      try {
+        answer.readings.push({ ...(await read(place, seconds)), pass: 1 } satisfies IdleReading);
+        if (broke !== undefined) notes.push(`${what}: ${broke}`);
+        return;
+      } catch (e) {
+        broke = why(e);
+      }
+    }
+    answer.missing.push(`${what}: ${broke}`);
+  };
+  /** The cell by the lab's own launch: it writes the simulator's accessibility and keyboard defaults, which stay. */
+  const shown = async ({ cell, offset }: Place) => {
+    await g.lab.launch(cell);
+    if (offset === undefined) await g.wait(STILL_MS);
+  };
+  const told = (place: Place) => toldAt(place, answer.readings as IdleReading[]);
+  const again = async (place: Place) => {
+    await shown(place);
+    for (let pair = 0; pair < PAIR_TRIES && told(place).pairs < PAIRS; pair++) {
+      if (over()) return void notes.push(`${nameOf(place)}, again: past the leg's bound`);
+      try {
+        const two: IdleReading[] = [];
+        for (const seconds of pair % 2 === 0 ? IDLES : [...IDLES].reverse()) two.push({ ...(await read(place, seconds)), pass: 2, pair });
+        answer.readings.push(...two);
+      } catch (e) {
+        notes.push(`${nameOf(place)}, again, ${pair + 1}: ${why(e)}`);
+      }
     }
   };
   try {
     const had = (await wda.settings()).waitForIdleTimeout;
     if (had !== IDLES[0]) answer.missing.push(`averi's session has waitForIdleTimeout ${JSON.stringify(had)}, not ${IDLES[0]}: what is compared is not what averi has`);
-    for (const { moment, cell } of MOMENTS) {
-      // Once by the lab's own launch: it writes the simulator's accessibility and keyboard defaults, which stay.
-      await g.lab.launch(cell);
-      for (let r = 0; r < IDLE_REPEAT; r++) {
-        for (const [i, offset] of OFFSETS_MS.entries()) {
-          for (const seconds of (r + i) % 2 === 0 ? IDLES : [...IDLES].reverse()) await attempt(`${moment} at ${offset} ms, idle ${seconds}, ${r + 1}`, () => trial(moment, cell, seconds, offset));
-        }
+    for (const { moment } of [...MOMENTS, ...REST]) {
+      const places = PLACES.filter((p) => p.moment === moment);
+      await shown(places[0]);
+      for (let r = 0; r < (places[0].offset === undefined ? REST_READS : IDLE_REPEAT); r++) {
+        for (const [i, place] of places.entries()) for (const seconds of (r + i) % 2 === 0 ? IDLES : [...IDLES].reverse()) await attempt(place, seconds, r);
       }
     }
-    for (const { moment, cell } of REST) {
-      await g.lab.launch(cell);
-      await g.wait(STILL_MS);
-      for (let r = 0; r < REST_READS; r++) {
-        for (const seconds of r % 2 === 0 ? IDLES : [...IDLES].reverse()) {
-          await attempt(`${moment}, idle ${seconds}, ${r + 1}`, async () => {
-            await set(seconds);
-            const { ms, body } = await wda.read(SOURCE_ROUTE);
-            if (!shows(parseWdaSourceValue(body), cell)) throw new Error('the tree does not show the cell');
-            return { moment, cell, idle: seconds, ms: tenth(ms) };
-          });
-        }
+    // The longest wait first; the merely noisy last. One wait that 0 answers with a moving tree settles the question.
+    const doubts = PLACES.map(told).filter((t) => t.is === 'unclear').sort((a, b) => b.lost - a.lost);
+    for (const { place } of doubts) {
+      if (over()) break;
+      try {
+        await again(place);
+      } catch (e) {
+        notes.push(`${nameOf(place)}, again: ${why(e)}`);
       }
+      const t = told(place);
+      if (t.is === 'waits' && t.unsafe) break;
     }
   } finally {
     await wda.end();
   }
-  return judgeIdle(answer);
+  return judgeIdle({ ...answer, ...(notes.length > 0 && { notes }) });
 }
 
-/** What the trials tell: where 10 waits, what it costs there, and whether 0 gives there a moving tree that 10 does not. */
+/**
+ * What the trials tell: where 10 waits, what it costs there, and whether 0 gives there a moving tree that 10 does not.
+ * CHANGE wants a wait shown, as many trees at rest without it, and no place left open that could speak against it; no
+ * wait anywhere wants every place told.
+ */
 export function judgeIdle(answer: WdaAnswer): WdaAnswer {
   const all = answer.readings as IdleReading[];
   const missing = [...answer.missing];
-  const waits: string[] = [];
-  const unsafe: string[] = [];
+  const told = PLACES.map((place) => toldAt(place, all));
   const said: string[] = [];
   for (const { moment, moves } of [...MOMENTS, ...REST.map((r) => ({ ...r, moves: false }))]) {
     const mine = all.filter((r) => r.moment === moment);
-    const under = (seconds: number, offset?: number) => mine.filter((r) => r.idle === seconds && r.offset === offset);
-    const costs = [...new Set(mine.map((r) => r.offset))].flatMap((offset) => {
-      const [ten, none] = IDLES.map((s) => under(s, offset).map((r) => r.ms));
-      return ten.length === 0 || none.length === 0 ? [] : [{ offset, lost: median(ten) - median(none) }];
-    });
-    if (costs.length === 0) {
+    const here = told.filter((t) => t.place.moment === moment && t.is !== 'unread');
+    if (here.length === 0) {
       missing.push(`${moment}: not read under both settings`);
       continue;
     }
-    const movingUnder = (seconds: number, at = mine) => at.filter((r) => r.idle === seconds && (r.differs ?? 0) > 0).length;
-    if (moves && movingUnder(0) === 0) missing.push(`${moment}: no read under 0 met the motion, so nothing is told of it`);
-    const worst = costs.reduce((a, b) => (b.lost > a.lost ? b : a));
-    const waited = costs.filter((c) => c.lost >= WAITS_MS);
-    if (waited.length > 0) waits.push(moment);
-    const there = mine.filter((r) => waited.some((c) => c.offset === r.offset));
-    if (movingUnder(0, there) > movingUnder(10, there)) unsafe.push(moment);
+    if (moves && movingOf(mine, 0) === 0) missing.push(`${moment}: no read under 0 met the motion, so nothing is told of it`);
+    const waiting = here.filter((t) => t.is === 'waits');
+    const worst = (waiting.length > 0 ? waiting : here).reduce((a, b) => (b.lost > a.lost ? b : a));
     const n = (seconds: number) => mine.filter((r) => r.idle === seconds).length;
-    const moving = mine.some((r) => r.differs !== undefined) ? `, still moving ${movingUnder(0)} of ${n(0)} under 0 and ${movingUnder(10)} of ${n(10)} under 10` : '';
-    said.push(`${moment} ${waited.length > 0 ? 'waits' : 'does not wait'} (at most ${Math.round(worst.lost)} ms${worst.offset === undefined ? '' : ` at ${worst.offset}`}${moving})`);
+    const moving = mine.some((r) => r.differs !== undefined) ? `, still moving ${movingOf(mine, 0)} of ${n(0)} under 0 and ${movingOf(mine, 10)} of ${n(10)} under 10` : '';
+    const word = waiting.length > 0 ? 'waits' : here.some((t) => t.is === 'unclear') ? 'cannot be told' : 'does not wait';
+    said.push(`${moment} ${word} (at most ${Math.round(worst.lost)} ms${worst.place.offset === undefined ? '' : ` at ${worst.place.offset}`}${moving})`);
   }
-  const verdict = waits.length === 0 ? `LEAVE it, no read waited ${WAITS_MS} ms` : unsafe.length === 0 ? `CHANGE averi, ${waits.join(', ')} waited for nothing` : `LEAVE it until a settle trial (ADR 0040), 0 gives a moving tree where 10 waited: ${unsafe.join(', ')}`;
+  const waits = told.filter((t) => t.is === 'waits');
+  const unsafe = waits.filter((t) => t.unsafe);
+  const moments = [...new Set(waits.map((t) => t.place.moment))].join(', ');
+  let verdict: string;
+  if (unsafe.length > 0) verdict = `LEAVE it until a settle trial (ADR 0040), 0 gives a moving tree where 10 waited: ${unsafe.map((t) => nameOf(t.place)).join(', ')}`;
+  else {
+    // Beside a wait that is shown, a place only too noisy to tell leaves the change as it is, unless 0 moved more there.
+    const open = told.filter((t) => t.is === 'unclear' && (waits.length === 0 || t.unsafe || (t.candidate && t.pairs < PAIRS)));
+    for (const t of open) missing.push(`${nameOf(t.place)}: ${t.pairs < PAIRS ? `${t.pairs} of ${PAIRS} pairs read again` : 'its times are too far apart'}, so a wait is neither shown nor excluded`);
+    if (missing.length > 0) verdict = `CANNOT TELL${waits.length > 0 ? `, though ${moments} waited` : ''}`;
+    else verdict = waits.length === 0 ? `LEAVE it, no wait of ${WAITS_MS} ms` : `CHANGE averi, ${moments} waited for nothing`;
+  }
   return { ...answer, missing, ...(said.length > 0 && { said: `${verdict}: ${said.join('; ')}` }) };
 }
 
 /** Each leg and its own bound in seconds: past it what was not read is missing, and the answer is still written. */
-export const WDA_LEGS = { 'a252-actions': { run: actions, secs: 480 }, 'a252-idle': { run: idle, secs: 720 } } as const;
+export const WDA_LEGS = { 'a252-actions': { run: actions, secs: 480 }, 'a252-idle': { run: idle, secs: 900 } } as const;
 export type WdaLeg = keyof typeof WDA_LEGS;
 export const isWdaLeg = (leg: string): leg is WdaLeg => leg in WDA_LEGS;
 

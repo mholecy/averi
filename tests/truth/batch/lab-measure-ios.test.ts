@@ -176,6 +176,9 @@ describe('lab-measure-ios.ts', () => {
     expect(calls('measure-records.ts')).toEqual([expect.stringMatching(/a252-actions=[^ ]+ a252-idle=[^ ]+$/)]);
     const at = (text: string) => seam.words.findIndex((w) => w.includes(text));
     expect(at('rm -rf ')).toBeGreaterThan(at('simctl delete SIM-1'));
+    const works = calls('--leg a252').map((w) => /--work ([^ ]+)/.exec(w)![1]);
+    expect(new Set(works).size).toBe(2);
+    expect(calls('rm -rf').map((w) => w.split(' ').at(-1))).toEqual(works);
   });
 
   it("A252: a wrong tree is a FAIL, a leg that is not whole INCONCLUSIVE with what it read", async () => {
