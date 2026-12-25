@@ -863,7 +863,8 @@ async function main(): Promise<number> {
 }
 
 if (isMain(import.meta.url)) {
-  const [flag, serial, reading] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const [flag, serial, reading] = args;
   if (flag === HOLD) await holdMain(serial, reading === 'true');
   else process.exit(await main());
 }
