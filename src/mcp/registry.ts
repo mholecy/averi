@@ -57,8 +57,9 @@ export const defaultFactory: AdapterFactory = (platform, deviceId, opts) => {
 
 /**
  * The iOS adapter's wiring, in one place (D7a): one idb helper per adapter, shared like `exec` by the adapter (which
- * owns and disposes it) and its tree source. It starts on the first call it could serve — an input too (D7b), so a
- * wda-backed adapter starts one as well (its input is idb's). Every tool of a project asks for the project's kind
+ * owns and disposes it) and its tree source. Building starts no process: the adapter's first launch, link or tree read
+ * starts it (ios.ts#IosAdapter.warmIdb), or the first call it could serve — an input too (D7b), so a wda-backed adapter
+ * starts one as well (its input is idb's). Every tool of a project asks for the project's kind
  * (D41), so a simulator runs one helper; two only when two projects with different tree sources drive it from one
  * server (ADR 0032, amendment D41). `deps` are the tree source's WebDriverAgent server options (adapters/wda.ts) — a
  * lab WebDriverAgent's port and derived data, say; the server's own wiring passes none.

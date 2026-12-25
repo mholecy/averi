@@ -23,18 +23,20 @@ type Word = string | RegExp | typeof NUMS;
  *   idb-helper-script.ts). A read too: it changes nothing on the simulator, so a death under it is retried on the CLI;
  *   its timeout is the caller's (ios.ts, 15 s as describe-all's) and counts toward TIMEOUTS_IN_A_ROW like any other.
  *   `screenshot <file>` (or none) is the CLI's: averi never sends it.
+ * - A248: the screen's size (ios.ts#IosAdapter.viewport), `describe --json`: one line of JSON, `json.dumps` of what the
+ *   companion answered, printed by the same gen_main in both. A read too.
  * - D7b: every HID argv IosAdapter sends (ios.ts) — tap, longPress (`tap … --duration`), swipe, typeText (D24's
  *   split included: two `ui text`; the text after `--` (D74), so none is taken for an option), clearText
  *   (`key-sequence` 42… then 76…), pressKey (`key 40`, `button HOME`). Input: a helper that dies under one is NOT
  *   retried — the event may have reached the simulator (inputLost). The one input that runs again is one idb answered
  *   it never connected for (idb-recovery.ts#withCompanionRecovery).
  * Exactly these shapes and nothing near them: an argv averi does not send, or a word out of shape (a number that is
- * no plain decimal, another button), is the CLI's. `describe --json` (the memoized viewport, one call an adapter)
- * stays on the CLI: not worth a shape.
+ * no plain decimal, another button), is the CLI's.
  */
 const READ_ARGV: readonly (readonly Word[])[] = [
   ['ui', 'describe-all', '--json'],
   ['screenshot', '-'],
+  ['describe', '--json'],
 ];
 const HID_ARGV: readonly (readonly Word[])[] = [
   ['ui', 'tap', NUM, NUM],
@@ -140,6 +142,14 @@ export function runIdb(exec: ExecFn, udid: string, args: string[], opts: IdbCall
   return withCompanionRecovery(exec, udid, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS, (timeoutMs = opts.timeoutMs) =>
     runOnce(exec, udid, args, { ...opts, timeoutMs }),
   );
+}
+
+/**
+ * Starts `helper` before its first call (IdbHelper.warm), in the env runOnce would start it in: the same memoized
+ * probe. Returns at once, and nothing of it reaches the caller. ios.ts#IosAdapter says when.
+ */
+export function warmIdbHelper(exec: ExecFn, helper: IdbHelper): void {
+  helper.warm(() => detectXcodeEnv(exec));
 }
 
 /**

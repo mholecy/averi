@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exec as defaultExec, ExecError, hostPaths, type ExecFn } from './exec.js';
 import { simctl } from './xcode-env.js';
-import { runIdb } from './idb.js';
+import { runIdb, warmIdbHelper } from './idb.js';
 import type { IdbHelper } from './idb-helper.js';
 import { screenshotPng } from './screenshot-bytes.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
@@ -223,7 +223,7 @@ export class IosAdapter implements DeviceAdapter {
     treeSource: IosTreeSource;
     /**
      * The simulator's idb helper (D7a), the same one the tree source was handed. Every idb call is offered to it
-     * (runIdb decides which it serves: `ui describe-all`, and every HID argv this adapter sends (D7b) — a death under
+     * (runIdb decides which it serves: its reads, and every HID argv this adapter sends (D7b) — a death under
      * an input is reported, not retried); this adapter owns it and disposes it.
      */
     idbHelper?: IdbHelper;
@@ -243,6 +243,16 @@ export class IosAdapter implements DeviceAdapter {
 
   private idb(args: string[], timeoutMs?: number) {
     return runIdb(this.exec, this.udid, args, { timeoutMs, helper: this.idbHelper });
+  }
+
+  /**
+   * Starts the idb helper in the background (idb.ts#warmIdbHelper) where a session shows it will need one: a launch, a
+   * link, a tree read. A tap, a screenshot or the viewport, idb's on every tree source, comes next, and until the helper
+   * is ready each pays the CLI's start-up. Not when the adapter is built: one that only installs, terminates or reads
+   * logs never asks idb.
+   */
+  private warmIdb(): void {
+    if (this.idbHelper !== undefined) warmIdbHelper(this.exec, this.idbHelper);
   }
 
   private idbUi(args: string[]) {
@@ -284,6 +294,7 @@ export class IosAdapter implements DeviceAdapter {
    * ladder's refusal sees is the one it was.
    */
   async uiTree(opts: { settle?: boolean } = {}): Promise<UiNode> {
+    this.warmIdb();
     try {
       return await this.treeSource.read();
     } catch (e) {
@@ -333,6 +344,7 @@ export class IosAdapter implements DeviceAdapter {
           'use open_deep_link, or wrap the step in an `android:` platform override',
       );
     }
+    this.warmIdb();
     // The tree source's start first, awaited, so it never races the wipe or the launch (IosTreeSource.startBeforeLaunch,
     // ADR 0046's A41d amendment). Its failure fails the launch, nothing touched, in the source's own words.
     await this.treeSource.startBeforeLaunch?.(bundleId);
@@ -553,6 +565,7 @@ export class IosAdapter implements DeviceAdapter {
    * (ios-link-failure.ts, D65); any other `openurl` failure is exec's error.
    */
   async openDeepLink(url: string, opts: DeepLinkOptions = {}): Promise<AppHolder> {
+    this.warmIdb();
     const approval = await this.linkHandler(url, opts.appId);
     await this.prepareForOpen(`opening ${url}`, approval);
     await this.simctl(['openurl', this.udid, url]).catch((e: unknown) => {

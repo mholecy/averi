@@ -201,17 +201,17 @@ interface Pending {
 }
 
 /**
- * One persistent fb-idb client per adapter, started by the first call it could serve — an input too, so a wda-backed
- * adapter starts one as well (its input is idb's), and a simulator served under both tree sources at once runs two,
- * which happens only across two projects (D7, docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md,
- * section "D7b" and amendment D41): a Python process that imported idb's CLI once and runs it in-process per request
+ * One persistent fb-idb client per adapter, started by warm() or by the first call it could serve — an input too, so a
+ * wda-backed adapter starts one as well (its input is idb's), and a simulator served under both tree sources at once
+ * runs two, which happens only across two projects (D7,
+ * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, section "D7b" and amendment D41): a Python process that imported idb's CLI once and runs it in-process per request
  * (idb-helper-script.ts), so a call does not pay the CLI's Python start-up — measured 114.3 → 24.7 ms a
  * `describe-all` (D7, n = 20, the lab simulator). Shared, like `exec`, by the adapter and its idb tree source; runIdb
  * (idb.ts) decides which argv may come here.
  *
  * Its whole contract is that it is never worse than the CLI:
  * - `run` answers undefined — "use the CLI" — whenever it is not READY and idle: not started yet (it starts now, in
- *   the background: the first call pays nothing extra), starting, busy with another request (concurrent reads of an
+ *   the background: the call pays nothing extra), starting, busy with another request (concurrent reads of an
  *   iOS leg), off (the kill switch, MAX_FAILURES_IN_A_ROW failures or TIMEOUTS_IN_A_ROW timeouts in a row, no
  *   interpreter, disposed). Turning itself off writes one line to the server's stderr, with the tail of the helper's
  *   own.
@@ -242,6 +242,7 @@ export class IdbHelper {
   /** Requests that timed out since the last answer (TIMEOUTS_IN_A_ROW). */
   private timeoutsInARow = 0;
   private nextId = 1;
+  private warmed = false;
   private stderrTail = '';
 
   constructor(opts: IdbHelperOptions = {}) {
@@ -250,6 +251,22 @@ export class IdbHelper {
     this.readyTimeoutMs = opts.readyTimeoutMs ?? READY_TIMEOUT_MS;
     this.drainMs = opts.drainMs ?? DRAIN_MS;
     this.log = opts.log ?? ((line) => void process.stderr.write(line + '\n'));
+  }
+
+  /**
+   * Start it before there is a call for it, so that the first one finds it ready (A248). `envOf` gives the env a call
+   * would bring (`run`'s `env`). Nothing is sent, returned or thrown: an env that cannot be told starts nothing, and the
+   * first call says why. Once per helper: one that died since is restarted by the next call alone, never by a warming.
+   */
+  warm(envOf: () => Promise<Record<string, string> | undefined>): void {
+    if (this.warmed || idbHelperDisabled()) return;
+    this.warmed = true;
+    envOf().then(
+      (env) => {
+        if (this.state === 'idle') void this.start(env); // else a call started it meanwhile, or it was disposed
+      },
+      () => undefined,
+    );
   }
 
   /**
