@@ -337,6 +337,16 @@ first simulator before the long builds. It needs node 22 or newer, xcodegen and 
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
 `a219-iphone-air`; `a252`, or one leg of it); A243's, A245's and A252's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
 
+Its Android counterpart is `npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>`, or
+`--leg a253 [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
+that is up with the lab apps installed; it starts no emulator and installs nothing. `a253` asks whether averi's
+`clearText` may send its deletes in two calls (`scripts/truth/measure-wipe.ts`): about 14 minutes at 20 trials a field and
+way, at most 20; `REPEAT=60`, which a yes needs, about 42, at most 60. Exit 0: safe and worth it; 1: a key was lost; 2:
+refused; 3: it cannot tell, or safe and not worth it. It leaves `answer.json` under `--out` and, scrubbed of host paths,
+uncommitted in the checkout, `docs/truth/live-records/android-measure/a253-api<level>-r<REPEAT>`; the line above the
+SUMMARY names both. `npm run truth:measure:ios` refuses a changed tree, so commit or remove that record before it, or
+run the iOS one first and commit its records.
+
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
 forgets still ends with the run's code, which runBatch sets as `process.exitCode`.
