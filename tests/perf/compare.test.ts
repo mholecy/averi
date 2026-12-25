@@ -67,16 +67,18 @@ describe('faster and slower are said only where the blocks show it', () => {
     expect(tap(flat(before, 1000, 1000), flat(after, 100, 100, 100)).verdict).toBe('not shown');
     expect(tap(flat(before, 100, 100, 100), flat(after, 1000, 1000)).verdict).toBe('not shown');
   });
-  it('not shown where a block of either side lost an ok run: its median is over other repeats than the rest', () => {
+  it('withheld, and exits 1, where a block of either side lost an ok run: its median is over other repeats than the rest', () => {
     const short = (of: Partial<BlockJson['meta']>, wall: number) => block([run(wall), run(wall), run(5, { status: 'failed' })], of);
-    expect(tap([...flat(before, 1000, 1000), short({}, 1000)], flat(after, 100, 100, 100))).toMatchObject({ verdict: 'not shown', lostOk: false });
-    expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), short(AFTER, 100)])).toMatchObject({ verdict: 'not shown', lostOk: true });
-    expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), after(100, 100)]).verdict).toBe('not shown');
+    expect(tap([...flat(before, 1000, 1000), short({}, 1000)], flat(after, 100, 100, 100))).toMatchObject({ verdict: 'withheld', lostOk: false });
+    // A doubled wall beside one lost run before must not pass as nothing shown.
+    expect(exitCodeOf(compareBlocks([...flat(before, 300, 300), short({}, 300)], flat(after, 600, 600, 600)))).toBe(1);
+    expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), short(AFTER, 100)])).toMatchObject({ verdict: 'withheld', lostOk: true });
+    expect(tap(flat(before, 1000, 1000, 1000), [...flat(after, 100, 100), after(100, 100)]).verdict).toBe('withheld');
   });
-  it('not shown where a block has no ok run to time', () => {
+  it('withheld where a block has no ok run to time', () => {
     const failed = block([run(5, { status: 'failed' }), run(5, { status: 'failed' }), run(5, { status: 'failed' })]);
     const s = tap([...flat(before, 1000, 1000), failed], flat(after, 100, 100, 100));
-    expect(s).toMatchObject({ verdict: 'not shown', before: { ok: 6, planned: 9, blockWallMs: [1000, 1000, undefined] } });
+    expect(s).toMatchObject({ verdict: 'withheld', before: { ok: 6, planned: 9, blockWallMs: [1000, 1000, undefined] } });
   });
 });
 
@@ -206,7 +208,7 @@ describe('comparisonTable and the exit code', () => {
   it('marks a stall-free wall, a lost ok run, and dashes what no run measured', () => {
     const c = compareBlocks([block([run(1000, { calls: [shot(400)] }), run(2000, { calls: [shot(1400)] }), run(1000, { calls: [shot(400)] })])], [block([run(1, { status: 'failed' })], AFTER)]);
     const [, row] = comparisonTable(c);
-    expect(row).toMatch(/^tap +3\/3 +0\/3 +1000 +— +— +— +— +not shown, ok runs lost$/);
+    expect(row).toMatch(/^tap +3\/3 +0\/3 +1000 +— +— +— +— +withheld, ok runs lost$/);
     const free = compareBlocks([block([run(1000, { calls: [shot(400)] })])], [block([run(900, { calls: [shot(400)] })], AFTER)]);
     expect(comparisonTable(free)).toContain('* walls over the runs with no stalled screenshot');
     expect(comparisonTable(free)[1]).toMatch(/^tap\* /);

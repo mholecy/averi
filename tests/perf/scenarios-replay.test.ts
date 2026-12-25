@@ -41,8 +41,8 @@ const STILL: Record<string, RegExp> = {
 };
 /**
  * What a capture's source changes in that: under WebDriverAgent the still keyboard never leaves, so the configured title
- * is tapped, averi's own drag follows, and the fill is refused; and its
- * app in front is the replay's own, never the one launched, so a launch says it was not seen there.
+ * is tapped, averi's own drag follows, and the fill is refused; and its app in front is the replay's own, never the one
+ * launched, so a launch says it was not seen there.
  */
 const STILL_BY_SOURCE: Partial<Record<Recording['source'], Record<string, RegExp>>> = {
   wda: {

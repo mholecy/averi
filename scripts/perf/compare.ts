@@ -15,7 +15,7 @@ import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats
  * would show it as the change.
  *
  * A scenario is `faster` or `slower` only where all of these hold, and `not shown` otherwise:
- * - each side has at least MIN_BLOCKS blocks, and no block lost an ok run of it;
+ * - each side has at least MIN_BLOCKS blocks;
  * - every block after lies on the same side of every block before (their median walls);
  * - the pooled median changed by more than the largest gap between two blocks of one build, and by at least
  *   MIN_CHANGE_PCT of the median before.
@@ -23,6 +23,10 @@ import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats
  * 300 of the same): an unchanged build whose runs vary by 2 % exits 1 in none, and in 5.5 % where whole blocks vary by
  * another 2 %; a real 15 % win is found in over 99.9 % of scenarios either way. So a lone `slower` near the limit on a
  * restless host is worth a second session.
+ * That is a quiet host. Runs that vary by 5 % make it 11 %, and blocks that vary by 5 % about 32 %.
+ * Where any block, of either build, lost an ok run of a scenario its verdict is `withheld`: its medians are over other
+ * repeats than the rest, and a slowdown must not pass beside a flake. There is no tolerance: a call that fails once in
+ * 200 withholds a verdict in most sessions. Read the row, mend the scenario or run again.
  * There is no score over the scenarios: a mean hides the call that got slower.
  *
  * Walls are over the ok runs with no stalled screenshot where every block has some (D26, stats.ts#scenarioStalls; the
@@ -30,7 +34,7 @@ import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats
  * device, app, tree source, harness setting or list of calls, one whose `auto` fell back to idb, one of a dirty commit,
  * and two builds on one side.
  *
- * Exit: 0, 1 on a `slower` scenario or a smaller share of ok runs than before, 2 on input it cannot compare.
+ * Exit: 0, 1 on a `slower` or a `withheld` scenario, 2 on input it cannot compare.
  */
 
 /** The part of a results JSON this reads. */
@@ -61,7 +65,7 @@ const MIN_BLOCKS = 3;
 /** The smallest change called one, in % of the median before. */
 const MIN_CHANGE_PCT = 5;
 
-export type Verdict = 'faster' | 'slower' | 'not shown';
+export type Verdict = 'faster' | 'slower' | 'not shown' | 'withheld';
 
 /** One scenario's runs of one build. */
 export interface Side {
@@ -145,7 +149,7 @@ function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Si
 
 /** Whether the blocks show a change (the module's comment has the rule). */
 function verdictOf(before: Side, after: Side): Verdict {
-  if (before.short || after.short) return 'not shown';
+  if (before.short || after.short) return 'withheld';
   // No block is short, so each has a wall and the pool has one.
   const [b, a] = [before, after].map((s) => s.blockWallMs as number[]);
   if (b.length < MIN_BLOCKS || a.length < MIN_BLOCKS) return 'not shown';
@@ -191,7 +195,7 @@ export function compareBlocks(before: readonly Block[], after: readonly Block[])
   };
 }
 
-export const exitCodeOf = (c: Comparison): 0 | 1 => (c.scenarios.some((s) => s.verdict === 'slower' || s.lostOk) ? 1 : 0);
+export const exitCodeOf = (c: Comparison): 0 | 1 => (c.scenarios.some((s) => s.verdict === 'slower' || s.verdict === 'withheld') ? 1 : 0);
 
 // --- the text ---
 

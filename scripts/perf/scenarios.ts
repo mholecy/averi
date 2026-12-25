@@ -180,9 +180,9 @@ const everyScenario = (platform: Platform): Scenario[] => [
     tool: 'launch_app',
     args: { appId: platform === 'android' ? LAB_APP.native.package : LAB_APP.native.bundle },
     // A `⚠` line says the app was not seen in front: the call then measured the wait for it running out.
-    ok: (reply) => reply.startsWith('Launched ') && !/^⚠ /m.test(reply),
+    ok: (reply) => reply.startsWith('Launched ') && !reply.includes('⚠'),
   },
-  { id: 'ensure-cold', says: `ensure_state ${STATE}, the app stopped: detect, launch, tap the catalog row, wait`, app: 'native', setup: 'stopped', tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /reached after open_from_catalog/.test(reply) },
+  { id: 'ensure-cold', says: `ensure_state ${STATE}, the app stopped: detect, launch, tap the catalog row, wait`, app: 'native', setup: 'stopped', tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /reached after open_from_catalog/.test(reply) && !reply.includes('⚠ launch') },
   { id: 'ensure-warm', says: `ensure_state ${STATE} again, already there: detect alone`, app: 'native', setup: { after: 'ensure-cold' }, tool: 'ensure_state', args: { state: STATE }, ok: (reply) => !isError(reply) && /already active/.test(reply) },
   {
     id: 'pin-keypad',

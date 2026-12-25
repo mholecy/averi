@@ -160,3 +160,13 @@ describe('autoFellBack — iOS `auto`\'s preflight', () => {
     await expect(ask('ERROR no booted simulator')).rejects.toThrow('preflight assert on open: ERROR no booted simulator');
   });
 });
+
+describe('a launch not seen in front is no ok run', () => {
+  const okOf = (id: string) => scenariosFor({ platform: 'ios', app: 'native', treeSource: 'auto' }).find((s) => s.id === id)!.ok;
+  const reached = 'launch: dev.averi.lab\nstate lab_open: reached after open_from_catalog';
+  it('in ensure-cold, whose other warnings are no launch', () => {
+    expect(okOf('ensure-cold')(reached)).toBe(true);
+    expect(okOf('ensure-cold')(`${reached}\n⚠ frame: still moving`)).toBe(true);
+    expect(okOf('ensure-cold')(`${reached}\n⚠ launch: 3 s after launching, SpringBoard is the active app`)).toBe(false);
+  });
+});
