@@ -22,6 +22,7 @@ import {
   unsettledReason,
 } from './capture.js';
 import { failClosed } from './fail-closed.js';
+import { FrameHandOff } from './frame-handoff.js';
 import { pollPixels, screenshotFailed } from './pixel-poll.js';
 import { asRound, notFound, pollVerdicts, type PollVerdict, type RoundVerdict, type TimedOut } from './poll-verdict.js';
 import { colorSampleRect, DEFAULT_TOLERANCE_DE, evaluateColorAssert, normalizeHex, type ColorExpectation } from './color-parity.js';
@@ -385,6 +386,11 @@ export class Verifier {
    * alone takes it, as a verdict that leaves it kept (see `assert`).
    */
   private readonly handOff: ReadHandOff;
+  /**
+   * The frame of the last passing color or ocr assert, for the next one (verify/frame-handoff.ts, ADR 0030's A250). A
+   * flow's `assert:` takes no pixel assert (verify/element-assert.ts), so no wipe is ever ahead of one.
+   */
+  private readonly frames: FrameHandOff;
   /** VerifierOptions.handed, else the shared take. */
   private readonly handed: HandedLook;
   /** The device, as `handOff` watches it: what an action through it would invalidate is never handed on. */
@@ -394,6 +400,7 @@ export class Verifier {
   constructor(adapter: DeviceAdapter, opts: VerifierOptions = {}) {
     this.persistentRead = opts.persistentRead ?? 'throw';
     ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
+    this.frames = new FrameHandOff(this.handOff);
     this.handed = opts.handed ?? this.handOff.sharedLook;
     this.baselineDir = opts.baselineDir ?? DEFAULT_BASELINE_DIR;
     this.pollMs = opts.pollMs ?? 300;
@@ -408,6 +415,15 @@ export class Verifier {
   }
 
   /**
+   * The settled frame the last color or ocr assert that passed rested on, while nothing has read or touched the screen
+   * since and it is young enough (verify/frame-handoff.ts#FrameHandOff.picture): what a `verify` leg may return as its
+   * last frame.
+   */
+  lastFrame(): Frame | undefined {
+    return this.frames.picture();
+  }
+
+  /**
    * One assert. Every assert is a PRODUCER of the hand-off (ADR 0030): its tree reads are a look at a screen nothing
    * touched, so the last of them may be handed to the next assert, or — in a flow — to the next tap's first sample.
    * Only the element assert (present, with or without text/match/error) TAKES one, and only as a positive verdict: a
@@ -415,8 +431,9 @@ export class Verifier {
    * ReadHandOff.forVerdict, so a pass leaves the read kept and the element asserts in a row that pass share one read,
    * until it is HANDOFF_MAX_AGE_MS old (but in a flow with a wipe still ahead: VerifierOptions.handed). The others
    * never take:
-   * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and the color,
-   * ocr and screenshot asserts locate pixels in a frame of their own.
+   * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and a screenshot
+   * assert reads no tree. A color or ocr assert takes no tree without the frame captured against it: the round the
+   * pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels).
    */
   async assert(spec: AssertSpec): Promise<AssertResult> {
     return this.handOff.producing(() => this.decided(this.plan(spec)));
@@ -623,6 +640,7 @@ export class Verifier {
         unchecked: 'rendered text',
         glyphs: true,
         measure: (input) => measureOcrAssert(engine, input, expectation),
+        frames: this.frames,
       });
     };
     return { description, run };
@@ -651,6 +669,7 @@ export class Verifier {
         unchecked: 'color',
         reads: colorSampleRect,
         measure: ({ rect, measured }) => evaluateColorAssert(rect, expectation, measured),
+        frames: this.frames,
       });
     return { description, run };
   }

@@ -414,16 +414,18 @@ export async function runVerification(
     // tables quote.
     // The capture itself throwing (a dead device's refused screenshot) is
     // caught the same way, by finalFrame: no image, one ⚠ line, the rest kept.
+    // With no contract no table needs a tree, so the settled frame the last assert left is the leg's, when it left one
+    // and nothing has read or touched the screen since (Verifier.lastFrame, at most a second old; ADR 0030, A250).
     // The health check comes AFTER the frame, on purpose — not beside it, as
     // ensure_state's does (run/commands.ts, D13). A leg's health line is read
-    // as the app's state at the END of the frame's settle: an app that dies
-    // while the frame settles must read dead here. Run side by side, the
+    // as the app's state at the END of the frame's settle, or later: an app that
+    // dies while the frame settles must read dead here. Run side by side, the
     // question would be answered at the frame's start and could say `true`
     // about an app gone by the time the picture was taken. ensure_state's
     // health line promises nothing about the frame's end, so it can overlap;
     // here overlapping would break that promise to save one pidof a leg (its
     // cost on run/commands.ts#runOnEngine).
-    const final = await finalFrame(adapter, { readTree: contract !== undefined });
+    const final = await finalFrame(adapter, contract === undefined ? { left: verifier.lastFrame() } : { readTree: true });
     const health = await appHealth(adapter, cfg);
     return { trace, results, health, final };
   };

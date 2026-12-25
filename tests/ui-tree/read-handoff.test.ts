@@ -77,6 +77,32 @@ describe('ReadHandOff', () => {
     });
   }
 
+  it('the last capture: a new one each time, gone with the read or action after it, and none for one an action overlapped', async () => {
+    const handOff = new ReadHandOff();
+    const f = fake();
+    const adapter = handOff.watch(f);
+    expect(handOff.lastCapture).toBeUndefined();
+    await adapter.screenshot();
+    const first = handOff.lastCapture;
+    expect(first).toBeDefined();
+    await adapter.viewport();
+    expect(handOff.lastCapture).toBe(first);
+    await adapter.screenshot();
+    expect(handOff.lastCapture).not.toBe(first);
+    await adapter.uiTree();
+    expect(handOff.lastCapture).toBeUndefined();
+    await adapter.screenshot();
+    await adapter.pressKey('back');
+    expect(handOff.lastCapture).toBeUndefined();
+    const real = f.screenshot.bind(f);
+    f.screenshot = async () => {
+      await adapter.pressKey('back');
+      return real();
+    };
+    await adapter.screenshot();
+    expect(handOff.lastCapture).toBeUndefined();
+  });
+
   it('a read in flight across an action is not handed on', async () => {
     const handOff = new ReadHandOff();
     const f = fake();
