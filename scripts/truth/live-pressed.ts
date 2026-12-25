@@ -20,7 +20,8 @@ import type { Direction } from './truth.js';
  *   Base.swift), so a stroke over the screen box touches down and lifts off on it;
  * - `unread-untold`, `read-untold` (backlog D91): the only candidate scrolls across the stroke but the tree does not
  *   tell its axis (a LazyRow), so stroke-plan.ts#acrossOnly does not hold it across and the stroke is drawn inside it,
- *   before a read finds the target or after — dialog-carousel-lazy's carousel, asked for `down`.
+ *   before a read finds the target or after, beside a card that would hold both its ends (stroke-plan.ts#pressLane) —
+ *   dialog-carousel-lazy's carousel, asked for `down`.
  *
  * The oracle is the app's own log (LabState.events): a `tap` or `dismissed` logged between the launch and the state
  * read after the one call is what a stroke pressed. The strokes averi drew are logged too (CaseReads.swipes), so each
@@ -28,7 +29,7 @@ import type { Direction } from './truth.js';
  * (live-factory.ts#liveFactory), so an iOS record's `swipes` is empty and its touches (LabState.events) say where.
  * Not in the default groups: `--groups pressed`, a measurement whose outcome ADR 0010's D89 section records
  * (docs/truth/live-records/*-d89-*.json), the untold paths' runs in docs/truth/live-records/android-pressed-d91-1.json
- * to -3; pure, pinned without a device (tests/truth/live-pressed.test.ts).
+ * to -3, and with the fix in android-pressed-d91-fixed-1.json to -3; pure, pinned without a device (tests/truth/live-pressed.test.ts).
  */
 
 /** Which path of the strokes a case lands on (the header's list). */

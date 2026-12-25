@@ -1612,13 +1612,22 @@ describe('D90: the pressed group after the fix, rejudged', () => {
 describe('D91: the strokes inside a scroll view whose axis the dump does not tell, rejudged', () => {
   // dialog-carousel-lazy on the averi_lab AVD (API 33), three runs: a LazyRow holding card C, asked `down`. Before a
   // read (the absent row) every stroke pressed C, six of six to maxSwipes; with C read, `fully: true`, three of three,
-  // the turned one among them. Not known (an open finding, no residual accepted), so the run exits 1.
+  // the turned one among them. Not known, so the run exits 1.
   it.each(['android-pressed-d91-1.json', 'android-pressed-d91-2.json', 'android-pressed-d91-3.json'])('%s: every stroke pressed C, unread and read', { timeout: 60_000 }, async (record) => {
     const { code, out } = await rejudgeInProcess(record, 'pressed');
     expect(out).toMatch(/^# Live golden: 2 cases, 0 ok, 0 loud, 2 mismatches \(2 not known\), 0 skipped$/m);
     expect(out).toContain(`unread-untold: the strokes pressed ${Array(6).fill('tap C').join(', ')} — 6 touch(es)`);
     expect(out).toContain('read-untold: the strokes pressed tap C, tap C, tap C — 3 touch(es)');
     expect(code).toBe(1);
+  });
+
+  // The fix (ADR 0010's D91 amendment): the same strokes on the line x 439, inside the carousel and beside C.
+  it.each(['android-pressed-d91-fixed-1.json', 'android-pressed-d91-fixed-2.json', 'android-pressed-d91-fixed-3.json'])('%s: every stroke ran beside C and pressed nothing', { timeout: 60_000 }, async (record) => {
+    const { code, out } = await rejudgeInProcess(record, 'pressed');
+    expect(out).toMatch(/^# Live golden: 2 cases, 2 ok, 0 loud, 0 mismatches \(0 not known\), 0 skipped$/m);
+    expect(out).toContain('unread-untold: nothing pressed — 6 touch(es) at (439,1246)');
+    expect(out).toContain('read-untold: nothing pressed — 3 touch(es) at (439,1246)');
+    expect(code).toBe(0);
   });
 });
 

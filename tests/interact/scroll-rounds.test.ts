@@ -2894,8 +2894,8 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
 
 describe('round — fully: true on a row its scroll view cuts, the content exhausted', () => {
   // The country sheet's list ends at 811 inside the 402x874 screen: row_7 (779–822) is drawn 32 of its 43 pt.
-  const listRow = (list: { y: number; height: number }, y: number, height = 43, x = 31, width = 340): Row => {
-    const row = node({ role: 'button', identifier: 'row_7', rect: { x, y, width, height } });
+  const listRow = (list: { y: number; height: number }, y: number, height = 43, x = 31, width = 340, role: UiNode['role'] = 'button'): Row => {
+    const row = node({ role, identifier: 'row_7', rect: { x, y, width, height } });
     const tree = node({
       role: 'container',
       unclippedFrames: true,
@@ -2938,7 +2938,8 @@ describe('round — fully: true on a row its scroll view cuts, the content exhau
   });
 
   it('taller than its scroll view (a 400-pt row in a 355-pt list), cut at both its edges: no scroll shows it whole', () => {
-    const message = failure(listRow({ y: 456, height: 355 }, 440, 400));
+    // No role that takes a click: strokes inside one that does, the list's axis untold, are not repeated (D91).
+    const message = failure(listRow({ y: 456, height: 355 }, 440, 400, 31, 340, 'other'));
     expect(message).toContain(
       'element is in the viewport but CLIPPED at top/bottom by its scroll view scrollable id:country_list (31,456 340x355): 89% of it is drawn, and the content is exhausted: ' +
         'swiping down no longer moves it, nor does swiping up. It is taller than what of its scroll view the screen shows: no scroll shows it whole. Last rect',
@@ -2947,7 +2948,7 @@ describe('round — fully: true on a row its scroll view cuts, the content exhau
   });
 
   it('cut at its top by its scroll view and at its bottom by the screen (a list from 456 to the screen\'s foot): each edge named with what cuts it, the part drawn quoted, no overlay diagnosed', () => {
-    const message = failure(listRow({ y: 456, height: 418 }, 440, 500));
+    const message = failure(listRow({ y: 456, height: 418 }, 440, 500, 31, 340, 'other'));
     expect(message).toContain(
       'element is in the viewport but CLIPPED at top by its scroll view scrollable id:country_list (31,456 340x418) and at bottom by the viewport: 84% of it is drawn, and the content is exhausted: ',
     );
@@ -3266,12 +3267,12 @@ describe('round — a read that lists none of the stroked scroll view\'s content
     expect(touchDowns(played)).toHaveLength(0);
   });
 
-  it('the real form-picker list (14 full-width rows, its axis unnamed by its class), stroked sideways: the rows show no x motion, yet they are its content — two unchanged reads end it', () => {
+  it('the real form-picker list (14 full-width rows, its axis unnamed by its class), stroked sideways: the rows show no x motion, yet they are its content — one unchanged read after a stroke inside one row ends it, the row named (D91)', () => {
     const tree = parseDump(readFileSync(new URL('../fixtures/truth/android-averi_lab-api33/form-picker.xml', import.meta.url), 'utf8'));
     for (const direction of ['right', 'left'] as const) {
-      const played = play({ ...DEFAULTS, direction }, [read(tree), read(tree), read(tree)]);
-      expect(played.outcome).toMatchObject({ kind: 'bound', by: { of: 'exhausted', unchanged: 'tree' } });
-      expect(touchDowns(played)).toHaveLength(2);
+      const played = play({ ...DEFAULTS, direction }, [read(tree), read(tree)]);
+      expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 1, unmoved: { toward: direction, view: { x: 0, y: 221, width: 1080, height: 1933 } } });
+      expect(touchDowns(played)).toHaveLength(1);
     }
   });
 
@@ -4047,6 +4048,44 @@ describe('round — the lab\'s pressed cells: no stroke both touches down and li
     const sideways = (screen: UsableScreen, reads = 2) => play({ ...IPHONE, direction: 'right' }, Array.from({ length: reads }, () => ({ tree: feedTree, found: [card], screen })));
     expect(ends(sideways(untold))[0]?.from).toEqual({ x: 322, y: 860 });
     expect(sideways(told, 1).outcome).toMatchObject({ kind: 'zone', swipes: 0, toward: 'right', rect: carousel, line: 840 });
+  });
+
+  /** dialog-carousel-lazy as captured (a LazyRow of untold axis, 199,1059 682x234), its card C at `x`, `width` wide, its top inside the carousel. */
+  const lazyRow = (x: number, width: number): UiNode => {
+    const tree = parseDump(truth('android-averi_lab-api33/dialog-carousel-lazy.xml'));
+    const c = [...everyNode(tree)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    (c as { rect: Rect }).rect = { x, y: 1100, width, height: 193 };
+    return tree;
+  };
+
+  it('dialog-carousel-lazy, Android, down (D91): the carousel\'s axis is untold, and every stroke runs inside it beside C, unread and with C read — none on C', () => {
+    const tree = parseDump(truth('android-averi_lab-api33/dialog-carousel-lazy.xml'));
+    const c = [...everyNode(tree)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    for (const [rules, found] of [[ANDROID, []], [{ ...ANDROID, fully: true }, [c]]] as const) {
+      const played = play({ ...rules, direction: 'down' }, [{ tree, found: [...found] }, { tree, found: [...found] }]);
+      expect(ends(played)).toEqual(Array(2).fill({ from: { x: 439, y: 1246 }, to: { x: 439, y: 1106 } }));
+    }
+  });
+
+  it('a card over the LazyRow\'s whole width (D91): no lane, so the first stroke goes as drawn; once a read finds the tree as it was it is not repeated, and the stop names the card', () => {
+    const tree = lazyRow(199, 682);
+    const played = play({ ...ANDROID, direction: 'down' }, [{ tree, found: [] }, { tree, found: [] }]);
+    expect(ends(played)).toEqual([{ from: { x: 540, y: 1246 }, to: { x: 540, y: 1106 } }]);
+    expect(played.outcome).toMatchObject({ kind: 'clickable', swipes: 1, unmoved: { toward: 'down' } });
+    expect(failureOf(played, 'id:absent').message).toContain(
+      'the last swipe down, over the scroll view 199,1059 682x234, moved nothing; the tree does not tell which way that scroll view scrolls, and the swipe touched down and lifted off inside ' +
+        'other "Target C" (199,1100 682x193), which takes a click, so it may have pressed it — look at the screen first; ' +
+        'then, if that scroll view scrolls horizontally, scroll_until with direction left or right, else its content ends that way: scroll_until with direction up',
+    );
+  });
+
+  it('a list of untold axis that a stroke moved (D91) ends as any list does: two strokes that change nothing, "content exhausted"', () => {
+    const [far, end] = [lazyRow(199, 682), lazyRow(199, 682)];
+    const c = [...everyNode(far)].find((n) => n.identifier === 'lab.dialog-carousel-lazy.C')!;
+    (c as { rect: Rect }).rect = { x: 199, y: 1080, width: 682, height: 213 };
+    const played = play({ ...ANDROID, direction: 'down' }, [{ tree: far, found: [] }, { tree: end, found: [] }, { tree: end, found: [] }, { tree: end, found: [] }]);
+    expect(ends(played)).toHaveLength(3);
+    expect(played.outcome).toMatchObject({ kind: 'bound', swipes: 3, by: { of: 'exhausted', unchanged: 'tree' } });
   });
 
   it('open, Android: the stroke lifts off past A, as before — on the centre line', () => {

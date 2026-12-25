@@ -8,7 +8,7 @@ import type { Direction } from '../../src/interact/swipe.js';
 import type { Edge } from '../../src/ui-tree/geometry.js';
 import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import { parseDump } from '../helpers/android-dumps.js';
-import { containsPoint } from '../../src/ui-tree/geometry.js';
+import { containsPoint, rectIntersection } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
 import { coverOver, failureOf, play, resultOf, strokesToward, type Row } from '../helpers/rounds.js';
 
@@ -464,7 +464,8 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
     };
     const still = replay(FULLY_LEFT, Array.from({ length: 8 }, () => rowAt(900)));
     expect(still.outcome?.kind).not.toBe('unfit');
-    for (const s of still.steps) if (s.do === 'stroke') expect(s.box).toEqual(LIST);
+    // Inside the list, on a line beside its rows, which take a click (D91).
+    for (const s of still.steps) if (s.do === 'stroke') expect(rectIntersection(s.box, LIST)).toEqual(s.box);
     // Moved, but up and down (not along the call): no unfit either.
     const vertical = replay(FULLY_LEFT, [900, 800, 700, 600, 500, 400, 300, 250].map(rowAt));
     expect(vertical.outcome?.kind).not.toBe('unfit');

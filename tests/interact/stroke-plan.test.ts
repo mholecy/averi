@@ -1275,6 +1275,65 @@ describe('the target\'s row — on a tree that tells no scroll view, a sideways 
 // D90 (ADR 0010's D89 and D90 amendments): with no scroll view taken, the stroke over the screen box ran inside the
 // lab's card-tall T (Android's `clickable`, iOS's Button) from touch-down to lift-off and pressed it every time; with
 // one end off the node (`open`), nothing was pressed. The plan keeps the stroke's line off such a node, or refuses it.
+describe('the press lane inside a scroll view whose axis the tree does not tell (D91)', () => {
+  const VIEW: Rect = { x: 0, y: 400, width: 1080, height: 1000 };
+  const view = (children: UiNode[], axis?: ScrollAxis): UiNode => node({ role: 'container', rect: { ...VIEW }, clipsDescendants: true, ...(axis && { scrollAxis: axis }), children });
+  const card = (rect: Rect): UiNode => node({ role: 'other', identifier: 'card', rect: { ...rect }, clickable: true });
+  const WIDE = card({ x: 0, y: 400, width: 700, height: 1000 });
+  const from = (plan: StrokePlan | ProbePlan): Point => {
+    if (plan.of !== 'send') throw new Error(`the plan answered ${plan.of}`);
+    return plan.stroke.points.from;
+  };
+
+  it('untold: a stroke with both ends on one card moves beside it, its ends along unchanged; told along the stroke, or an end off the card, it stands to the pixel', () => {
+    expect(sends(planOn(screenOf([view([WIDE])]), 'down', { usable: BANDED })).points).toEqual({ from: { x: 724, y: 1200 }, to: { x: 724, y: 600 } });
+    expect(sends(planOn(screenOf([view([WIDE], 'vertical')]), 'down', { usable: BANDED })).points).toEqual({ from: { x: 540, y: 1200 }, to: { x: 540, y: 600 } });
+    const half = card({ x: 0, y: 900, width: 700, height: 500 });
+    expect(sends(planOn(screenOf([view([half])]), 'down', { usable: BANDED }))).toMatchObject({ box: VIEW, points: { from: { x: 540 } } });
+  });
+
+  it('the moved line keeps inside the view and off what is drawn over it: a FAB beside the card at the touch-down leaves no lane, and the stroke stands', () => {
+    const fab = node({ role: 'button', label: 'Add', rect: { x: 720, y: 1100, width: 340, height: 200 } });
+    expect(from(planOn(screenOf([view([WIDE]), fab]), 'up', { usable: BANDED })).x).toBe(724);
+    expect(from(planOn(screenOf([view([WIDE]), { ...fab, rect: { ...fab.rect, y: 500 } }]), 'up', { usable: BANDED })).x).toBe(540);
+  });
+
+  it('no lane: the first stroke is sent as drawn; one that moved nothing is not repeated, the node and the scroll view named; with no such evidence it goes on', () => {
+    const tree = screenOf([view([card(VIEW)])]);
+    const ask = { kind: 'full', toward: 'down', reach: 1, gesture: BOX, usable: BANDED, read: { facts: factsOf(tree), target: undefined } } as const;
+    const first = planStroke(after(tree), ask);
+    expect(from(first).x).toBe(540);
+    const sent = strokeSent(first.memory);
+    expect(from(planStroke(sent, { ...ask, unmoved: false })).x).toBe(540);
+    expect(refusal(planStroke(sent, { ...ask, unmoved: true }))).toMatchObject({ of: 'clickable', node: { identifier: 'card' }, unmoved: { view: VIEW, toward: 'down' } });
+    // Held or refused, not sent: nothing of it to repeat.
+    expect(from(planStroke(first.memory, { ...ask, unmoved: true })).x).toBe(540);
+  });
+
+  it('the flush check\'s probe moves beside the card as well', () => {
+    const tree = screenOf([view([WIDE])]);
+    const probe = (t: UiNode) => from(planProbe(startStrokes(), { toward: 'down', reach: 0.25, maxTravel: 177, gesture: BOX, usable: BANDED, facts: factsOf(t), scrollViews: [VIEW], keyboardTop: undefined })).x;
+    expect(probe(tree)).toBe(724);
+    expect(probe(screenOf([view([WIDE], 'vertical')]))).toBe(540);
+  });
+
+  // idb's half: unit-pinned only, no run on a simulator (backlog D91).
+  it('idb: a stroke over the region the target\'s motion showed, and one over the target\'s row, keep off a Button holding both ends', () => {
+    const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
+    const flat = (button: Rect): UiNode => node({ role: 'container', rect: { x: 0, y: 0, width: 0, height: 0 }, flatList: true, children: [node({ role: 'button', identifier: 'card', rect: button }), node({ role: 'text', identifier: 'row', rect: { x: 0, y: 300, width: 402, height: 200 } })] });
+    const plan = (button: Rect, toward: Direction, region?: { rect: Rect; axis: ScrollAxis }) => {
+      const tree = flat(button);
+      const facts = factsOf(tree);
+      const target = tree.children[1]!;
+      const memory = seeRead(startStrokes(), { facts, keyboard: undefined, target, ...(region && { region }) });
+      return sends(planStroke(memory, { kind: 'full', toward, reach: 1, gesture: PHONE, read: { facts, target } })).points.from;
+    };
+    const region = { rect: { x: 0, y: 200, width: 402, height: 600 }, axis: 'vertical' } as const;
+    expect(plan({ x: 0, y: 200, width: 300, height: 600 }, 'down', region)).toEqual({ x: 324, y: 680 });
+    expect(plan({ x: 0, y: 360, width: 402, height: 140 }, 'right')).toEqual({ x: 322, y: 336 });
+  });
+});
+
 describe('the press lane — a stroke over the screen box whole keeps off a node that takes a click and would hold both its ends (D90)', () => {
   /** The lab's card-tall T on the Pixel_3a, as uiautomator dumps it: a Compose clickable, 127,222 825x1776. */
   const T: Rect = { x: 127, y: 222, width: 825, height: 1776 };

@@ -18,8 +18,8 @@ import { absenceError, describeTarget, type WaitEvidence } from './resolve.js';
 import { fullyClaimed, shortOf, unfitRoom, keyboardUpOf, type AppliedKeyboard, type Judged, type Unfit } from './scroll-read.js';
 import { UNMOVED_STROKES_EXHAUST, type BoundBy, type DetentMove, type EndProof, type EndTurn, type Flush, type FlushCut, type FlushPlace, type PastSide, type ScrollOutcome, type Shortfall } from './scroll-rounds.js';
 import type { CarriedUnder, UnseenStrokes } from './motion-ledger.js';
-import type { ClickableUnder, PresentedTouchDown, RoomSide, StrokedAcross, StrokedBeside, TouchedOn } from './stroke-plan.js';
-import { EDGE_TOWARD, OPPOSITE, OTHER_AXIS, type Direction } from './swipe.js';
+import type { ClickableUnder, PresentedTouchDown, RoomSide, StrokedAcross, StrokedBeside, TouchedOn, UntoldPress } from './stroke-plan.js';
+import { axisOf, EDGE_TOWARD, OPPOSITE, OTHER_AXIS, type Direction } from './swipe.js';
 import { isRect, WithinRefusedError, type Within, type WithinRefusal } from './within.js';
 import { cutSliverText, hideClause, hideKeyboardBriefly, hideKeyboardHow, hideKeyboardInFlow, pastSideText, ridingKeyboard, underKeyboardText, untriedSideText, type KeyboardUp } from './target-text.js';
 import { stuckCutText, touchRemedyText } from './touch-remedy.js';
@@ -871,14 +871,14 @@ function failureText(
       };
     }
     case 'clickable': {
-      // The stroke over the screen whole would have pressed what it runs inside (scroll-rounds.ts#ScrollOutcome's
-      // `clickable`): what the read judged of the target, as `across` says it, then why no swipe was sent.
+      // The stroke over the screen whole would have pressed what it runs inside, or the last one inside a scroll view of
+      // untold axis may have (scroll-rounds.ts#ScrollOutcome's `clickable`): what the read judged of the target, as `across` says it, then why no swipe was sent.
       const { judged, viewport, short } = o;
       const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
       const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
       const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
       return {
-        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${clickableStopText(o.node, o.toward, o.swipes, o.unsearched)}${last}`,
+        message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${o.unmoved === undefined ? clickableStopText(o.node, o.toward, o.swipes, o.unsearched) : untoldPressText(o.unmoved)}${last}`,
         ...(judged === undefined || held ? quotedRead(short) : {}),
       };
     }
@@ -924,6 +924,22 @@ function clickableStopText(node: QuotedNode, toward: Direction, swipes: number, 
     `a swipe ${toward} over the screen whole would touch down and lift off inside ${nodeText(node)}, which takes a click, and may press it — ` +
     `${line}${sent} — if the element lies in content that scrolls there, swipe that content ` +
     `yourself (swipe, with coordinates that start or end off that node), then scroll_until it${upright}`
+  );
+}
+
+/**
+ * Why no further swipe was sent after one inside a scroll view of untold axis that moved nothing (scroll-rounds.ts
+ * #ScrollOutcome's `clickable`, its `unmoved`, D91): `the last swipe down, over the scroll view <rect>, moved nothing;
+ * the tree does not tell which way that scroll view scrolls, and the swipe touched down and lifted off inside <node>,
+ * which takes a click, so it may have pressed it — look at the screen first; then, if that scroll view scrolls
+ * sideways, scroll_until with direction left or right, else its content ends that way: scroll_until with direction up`.
+ */
+function untoldPressText({ node, view, toward }: UntoldPress): string {
+  const across = OTHER_AXIS[axisOf(toward)];
+  return (
+    `the last swipe ${toward}, over the scroll view ${rectText(view)}, moved nothing; the tree does not tell which way that scroll view scrolls, ` +
+    `and the swipe touched down and lifted off inside ${nodeText(node)}, which takes a click, so it may have pressed it — look at the screen first; ` +
+    `then, if that scroll view scrolls ${across}ly, scroll_until with direction ${DIRECTIONS_ON[across]}, else its content ends that way: scroll_until with direction ${OPPOSITE[toward]}`
   );
 }
 
