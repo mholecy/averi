@@ -297,7 +297,8 @@ reads for itself.
 **Accepted, on Android.** The press goes out one read, about 2.3 s, sooner. A change after the only fresh read is not
 seen: a re-flow, and the press lands at the old place; a dialog, a list or a keyboard, and it is pressed instead. The
 same held after the second fresh read; now it holds one read earlier. At 2.3 s a read, a suggestion list that comes by
-itself is pressed from about 4.7 s after the typing, where it was from about 7 s. A new case: a spinner that shows at
-2.8 s with its list 700 ms later. A tap after a `wait:` is one read sooner too, but it is no measure for this: a wait
-sets nothing off, and typing does. A flow that knows of such a list needs a `wait:` for it.
+itself is pressed from about 3.5 to 4.7 s after the typing, where it was from about 5.8 to 7 s; where in the dump the
+snapshot falls decides. A new case: a spinner that shows at 2.8 s with its list 700 ms later. A tap after a `wait:` is
+one read sooner too, but it is no measure for this: a wait sets nothing off, and typing does. A flow that knows of such
+a list needs a `wait:` for it.
 tests/flow/read-handoff.test.ts pins the gap. A target the kept read does not show at its place costs C1's pause.
