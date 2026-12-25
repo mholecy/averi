@@ -62,6 +62,18 @@ describe('WipesAhead.noneAheadOf', () => {
   });
 });
 
+describe('WipesAhead.noneAfterRunning', () => {
+  it('true outside a rung and in one no wipe follows, whatever that rung does itself; false in one a wipe follows, transitively', async () => {
+    const wipes = fresh();
+    const asked = (rungs: string[], i: number) => wipes.running(rungs, i, async () => wipes.noneAfterRunning());
+    expect(wipes.noneAfterRunning()).toBe(true);
+    expect(await asked(['cheap', 'cheap2'], 0)).toBe(true);
+    expect(await asked(['cheap', 'wipe'], 1)).toBe(true);
+    expect(await asked(['cheap', 'wipe'], 0)).toBe(false);
+    expect(await asked(['cheap', 'via_wipe'], 0)).toBe(false);
+  });
+});
+
 describe('WipesAhead.running', () => {
   it("a ladder entered inside a rung sees the enclosing ladder's later wipes; outside it does not", async () => {
     const wipes = fresh();

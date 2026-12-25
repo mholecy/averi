@@ -17,8 +17,8 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  *
  * Deliberately NOT a transparent cache. A cache under `uiTree` would also answer the second read of a settle, and two
  * reads of one snapshot agree by construction: the settle proof would pass on an element still moving. Here the
- * consumer asks for the hand-off by name (`PollOptions.first`, `SettleOptions.first`), once, and every other read is
- * a device read.
+ * consumer asks for the hand-off by name (`PollOptions.first`, `SettleOptions.first`), once a poll, and every other
+ * read is a device read.
  *
  * What makes a read eligible, all three:
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
@@ -30,9 +30,11 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  *   older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
- * And it is handed on once: `take` empties the slot whatever it returns, so a second poll — the keyboard guard's
- * re-look inside the same tap, the next assert — reads fresh. The one exception is `forVerdict`, the optional tap's
- * presence probe's take, which leaves the slot for the settle of that step's own tap (see there).
+ * Two takes, by what the poll does with the read:
+ * - `take`, a settle's: the first sample, handed on once. It empties the slot whatever it returns, so a second poll —
+ *   the keyboard guard's re-look inside the same tap — reads fresh.
+ * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
+ *   and the settle after them, may rest on one read (see there).
  *
  * Scope: one per engine run (flow/engine.ts) and one per Verifier — the `verify` tool's leg shares one between its
  * engine run and its asserts (run/verify.ts), the engine's in-flow asserts share the engine's. Never module-level,
@@ -95,7 +97,7 @@ export class ReadHandOff implements FirstSample {
     }
   }
 
-  /** The kept read, when it is still eligible — and the slot emptied either way: a read is handed on once. */
+  /** The kept read, when it is still eligible — and the slot emptied either way: a first sample is handed on once. */
   take(): HandedRead | undefined {
     const handed = this.eligible();
     this.kept = undefined;
@@ -103,10 +105,12 @@ export class ReadHandOff implements FirstSample {
   }
 
   /**
-   * The one exception to "handed on once" (ADR 0030, amendment A84): the kept read under `take`'s checks, the slot
-   * left as it was. For the optional tap's presence probe alone (flow/engine.ts#FlowEngine.probedTap), whose
-   * pass on a handed read reads and sends nothing — so the read is still the last read when that step's own tap
-   * settles, and the settle's `take` empties the slot. Any read or action in between empties or replaces it as ever.
+   * The take of a poll that asks for a verdict (ADR 0030, amendments A84 and A247): the kept read under `take`'s
+   * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
+   * probe (flow/engine.ts#FlowEngine.probedTap) and the element assert (verify/assert.ts#Verifier.assert). Such a pass
+   * reads and sends nothing, so the read is still the last read for the next verdict, or for the settle whose `take`
+   * empties the slot. Any read or action in between empties or replaces it, and the age runs from the read's end
+   * whoever took it: no pass extends it. Never for a settle, which must not meet one snapshot twice.
    */
   readonly forVerdict: FirstSample = { take: () => this.eligible() };
 

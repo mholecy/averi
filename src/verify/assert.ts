@@ -307,6 +307,12 @@ export interface VerifierOptions {
    */
   handOff?: ReadHandOff;
   /**
+   * How an element assert takes the kept read of `handOff`. Unset, `handOff.forVerdict`: the asserts that pass share it.
+   * The flow engine passes the one-shot take where a read saved could bring a wipe nearer (engine.ts#FlowEngine
+   * .verdictRead).
+   */
+  verdictRead?: FirstSample;
+  /**
    * What an assert does on a tree read no wait cures (adapters/types.ts#PersistentReadError, D21 — idb's wedged
    * accessibility service). `throw` (the default, safe): the error propagates as it came, after the assert's one
    * read — so a flow's `assert:` step stops the flow on the named error, which the engine's `isTerminal` holds
@@ -375,9 +381,11 @@ export class Verifier {
   private ocr: OcrEngineChoice | undefined;
   /**
    * The hand-off of the last read (VerifierOptions.handOff, ADR 0030): every assert produces it, the element assert
-   * alone takes it (see `assert`).
+   * alone takes it, as a verdict that leaves it kept (see `assert`).
    */
   private readonly handOff: ReadHandOff;
+  /** VerifierOptions.verdictRead, else the shared take. */
+  private readonly verdictRead: FirstSample;
   /** The device, as `handOff` watches it: what an action through it would invalidate is never handed on. */
   private readonly adapter: DeviceAdapter;
   private readonly persistentRead: PersistentReadMode;
@@ -385,6 +393,7 @@ export class Verifier {
   constructor(adapter: DeviceAdapter, opts: VerifierOptions = {}) {
     this.persistentRead = opts.persistentRead ?? 'throw';
     ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
+    this.verdictRead = opts.verdictRead ?? this.handOff.forVerdict;
     this.baselineDir = opts.baselineDir ?? DEFAULT_BASELINE_DIR;
     this.pollMs = opts.pollMs ?? 300;
     this.timeoutMs = opts.timeoutMs;
@@ -401,7 +410,10 @@ export class Verifier {
    * One assert. Every assert is a PRODUCER of the hand-off (ADR 0030): its tree reads are a look at a screen nothing
    * touched, so the last of them may be handed to the next assert, or — in a flow — to the next tap's first sample.
    * Only the element assert (present, with or without text/match/error) TAKES one, and only as a positive verdict: a
-   * pass on the handed tree passes; anything else reads fresh (pollTree's handed-round rule). The others never take:
+   * pass on the handed tree passes; anything else reads fresh (pollTree's handed-round rule). It takes through
+   * ReadHandOff.forVerdict, so a pass leaves the read kept and the element asserts in a row that pass share one read,
+   * until it is HANDOFF_MAX_AGE_MS old (but in a rung with a wipe after it: VerifierOptions.verdictRead). The others
+   * never take:
    * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and the color,
    * ocr and screenshot asserts locate pixels in a frame of their own.
    */
@@ -517,7 +529,7 @@ export class Verifier {
         {
           timeoutMs,
           missing: element,
-          first: this.handOff,
+          first: this.verdictRead,
           timeoutDetail: ({ miss, readError, lastTree }) => {
             if (readError !== undefined) return notFound(timeoutMs, { readError }, element);
             const base =

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
 import { resetSleeps } from '../helpers/sleep-recorder.js';
 import { Verifier, type AssertSpec } from '../../src/verify/assert.js';
-import { ReadHandOff } from '../../src/ui-tree/read-handoff.js';
+import { HANDOFF_MAX_AGE_MS, ReadHandOff } from '../../src/ui-tree/read-handoff.js';
+import { useVirtualTime } from '../helpers/virtual-time.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
 // The asserts' share of the read hand-off (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-
@@ -44,12 +45,53 @@ describe('Verifier — the read hand-off', () => {
     expect(reads()).toBe(1);
   });
 
-  it('a read is handed on once: a third assert reads fresh, a fourth takes the third\'s', async () => {
+  it('every passing element assert in a row shares the first one\'s read: 3 cost one, 4 cost one', async () => {
+    for (const specs of [
+      [title, balance, title],
+      [title, balance, title, balance],
+    ]) {
+      const { fake, reads } = counted();
+      const results = await new Verifier(fake, FAST).assertAll(specs);
+      expect(results.map((r) => r.pass)).toEqual(specs.map(() => true));
+      expect(reads()).toBe(1);
+    }
+  });
+
+  it('the shared read ages from when it ENDED, and a pass on it never extends that', async () => {
+    useVirtualTime();
     const { fake, reads } = counted();
-    await new Verifier(fake, FAST).assertAll([title, balance, title]);
+    const counting = fake.uiTree;
+    fake.uiTree = async () => {
+      vi.advanceTimersByTime(900); // a slow read: its own cost is not its age
+      return counting();
+    };
+    const verifier = new Verifier(fake, FAST);
+    await verifier.assert(title);
+    vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS - 100);
+    await verifier.assert(balance);
+    vi.advanceTimersByTime(100);
+    await verifier.assert(title);
+    expect(reads()).toBe(1);
+    vi.advanceTimersByTime(1);
+    await verifier.assert(balance);
     expect(reads()).toBe(2);
-    await new Verifier(fake, FAST).assertAll([title, balance, title, balance]);
-    expect(reads()).toBe(4);
+  });
+
+  it('a miss on the shared read replaces it: the asserts after it share the fresh read, not the old one', async () => {
+    const { fake, reads } = counted();
+    const verifier = new Verifier(fake, FAST);
+    await verifier.assertAll([title, title]);
+    fake.live().children[1].value = '20';
+    const results = await verifier.assertAll([{ element: { id: 'balance' }, text: '20' }, balance]);
+    expect(results.map((r) => r.pass)).toEqual([true, false]);
+    expect(reads()).toBeGreaterThan(2);
+  });
+
+  it('a rect assert between them reads for itself, and the element assert after it shares that read', async () => {
+    const { fake, reads } = counted();
+    const rect: AssertSpec = { element: { id: 'title' }, rect: { x: 0, frameWidth: 1000 } };
+    await new Verifier(fake, FAST).assertAll([title, rect, title]);
+    expect(reads()).toBe(2);
   });
 
   it('a miss on the handed tree reads fresh: the value changed after the first assert\'s read is found', async () => {
@@ -84,7 +126,7 @@ describe('Verifier — the read hand-off', () => {
     it(`a ${kind} assert never takes the hand-off`, async () => {
       const { fake } = counted();
       const handOff = new ReadHandOff();
-      const take = vi.spyOn(handOff, 'take');
+      const takes = [vi.spyOn(handOff, 'take'), vi.spyOn(handOff.forVerdict, 'take')];
       const verifier = new Verifier(fake, {
         ...FAST,
         handOff,
@@ -92,9 +134,9 @@ describe('Verifier — the read hand-off', () => {
         baselineDir: '/nonexistent-averi-baselines',
       });
       await verifier.assert(title);
-      take.mockClear();
+      for (const take of takes) take.mockClear();
       await verifier.assert(spec).catch(() => undefined);
-      expect(take).not.toHaveBeenCalled();
+      for (const take of takes) expect(take).not.toHaveBeenCalled();
     });
   }
 

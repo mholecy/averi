@@ -524,7 +524,7 @@ export class FlowEngine {
   /** The session this run counts its wipes toward (EngineOptions.session). */
   private readonly session: EngineSession;
   private secrets = new Set<string>();
-  /** "Is a wipe ahead?" for the second look's hold (flow/wipes-ahead.ts#WipesAhead, ADR 0033). */
+  /** "Is a wipe ahead?" for the second look's hold (ADR 0033) and the shared read (`verdictRead`), flow/wipes-ahead.ts. */
   private readonly wipes: WipesAhead;
   /** >0 while inside an `optional` block, whose failures are swallowed by design (see runStep). */
   private swallowDepth = 0;
@@ -1515,6 +1515,7 @@ export class FlowEngine {
       pollMs: this.pollMs,
       timeoutMs: this.assertTimeoutMs,
       handOff: this.handOff,
+      verdictRead: this.verdictRead(),
     });
     const results = await verifier.assertAll(specs);
     for (const r of results) this.log(r.pass ? 'assert PASS' : 'assert FAIL', resultText(r));
@@ -1777,6 +1778,15 @@ export class FlowEngine {
       if (e instanceof KeyboardGuardError) this.log(action, e.traceLine);
       throw e;
     }
+  }
+
+  /**
+   * How a verdict takes the kept read: shared (`forVerdict`) — or, with a wipe after the running rung, once. A rung that
+   * only looks spends its time in its reads, and the state may arrive in that time: shared, they would bring the wipe
+   * nearer by a read each (ADR 0030, amendment A247).
+   */
+  private verdictRead(): FirstSample {
+    return this.wipes.noneAfterRunning() ? this.handOff.forVerdict : this.handOff;
   }
 
   /**

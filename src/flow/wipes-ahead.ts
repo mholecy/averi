@@ -26,7 +26,16 @@ export class WipesAhead {
 
   /** No wipe in rungs[i..] (transitive) and none ahead in any enclosing ladder. */
   noneAheadOf(rungs: readonly string[], i: number): boolean {
-    return this.enclosing === 0 && !this.wipeAmong(rungs.slice(i));
+    return this.noneAfterRunning() && !this.wipeAmong(rungs.slice(i));
+  }
+
+  /**
+   * No wipe after the running rung, in its ladder or an enclosing one — true outside every rung. Asked by a step of the
+   * rung: with a wipe after it, the reads it takes are time the state may still arrive in, so it saves none of them
+   * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, amendment A247).
+   */
+  noneAfterRunning(): boolean {
+    return this.enclosing === 0;
   }
 
   /** Runs rung i through fn; every ladder entered inside fn sees rungs[i+1..]'s wipes as ahead. Restores on throw. */

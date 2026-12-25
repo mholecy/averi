@@ -9,6 +9,7 @@ the lab emulator (below).
 Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the optional tap's probe produces and takes
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
+Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
 
 ## Context
 
@@ -38,7 +39,7 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
   `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
   declare — bump an epoch before and after they run.
-- **One-shot** (amended, A84: one exception, the optional probe's `forVerdict`): `take` empties the slot whatever it
+- **One-shot** (amended, A84 and A247: for a settle's first sample only; a verdict takes through `forVerdict`): `take` empties the slot whatever it
   returns. The keyboard guard's re-look inside the same tap, the next assert, the late read of a run of one: all read
   fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
@@ -199,3 +200,20 @@ sighted on the handed read and then not found by the settle — still a skip, wo
 failure came after finding). Such a skip costs the committed tap's budget (tapTimeoutMs) instead of
 `optionalTimeoutMs`, as a fresh sighting that then leaves always did; the handed read widens the window in which the
 interstitial can leave by up to its age.
+
+## Amendment: A247 — verdicts share one read (2026-12-25)
+
+From the review of the 2× plan (docs/plans/2026-12-25-perf-2x-review.md). Counted in fakes; no device run yet.
+
+**Element asserts.** The one-shot `take` made every second passing element assert read afresh: N asserts cost
+ceil(N/2) reads. The element assert now takes through `forVerdict`, as A84's optional probe does, so the element
+asserts that pass within `HANDOFF_MAX_AGE_MS` of the read's end cost one read: 3 or 4 in a row, 2 → 1. A pass never
+extends the age. A miss still reads fresh, and that read replaces the kept one. `absent`, `rect`, `color`, `ocr` and
+`screenshot` asserts take nothing, as before. The asserts of one call now judge one screen where they judged several;
+R1 bounds how old it is, unchanged.
+
+**Never nearer to a wipe.** A cheap rung that only looks — asserts the loading screen already satisfies — spends its
+time in its reads, and the state may arrive meanwhile. With three asserts in such a rung, 2.3 s reads and a state that
+arrives at 5 s, sharing alone made the ladder give up at 4.6 s and run its `clearState` rung, where the base found the
+state at 6.9 s. So while a wipe follows the running rung (`flow/wipes-ahead.ts#WipesAhead.noneAfterRunning`), a flow's
+asserts take the read once, as before. Pinned in tests/flow/read-handoff-wipe.test.ts.
