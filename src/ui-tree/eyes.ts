@@ -10,7 +10,7 @@ import type { PixelStanding, Scene, Standing } from './standing.js';
 import { judgedScreen, type UsableScreen } from './usable-screen.js';
 
 /**
- * THE EYES — two questions a screenshot answers where the tree cannot, one capture each: does a surface the tree does
+ * THE EYES — two questions a screenshot answers where the tree cannot, one capture each (or one for both, asked of one tree): does a surface the tree does
  * not list lie over a `fully visible` claim's edge, or a clip line cut it (`Eyes.fully`, below), and which of two
  * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin, or a link
  * lying on a row, paints a surface over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first

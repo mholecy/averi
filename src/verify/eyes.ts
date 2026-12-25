@@ -22,12 +22,25 @@ const scaleRefused = (error: string): string => `the screenshot could not be sca
 /**
  * THE EYES' production adapter (ui-tree/eyes.ts has the concept and the triggers): for either question one screenshot,
  * decoded and scaled against the question's tree as every pixel reader's (verify/capture.ts#measuredFrameFor), judged
- * by `judgeEyes` or `judgeOrder` (which judges a clear question by `judgeClear`). Never throws: a screenshot that fails, a png that does not decode, a scale the tree
- * refuses is `unjudged` (every pair `untold`), said why.
+ * by `judgeEyes` or `judgeOrder` (which judges a clear question by `judgeClear`). Never throws: a screenshot that
+ * fails, a png that does not decode, a scale the tree refuses is `unjudged` (every pair `untold`), said why.
+ * Both questions of one tree (`scroll_until`'s round: the order, then the fully claim) are answered from one
+ * screenshot, unless `shares` says no: a flow with a wipe ahead (flow/engine.ts#FlowEngine.handed says why).
  */
-export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | 'viewport'>): Eyes => {
+export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | 'viewport'>, shares: () => boolean = () => true): Eyes => {
+  type Sight = { png: RgbaImage; scale: number };
+  /** The last question's sight, for the other question of the same tree: used once. A failed one is not kept. */
+  let last: { tree: UiNode; by: keyof Eyes; sight: Sight } | undefined;
+  const look = async (tree: UiNode, by: keyof Eyes): Promise<Sight | { why: string }> => {
+    const held = last;
+    last = undefined;
+    if (held !== undefined && held.tree === tree && held.by !== by && shares()) return held.sight;
+    const seen = await sightOf(tree);
+    if (!('why' in seen)) last = { tree, by, sight: seen };
+    return seen;
+  };
   /** The screenshot as `tree` scales it, or why there is none. An Android capture is raw pixels (D19): no decode. */
-  const look = async (tree: UiNode): Promise<{ png: RgbaImage; scale: number } | { why: string }> => {
+  const sightOf = async (tree: UiNode): Promise<Sight | { why: string }> => {
     let shot: Shot;
     try {
       shot = await captureShot(adapter);
@@ -46,12 +59,12 @@ export const eyesOn = (adapter: Pick<DeviceAdapter, 'screenshot' | 'capture' | '
   return {
     async fully(question) {
       if (question.edges.length === 0) return { sees: 'own' };
-      const seen = await look(question.tree);
+      const seen = await look(question.tree, 'fully');
       // A failure before any edge is judged is said as ui-tree/eyes.ts#unseen says it.
       return 'why' in seen ? unseen(question, seen.why) : judgeEyes(seen.png, seen.scale, question);
     },
     async order(question) {
-      const seen = await look(question.tree);
+      const seen = await look(question.tree, 'order');
       return 'why' in seen ? untoldAll(question, seen.why) : judgeOrder(seen.png, seen.scale, question);
     },
   };
