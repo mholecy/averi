@@ -153,9 +153,9 @@ question:
   amendments) and a masked reading said by its length).
 - **Reading and waiting** — `read-tree.ts`: the read seam (`readTreeOrMiss`, `readTreeOrThrow`; a failure no wait cures
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
-  counts the read, with no floor under a settle where the read itself settles, ADR 0029; a `PollObserver` is told each
+  counts the read, but a settle's is whole after a read by Android's reader, ADR 0029; a `PollObserver` is told each
   fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the last read handed to the next poll only as a first sample
-  or a positive verdict, which leaves it for the next verdict; a fill's and a scroll's only as a first sample, on Android, ADR 0030).
+  or a positive verdict, which leaves it for the next verdict, ADR 0030).
 - **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
   (`screenIdentity`, `sameScreen`) and whether the strokes between them replaced it (`screenChangedUnder`,
   `ScreenChange`, ADR 0018's amendments: a screen frame's or a framework's id names no screen, a page swapped inside a
@@ -400,7 +400,8 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     openDeepLink(url): AppHolder
     screenshot(): Png
     capture?(): ScreenCapture         // Android's raw pixels (ADR 0035)
-    uiTree(opts?: {settle?}): UiNode  // normalized; `settle`: one re-read of an unreadable first read
+    uiTree(opts?: {settle?, unhurried?}): UiNode   // normalized; `settle`: one re-read of an unreadable first read;
+                                      // `unhurried`: Android by the dump, while a wipe is ahead (ADR 0033)
     viewport(opts?: {fresh?}): DeviceScreen   // memoized (adapters/viewport-memo.ts); `fresh` re-reads
     tap(x, y), longPress, swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
     typeable                          // which characters typeText can type (ADR 0037)
@@ -408,6 +409,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     keyboard?: KeyboardOracle         // Android: state(), witness(), panels(band) — never throw
     keyboardAdvice?: string           // iOS: why this adapter cannot hide a keyboard, quoted verbatim
     dragSpeed?, treeReadSettles?, settleCadenceMs?, typingDelivery?   // measured platform facts
+    snapshotEndsRead?(tree), lastPress?()   // Android: did the reader give this tree; averi's last press (ADR 0050)
     logs(lastSeconds): string[]       // counted back on the device's clock (Android: one logcat, its sh does the sum)
     isAppRunning(appId): boolean      // the appAlive line (§8)
     dispose?()                        // the adapter's hop of the shutdown chain
@@ -442,7 +444,15 @@ byte for detectors.
   An "Open with" chooser in front: `android-chooser.ts` (ADR 0041).
 - Capture: raw RGBA gzipped on the device, PNG encoded on the host only where one leaves the process (ADR 0035);
   `screenshot-bytes.ts` judges any capture's bytes before anyone above sees them.
-- Tree: `uiautomator dump`, which waits for the screen at rest (`treeReadSettles`).
+- Tree: a reader kept on the device (`android-reader.ts#AndroidReader`, ADR 0050), or `uiautomator dump` where there is
+  none (API below 33, `AVERI_ANDROID_READER=off`), where it failed, and while a wipe is ahead. Both wait for the screen
+  at rest (`treeReadSettles`) and give the same XML. The adapter's one adb runner reports every command that does not
+  say it only asks as an action, and the reader's quiet second starts a second after the last one's end, so no look is
+  earlier than a dump's.
+  `android-reader-protocol.ts` is the host's side of the pipe, `android-reader-jar.ts` the generated jar of
+  `android-reader/AveriReader.java` (`npm run build:android-reader`).
+- `press-memory.ts`: the last press, however it was sent. By the reader's fast reads the next one is held until the
+  screen has answered it (`interact/resolve.ts#PRESS_ANSWER_MS`, ADR 0050).
 - Input: `adb shell input`; `input text` types printable ASCII only (`typeable`), and `input-text.ts` says what it does
   with a control character.
 

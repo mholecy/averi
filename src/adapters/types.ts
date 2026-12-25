@@ -1275,6 +1275,16 @@ export interface TreeSourceFallback {
   readonly note: string;
 }
 
+/**
+ * averi's last press on a device (DeviceAdapter.lastPress): when it ended (util/clock.ts#monotonicNow), where — absent for
+ * the enter key —, and the tree it was made on: absent when none had been read just before it, or averi acted since.
+ */
+export interface LastPress {
+  readonly endedAt: number;
+  readonly at?: Point;
+  readonly on?: UiNode | undefined;
+}
+
 export interface DeviceAdapter {
   readonly platform: Platform;
   /** Reinstall triggers the app's login requirement — intentional. */
@@ -1340,6 +1350,10 @@ export interface DeviceAdapter {
    * or (Android) with a dump cut short (android.ts#AndroidAdapter.uiTree).
    * Pollers leave it off — their interval already is the retry.
    *
+   * `unhurried`: a read before an app's data may be wiped (flow/wipes-ahead.ts) takes the time it takes with no faster
+   * source beside it, since a wipe that comes sooner may cut off what the app is still writing (ADR 0033). Android:
+   * `uiautomator dump` itself (ADR 0050). An adapter with one source ignores it.
+   *
    * A failed read throws; the read loops above treat that as a miss and read
    * again (ui-tree/read-tree.ts#readTreeOrMiss) — except a
    * PersistentReadError (above, D21: a failure no wait cures, idb's wedged
@@ -1350,7 +1364,7 @@ export interface DeviceAdapter {
    * message. An adapter throws one only for a state that a re-read, a
    * relaunch or a re-run reach flow cannot end.
    */
-  uiTree(opts?: { settle?: boolean }): Promise<UiNode>;
+  uiTree(opts?: { settle?: boolean; unhurried?: boolean }): Promise<UiNode>;
 
   /**
    * Visible screen size in the SAME units as uiTree rects (Android: pixels,
@@ -1459,19 +1473,17 @@ export interface DeviceAdapter {
    * so the read after a stroke shows where the stroke left the content, not a frame of it still moving. `scroll_until`
    * then takes that read as the settled one (interact/scroll-rounds.ts#RoundRules.readSettles, ADR 0021 decision 7):
    * a stop judged on it is reported at once, with no confirming read, and no settle pause is spent between the stroke
-   * and the read (interact/scroll.ts). A settle puts no floor under the pause between two such reads
-   * (ui-tree/read-tree.ts#PollOptions.noFloorWhereReadSettles): each has its own wait. In a flow with a wipe still
-   * ahead it keeps the floor (interact/resolve.ts#SettleOptions.keepFloor). A flow's `fill` and `scroll_until` offer
-   * their last read to the next settle only under it (flow/engine.ts#FlowEngine.offerToSettle). A platform fact, so the adapter's — which
-   * tree source waits and how long the platform's strokes carry on are the platform's; the scroll is
-   * platform-agnostic.
+   * and the read (interact/scroll.ts). A settle needs no floor under its pause after such a read
+   * (ui-tree/read-tree.ts#PollOptions.floorByRead; `snapshotEndsRead` has the exception). A platform fact, so the adapter's — which tree
+   * source waits and how long the platform's strokes carry on are the platform's; the scroll is platform-agnostic.
    *
-   * Set by Android only: `uiautomator dump` snapshots only once the app has been quiet, and its strokes are drags
-   * (`dragSpeed`) — the source, the measurements and the residual are adapters/android.ts#treeReadSettles's and ADR
-   * 0021 decision 7's. Absent on iOS: neither WDA's /source nor idb's describe-all waits (SETTLE_CONFIRM_READS has the
-   * fling a WDA read caught). A tree source that snapshots at once — a
+   * Set by Android only: `uiautomator dump` and averi's reader in its place (ADR 0050) snapshot only once the app has
+   * been quiet, and its strokes are drags (`dragSpeed`) — the source, the measurements and the residual are
+   * adapters/android.ts#treeReadSettles's and ADR 0021 decision 7's. Absent on iOS: neither WDA's /source nor idb's
+   * describe-all waits (SETTLE_CONFIRM_READS has the fling a WDA read caught). A tree source that snapshots at once — a
    * persistent accessibility service answering from its cache — must not set it, whatever the platform: the read
-   * after its stroke is any frame of the motion.
+   * after its stroke is any frame of the motion. Android's reader is persistent too and may: it waits out the same
+   * second, counted from the end of averi's last action at the earliest, and clears its cache.
    */
   readonly treeReadSettles?: true;
   /**
@@ -1485,11 +1497,24 @@ export interface DeviceAdapter {
    * from a measured run of that source (back-to-back reads through real motions, the settle replayed at each
    * cadence). The fact is the tree SOURCE's — where in a read its snapshot falls — so IosAdapter forwards its source's
    * (ios-tree-source.ts#IosTreeSource.settleCadenceMs): idb's describe-all, 300 (IDB_SETTLE_CADENCE_MS); WDA's
-   * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none, and needs none: after a
-   * 2.2–2.5 s dump, which waits for the screen itself (`treeReadSettles`), a settle has no pause at any cadence up to
-   * the read (150 ms in a flow with a wipe ahead: resolve.ts#SettleOptions).
+   * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none: nothing was
+   * measured below the default, which its settle pauses whole after a read whose snapshot is its end
+   * (`snapshotEndsRead`).
    */
   readonly settleCadenceMs?: number;
+  /**
+   * Whether the read that gave `tree` took its snapshot at its END, having waited for the screen at rest: Android's
+   * reader (ADR 0050). The next one on a quiet screen then answers at once, so what compares two reads has to keep them
+   * apart itself (ui-tree/read-tree.ts#PollOptions.floorByRead, interact/resolve.ts#resolveSettled). Asked of the very
+   * object `uiTree` returned. Absent, and false of a `uiautomator dump`: the read's own length lies between two snapshots.
+   */
+  snapshotEndsRead?(tree: UiNode): boolean;
+  /**
+   * averi's last press on this device, by whichever way it was sent (a tap, a long press, the enter key; a flow's, a
+   * tool's, at a selector or at coordinates), until the app is terminated, installed or its data cleared. What it is for:
+   * interact/resolve.ts#PRESS_ANSWER_MS. No device call. Absent: the next press is not held (iOS).
+   */
+  lastPress?(): LastPress | undefined;
   /**
    * When text sent by `typeText` has reached the focused field
    * (`TypingDelivery`) — the platform fact the fill's retype of a dropped
@@ -1555,7 +1580,8 @@ export interface DeviceAdapter {
 
   /**
    * Release device-bound resources the adapter started (on iOS the WdaServer
-   * behind the wda tree source, and the idb helper). Optional and idempotent.
+   * behind the wda tree source, and the idb helper; on Android the reader of
+   * its trees). Optional and idempotent.
    * It is asked when an adapter is evicted (a rebind must not leak a server
    * driving the old device) and at process shutdown, which AWAITS it — so a
    * returned promise must resolve when the resource is actually released, not

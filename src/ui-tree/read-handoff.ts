@@ -6,8 +6,9 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  * The hand-off of the last tree read to the next poll that may use it
  * (docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md, performance backlog D3).
  *
- * On Android one `uiautomator dump` costs 2.2–2.5 s, and a flow would read the tree again where nothing has happened
- * since the last read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5
+ * A tree read is the slowest thing a flow does (a `uiautomator dump` 2.2–2.5 s; through Android's reader, ADR 0050,
+ * 2 s right after an action and little on a quiet screen), and a flow would read the tree again where nothing has happened since the last
+ * read: the ladder's re-detect after a rung that ended in a `wait:` (D0's cold ensure read `yes` at 8.5
  * s and the re-detect read the same screen again at 10.7 s), a `requires:` state checked right after it was ensured, a
  * `wait:` after a `wait:`, an assert after an assert, the first sample of a tap after a `wait:`. This object keeps
  * that last read and gives it to the next poll as its FIRST round — never as anything else. `pollTree` (read-tree.ts)
@@ -25,18 +26,17 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
  *   `wait:`, an assert, the ladder's detect and its final wait, an optional tap's presence probe, a `branch:`'s arm
  *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is handed to nobody, and it
- *   drops what was kept: the kept read is the LAST read or nothing. One exception, for a settle alone: the step that
- *   took the read offers it once it has succeeded (`offerToSettle`: a flow's fill and scroll_until).
+ *   drops what was kept: the kept read is the LAST read or nothing.
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` calls neither a read nor
  *   a capture (`frame`) bumps an epoch before and after it runs. A read that started before an action and ended after
  *   it carries the older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
- * Three takes:
- * - `forSettle`: a settle's first sample, handed on once. It empties the slot whatever it returns, so a second poll —
- *   the keyboard guard's re-look inside the same tap — reads fresh. The only take an offered read answers.
- * - `take`: a verdict's, once, emptying the slot the same way: in a flow with a wipe still ahead, the read for the
- *   ladder's re-detect and for an element assert, which then share none (flow/engine.ts#FlowEngine.handed says why).
+ * Two takes:
+ * - `take`: handed on once. It empties the slot whatever it returns, so a second poll — the keyboard guard's re-look
+ *   inside the same tap — reads fresh. A settle's first sample is taken so; and, in a flow with a wipe still ahead, so
+ *   is the read for the ladder's re-detect and for an element assert, which then share none
+ *   (flow/engine.ts#FlowEngine.handed says why).
  * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
  *   and the settle after them, may rest on one read (see there).
  *
@@ -50,8 +50,8 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
 export class ReadHandOff implements FirstSample {
   private epoch = 0;
   private depth = 0;
-  /** The last read. `serves`: any take, a settle's alone, or none — nobody has offered it. */
-  private kept: (HandedRead & { epoch: number; serves: 'any' | 'settle' | 'none' }) | undefined;
+  /** The last read, taken inside `producing`. */
+  private kept: (HandedRead & { epoch: number }) | undefined;
   private captured: LastCapture | undefined;
   /** The proxies this hand-off made, so `watch` of one of them returns it as is. */
   private readonly watched = new WeakSet<object>();
@@ -98,7 +98,7 @@ export class ReadHandOff implements FirstSample {
     return { handOff, adapter: handOff.watch(adapter) };
   }
 
-  /** Run `fn` with its successful reads kept for the next take, a verdict's included (nesting is fine). */
+  /** Run `fn` with its successful reads kept for the next take (nesting is fine). */
   async producing<T>(fn: () => Promise<T>): Promise<T> {
     this.depth++;
     try {
@@ -108,25 +108,9 @@ export class ReadHandOff implements FirstSample {
     }
   }
 
-  /**
-   * Offer the last read to the next settle, and to nothing else (ADR 0030, amendment A249): for a step that acts and
-   * has succeeded on that read. The app may change by itself right after — revert the value a fill proved, run on
-   * after a scroll — so no verdict may rest on it; a settle's fresh second read has to agree with it. A read an action
-   * followed is gone already, and a producer's keeps serving any take.
-   */
-  offerToSettle(): void {
-    if (this.kept?.serves === 'none') this.kept.serves = 'settle';
-  }
-
-  /** A verdict's take: the kept read, when it is still eligible — and the slot emptied either way, so handed on once. */
+  /** The kept read, when it is still eligible — and the slot emptied either way: this take hands a read on once. */
   take(): HandedRead | undefined {
-    return this.emptied(this.eligible('verdict'));
-  }
-
-  /** A settle's take, once like `take`: a read offered to a settle (`offerToSettle`) answers it too. */
-  readonly forSettle: FirstSample = { take: () => this.emptied(this.eligible('settle')) };
-
-  private emptied(handed: HandedRead | undefined): HandedRead | undefined {
+    const handed = this.eligible();
     this.kept = undefined;
     return handed;
   }
@@ -136,12 +120,12 @@ export class ReadHandOff implements FirstSample {
    * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
    * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handed), the
    * element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
-   * last read for the next verdict, or for the settle whose `forSettle` empties the slot. Any read or action in between
+   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between
    * empties or replaces it, and the age runs from the read's end whoever took it: no pass extends it. Never for a
    * settle, which must not meet one snapshot twice. With a wipe still ahead in a flow only the optional probe takes so:
    * the re-detect and the element assert use `take`, the entry detect and a `wait:` take nothing.
    */
-  readonly forVerdict: FirstSample = { take: () => this.eligible('verdict') };
+  readonly forVerdict: FirstSample = { take: () => this.eligible() };
 
   /**
    * How a verdict shares the kept read, for the flow engine and the Verifier alike: it leaves the read for the next
@@ -157,14 +141,10 @@ export class ReadHandOff implements FirstSample {
     return this.captured;
   }
 
-  /**
-   * The kept read when it may serve `taker`, no action began or ended since it started and it ended at most
-   * HANDOFF_MAX_AGE_MS ago.
-   */
-  private eligible(taker: 'verdict' | 'settle'): HandedRead | undefined {
+  /** The kept read when no action began or ended since it started and it ended at most HANDOFF_MAX_AGE_MS ago. */
+  private eligible(): HandedRead | undefined {
     const kept = this.kept;
     if (kept === undefined || kept.epoch !== this.epoch) return undefined;
-    if (kept.serves !== 'any' && kept.serves !== taker) return undefined;
     if (monotonicNow() - kept.endedAt > HANDOFF_MAX_AGE_MS) return undefined;
     return { tree: kept.tree, startedAt: kept.startedAt, endedAt: kept.endedAt };
   }
@@ -191,7 +171,7 @@ export class ReadHandOff implements FirstSample {
     try {
       const tree = await fn();
       // The epoch is the one at the read's START: every take refuses it if any action began or ended since.
-      this.kept = { tree, startedAt, endedAt: monotonicNow(), epoch, serves: producing ? 'any' : 'none' };
+      this.kept = producing ? { tree, startedAt, endedAt: monotonicNow(), epoch } : undefined;
       return tree;
     } catch (e) {
       this.kept = undefined;
@@ -208,9 +188,9 @@ export interface LastCapture {
 /**
  * How long after a read ENDED it may still be handed on: 1 s. The bound is on staleness the hand-off adds over the
  * fresh read it replaces. Within one run the consumer follows its producer within milliseconds (a log line, a step
- * dispatch), so the bound only bites when something slow and silent ran between them; a second is under half an
- * Android dump, the read it saves. A `uiautomator dump` snapshots after its ~1 s idle wait inside a ~2.3 s call, so a
- * handed Android tree shows the screen ≤ ~2.3 s before it is taken; the fresh read would have shown it ~1 s after.
+ * dispatch), so the bound only bites when something slow and silent ran between them. A `uiautomator dump` snapshots
+ * after its ~1 s idle wait inside a ~2.3 s call, so a tree handed on from one shows the screen ≤ ~2.3 s before it is
+ * taken; Android's reader (ADR 0050) snapshots at the end of its read, so one from it is a second old at most.
  */
 export const HANDOFF_MAX_AGE_MS = 1_000;
 
@@ -226,8 +206,8 @@ export const HANDOFF_MAX_AGE_MS = 1_000;
  *   constants. A few change once, at the adapter's first tree read, and are read as they stand when used: under iOS
  *   `treeSource: auto` (A41a) `typeable`, `settleCadenceMs` and `fallback` follow the source that read
  *   chose. Reading one asks the device nothing either way, which is all this record classifies.
- * `noteDroppedTail` is classed `reads`: it asks nothing of the device and changes nothing it shows (it tells the
- * adapter how to type from then on), so the kept read stands across it.
+ * `noteDroppedTail`, `snapshotEndsRead` and `lastPress` are classed `reads`: they ask nothing of the device and change
+ * nothing it shows (the first tells the adapter how to type from then on), so the kept read stands across them.
  */
 export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 'reads' | 'acts' | 'fact'> = {
   platform: 'fact',
@@ -250,6 +230,8 @@ export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 're
   dragSpeed: 'fact',
   treeReadSettles: 'fact',
   settleCadenceMs: 'fact',
+  snapshotEndsRead: 'reads',
+  lastPress: 'reads',
   typingDelivery: 'fact',
   typeable: 'fact',
   fallback: 'fact',

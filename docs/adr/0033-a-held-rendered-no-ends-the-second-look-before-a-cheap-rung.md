@@ -10,7 +10,7 @@ the `UpdatesFrequently` trait → `progress`, so SwiftUI's ProgressView stops a 
 below; commits 9559a7f9, d0f69f85, merge f0bf0d70). Amended 2026-11-11 (A31, A7's slice B): the hold learns of a
 failed read from `pollTree`'s observer, not through a wrapper of the adapter — the section "A poll observer". Amended
 2026-12-03 (D50/D37: a second, trait-less spelling of idb's spinner and no label test — the section "idb's spinners
-measured").
+measured"). Amended 2026-12-25 (A255: every read with a wipe ahead is a dump on Android — the last section).
 
 ## Context
 
@@ -235,3 +235,13 @@ Risks, accepted:
 
 Pinned in tests/adapters/ios-tree-source.test.ts ("idb's two spellings of a spinner") and
 tests/adapters/ios-lab-disabled-spinner.test.ts (the lab's captures through both readers, and the hold).
+
+## Amendment: with a wipe ahead Android reads by the dump (2026-12-25, A255)
+
+A state that arrives by itself saves the app from the wipe, so no read may end sooner than it did while each took 2 s.
+Android's reader (ADR 0050) answers 2 s after an action, and at once on a screen already quiet. So while `flow/wipes-ahead.ts#WipesAhead` says that a wipe is
+ahead, `flow/unhurried.ts#unhurriedBefore` asks every tree read of the flow as `unhurried`, and `AndroidAdapter` answers
+it with `uiautomator dump` itself. Here a ladder's own entry detect, its second look and its re-detects do count the
+rungs that follow them, and a `branch:`'s poll counts its arms. Nothing else of the timing changed:
+tests/flow/wipe-timing.test.ts keeps its table of when each read starts and when the wipe comes, and holds that none of
+those reads was a hurried one. The cost is a dump at the start of a warm ensure whose ladder can wipe.

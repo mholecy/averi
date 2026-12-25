@@ -25,8 +25,8 @@ import { heldText, type ClearFacts, type FillFailure, type LostWhy } from './fil
  *   fill-landing.ts#postFocusReadOf makes one: fillField says which). That
  *   first reading is always of a found field.
  * - `delete`: send `count` deletes (clearText), read the field, hand the
- *   reading back. `reread`: wait one poll cadence, read, hand it back —
- *   nothing is sent. A read that did not find the field is `{ lost }`, and
+ *   reading back. `reread`: wait for deletes that may arrive late
+ *   (fill-type.ts#lateInputPause), read, hand it back — nothing is sent. A read that did not find the field is `{ lost }`, and
  *   ends the clear.
  * - `done` and `fail` end it: `clearStep` throws on any call after them.
  *   `fail` carries the clear-twice FillFailure the driver throws (its words
@@ -87,9 +87,9 @@ export function startClear(placeholder: string | undefined): ClearState {
  *    characters landed at first, measured 2026-08-05), and one read right
  *    after the deletes turned a clear that worked into "the deletes did not
  *    change it". So it is read
- *    once more after the poll cadence (`reread`), and only that second
+ *    once more after that wait (`reread`), and only that second
  *    reading is asked again; otherwise the first answer stands. The cost:
- *    one pollMs and one tree read on every clear that ends on an unchanged
+ *    one wait and one tree read on every clear that ends on an unchanged
  *    reading — every clear of a hinted field whose source names no
  *    placeholder.
  * 4. A reading that holds nothing ends the clear `empty`. Deleted INTO the

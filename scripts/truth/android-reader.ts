@@ -1,247 +1,25 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
+import { READER_PROCESS, ReaderSession, type ReaderChild, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
 import { drawnOverStrip } from '../../src/ui-tree/draw-order.js';
-import { jvmDirs } from './batch/lab-lines.js';
 import type { Exec } from './lab-device.js';
 
 /**
- * The host's side of backlog A251's spike: the reader (scripts/truth/android-reader/AveriReader.java, which states the
- * protocol) built, started through `adb shell`, asked for trees, ended; and its tree compared with `uiautomator dump`'s.
- * measure-reader.ts runs the legs. Nothing here is shipped or read by src/.
+ * What measure-reader.ts needs around the shipped reader (src/adapters/android-reader-protocol.ts talks to it): the
+ * readers of a run and the file it pushed, ended and removed; and a reader's tree compared with `uiautomator dump`'s.
  */
 
-const SOURCE = fileURLToPath(new URL('./android-reader/AveriReader.java', import.meta.url));
-const MAIN = 'dev.averi.reader.AveriReader';
-
-// --- the build ---
-
-/** The newest of an SDK folder's entries by their version (`android-37.0`, `36.0.0`), or undefined. */
-export function newest(names: readonly string[]): string | undefined {
-  const version = (n: string) => (n.match(/\d+/g) ?? []).map(Number);
-  return names
-    .filter((n) => /^(android-)?\d+(\.\d+)*$/.test(n))
-    .sort((a, b) => {
-      const [x, y] = [version(a), version(b)];
-      for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
-      return 0;
-    })
-    .pop();
-}
-
-/** The JDK d8 and javac run under: JAVA_HOME when it holds a javac, else the first of version 11 or newer in the JVM folders. */
-export function jdkHome(javaHome: string | undefined, dirs: readonly string[], list: (dir: string) => readonly string[], has: (path: string) => boolean): string | undefined {
-  const homes = dirs.flatMap((dir) => list(dir).filter((n) => n.endsWith('.jdk') && Number(/\d+/.exec(n)?.[0]) >= 11).sort().map((n) => join(dir, n, 'Contents', 'Home')));
-  return [...(javaHome ? [javaHome] : []), ...homes].find((home) => has(join(home, 'bin', 'javac')));
-}
-
-const listed = (dir: string): string[] => (existsSync(dir) ? readdirSync(dir) : []);
-
-/** The reader compiled and dexed into `out`: the jar app_process loads. `run` runs a tool with an env. */
-export async function buildReader(out: string, run: (file: string, args: string[], env: NodeJS.ProcessEnv) => Promise<unknown>, env: NodeJS.ProcessEnv = process.env): Promise<string> {
-  const sdk = env.ANDROID_HOME || join(homedir(), 'Library', 'Android', 'sdk');
-  const [platform, tools] = [newest(listed(join(sdk, 'platforms'))), newest(listed(join(sdk, 'build-tools')))];
-  if (platform === undefined || tools === undefined) throw new Error('the Android SDK has no platform or no build-tools: the reader cannot be built');
-  const jdk = jdkHome(env.JAVA_HOME, jvmDirs(homedir()), listed, existsSync);
-  if (jdk === undefined) throw new Error('no JDK of version 11 or newer: the reader cannot be built');
-  const under = { ...env, JAVA_HOME: jdk, PATH: `${join(jdk, 'bin')}:${env.PATH ?? ''}` };
-  const android = join(sdk, 'platforms', platform, 'android.jar');
-  const classes = join(out, 'classes');
-  const jar = join(out, 'averi-reader.jar');
-  mkdirSync(classes, { recursive: true });
-  await run(join(jdk, 'bin', 'javac'), ['--release', '11', '-nowarn', '-cp', android, '-d', classes, SOURCE], under);
-  const compiled = readdirSync(classes, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.class')).map((f) => join(classes, f));
-  await run(join(sdk, 'build-tools', tools, 'd8'), ['--min-api', '33', '--lib', android, '--output', jar, ...compiled], under);
-  if (!existsSync(jar)) throw new Error('d8 left no jar');
-  return jar;
-}
-
-// --- the protocol ---
-
-export interface Answer {
-  id: string;
-  ok: boolean;
-  facts: Record<string, string>;
-  body: string;
-}
-
-const HEAD = /^averi (\S+) (ok|error)((?: [a-z]+=\S*)*) bytes=(\d+)$/;
-
-/** The answers in a reader's stdout, however its chunks fall; a line that is no answer's head is kept in `noise`. */
-export class Frames {
-  readonly noise: string[] = [];
-  private rest = Buffer.alloc(0);
-
-  push(chunk: Buffer): Answer[] {
-    this.rest = Buffer.concat([this.rest, chunk]);
-    const answers: Answer[] = [];
-    for (;;) {
-      const line = this.rest.indexOf(10);
-      if (line < 0) return answers;
-      const text = this.rest.toString('utf8', 0, line);
-      const head = HEAD.exec(text);
-      if (head === null) {
-        if (text.trim() !== '') this.noise.push(text);
-        this.rest = this.rest.subarray(line + 1);
-        continue;
-      }
-      const end = line + 1 + Number(head[4]);
-      if (this.rest.length < end + 1) return answers;
-      const facts = Object.fromEntries(head[3].split(' ').filter((f) => f !== '').map((f) => [f.slice(0, f.indexOf('=')), f.slice(f.indexOf('=') + 1)]));
-      answers.push({ id: head[1], ok: head[2] === 'ok', facts, body: this.rest.toString('utf8', line + 1, end) });
-      this.rest = this.rest.subarray(end + 1);
-    }
-  }
-}
-
-/** What the reader needs of the `adb shell` child it talks through; a ChildProcess is one. */
-export interface ReaderChild {
-  readonly pid?: number;
-  readonly stdin: { write(text: string): unknown; end(): unknown; on(event: 'error', heard: (e: Error) => void): unknown };
-  readonly stdout: { on(event: 'data', heard: (chunk: Buffer) => void): unknown };
-  readonly stderr: { on(event: 'data', heard: (chunk: Buffer) => void): unknown };
-  on(event: 'close', heard: (code: number | null) => void): unknown;
-  on(event: 'error', heard: (e: Error) => void): unknown;
-  kill(signal: 'SIGKILL'): unknown;
-}
-
-/** The reader's failure: its own word (`busy`, `not-quiet`, `null-root`, …), or the host's: `gone`, `no-answer`. */
-export class ReaderFailure extends Error {
-  constructor(readonly kind: string, message: string) {
-    super(`${kind}: ${message}`);
-  }
-}
-
-/** The device command that runs the reader pushed to `remote`. */
-export const readerCommand = (remote: string, idleMs: number): string => `export CLASSPATH=${remote}; exec app_process / ${MAIN} ${idleMs}`;
-/** A process of the reader as the device's ps and /proc name it. */
-export const READER_PROCESS = 'AveriReader';
-
-export const spawnReader = (serial: string, remote: string, idleMs: number): ReaderChild =>
-  spawn('adb', ['-s', serial, 'shell', readerCommand(remote, idleMs)], { stdio: ['pipe', 'pipe', 'pipe'] });
-
-/** One read: the XML, the `connection` it came by (the reader's count of them), the device's own times (`quiet` the wait, `walk` the walk, events `during` it) and the host's whole time. */
-export interface TreeRead {
-  xml: string;
-  connection: number;
-  connect: number;
-  quiet: number;
-  walk: number;
-  during: number;
-  hostMs: number;
-}
-
-/** How long a request without a wait of its own is given, and how long the child is given to end by itself. */
-const ANSWER_MS = 10_000;
-const END_MS = 2_000;
-/** The longest a read waits for a quiet screen, as `uiautomator dump` does. */
-const MAX_WAIT_MS = 10_000;
-/** The product's rule under test: this long without an accessibility event. */
-export const QUIET_MS = 1_000;
-
-export class AndroidReader {
-  /** The reader's process on the device, and its API level. */
-  devicePid = 0;
-  private readonly frames = new Frames();
-  private readonly waiting = new Map<string, { done: (a: Answer) => void; failed: (e: Error) => void; timer: NodeJS.Timeout }>();
-  private readonly ended: Promise<void>;
-  private gone: ReaderFailure | undefined;
-  private said = '';
-  private next = 0;
+/** A reader's process that counts its reads from the runner's own actions. */
+export class MeasuredReader extends ReaderSession {
   private lastAction: number | undefined;
-
-  private constructor(readonly child: ReaderChild) {
-    child.stdout.on('data', (chunk) => {
-      for (const a of this.frames.push(chunk)) this.settle(a.id, (w) => w.done(a));
-    });
-    child.stderr.on('data', (chunk) => (this.said = (this.said + chunk.toString('utf8')).slice(-2000)));
-    // A write to a child that has gone: its close says it.
-    child.stdin.on('error', () => undefined);
-    this.ended = new Promise((resolve) => {
-      const over = (why: string) => {
-        this.gone ??= new ReaderFailure('gone', `${why}${this.said.trim() === '' ? '' : `: ${this.said.trim()}`}${this.frames.noise.length === 0 ? '' : ` (it printed: ${this.frames.noise.slice(0, 3).join(' | ')})`}`);
-        for (const id of [...this.waiting.keys()]) this.settle(id, (w) => w.failed(this.gone!));
-        resolve();
-      };
-      child.on('close', (code) => over(`the reader ended (exit ${code})`));
-      child.on('error', (e) => over(e.message));
-    });
-  }
-
-  /** The child taken over and its hello heard; one that says none in time is killed. */
-  static async over(child: ReaderChild, helloMs = ANSWER_MS): Promise<AndroidReader> {
-    const reader = new AndroidReader(child);
-    try {
-      reader.devicePid = Number((await reader.answer('hello', helloMs)).facts.pid);
-      return reader;
-    } catch (e) {
-      await reader.close();
-      throw e;
-    }
-  }
-
-  private settle(id: string, how: (w: { done: (a: Answer) => void; failed: (e: Error) => void }) => void): void {
-    const w = this.waiting.get(id);
-    if (w === undefined) return;
-    clearTimeout(w.timer);
-    this.waiting.delete(id);
-    how(w);
-  }
-
-  private answer(id: string, boundMs: number): Promise<Answer> {
-    if (this.gone !== undefined) return Promise.reject(this.gone);
-    return new Promise((done, failed) => {
-      const timer = setTimeout(() => this.settle(id, (w) => w.failed(new ReaderFailure('no-answer', `nothing for ${id} in ${boundMs} ms`))), boundMs);
-      this.waiting.set(id, { done, failed, timer });
-    });
-  }
-
-  async ask(op: string, args: readonly number[] = [], boundMs = ANSWER_MS): Promise<Answer> {
-    const id = `r${++this.next}`;
-    const heard = this.answer(id, boundMs);
-    if (this.gone === undefined) this.child.stdin.write(`${[id, op, ...args].join(' ')}\n`);
-    const a = await heard;
-    if (!a.ok) throw new ReaderFailure(a.facts.kind ?? 'failed', a.body);
-    return a;
-  }
 
   /** The host's action has just ended: the next reads count their quiet from here at the earliest. */
   acted(): void {
     this.lastAction = performance.now();
   }
 
-  /** The tree once the screen has been quiet for `quietMs`; 0 answers at once. */
-  async read(quietMs = QUIET_MS): Promise<TreeRead> {
-    const from = performance.now();
-    const since = this.lastAction === undefined ? -1 : Math.floor(from - this.lastAction);
-    const { facts, body } = await this.ask('read', [quietMs, since, MAX_WAIT_MS], MAX_WAIT_MS + ANSWER_MS);
-    const n = (key: string) => Number(facts[key]);
-    return { xml: body, connection: n('connection'), connect: n('connect'), quiet: n('quiet'), walk: n('walk'), during: n('during'), hostMs: Math.round(performance.now() - from) };
-  }
-
-  async release(): Promise<void> {
-    await this.ask('release');
-  }
-
-  /** Whether it holds UiAutomation now. */
-  async holds(): Promise<boolean> {
-    return (await this.ask('ping')).facts.held === 'true';
-  }
-
-  /** Its stdin ended, which ends it; killed when that does not. */
-  async close(endMs = END_MS): Promise<'ended' | 'killed'> {
-    if (this.gone !== undefined) return 'ended';
-    this.child.stdin.end();
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<'late'>((r) => (timer = setTimeout(() => r('late'), endMs)));
-    const how = await Promise.race([this.ended, late]);
-    clearTimeout(timer);
-    if (how !== 'late') return 'ended';
-    this.child.kill('SIGKILL');
-    return 'killed';
+  override read(quietMs?: number): Promise<TreeRead> {
+    return super.read(quietMs, this.lastAction === undefined ? undefined : performance.now() - this.lastAction);
   }
 }
 
@@ -249,7 +27,7 @@ export class AndroidReader {
 
 /** Every reader a run starts, and the file it pushed: ended and removed together, on a failure or an interrupt too. */
 export class ReaderRun {
-  private readonly live = new Set<AndroidReader>();
+  private readonly live = new Set<MeasuredReader>();
   /** Started, their hello not heard yet. */
   private readonly starting = new Set<ReaderChild>();
   private over = false;
@@ -264,12 +42,12 @@ export class ReaderRun {
   }
 
   /** A reader that lets UiAutomation go after `idleMs` without a request. */
-  async start(idleMs = 60_000): Promise<AndroidReader> {
+  async start(idleMs = 60_000): Promise<MeasuredReader> {
     if (this.over) throw new Error('the run is over: no reader is started');
     const child = this.spawnOne(idleMs);
     this.starting.add(child);
     try {
-      const reader = await AndroidReader.over(child);
+      const reader = await MeasuredReader.over(child);
       this.live.add(reader);
       this.pids.add(reader.devicePid);
       return reader;
@@ -283,7 +61,7 @@ export class ReaderRun {
     this.pids.add(devicePid);
   }
 
-  async end(reader: AndroidReader): Promise<void> {
+  async end(reader: MeasuredReader): Promise<void> {
     await reader.close();
     this.live.delete(reader);
   }

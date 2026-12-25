@@ -36,6 +36,7 @@
   "scripts": {
     "prepublishOnly": "npm run lint && npm test && npm run build",
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc",
+    "build:android-reader": "node --import tsx scripts/build-android-reader.ts",
     "dev": "tsx src/mcp/server.ts",
     "test": "vitest run",
     "test:watch": "vitest",

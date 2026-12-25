@@ -17,7 +17,7 @@
  *
  * The rules it owns:
  * - the poll: READ_BACK_POLLS (five) reads at `pollMs` until the reading lands, never stopping
- *   early on an unchanged mismatch (`pollValue`).
+ *   early on an unchanged mismatch (`pollValue`); further apart where the typing may arrive late (`lateInputPause`).
  * - what is sent again, bounded, in this order:
  *   1. A DROPPED TAIL (docs/bugs/2026-10-19-ios-fill-loses-the-tail-of-its-
  *      text-in-a-react-native-single-line-field.md,
@@ -66,6 +66,7 @@
  */
 
 import { everyNode, INPUT_ROLE, type TypingDelivery, type UiNode } from '../adapters/types.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { heldText, shownText, type Difference, type FieldRead, type FocusUnread, type LostWhy, type OtherInput, type Reformat, type SentAgain } from './fill-facts.js';
 import { landingOf, readingOf, withoutWholeToo, type Expectation, type Landing } from './fill-landing.js';
@@ -100,7 +101,7 @@ export interface TypingIntent extends Expectation {
   pollMs: number;
   /** The field as the newest read before typing found it — left out of the other inputs the typing must not change. */
   field: UiNode;
-  /** When the adapter's typing has reached the field (DeviceAdapter.typingDelivery): whether a tail is typed again (`retypesTail`). */
+  /** When the adapter's typing has reached the field (DeviceAdapter.typingDelivery): whether a tail is typed again (`retypesTail`), how long it is waited for (`lateInputPause`). */
   delivery: TypingDelivery;
 }
 
@@ -129,6 +130,18 @@ export type Typed =
  */
 export const retypesTail = (delivery: TypingDelivery): boolean => delivery === 'on-return';
 
+/**
+ * How far apart two reads START that wait for input which may still be on its way (`may-arrive-late`: Android's IME
+ * queue): as far as they were when each was a 2.2–2.5 s `uiautomator dump` and the pause. Five of them, and the clear's
+ * one re-read, are the time a late character has before the field is wiped and typed again, or is said to have taken
+ * nothing: a faster read (ADR 0050) must not shorten it.
+ */
+export const LATE_INPUT_MS = 3_000;
+
+/** The pause after a read of `readMs` that did not show the input yet. */
+export const lateInputPause = (delivery: TypingDelivery, pollMs: number, readMs: number): number =>
+  delivery === 'may-arrive-late' ? Math.max(pollMs, LATE_INPUT_MS - readMs) : pollMs;
+
 /** How many times a dropped tail is typed again (docs/adr/0023-fill-types-a-dropped-tail-again.md): the second covers a tail the first retype lost a part of. */
 export const MAX_TAIL_RETYPES = 2;
 
@@ -144,7 +157,7 @@ export async function typeAndConfirm(io: FieldIo, intent: TypingIntent): Promise
   await io.type(value);
   // The text the field shows on a read (fill-facts.ts#shownText).
   const textOf = (n: UiNode): string | undefined => shownText(n, intent.isInput);
-  let read = await pollValue(io.read, textOf, landing, intent.pollMs);
+  let read = await pollValue(io.read, textOf, landing, intent);
   const again: SentAgain[] = [];
   const tails = () => again.filter((a) => a.kind === 'tail').length;
   for (;;) {
@@ -208,7 +221,7 @@ export async function typeAndConfirm(io: FieldIo, intent: TypingIntent): Promise
       return { kind: 'missed', observed, again, differs: answer.differs };
     }
     const prior = observed;
-    read = { ...(await pollValue(io.read, textOf, landing, intent.pollMs)), prior };
+    read = { ...(await pollValue(io.read, textOf, landing, intent)), prior };
   }
 }
 
@@ -278,7 +291,7 @@ interface PollEnd {
   landed?: Landing;
 }
 
-/** How many reads `pollValue` takes of the field at most, `pollMs` apart — a round count, not a deadline (ui-tree/read-tree.ts's module doc says why). */
+/** How many reads `pollValue` takes of the field at most, `lateInputPause` apart — a round count, not a deadline (ui-tree/read-tree.ts's module doc says why). */
 const READ_BACK_POLLS = 5;
 
 /**
@@ -300,13 +313,15 @@ async function pollValue(
   read: () => Promise<FieldRead>,
   textOf: (n: UiNode) => string | undefined,
   ok: (observed: string) => Landing | undefined,
-  pollMs: number,
+  { pollMs, delivery }: Pick<TypingIntent, 'pollMs' | 'delivery'>,
 ): Promise<PollEnd> {
   let observed: string | undefined;
   let previous: string | undefined;
   for (let i = 0; i < READ_BACK_POLLS; i++) {
     previous = observed;
+    const from = monotonicNow();
     const found = await read();
+    const readMs = monotonicNow() - from;
     observed = found.node === undefined ? undefined : textOf(found.node);
     const landed = observed === undefined ? undefined : ok(observed);
     if (landed !== undefined) return { observed, steady: false, landed };
@@ -315,7 +330,7 @@ async function pollValue(
     // `lost` rides along as read (undefined: found); typeAndConfirm's `unread` arm keeps it only when set.
     if (observed === undefined && i >= 1) return { observed, steady: false, lost: found.lost };
     // A pause between two reads, never after the last: nothing reads after it.
-    if (i < READ_BACK_POLLS - 1) await sleep(pollMs);
+    if (i < READ_BACK_POLLS - 1) await sleep(lateInputPause(delivery, pollMs, readMs));
   }
   return { observed, steady: observed !== undefined && observed === previous };
 }

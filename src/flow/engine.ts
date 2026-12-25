@@ -50,6 +50,7 @@ import {
 } from './config.js';
 import { asksAbsence, describeCondition, evaluateCondition } from './condition.js';
 import { holdTracker } from './hold-tracker.js';
+import { unhurriedBefore } from './unhurried.js';
 import { WipesAhead } from './wipes-ahead.js';
 import { launchApp, launchedLine, WIPE_LABEL, type EngineSession } from './launch.js';
 import { redactSecrets, resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
@@ -582,8 +583,7 @@ export class FlowEngine {
    * optional tap's presence probe, a `branch:`'s arm poll. TAKERS, each only as the hand-off's rules allow:
    * - as a verdict, a `yes` only: the ladder's entry detect, its re-detect after a rung and a `wait:` (all three only
    *   on a condition that asks no absence), an `assert:` step's element asserts, an optional tap's presence probe;
-   * - as the settle's first sample: a flow's tap and fill. These also take what a `fill:` and a `scroll_until:` offer
-   *   them alone, on Android: the read that proved the value, the read the scroll stopped on (`offerToSettle`).
+   * - as the settle's first sample: a flow's tap and fill.
    * How each takes it, and that less is shared with a wipe ahead, is `handed`'s.
    * Nothing else is handed anything — the second look, the final wait, the salvage and recovery probes, a `branch:`
    * and a scroll read fresh.
@@ -591,7 +591,8 @@ export class FlowEngine {
   private readonly handOff: ReadHandOff;
   /**
    * The device, as `handOff` watches it (ReadHandOff.watch): every device call of the run goes through it, so every
-   * action invalidates what was kept. The adapter the run was given is never used directly.
+   * action invalidates what was kept; and with a wipe ahead its tree reads are unhurried (flow/unhurried.ts). The
+   * adapter the run was given is never used directly.
    */
   private readonly adapter: DeviceAdapter;
 
@@ -600,7 +601,11 @@ export class FlowEngine {
     adapter: DeviceAdapter,
     opts: EngineOptions,
   ) {
-    ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
+    this.wipes = new WipesAhead(cfg);
+    ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(
+      unhurriedBefore(adapter, () => this.wipes.isAhead()),
+      opts.handOff,
+    ));
     // Resolved once per engine so a run cannot type one environment's username
     // and another's password; resolved before any STEP, so a bad name never
     // fails mid-login. The refusal BEFORE any device is the run layer's
@@ -613,7 +618,6 @@ export class FlowEngine {
     this.ensureTimeoutMs = opts.ensureTimeoutMs ?? DEFAULT_ENSURE_TIMEOUT_MS;
     this.optionalTimeoutMs = opts.optionalTimeoutMs ?? 1_500;
     this.reachRecheckMs = opts.reachRecheckMs ?? 2_000;
-    this.wipes = new WipesAhead(cfg);
     this.assertTimeoutMs = opts.assertTimeoutMs;
     this.pinKeyDelayMs = opts.pinKeyDelayMs ?? 300;
     this.eyes = eyesOn(this.adapter, () => this.wipes.noneAfterRunning());
@@ -745,7 +749,10 @@ export class FlowEngine {
     // 0, then each rung's own re-check. Its answer gates a destructive rung.
     // The step before may have read this screen (a `requires:` right after the state it names was ensured, or after a
     // `wait:`): that read answers `yes` or nothing (ADR 0030), so every answer a rung runs on is a fresh read's.
-    let probe = await this.detects(state.detect, 0, { handed: this.handed('entry detect', { cond: state.detect }) });
+    // With a wipe among the rungs, every look between them is unhurried (`looking`; flow/unhurried.ts).
+    const rungs = state.reach ?? [];
+    const looking = (i: number, ...look: Parameters<typeof this.detects>) => this.wipes.lookingBefore(rungs, i, () => this.detects(...look));
+    let probe = await looking(0, state.detect, 0, { handed: this.handed('entry detect', { cond: state.detect }) });
     if (probe.answer === 'yes') {
       this.log(`state ${name}`, 'already active');
       return;
@@ -839,7 +846,7 @@ export class FlowEngine {
         // second look failed.
         const before = probe;
         // Transitive (WipesAhead), unlike `destructive` above (flowItselfIsDestructive). Do not unify the two.
-        probe = await this.detects(state.detect, this.ensureTimeoutMs, {
+        probe = await looking(i, state.detect, this.ensureTimeoutMs, {
           look: 'second look',
           holdMs: this.wipes.noneAheadOf(state.reach, i) ? this.reachRecheckMs : undefined,
         });
@@ -964,7 +971,7 @@ export class FlowEngine {
       // The rung's last read may answer it (ADR 0030): a rung that ended in a `wait:` or an assert, with no action
       // since, read the screen it left — D0's cold ensure read the same screen again 2.2 s later. Taken only as a
       // `yes`, never on a detect that asks an absence; anything else reads fresh.
-      probe = await this.detects(state.detect, grace, {
+      probe = await looking(i + 1, state.detect, grace, {
         handed: this.handed('re-detect', { cond: state.detect, wipeAhead: !this.wipes.noneAfterRung(state.reach, i) }),
       });
       if (probe.answer === 'yes') {
@@ -1418,7 +1425,7 @@ export class FlowEngine {
           const key: ElementSpec = id_pattern !== undefined
             ? { id: id_pattern.replace('{digit}', digit) }
             : { text: text_pattern!.replace('{digit}', digit) };
-          await this.tapSpec(key, this.tapTimeoutMs, true);
+          await this.tapSpec(key, this.tapTimeoutMs, { digit: true });
         }
       } else {
         // One keystroke at a time: auto-advancing multi-box inputs (OTP
@@ -1465,9 +1472,6 @@ export class FlowEngine {
       eyes: this.eyes,
       timeoutMs: timeout === undefined ? undefined : parseDuration(timeout),
     });
-    // The stop's read, for the next step's settle. It may show content still moving: the settle's fresh read differs
-    // where the content moved between the two.
-    this.offerToSettle();
     // ⚠ for a clipped stop, and for one the `unlocated` row qualifies: the
     // input method says a keyboard is up that nothing could place, so "fully
     // visible" is not established either — nor on a flush edge no
@@ -1502,10 +1506,6 @@ export class FlowEngine {
         // tests mock util/sleep instead of threading a test-only option here.
       }),
     );
-    // The read that proved the value, for the next step's settle alone. Offered before the dismissal below: whatever
-    // that sends or reads drops it. The dismissal does not take it as "no keyboard": a keyboard still on its way up when
-    // the value was read back would be left up (ADR 0030, amendment A249).
-    if (filled.readBack.kind === 'landed') this.offerToSettle();
     // The words and their layout are interact/fill-text.ts's, the MCP
     // reply's beside it: what was DONE, never what was asked —
     // `(cleared N characters first)` or `(N deletes sent)` only as
@@ -1586,7 +1586,8 @@ export class FlowEngine {
    * not inside it.
    */
   private async runBranch(arms: StepPayload<'branch'>): Promise<void> {
-    const arm = await this.handOff.producing(() =>
+    // An arm that wipes is ahead of the look that chooses it (flow/unhurried.ts).
+    const poll = () =>
       this.pollUntil(
         async (tree) => {
           for (const a of arms) {
@@ -1597,7 +1598,10 @@ export class FlowEngine {
         },
         this.waitTimeoutMs,
         `any branch condition (${arms.map((a) => describeCondition(a.when)).join(' | ')})`,
-      ),
+      );
+    const arm = await this.wipes.beforeSteps(
+      arms.flatMap((a) => a.do),
+      () => this.handOff.producing(poll),
     );
     this.log('branch', `matched ${describeCondition(arm.when)}`);
     await this.eachStep(arm.do);
@@ -1749,18 +1753,18 @@ export class FlowEngine {
    * in the MCP reply's words (interact/tap.ts#DISABLED_TAP), after the
    * keyboard's and the moved tap's; the tap was sent and the flow goes on.
    * On every tap through here — an optional step's and a type_pin keypad
-   * digit's too: `quiet` suppresses the tap line, not the warning, as it
+   * digit's too: `digit` suppresses the tap line, not the warning, as it
    * leaves the keyboard's `⚠ tap` line (a disabled keypad key is worth seeing).
    *
    * A control inside the target that the tap landed on (tap-judgement.ts#Aim.landsOn) is named in the tap line itself,
    * no `⚠`: a wrapper round its one control is tapped so on purpose.
    */
-  private async tapSpec(spec: ElementSpec, timeoutMs: number, quiet = false): Promise<void> {
+  private async tapSpec(spec: ElementSpec, timeoutMs: number, { digit = false }: { digit?: boolean } = {}): Promise<void> {
     const { disabled, landsOn } = await this.tracingDismissal('⚠ tap', describeElementSpec(spec), () =>
-      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, ...this.handed('settle') }),
+      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, ...this.handed('settle'), ...(digit && { samePlaceAgain: true }) }),
     );
     if (disabled === true) this.log('⚠ tap', DISABLED_TAP);
-    if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
+    if (!digit) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
   }
 
   /**
@@ -1843,29 +1847,17 @@ export class FlowEngine {
       case 'optional probe':
         return wipeAhead ? { ...sharedLook, afterHandedMiss: 'pause' } : sharedLook;
       case 'settle':
-        return { first: this.handOff.forSettle, keepFloor: wipeAhead };
+        return { first: this.handOff, keepFloor: wipeAhead };
     }
   }
 
   /**
    * Whether a step that kept no read before reads were shared keeps one now: the ladder's final wait (ADR 0030,
-   * amendment A247), a fill and a scroll_until (`offerToSettle`). Not with a wipe ahead, for `handed`'s reason. The
-   * final wait takes nothing itself: the last rung's re-detect has just refused the kept read.
+   * amendment A247). Not with a wipe ahead, for `handed`'s reason. The final wait takes nothing itself: the last rung's
+   * re-detect has just refused the kept read.
    */
   private sharesReads(): boolean {
     return this.wipes.noneAfterRunning();
-  }
-
-  /**
-   * The step's last read, offered to the next step's settle and never to a verdict (ReadHandOff.offerToSettle), only
-   * where the tree read itself waits for a quiet screen (`treeReadSettles`: Android). What comes after a settle's last
-   * snapshot goes unseen, and the read saved moves that moment earlier. A dump takes about 2.3 s and snapshots after a
-   * second of quiet, so it still falls well after the typing or the stroke; a fast iOS read would put it 0.5 to 1.25 s
-   * after the typing, where a suggestion list, a late keyboard or a re-flow appears. To be weighed again if Android's
-   * reads become fast (backlog A251).
-   */
-  private offerToSettle(): void {
-    if (this.adapter.treeReadSettles === true && this.sharesReads()) this.handOff.offerToSettle();
   }
 
   /** A state's detect, by name — a SetupError for a name the config does not declare. */

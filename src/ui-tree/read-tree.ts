@@ -152,12 +152,14 @@ export interface PollOptions {
    */
   afterHandedMiss?: 'pause' | 'read';
   /**
-   * No floor under the pause where the adapter's read itself settles (adapters/types.ts#DeviceAdapter.treeReadSettles):
-   * asked by the settle alone (interact/resolve.ts#resolveSettled), whose two snapshots the read then keeps apart. A
-   * poll for a verdict keeps the floor on every adapter: its pause is time the screen may still change in, and the
-   * verdict may be a ladder's last look before a wipe.
+   * The floor under the pause after a read is what keeps that read's snapshot apart from the next one's, asked by the
+   * settle alone (interact/resolve.ts#resolveSettled), which compares the two: the whole cadence where the snapshot was
+   * the read's end (adapters/types.ts#DeviceAdapter.snapshotEndsRead), for the next one on a quiet screen answers at
+   * once; none after any other read that itself settles (`treeReadSettles`: a dump waits its second before it
+   * snapshots). A poll for a verdict keeps the 150 ms on every adapter: its pause is time the screen may still change in,
+   * and the verdict may be a ladder's last look before a wipe.
    */
-  noFloorWhereReadSettles?: boolean;
+  floorByRead?: boolean;
   /** Told of each fresh read, beside what the predicate sees (`PollObserver`). */
   observer?: PollObserver;
 }
@@ -290,17 +292,16 @@ export function readErrorLine(message: string): string | undefined {
 
 /**
  * The least pause between two reads of a poll, for a pollMs at or above it — the rule, why 150, and the one poll
- * without it are `pauseAfterRead`'s.
+ * with another floor are `pauseAfterRead`'s.
  */
 export const SETTLE_FLOOR_MS = 150;
 
 /**
  * The pause `pollTree` sleeps after a round whose read took `readMs`:
  * `min(pollMs, max(floorMs, pollMs − readMs))` (docs/adr/0029-poll-cadence-counts-the-read.md), `floorMs` being
- * SETTLE_FLOOR_MS, or 0 for a settle on an adapter whose read waits for the screen at rest before it snapshots
- * (`PollOptions.noFloorWhereReadSettles`).
+ * SETTLE_FLOOR_MS, or for a settle what the read before it asks (`PollOptions.floorByRead`).
  * Reads START about pollMs apart, rather than pollMs after the previous read ENDS: a read's own cost added on top of
- * every pause would make idb's ~167 ms read turn a 500 ms poll into a ~667 ms one, and Android's 2.2–2.5 s
+ * every pause would make idb's ~167 ms read turn a 500 ms poll into a ~667 ms one, and a 2.2–2.5 s
  * `uiautomator dump` turn it into ~3 s.
  *
  * `readMs` is the READ alone — the `uiTree` call, a failed one included — never the predicate's time: a color or
@@ -310,10 +311,14 @@ export const SETTLE_FLOOR_MS = 150;
  * The settle proof (resolveSettled's "the same rect on two consecutive reads") is about the two SNAPSHOTS those reads
  * took, and a read's cost says nothing about where inside the read its snapshot fell. The gap between two snapshots,
  * per source:
- * - Android: a dump snapshots after its own idle wait of at least a second (AOSP DumpCommand's
- *   `waitForIdle(1000, 10000)`, not measured here), so two are ≥ 1 s apart with no floor, and the settle has none
- *   (but in a flow with a wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device
- *   gone) is fast, and `pollMs − readMs` still paces the next.
+ * - Android's `uiautomator dump` snapshots after its own idle wait of at least a second (AOSP DumpCommand's
+ *   `waitForIdle(1000, 10000)`), so two are ≥ 1 s apart with no floor, and the settle has none (but in a flow with a
+ *   wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device gone) is fast, and
+ *   `pollMs − readMs` still paces the next.
+ * - Android's reader (ADR 0050): the snapshot is the end of the read, after a second without an accessibility event. A
+ *   first read right after an action takes 2 s and the next one, the screen still quiet, milliseconds: so the
+ *   settle pauses the whole cadence, whatever its read took, and two snapshots are at least that far apart; any event
+ *   between them makes the second wait a second more.
  * - idb: the read is short, so the remainder is slept; two snapshots are at least pollMs − the first read apart,
  *   typically ≈ pollMs — for the settle, idb's measured cadence, 300 (ios-tree-source.ts#IDB_SETTLE_CADENCE_MS; the
  *   settle's pollMs is interact/resolve.ts#settleCadence's, docs/adr/0040-the-settle-cadence-is-the-tree-sources.md).
@@ -419,7 +424,7 @@ export interface PollRound {
  * nothing about wording.
  */
 export async function pollTree<T>(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'snapshotEndsRead'>,
   predicate: (
     tree: UiNode,
     round: PollRound,
@@ -427,7 +432,11 @@ export async function pollTree<T>(
   opts: PollOptions,
 ): Promise<PollOutcome<T>> {
   const deadline = monotonicNow() + opts.timeoutMs;
-  const floorMs = opts.noFloorWhereReadSettles === true && adapter.treeReadSettles === true ? 0 : SETTLE_FLOOR_MS;
+  const floorAfter = (tree: UiNode | undefined): number => {
+    if (opts.floorByRead !== true) return SETTLE_FLOOR_MS;
+    if (tree !== undefined && adapter.snapshotEndsRead?.(tree) === true) return opts.pollMs;
+    return adapter.treeReadSettles === true ? 0 : SETTLE_FLOOR_MS;
+  };
   let readError: Error | undefined;
   let treesRead = 0;
   let undecidedTree: UiNode | undefined;
@@ -449,7 +458,7 @@ export async function pollTree<T>(
       // less what has passed since it ended — nothing, for a span that ends after now (a `first` stamped on another
       // clock than monotonicNow): never a longer pause.
       const sinceEnded = Math.max(0, monotonicNow() - handed.endedAt);
-      await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt, floorMs) - sinceEnded));
+      await sleep(Math.max(0, pauseAfterRead(opts.pollMs, handed.endedAt - handed.startedAt, floorAfter(handed.tree)) - sinceEnded));
     }
   }
   for (;;) {
@@ -467,6 +476,6 @@ export async function pollTree<T>(
       if (verdict !== undefined && verdict !== Undecided) return { timedOut: false, value: verdict };
     }
     if (monotonicNow() >= deadline) return { timedOut: true, readError, treesRead, undecidedTree, lastTree };
-    await sleep(pauseAfterRead(opts.pollMs, readMs, floorMs));
+    await sleep(pauseAfterRead(opts.pollMs, readMs, floorAfter(read.tree)));
   }
 }

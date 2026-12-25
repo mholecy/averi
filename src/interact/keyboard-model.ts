@@ -56,8 +56,9 @@ import type { LandsOn } from './tap-judgement.js';
  * emulator: ~0.4 s after `back` the IME insets already read
  * `visible=false` but still carried the keyboard's full frame — the hide
  * animation was running — and ~0.9 s after, the frame was empty. The settle
- * poll that follows adds its own two tree reads on top (a uiautomator dump
- * is about a second each), so this is the floor, not the whole wait: it
+ * poll that follows adds its own two tree reads on top (about 2 s each by a
+ * uiautomator dump; by Android's reader, ADR 0050, the first ends 2 s after
+ * `back` and the next half a second later), so this is the floor, not the whole wait: it
  * keeps the FIRST of those reads from seeing the pre-resize layout twice
  * and calling it settled. On iOS the hide animation's length is still
  * unmeasured — the in-tree model's looks take the same
@@ -68,10 +69,10 @@ import type { LandsOn } from './tap-judgement.js';
  */
 export const KEYBOARD_HIDE_DELAY_MS = 300;
 
-/** The adapter surface the guard and the dismissal need: the tree and the tap (every model), the oracle and the key (the window model), the advice and the drag (the in-tree model's refusal, and its fallback drag — interact/keyboard-dismissal.ts), the screen size (the on-screen rule of the tap's standing, ui-tree/standing.ts#Scene — the tap's and a dismissal's), the settle cadence (every look's resolveSettled, interact/resolve.ts#settleCadence, ADR 0040). */
+/** The adapter surface the guard and the dismissal need: the tree and the tap (every model), the oracle and the key (the window model), the advice and the drag (the in-tree model's refusal, and its fallback drag — interact/keyboard-dismissal.ts), the screen size (the on-screen rule of the tap's standing, ui-tree/standing.ts#Scene — the tap's and a dismissal's), the settle cadence (every look's resolveSettled, interact/resolve.ts#settleCadence, ADR 0040), and which reads end with their snapshot and the last press (the same resolveSettled, ADR 0050). */
 export type KeyboardAdapter = Pick<
   DeviceAdapter,
-  'uiTree' | 'treeReadSettles' | 'tap' | 'swipe' | 'keyboard' | 'keyboardAdvice' | 'pressKey' | 'viewport' | 'settleCadenceMs'
+  'uiTree' | 'treeReadSettles' | 'snapshotEndsRead' | 'lastPress' | 'tap' | 'swipe' | 'keyboard' | 'keyboardAdvice' | 'pressKey' | 'viewport' | 'settleCadenceMs'
 >;
 
 /**

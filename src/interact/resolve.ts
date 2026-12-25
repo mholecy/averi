@@ -1,12 +1,16 @@
-import { type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { everyNode, type DeviceAdapter, type Point, type UiNode } from '../adapters/types.js';
 import { describeElementSpec } from '../ui-tree/element-spec.js';
+import { containsPoint } from '../ui-tree/geometry.js';
 import { lookOn } from '../ui-tree/look.js';
 import { listedText, type NamingPolicy } from '../ui-tree/node-words.js';
 import { dialectOf } from '../ui-tree/dialect.js';
 import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUndecided, presentedAloneHeadline, timeoutError, type Miss } from '../ui-tree/miss.js';
 import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample, type PollOptions } from '../ui-tree/read-tree.js';
+import { treeFingerprint } from '../ui-tree/screen-identity.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
+import { monotonicNow } from '../util/clock.js';
+import { sleep } from '../util/sleep.js';
 import { keyboardMayCoverText, keyboardUp } from './target-text.js';
 
 /**
@@ -210,10 +214,50 @@ export interface SettleOptions extends ResolveOptions {
    */
   afterHandedMiss?: PollOptions['afterHandedMiss'];
   /**
-   * Keep the 150 ms floor under resolveSettled's pause where the read itself settles too. Set by a flow with a wipe
-   * still ahead (flow/engine.ts#FlowEngine.handed): no pause saved brings that nearer.
+   * Keep the 150 ms floor under resolveSettled's pause whatever the read (ui-tree/read-tree.ts#PollOptions.floorByRead).
+   * Set by a flow with a wipe still ahead (flow/engine.ts#FlowEngine.handed): no pause saved brings that nearer. Its
+   * reads are unhurried dumps (flow/unhurried.ts).
    */
   keepFloor?: boolean;
+  /**
+   * The next press may well fall on what the last one did, and mean it: a `type_pin` digit pressed twice. A press on the
+   * same node then waits only on a screen that has not changed (PRESS_ANSWER_MS).
+   */
+  samePlaceAgain?: true;
+}
+
+/**
+ * How long after a press ended the next one waits for the screen to answer it: a press on a screen that shows nothing of
+ * the last one, or on what the last one hit, may be that same press again, a form sent twice, while a request runs
+ * without a word. Two dumps, 2 s each at most, took the second snapshot no later than this after the press, and read
+ * whatever had come by then. A settle by reads whose snapshot is their end
+ * (adapters/types.ts#DeviceAdapter.snapshotEndsRead) would be done sooner, so there it goes on reading until then, and
+ * takes the first two reads that agree once the screen has answered and the target is another (ADR 0050).
+ */
+export const PRESS_ANSWER_MS = 4_000;
+
+/** Whether a press at `at` on `tree` fell on `node`, known by its role and id; without an id by its label, which the press may change. */
+const pressedAs = (tree: UiNode, at: Point, node: UiNode): boolean =>
+  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && (n.identifier !== undefined || n.label === node.label) && containsPoint(n.rect, at));
+
+/**
+ * What is left of PRESS_ANSWER_MS after the adapter's last press, asked of a read just ended that resolved `node`; 0 where
+ * the press was answered. The two trees are compared by what they list (ui-tree/screen-identity.ts#treeFingerprint: each
+ * node's role, texts, id, value and place). A mark alone that changed, a node disabled say, counts as no change: that
+ * can only wait longer. No tree to compare with counts as none too, one of averi's own actions since the press included.
+ * What was pressed is known where the press fell (`pressedAs`): a banner may have moved it since.
+ */
+function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPress'>, samePlaceAgain: boolean): (tree: UiNode, node: UiNode) => number {
+  const press = adapter.lastPress?.();
+  if (press === undefined) return () => 0;
+  const { at, on } = press;
+  let pressedOn: string | undefined;
+  return (tree, node) => {
+    const left = PRESS_ANSWER_MS - (monotonicNow() - press.endedAt);
+    if (left <= 0 || adapter.snapshotEndsRead?.(tree) !== true) return 0;
+    if (on === undefined || (!samePlaceAgain && at !== undefined && (containsPoint(node.rect, at) || pressedAs(on, at, node)))) return left;
+    return treeFingerprint(tree) === (pressedOn ??= treeFingerprint(on)) ? left : 0;
+  };
 }
 
 /**
@@ -275,6 +319,11 @@ export interface ResolvedSettled extends Resolved {
  * The rect comparison restarts whenever a round finds nothing: a node that
  * vanishes and returns has to prove it holds still again.
  *
+ * Two reads that agree are not enough while the adapter's last press is unanswered (PRESS_ANSWER_MS, `unansweredMs`):
+ * the reads go on, and the tree that gives the target is always asked, the late read's too. So a target may come up to
+ * that long after the press, past a shorter `timeoutMs`, as two dumps gave it. A target the answer moved as the time ran
+ * out gets one more read to agree with.
+ *
  * Throws the shared poll-timeout wording, in one of two sentences, so an
  * element that was never on screen does not look like one that would not
  * stop moving:
@@ -305,6 +354,7 @@ export interface ResolvedSettled extends Resolved {
  *   the budget did not find it again)" when it read a tree without it —
  *   "found on the last read" in place of "found once" when an earlier run
  *   had seen it too.
+ *   One that two reads agreed on, but too soon after a press, says that instead of either.
  * The read error, when the last round could not read a tree, rides beneath
  * either so a dead device never looks like a slow screen.
  *
@@ -322,7 +372,7 @@ export interface ResolvedSettled extends Resolved {
  * docs/bugs/2026-10-09-hold-still-timeout-after-one-read-blames-a-moving-element.md
  */
 export async function resolveSettled(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice' | 'settleCadenceMs'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'snapshotEndsRead' | 'lastPress' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice' | 'settleCadenceMs'>,
   target: Target,
   opts: SettleOptions,
 ): Promise<ResolvedSettled> {
@@ -331,6 +381,10 @@ export async function resolveSettled(
   let sighted = false;
   let sightings = 0;
   let run = 0; // consecutive rounds that resolved it, up to the last tree read
+  const unanswered = unansweredMs(adapter, opts.samePlaceAgain === true);
+  let last: { tree: UiNode; node: UiNode } | undefined; // the last fresh read that resolved it, and what it found
+  let agreed = false; // two reads in a row have agreed on its place, too soon after a press
+  let waited = false; // the settle went on for the last press's sake
   const outcome = await pollTree(
     adapter,
     (tree, { handedOn }) => {
@@ -344,47 +398,63 @@ export async function resolveSettled(
         run = 0;
         return undefined;
       }
+      last = { tree, node: resolved.node };
       sighted = true;
       sightings++;
       run++;
       const rect = JSON.stringify(resolved.node.rect);
-      if (rect === lastRect) return { ...resolved, tree };
+      if (rect === lastRect) {
+        if (unanswered(tree, resolved.node) <= 0) return { ...resolved, tree };
+        agreed = waited = true;
+      }
       lastRect = rect;
       return undefined;
     },
     {
       timeoutMs,
       pollMs: settleCadence(adapter, opts),
-      noFloorWhereReadSettles: opts.keepFloor !== true,
+      floorByRead: opts.keepFloor !== true,
       ...(opts.first !== undefined && { first: opts.first }),
     },
   );
   if (!outcome.timedOut) return outcome.value;
   let { readError } = outcome;
-  // A run of one: the last tree read saw it, the one before it did not.
-  if (run === 1) {
+  // A run of one: the last tree read saw it, the one before it did not. Or two agreed too soon after a press, and it may
+  // stand at its new place since. One read past the budget then, and another only where the hold asked for it: once more
+  // when it is not over, once more when the answer it waited for moved the target.
+  let moved = false;
+  while (last !== undefined && run > 0 && (run === 1 || waited)) {
+    // After a read whose snapshot was its end a second one on a quiet screen answers at once: the two are held as far
+    // apart as any two of this settle (PollOptions.floorByRead), and this one past the press's time to be answered.
+    const left = unanswered(last.tree, last.node);
+    waited ||= left > 0;
+    if (adapter.snapshotEndsRead?.(last.tree) === true) await sleep(Math.max(settleCadence(adapter, opts), left));
     const late = await readTreeOrMiss(adapter);
     readError = late.error; // the late read is now the last one
     const resolved = late.tree === undefined ? undefined : resolveNow(late.tree, target, opts);
-    if (late.tree !== undefined && resolved !== undefined && JSON.stringify(resolved.node.rect) === lastRect) return { ...resolved, tree: late.tree };
-    if (resolved === undefined) {
+    if (late.tree === undefined || resolved === undefined) {
       const found = sightings === 1 ? 'found once' : 'found on the last read';
       const after =
-        late.tree === undefined
-          ? `${found}, but no second read came within the budget to confirm its position`
-          : `${found}; the one read after the budget did not find it again`;
+        late.tree !== undefined
+          ? `${found}; the one read after the budget did not find it again`
+          : agreed
+            ? `${found}, but the read after the wait for the last press to be answered failed`
+            : `${found}, but no second read came within the budget to confirm its position`;
       throw timeoutError(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${after})`, timeoutMs, readError), readError);
     }
+    const rect = JSON.stringify(resolved.node.rect);
+    sightings++;
+    if (rect === lastRect) {
+      if (unanswered(late.tree, resolved.node) <= 0) return { ...resolved, tree: late.tree };
+      agreed = waited = true;
+    } else if (waited && !moved) moved = true;
+    else break;
+    lastRect = rect;
+    last = { tree: late.tree, node: resolved.node };
   }
   if (sighted) {
-    throw timeoutError(
-      pollTimeoutMessage(
-        `element ${describeTarget(target)} to hold still (found, but never at the same position in two consecutive reads)`,
-        timeoutMs,
-        readError,
-      ),
-      readError,
-    );
+    const how = agreed ? 'found, but it did not stay where it was until the last press had its time to be answered' : 'found, but never at the same position in two consecutive reads';
+    throw timeoutError(pollTimeoutMessage(`element ${describeTarget(target)} to hold still (${how})`, timeoutMs, readError), readError);
   }
   throw await notFound(adapter, target, { timeoutMs, timeoutFixed: opts.timeoutFixed }, outcome);
 }

@@ -122,7 +122,7 @@ import { pngScale, windowWidth, type PngScale, type WindowWidth } from './scale.
  * decided here, once — and the pixel poll measures a region-only frame
  * only when two consecutive tree reads put the element at the same rect
  * (verify/pixel-poll.ts). The cost is one extra round, about one tree read
- * (~1.5 s for an Android dump), paid only when the whole screen is NOT
+ * (about 2 s for an Android dump, little by its reader, ADR 0050), paid only when the whole screen is NOT
  * still. Two agreeing reads confirm the TREE, not the pixels, and two
  * false-pass windows remain, recorded here:
  * - the tree reports where the element WILL be: iOS AX frames come from the
@@ -134,7 +134,8 @@ import { pngScale, windowWidth, type PngScale, type WindowWidth } from './scale.
  *   colour or text equals the background;
  * - the element moves after the confirming SNAPSHOT, which is earlier than
  *   the read's return: a uiautomator dump snapshots partway through a
- *   ~1.5 s read, and the captures start only after it returns.
+ *   read of about 2 s, and the captures start only after it returns. By
+ *   Android's reader the snapshot is the read's end, and the gap small.
  * Neither is closed by anything in this package; the device checks are in
  * docs/plans/2026-10-05-device-verification-handoff.md.
  *
@@ -496,7 +497,8 @@ type CaptureOptions = {
  *
  * The residual race of png-then-tree: the screen can change BETWEEN the
  * stable pair and the tree read — a toast, a late async render — and on
- * Android that window is a whole uiautomator dump, seconds long. It is
+ * Android that window is a whole uiautomator dump, 2 s long, or the short
+ * read of its reader (ADR 0050). It is
  * rarer than the reverse order's race, which needs only an animation
  * already in flight; this one needs a NEW change to begin after two
  * identical captures. The cheap mitigation — one confirming capture after

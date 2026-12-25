@@ -19,6 +19,13 @@ export const DEFAULT_SCROLL_TIMEOUT_MS = 15_000;
 /** The swipe bound when the caller has none — the MCP scroll_until tool's documented default is derived from it too. */
 export const DEFAULT_MAX_SWIPES = 6;
 
+/**
+ * The pause before a confirming read after a read whose snapshot was its end (DeviceAdapter.snapshotEndsRead): on a quiet
+ * screen the next answers at once, and what is confirmed, a presented screen on its way out say, needs the time that lay
+ * between two dumps (ADR 0050).
+ */
+const CONFIRM_AFTER_MS = 2_000;
+
 export interface ScrollOptions {
   /** Where the CONTENT lies relative to the current view (down = below the fold → finger swipes up). Default down. */
   direction?: Direction;
@@ -30,7 +37,8 @@ export interface ScrollOptions {
   timeoutMs?: number;
   /**
    * Pause before a read that follows a swipe or a confirming step. Default 400. Not spent after a swipe where the
-   * adapter's tree read waits for the screen at rest (DeviceAdapter.treeReadSettles).
+   * adapter's tree read waits for the screen at rest (DeviceAdapter.treeReadSettles), nor before a confirming read after
+   * one by Android's reader (CONFIRM_AFTER_MS).
    */
   settleMs?: number;
   /**
@@ -59,13 +67,13 @@ export interface ScrollOptions {
 
 /**
  * What a scroll needs of a device: the tree, the screen's size, the stroke and how fast it may be drawn (`dragSpeed`),
- * whether its read waits for the screen at rest (`treeReadSettles`), and the keyboard's oracle and advice for the
+ * whether its read waits for the screen at rest (`treeReadSettles`) and ends with its snapshot (`snapshotEndsRead`), and the keyboard's oracle and advice for the
  * round's reading (`readKeyboard`) — nothing it does not use, so a caller with a narrower adapter can scroll, and a
  * reader sees what a scroll can touch.
  */
 export type ScrollAdapter = Pick<
   DeviceAdapter,
-  'uiTree' | 'viewport' | 'swipe' | 'keyboard' | 'keyboardAdvice' | 'dragSpeed' | 'treeReadSettles' | 'focusedWindow'
+  'uiTree' | 'viewport' | 'swipe' | 'keyboard' | 'keyboardAdvice' | 'dragSpeed' | 'treeReadSettles' | 'snapshotEndsRead' | 'focusedWindow'
 >;
 
 /**
@@ -195,8 +203,8 @@ export type ScrollAdapter = Pick<
  *   -133. A target that moved is judged from the new read like any round;
  *   one that never holds still, or a stop at the deadline, is reported with
  *   `settled: false`. Where the tree read itself waits for the screen at
- *   rest (`DeviceAdapter.treeReadSettles`: uiautomator dump's second of
- *   quiet, ADR 0021 decision 7) the read after the stroke IS that further
+ *   rest (`DeviceAdapter.treeReadSettles`: a second without an
+ *   accessibility event, ADR 0021 decision 7) the read after the stroke IS that further
  *   read: the stop is reported on it, and no settle pause comes between.
  *   A fling that carried the target across the frame —
  *   beyond its far edge, after a read saw it short of that — turns the next
@@ -399,12 +407,12 @@ export async function scrollUntilVisible(
       if (durationMs !== undefined) await adapter.swipe(drawn.from, drawn.to, durationMs);
       else if (adapter.dragSpeed === undefined) await adapter.swipe(drawn.from, drawn.to);
       else await adapter.swipe(drawn.from, drawn.to, dragMs(drawn, adapter.dragSpeed, screen.usable.oriented));
-      // Where the tree read itself waits for the screen at rest (`rules.readSettles`, the adapter's treeReadSettles:
-      // the dump's second of quiet), the pause would only be spent before that wait: the read after the stroke is read at once.
-      // A confirming read still pauses first (below) — it is asked for when something other than the stroke's motion
-      // is awaited: a presented screen's hold, a read that failed, a probe's read that moved.
+      // Where the tree read itself waits for the screen at rest (`rules.readSettles`, the adapter's treeReadSettles: a
+      // second without an accessibility event), the pause would only be spent before that wait: read at once.
       if (rules.readSettles) continue;
     }
-    await sleep(settleMs);
+    // Something other than the stroke's motion is awaited: a presented screen's hold, a read that failed, a probe's
+    // read that moved. A failed read left nothing to confirm.
+    await sleep(read.tree !== undefined && adapter.snapshotEndsRead?.(read.tree) === true ? CONFIRM_AFTER_MS : settleMs);
   }
 }

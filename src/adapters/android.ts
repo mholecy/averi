@@ -3,25 +3,29 @@ import { adbShellArgv, shellCommandLine } from './adb-shell.js';
 import { CONTROL_CHAR_RE, controlCharRemedy, inputTextControlFate } from './input-text.js';
 import { NOT_PRINTABLE_ASCII, refusalOf, type Typeable } from './typeable.js';
 import { causeOf, runStart, startSaid, type StartRefused } from './android-start.js';
+import { BUSY_WAIT_MS, type AndroidReader, type TreeAnswer, type TreeOptions } from './android-reader.js';
 import { chooserAlsoInFront, chooserInFocus, chooserSheet } from './android-chooser.js';
+import { PressMemory } from './press-memory.js';
 import { parseUiautomatorXml } from './android-tree-dialect.js';
 import { CHOOSER_FOCUS_COMMAND, DISPLAYS_ARGV, FOCUSED_WINDOW_COMMAND, INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, parseFocusedWindow, parseImeInsets, parseInputShown, panelsBeyond, mayBeBackGesture, parseNavigationBand, parseSideGestureInsets, parseStatusBand, regionNotice, touchableRead, type TouchableRead } from './android-wm.js';
 import { encodePng } from './png-encode.js';
 import { screencapRaw, screenshotPng, type ScreenshotSource } from './screenshot-bytes.js';
 import { ViewportMemo } from './viewport-memo.js';
 import { sleep } from '../util/sleep.js';
+import { monotonicNow } from '../util/clock.js';
 import { formatSeconds } from '../util/duration.js';
-import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SideGestureInsets, type SoftKeyboard, type Stroke, type UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LastPress, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SideGestureInsets, type SoftKeyboard, type Stroke, type UiNode } from './types.js';
 
 const KEYCODES: Record<Key, string> = { back: '4', home: '3', enter: '66' };
 
 /**
- * One adb call's options: its own budget. `typed` is `never` here, so a ShellCallOptions value handed to `adb`,
+ * One adb call's options: its own budget, and `asks`, on a call that only reads the device (runAdb). `typed` is `never` here, so a ShellCallOptions value handed to `adb`,
  * `execOut` or `rawShell` is a type error rather than a mask dropped on the way.
  */
 interface AdbCallOptions {
   timeoutMs?: number;
   typed?: never;
+  asks?: true;
 }
 
 /**
@@ -31,6 +35,7 @@ interface AdbCallOptions {
  */
 interface ShellCallOptions {
   timeoutMs?: number;
+  asks?: true;
   typed?: readonly number[];
 }
 
@@ -38,6 +43,8 @@ interface ShellCallOptions {
 const NULL_ROOT_RE = /null root node/i;
 const NULL_ROOT_RETRY_MS = 1_000;
 const DUMP_TIMEOUT_MS = 15_000;
+/** A dump's words when another process holds UiAutomation, which only one may (AOSP's UiAutomation#connect). */
+const HELD_RE = /already registered/i;
 /**
  * The close tag of a uiautomator dump's root: where android.ts#dumpedTree stops reading, and without which it reads
  * nothing (a dump cut short).
@@ -237,10 +244,17 @@ export class AndroidAdapter implements DeviceAdapter {
   /** What the parser asks before widening a node cut short of its content (types.ts#DrawnOverStrip) — required: the composition root wires it. */
   private readonly drawnOverStrip: DrawnOverStrip;
 
-  constructor(opts: { serial: string; exec?: ExecFn; drawnOverStrip: DrawnOverStrip }) {
+  /** What answers the tree reads in the dump's place (ADR 0050), when the composition root wires one. */
+  private readonly reader: AndroidReader | undefined;
+  /** The trees the reader gave (`snapshotEndsRead`). */
+  private readonly byReader = new WeakSet<UiNode>();
+  private readonly presses = new PressMemory();
+
+  constructor(opts: { serial: string; exec?: ExecFn; drawnOverStrip: DrawnOverStrip; reader?: AndroidReader }) {
     this.serial = opts.serial;
     this.exec = opts.exec ?? defaultExec;
     this.drawnOverStrip = opts.drawnOverStrip;
+    this.reader = opts.reader;
   }
 
   /**
@@ -251,12 +265,21 @@ export class AndroidAdapter implements DeviceAdapter {
    * for `exec-out` adb escapes them itself (see execOut).
    */
   private adb(args: string[], opts: AdbCallOptions = {}) {
-    return this.runAdb(['-s', this.serial, ...args], { timeoutMs: opts.timeoutMs });
+    return this.runAdb(['-s', this.serial, ...args], opts);
   }
 
-  /** The `adb` binary with a complete argv — `typed` indexes this argv (exec's). */
+  /**
+   * The `adb` binary with a complete argv — `typed` indexes this argv (exec's). Every adb call of this adapter goes
+   * through here, and counts as an action, from whose end the reader's next read counts its quiet
+   * (android-reader.ts#AndroidReader.acting), unless it says it only `asks`: a mark forgotten on a new read makes
+   * the next tree wait up to 2 s and holds a press that follows another to 4 s (press-memory.ts#PressMemory.acted), never a
+   * tree read too early.
+   */
   private runAdb(argv: string[], opts: ShellCallOptions) {
-    return this.exec('adb', argv, execOptions(opts.timeoutMs, opts.typed));
+    const run = () => this.exec('adb', argv, execOptions(opts.timeoutMs, opts.typed));
+    if (opts.asks === true) return run();
+    this.presses.acted();
+    return this.reader === undefined ? run() : this.reader.acting(run);
   }
 
   /**
@@ -300,6 +323,7 @@ export class AndroidAdapter implements DeviceAdapter {
 
   async install(appPath: string): Promise<void> {
     await this.adb(['install', '-r', appPath], { timeoutMs: 120_000 });
+    this.presses.forget();
   }
 
   /**
@@ -329,7 +353,10 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   private async launchApp(packageName: string, opts: LaunchOptions): Promise<AppHolder> {
-    if (opts.clearState) await this.shell(['pm', 'clear', packageName]);
+    if (opts.clearState) {
+      await this.shell(['pm', 'clear', packageName]);
+      this.presses.forget(); // A start alone does not: the app may still be running, with its request under way.
+    }
     if (opts.activity === undefined && opts.intent === undefined) {
       // monkey resolves the launcher activity for us, but picks ARBITRARILY
       // when the package declares several (LeakCanary adds one in debug
@@ -409,6 +436,7 @@ export class AndroidAdapter implements DeviceAdapter {
 
   async terminate(packageName: string): Promise<void> {
     await this.shell(['am', 'force-stop', packageName]);
+    this.presses.forget();
   }
 
   async openDeepLink(url: string): Promise<AppHolder> {
@@ -478,28 +506,51 @@ export class AndroidAdapter implements DeviceAdapter {
    */
   private async chooserInFront(): Promise<string | undefined> {
     try {
-      return chooserInFocus((await this.rawShell(CHOOSER_FOCUS_COMMAND, { timeoutMs: CHOOSER_FOCUS_TIMEOUT_MS })).stdout.toString('utf8'));
+      return chooserInFocus((await this.rawShell(CHOOSER_FOCUS_COMMAND, { timeoutMs: CHOOSER_FOCUS_TIMEOUT_MS, asks: true })).stdout.toString('utf8'));
     } catch {
       return undefined;
     }
   }
 
   /**
-   * The chooser's sheet (android-chooser.ts#chooserSheet) from ONE `uiautomator dump`, asked only once chooserInFront
+   * The chooser's sheet (android-chooser.ts#chooserSheet) from ONE tree read (`dumped`), asked only once chooserInFront
    * named the chooser (D55c; ADR 0041's D55c amendment). Its own 5 s bound (CHOOSER_TREE_TIMEOUT_MS), and never
    * uiTree(): its 15 s bound, its settle retry and its diagnosis (an `adb get-state`) are the costs of a read
-   * the caller needs, not of an optional enrichment. ≈ 2–2.5 s on the chooser path only — the ui_snapshot the
-   * advice sends the agent to is the same dump. Never throws: a failed, timed-out, XML-less or cut dump, or a tree that
+   * the caller needs, not of an optional enrichment. ≈ 2–2.5 s by a dump, on the chooser path only — the ui_snapshot the
+   * advice sends the agent to is the same read. Never throws: a failed, timed-out, XML-less or cut dump, or a tree that
    * is not the measured layout, is undefined, and the reply is D55's (or D55b's) byte for byte.
    */
   private async chooserSheetInFront(): Promise<ChooserSheet | undefined> {
     try {
-      const raw = (await this.execOut(['uiautomator', 'dump', '/dev/tty'], { timeoutMs: CHOOSER_TREE_TIMEOUT_MS })).stdout.toString('utf8');
-      const tree = this.dumpedTree(raw);
+      const tree = this.dumpedTree((await this.dumped(CHOOSER_TREE_TIMEOUT_MS, { withinMs: CHOOSER_TREE_TIMEOUT_MS })).said);
       return typeof tree === 'string' ? undefined : chooserSheet(tree);
     } catch {
       return undefined;
     }
+  }
+
+  /** What `uiautomator dump /dev/tty` prints; from the reader where there is one (ADR 0050), else from a dump within `timeoutMs`. */
+  private async dumped(timeoutMs: number, opts: TreeOptions = {}): Promise<TreeAnswer> {
+    const dump = (withinMs = timeoutMs) => this.dump(withinMs);
+    return this.reader === undefined ? { said: await dump(), byReader: false } : this.reader.tree(dump, opts);
+  }
+
+  /**
+   * One dump, all of it within `withinMs`. One refused because another process holds UiAutomation is tried once more when
+   * another averi's idle reader has had the time to let go of it.
+   */
+  private async dump(withinMs: number): Promise<string> {
+    const until = monotonicNow() + withinMs;
+    const once = async (timeoutMs: number) => (await this.execOut(['uiautomator', 'dump', '/dev/tty'], { timeoutMs, asks: true })).stdout.toString('utf8');
+    const retryMs = () => until - monotonicNow() - BUSY_WAIT_MS;
+    try {
+      const said = await once(withinMs);
+      if (!HELD_RE.test(said) || said.includes('<hierarchy') || retryMs() <= 0) return said;
+    } catch (e) {
+      if (!(e instanceof ExecError) || !HELD_RE.test(`${e.stderr}${e.stdout.toString('utf8')}`) || retryMs() <= 0) throw e;
+    }
+    await sleep(BUSY_WAIT_MS);
+    return once(Math.max(1, Math.round(until - monotonicNow())));
   }
 
   /**
@@ -539,7 +590,7 @@ export class AndroidAdapter implements DeviceAdapter {
    */
   async capture(): Promise<ScreenCapture> {
     if (!this.#rawPinned) {
-      const { stdout } = await this.execOut([RAW_SCREENCAP]);
+      const { stdout } = await this.execOut([RAW_SCREENCAP], { asks: true });
       const raw = screencapRaw(stdout, this.screenshotSource(`'${RAW_SCREENCAP}'`));
       if ('image' in raw) return { kind: 'rgba', image: raw.image };
       const bytes = await this.pngScreenshot();
@@ -564,7 +615,7 @@ export class AndroidAdapter implements DeviceAdapter {
 
   /** `screencap -p`: the device's PNG — the capture's fallback (`capture`). */
   private async pngScreenshot(): Promise<Buffer> {
-    const { stdout } = await this.execOut(['screencap', '-p']);
+    const { stdout } = await this.execOut(['screencap', '-p'], { asks: true });
     // exec-out exits 0 with whatever the guest wrote — nothing, or `Killed`,
     // on a dying emulator — so the bytes are judged here (screenshot-bytes.ts).
     return screenshotPng(stdout, this.screenshotSource('screencap -p'));
@@ -579,13 +630,18 @@ export class AndroidAdapter implements DeviceAdapter {
     };
   }
 
-  async uiTree(opts: { settle?: boolean } = {}): Promise<UiNode> {
-    // Dump to stdout; uiautomator appends a status line after the XML.
+  /** Ends the reader; one adapter owns one. */
+  async dispose(): Promise<void> {
+    await this.reader?.dispose();
+  }
+
+  async uiTree(opts: { settle?: boolean; unhurried?: boolean } = {}): Promise<UiNode> {
     let retry: DumpRetry = 'none';
     for (let attempt = 0; ; attempt++) {
       let raw: string;
+      let byReader: boolean;
       try {
-        raw = (await this.execOut(['uiautomator', 'dump', '/dev/tty'], { timeoutMs: DUMP_TIMEOUT_MS })).stdout.toString('utf8');
+        ({ said: raw, byReader } = await this.dumped(DUMP_TIMEOUT_MS, { byDump: opts.unhurried }));
       } catch (e) {
         // adb itself failing is the OTHER offline shape (exit 255, "device
         // '<id>' not found" / "device offline"); a dump that never returns is
@@ -599,7 +655,11 @@ export class AndroidAdapter implements DeviceAdapter {
         throw e;
       }
       const tree = this.dumpedTree(raw);
-      if (typeof tree !== 'string') return tree;
+      if (typeof tree !== 'string') {
+        if (byReader) this.byReader.add(tree);
+        this.presses.read(tree);
+        return tree;
+      }
       const status = raw.trim().slice(0, 200);
       // "null root node" is uiautomator saying the app has no window to dump YET
       // (cold launch, ~2-3 s; mid-animation); a dump cut short lost its tail,
@@ -646,7 +706,7 @@ export class AndroidAdapter implements DeviceAdapter {
     const notOurs = `Not an averi or uiautomator fault. (${dump})`;
     let state: string;
     try {
-      state = (await this.adb(['get-state'], { timeoutMs: GET_STATE_TIMEOUT_MS })).stdout.toString('utf8').trim();
+      state = (await this.adb(['get-state'], { timeoutMs: GET_STATE_TIMEOUT_MS, asks: true })).stdout.toString('utf8').trim();
     } catch (e) {
       // A get-state that did not answer (exec.ts#ExecError.didNotAnswer) has
       // no state to quote: its stderr is node's "Command failed: <cmd>"
@@ -702,8 +762,16 @@ export class AndroidAdapter implements DeviceAdapter {
       `if it repeats, the emulator, not the app, needs attention.`;
   }
 
+  snapshotEndsRead(tree: UiNode): boolean {
+    return this.byReader.has(tree);
+  }
+
+  lastPress(): LastPress | undefined {
+    return this.presses.last;
+  }
+
   async tap(x: number, y: number): Promise<void> {
-    await this.shell(['input', 'tap', String(x), String(y)]);
+    await this.presses.pressing({ x, y }, () => this.shell(['input', 'tap', String(x), String(y)]));
   }
 
   /**
@@ -712,7 +780,7 @@ export class AndroidAdapter implements DeviceAdapter {
    * beside it has a lifetime of its own (`#band`, below).
    */
   private readonly viewportMemo = new ViewportMemo(async () => {
-    const { stdout } = await this.shell(['wm', 'size']);
+    const { stdout } = await this.shell(['wm', 'size'], { asks: true });
     const raw = stdout.toString('utf8');
     // "Physical size: 1080x2280", optionally overridden ("Override size: ...")
     const m = raw.match(/Override size:\s*(\d+)x(\d+)/) ?? raw.match(/Physical size:\s*(\d+)x(\d+)/);
@@ -837,7 +905,7 @@ export class AndroidAdapter implements DeviceAdapter {
     };
     const read = (async () => {
       try {
-        const dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
+        const dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS, asks: true })).stdout.toString('utf8');
         const status = parseStatusBand(dump);
         const navigation = parseNavigationBand(dump);
         const band: SystemBands = { ...(status !== undefined && { statusBand: status }), ...(navigation !== undefined && { navigationBand: navigation }) };
@@ -876,15 +944,15 @@ export class AndroidAdapter implements DeviceAdapter {
   async sideGestureInsets(stroke: Stroke): Promise<SideGestureInsets | undefined> {
     if (!mayBeBackGesture(stroke, await this.viewportMemo.get(), this.#band?.sideGestures)) return undefined;
     try {
-      return parseSideGestureInsets((await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS })).stdout.toString('utf8'));
+      return parseSideGestureInsets((await this.shell(DISPLAYS_ARGV, { timeoutMs: STATUS_BAND_QUERY_TIMEOUT_MS, asks: true })).stdout.toString('utf8'));
     } catch {
       return undefined;
     }
   }
 
   async longPress(x: number, y: number, durationMs = 800): Promise<void> {
-    await this.shell(['input', 'swipe',
-      String(x), String(y), String(x), String(y), String(durationMs)]);
+    await this.presses.pressing({ x, y }, () => this.shell(['input', 'swipe',
+      String(x), String(y), String(x), String(y), String(durationMs)]));
   }
 
   /**
@@ -948,6 +1016,9 @@ export class AndroidAdapter implements DeviceAdapter {
    * the drag speed, 6 of 6 after a 300 ms fling, 4 of 4 after a 100 ms one; the Compose carousel of
    * `carousel-in-list`, stroked sideways as the scroll strokes it, 5 of 5 at the drag speed and 4 of 4 after a 150 ms
    * fling — the content had moved each time.
+   *
+   * The reader (android-reader.ts, ADR 0050) keeps the same rule by its own count: a read answers a second after the last
+   * accessibility event and 2 s after averi's last action ended, whichever is later, 10 s at most. Its snapshot is the end of the read.
    *
    * Residual: content that goes on moving while it raises no accessibility event (a canvas animation, a view moved
    * without telling the framework, a fling still running after a second of silence) can be read mid-motion — the
@@ -1026,7 +1097,9 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   async pressKey(key: Key): Promise<void> {
-    await this.shell(['input', 'keyevent', KEYCODES[key]]);
+    const press = () => this.shell(['input', 'keyevent', KEYCODES[key]]);
+    // Enter submits a form as a press on its button does.
+    await (key === 'enter' ? this.presses.pressing(undefined, press) : press());
   }
 
   /**
@@ -1081,7 +1154,7 @@ export class AndroidAdapter implements DeviceAdapter {
   private async keyboardState(): Promise<SoftKeyboard> {
     let dump: string;
     try {
-      dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
+      dump = (await this.shell(DISPLAYS_ARGV, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS, asks: true })).stdout.toString('utf8');
     } catch {
       return { state: 'unknown' };
     }
@@ -1143,7 +1216,7 @@ export class AndroidAdapter implements DeviceAdapter {
     let out: string;
     try {
       out = (
-        await this.rawShell(INPUT_SHOWN_COMMAND, { timeoutMs: KEYBOARD_WITNESS_TIMEOUT_MS })
+        await this.rawShell(INPUT_SHOWN_COMMAND, { timeoutMs: KEYBOARD_WITNESS_TIMEOUT_MS, asks: true })
       ).stdout.toString('utf8');
     } catch {
       return 'unknown';
@@ -1195,7 +1268,7 @@ export class AndroidAdapter implements DeviceAdapter {
   private async keyboardTouchable(): Promise<TouchableRead> {
     let out: string;
     try {
-      out = (await this.rawShell(TOUCHABLE_COMMAND, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS })).stdout.toString('utf8');
+      out = (await this.rawShell(TOUCHABLE_COMMAND, { timeoutMs: KEYBOARD_QUERY_TIMEOUT_MS, asks: true })).stdout.toString('utf8');
     } catch {
       return { witness: 'unknown', region: undefined };
     }
@@ -1255,7 +1328,7 @@ export class AndroidAdapter implements DeviceAdapter {
    */
   async focusedWindow(): Promise<FocusedWindow> {
     try {
-      return parseFocusedWindow((await this.rawShell(FOCUSED_WINDOW_COMMAND, { timeoutMs: FOCUSED_WINDOW_TIMEOUT_MS })).stdout.toString('utf8'));
+      return parseFocusedWindow((await this.rawShell(FOCUSED_WINDOW_COMMAND, { timeoutMs: FOCUSED_WINDOW_TIMEOUT_MS, asks: true })).stdout.toString('utf8'));
     } catch {
       return { of: 'unknown' };
     }
@@ -1286,7 +1359,7 @@ export class AndroidAdapter implements DeviceAdapter {
     // stderr is empty, so ExecError.stderr is never blank.
     //
     // rawShell (the `||` is the point), the name quoted into it — see adb-shell.ts.
-    const { stdout } = await this.rawShell(`${shellCommandLine(['pidof', packageName])} || true`);
+    const { stdout } = await this.rawShell(`${shellCommandLine(['pidof', packageName])} || true`, { asks: true });
     return stdout.toString('utf8').trim() !== '';
   }
 
@@ -1304,7 +1377,7 @@ export class AndroidAdapter implements DeviceAdapter {
   async logs(lastSeconds: number): Promise<string[]> {
     const back = Math.ceil(lastSeconds);
     if (!(back >= 0)) throw new RangeError(`logs: lastSeconds must be a count of seconds, 0 or more, not ${lastSeconds}`);
-    const { stdout } = await this.rawShell(`logcat -d -T "$(($(date +%s) - ${Math.min(back, LOGS_MAX_BACK_SECONDS)})).000"`);
+    const { stdout } = await this.rawShell(`logcat -d -T "$(($(date +%s) - ${Math.min(back, LOGS_MAX_BACK_SECONDS)})).000"`, { asks: true });
     return stdout.toString('utf8').split('\n').filter((l) => l.trim() !== '');
   }
 }

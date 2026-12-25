@@ -178,7 +178,7 @@ export class FakeAdapter implements DeviceAdapter {
     this.current = start;
   }
 
-  async uiTree(): Promise<UiNode> {
+  async uiTree(_opts?: Parameters<DeviceAdapter['uiTree']>[0]): Promise<UiNode> {
     // A SNAPSHOT, as both real adapters return (each read parses a fresh object
     // graph). Handing out the live screen let a node mutated by a later fake
     // `tap` rewrite what an earlier read "saw", which made the clear-on-focus
