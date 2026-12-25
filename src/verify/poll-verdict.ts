@@ -154,7 +154,7 @@ export interface VerdictPollOptions<M> {
  * a positive verdict or a first sample), so a miss is only ever a fresh read's.
  */
 export async function pollVerdicts<M>(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow'>,
   round: (
     tree: UiNode,
     poll: PollRound,

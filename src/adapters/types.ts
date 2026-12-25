@@ -1459,7 +1459,8 @@ export interface DeviceAdapter {
    * so the read after a stroke shows where the stroke left the content, not a frame of it still moving. `scroll_until`
    * then takes that read as the settled one (interact/scroll-rounds.ts#RoundRules.readSettles, ADR 0021 decision 7):
    * a stop judged on it is reported at once, with no confirming read, and no settle pause is spent between the stroke
-   * and the read (interact/scroll.ts). A platform fact, so the adapter's — which tree source waits and how long the
+   * and the read (interact/scroll.ts). A poll puts no floor under the pause between two such reads
+   * (ui-tree/read-tree.ts#pauseAfterRead): each has its own wait. A platform fact, so the adapter's — which tree source waits and how long the
    * platform's strokes carry on are the platform's; the scroll is platform-agnostic.
    *
    * Set by Android only: `uiautomator dump` snapshots only once the app has been quiet, and its strokes are drags
@@ -1481,8 +1482,8 @@ export interface DeviceAdapter {
    * from a measured run of that source (back-to-back reads through real motions, the settle replayed at each
    * cadence). The fact is the tree SOURCE's — where in a read its snapshot falls — so IosAdapter forwards its source's
    * (ios-tree-source.ts#IosTreeSource.settleCadenceMs): idb's describe-all, 300 (IDB_SETTLE_CADENCE_MS); WDA's
-   * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none, and needs none: a 2.2–2.5 s dump
-   * makes the pause the 150 ms floor at any cadence up to the read + 150.
+   * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none, and needs none: after a
+   * 2.2–2.5 s dump, which waits for the screen itself (`treeReadSettles`), there is no pause at any cadence up to the read.
    */
   readonly settleCadenceMs?: number;
   /**

@@ -312,7 +312,7 @@ export interface ResolvedSettled extends Resolved {
  * docs/bugs/2026-10-09-hold-still-timeout-after-one-read-blames-a-moving-element.md
  */
 export async function resolveSettled(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice' | 'settleCadenceMs'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice' | 'settleCadenceMs'>,
   target: Target,
   opts: SettleOptions,
 ): Promise<ResolvedSettled> {
@@ -481,7 +481,7 @@ function keyboardMissNote(adapter: Pick<DeviceAdapter, 'keyboard' | 'keyboardAdv
  * that fresh look still follows, so a never-found error rests on fresh reads.
  */
 export async function resolvePresent(
-  adapter: Pick<DeviceAdapter, 'uiTree' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice'>,
+  adapter: Pick<DeviceAdapter, 'uiTree' | 'treeReadSettles' | 'focusedWindow' | 'keyboard' | 'keyboardAdvice'>,
   target: Target,
   opts: SettleOptions,
 ): Promise<Resolved> {

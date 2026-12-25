@@ -5,6 +5,7 @@ orchestrator's decision on the owner's standing: fast AND stable). Implemented o
 (the read counted), `3e551237` (the 150 ms floor, R2 pinned), `57017e11` (the rule named `pauseAfterRead`); this
 record `bbfb0244`, `fa1cdedf` and the measurement below.
 Amended 2026-11-02 (D35: the settle's `pollMs` is the adapter's — see the amendment below).
+Amended 2026-12-25 (A247: no floor where the read itself settles — see the amendment below).
 
 ## Context
 
@@ -114,3 +115,19 @@ The settle's `pollMs` defaults to the adapter's `settleCadenceMs` when its calle
 (`interact/resolve.ts#settleCadence`: the caller's `pollMs`, else the fact, else 500). On iOS idb that is 300, a
 measured value; WDA and Android declare none. `pauseAfterRead`, the floor and the run-of-one late read are unchanged.
 The decision, the measurement and the risks are docs/adr/0040-the-settle-cadence-is-the-tree-sources.md.
+
+## Amendment: no floor where the read itself settles (2026-12-25, A247)
+
+The floor keeps two snapshots from lying milliseconds apart. On an adapter whose tree read waits for the screen at rest
+before it snapshots (`treeReadSettles`, Android only: a dump's `waitForIdle(1000, …)`), two snapshots are at least that
+second apart whatever the pause, so `pauseAfterRead` takes a floor of 0 there. An Android round after a dump longer than
+`pollMs` pauses 0 ms where it paused 150. Everything else stands:
+- `pollMs − read` stays, so a read that fails fast (a device gone, before any idle wait) is still followed by the rest
+  of the cadence. A failed read shows no tree, so no proof rests on what followed it.
+- An adapter that does not declare the fact (idb, WDA) keeps the 150 ms.
+- After a handed-on read (ADR 0030) the settle's pause is the same rule, so it is 0 after a slow dump.
+- The run-of-one late read already read back to back on every source.
+
+Risk: R2 again, by up to 150 ms a round: a poll's last read starts that much sooner, a ladder's re-detect included.
+What moves without raising an accessibility event is read as still as it was (ADR 0021 decision 7's residual): the gap
+between two such snapshots shrinks from about 1.15 s + a read's tail to 1 s + the same tail. Not measured on a device.

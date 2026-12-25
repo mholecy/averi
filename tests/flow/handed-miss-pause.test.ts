@@ -6,6 +6,7 @@ import { useVirtualTime } from '../helpers/virtual-time.js';
 import { parseConfig } from '../../src/flow/config.js';
 import { FlowEngine, type RunRequest } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
+import { SETTLE_FLOOR_MS } from '../../src/ui-tree/read-tree.js';
 import { Verifier } from '../../src/verify/assert.js';
 import { FakeAdapter, node, screen } from '../helpers/fake.js';
 
@@ -22,15 +23,17 @@ afterEach(() => {
 });
 
 const READ_MS = 100;
+/** Longer than the poll's 500 ms cadence, so the pause after it is the floor or nothing. */
+const SLOW_READ_MS = 600;
 const part = (id: string, y: number) => node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
 
-/** `go`, and from `lateAt` ms on `late` too; every read costs READ_MS. */
-function device(lateAt: number) {
+/** `go`, and from `lateAt` ms on `late` too; every read costs `readMs`. */
+function device(lateAt: number, readMs = READ_MS) {
   const start = performance.now();
   const fake = new FakeAdapter({ start: screen(part('go', 100)) }, 'start');
   const real = fake.uiTree.bind(fake);
   fake.uiTree = async () => {
-    vi.advanceTimersByTime(READ_MS);
+    vi.advanceTimersByTime(readMs);
     if (performance.now() - start >= lateAt && fake.live().children.length === 1) fake.live().children.push(part('late', 200));
     return real();
   };
@@ -84,6 +87,16 @@ describe('after a handed read that did not answer', () => {
     await run(fake, { flow: 'tap_go' });
     expect(fake.taps).toEqual(['go']);
     expect(sleeps).toEqual([500 - READ_MS]);
+  });
+
+  it('after a slow read a tap\'s settle keeps the 150 ms floor, but where the read itself settles (treeReadSettles)', async () => {
+    await run(device(1e6, SLOW_READ_MS), { flow: 'tap_go' });
+    expect(sleeps).toEqual([SETTLE_FLOOR_MS]);
+    resetSleeps();
+    const settles = Object.assign(device(1e6, SLOW_READ_MS), { treeReadSettles: true as const });
+    await run(settles, { flow: 'tap_go' });
+    expect(settles.taps).toEqual(['go']);
+    expect(sleeps).toEqual([0]);
   });
 
   // Entry read to 100 ms, the rung's wait to 200 and failed; the state shows at 400. One look at 200–300 would hand the

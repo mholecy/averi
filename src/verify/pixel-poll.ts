@@ -553,7 +553,7 @@ export const screenshotFailed = (reason: string, unchecked: Unchecked): string =
  * N s" with the last tree-read error.
  */
 export async function pollPixels(
-  adapter: Pick<DeviceAdapter, 'screenshot' | 'uiTree' | 'viewport' | 'keyboard' | 'keyboardAdvice' | 'focusedWindow'>,
+  adapter: Pick<DeviceAdapter, 'screenshot' | 'uiTree' | 'treeReadSettles' | 'viewport' | 'keyboard' | 'keyboardAdvice' | 'focusedWindow'>,
   spec: PixelPollSpec,
 ): Promise<PollVerdict> {
   const { element, timeoutMs, pollMs, unchecked, measure } = spec;
