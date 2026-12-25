@@ -10,12 +10,13 @@ import type { PixelStanding, Scene, Standing } from './standing.js';
 import { judgedScreen, type UsableScreen } from './usable-screen.js';
 
 /**
- * THE EYES — two questions a screenshot answers where the tree cannot, one capture each (or one for both, asked of one tree): does a surface the tree does
- * not list lie over a `fully visible` claim's edge, or a clip line cut it (`Eyes.fully`, below), and which of two
- * controls the tree lists in reading order is drawn on top — or whether a text in a control's touch margin, or a link
- * lying on a row, paints a surface over it (`Eyes.order`, `pairQuestion`: ADR 0024 and ADR 0026, after the first
- * question's section). A third is asked only of a frame the colour assert captures anyway — whether its region reads as
- * the screen beside it, on a tree that tells no drawn frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
+ * THE EYES — two questions a screenshot answers where the tree cannot, one capture each (or one for both, asked of
+ * one tree): does a surface the tree does not list lie over a `fully visible` claim's edge, or a clip line cut it
+ * (`Eyes.fully`, below), and which of two controls the tree lists in reading order is drawn on top — or whether a
+ * text in a control's touch margin, or a link lying on a row, paints a surface over it (`Eyes.order`,
+ * `pairQuestion`: ADR 0024 and ADR 0026, after the first question's section). A third is asked only of a frame the
+ * colour assert captures anyway — whether its region reads as the screen beside it, on a tree that tells no drawn
+ * frame — and lives with its judge (verify/eyes.ts#apartOfFrame).
  *
  * THE EYES CONFIRM A FULLY CLAIM: the question a `fully visible` stop asks of the screenshot before it is claimed, and
  * the answer — the interface of the concept, here below interact/ (which asks) and verify/ (which looks:

@@ -269,29 +269,46 @@ the tree, the keyboard reading and the frame (`verify/frame-handoff.ts#FrameHand
 everything it remembered, and the assert then polls as before, with its whole timeout and its own words. The round is
 at most `HANDOFF_MAX_AGE_MS` old, counted from the end of its last capture, and a pass on it does not extend that. A
 tree read, an action or another capture drops it. `screenshot`, `rect` and `absent` asserts neither take nor give.
-Nothing is captured up front.
+A pixel assert that is alone, last, or followed by one of another kind hands no verdict on.
 
-Reads: two or four passing colours, 1 tree and 2 captures instead of one tree and two captures each.
+| Passing pixel asserts | before | after |
+|---|---|---|
+| one | 1 tree, 2 captures | the same |
+| two in a row | 2 trees, 4 captures | 1 tree, 3 captures |
+| four in a row | 4 trees, 8 captures | 1 tree, 3 captures |
+| one, then `verify`'s last frame, no contract | 1 tree, 4 captures | 1 tree, 2 captures |
+| two, then `verify`'s last frame, no contract | 2 trees, 6 captures | 1 tree, 3 captures |
 
 **The keyboard.** Android's soft keyboard is in no tree, and the round read it before its frame. The next assert reads
 it once more and takes the frame only when both readings agree on the state and the area; an unread state never agrees.
 That costs what the round it replaces paid for its own reading.
 
-**Not handed on: a round whose assert waited.** The review's row would hand on every passing round. A round's tree is
-read before its frame, and a change in between leaves the two showing different screens. `[ocr of a late text, colour of
-a card]`: the text lands after the second read has its tree and pushes the card down. The text passes on the new frame.
-The card, looked up in the old tree, is measured where the text now is, and passes if the text's background has the
-colour asked for. An assert that waited for a change makes this likely, so its round is kept from the next assert when
-it read more than once, when it first missed on a round handed to it, or when its first two captures differed. The next
-assert then reads for itself.
+**The capture before the tree.** A round's tree is read before its frame, so a change in between leaves the two showing
+different screens. `[title, card red]`: a red banner lands there and pushes the card down. The title passes; the card,
+looked up in the old tree, is measured where the banner now is and passes. Alone, the card has that window once, in its
+own round; on a shared round it had it twice. So where the next spec is a `color` or an `ocr`, the assert takes one
+capture before its first tree, and hands the round on only when that capture equals the settled frame whole. The next
+assert passes on it or not; followed by another pixel assert, it leaves the same round, with no new capture. Swept over
+the time the banner lands, on fakes with each source's costs, the card passes falsely exactly as often as when each
+assert reads for itself: for 1400 ms of arrival times on Android, 550 on WDA, 200 on idb (steps of 50 ms). Without the
+capture it was twice that. The same holds when an element assert waits for a text and the layout shifts 300 ms later.
+
+A capture that equals the frame does not see a screen that changed and came back. Two rules stay for that, each held by
+a test: only the poll's first read is handed on, since after a miss the last tree may be of the screen in between; and
+only when the first two captures agreed.
 
 **`verify`'s last frame.** With no contract, a leg returns the frame its last pixel assert left, under the same age and
-the same drops, the round of an assert that waited included: a picture needs no tree. The app's health is still asked
-after it. With a contract the leg reads and captures as before.
+the same drops. It needs no capture before the tree: no verdict rests on it. The app's health is still asked after it,
+and when the app is not found running the leg captures again, so the picture is of the screen it left. With a contract
+the leg reads and captures as before.
 
 **The eyes** answer both questions of one tree from one screenshot. In a flow with a wipe ahead they take one each, as
 before, for A247's reason. A flow's `assert:` has no pixel asserts, so nothing else here can bring a wipe nearer.
 
-**Residual.** (R4) A change that lands unseen between the tree and the first capture of an assert that did not wait. It
-could always mislead that one assert; now it can mislead the ones that share its round, where each used to read for
-itself. On iOS this includes a keyboard that rises there, since the tree is its reading.
+**Residual.** (R4) What the asserts of one round share, right or wrong, where each used to look for itself:
+- A change that came and went between the capture before the tree and the frame, with the tree read during it.
+- A tree that does not describe the pixels although nothing moved: iOS lists where an element will be before its
+  animation starts, and a source may lag behind the screen.
+- What no tree lists. A toast over the card is measured as the card, as in one assert alone. Both captures show it, so
+  they agree; a later look of the card's own might have found it gone.
+- A change after the frame, for up to a second (R1).

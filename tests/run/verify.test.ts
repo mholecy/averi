@@ -1390,9 +1390,28 @@ describe('tree read is gated and ordered', () => {
       return true;
     };
     const out = await runVerification(request({ platforms: ['android'], specs: [color, color] }), async () => adapter);
-    expect(ops).toEqual([...settledPair, 'health']);
+    expect(ops).toEqual(['screenshot', ...settledPair, 'health']);
     expect(out.screenshots).toEqual([adapter.nextScreenshot]);
     expect(out.sections[0]).toMatch(/\nappAlive: true$/);
+  });
+
+  it('captures a new frame when the health check finds the app gone, or cannot ask: the picture is of the screen now', async () => {
+    const home = Buffer.from('the home screen');
+    for (const [answer, line] of [
+      [() => Promise.resolve(false), 'appAlive: false'],
+      [() => Promise.reject(new Error('device offline')), 'appAlive: unknown'],
+    ] as const) {
+      const { adapter, ops } = tracked();
+      adapter.isAppRunning = async () => {
+        ops.push('health');
+        adapter.nextScreenshot = home;
+        return answer();
+      };
+      const out = await runVerification(request({ platforms: ['android'], specs: [color] }), async () => adapter);
+      expect(ops).toEqual([...settledPair, 'health', 'screenshot', 'screenshot']);
+      expect(out.screenshots).toEqual([home]);
+      expect(out.sections[0]).toContain(line);
+    }
   });
 
   it('captures a new frame where a contract needs a tree, or the last assert read afresh or failed', async () => {

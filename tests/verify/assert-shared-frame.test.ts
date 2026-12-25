@@ -36,9 +36,18 @@ const CARD: Part = { id: 'card', rect: at(60), colour: RED };
  * is in no tree (an Android keyboard, a clock). `onCapture` runs before the nth capture is taken, `onRead` after the
  * nth read has its tree.
  */
-function device(parts: Part[] = [TITLE, CARD], costs = { readMs: 500, captureMs: 100 }) {
+interface Costs {
+  readonly readMs: number;
+  /** When in a read its tree is taken. */
+  readonly snapMs: number;
+  readonly captureMs: number;
+}
+
+function device(parts: Part[] = [TITLE, CARD], costs: Costs = { readMs: 500, snapMs: 0, captureMs: 100 }) {
   const self = {
     parts,
+    /** What the screen shows now, where a test drives it by the clock. */
+    now: undefined as (() => Part[]) | undefined,
     over: [] as (readonly [Rect, Rgb])[],
     trees: 0,
     captures: 0,
@@ -48,8 +57,9 @@ function device(parts: Part[] = [TITLE, CARD], costs = { readMs: 500, captureMs:
   };
   self.fake.viewportSize = SIZE;
   self.fake.uiTree = async (): Promise<UiNode> => {
-    const tree = node({ role: 'container', rect: { x: 0, y: 0, ...SIZE }, children: self.parts.map(({ id, rect }) => node({ identifier: id, label: id, rect: { ...rect } })) });
-    vi.advanceTimersByTime(costs.readMs);
+    vi.advanceTimersByTime(costs.snapMs);
+    const tree = node({ role: 'container', rect: { x: 0, y: 0, ...SIZE }, children: (self.now?.() ?? self.parts).map(({ id, rect }) => node({ identifier: id, label: id, rect: { ...rect } })) });
+    vi.advanceTimersByTime(costs.readMs - costs.snapMs);
     self.onRead(++self.trees);
     return tree;
   };
@@ -57,7 +67,7 @@ function device(parts: Part[] = [TITLE, CARD], costs = { readMs: 500, captureMs:
     capture: async () => {
       vi.advanceTimersByTime(costs.captureMs);
       self.onCapture(++self.captures);
-      const { width, height, data } = paint(SIZE, WHITE, [...self.parts.map(({ rect, colour }) => [rect, colour] as const), ...self.over]);
+      const { width, height, data } = paint(SIZE, WHITE, [...(self.now?.() ?? self.parts).map(({ rect, colour }) => [rect, colour] as const), ...self.over]);
       return { kind: 'rgba', image: { width, height, data } };
     },
   });
@@ -83,13 +93,16 @@ const run = async (d: ReturnType<typeof device>, specs: AssertSpec[], opts: Veri
 const cost = (d: ReturnType<typeof device>) => ({ trees: d.trees, captures: d.captures });
 
 describe('pixel asserts in a row', () => {
-  it('two passing colours cost one tree and two captures, and so do four, an ocr among them', async () => {
+  it('two passing colours cost one tree and three captures, and so do four, an ocr among them; one alone costs no extra', async () => {
     const two = device();
     expect(await run(two, [title, card])).toEqual([true, true]);
-    expect(cost(two)).toEqual({ trees: 1, captures: 2 });
+    expect(cost(two)).toEqual({ trees: 1, captures: 3 });
+    const alone = device();
+    expect(await run(alone, [title])).toEqual([true]);
+    expect(cost(alone)).toEqual({ trees: 1, captures: 2 });
     const four = device();
     expect(await run(four, [title, ocr('card', 'READY'), card, title], { ocr: reading(() => 'READY') })).toEqual([true, true, true, true]);
-    expect(cost(four)).toEqual({ trees: 1, captures: 2 });
+    expect(cost(four)).toEqual({ trees: 1, captures: 3 });
   });
 
   it('a miss on the shared frame is dropped: the assert polls afresh, with its whole timeout and the words it says alone', async () => {
@@ -100,7 +113,7 @@ describe('pixel asserts in a row', () => {
     const [, after] = await new Verifier(d.fake).assertAll([title, wrong]);
     expect(after).toEqual(said);
     expect(after.pass).toBe(false);
-    expect(cost(d)).toEqual({ trees: 1 + alone.trees, captures: 2 + alone.captures });
+    expect(cost(d)).toEqual({ trees: 1 + alone.trees, captures: 3 + alone.captures });
   });
 
   it('a recognizer that fails on the shared frame reads a fresh one', async () => {
@@ -111,7 +124,7 @@ describe('pixel asserts in a row', () => {
       return regions.map((r) => ({ id: r.id, lines: [{ text: 'READY', confidence: 1, x: 0, y: 0, w: 50, h: 10 }] }));
     } };
     expect(await run(d, [title, ocr('card', 'READY')], { ocr: { engine } })).toEqual([true, true]);
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 
   it('a check of the shared frame that throws is dropped too', async () => {
@@ -124,54 +137,64 @@ describe('pixel asserts in a row', () => {
       return state();
     };
     expect(await run(d, [title, card])).toEqual([true, true]);
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 
   it('something fading in after the frame: the next assert, missing it there, finds it on a fresh one', async () => {
     const d = device([TITLE, { ...CARD, colour: WHITE }]);
     const verifier = new Verifier(d.fake);
-    expect((await verifier.assert(title)).pass).toBe(true);
+    expect((await verifier.assert(title, card)).pass).toBe(true);
     d.onRead = () => (d.parts = [TITLE, CARD]);
     expect((await verifier.assert(card)).pass).toBe(true);
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 });
 
-describe('a frame its tree may not describe is not handed on', () => {
+describe('a round is handed on only when a capture before its tree equals its frame', () => {
   const MOVED: Part = { ...CARD, rect: at(120), colour: GREY };
+  /** The card moved down, something red where it was. It is never red itself in what follows. */
+  const SHIFTED: Part[] = [TITLE, { id: 'banner', rect: CARD.rect, colour: RED }, MOVED];
 
-  it('after an assert that waited: a late text that moves the card between the tree and the frame', async () => {
-    // The text and the new layout land after the second read has its tree. That tree still has the card at its old place,
-    // where the frame now shows the text's red.
-    const late = () => {
-      const d = device([{ ...TITLE, colour: WHITE }, CARD]);
-      d.onRead = (n) => {
-        if (n === 2) d.parts = [TITLE, { id: 'text', rect: CARD.rect, colour: RED }, MOVED];
-      };
-      return d;
-    };
-    const old = late();
-    const text = () => (old.parts.length === 3 ? 'READY' : '');
-    expect(await run(old, [ocr('title', 'READY'), colour('card', RED, '1s')], { ocr: reading(text) })).toEqual([true, false]);
-    const now = late();
-    expect(await run(now, [ocr('title', 'READY'), colour('card', GREY)], { ocr: reading(() => (now.parts.length === 3 ? 'READY' : '')) })).toEqual([true, true]);
-  });
-
-  it('after an assert that missed the frame handed to it: it too waited for a change', async () => {
-    const d = device([TITLE, { id: 'chip', rect: at(30), colour: WHITE }, CARD]);
+  it('the screen changed between its tree and its frame: the next assert reads for itself', async () => {
+    const d = device([TITLE, { ...CARD, colour: GREY }]);
     d.onRead = (n) => {
-      if (n === 2) d.parts = [TITLE, { id: 'chip', rect: at(30), colour: BLUE }, { id: 'text', rect: CARD.rect, colour: RED }, MOVED];
-    };
-    expect(await run(d, [title, colour('chip', BLUE), colour('card', RED, '1s')])).toEqual([true, true, false]);
-  });
-
-  it('a screen seen moving before it settled: the card slid away after the read', async () => {
-    // The first capture has the title still drawing, so the two differ in its region too, and the third repeats the second.
-    const d = device([{ ...TITLE, colour: WHITE }, CARD]);
-    d.onCapture = (n) => {
-      if (n === 2) d.parts = [TITLE, { id: 'text', rect: CARD.rect, colour: RED }, MOVED];
+      if (n === 1) d.parts = SHIFTED;
     };
     expect(await run(d, [title, colour('card', RED, '1s')])).toEqual([true, false]);
+  });
+
+  it('the screen changed and came back while an earlier read missed: the last tree is of the screen between', async () => {
+    // The card lies where the banner put it in both trees; the last frame is the first capture's again.
+    const before: Part[] = [TITLE, { ...CARD, colour: GREY }, { id: 'red', rect: at(120), colour: RED }];
+    const between: Part[] = [{ ...TITLE, colour: WHITE }, { ...CARD, rect: at(120), colour: GREY }];
+    const d = device(before);
+    d.onCapture = (n) => {
+      if (n === 1) queueMicrotask(() => (d.parts = between));
+    };
+    d.onRead = (n) => {
+      if (n === 2) d.parts = before;
+    };
+    expect(await run(d, [title, colour('card', RED, '1s')])).toEqual([true, false]);
+  });
+
+  it('the screen changed and came back between its tree and its frame, seen by its captures', async () => {
+    const before: Part[] = [TITLE, { ...CARD, colour: GREY }, { id: 'red', rect: at(120), colour: RED }];
+    const between: Part[] = [{ ...TITLE, colour: WHITE }, { ...CARD, rect: at(120), colour: GREY }];
+    const d = device(before);
+    d.onCapture = (n) => {
+      if (n === 1) queueMicrotask(() => (d.parts = between));
+      if (n === 3) d.parts = before;
+    };
+    expect(await run(d, [title, colour('card', RED, '1s')])).toEqual([true, false]);
+  });
+
+  it('a capture before the tree that fails hands nothing on and fails nothing', async () => {
+    const d = device();
+    d.onCapture = (n) => {
+      if (n === 1) throw new Error('adb gone');
+    };
+    expect(await run(d, [title, card])).toEqual([true, true]);
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 
   it('a frame that settled over the element alone, a clock ticking elsewhere', async () => {
@@ -181,6 +204,48 @@ describe('a frame its tree may not describe is not handed on', () => {
     // Each reads twice: a region-only frame is measured at a rect two reads agree on.
     expect(d.trees).toBe(4);
   });
+
+  // By source: what a read and a capture cost, when in a read its tree is taken, the times a change may land (all three
+  // asserts' looks lie within them), and a timeout that fits the card's round.
+  const SOURCES = {
+    android: { costs: { readMs: 2300, snapMs: 1000, captureMs: 100 }, untilMs: 6000, timeout: '3s' },
+    wda: { costs: { readMs: 700, snapMs: 350, captureMs: 200 }, untilMs: 3000, timeout: '1s' },
+    idb: { costs: { readMs: 170, snapMs: 85, captureMs: 150 }, untilMs: 2000, timeout: '1s' },
+  };
+  const BEFORE: Part[] = [TITLE, { ...CARD, colour: GREY }];
+  const TEXT: Part = { id: 'late', rect: at(30), colour: BLUE };
+  /** Over the times a change may land, how many make the card pass as red: in a row, and each assert by itself. */
+  const falsePasses = async ({ costs, untilMs }: { costs: Costs; untilMs: number }, specs: AssertSpec[], shown: (sinceMs: number) => Part[]) => {
+    const wrong = { inARow: 0, apart: 0 };
+    for (let changeAt = 0; changeAt <= untilMs; changeAt += 50) {
+      for (const how of ['inARow', 'apart'] as const) {
+        const d = device(BEFORE, costs);
+        const t0 = performance.now();
+        d.now = () => shown(performance.now() - t0 - changeAt);
+        const passed: boolean[] = [];
+        if (how === 'inARow') passed.push(...(await run(d, specs)));
+        else for (const spec of specs) passed.push(...(await run(d, [spec])));
+        if (passed.at(-1)) wrong[how]++;
+      }
+    }
+    return wrong;
+  };
+
+  for (const [source, timing] of Object.entries(SOURCES)) {
+    const red = colour('card', RED, timing.timeout);
+    it(`${source}: a banner landing at any time makes the card pass falsely no more often than asserts apart`, async () => {
+      const wrong = await falsePasses(timing, [title, red], (since) => (since < 0 ? BEFORE : SHIFTED));
+      expect(wrong.apart).toBeGreaterThan(0);
+      expect(wrong.inARow).toBeLessThanOrEqual(wrong.apart);
+    }, 30_000);
+
+    it(`${source}: nor does a layout that shifts 300 ms after the text an element assert waited for`, async () => {
+      const wrong = await falsePasses(timing, [{ element: { id: 'late' }, timeout: '10s' }, title, red], (since) =>
+        since < 0 ? BEFORE : since < 300 ? [...BEFORE, TEXT] : [...SHIFTED, TEXT],
+      );
+      expect(wrong.inARow).toBeLessThanOrEqual(wrong.apart);
+    }, 30_000);
+  }
 });
 
 describe('the keyboard of the frame', () => {
@@ -194,7 +259,7 @@ describe('the keyboard of the frame', () => {
     d.fake.attachKeyboard(DOCKED);
     d.over = [[KEYBOARD, GREY]];
     const verifier = new Verifier(d.fake);
-    expect((await verifier.assert(title)).pass).toBe(true);
+    expect((await verifier.assert(title, card)).pass).toBe(true);
     d.fake.attachedKeyboard.windowAnswers.current = { state: 'hidden' };
     d.over = [];
     expect((await verifier.assert(keys)).pass).toBe(false);
@@ -215,7 +280,7 @@ describe('the keyboard of the frame', () => {
     const d = device();
     d.fake.attachKeyboard({ state: 'hidden' });
     const verifier = new Verifier(d.fake);
-    await verifier.assert(title);
+    await verifier.assert(title, card);
     d.fake.attachedKeyboard.windowAnswers.current = DOCKED;
     const r = await verifier.assert(colour('card', RED, '1s'));
     expect(r).toMatchObject({ pass: false, detail: expect.stringContaining('the soft keyboard covers the element') });
@@ -225,7 +290,7 @@ describe('the keyboard of the frame', () => {
     const d = device();
     d.fake.attachKeyboard({ state: 'shown', frame: at(150, 50) });
     const verifier = new Verifier(d.fake);
-    await verifier.assert(title);
+    await verifier.assert(title, card);
     d.fake.attachedKeyboard.windowAnswers.current = { state: 'shown', frame: at(140, 60) };
     expect((await verifier.assert(card)).pass).toBe(true);
     expect(d.trees).toBe(2);
@@ -243,7 +308,7 @@ describe('the keyboard of the frame', () => {
       const d = device();
       d.fake.attachKeyboard(window);
       expect(await run(d, [title, card])).toEqual([true, true]);
-      expect(cost(d)).toEqual({ trees: 1, captures: 2 });
+      expect(cost(d)).toEqual({ trees: 1, captures: 3 });
     }
   });
 });
@@ -252,25 +317,25 @@ describe('how long a frame is handed on', () => {
   it('for a second from its last capture\'s end, whatever the measurement took, and no pass on it extends that', async () => {
     const d = device();
     const verifier = new Verifier(d.fake, { ocr: reading(() => 'READY', 600) });
-    await verifier.assert(ocr('card', 'READY'));
+    await verifier.assert(ocr('card', 'READY'), title);
     vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS - 700);
-    await verifier.assert(title);
+    await verifier.assert(title, card);
     vi.advanceTimersByTime(100);
     await verifier.assert(card);
-    expect(cost(d)).toEqual({ trees: 1, captures: 2 });
+    expect(cost(d)).toEqual({ trees: 1, captures: 3 });
     vi.advanceTimersByTime(1);
     await verifier.assert(card);
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 
   it('until an action', async () => {
     const d = device();
     const handOff = new ReadHandOff();
     const verifier = new Verifier(d.fake, { handOff });
-    await verifier.assert(title);
+    await verifier.assert(title, card);
     await handOff.watch(d.fake).pressKey('back');
     await verifier.assert(card);
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 
   it('until a tree read or a capture: a rect, an absence and a baseline assert between them each drop it, taking nothing', async () => {
@@ -283,23 +348,23 @@ describe('how long a frame is handed on', () => {
     for (const [spec, own] of between) {
       const d = device();
       const baselineDir = await mkdtemp(join(tmpdir(), 'averi-a250-'));
-      await run(d, [title, spec, card], { baselineDir });
+      await run(d, [title, card, spec, card], { baselineDir });
       await rm(baselineDir, { recursive: true });
-      expect({ spec, ...cost(d) }).toEqual({ spec, trees: 2 + own.trees, captures: 4 + own.captures });
+      expect({ spec, ...cost(d) }).toEqual({ spec, trees: 2 + own.trees, captures: 5 + own.captures });
     }
   });
 
   it('an element assert that passes on the same tree leaves it', async () => {
     const d = device();
-    expect(await run(d, [title, { element: { id: 'card' } }, card])).toEqual([true, true, true]);
-    expect(cost(d)).toEqual({ trees: 1, captures: 2 });
+    expect(await run(d, [title, card, { element: { id: 'card' } }, card])).toEqual([true, true, true, true]);
+    expect(cost(d)).toEqual({ trees: 1, captures: 3 });
   });
 
   it('never into another Verifier', async () => {
     const d = device();
     const handOff = new ReadHandOff();
-    await run(d, [title], { handOff });
+    await run(d, [title, card], { handOff });
     await run(d, [card], { handOff });
-    expect(cost(d)).toEqual({ trees: 2, captures: 4 });
+    expect(cost(d)).toEqual({ trees: 2, captures: 5 });
   });
 });

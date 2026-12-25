@@ -46,6 +46,9 @@ function scanForCrashes(lines: string[], platform: Platform): string[] {
   return excerpt;
 }
 
+/** The line of an app that runs. */
+export const APP_ALIVE = 'appAlive: true';
+
 /**
  * The health line, or '' when averi.yaml names no app for the adapter's platform. When the app died, a crash excerpt
  * from the last 60 s of logs follows, so a run that ended on a blank screen says why. Which replies carry it is the
@@ -71,7 +74,7 @@ export async function appHealth(adapter: DeviceAdapter, cfg: AveriConfig): Promi
       `the device is unreachable or under load. NOT evidence that the app died — ${check}, then retry.`
     );
   }
-  if (running) return 'appAlive: true';
+  if (running) return APP_ALIVE;
   // Inside a promise, so a read that throws before it returns one costs the excerpt as a rejected one does.
   const lines = await Promise.resolve()
     .then(() => adapter.logs(60))

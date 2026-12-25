@@ -201,6 +201,9 @@ const ocrAssert = z
 export const assertSpecSchema = z.union([rectAssert, colorAssert, ocrAssert, elementAssertSchema, screenshotAssert]);
 export type AssertSpec = z.infer<typeof assertSpecSchema>;
 
+/** An assert the pixel poll runs (verify/pixel-poll.ts). */
+const isPixel = (spec: AssertSpec): boolean => 'color' in spec || 'ocr' in spec;
+
 export interface AssertResult {
   description: string;
   pass: boolean;
@@ -410,7 +413,7 @@ export class Verifier {
 
   async assertAll(specs: AssertSpec[]): Promise<AssertResult[]> {
     const results: AssertResult[] = [];
-    for (const spec of specs) results.push(await this.assert(spec));
+    for (const [i, spec] of specs.entries()) results.push(await this.assert(spec, specs[i + 1]));
     return results;
   }
 
@@ -433,10 +436,12 @@ export class Verifier {
    * never take:
    * an `absent` assert would turn an old tree's absence into a pass, a rect assert measures a position, and a screenshot
    * assert reads no tree. A color or ocr assert takes no tree without the frame captured against it: the round the
-   * pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels).
+   * pixel assert before it passed on, as a pass only (verify/pixel-poll.ts#pollPixels). `next`, the spec asserted right after this one, is
+   * what tells such an assert whether to prove its round for another: alone or last, it captures nothing extra and
+   * hands no verdict on.
    */
-  async assert(spec: AssertSpec): Promise<AssertResult> {
-    return this.handOff.producing(() => this.decided(this.plan(spec)));
+  async assert(spec: AssertSpec, next?: AssertSpec): Promise<AssertResult> {
+    return this.handOff.producing(() => this.decided(this.plan(spec, next !== undefined && isPixel(next))));
   }
 
   /**
@@ -465,17 +470,16 @@ export class Verifier {
     }
   }
 
-  private plan(spec: AssertSpec): PlannedAssert {
+  private plan(spec: AssertSpec, handsOn: boolean): PlannedAssert {
     if ('screenshot' in spec) {
       return this.planScreenshot(spec.screenshot.baseline, spec.screenshot.threshold ?? 0.01);
     }
-    const pixel = 'color' in spec || 'ocr' in spec;
     const timeoutMs =
       spec.timeout !== undefined ? parseDuration(spec.timeout)
-      : (this.timeoutMs ?? (pixel ? PIXEL_ASSERT_TIMEOUT_MS : ASSERT_TIMEOUT_MS));
+      : (this.timeoutMs ?? (isPixel(spec) ? PIXEL_ASSERT_TIMEOUT_MS : ASSERT_TIMEOUT_MS));
     if ('rect' in spec) return this.planRect(spec.element, spec.rect, timeoutMs);
-    if ('color' in spec) return this.planColor(spec.element, spec.color, timeoutMs);
-    if ('ocr' in spec) return this.planOcr(spec.element, spec.ocr, timeoutMs);
+    if ('color' in spec) return this.planColor(spec.element, spec.color, timeoutMs, handsOn);
+    if ('ocr' in spec) return this.planOcr(spec.element, spec.ocr, timeoutMs, handsOn);
     if (spec.absent) return this.planAbsent(spec.element, timeoutMs);
     return this.planElement(spec.element, spec.text, spec.match, spec.error, timeoutMs);
   }
@@ -619,7 +623,7 @@ export class Verifier {
    * Unavailable OCR fails the assert with the reason rather than skipping it:
    * a check the caller asked for and did not get must never read as a pass.
    */
-  private planOcr(element: ElementSpec, expectation: OcrExpectation, timeoutMs: number): PlannedAssert {
+  private planOcr(element: ElementSpec, expectation: OcrExpectation, timeoutMs: number, handsOn: boolean): PlannedAssert {
     const wants = [
       expectation.text !== undefined ? `text ${JSON.stringify(expectation.text)}` : undefined,
       expectation.match !== undefined ? `matching /${expectation.match}/` : undefined,
@@ -641,6 +645,7 @@ export class Verifier {
         glyphs: true,
         measure: (input) => measureOcrAssert(engine, input, expectation),
         frames: this.frames,
+        handsOn,
       });
     };
     return { description, run };
@@ -655,7 +660,7 @@ export class Verifier {
    * A frame that did not settle is a miss, never a sample — measuring the
    * last of six differing captures would call a number a verdict.
    */
-  private planColor(element: ElementSpec, expectation: ColorExpectation, timeoutMs: number): PlannedAssert {
+  private planColor(element: ElementSpec, expectation: ColorExpectation, timeoutMs: number, handsOn: boolean): PlannedAssert {
     const tol = expectation.deltaE ?? DEFAULT_TOLERANCE_DE;
     const expectedHex = normalizeHex(expectation.expected);
     const description =
@@ -670,6 +675,7 @@ export class Verifier {
         reads: colorSampleRect,
         measure: ({ rect, measured }) => evaluateColorAssert(rect, expectation, measured),
         frames: this.frames,
+        handsOn,
       });
     return { description, run };
   }

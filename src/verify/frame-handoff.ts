@@ -26,7 +26,7 @@ export class FrameHandOff {
 
   /**
    * Keep `frame`, the last capture's, settled over the whole screen. `look`: the look it was captured against, or
-   * undefined when that tree may be of an earlier screen than the frame (verify/pixel-poll.ts#pollPixels) — then the
+   * undefined when the frame is not proven to show what that tree listed (verify/pixel-poll.ts#pollPixels) — then the
    * frame is a picture only, and no assert may pass on it.
    */
   keep(frame: StillFrame, look: Look | undefined): void {
