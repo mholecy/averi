@@ -598,7 +598,7 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
         { label: 'Open', centre: { x: 275, y: 474 } },
       ],
     });
-    expect(fetcher.urls.slice(before)).toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/source\?format=json&excluded_attributes=frame,nativeFrame,focused,nativeAccessibilityElement,minValue,maxValue$/)]);
+    expect(fetcher.urls.slice(before)).toEqual([expect.stringContaining(SOURCE_ROUTE)]);
   });
 
   it(`under its own budget, ${SYSTEM_ALERT_SOURCE_TIMEOUT_MS} ms — not /source's 30 s`, async () => {

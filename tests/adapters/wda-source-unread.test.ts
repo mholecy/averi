@@ -10,8 +10,8 @@ import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 
 const FIXTURES = fileURLToPath(new URL('../fixtures/', import.meta.url));
 
-/** The attributes the exclusion prints under their own name; every other one is `is<Name>` (XCUIApplication+FBHelpers.m). */
-const NOT_PREFIXED = new Set(['frame', 'nativeFrame', 'placeholderValue', 'traits', 'minValue', 'maxValue']);
+/** Of the excluded attributes, those printed under their own name; the others are `is<Name>` (XCUIApplication+FBHelpers.m). */
+const NOT_PREFIXED = new Set(['frame', 'nativeFrame', 'minValue', 'maxValue']);
 const excludedKeys = new Set(
   new URLSearchParams(SOURCE_ROUTE.split('?')[1]).get('excluded_attributes')!.split(',')
     .map((name) => (NOT_PREFIXED.has(name) ? name : `is${name[0].toUpperCase()}${name.slice(1)}`)),

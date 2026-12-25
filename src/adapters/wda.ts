@@ -51,7 +51,8 @@ const ACTIVE_APP_TIMEOUT_MS = 2_000;
  * What WebDriverAgent computes for every node of a JSON `/source` and nothing in averi reads (wda-source.ts#WdaElement):
  * left out, by the names its FBExclusionAttribute constants give them (`focused` is the key `isFocused`). `rect`, which
  * averi reads, is no such attribute and always stays. A WebDriverAgent that knows no exclusion, or not one of these
- * names, sends the key and the parser passes over it. They are 31–38 % of the bytes of the committed raw captures.
+ * names, sends the key and the parser passes over it. They are 31–38 % of the bytes of the committed raw captures
+ * that carry them (ADR 0046).
  */
 const UNREAD_ATTRIBUTES = ['frame', 'nativeFrame', 'focused', 'nativeAccessibilityElement', 'minValue', 'maxValue'] as const;
 /** The one tree read averi asks: source()'s and quickSourceIfUp's. Errors name it `/source`. */

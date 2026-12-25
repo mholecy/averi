@@ -130,7 +130,8 @@ D7 measured `ui tap` 219.0 → 96.5 ms through a persistent client (−122); D7b
   `ui key-sequence K…` with one or more codes (clearText: `42`… then `76`…), `ui key 40` and `ui button HOME`
   (pressKey) — besides D7a's `ui describe-all --json`. A number is a plain decimal (`-?\d+(\.\d+)?`, what `String(x)`
   writes for averi's coordinates and durations); `T` is any string. Anything else — another button, a coordinate
-  `String()` printed in exponent form, `describe --json` (the viewport, memoized: one call an adapter; the helper's since A248) — is the CLI's.
+  `String()` printed in exponent form — is the CLI's. So was `describe --json` (the viewport, memoized: one call an
+  adapter) until A248 gave it to the helper.
   A text the two would receive differently is the CLI's too: a lone surrogate reaches the CLI's argv as U+FFFD (node
   encodes it so) but the helper's JSON as itself, and a NUL makes execFile refuse the call where the helper would type
   it (both measured 2026-10-31, node 22).

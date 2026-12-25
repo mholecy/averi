@@ -1018,7 +1018,7 @@ same tree without the keys, and a made-up slider and stepper for `minValue` and 
 else about the poll moves:
 
 - Looks follow one another and never overlap. Each has its own 1 s (`wda-runner.ts#STATUS_PROBE_TIMEOUT_MS`), so a
-  listener that hangs is asked no oftener than before.
+  listener that hangs is asked every 1.1 s, where it was 1.5 s.
 - The 60 s ready timeout is a time on the elapsed clock. Nothing counts looks.
 - The port's claim is made before the spawn, and every look still classifies what answers: a stranger is found sooner
   and gives the start up as before (A90, A173). The session is opened on the first answer, as before (A191).
