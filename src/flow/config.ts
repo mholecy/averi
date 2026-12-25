@@ -673,10 +673,12 @@ export function childSteps(step: Step): Step[] | undefined {
  * It is deliberately conservative: an unknown flow, or a `requires` cycle,
  * counts as destructive (an unknown flow cannot survive `parseConfig`, but
  * this takes any AveriConfig; a `requires` cycle can, and the engine refuses
- * it at run time only when no state on it is on screen). The only thing
- * it gates is whether a rung may be re-run in the recovery pass, so "cannot
- * prove it is safe" must land on the side of not re-running it, which is
- * merely slower, not more expensive.
+ * it at run time only when no state on it is on screen). It gates whether a
+ * rung may be re-run in the recovery pass, and, through wipes-ahead.ts
+ * #WipesAhead, whether the second look may end early (ADR 0033) and whether
+ * looks may share reads (ADR 0030, A247). In each "cannot prove it is safe"
+ * must land on the side of not doing it, which is merely slower, not more
+ * expensive.
  *
  * `requires` is followed because it pulls in a whole other reach ladder: a
  * one-step prelude that requires a state whose only way in is a `clearState`
@@ -714,6 +716,11 @@ function stateReachIsDestructive(cfg: AveriConfig, name: string, stack: Set<stri
  * Still conservative in one direction: `stepsAreDestructive` walks BOTH
  * platform-override arms, so a `clearState` under `android:` alone also
  * warns on iOS. Not fixed here — it needs the platform passed in.
+ *
+ * Asked by the reach ladder before each rung (its warning, and its refusal on
+ * a screen no read could see), and by wipes-ahead.ts#WipesAhead.beforeStepsOf
+ * while the flow's `requires:` is ensured, where only the flow's own steps are
+ * still to come.
  *
  * The two answer different questions. The recovery pass asks "may this rung
  * be re-run", and a rung that might pull a wipe in through `requires` may

@@ -334,14 +334,12 @@ const noVerdictIn = (e: unknown): boolean => {
 type Detection = { answer: 'yes' } | { answer: 'no'; heldMs?: number } | UnreadProbe;
 
 /** Who asks `FlowEngine.handed` for the kept read. */
-type Look = 'entry detect' | 're-detect' | 'final wait' | 'wait' | 'assert' | 'optional probe' | 'settle';
+type Look = 'entry detect' | 're-detect' | 'wait' | 'assert' | 'optional probe' | 'settle';
 
-/** What a look takes of the kept read, for its poll's options, and whether its own reads are kept. */
+/** What a look takes of the kept read, for its poll's options. */
 interface Handed extends HandedLook {
   /** The settle's alone (interact/resolve.ts#SettleOptions.keepFloor). */
   keepFloor?: boolean;
-  /** Read by the final wait alone: every other look but the settle keeps its reads, wherever it runs. */
-  keepsReads: boolean;
 }
 
 /** The answers on which the ladder will not run a destructive rung: the probe learned nothing about the screen. */
@@ -973,10 +971,9 @@ export class FlowEngine {
       }
     }
     try {
-      // The read that found the state is the screen the next step meets, so it is kept (ADR 0030) where `handed` says
-      // so.
+      // The read that found the state is the screen the next step meets, so it may be kept for it (ADR 0030).
       const reached = (): Promise<void> => this.waitFor({ state: name }, this.ensureTimeoutMs, `state ${name} after reach flows`);
-      await (this.handed('final wait').keepsReads ? this.handOff.producing(reached) : reached());
+      await (this.finalWaitKeepsReads() ? this.handOff.producing(reached) : reached());
     } catch (e) {
       // The mirror of the escalation above, and the other half of "idempotent
       // — call it freely". The ladder is one-shot and forward-only, so the
@@ -1808,14 +1805,13 @@ export class FlowEngine {
   }
 
   /**
-   * THE policy for sharing a read (ADR 0030, amendment A247): what each look of a run takes of the read before it, what
-   * follows a miss on that read, and whether its own reads are kept. Every look asks here, so none decides for itself.
+   * THE policy for sharing a read (ADR 0030, amendment A247): what each look of a run takes of the read before it, and
+   * what follows a miss on that read. Every look that takes one asks here, so none decides for itself.
    *
-   * With no wipe ahead a look shares: it takes the kept read as a `yes` only and leaves it for the next (`forVerdict`),
-   * a miss is followed by the fresh read at once, and its reads are kept. With a wipe ahead (`wipeAhead`; who counts is
-   * flow/wipes-ahead.ts#WipesAhead's) a look takes no more than it did before reads were shared, and pauses as long.
-   * There a flow spends its time in reads and pauses, and the state that would save the app from the wipe may arrive in
-   * that time: each one saved would make the last look before the wipe come sooner
+   * With no wipe ahead a verdict shares (ui-tree/read-handoff.ts#ReadHandOff.sharedLook). With a wipe ahead
+   * (`wipeAhead`; who counts is flow/wipes-ahead.ts#WipesAhead's) a look takes no more than it did before reads were
+   * shared, and pauses as long. There a flow spends its time in reads and pauses, and the state that would save the
+   * app from the wipe may arrive in that time: each one saved would make the last look before the wipe come sooner
    * (tests/flow/wipe-timing.test.ts holds the times).
    *
    * A verdict on a `cond` that asks an absence (flow/condition.ts#asksAbsence) takes nothing: a `yes` resting on
@@ -1825,21 +1821,29 @@ export class FlowEngine {
     look: Look,
     { cond, wipeAhead = !this.wipes.noneAfterRunning() }: { cond?: Condition; wipeAhead?: boolean } = {},
   ): Handed {
-    if (look === 'settle') return { first: this.handOff, keepFloor: wipeAhead, keepsReads: false };
-    // The last rung's re-detect has just refused the kept read, so the final wait takes nothing.
-    if (look === 'final wait') return { keepsReads: !wipeAhead };
-    if (cond !== undefined && asksAbsence(cond, (name) => this.detectOf(name))) return { keepsReads: true };
-    if (!wipeAhead) return { first: this.handOff.forVerdict, afterHandedMiss: 'read', keepsReads: true };
+    const asksGone = cond !== undefined && asksAbsence(cond, (name) => this.detectOf(name));
+    const { sharedLook } = this.handOff;
     switch (look) {
       case 'entry detect':
       case 'wait':
-        return { keepsReads: true };
+        return asksGone || wipeAhead ? {} : sharedLook;
       case 're-detect':
       case 'assert':
-        return { first: this.handOff, afterHandedMiss: 'pause', keepsReads: true };
+        if (asksGone) return {};
+        return wipeAhead ? { first: this.handOff, afterHandedMiss: 'pause' } : sharedLook;
       case 'optional probe':
-        return { first: this.handOff.forVerdict, afterHandedMiss: 'pause', keepsReads: true };
+        return wipeAhead ? { ...sharedLook, afterHandedMiss: 'pause' } : sharedLook;
+      case 'settle':
+        return { first: this.handOff, keepFloor: wipeAhead };
     }
+  }
+
+  /**
+   * Whether the ladder's final wait keeps its reads for the next step (ADR 0030, amendment A247): not with a wipe
+   * ahead, for `handed`'s reason. It takes nothing itself: the last rung's re-detect has just refused the kept read.
+   */
+  private finalWaitKeepsReads(): boolean {
+    return this.wipes.noneAfterRunning();
   }
 
   /** A state's detect, by name — a SetupError for a name the config does not declare. */

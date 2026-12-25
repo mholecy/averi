@@ -307,9 +307,10 @@ export interface VerifierOptions {
    */
   handOff?: ReadHandOff;
   /**
-   * How an element assert takes the kept read of `handOff`. Unset, shared: the asserts that pass rest on one read, and
-   * a miss on it is followed by the fresh read at once. The flow engine passes its own
-   * (flow/engine.ts#FlowEngine.handed), which shares nothing while a wipe can follow.
+   * How an element assert takes the kept read of `handOff`. Unset, shared (ReadHandOff.sharedLook): the asserts that
+   * pass rest on one read, and a miss on it is followed by the fresh read at once. The flow engine passes its own
+   * (flow/engine.ts#FlowEngine.handed): while a wipe can follow, an assert takes the read once, leaving none for the
+   * next, and a miss on it is followed by the pause.
    */
   handed?: HandedLook;
   /**
@@ -393,7 +394,7 @@ export class Verifier {
   constructor(adapter: DeviceAdapter, opts: VerifierOptions = {}) {
     this.persistentRead = opts.persistentRead ?? 'throw';
     ({ handOff: this.handOff, adapter: this.adapter } = ReadHandOff.watching(adapter, opts.handOff));
-    this.handed = opts.handed ?? { first: this.handOff.forVerdict, afterHandedMiss: 'read' };
+    this.handed = opts.handed ?? this.handOff.sharedLook;
     this.baselineDir = opts.baselineDir ?? DEFAULT_BASELINE_DIR;
     this.pollMs = opts.pollMs ?? 300;
     this.timeoutMs = opts.timeoutMs;

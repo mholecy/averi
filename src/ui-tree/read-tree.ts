@@ -312,7 +312,8 @@ export const SETTLE_FLOOR_MS = 150;
  * per source:
  * - Android: a dump snapshots after its own idle wait of at least a second (AOSP DumpCommand's
  *   `waitForIdle(1000, 10000)`, not measured here), so two are ≥ 1 s apart with no floor, and the settle has none
- *   (but in a flow with a wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device gone) is fast, and `pollMs − readMs` still paces the next.
+ *   (but in a flow with a wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device
+ *   gone) is fast, and `pollMs − readMs` still paces the next.
  * - idb: the read is short, so the remainder is slept; two snapshots are at least pollMs − the first read apart,
  *   typically ≈ pollMs — for the settle, idb's measured cadence, 300 (ios-tree-source.ts#IDB_SETTLE_CADENCE_MS; the
  *   settle's pollMs is interact/resolve.ts#settleCadence's, docs/adr/0040-the-settle-cadence-is-the-tree-sources.md).

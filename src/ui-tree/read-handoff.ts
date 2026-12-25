@@ -1,6 +1,6 @@
 import type { DeviceAdapter, UiNode } from '../adapters/types.js';
 import { monotonicNow } from '../util/clock.js';
-import type { FirstSample, HandedRead } from './read-tree.js';
+import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
 
 /**
  * The hand-off of the last tree read to the next poll that may use it
@@ -31,9 +31,11 @@ import type { FirstSample, HandedRead } from './read-tree.js';
  *   older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
- * Two takes, by what the poll does with the read:
- * - `take`, a settle's: the first sample, handed on once. It empties the slot whatever it returns, so a second poll —
- *   the keyboard guard's re-look inside the same tap — reads fresh.
+ * Two takes:
+ * - `take`: handed on once. It empties the slot whatever it returns, so a second poll — the keyboard guard's re-look
+ *   inside the same tap — reads fresh. A settle's first sample is taken so; and, in a flow with a wipe still ahead, so
+ *   is the read for the ladder's re-detect and for an element assert, which then share none
+ *   (flow/engine.ts#FlowEngine.handed says why).
  * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
  *   and the settle after them, may rest on one read (see there).
  *
@@ -98,7 +100,7 @@ export class ReadHandOff implements FirstSample {
     }
   }
 
-  /** The kept read, when it is still eligible — and the slot emptied either way: a first sample is handed on once. */
+  /** The kept read, when it is still eligible — and the slot emptied either way: this take hands a read on once. */
   take(): HandedRead | undefined {
     const handed = this.eligible();
     this.kept = undefined;
@@ -112,9 +114,16 @@ export class ReadHandOff implements FirstSample {
    * element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
    * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between
    * empties or replaces it, and the age runs from the read's end whoever took it: no pass extends it. Never for a
-   * settle, which must not meet one snapshot twice.
+   * settle, which must not meet one snapshot twice. With a wipe still ahead in a flow only the optional probe takes so:
+   * the re-detect and the element assert use `take`, the entry detect and a `wait:` take nothing.
    */
   readonly forVerdict: FirstSample = { take: () => this.eligible() };
+
+  /**
+   * How a verdict shares the kept read, for the flow engine and the Verifier alike: it leaves the read for the next
+   * (`forVerdict`), and a miss on it is followed by the fresh read at once.
+   */
+  readonly sharedLook: HandedLook = { first: this.forVerdict, afterHandedMiss: 'read' };
 
   /** The kept read when no action began or ended since it started and it ended at most HANDOFF_MAX_AGE_MS ago. */
   private eligible(): HandedRead | undefined {

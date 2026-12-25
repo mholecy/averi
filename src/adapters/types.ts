@@ -1460,8 +1460,9 @@ export interface DeviceAdapter {
    * then takes that read as the settled one (interact/scroll-rounds.ts#RoundRules.readSettles, ADR 0021 decision 7):
    * a stop judged on it is reported at once, with no confirming read, and no settle pause is spent between the stroke
    * and the read (interact/scroll.ts). A settle puts no floor under the pause between two such reads
-   * (ui-tree/read-tree.ts#PollOptions.noFloorWhereReadSettles): each has its own wait. A platform fact, so the
-   * adapter's — which tree source waits and how long the platform's strokes carry on are the platform's; the scroll is
+   * (ui-tree/read-tree.ts#PollOptions.noFloorWhereReadSettles): each has its own wait. In a flow with a wipe still
+   * ahead it keeps the floor (interact/resolve.ts#SettleOptions.keepFloor). A platform fact, so the adapter's — which
+   * tree source waits and how long the platform's strokes carry on are the platform's; the scroll is
    * platform-agnostic.
    *
    * Set by Android only: `uiautomator dump` snapshots only once the app has been quiet, and its strokes are drags

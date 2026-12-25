@@ -39,9 +39,9 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   `isAppRunning` are reads that leave it standing; `install`, `launch`, `terminate`, `openDeepLink`, `tap`,
   `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the interface does not
   declare — bump an epoch before and after they run.
-- **One-shot** (amended, A84 and A247: for a settle's first sample only; a verdict takes through `forVerdict`): `take`
-  empties the slot whatever it returns. The keyboard guard's re-look inside the same tap and the late
-  read of a run of one: all read fresh.
+- **One-shot** (amended, A84 and A247: a verdict takes through `forVerdict`, which leaves the slot; with a wipe ahead
+  the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
+  guard's re-look inside the same tap and the late read of a run of one both read fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
   (`verify/poll-verdict.ts#pollVerdicts`). A miss, `Undecided` or a predicate's throw is discarded; `treesRead`,

@@ -33,6 +33,7 @@ const SHAPES: Record<string, { request: RunRequest; reach?: string; flows: strin
   },
   'a rung that fails': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: { element: { id: never }, timeout: 1s } } ] }' },
   'a wait and a tap': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go }, { tap: { id: go } } ] }' },
+  'a wait and a fill': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go }, { fill: { id: field, value: x } } ] }' },
   'the second look at a screen no read could see': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go } ] }', reach: 'wipe', unread: 2 },
   "the request's flow, whose required state wipes": {
     request: { state: 's', flow: 'f' },
@@ -74,17 +75,22 @@ async function timing(shape: (typeof SHAPES)[string], readMs: number, treeReadSe
   const part = (id: string, y: number) => node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
   const t0 = performance.now();
   const starts: number[] = [];
+  let typed = '';
   const fake = Object.assign(new FakeAdapter({ start: screen() }, 'start'), treeReadSettles ? { treeReadSettles: true as const } : {});
   fake.uiTree = async () => {
     starts.push(performance.now() - t0);
     vi.advanceTimersByTime(readMs);
     if (starts.length <= (shape.unread ?? 0)) throw new Error('null root node');
     const shown = [...(starts.length > 1 ? [part('s', 300)] : []), ...(starts.length > 3 ? [part('s_late', 400)] : [])];
-    return screen(part('go', 100), part('other', 200), ...shown);
+    const field = node({ role: 'textfield', identifier: 'field', value: typed, rect: { x: 0, y: 500, width: 200, height: 40 } });
+    return screen(part('go', 100), part('other', 200), field, ...shown);
   };
   const wiped = new Error('wiped');
   let wipeAt: number | undefined;
   fake.tap = async () => {};
+  fake.typeText = async (text) => {
+    typed += text;
+  };
   fake.launch = async () => {
     wipeAt ??= performance.now() - t0;
     throw wiped;
