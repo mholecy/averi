@@ -711,7 +711,7 @@ describe('createIosTreeSource — which backend a kind gets, pinned by what the 
     const tree = await createIosTreeSource('wda', 'BBBB-2222', deps).read();
     expect(spawner.spawns).toHaveLength(1);
     expect(spawner.spawns[0].args).toContain('id=BBBB-2222');
-    expect(fetcher.urls.at(-1)).toMatch(/\/source\?format=json$/);
+    expect(fetcher.urls.at(-1)).toMatch(/\/source\?format=json&/);
     expect(tree).toMatchObject({ role: 'container', label: 'FromWDA' });
     expect(exec.calls.filter((c) => c.full.startsWith('idb'))).toEqual([]);
   });

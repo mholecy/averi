@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WDA_SETTLE_CADENCE_MS, WdaTreeSource } from '../../src/adapters/wda-tree-source.js';
-import { SYSTEM_ALERT_SOURCE_TIMEOUT_MS, type FetchFn } from '../../src/adapters/wda.js';
+import { SOURCE_ROUTE, SYSTEM_ALERT_SOURCE_TIMEOUT_MS, type FetchFn } from '../../src/adapters/wda.js';
 import { findAll } from '../../src/ui-tree/selectors.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { fakeExec, fakeFetch, fakeSpawn, opensSession, SESSION_OPENED, tempDerivedData, WDA_STATUS } from '../helpers/fake-wda.js';
@@ -121,7 +121,7 @@ describe('WdaTreeSource — the WebDriverAgent adapter at the seam', () => {
     await source.read();
     expect(spawner.spawns).toHaveLength(1); // one server, reused across reads
     expect(spawner.spawns[0].args).toContain('id=AAAA-1111');
-    expect(fetcher.urls.filter((u) => u.endsWith('/source?format=json'))).toHaveLength(2);
+    expect(fetcher.urls.filter((u) => u.endsWith(SOURCE_ROUTE))).toHaveLength(2);
     expect(tree).toMatchObject({ role: 'container', label: 'MyPort' }); // Application root, not a synthetic wrapper
     expect(findAll(tree, 'id:home.header')).toHaveLength(1);
     expect(findAll(tree, 'id:home.header')[0]).toMatchObject({ role: 'container', rect: { x: 0, y: 100, width: 402, height: 50 } });
@@ -598,7 +598,7 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
         { label: 'Open', centre: { x: 275, y: 474 } },
       ],
     });
-    expect(fetcher.urls.slice(before)).toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/source\?format=json$/)]);
+    expect(fetcher.urls.slice(before)).toEqual([expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/source\?format=json&excluded_attributes=frame,nativeFrame,focused,nativeAccessibilityElement,minValue,maxValue$/)]);
   });
 
   it(`under its own budget, ${SYSTEM_ALERT_SOURCE_TIMEOUT_MS} ms — not /source's 30 s`, async () => {
@@ -675,7 +675,7 @@ describe('WdaTreeSource.systemAlert — one short /source read, never a start or
   });
 
   it('disposed while reading: the released error, WDA\'s words only as its cause', async () => {
-    const { err } = await disposedMidCall('/source?format=json', (s) => s.systemAlert());
+    const { err } = await disposedMidCall(SOURCE_ROUTE, (s) => s.systemAlert());
     expect(err?.message).toMatch(/deselected or averi is shutting down; select the device again/);
     expect((err?.cause as Error | undefined)?.message).toMatch(/\/source request failed .*ECONNRESET/);
   });

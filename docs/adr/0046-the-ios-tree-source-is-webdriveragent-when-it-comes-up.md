@@ -21,7 +21,7 @@ Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being
 Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section. Amended
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
 its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
-section.
+section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads) — its section.
 
 ## Context
 
@@ -991,3 +991,22 @@ first call need nothing of their own. An app's tree costs one comparison of the 
 - `WdaTreeSource.systemAlert` and the raw `WdaServer.source` (scripts/truth/measure-ios.ts) are unchanged.
 
 Tests: tests/adapters/wda-springboard-tree.test.ts, over the recorded trees.
+
+## Amendment: A248 — `/source` without the attributes nothing reads (2026-12-25)
+
+**Decision.** averi asks one route, `wda.ts#SOURCE_ROUTE`: `/source?format=json&excluded_attributes=` with `frame`,
+`nativeFrame`, `focused`, `nativeAccessibilityElement`, `minValue` and `maxValue`. `source()` and `quickSourceIfUp()`
+both send it.
+
+Read in WebDriverAgent 16.1.7 (XCUIApplication+FBHelpers.m, `dictionaryForElement:recursive:excludedAttributes:`): each
+of the six has a block of its own, and a name in the set skips the block, so the value is not computed either. `rect`,
+`type`, `label`, `value` and `rawIdentifier` are written before the blocks and always stay. A name it does not know
+matches no block. A WebDriverAgent without the parameter sends every key, and the parser passes over them. So there is
+no switch to turn it off.
+
+The six are 31 to 38 % of the bytes of the 71 committed raw captures that carry them. What this saves in time is
+unmeasured. A capture recorded through averi's own server from now on (scripts/truth/capture.ts, measure-ios.ts) lacks
+the six keys. scripts/truth/a216-probe.ts asks its own route for the runner it starts itself, and still gets them.
+
+Tests: tests/adapters/wda-source-unread.test.ts (every raw WebDriverAgent payload under tests/fixtures parses to the
+same tree without the keys); both reads' URL in tests/adapters/wda.test.ts and wda-tree-source.test.ts.
