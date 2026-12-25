@@ -288,6 +288,66 @@ describe('ReadHandOff', () => {
     });
   });
 
+  // A249: a step that acts (a fill, a scroll_until) offers its last read once it has succeeded, to a settle only.
+  describe('offerToSettle — a read for a settle, never for a verdict', () => {
+    const offered = async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      const tree = await adapter.uiTree();
+      handOff.offerToSettle();
+      return { handOff, adapter, tree };
+    };
+
+    it('hands the last read to a settle, once', async () => {
+      const { handOff, tree } = await offered();
+      expect(handOff.forSettle.take()?.tree).toBe(tree);
+      expect(handOff.forSettle.take()).toBeUndefined();
+    });
+
+    it('refuses it to every verdict take', async () => {
+      const { handOff } = await offered();
+      expect(handOff.forVerdict.take()).toBeUndefined();
+      expect(handOff.sharedLook.first?.take()).toBeUndefined();
+      expect(handOff.take()).toBeUndefined();
+    });
+
+    it('a read nobody offered goes to no settle, nor does a read after the offered one', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      await adapter.uiTree();
+      expect(handOff.forSettle.take()).toBeUndefined();
+      const later = await offered();
+      await later.adapter.uiTree();
+      expect(later.handOff.forSettle.take()).toBeUndefined();
+    });
+
+    it('an action after the read drops it, before the offer or after it', async () => {
+      const { handOff, adapter } = await offered();
+      await adapter.tap(5, 5);
+      expect(handOff.forSettle.take()).toBeUndefined();
+      await adapter.uiTree();
+      await adapter.tap(5, 5);
+      handOff.offerToSettle();
+      expect(handOff.forSettle.take()).toBeUndefined();
+    });
+
+    it('ages out as any kept read', async () => {
+      useVirtualTime();
+      const { handOff } = await offered();
+      vi.advanceTimersByTime(HANDOFF_MAX_AGE_MS + 1);
+      expect(handOff.forSettle.take()).toBeUndefined();
+    });
+
+    it('leaves what a producer read good for a verdict', async () => {
+      const handOff = new ReadHandOff();
+      const adapter = handOff.watch(fake());
+      const tree = await handOff.producing(() => adapter.uiTree());
+      handOff.offerToSettle();
+      expect(handOff.forVerdict.take()?.tree).toBe(tree);
+      expect(handOff.forSettle.take()?.tree).toBe(tree);
+    });
+  });
+
   it('a second hand-off over the same adapter keeps nothing of the first one', async () => {
     const f = fake();
     const first = new ReadHandOff();

@@ -18,7 +18,7 @@ measured before and after in one session, not by one weighted mean.
 | A246 | W0 | The harness: `auto`, the missing scenarios, `unaccountedMs`, a per-scenario comparator |
 | A247 | W1.1, W1.4-5 | Element asserts share one read; the ladder and `wait:` take and hand on; no pause after a handed miss in a verdict poll; no 150 ms floor where the read itself settles |
 | A248 | W1.2 | WDA: unread attributes left out, ready poll 100 ms; the wipe beside `prepareForOpen`; the idb helper started early, `describe --json` through it |
-| A249 | W1.1, W1.4-6 | `fill` and `scroll_until` hand their last read to a settle, never to a verdict; the keyboard's dismissal takes the fill's read as a "no keyboard" answer only |
+| A249 | W1.1, W1.4-6 | `fill` and `scroll_until` hand their last read to a settle, never to a verdict; left out in the work: iOS, and the keyboard's dismissal (the row says why) |
 | A250 | W1.3, W2.5 | Consecutive pixel asserts and `verify`'s last frame share a settled frame |
 | A251 | W2.1 | The Android daemon: a throwaway spike first |
 | A252 | W1.2-1, W2.3 | iOS: measure `customActions` and `waitForIdleTimeout` before any code |

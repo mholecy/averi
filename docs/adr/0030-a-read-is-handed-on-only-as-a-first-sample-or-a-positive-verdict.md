@@ -10,6 +10,7 @@ Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the option
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
+Amended 2026-12-25 (A249): on Android a fill and a scroll_until offer their last read to a settle only — see "Amendment: A249".
 Amended 2026-12-25 (A250): pixel asserts share a settled frame — see "Amendment: A250" below.
 
 ## Context
@@ -35,7 +36,7 @@ for it by name, once.
   step, every `Verifier` assert — amended, A84: the optional tap's presence probe and `branch:`'s arm poll too); no
   action since the read STARTED; at most `HANDOFF_MAX_AGE_MS` (1 s) since it ENDED
   when taken. Any read outside a producer, and any failed read, empties the slot: what is kept is the last read or
-  nothing.
+  nothing (amended, A249: on Android a fill's or a scroll_until's last read may be offered to a settle).
 - **Actions**: the adapter is wrapped (`ReadHandOff.watch`, a Proxy) and every DeviceAdapter member is classified in
   `ADAPTER_SURFACE`, an exhaustive `Record<keyof DeviceAdapter, …>` — a new member fails to compile until classified.
   `uiTree` is the kept read; `screenshot`, `viewport`, `focusedWindow`, `keyboard` (its oracle's queries), `logs`,
@@ -43,9 +44,9 @@ for it by name, once.
   leave the kept read standing too, and are reported as the last capture); `install`, `launch`, `terminate`,
   `openDeepLink`, `tap`, `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the
   interface does not declare — bump an epoch before and after they run.
-- **One-shot** (amended, A84 and A247: a verdict takes through `forVerdict`, which leaves the slot; with a wipe ahead
-  the re-detect and the element assert still use `take`): `take` empties the slot whatever it returns. The keyboard
-  guard's re-look inside the same tap and the late read of a run of one both read fresh.
+- **One-shot** (amended, A84, A247 and A249: a verdict takes through `forVerdict`, which leaves the slot, a settle
+  through `forSettle`; with a wipe ahead the re-detect and the element assert still use `take`): `take` empties the slot
+  whatever it returns. The keyboard guard's re-look inside the same tap and the late read of a run of one both read fresh.
 - **`pollTree(opts.first)`**: the handed tree is round zero. Only a value ends the poll on it, and the verifier hands
   it no miss and no final miss of a handed round, so only a pass ends the poll there
   (`verify/poll-verdict.ts#pollVerdicts`). A miss, `Undecided` or a predicate's throw is discarded; `treesRead`,
@@ -256,12 +257,56 @@ marked `destructive: true`. A ladder's own entry detect does not count its own r
 no wipe, and a miss is followed by the read it always made, at the time it always made it. What follows the run counts
 for nothing: a `verify` leg's asserts and frame wipe nothing, and between two calls the agent decides. The second look,
 the salvage and recovery probes and a `branch:`'s poll are handed nothing and are unchanged. The second look's hold
-(ADR 0033) still asks about the ladders alone. tests/flow/wipe-timing.test.ts holds, for twelve ways to a wipe and three
+(ADR 0033) still asks about the ladders alone. tests/flow/wipe-timing.test.ts holds, for every way to a wipe it lists and three
 costs of a read, when each read starts and when the wipe comes, as measured before this amendment.
 
 **Accepted.** A blind step (`swipe`, `type`) after a `wait:` now goes out sooner by the reads the wait saved: up to a
 dump, ~2.3 s on Android. It never had a look of its own; a flow that leaned on the wait's slowness needs a `wait:` for
 what the step acts on.
+
+## Amendment: A249 — a fill and a scroll_until offer their last read to a settle (2026-12-25)
+
+From the same review. Counted in fakes; no device run yet.
+
+**Context.** A `fill:` ends on the read that showed the value, a `scroll_until:` on the read it stopped on. The next tap
+or fill then read the same screen twice more.
+
+**Decision.** A kept read now says whom it may serve. A producer's serves any take. The last read of a fill whose value
+landed, and of a scroll_until that found its target, is offered to the next SETTLE only
+(`ui-tree/read-handoff.ts#ReadHandOff.offerToSettle`), as the first of its two samples. No verdict gets it: not a
+detect, a `wait:`, an assert or an optional tap's probe. The app may put the old value back right after the read-back, and
+a verdict on that read would be false. A settle needs a fresh read that shows the target at the same place, and the tap
+point, the keyboard and what covers the target are judged on that fresh read. So what moved or appeared between the two
+reads is seen, and costs one more read. What comes after the fresh read is not seen (Accepted, below).
+
+**Only where the read itself waits for a quiet screen** (`treeReadSettles`: Android). Whatever comes after a settle's
+last snapshot goes unseen, and a saved read moves that moment earlier. With iOS's fast reads it would fall 0.5 to 1.25 s
+after the typing, where a suggestion list, a late keyboard or a re-flow appears: in the review, on idb's timing, a
+keyboard rising 500 ms after the typing got a key pressed, which two fresh reads avoid. So on iOS nothing is offered,
+by a fill or by a scroll_until, and both read as before. On Android a dump takes about 2.3 s and snapshots after a second
+of quiet. If A251 makes Android's reads fast, this has to be weighed again.
+
+Nothing is offered by a fill with nothing to compare, by a step that failed, or with a wipe ahead: there a tap after a
+fill or a scroll reads as often, and as far apart, as before (two shapes added to tests/flow/wipe-timing.test.ts,
+measured on 75c8fe91). An action drops the offered read, a `back` that hides the keyboard included, and so does the tree
+read of the in-tree keyboard's dismissal. Two tool calls still share nothing.
+
+Reads after the step before, on Android: a tap after a fill 2 → 1, a tap after a scroll_until 2 → 1, a fill after a fill one less.
+
+**Left out: the dismissal taking the fill's read as "no keyboard here".** An app busy when the field is tapped can take
+the focus late: the text lands, the read-back shows it, and only then does the keyboard come up. That read says "none";
+the dismissal's own read, taken after it, can see the keyboard. Taking the first would leave the keyboard up without a
+word. It was measured that typing puts the iOS keyboard away, not that none can come up after it, so the dismissal still
+reads for itself.
+
+**Accepted, on Android.** The press goes out one read, about 2.3 s, sooner. A change after the only fresh read is not
+seen: a re-flow, and the press lands at the old place; a dialog, a list or a keyboard, and it is pressed instead. The
+same held after the second fresh read; now it holds one read earlier. At 2.3 s a read, a suggestion list that comes by
+itself is pressed from about 3.5 to 4.7 s after the typing, where it was from about 5.8 to 7 s; where in the dump the
+snapshot falls decides. A new case: a spinner that shows at 2.8 s with its list 700 ms later. A tap after a `wait:` is
+one read sooner too, but it is no measure for this: a wait sets nothing off, and typing does. A flow that knows of such
+a list needs a `wait:` for it.
+tests/flow/read-handoff.test.ts pins the gap. A target the kept read does not show at its place costs C1's pause.
 
 ## Amendment: A250 — pixel asserts share a settled frame (2026-12-25)
 
