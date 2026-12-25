@@ -65,6 +65,51 @@ describe('WdaServer.ensureRunning — the ready deadline is on the elapsed clock
   });
 });
 
+describe('WdaServer.ensureRunning — how often the ready poll looks (its own interval, no test knob)', () => {
+  /** A server at its own poll interval and ready timeout, its runner answering /status from `readyAt` ms after the spawn. */
+  async function readyAfter(readyAt: number) {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    const looks: number[] = [];
+    let spawnedAt: number | undefined;
+    const sinceSpawn = () => performance.now() - (spawnedAt ??= performance.now());
+    const fetcher = fakeFetch((url, req) => {
+      if (opensSession(url, req)) return SESSION_OPENED;
+      if (!url.endsWith('/status') || spawner.spawns.length === 0) return 'refused';
+      looks.push(sinceSpawn());
+      return sinceSpawn() >= readyAt ? { status: 200, body: WDA_STATUS } : 'refused';
+    });
+    const exec: ExecFn = async () => ({ stdout: Buffer.alloc(0), stderr: '' });
+    const server = new WdaServer({
+      udid: 'AAAA-1111', exec, fetchFn: fetcher.fn, spawnFn: spawner.fn, derivedDataPath: dd, killProcess: () => undefined,
+    });
+    return { server, looks, sinceSpawn };
+  }
+
+  it('a runner ready 120 ms after the spawn is up at 200 ms, each look under its own 1 s', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const { server, looks, sinceSpawn } = await readyAfter(120);
+      await server.ensureRunning();
+      expect(sinceSpawn()).toBe(200);
+      expect(looks).toEqual([0, 100, 200]);
+      // The claim's two looks (before the build, before the spawn), the poll's three, then the session's own budget.
+      expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([1_000, 1_000, 1_000, 1_000, 1_000, 10_000]);
+      server.stop();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('a runner that never answers still has the whole 60 s, and no more', async () => {
+    const { server, looks } = await readyAfter(Infinity);
+    await expect(server.ensureRunning()).rejects.toThrow(/did not answer \/status on port \d+ within 60 s/);
+    // The failure's own drain looks once more, at a port that refuses.
+    expect(looks.filter((at) => at < 60_000)).toHaveLength(600);
+    expect(Math.max(...looks)).toBe(60_000);
+  });
+});
+
 describe('WdaServer.shutdown — the drain\'s deadlines are on the elapsed clock', () => {
   /**
    * A server up and its runner answering /status for good, so a shutdown drains it whole: the teardown's chance, the

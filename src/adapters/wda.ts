@@ -88,7 +88,12 @@ export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * charac
 export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 /** types.ts#WDA_READY_TIMEOUT_MS: post-build, the first app-install on the simulator dominates this. */
 const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
-const POLL_INTERVAL_MS = 500;
+/**
+ * The pause between two looks for a start's readiness (wda-runner.ts#WdaRunner.awaitReady): at most this is lost once
+ * WebDriverAgent answers. Looks never overlap, each has its own budget, and the deadline is a time, not a count; a look
+ * at a port nobody listens on yet is one refused local connection.
+ */
+const POLL_INTERVAL_MS = 100;
 
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 
