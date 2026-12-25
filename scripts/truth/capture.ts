@@ -26,7 +26,8 @@ import { isMain } from '../is-main.js';
  * (lab-device.ts#IosLab.guard, #AndroidLab.guard); the manifest's device is what simctl / adb report, no label of
  * the caller's. On Android the capture also refuses a lab app installed that is not the one built in this checkout
  * (installed-apps.ts, which says what is compared where there is no build). `--family` keeps the cells of those
- * families (schema.ts#FAMILIES), `--cells` those cells (both: the named cells of those families; catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).
+ * families (schema.ts#FAMILIES), `--cells` those cells (both: the named cells of those families;
+ * catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).
  * A run of some cells adds to (or replaces those cells in) the run's manifest, from the same device only —
  * the description the guard reports equal to the manifest's. A cell built for another platform, or (Android) captured
  * under another navigation mode than the device's, is skipped and said (catalog.ts#captureRefusal). `--app` names the

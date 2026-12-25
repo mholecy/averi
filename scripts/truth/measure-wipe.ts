@@ -11,7 +11,7 @@ import { hostPaths } from '../release/clean-log.js';
 import { boundedExec, detachedExec } from './android-reader.js';
 import { STANDING_EXIT } from './batch/standing.js';
 import { firstLineOf, messageOf, SUMMARY_MARKER, verdictLine } from './batch/words.js';
-import { installedApps } from './installed-apps.js';
+import { whyRefused } from './installed-apps.js';
 import { AndroidLab, LAB_AVDS, pause, type Exec } from './lab-device.js';
 import { exitOf, onInterrupt, serialOf, type Judged, type Reading } from './measure-reader.js';
 import { keepBetter } from './measure-records.js';
@@ -266,9 +266,8 @@ export async function wipeMain(o: { serial?: string; out?: string; repeat?: stri
     return refused(firstLineOf(messageOf(e)));
   }
   const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const { refusals, warnings } = await installedApps(LAB_APPS, { serial, repo, exec });
-  for (const w of warnings) console.error(`WARN ${w}`);
-  if (refusals.length > 0) return refused(refusals.join('; '));
+  const apps = await whyRefused(LAB_APPS, { serial });
+  if (apps !== undefined) return refused(apps);
   // A folder of its own: all that is in it is kept as the record.
   const out = join(o.out ?? join(tmpdir(), `averi-wipe-${process.pid}`), 'a253');
   mkdirSync(out, { recursive: true });

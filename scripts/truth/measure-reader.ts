@@ -12,7 +12,7 @@ import { MeasuredReader, boundedExec, boundsOf, compareTrees, detachedExec, Read
 import { STANDING_EXIT } from './batch/standing.js';
 import { failsIn, firstLineOf, messageOf, parseVerdictLine, SUMMARY_MARKER, verdictLine, type Verdict } from './batch/words.js';
 import { captureRefusal, loadCatalog } from './catalog.js';
-import { installedApps } from './installed-apps.js';
+import { whyRefused } from './installed-apps.js';
 import { AndroidLab, LAB_AVDS, pause, type Exec } from './lab-device.js';
 import { centreOf, rawNode } from './measure-android.js';
 import { keepBetter } from './measure-records.js';
@@ -778,9 +778,8 @@ async function main(): Promise<number> {
     return refused(why(e));
   }
   const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const { refusals, warnings } = await installedApps(appsOf(asked.legs), { serial, repo, exec });
-  for (const w of warnings) console.error(`WARN ${w}`);
-  if (refusals.length > 0) return refused(refusals.join('; '));
+  const apps = await whyRefused(appsOf(asked.legs), { serial });
+  if (apps !== undefined) return refused(apps);
   const settings = () => settingsOf(async (key) => (await labs.native.adb('shell', 'settings', 'get', 'secure', key)).stdout);
   const before = await settings();
   const out = asked.out ?? join(tmpdir(), `averi-reader-${process.pid}`);
