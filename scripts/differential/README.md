@@ -424,6 +424,8 @@ adb -s <serial> install -r fixtures/apps/android/build/outputs/apk/debug/AveriLa
 node --import tsx scripts/truth/capture-android.ts --serial <serial> --out tests/fixtures/truth/android-<avd>-api<N> [--family presented]
 ```
 
+The capture refuses a lab app installed that is not the one built in the checkout (`scripts/truth/installed-apps.ts`).
+
 The Android app builds the coloured-target cells and, since phase 2b, the form cells (Forms.kt: the IME drawn over the
 form, only the pinned submit's bar riding on it); another layer is skipped and said so. A cell captured with the IME up
 also writes `<cell>.ime.json` — what averi's keyboard queries answered, shown and after one `back`, all but the

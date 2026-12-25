@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +11,9 @@ import { hostPaths } from '../release/clean-log.js';
 import { boundedExec, detachedExec } from './android-reader.js';
 import { STANDING_EXIT } from './batch/standing.js';
 import { firstLineOf, messageOf, SUMMARY_MARKER, verdictLine } from './batch/words.js';
+import { installedApps } from './installed-apps.js';
 import { AndroidLab, LAB_AVDS, pause, type Exec } from './lab-device.js';
-import { appsMissing, exitOf, onInterrupt, serialOf, type Judged, type Reading } from './measure-reader.js';
+import { exitOf, onInterrupt, serialOf, type Judged, type Reading } from './measure-reader.js';
 import { keepBetter } from './measure-records.js';
 import { LAB_APPS, type LabApp } from './schema.js';
 
@@ -265,8 +266,9 @@ export async function wipeMain(o: { serial?: string; out?: string; repeat?: stri
     return refused(firstLineOf(messageOf(e)));
   }
   const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const absent = await appsMissing(LAB_APPS, serial, async (pkg) => (await labs.native.adb('shell', 'pm', 'path', pkg)).stdout, (apk) => existsSync(join(repo, apk)));
-  if (absent.length > 0) return refused(absent.join('; '));
+  const { refusals, warnings } = await installedApps(LAB_APPS, { serial, repo, exec });
+  for (const w of warnings) console.error(`WARN ${w}`);
+  if (refusals.length > 0) return refused(refusals.join('; '));
   // A folder of its own: all that is in it is kept as the record.
   const out = join(o.out ?? join(tmpdir(), `averi-wipe-${process.pid}`), 'a253');
   mkdirSync(out, { recursive: true });

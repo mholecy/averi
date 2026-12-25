@@ -2,12 +2,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isMain } from '../is-main.js';
+import { refuseStaleApps } from './installed-apps.js';
 import { AndroidLab, LAB_AVDS, pause } from './lab-device.js';
 import { labId, type LabState } from './schema.js';
 
 /**
  * The Android lab's measurements that no capture holds, for they act on the screen between two reads; each on the lab
- * emulator it is given (lab-device.ts#AndroidLab.guard), the raw dumps and `answer.json` left in `--out`:
+ * emulator it is given (lab-device.ts#AndroidLab.guard), with this checkout's lab app on it (installed-apps.ts refuses
+ * another), the raw dumps and `answer.json` left in `--out`:
  *
  * - `a192`: views-secure's three password fields and views-password-reveal's empty ones — the raw node empty, focused,
  *   typed (`7391`) at once and 3 s later, beside what the app holds.
@@ -105,6 +107,7 @@ async function main(): Promise<number> {
   if (serial === undefined || out === undefined || leg === undefined || !(leg in legs)) throw new Error('usage: measure-android.ts --serial <lab emulator> --leg a192|a241 --out <dir>, or --leg a253 [--serial <lab emulator>] [--out <dir>]');
   const lab = new AndroidLab(serial, { avds: LAB_AVDS });
   const device = await lab.describe();
+  await refuseStaleApps(['native'], { serial });
   mkdirSync(out, { recursive: true });
   const write = (file: string, text: string) => writeFileSync(join(out, file), text);
   const answer = { leg, device, readings: await legs[leg](lab, write) };

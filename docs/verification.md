@@ -339,7 +339,10 @@ everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`
 
 Its Android counterpart is `npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>`, or
 `--leg a253 [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
-that is up with the lab apps installed; it starts no emulator and installs nothing. `a253` asks whether averi's
+that is up with this checkout's lab apps installed; it starts no emulator and installs nothing. A lab app that is not
+the one built in the checkout is refused with the `adb install -r` line that puts it right, and one that is not built
+there is compared by its cell catalog (`scripts/truth/installed-apps.ts`, asked by the reader's measurement, the capture
+and the performance baseline too; `live.ts` only warns). `a253` asks whether averi's
 `clearText` may send its deletes in two calls (`scripts/truth/measure-wipe.ts`): about 14 minutes at 20 trials a field and
 way, at most 20; `REPEAT=60`, which a yes needs, about 42, at most 60. Exit 0: safe and worth it; 1: a key was lost; 2:
 refused; 3: it cannot tell, or safe and not worth it. It leaves `answer.json` under `--out` and, scrubbed of host paths,

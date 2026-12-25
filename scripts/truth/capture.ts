@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import type { CellFailure } from '../differential/corpus.js';
 import { capture, type CaptureResult } from './capture-run.js';
 import { loadCatalog, selectCells } from './catalog.js';
+import { refuseStaleApps } from './installed-apps.js';
 import { AndroidLab, LAB_AVDS, IosLab, LAB_APP, type LabDevice } from './lab-device.js';
 import { parseLabApp } from './schema.js';
 import { isMain } from '../is-main.js';
@@ -23,8 +24,9 @@ import { isMain } from '../is-main.js';
  * `adb -s <serial> shell input tap`; never restarts the adb server. The device must be the lab's — a simulator named
  * `averi-lab …` (never the device-check simulator), one of the lab's AVDs (lab-device.ts#LAB_AVDS) — or the capture refuses before touching it
  * (lab-device.ts#IosLab.guard, #AndroidLab.guard); the manifest's device is what simctl / adb report, no label of
- * the caller's. `--family` keeps the cells of those families (schema.ts#FAMILIES), `--cells` those cells (both: the
- * named cells of those families; catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).
+ * the caller's. On Android the capture also refuses a lab app installed that is not the one built in this checkout
+ * (installed-apps.ts, which says what is compared where there is no build). `--family` keeps the cells of those
+ * families (schema.ts#FAMILIES), `--cells` those cells (both: the named cells of those families; catalog.ts#selectCells — a name that matches nothing is an error, never an empty run).
  * A run of some cells adds to (or replaces those cells in) the run's manifest, from the same device only —
  * the description the guard reports equal to the manifest's. A cell built for another platform, or (Android) captured
  * under another navigation mode than the device's, is skipped and said (catalog.ts#captureRefusal). `--app` names the
@@ -63,6 +65,10 @@ export async function main(platform: 'ios' | 'android', argv: string[] = process
   const lab: LabDevice = platform === 'ios' ? new IosLab(id, { wdaPort: Number(values['wda-port'] ?? 8120), app }) : new AndroidLab(id, { avds: LAB_AVDS, app });
   const script = platform === 'ios' ? 'capture.ts' : 'capture-android.ts';
   const source = LAB_APP[app].source[platform];
+  if (platform === 'android') {
+    await lab.describe();
+    await refuseStaleApps([app], { serial: id });
+  }
   let result;
   try {
     result = await capture(lab, cells, { out: resolve(values.out), note: `Ground truth: the ${platform === 'ios' ? 'iOS' : 'Android'} ${app === 'native' ? '' : `${app} `}lab app (${source}), captured by scripts/truth/${script}`, catalog: catalog.cells });

@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,18 +9,19 @@ import { isMain } from '../is-main.js';
 import { READER_JAR_BASE64 } from '../../src/adapters/android-reader-jar.js';
 import { QUIET_MS, READER_PROCESS, ReaderFailure, spawnReader, type TreeRead } from '../../src/adapters/android-reader-protocol.js';
 import { MeasuredReader, boundedExec, boundsOf, compareTrees, detachedExec, ReaderRun, treeText, type Comparison } from './android-reader.js';
-import { RN_APK_PATH } from './batch/android-rn.js';
 import { STANDING_EXIT } from './batch/standing.js';
 import { failsIn, firstLineOf, messageOf, parseVerdictLine, SUMMARY_MARKER, verdictLine, type Verdict } from './batch/words.js';
 import { captureRefusal, loadCatalog } from './catalog.js';
-import { adbSaid, AndroidLab, APK_PATH, LAB_APP, LAB_AVDS, pause, type Exec } from './lab-device.js';
+import { installedApps } from './installed-apps.js';
+import { AndroidLab, LAB_AVDS, pause, type Exec } from './lab-device.js';
 import { centreOf, rawNode } from './measure-android.js';
 import { keepBetter } from './measure-records.js';
 import { LAB_APPS, labId, type LabApp, type LabState } from './schema.js';
 
 /**
  * The shipped Android reader (ADR 0050, src/adapters/android-reader-jar.ts) on a running lab emulator: does it replace
- * `uiautomator dump`, safely? One command, run by the owner with the emulator up and both lab apps on it:
+ * `uiautomator dump`, safely? One command, run by the owner with the emulator up and this checkout's lab apps on it
+ * (installed-apps.ts refuses others):
  *
  *   npm run truth:measure:android-reader -- --serial <lab emulator> [--out <dir>]
  *
@@ -716,21 +717,8 @@ const killPid = (pid: number): void => {
 
 // --- before and after the legs ---
 
-const APKS: Record<LabApp, string> = { native: APK_PATH, 'react-native': RN_APK_PATH };
 /** The lab apps the legs drive. */
 export const appsOf = (legs: readonly Leg[]): readonly LabApp[] => LAB_APPS.filter((app) => app === 'native' || legs.includes('trees') || legs.includes('held'));
-/** Why the legs cannot start for a lab app: each a line with the command that installs it. */
-export async function appsMissing(apps: readonly LabApp[], serial: string, pathOf: (pkg: string) => Promise<string>, built: (apk: string) => boolean): Promise<string[]> {
-  const whys: string[] = [];
-  for (const app of apps) {
-    const { name, package: pkg } = LAB_APP[app];
-    // `pm path` exits 1 and says nothing of a package that is not there; whatever else failed says something.
-    const there = await pathOf(pkg).then((out) => out.includes('package:'), (e: { code?: unknown; stderr?: unknown }) => (e.code === 1 && e.stderr === '' ? false : adbSaid(e)));
-    if (typeof there === 'string') whys.push(`whether ${name} is installed is not known: ${there}`);
-    else if (!there) whys.push(`${name} is not installed: adb -s ${serial} install -r ${APKS[app]}${built(APKS[app]) ? '' : ' (not built in this checkout: run it in the one that built it)'}`);
-  }
-  return whys;
-}
 
 const SETTINGS = ['accessibility_enabled', 'enabled_accessibility_services'] as const;
 /** The device's accessibility settings; one that was not read is left out. */
@@ -790,8 +778,9 @@ async function main(): Promise<number> {
     return refused(why(e));
   }
   const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const absent = await appsMissing(appsOf(asked.legs), serial, async (pkg) => (await labs.native.adb('shell', 'pm', 'path', pkg)).stdout, (apk) => existsSync(join(repo, apk)));
-  if (absent.length > 0) return refused(absent.join('; '));
+  const { refusals, warnings } = await installedApps(appsOf(asked.legs), { serial, repo, exec });
+  for (const w of warnings) console.error(`WARN ${w}`);
+  if (refusals.length > 0) return refused(refusals.join('; '));
   const settings = () => settingsOf(async (key) => (await labs.native.adb('shell', 'settings', 'get', 'secure', key)).stdout);
   const before = await settings();
   const out = asked.out ?? join(tmpdir(), `averi-reader-${process.pid}`);
