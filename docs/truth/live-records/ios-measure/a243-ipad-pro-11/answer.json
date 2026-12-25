@@ -1,0 +1,727 @@
+{
+ "device": {
+  "model": "iPad-Pro-11-inch-M5-12GB",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a243",
+ "question": "Does a tap at the screen's top reach a control of the app lying there, or the status bar?",
+ "missing": [],
+ "readings": [
+  {
+   "cell": "top-control",
+   "held": "upright",
+   "turnedBy": "the app",
+   "screen": {
+    "height": 1210,
+    "width": 834,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 0,
+    "right": 0,
+    "top": 32
+   },
+   "control": {
+    "height": 1210,
+    "width": 834,
+    "x": 0,
+    "y": 0
+   },
+   "taps": [
+    {
+     "under": "clock",
+     "at": [
+      36,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "36.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "36.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "417.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "417.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "803.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "803.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "36.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "36.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      417,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "417.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "417.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      803,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "803.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "803.0,36.0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "cell": "top-control-landscape",
+   "held": "sideways",
+   "turnedBy": "WebDriverAgent",
+   "screen": {
+    "height": 834,
+    "width": 1210,
+    "x": 0,
+    "y": 0
+   },
+   "safeArea": {
+    "bottom": 20,
+    "left": 0,
+    "right": 0,
+    "top": 32
+   },
+   "control": {
+    "height": 834,
+    "width": 1210,
+    "x": 0,
+    "y": 0
+   },
+   "taps": [
+    {
+     "under": "clock",
+     "at": [
+      36,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      4
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      10
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      16
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      22
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      28
+     ],
+     "took": "the status bar",
+     "logged": [
+      {
+       "kind": "statusbar",
+       "tag": ""
+      }
+     ],
+     "controlTakesTheNext": true
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "36.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "36.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "605.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "605.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      32
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "1179.0,32.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "1179.0,32.0"
+      }
+     ]
+    },
+    {
+     "under": "clock",
+     "at": [
+      36,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "36.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "36.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "middle",
+     "at": [
+      605,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "605.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "605.0,36.0"
+      }
+     ]
+    },
+    {
+     "under": "battery",
+     "at": [
+      1179,
+      36
+     ],
+     "took": "the app's control",
+     "logged": [
+      {
+       "kind": "touch",
+       "tag": "1179.0,36.0"
+      },
+      {
+       "kind": "tap",
+       "tag": "1179.0,36.0"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,989 @@
+{
+ "device": {
+  "model": "iPhone-17",
+  "runtime": "iOS 27.0"
+ },
+ "leg": "a245",
+ "question": "Of two overlapping controls, which takes a tap at the centre of the target, what do WDA and idb list of the two, and what does averi reply?",
+ "missing": [],
+ "readings": [
+  {
+   "tag": "swiftui.inside",
+   "tappedAt": [
+    201,
+    157
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,157.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "swiftui.inside.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 125
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 137
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 125}, {300, 64}}",
+     "label": "swiftui.inside",
+     "rawIdentifier": "lab.nested-controls.swiftui.inside",
+     "traits": "Button",
+     "frame": "{{51, 125}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.inside",
+     "rect": {
+      "y": 125,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": null,
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.inside\""
+   },
+   "idb": {
+    "target": {
+     "subrole": null,
+     "custom_actions": [],
+     "title": null,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "content_required": false,
+     "AXValue": null,
+     "AXFrame": "{{51, 125}, {300, 64}}",
+     "frame": {
+      "x": 51,
+      "y": 125,
+      "width": 300,
+      "height": 64
+     },
+     "type": "Button",
+     "help": null,
+     "pid": 46468,
+     "role_description": "button",
+     "enabled": true,
+     "AXUniqueId": "lab.nested-controls.swiftui.inside",
+     "role": "AXButton",
+     "AXLabel": "swiftui.inside"
+    },
+    "over": null,
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.inside\""
+   }
+  },
+  {
+   "tag": "swiftui.beside",
+   "tappedAt": [
+    201,
+    241
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,241.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "swiftui.beside.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 209
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 221
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 209}, {300, 64}}",
+     "label": "swiftui.beside",
+     "rawIdentifier": "lab.nested-controls.swiftui.beside",
+     "traits": "Button",
+     "frame": "{{51, 209}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.beside",
+     "rect": {
+      "y": 209,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 221}, {100, 40}}",
+     "label": "swiftui.beside.over",
+     "rawIdentifier": "lab.nested-controls.swiftui.beside.over",
+     "traits": "Button",
+     "frame": "{{151, 221}, {100, 40}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.beside.over",
+     "rect": {
+      "y": 221,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.beside\" at (101,241) — its centre (201,241) is under button \"swiftui.beside.over\" (151,221 100x40), drawn over it; tapped the uncovered part 100x40"
+   },
+   "idb": {
+    "target": {
+     "content_required": false,
+     "title": null,
+     "custom_actions": [],
+     "AXFrame": "{{51, 209}, {300, 64}}",
+     "pid": 46468,
+     "AXUniqueId": "lab.nested-controls.swiftui.beside",
+     "role": "AXButton",
+     "enabled": true,
+     "role_description": "button",
+     "type": "Button",
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "frame": {
+      "height": 64,
+      "y": 209,
+      "x": 51,
+      "width": 300
+     },
+     "help": null,
+     "AXLabel": "swiftui.beside",
+     "subrole": null,
+     "AXValue": null
+    },
+    "over": {
+     "enabled": true,
+     "AXLabel": "swiftui.beside.over",
+     "role_description": "button",
+     "type": "Button",
+     "content_required": false,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "title": null,
+     "AXValue": null,
+     "frame": {
+      "height": 40,
+      "y": 221,
+      "width": 100,
+      "x": 151
+     },
+     "AXUniqueId": "lab.nested-controls.swiftui.beside.over",
+     "subrole": null,
+     "custom_actions": [],
+     "role": "AXButton",
+     "help": null,
+     "AXFrame": "{{151, 221}, {100, 40}}",
+     "pid": 46468
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.beside\""
+   }
+  },
+  {
+   "tag": "swiftui.handler",
+   "tappedAt": [
+    201,
+    325
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,325.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "swiftui.handler.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 293
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 305
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 293}, {300, 64}}",
+     "label": "swiftui.handler",
+     "rawIdentifier": "lab.nested-controls.swiftui.handler",
+     "traits": "Button",
+     "frame": "{{51, 293}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.handler",
+     "rect": {
+      "y": 293,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 305}, {100, 40}}",
+     "label": "swiftui.handler.over",
+     "rawIdentifier": "lab.nested-controls.swiftui.handler.over",
+     "traits": "",
+     "frame": "{{151, 305}, {100, 40}}",
+     "isVisible": "1",
+     "type": "Other",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.handler.over",
+     "rect": {
+      "y": 305,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.handler\""
+   },
+   "idb": {
+    "target": {
+     "title": null,
+     "enabled": true,
+     "content_required": false,
+     "help": null,
+     "pid": 46468,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "AXValue": null,
+     "custom_actions": [],
+     "subrole": null,
+     "AXUniqueId": "lab.nested-controls.swiftui.handler",
+     "AXLabel": "swiftui.handler",
+     "AXFrame": "{{51, 293}, {300, 64}}",
+     "role_description": "button",
+     "role": "AXButton",
+     "type": "Button",
+     "frame": {
+      "y": 293,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "role_description": "",
+     "frame": {
+      "height": 40,
+      "width": 100,
+      "x": 151,
+      "y": 305
+     },
+     "content_required": false,
+     "pid": 46468,
+     "AXValue": null,
+     "help": null,
+     "type": "GenericElement",
+     "role": "AXGenericElement",
+     "traits": [
+      "Scrollable"
+     ],
+     "custom_actions": [],
+     "AXUniqueId": "lab.nested-controls.swiftui.handler.over",
+     "enabled": true,
+     "subrole": null,
+     "AXFrame": "{{151, 305}, {100, 40}}",
+     "title": null,
+     "AXLabel": "swiftui.handler.over"
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.handler\""
+   }
+  },
+  {
+   "tag": "swiftui.beneath",
+   "tappedAt": [
+    201,
+    409
+   ],
+   "took": "the target",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,409.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "swiftui.beneath"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 377
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 389
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 377}, {300, 64}}",
+     "label": "swiftui.beneath",
+     "rawIdentifier": "lab.nested-controls.swiftui.beneath",
+     "traits": "Button",
+     "frame": "{{51, 377}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.beneath",
+     "rect": {
+      "y": 377,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 389}, {100, 40}}",
+     "label": "swiftui.beneath.over",
+     "rawIdentifier": "lab.nested-controls.swiftui.beneath.over",
+     "traits": "Button",
+     "frame": "{{151, 389}, {100, 40}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.swiftui.beneath.over",
+     "rect": {
+      "y": 389,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.beneath\" at (101,409) — its centre (201,409) is under button \"swiftui.beneath.over\" (151,389 100x40), drawn over it; tapped the uncovered part 100x40"
+   },
+   "idb": {
+    "target": {
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "role_description": "button",
+     "help": null,
+     "AXLabel": "swiftui.beneath",
+     "type": "Button",
+     "AXUniqueId": "lab.nested-controls.swiftui.beneath",
+     "enabled": true,
+     "AXFrame": "{{51, 377}, {300, 64}}",
+     "AXValue": null,
+     "title": null,
+     "role": "AXButton",
+     "custom_actions": [],
+     "subrole": null,
+     "pid": 46468,
+     "frame": {
+      "width": 300,
+      "height": 64,
+      "x": 51,
+      "y": 377
+     },
+     "content_required": false
+    },
+    "over": {
+     "AXValue": null,
+     "subrole": null,
+     "content_required": false,
+     "AXFrame": "{{151, 389}, {100, 40}}",
+     "AXUniqueId": "lab.nested-controls.swiftui.beneath.over",
+     "enabled": true,
+     "pid": 46468,
+     "frame": {
+      "height": 40,
+      "x": 151,
+      "y": 389,
+      "width": 100
+     },
+     "type": "Button",
+     "title": null,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "help": null,
+     "custom_actions": [],
+     "role": "AXButton",
+     "role_description": "button",
+     "AXLabel": "swiftui.beneath.over"
+    },
+    "averi": "Tapped id:\"lab.nested-controls.swiftui.beneath\" at (101,409) — its centre (201,409) is under button \"swiftui.beneath.over\" (151,389 100x40), drawn over it; tapped the uncovered part 100x40"
+   }
+  },
+  {
+   "tag": "uikit.inside",
+   "tappedAt": [
+    201,
+    493
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,493.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "uikit.inside.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 461
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 473
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 461}, {300, 64}}",
+     "label": "uikit.inside",
+     "rawIdentifier": "lab.nested-controls.uikit.inside",
+     "traits": "Button",
+     "frame": "{{51, 461}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.inside",
+     "rect": {
+      "y": 461,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": null,
+    "averi": "Tapped id:\"lab.nested-controls.uikit.inside\""
+   },
+   "idb": {
+    "target": {
+     "enabled": true,
+     "AXUniqueId": "lab.nested-controls.uikit.inside",
+     "AXValue": null,
+     "help": null,
+     "subrole": null,
+     "AXLabel": "uikit.inside",
+     "title": null,
+     "custom_actions": [],
+     "pid": 46468,
+     "AXFrame": "{{51, 461}, {300, 64}}",
+     "role_description": "button",
+     "role": "AXButton",
+     "content_required": false,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "frame": {
+      "x": 51,
+      "height": 64,
+      "y": 461,
+      "width": 300
+     },
+     "type": "Button"
+    },
+    "over": null,
+    "averi": "Tapped id:\"lab.nested-controls.uikit.inside\""
+   }
+  },
+  {
+   "tag": "uikit.beside",
+   "tappedAt": [
+    201,
+    577
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,577.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "uikit.beside.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 545
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 557
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 545}, {300, 64}}",
+     "label": "uikit.beside",
+     "rawIdentifier": "lab.nested-controls.uikit.beside",
+     "traits": "Button",
+     "frame": "{{51, 545}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.beside",
+     "rect": {
+      "y": 545,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 557}, {100, 40}}",
+     "label": "uikit.beside.over",
+     "rawIdentifier": "lab.nested-controls.uikit.beside.over",
+     "traits": "Button",
+     "frame": "{{151, 557}, {100, 40}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.beside.over",
+     "rect": {
+      "y": 557,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.beside\" at (101,577) — its centre (201,577) is under button \"uikit.beside.over\" (151,557 100x40), drawn over it; tapped the uncovered part 100x40"
+   },
+   "idb": {
+    "target": {
+     "subrole": null,
+     "pid": 46468,
+     "help": null,
+     "enabled": true,
+     "role_description": "button",
+     "custom_actions": [],
+     "AXFrame": "{{51, 545}, {300, 64}}",
+     "role": "AXButton",
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "type": "Button",
+     "AXUniqueId": "lab.nested-controls.uikit.beside",
+     "content_required": false,
+     "frame": {
+      "y": 545,
+      "width": 300,
+      "height": 64,
+      "x": 51
+     },
+     "title": null,
+     "AXLabel": "uikit.beside",
+     "AXValue": null
+    },
+    "over": {
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "enabled": true,
+     "subrole": null,
+     "AXFrame": "{{151, 557}, {100, 40}}",
+     "AXLabel": "uikit.beside.over",
+     "AXValue": null,
+     "frame": {
+      "height": 40,
+      "width": 100,
+      "y": 557,
+      "x": 151
+     },
+     "pid": 46468,
+     "role": "AXButton",
+     "role_description": "button",
+     "AXUniqueId": "lab.nested-controls.uikit.beside.over",
+     "custom_actions": [],
+     "title": null,
+     "content_required": false,
+     "type": "Button",
+     "help": null
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.beside\" at (101,577) — its centre (201,577) is under button \"uikit.beside.over\" (151,557 100x40), drawn over it; tapped the uncovered part 100x40"
+   }
+  },
+  {
+   "tag": "uikit.handler",
+   "tappedAt": [
+    201,
+    661
+   ],
+   "took": "the control",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,661.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "uikit.handler.over"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 629
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 641
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 629}, {300, 64}}",
+     "label": "uikit.handler",
+     "rawIdentifier": "lab.nested-controls.uikit.handler",
+     "traits": "Button",
+     "frame": "{{51, 629}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.handler",
+     "rect": {
+      "y": 629,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 641}, {100, 40}}",
+     "label": "uikit.handler.over",
+     "rawIdentifier": "lab.nested-controls.uikit.handler.over",
+     "traits": "",
+     "frame": "{{151, 641}, {100, 40}}",
+     "isVisible": "1",
+     "type": "Other",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.handler.over",
+     "rect": {
+      "y": 641,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.handler\""
+   },
+   "idb": {
+    "target": {
+     "role": "AXButton",
+     "role_description": "button",
+     "AXUniqueId": "lab.nested-controls.uikit.handler",
+     "help": null,
+     "enabled": true,
+     "AXLabel": "uikit.handler",
+     "subrole": null,
+     "title": null,
+     "content_required": false,
+     "frame": {
+      "height": 64,
+      "width": 300,
+      "x": 51,
+      "y": 629
+     },
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "custom_actions": [],
+     "pid": 46468,
+     "AXValue": null,
+     "AXFrame": "{{51, 629}, {300, 64}}",
+     "type": "Button"
+    },
+    "over": {
+     "traits": [
+      "Scrollable"
+     ],
+     "type": "GenericElement",
+     "role_description": "",
+     "content_required": false,
+     "AXValue": null,
+     "enabled": true,
+     "AXFrame": "{{151, 641}, {100, 40}}",
+     "frame": {
+      "y": 641,
+      "width": 100,
+      "x": 151,
+      "height": 40
+     },
+     "pid": 46468,
+     "custom_actions": [],
+     "AXLabel": "uikit.handler.over",
+     "AXUniqueId": "lab.nested-controls.uikit.handler.over",
+     "role": "AXGenericElement",
+     "title": null,
+     "subrole": null,
+     "help": null
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.handler\" at (101,661) — its centre (201,661) is under other \"uikit.handler.over\" (151,641 100x40), drawn over it; tapped the uncovered part 100x40"
+   }
+  },
+  {
+   "tag": "uikit.beneath",
+   "tappedAt": [
+    201,
+    745
+   ],
+   "took": "the target",
+   "logged": [
+    {
+     "kind": "touch",
+     "tag": "201.0,745.0"
+    },
+    {
+     "kind": "tap",
+     "tag": "uikit.beneath"
+    }
+   ],
+   "frames": {
+    "target": {
+     "height": 64,
+     "width": 300,
+     "x": 51,
+     "y": 713
+    },
+    "over": {
+     "height": 40,
+     "width": 100,
+     "x": 151,
+     "y": 725
+    }
+   },
+   "wda": {
+    "target": {
+     "customActions": null,
+     "nativeFrame": "{{51, 713}, {300, 64}}",
+     "label": "uikit.beneath",
+     "rawIdentifier": "lab.nested-controls.uikit.beneath",
+     "traits": "Button",
+     "frame": "{{51, 713}, {300, 64}}",
+     "isVisible": "1",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.beneath",
+     "rect": {
+      "y": 713,
+      "x": 51,
+      "width": 300,
+      "height": 64
+     }
+    },
+    "over": {
+     "customActions": null,
+     "nativeFrame": "{{151, 725}, {100, 40}}",
+     "label": "uikit.beneath.over",
+     "rawIdentifier": "lab.nested-controls.uikit.beneath.over",
+     "traits": "Button",
+     "frame": "{{151, 725}, {100, 40}}",
+     "isVisible": "0",
+     "type": "Button",
+     "value": null,
+     "isEnabled": "1",
+     "isAccessible": "1",
+     "isNativeAccessibilityElement": "1",
+     "isFocused": "0",
+     "name": "lab.nested-controls.uikit.beneath.over",
+     "rect": {
+      "y": 725,
+      "x": 151,
+      "width": 100,
+      "height": 40
+     }
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.beneath\" at (101,745) — its centre (201,745) is under button \"uikit.beneath.over\" (151,725 100x40), drawn over it; tapped the uncovered part 100x40"
+   },
+   "idb": {
+    "target": {
+     "subrole": null,
+     "help": null,
+     "content_required": false,
+     "enabled": true,
+     "AXFrame": "{{51, 713}, {300, 64}}",
+     "AXUniqueId": "lab.nested-controls.uikit.beneath",
+     "AXValue": null,
+     "title": null,
+     "frame": {
+      "y": 713,
+      "height": 64,
+      "x": 51,
+      "width": 300
+     },
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "AXLabel": "uikit.beneath",
+     "pid": 46468,
+     "role_description": "button",
+     "role": "AXButton",
+     "type": "Button",
+     "custom_actions": []
+    },
+    "over": {
+     "AXFrame": "{{151, 725}, {100, 40}}",
+     "custom_actions": [],
+     "subrole": null,
+     "frame": {
+      "width": 100,
+      "y": 725,
+      "height": 40,
+      "x": 151
+     },
+     "pid": 46468,
+     "AXLabel": "uikit.beneath.over",
+     "content_required": false,
+     "AXValue": null,
+     "title": null,
+     "role": "AXButton",
+     "help": null,
+     "traits": [
+      "Button",
+      "Scrollable"
+     ],
+     "enabled": true,
+     "role_description": "button",
+     "AXUniqueId": "lab.nested-controls.uikit.beneath.over",
+     "type": "Button"
+    },
+    "averi": "Tapped id:\"lab.nested-controls.uikit.beneath\" at (101,745) — its centre (201,745) is under button \"uikit.beneath.over\" (151,725 100x40), drawn over it; tapped the uncovered part 100x40"
+   }
+  }
+ ]
+}
