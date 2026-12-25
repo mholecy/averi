@@ -1201,29 +1201,33 @@ SwiftUI and UIKit. The owner's run on iOS 27.0 (docs/truth/live-records/ios-meas
 | a button beneath the target, SwiftUI | the target | after the target | after the target |
 | the same, UIKit | the target | after, not visible | after the target |
 
-Under idb the two SwiftUI controls listed first were no covers: the tap on the target was a plain `Tapped` and fired the
-control. The other way round, a tap on the control on top was refused as covered by the target.
+By averi's rules over the recorded idb tree, the tap on a SwiftUI target was then a plain `Tapped`, and a tap on the
+button on top was refused as "under" the target, "drawn over it".
 
 ### Decision
 
-1. **In idb's flat list a control listed before one that holds it whole and starts above it is drawn over it**
-   (reading-order.ts#controlBeneath). By their tops it would be listed after; SwiftUI lists what is drawn on top first.
-   It is a cover, its order told, where one such holds the target's centre: the tap moves to a clear part, as it already
-   did for the same control listed after. The control beneath covers it no more.
-2. **Only where nothing else stands between the two** but what lies on the same target, and the one beneath is not the
-   screen's size: a backdrop or another container's card listed later is drawn over what came before. The one on top may
-   be a labelled frame with no role of a control (the tap gesture's); a text or an unnamed frame is none.
-3. **No screenshot is asked**: the control on top has no part of its own beside the overlap to compare
-   (verify/eyes.ts#judgeOrder), so the eyes can never tell this pair.
+1. **The tap names the control** (draw-order.ts#Exposure.centreControl): in idb's flat list a control listed before the
+   one it lies whole on, though it starts lower (reading-order.ts#controlBeneath), and holding its centre. The tap stays
+   at the centre: "either may have taken the tap; to press the target itself, tap x/y clear of that", as of any control
+   in the target (the A236 amendment).
+2. **A tap on the control itself is refused with the order not told**, no longer as drawn under the target: the reply
+   says to look at a screenshot, and to tap by coordinates if it is the one on top. A card or a toast listed right after
+   a control it hides gives the same list, so the tap is not let through; and the eyes cannot tell the pair, the control
+   having no part of its own beside the overlap (verify/eyes.ts#judgeOrder).
+3. **Only where nothing else stands between the two** in the list but what lies on the same target, and the one beneath
+   is not the screen's size. Neither is a cover of the other by this: `scroll_until` and the pixel asserts are as before.
 4. **iOS never says "the tap went to that"**: neither source marks what takes a tap, and WebDriverAgent lists the control
-   on top and the one beneath in the same order. "Either may have taken the tap" stays.
+   on top and the one beneath in the same order.
+
+Rejected: reading the pair as told, the first listed on top. It pressed a toast for the control under it with a plain
+`Tapped`, and as a cover the control kept `scroll_until` from ever stopping on its card.
 
 ### Residuals
 
+- **A control on top is refused under idb** until it is tapped by coordinates, or read by WebDriverAgent.
 - **A button in a button** is in neither tree: the reply is a plain `Tapped`, and the inner one fires.
-- **A tap gesture with no role under WebDriverAgent** keeps the reply plain: it is listed as a label is.
+- **A tap gesture with no role of a control** keeps the reply plain where it is no cover: it is listed as a label is.
 - **A control beneath the target** is said to be "drawn over it" where it is listed after, in both sources. The tap moves
   to a clear part and fires the target all the same.
-- **A card smaller than the screen, listed right after the one control it hides whole**, reads as beneath it: the tap on
-  the hidden control then presses the card. Not seen in any committed tree.
-- Measured in one cell, on iOS 27.0.
+- **Equal tops, a target pinned at the list's bottom, a control on a control on a third**: as before this amendment.
+- Measured in one cell, on iOS 27.0; React Native is not.

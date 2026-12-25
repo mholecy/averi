@@ -444,8 +444,6 @@ interface SeenFor extends Seen {
   readonly labelOverhang: number;
   /** What the target's listing, given in reading order, says of its order against its siblings (reading-order.ts#readingOrderOf): the break never excuses its `coversAfter`. */
   readonly readingOrder: ReadingOrder;
-  /** The control the target lies on, in idb's flat list (reading-order.ts#controlBeneath), found on first use. */
-  readonly beneath: () => Placed | undefined;
   /** The sibling frames over the target by the source's flags (frame-shown.ts#framesOver), found on first use. */
   readonly framesOver: () => FramesOver;
   /** The frame lies in the target and is not shown, by the source's flags (frame-shown.ts#unshownInside). */
@@ -981,15 +979,6 @@ const NOT_DRAWN = {
   flatListReadingOrder: {
     // `about.readingOrder` read last: the getter walks the siblings only for a node past the break.
     target: (placed, about) => placed.at >= about.readingBreak && !about.bottomChrome.has(placed) && !about.readingOrder.coversAfter.has(placed),
-  },
-
-  /**
-   * THE CONTROL THE TARGET LIES ON, listed right after it in idb's flat list (reading-order.ts#controlBeneath): beneath
-   * it, though listed later. `target` only.
-   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "idb lists the control on top first")
-   */
-  listedFirst: {
-    target: (placed, about) => !about.ancestry && placed.at > about.target.at && about.beneath() === placed,
   },
 
   /**
@@ -1725,7 +1714,6 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   };
   const targetFacts = (target: Placed): SeenFor => {
     let readingOrder: ReadingOrder | undefined;
-    let beneath: { readonly control: Placed | undefined } | undefined;
     const base = {
       ...seen,
       target,
@@ -1735,7 +1723,6 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       barLine,
       readingBreak: readingBreak(order, target, contentFrom, bottomChrome, barLine),
       bottomChrome,
-      beneath: () => (beneath ??= { control: controlBeneath(order, target, { ancestry, contentFrom, bottomChrome, screenArea }) }).control,
       padsTouchTargets,
       labelOverhang: overhang,
       orderSeen,
@@ -1754,7 +1741,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       ...base,
       framesOver: framesOverTarget,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding, screenArea }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding, beneath: () => beneathOf(target) }, pinnedTargets, orderSeen));
       },
     };
   };
@@ -1832,10 +1819,15 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
    */
   const roleOnly = (n: UiNode): boolean => tellsClicks && n.role !== 'slider' && n.clickable !== true && !n.label && !n.identifier;
 
+  /** The control `on` lies on, listed after it in idb's flat list (reading-order.ts#controlBeneath). */
+  const beneathOf = (on: Placed): Placed | undefined => controlBeneath(order, on, { ancestry, contentFrom, bottomChrome }, screenArea);
+
   /** `Exposure.centreControl` of `target`, whose `centre` nothing covers; `excused`: what the rows excuse over it. */
   const centreControlOf = (target: Placed, centre: Point, excused: readonly Placed[]): CentreControl | undefined => {
     const takesTapThere = ({ node: n }: Placed): boolean => takesTap(n) && containsPoint(n.rect, centre);
-    const landing = [...order.slice(target.at + 1, target.end), ...excused]
+    // idb lists a control lying on the target before it, and no row meets it there.
+    const listedFirst = ancestry ? [] : order.slice(0, target.at).filter((p) => takesTapThere(p) && beneathOf(p) === target);
+    const landing = [...listedFirst, ...order.slice(target.at + 1, target.end), ...excused]
       .filter((p) => takesTapThere(p) && !p.node.hidden && !roleOnly(p.node) && orderSeen?.between(target.node, p.node)?.seen !== 'over')
       .at(-1);
     if (landing === undefined) return undefined;
@@ -1843,8 +1835,8 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
     if (!within(landing, target) && landing.parent !== target.parent) return undefined;
     if (node.disabled || !(node.label || node.identifier)) return undefined;
     if (!rectWithin(node.rect, target.node.rect) || sameRectWithinPixel(node.rect, target.node.rect)) return undefined;
-    // Covered there itself, it is not what the tap lands on.
-    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers, centre) !== undefined) return undefined;
+    // Covered there itself by another than the target, it is not what the tap lands on.
+    if (coverAtPoint(api.exposure(node, { ...centre, width: 1, height: 1 }).covers.filter((c) => c.node !== target.node), centre) !== undefined) return undefined;
     // Of two siblings the listing alone does not tell the order for certain: a run of Views that fails the sort check
     // (adapters/android-accessibility-order.ts) is no draw order either.
     const overSibling = !within(landing, target) && takesTap(target.node) && target.parent?.node.drawOrderTold !== true;

@@ -5,7 +5,8 @@ import type { GestureBand } from './types.js';
  *
  * iOS's STATUS BAND (the owner's decision on device check C3-1.3 of
  * docs/bugs/2026-10-08-tap-and-scroll-until-ignore-pinned-app-
- * chrome.md): the top of a portrait screen down to the safe area,
+ * chrome.md): the top of the screen down to the safe area,
+ * upright, and sideways on an iPad (`iosSidewaysStatusBand`),
  * which the layers above count as OFF the screen for the point a tap
  * presses — the tap's on-screen rule, where a moved tap may go, and
  * `scroll_until`'s stop on that point (ui-tree/geometry.ts#belowStatusBand).

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
-import { iosGestureBand, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
+import { iosGestureBand, iosSidewaysStatusBand, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
@@ -511,7 +511,7 @@ export function tookTap(logged: readonly ProbeEvent[], tag: string): 'the contro
 /** averi's reply to `tap id:"<id>"` with `tree` on the screen and `shot` its screenshot: its own verb over a recording, nothing sent to the device. */
 async function averisReply(tree: UiNode, id: string, screen: Rect, shot: Buffer): Promise<string> {
   const { width, height } = screen;
-  const adapter = { uiTree: async () => tree, tap: async () => {}, screenshot: async () => shot, viewport: async () => ({ width, height, statusBand: iosStatusBand(screen) }), settleCadenceMs: 1 };
+  const adapter = { uiTree: async () => tree, tap: async () => {}, screenshot: async () => shot, viewport: async () => ({ width, height, statusBand: iosStatusBand(screen), sidewaysStatusBand: iosSidewaysStatusBand(screen) }), settleCadenceMs: 1 };
   const selector = `id:"${id}"`;
   try {
     return tapText(selector, await tapElement(adapter satisfies Partial<TapAdapter> as unknown as TapAdapter, selector, { eyes: eyesOn(adapter), ambiguous: 'refuse', timeoutMs: 2000 }));

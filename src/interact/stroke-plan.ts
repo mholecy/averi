@@ -1527,8 +1527,8 @@ function spanLess(span: Span, holes: readonly Span[]): Span[] {
  * or, sideways, the upper one. With no lane, `pressed`: the smallest node pressed as first drawn, and the plan refuses
  * the stroke (`StrokeRefusal`'s `clickable`; inside a scroll view, only once one moved nothing, `UntoldPress`). A line
  * moved inside a scroll view touches down on none of `avoid`, but for what the stroke as first drawn touched down on.
- * On a `screen` not taller than wide no lane is searched: the system bands are
- * read in portrait only (ui-tree/geometry.ts#clearOfSystemBands, a square box not portrait), so `usable` keeps them
+ * On a `screen` not taller than wide no lane is searched: the navigation band is
+ * read in portrait only (ui-tree/geometry.ts#aboveNavigationBand, a square box not portrait), so `usable` keeps them
  * there, and a lane could lie on the navigation bar at the side (2220x1080's three buttons at x 2112) or the gesture
  * handle (y 1024).
  *
