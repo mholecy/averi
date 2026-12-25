@@ -10,6 +10,7 @@ import {
   across,
   axisOfEdge,
   belowStatusBand,
+  statusBandOn,
   clearOfSystemBands,
   clippedEdges,
   containsPoint,
@@ -58,7 +59,7 @@ import { failsOpen, judgedScreen, type UsableScreen } from './usable-screen.js';
  * Contract of `standing(node, screen, purpose)`:
  * - The point judged is the node's centre as a tap sends it
  *   (selectors.ts#tapPoint). It is ON the screen when it lies in a box less
- *   the system bands: the status band at a portrait box's top
+ *   the system bands: the status band at the box's top
  *   (geometry.ts#belowStatusBand) and the navigation band at its bottom
  *   (geometry.ts#aboveNavigationBand).
  * - WHICH BOX each purpose judges, picked here: the tap ANY of
@@ -289,8 +290,8 @@ import { failsOpen, judgedScreen, type UsableScreen } from './usable-screen.js';
  *   not reach the far edge's frames.
  * - The navigation bar's cut is read by shape: a whole last row resting
  *   flush with it fails an ocr assert closed too.
- * - Both system bands are cut from a PORTRAIT box only; the navigation band
- *   is read on portrait phones only (adapters/android-wm.ts#parseNavigationBand).
+ * - The navigation band is cut from a PORTRAIT box only, and read on
+ *   portrait phones only (adapters/android-wm.ts#parseNavigationBand).
  * - Android keeps its status bar at the top in landscape: a point under it
  *   there is judged on the screen.
  * - On a turn suggested but witnessed by no window, the tap accepts a point
@@ -403,7 +404,7 @@ type PixelRead = Omit<PixelPurpose, 'reads'> & { readonly reads: Rect };
  * own, the pixel purpose its single `oriented` box (`singleBox`). Private: every verb hands the scene a UsableScreen
  * (ui-tree/usable-screen.ts, the one screen type a judgement takes); this is only the narrowing the rules work in.
  */
-type JudgedBoxes = Pick<UsableScreen, 'box' | 'boxes' | 'statusBand' | 'navigationBand'>;
+type JudgedBoxes = Pick<UsableScreen, 'box' | 'boxes' | 'statusBand' | 'sidewaysStatusBand' | 'navigationBand'>;
 
 /**
  * A system band a centre lies in, with the line its sentence quotes: the
@@ -1046,14 +1047,14 @@ function systemBandOver(rect: Rect, box: Rect, bands: Bands): SystemBand | undef
   return undefined;
 }
 
-type Bands = Pick<JudgedBoxes, 'statusBand' | 'navigationBand'> | undefined;
+type Bands = Pick<JudgedBoxes, 'statusBand' | 'sidewaysStatusBand' | 'navigationBand'> | undefined;
 
 /**
  * THE system bands of `box`, derived once for every judgement: `clear`,
  * the box less both, judged on its own shape (geometry.ts#clearOfSystemBands:
  * belowStatusBand, then aboveNavigationBand — a navigation band reaching above
  * the status band's bottom fails open); and each band only where it has
- * height on the box (portrait, and a band read) — the status band at its
+ * height on the box (a band told for its shape) — the status band at its
  * top, the navigation band at its bottom, each with its bar.
  */
 function systemBands(box: Rect, bands: Bands): { clear: Rect; top?: SystemBand<StatusBar>; bottom?: SystemBand<NavigationBar> } {
@@ -1063,7 +1064,7 @@ function systemBands(box: Rect, bands: Bands): { clear: Rect; top?: SystemBand<S
   const bottomTop = clear.y + clear.height;
   return {
     clear,
-    ...(below.y > box.y && { top: { bar: { edge: 'top', bottom: bands?.statusBand ?? 0 }, band: { ...box, height: Math.min(below.y, boxBottom) - box.y } } }),
+    ...(below.y > box.y && { top: { bar: { edge: 'top', bottom: statusBandOn(bands, box) }, band: { ...box, height: Math.min(below.y, boxBottom) - box.y } } }),
     ...(bottomTop < boxBottom && { bottom: { bar: { edge: 'bottom', top: bands?.navigationBand ?? 0 }, band: { ...box, y: bottomTop, height: boxBottom - bottomTop } } }),
   };
 }
@@ -1492,6 +1493,7 @@ const singleBox = (usable: UsableScreen): JudgedBoxes => ({
   box: usable.oriented,
   boxes: [usable.oriented],
   statusBand: usable.statusBand,
+  sidewaysStatusBand: usable.sidewaysStatusBand,
   navigationBand: usable.navigationBand,
 });
 

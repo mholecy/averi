@@ -7,7 +7,7 @@ import { presentationOf, type Presentation, type PresentedOver } from './present
 import { isInteractive, tapPoint } from './selectors.js';
 import { isScrollViewOf } from './scroll-containers.js';
 import { mayBeWrapper } from './listed-beside.js';
-import { controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
+import { controlBeneath, controlsOn, listsOrderUntold, NO_READING_ORDER, readingOrderOf, takesTap, type ReadingOrder } from './reading-order.js';
 import type { SeenOrder } from './seen-order.js';
 import { flatListKeyboardBand } from './soft-keyboard.js';
 import { dialectOf } from './dialect.js';
@@ -444,6 +444,8 @@ interface SeenFor extends Seen {
   readonly labelOverhang: number;
   /** What the target's listing, given in reading order, says of its order against its siblings (reading-order.ts#readingOrderOf): the break never excuses its `coversAfter`. */
   readonly readingOrder: ReadingOrder;
+  /** The control the target lies on, in idb's flat list (reading-order.ts#controlBeneath), found on first use. */
+  readonly beneath: () => Placed | undefined;
   /** The sibling frames over the target by the source's flags (frame-shown.ts#framesOver), found on first use. */
   readonly framesOver: () => FramesOver;
   /** The frame lies in the target and is not shown, by the source's flags (frame-shown.ts#unshownInside). */
@@ -979,6 +981,15 @@ const NOT_DRAWN = {
   flatListReadingOrder: {
     // `about.readingOrder` read last: the getter walks the siblings only for a node past the break.
     target: (placed, about) => placed.at >= about.readingBreak && !about.bottomChrome.has(placed) && !about.readingOrder.coversAfter.has(placed),
+  },
+
+  /**
+   * THE CONTROL THE TARGET LIES ON, listed right after it in idb's flat list (reading-order.ts#controlBeneath): beneath
+   * it, though listed later. `target` only.
+   * docs/adr/0015-flat-list-reading-order-break.md (its amendment "idb lists the control on top first")
+   */
+  listedFirst: {
+    target: (placed, about) => !about.ancestry && placed.at > about.target.at && about.beneath() === placed,
   },
 
   /**
@@ -1714,6 +1725,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
   };
   const targetFacts = (target: Placed): SeenFor => {
     let readingOrder: ReadingOrder | undefined;
+    let beneath: { readonly control: Placed | undefined } | undefined;
     const base = {
       ...seen,
       target,
@@ -1723,6 +1735,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       barLine,
       readingBreak: readingBreak(order, target, contentFrom, bottomChrome, barLine),
       bottomChrome,
+      beneath: () => (beneath ??= { control: controlBeneath(order, target, { ancestry, contentFrom, bottomChrome, screenArea }) }).control,
       padsTouchTargets,
       labelOverhang: overhang,
       orderSeen,
@@ -1741,7 +1754,7 @@ export function drawOrder(tree: UiNode, orderSeen?: SeenOrder): DrawOrder {
       ...base,
       framesOver: framesOverTarget,
       get readingOrder() {
-        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding }, pinnedTargets, orderSeen));
+        return (readingOrder ??= readingOrderOf(order, { target, ancestry, contentFrom, bottomChrome, drawn, hiding: framesOverTarget().hiding, screenArea }, pinnedTargets, orderSeen));
       },
     };
   };

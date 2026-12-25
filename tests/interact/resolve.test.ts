@@ -15,7 +15,7 @@ import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
 import { ClippedRefusal, CoveredRefusal, OffScreenRefusal } from '../../src/interact/tap-judgement.js';
 import { fillField } from '../../src/interact/fill.js';
 import { scrollUntilVisible } from '../../src/interact/scroll.js';
-import { IOS_MIN_STATUS_BAND, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
+import { IOS_MIN_STATUS_BAND, iosSidewaysStatusBand, iosStatusBand } from '../../src/adapters/ios-screen-bands.js';
 import { usableScreen } from '../../src/ui-tree/usable-screen.js';
 import { tapElement } from '../../src/interact/tap.js';
 import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
@@ -1557,6 +1557,29 @@ describe('iOS\'s status band (2026-10-09)', () => {
     expect([iosStatusBand({ width: 420, height: 912 }), iosStatusBand({ width: 1133, height: 744 }), iosStatusBand({ width: 834, height: 1210 })]).toEqual([68, 32, 32]);
     // An iPad not measured, and a size newer than the table.
     expect([iosStatusBand({ width: 1024, height: 1366 }), iosStatusBand({ width: 500, height: 1000 })]).toEqual([IOS_MIN_STATUS_BAND, IOS_MIN_STATUS_BAND]);
+  });
+
+  it("the band held sideways: an iPad's own, none on an iPhone", () => {
+    expect([iosSidewaysStatusBand({ width: 744, height: 1133 }), iosSidewaysStatusBand({ width: 1210, height: 834 }), iosSidewaysStatusBand({ width: 1024, height: 1366 })]).toEqual([32, 32, IOS_MIN_STATUS_BAND]);
+    expect([iosSidewaysStatusBand({ width: 402, height: 874 }), iosSidewaysStatusBand({ width: 440, height: 956 })]).toEqual([undefined, undefined]);
+  });
+
+  /** Each recorded raw tap of the measurement against the tap's own on-screen rule, on the recorded screen. */
+  it.each(['a243-ipad-mini', 'a243-ipad-pro-11', 'a243-iphone-17'])('%s: a point is refused as under the bar exactly where the bar took the tap', async (leg) => {
+    const answer = JSON.parse(await readFile(new URL(`../../docs/truth/live-records/ios-measure/${leg}/answer.json`, import.meta.url), 'utf8')) as {
+      readings: { screen: { width: number; height: number }; taps: { at: [number, number]; took: string }[] }[];
+    };
+    for (const { screen: { width, height }, taps } of answer.readings) {
+      const band = iosSidewaysStatusBand({ width, height });
+      const device = { width: Math.min(width, height), height: Math.max(width, height), statusBand: iosStatusBand({ width, height }), ...(band !== undefined && { sidewaysStatusBand: band }) };
+      for (const { at: [x, y], took } of taps) {
+        const button = node({ role: 'button', identifier: 'b', rect: { x: x - 2, y: y - 2, width: 4, height: 4 } });
+        const fake = new FakeAdapter({ s: node({ role: 'other', rect: { x: 0, y: 0, width, height }, children: [button] }) }, 's');
+        fake.viewportSize = device;
+        const outcome = await tapElement(fake, 'id:b', OPTS).then(() => "the app's control", (e: unknown) => (e instanceof OffScreenRefusal ? 'the status bar' : String(e)));
+        expect(`${width}x${height} ${x},${y}: ${outcome}`).toBe(`${width}x${height} ${x},${y}: ${took}`);
+      }
+    }
   });
 
 });

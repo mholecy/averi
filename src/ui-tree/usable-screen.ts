@@ -40,11 +40,11 @@ import { inferScreenSize, SCREEN_AGREEMENT_PCT, screenOf, windowTurnsScreen, typ
  *   whatever box the gesture uses.
  * - `box` — the first of `boxes`, the box a reply quotes: the panel as
  *   built, not `oriented`, when the turn is no evidence.
- * - `statusBand`, `navigationBand`, `gestureBand` — the device's system bands
+ * - `statusBand`, `sidewaysStatusBand`, `navigationBand`, `gestureBand` — the device's system bands
  *   (adapters/types.ts#DeviceScreen), carried only when the device's size
  *   is the screen (`from: 'device'`): with the tree's window standing in, no band (the
  *   judgements fail open, as the rest of that path does). The tap, the
- *   stop and the pixel assert judge the first two (standing.ts#Scene); only
+ *   stop and the pixel assert judge all but the last (standing.ts#Scene); only
  *   a planned stroke reads the gesture band (geometry.ts#clearForStrokes,
  *   geometry.ts#gestureLine).
  *
@@ -79,6 +79,8 @@ export interface DeviceUsableScreen extends ScreenBoxes {
   readonly from: 'device';
   /** adapters/types.ts#DeviceScreen.statusBand. */
   readonly statusBand?: number;
+  /** adapters/types.ts#DeviceScreen.sidewaysStatusBand. */
+  readonly sidewaysStatusBand?: number;
   /** adapters/types.ts#DeviceScreen.navigationBand (the band's TOP line). */
   readonly navigationBand?: number;
   /** adapters/types.ts#DeviceScreen.gestureBand (the band's TOP lines): a stroke's alone. */
@@ -89,6 +91,7 @@ export interface DeviceUsableScreen extends ScreenBoxes {
 export interface WindowUsableScreen extends ScreenBoxes {
   readonly from: 'window';
   readonly statusBand?: undefined;
+  readonly sidewaysStatusBand?: undefined;
   readonly navigationBand?: undefined;
   readonly gestureBand?: undefined;
 }
@@ -103,6 +106,7 @@ export interface TreeUsableScreen extends ScreenBoxes {
    */
   readonly failsOpen: boolean;
   readonly statusBand?: undefined;
+  readonly sidewaysStatusBand?: undefined;
   readonly navigationBand?: undefined;
   readonly gestureBand?: undefined;
 }
@@ -152,6 +156,7 @@ export function usableScreenOf(device: DeviceScreen | undefined, size: ScreenSiz
       oriented,
       from: 'device',
       ...(device.statusBand !== undefined && { statusBand: device.statusBand }),
+      ...(device.sidewaysStatusBand !== undefined && { sidewaysStatusBand: device.sidewaysStatusBand }),
       ...(device.navigationBand !== undefined && { navigationBand: device.navigationBand }),
       ...(device.gestureBand !== undefined && { gestureBand: device.gestureBand }),
     };

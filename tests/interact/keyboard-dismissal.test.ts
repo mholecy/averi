@@ -207,8 +207,8 @@ describe('the drag: where it touches down and how far it goes (keyboard-dismissa
     const target = node({ role: 'textfield', identifier: 'low', rect: { x: 20, y: 393, width: 834, height: 8 } });
     const scroller = node({ role: 'scrollable', rect: wide, children: [target] });
     const tree = node({ role: 'container', rect: wide, children: [node({ role: 'container', rect: wide, children: [scroller] }), bandNode({ x: 0, y: 392, width: 874, height: 10 })] });
-    expect((await dragOn({ tree, target }) as { from: Point }).from).toEqual({ x: 437, y: 382 });
-    expect((await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: { upright: 840, sideways: 382 } }) as { from: Point }).from).toEqual({ x: 437, y: 374 });
+    expect((await dragOn({ tree, target }) as { from: Point }).from).toEqual({ x: 437, y: 384 });
+    expect((await dragOn({ tree, target }, { ...IPHONE_17, gestureBand: { upright: 840, sideways: 382 } }) as { from: Point }).from).toEqual({ x: 437, y: 368 });
   });
 
   it('a screen full of controls above the keyboard: no point, and the skip line says so', async () => {

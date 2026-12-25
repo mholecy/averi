@@ -63,6 +63,11 @@ export interface DeviceScreen {
    */
   statusBand?: number;
   /**
+   * `statusBand` of the screen held SIDEWAYS. iOS only, and only an iPad's (ios-screen-bands.ts#iosSidewaysStatusBand):
+   * an iPhone hides its status bar there. Android's landscape bar is not told (ui-tree/standing.ts#Scene's residual).
+   */
+  sidewaysStatusBand?: number;
+  /**
    * The TOP edge of the band at the bottom of the screen held upright that
    * is the system navigation bar's, in the tree's units — Android only
    * (android-wm.ts#parseNavigationBand: the VISIBLE bar's frame out of the same

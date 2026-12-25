@@ -1,4 +1,4 @@
-import { sameRectWithinPixel, type UiNode } from '../adapters/types.js';
+import { SCREEN_SIZED_FRACTION, rectArea, sameRectWithinPixel, STRUCTURAL_ROLES, type UiNode } from '../adapters/types.js';
 import { containsPoint, overlapsPastSlack, rectWithin, rectWithinSlack } from './geometry.js';
 import type { Placed } from './placed.js';
 import { isInteractive, tapPoint } from './selectors.js';
@@ -44,10 +44,12 @@ export interface ReadingOrderAbout {
   readonly drawn: (p: Placed) => boolean;
   /** The frames that hold the target whole and hide it, by the source's visibility (frame-shown.ts#FramesOver). */
   readonly hiding: ReadonlySet<Placed>;
+  /** The screen's area: a control its size is no control another lies on (`controlBeneath`). */
+  readonly screenArea: number;
 }
 
 /** What of it places the target in its listing alone, with no word on what draws. */
-type ListingAbout = Omit<ReadingOrderAbout, 'drawn' | 'hiding'>;
+type ListingAbout = Omit<ReadingOrderAbout, 'drawn' | 'hiding' | 'screenArea'>;
 
 /**
  * Whether the tree's source lists `parent`'s children in READING order (`UiNode.readingOrder`: idb's flat list, a WDA
@@ -78,7 +80,7 @@ export function listsNestedReadingOrder(parent: Pick<Placed, 'node'>, ancestry: 
 /**
  * What a listing given in reading order says of a target's order against its siblings (`readingOrderOf`):
  * - `before`: the siblings listed BEFORE it that are drawn over it — covers the draw order alone would not give: the
- *   headings over it (`headingsOver`, their order `drawn`) and the controls whose order is not told (`peersOf`'s
+ *   headings over it (`headingsOver`, their order `drawn`), idb's controls lying on it (`controlsListedFirst`, `drawn`) and the controls whose order is not told (`peersOf`'s
  *   `before`), or, where the source tells the order, the siblings it draws after it (`toldOver`, `drawn`); in the walk's order;
  * - `unordered`, `listedBefore`, `coversAfter`: of the controls whose order the listing does not tell; `seenOver`,
  *   `seenUnder`: of those, the ones whose order a screenshot told (`peersOf`, its doc says each) — a heading is none
@@ -113,9 +115,9 @@ export const NO_READING_ORDER: ReadingOrder = {
  * What the listing of `about.target`'s parent says of the target's order against its siblings (`ReadingOrder`) —
  * nothing unless that listing is given in reading order (`listsInReadingOrder`), and nothing for a target PINNED at the
  * screen's bottom (`pinnedTargets`): a pinned bar is drawn over what scrolls under it, listed before it or not (the
- * pinned-bar cell's Continue, idb and WDA). Two kinds of sibling listed before it are drawn over it: a heading
- * (`headingsOver`), and a control whose order is not told (`peersOf`). The order SEEN (`seen`, ui-tree/seen-order.ts)
- * tells the second kind only. Where the source tells the order (`UiNode.drawOrderTold`), `toldOver` answers instead.
+ * pinned-bar cell's Continue, idb and WDA). Three kinds of sibling listed before it are drawn over it: a heading
+ * (`headingsOver`), a control idb lists right before the one it lies on (`controlsListedFirst`), and a control whose
+ * order is not told (`peersOf`). The order SEEN (`seen`, ui-tree/seen-order.ts) tells the last kind only. Where the source tells the order (`UiNode.drawOrderTold`), `toldOver` answers instead.
  */
 export function readingOrderOf(
   order: readonly Placed[],
@@ -128,8 +130,20 @@ export function readingOrderOf(
   if (target.parent.node.drawOrderTold === true) return { ...NO_READING_ORDER, before: toldOver(order, target, target.parent.node) };
   const headings = headingsOver(order, target);
   const peers = peersOf(order, about, pinnedTargets, seen, new Set(headings));
-  if ((headings.length === 0 && peers === NO_READING_ORDER) || pinnedTargets().has(target)) return NO_READING_ORDER;
-  return { ...peers, before: [...headings, ...peers.before].sort((a, b) => a.at - b.at) };
+  const first = controlsListedFirst(order, about);
+  if ((headings.length === 0 && first.length === 0 && peers === NO_READING_ORDER) || pinnedTargets().has(target)) return NO_READING_ORDER;
+  return { ...peers, before: [...headings, ...first, ...peers.before].sort((a, b) => a.at - b.at), listedBefore: [...first, ...peers.listedBefore] };
+}
+
+/**
+ * The controls lying whole on the target that idb lists right before it (`controlBeneath`), when one holds its centre:
+ * drawn over it, their order told. A badge or an accessory clear of the centre is none, as in `peersOf`.
+ */
+function controlsListedFirst(order: readonly Placed[], about: ReadingOrderAbout): Placed[] {
+  const { target } = about;
+  if (about.ancestry) return [];
+  const on = order.slice(0, target.at).filter((p) => p.parent === target.parent && rectWithin(p.node.rect, target.node.rect) && controlBeneath(order, p, about) === target);
+  return on.some((p) => containsPoint(p.node.rect, tapPoint(target.node))) ? on : [];
 }
 
 /**
@@ -153,6 +167,26 @@ const flatListChrome = ({ target, ancestry, contentFrom, bottomChrome }: Listing
 
 /** A tap on `node` presses it: its source says it takes a click (types.ts#UiNode.clickable, Android only), or its role does. */
 export const takesTap = (node: UiNode): boolean => node.clickable === true || isInteractive(node);
+
+/**
+ * THE CONTROL `on` LIES ON, in idb's flat list: idb lists a SwiftUI container's control drawn on top right BEFORE the
+ * control it lies whole on, though it starts lower, out of the order of their tops. So a control listed before one that
+ * holds it whole and starts above it is drawn over it: that control, or undefined. What stands between the two in the
+ * list lies on it too; else, and where it is the screen's size (`screenArea`), the later one may be of another container,
+ * a backdrop over `on`. Neither is the list's chrome. Measured on the lab's nested-controls (`beside`, `handler`: fired;
+ * `beneath`, the target drawn on top: listed first). `on` may be a labelled frame with no role of a control, a view with
+ * a tap gesture. WebDriverAgent lists the same pair by their tops, and tells nothing.
+ * docs/adr/0015-flat-list-reading-order-break.md (its amendment "idb lists the control on top first")
+ */
+export function controlBeneath(order: readonly Placed[], on: Placed, { ancestry, contentFrom, bottomChrome, screenArea }: Pick<ReadingOrderAbout, 'ancestry' | 'contentFrom' | 'bottomChrome' | 'screenArea'>): Placed | undefined {
+  const control = isInteractive(on.node) || (STRUCTURAL_ROLES.has(on.node.role) && !!on.node.label);
+  if (ancestry || on.parent === undefined || !listsInReadingOrder(on.parent.node) || !control || on.at < contentFrom || bottomChrome.has(on)) return undefined;
+  const liesOn = (p: Placed, under: Placed): boolean => rectWithin(p.node.rect, under.node.rect) && p.node.rect.y > under.node.rect.y;
+  // The first listed after it that does not itself lie on something later: the one it lies on, or none.
+  const under = order.slice(on.at + 1).find((p) => liesOn(on, p));
+  if (under === undefined || !isInteractive(under.node) || bottomChrome.has(under) || rectArea(under.node.rect) >= screenArea * SCREEN_SIZED_FRACTION) return undefined;
+  return order.slice(on.at + 1, under.at).every((p) => liesOn(p, under)) ? under : undefined;
+}
 
 /**
  * The siblings ON the target that take a tap of their own, listed before it or after, in the list's order: where a tap
