@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import { AndroidAdapter } from '../../src/adapters/android.js';
-import type { AndroidReader } from '../../src/adapters/android-reader.js';
+import { AFTER_ACTION_MS, type AndroidReader } from '../../src/adapters/android-reader.js';
 import type { ExecFn } from '../../src/adapters/exec.js';
 import type { Rect } from '../../src/adapters/types.js';
 import { drawnOverStrip } from './android-dumps.js';
@@ -49,7 +49,7 @@ export function timedAndroid(by: 'reader' | 'dump', screen: (now: number) => { s
     return { stdout: Buffer.from(out), stderr: '' };
   };
   const reader = {
-    tree: async () => ({ said: snapshot(() => Math.max(acted, screen(now()).event)), byReader: true }),
+    tree: async () => ({ said: snapshot(() => Math.max(acted + AFTER_ACTION_MS, screen(now()).event)), byReader: true }),
     acting: async <T>(run: () => Promise<T>) => {
       try {
         return await run();

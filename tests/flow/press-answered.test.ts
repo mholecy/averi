@@ -71,8 +71,8 @@ describe('a second press on the same target', () => {
   it('is never sent sooner than two dumps let it, on a screen that has not changed', async () => {
     const { hit, at } = await presses(tapGo2, { load: 1e6 });
     expect(hit).toEqual(['first', 'first']);
-    expect(at[1]).toBeGreaterThanOrEqual(3_700);
-    expect(at[1]).toBeLessThanOrEqual((await presses(tapGo2, { load: 1e6, by: 'dump' })).at[1]!);
+    expect(at[1]).toBeGreaterThanOrEqual(4_000);
+    expect(at[1]).toBeLessThanOrEqual((await presses(tapGo2, { load: 1e6, by: 'dump' })).at[1]! + 500);
   });
   const tapGo2: Act = async (a) => (await tapGo(a), await tapGo(a));
 
@@ -81,11 +81,21 @@ describe('a second press on the same target', () => {
     for (const load of DELAYS) expect((await presses(tapGo2, { load, during })).hit).toEqual(['first', 'second']);
   });
 
+  it('nor where a banner has moved the very button pressed', async () => {
+    const during = [button('busy', 0), button('go', 500), button('other', 1100)];
+    for (const load of DELAYS) expect((await presses(tapGo2, { load, during })).hit).toEqual(['first', 'second']);
+  });
+
+  it('with 2 s of time, where the answer came in 1 to 1.6 s, goes to the new screen\'s as by dumps', async () => {
+    const act: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs: 2_000 }));
+    for (const load of [1_000, 1_200, 1_400, 1_600]) for (const by of ['reader', 'dump'] as const) expect((await presses(act, { load, by })).hit).toEqual(['first', 'second']);
+  });
+
   it('with less time than that, reads once more when the time is up', async () => {
     // One read within the time, and a pair that agrees within it.
     for (const timeoutMs of [1_000, 2_000]) {
       const act: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:go', { eyes: NO_EYES, ambiguous: 'refuse', timeoutMs }));
-      expect((await presses(act, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(3_700);
+      expect((await presses(act, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(4_000);
       await expect(presses(act, { load: 3_000 })).rejects.toThrow('hold still');
     }
   });
@@ -95,17 +105,32 @@ describe('a press elsewhere', () => {
   const other: Act = async (a) => (await tapGo(a), await tapElement(a, 'id:other', { eyes: NO_EYES, ambiguous: 'refuse' }));
 
   it('waits as long on a screen that shows nothing of the press', async () => {
-    expect((await presses(other, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(3_700);
+    expect((await presses(other, { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(4_000);
   });
 
   it('goes out as fast as the reads once the screen has changed', async () => {
     const { at } = await presses(other, { load: 100 });
-    expect(at[1]).toBeLessThan(2_000);
+    expect(at[1]).toBeLessThan(3_000);
   });
 
-  it('or once an app was launched since', async () => {
-    const launched: Act = async (a) => (await tapGo(a), await a.launch('a.b'), await tapElement(a, 'id:other', { eyes: NO_EYES, ambiguous: 'refuse' }));
-    expect((await presses(launched, { load: 1e6 })).at[1]).toBeLessThan(2_000);
+  it('or once the app was started anew since; a warm launch leaves the request under way', async () => {
+    const launched = (clearState: boolean): Act => async (a) => (await tapGo(a), await a.launch('a.b', { clearState }), await tapElement(a, 'id:other', { eyes: NO_EYES, ambiguous: 'refuse' }));
+    expect((await presses(launched(true), { load: 1e6 })).at[1]).toBeLessThan(3_000);
+    expect((await presses(launched(false), { load: 1e6 })).at[1]).toBeGreaterThanOrEqual(4_000);
+  });
+
+  it('waits as long where the change is averi\'s own: a swipe is no answer to the press', async () => {
+    const at: number[] = [];
+    let y = 0;
+    const { adapter } = timedAndroid(
+      'reader',
+      () => ({ shown: [button('go', 300 + y), button('other', 900 + y)], event: -Infinity }),
+      (c, now) => void (c.includes('input swipe') ? (y = 200) : c.includes('input tap') && at.push(now)),
+    );
+    await tapGo(adapter);
+    await adapter.swipe({ x: 500, y: 900 }, { x: 500, y: 1100 }, 100);
+    await tapElement(adapter, 'id:other', { eyes: NO_EYES, ambiguous: 'refuse' });
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(4_000);
   });
 
   it('enter is a press too: it submits a form', async () => {
@@ -115,7 +140,7 @@ describe('a press elsewhere', () => {
     const from = performance.now();
     await adapter.pressKey('enter');
     await tapGo(adapter);
-    expect(asked - from).toBeGreaterThanOrEqual(3_700);
+    expect(asked - from).toBeGreaterThanOrEqual(4_000);
   });
 });
 
@@ -136,11 +161,48 @@ describe('type_pin on a keypad', () => {
   it('is fast where each digit shows, a digit pressed twice included', async () => {
     const at = await pin(true);
     expect(at).toHaveLength(4);
-    expect(at[3]).toBeLessThan(3 * 2_000);
+    expect(at[3]).toBeLessThan(3 * 3_000);
   });
 
   it('waits after each digit where none shows', async () => {
     const at = await pin(false);
-    for (const i of [1, 2, 3]) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(3_700);
+    for (const i of [1, 2, 3]) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(4_000);
   });
+});
+
+describe('the first look after an action', () => {
+  /** A step that passes on the screen as it was: does it, when the answer comes `load` ms after the action? */
+  async function passes(by: 'reader' | 'dump', load: number, steps: string): Promise<boolean> {
+    let first = Infinity;
+    const { adapter } = timedAndroid(
+      by,
+      (now) => (now >= first + load ? { shown: [button('go', 300), button('other', 900, 'changed'), button('err', 1200)], event: first + load } : { shown: [button('go', 300), button('other', 900)], event: -Infinity }),
+      (command, now) => void (/input|am start|monkey/.test(command) && first === Infinity && (first = now)),
+    );
+    const config = parseConfig(`
+app:
+  android: { package: a.b }
+states:
+  fine: { detect: { element: { id: err }, absent: true }, reach: [two] }
+flows:
+  two: { steps: [ ${steps} ] }
+`);
+    await adapter.uiTree();
+    return FlowEngine.run(config, adapter, { env: {}, session: new EngineSession() }, { flow: 'two' }).then(() => true, () => false);
+  }
+  const looks = { 'an absence waited for': '{ wait: { state: fine, timeout: 1000 } }', 'the old text asserted': '{ assert: [ { element: { id: other }, text: other, timeout: 1000 } ] }' };
+  const actions = { 'a tap': '{ tap: { id: go } }', 'a swipe': '{ swipe: { direction: down } }', 'a launch': '{ launch: {} }', 'typing': '{ type: { value: x } }' };
+  for (const [action, act] of Object.entries(actions)) {
+    for (const [look, step] of Object.entries(looks)) {
+      it(`${look} after ${action}: what a dump saw in time, the reader sees`, async () => {
+        const dumps = [];
+        for (const load of [300, 700, 1_000, 1_100, 1_300, 1_500, 1_650]) {
+          dumps.push(await passes('dump', load, `${act}, ${step}`));
+          expect(await passes('reader', load, `${act}, ${step}`)).toBe(false);
+        }
+        expect(dumps).not.toContain(true);
+        expect(await passes('reader', 1e6, `${act}, ${step}`)).toBe(true); // the step itself passes
+      });
+    }
+  }
 });

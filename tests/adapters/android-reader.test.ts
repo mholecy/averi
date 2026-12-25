@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeReaderChild } from '../helpers/reader-child.js';
-import { AndroidReader, ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, androidReaderDisabled, IDLE_MS, killAndroidReadersOnExit, READER_PATH, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
+import { AFTER_ACTION_MS, AndroidReader, ANDROID_READER_CALL_END, ANDROID_READER_CALL_START, androidReaderDisabled, IDLE_MS, killAndroidReadersOnExit, READER_PATH, type AndroidReaderCall } from '../../src/adapters/android-reader.js';
 import { READER_JAR_BASE64, READER_JAR_SHA256 } from '../../src/adapters/android-reader-jar.js';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 /** A device of API `sdk` with the reader's file `there` or not; each start takes the next of `children`. */
-function setup(o: { serial?: string; sdk?: number; there?: boolean; children?: (() => FakeReaderChild)[]; exec?: ExecFn } = {}) {
+function setup(o: { serial?: string; sdk?: number; booted?: () => boolean; there?: boolean; children?: (() => FakeReaderChild)[]; exec?: ExecFn } = {}) {
   const calls: string[] = [];
   const stdins: (string | undefined)[] = [];
   const said: string[] = [];
@@ -29,7 +29,7 @@ function setup(o: { serial?: string; sdk?: number; there?: boolean; children?: (
   const exec: ExecFn = o.exec ?? (async (_cmd, args, opts) => {
     calls.push(args.slice(3).join(' '));
     stdins.push(opts?.stdin);
-    return { stdout: Buffer.from(args[3].startsWith('getprop') ? `${o.sdk ?? 33}\n${o.there === false ? 'absent' : 'there'}\n` : ''), stderr: '' };
+    return { stdout: Buffer.from(args[3].startsWith('getprop') ? `${o.sdk ?? 33}\n${o.booted?.() === false ? '' : '1'}\n${o.there === false ? 'absent' : 'there'}\n` : ''), stderr: '' };
   });
   const reader = new AndroidReader({
     serial: o.serial ?? 'S',
@@ -97,6 +97,17 @@ describe('the start', () => {
     expect(said).toEqual([]);
   });
 
+  it('nor is one still booting: no start is tried until Android is up', async () => {
+    let up = false;
+    const { read, started, said } = setup({ booted: () => up });
+    for (let i = 0; i < 4; i++) expect(await read()).toBe('dumped');
+    expect(started).toEqual([]);
+    up = true;
+    await read();
+    expect(await read()).toBe(XML);
+    expect(said).toEqual([]);
+  });
+
   it('off after two failed starts in a row, said once', async () => {
     const { read, started, said } = setup({ children: [() => new FakeReaderChild({}, { hello: false, deaf: true })] });
     for (let i = 0; i < 4; i++) {
@@ -106,26 +117,47 @@ describe('the start', () => {
     expect(started).toHaveLength(2);
     expect(started.map((c) => c.signals)).toEqual([['SIGKILL'], ['SIGKILL']]);
     expect(said).toHaveLength(1);
-    expect(said[0]).toMatch(/^averi: device S: android reader off for this process \(2 failures in a row, the last: no-answer.*uiautomator dump/);
+    expect(said[0]).toMatch(/^averi: device S: android reader off until the device is selected again \(2 failures in a row, the last: no-answer.*uiautomator dump/);
   });
 });
 
 describe('a read', () => {
-  it('counts its quiet from the END of the last action, a failed one too; one under way is no age at all', async () => {
+  /** `read` with the clock run until it is answered; when it was asked of the reader, from now. */
+  const untilAsked = async (reader: AndroidReader, child: FakeReaderChild): Promise<{ after: number; asked: string }> => {
+    const from = performance.now();
+    const n = child.asked.length;
+    const read = reader.tree(async () => 'dumped');
+    await vi.advanceTimersByTimeAsync(0);
+    while (child.asked.length === n) await vi.advanceTimersByTimeAsync(10);
+    await read;
+    return { after: performance.now() - from, asked: child.asked.at(-1)!.split(' ').slice(1).join(' ') };
+  };
+
+  it('snapshots 2 s after the END of the last action, a failed one too: asked a second after it, for a second of quiet', async () => {
     const { reader, read, started } = setup();
     await read();
-    let end!: () => void;
-    const acting = reader.acting(() => new Promise<void>((r) => (end = r)));
-    await vi.advanceTimersByTimeAsync(700);
-    await read();
-    end();
-    await acting;
-    await vi.advanceTimersByTimeAsync(300);
-    await read();
+    const [child] = started as [FakeReaderChild];
+    await reader.acting(async () => void (await vi.advanceTimersByTimeAsync(700)));
+    expect(await untilAsked(reader, child)).toEqual({ after: AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
     await reader.acting(() => Promise.reject(new Error('x'))).catch(() => undefined);
-    await vi.advanceTimersByTimeAsync(20);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(await untilAsked(reader, child)).toEqual({ after: AFTER_ACTION_MS - 300, asked: 'read 1000 0 10000' });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(await untilAsked(reader, child)).toEqual({ after: 0, asked: 'read 1000 400 10000' });
+  });
+
+  it('counts an action that ends while it waits, and one still under way as ended when the read was asked', async () => {
+    const { reader, read, started } = setup();
     await read();
-    expect(started[0].asked).toEqual(['r1 read 1000 0 10000', 'r2 read 1000 300 10000', 'r3 read 1000 20 10000']);
+    const [child] = started as [FakeReaderChild];
+    const act = (ms: number) => reader.acting(() => new Promise<void>((r) => setTimeout(r, ms)));
+    const short = act(600);
+    expect(await untilAsked(reader, child)).toEqual({ after: 600 + AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
+    await short;
+    const long = act(5_000);
+    expect(await untilAsked(reader, child)).toEqual({ after: AFTER_ACTION_MS, asked: 'read 1000 0 10000' });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await long;
   });
 
   it('keeps within a caller’s own time, reader and dump together', async () => {
@@ -201,7 +233,7 @@ describe('a read', () => {
     expect(performance.now() - from).toBeLessThanOrEqual(2 * (15_000 + 3_000) + 1_000);
     expect(started).toHaveLength(2);
     expect(said).toHaveLength(1);
-    expect(said[0]).toContain('(2 reads without an answer, the last: no-answer');
+    expect(said[0]).toContain('off for this process (2 reads without an answer, the last: no-answer');
     const again = setup({ serial: 'HANGS' });
     for (let i = 0; i < 3; i++) expect(await again.read()).toBe('dumped');
     expect(again.started).toEqual([]);

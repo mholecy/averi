@@ -271,8 +271,8 @@ export class AndroidAdapter implements DeviceAdapter {
   /**
    * The `adb` binary with a complete argv — `typed` indexes this argv (exec's). Every adb call of this adapter goes
    * through here, and counts as an action, from whose end the reader's next read counts its quiet
-   * (android-reader.ts#AndroidReader.acting), unless it says it only `asks`: a mark forgotten on a new read costs a
-   * second, never a tree read too early.
+   * (android-reader.ts#AndroidReader.acting), unless it says it only `asks`: a mark forgotten on a new read costs
+   * 2 s, never a tree read too early.
    */
   private runAdb(argv: string[], opts: ShellCallOptions) {
     const run = () => this.exec('adb', argv, execOptions(opts.timeoutMs, opts.typed));
@@ -321,8 +321,8 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   async install(appPath: string): Promise<void> {
-    this.presses.forget();
     await this.adb(['install', '-r', appPath], { timeoutMs: 120_000 });
+    this.presses.forget();
   }
 
   /**
@@ -340,7 +340,6 @@ export class AndroidAdapter implements DeviceAdapter {
     try {
       return await this.launchApp(packageName, opts);
     } finally {
-      this.presses.forget();
       this.dropStatusBand();
     }
   }
@@ -353,7 +352,10 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   private async launchApp(packageName: string, opts: LaunchOptions): Promise<AppHolder> {
-    if (opts.clearState) await this.shell(['pm', 'clear', packageName]);
+    if (opts.clearState) {
+      await this.shell(['pm', 'clear', packageName]);
+      this.presses.forget(); // A start alone does not: the app may still be running, with its request under way.
+    }
     if (opts.activity === undefined && opts.intent === undefined) {
       // monkey resolves the launcher activity for us, but picks ARBITRARILY
       // when the package declares several (LeakCanary adds one in debug
@@ -432,8 +434,8 @@ export class AndroidAdapter implements DeviceAdapter {
   }
 
   async terminate(packageName: string): Promise<void> {
-    this.presses.forget();
     await this.shell(['am', 'force-stop', packageName]);
+    this.presses.forget();
   }
 
   async openDeepLink(url: string): Promise<AppHolder> {
@@ -1014,8 +1016,8 @@ export class AndroidAdapter implements DeviceAdapter {
    * `carousel-in-list`, stroked sideways as the scroll strokes it, 5 of 5 at the drag speed and 4 of 4 after a 150 ms
    * fling — the content had moved each time.
    *
-   * The reader (android-reader.ts, ADR 0050) keeps the same rule by its own count: a read answers a second after the later
-   * of the last accessibility event and the end of averi's last action, 10 s at most. Its snapshot is the end of the read.
+   * The reader (android-reader.ts, ADR 0050) keeps the same rule by its own count: a read answers a second after the last
+   * accessibility event and 2 s after averi's last action ended, whichever is later, 10 s at most. Its snapshot is the end of the read.
    *
    * Residual: content that goes on moving while it raises no accessibility event (a canvas animation, a view moved
    * without telling the framework, a fling still running after a second of silence) can be read mid-motion — the

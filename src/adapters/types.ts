@@ -1277,12 +1277,12 @@ export interface TreeSourceFallback {
 
 /**
  * averi's last press on a device (DeviceAdapter.lastPress): when it ended (util/clock.ts#monotonicNow), where — absent for
- * the enter key —, and the tree it was made on, absent when none had been read just before it.
+ * the enter key —, and the tree it was made on: absent when none had been read just before it, or averi acted since.
  */
 export interface LastPress {
   readonly endedAt: number;
   readonly at?: Point;
-  readonly on?: UiNode;
+  readonly on?: UiNode | undefined;
 }
 
 export interface DeviceAdapter {
@@ -1511,7 +1511,7 @@ export interface DeviceAdapter {
   snapshotEndsRead?(tree: UiNode): boolean;
   /**
    * averi's last press on this device, by whichever way it was sent (a tap, a long press, the enter key; a flow's, a
-   * tool's, at a selector or at coordinates), until the app is launched, terminated or installed. What it is for:
+   * tool's, at a selector or at coordinates), until the app is terminated, installed or its data cleared. What it is for:
    * interact/resolve.ts#PRESS_ANSWER_MS. No device call. Absent: the next press is not held (iOS).
    */
   lastPress?(): LastPress | undefined;

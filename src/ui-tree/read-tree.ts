@@ -316,7 +316,7 @@ export const SETTLE_FLOOR_MS = 150;
  *   wipe ahead: interact/resolve.ts#SettleOptions). A read that fails before that wait (a device gone) is fast, and
  *   `pollMs − readMs` still paces the next.
  * - Android's reader (ADR 0050): the snapshot is the end of the read, after a second without an accessibility event. A
- *   first read right after an action takes that second and the next one, the screen still quiet, milliseconds: so the
+ *   first read right after an action takes 2 s and the next one, the screen still quiet, milliseconds: so the
  *   settle pauses the whole cadence, whatever its read took, and two snapshots are at least that far apart; any event
  *   between them makes the second wait a second more.
  * - idb: the read is short, so the remainder is slept; two snapshots are at least pollMs − the first read apart,

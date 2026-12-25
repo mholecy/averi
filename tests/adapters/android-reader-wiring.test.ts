@@ -25,7 +25,7 @@ function setup(o: { read?: (id: string) => string; answers?: (command: string) =
     events.push(command);
     if (acting > 0) actions.push(command);
     await new Promise((r) => setTimeout(r, 100));
-    const out = o.answers?.(command) ?? (command.includes('getprop') ? '33\nthere\n' : command === DUMP ? `${UIAUTOMATOR_XML}UI hierchary dumped to: /dev/tty` : command.includes('wm size') ? 'Physical size: 1080x2280' : command === 'get-state' ? 'device' : '');
+    const out = o.answers?.(command) ?? (command.includes('getprop') ? '33\n1\nthere\n' : command === DUMP ? `${UIAUTOMATOR_XML}UI hierchary dumped to: /dev/tty` : command.includes('wm size') ? 'Physical size: 1080x2280' : command === 'get-state' ? 'device' : '');
     return { stdout: Buffer.from(out), stderr: '' };
   };
   const child = new FakeReaderChild({ release: 'ok bytes=0\n\n' }, { hello: false });
@@ -114,11 +114,13 @@ describe('what counts as averi’s action', () => {
       expect(actions).toEqual(wrote);
       await done(call(adapter).then(() => adapter.uiTree()));
       // At most what the member does after its last command: a focus read, the commit's settle.
-      expect(Number(events.filter((e) => / read /.test(e)).at(-1)?.split(' ')[3])).toBeLessThan(200);
+      const since = Number(events.filter((e) => / read /.test(e)).at(-1)?.split(' ')[3]);
+      expect(since).toBeGreaterThanOrEqual(0);
+      expect(since).toBeLessThan(200);
     });
   }
 
-  it('a command nobody marked is an action: a mark forgotten costs a second, never a stale read', async () => {
+  it('a command nobody marked is an action: a mark forgotten costs 2 s, never a stale read', async () => {
     const { adapter, actions, done } = setup();
     await done((adapter as unknown as { shell(argv: string[]): Promise<unknown> }).shell(['new', 'command']));
     expect(actions).toEqual(['shell new command']);
@@ -166,7 +168,7 @@ describe('the tree', () => {
     const { adapter, events, done } = setup({ answers: (c) => (c.includes('mCurrentFocus') ? CHOOSER_FOCUS : undefined) });
     await done(adapter.uiTree());
     expect(await done(adapter.openDeepLink('x://y'))).toMatchObject({ holder: 'chooser' });
-    expect(reads(events).at(-1)).toMatch(/^r1 read 1000 \d+ 4500$/);
+    expect(reads(events).at(-1)).toMatch(/^r1 read 1000 0 3600$/);
   });
 
   it('says which trees the reader gave', async () => {

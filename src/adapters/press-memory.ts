@@ -21,9 +21,13 @@ export class PressMemory {
     this.lastRead = { tree, endedAt: monotonicNow() };
   }
 
-  /** The device was acted on: a tree read before is no longer what the next press is made on. */
+  /**
+   * The device was acted on: a tree read before is no longer what the next press is made on, nor one to tell by that the
+   * last press was answered, for the change may be this action's (a swipe that scrolled).
+   */
   acted(): void {
     this.lastRead = undefined;
+    if (this.press !== undefined) this.press = { ...this.press, on: undefined };
   }
 
   /** `run` presses, at `at` or a key. Remembered however it ends: a command that failed may have pressed. */
@@ -37,7 +41,7 @@ export class PressMemory {
     }
   }
 
-  /** The app was started anew: no press answers for what it shows. */
+  /** The app's process or its data is gone: nothing of the press can still come. */
   forget(): void {
     this.press = undefined;
   }

@@ -1,4 +1,4 @@
-import { type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { everyNode, type DeviceAdapter, type Point, type UiNode } from '../adapters/types.js';
 import { describeElementSpec } from '../ui-tree/element-spec.js';
 import { containsPoint } from '../ui-tree/geometry.js';
 import { lookOn } from '../ui-tree/look.js';
@@ -220,27 +220,32 @@ export interface SettleOptions extends ResolveOptions {
    */
   keepFloor?: boolean;
   /**
-   * The next press may well fall where the last one did, and mean it: a `type_pin` digit pressed twice. A press on the
-   * same place then waits only on a screen that has not changed (PRESS_ANSWER_MS).
+   * The next press may well fall on what the last one did, and mean it: a `type_pin` digit pressed twice. A press on the
+   * same node then waits only on a screen that has not changed (PRESS_ANSWER_MS).
    */
   samePlaceAgain?: true;
 }
 
 /**
  * How long after a press ended the next one waits for the screen to answer it: a press on a screen that shows nothing of
- * the last one, or on the place the last one hit, may be that same press again, a form sent twice, while a request runs
- * without a word. The second of two dumps took its snapshot about this long after the press, and read whatever had come by
- * then. A settle by reads whose snapshot is their end (adapters/types.ts#DeviceAdapter.snapshotEndsRead) would be done in
- * 1.5 s, so there it goes on reading until then, and takes the first two reads that agree once the screen has changed
- * and the target is elsewhere (ADR 0050).
+ * the last one, or on what the last one hit, may be that same press again, a form sent twice, while a request runs
+ * without a word. Two dumps, 2 s each at most, took the second snapshot no later than this after the press, and read
+ * whatever had come by then. A settle by reads whose snapshot is their end
+ * (adapters/types.ts#DeviceAdapter.snapshotEndsRead) would be done sooner, so there it goes on reading until then, and
+ * takes the first two reads that agree once the screen has answered and the target is another (ADR 0050).
  */
-export const PRESS_ANSWER_MS = 3_700;
+export const PRESS_ANSWER_MS = 4_000;
+
+/** Whether a press at `at` on `tree` fell on a node of `node`'s role, id and label. */
+const pressedAs = (tree: UiNode, at: Point, node: UiNode): boolean =>
+  [...everyNode(tree)].some((n) => n.role === node.role && n.identifier === node.identifier && n.label === node.label && containsPoint(n.rect, at));
 
 /**
  * What is left of PRESS_ANSWER_MS after the adapter's last press, asked of a read just ended that resolved `node`; 0 where
  * the press was answered. The two trees are compared by what they list (ui-tree/screen-identity.ts#treeFingerprint: each
  * node's role, texts, id, value and place). A mark alone that changed, a node disabled say, counts as no change: that
- * can only wait longer. No tree to compare with counts as none too.
+ * can only wait longer. No tree to compare with counts as none too, one of averi's own actions since the press included.
+ * What was pressed is known by its role, id and label where the press fell: a banner may have moved it since.
  */
 function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPress'>, samePlaceAgain: boolean): (tree: UiNode, node: UiNode) => number {
   const press = adapter.lastPress?.();
@@ -250,7 +255,7 @@ function unansweredMs(adapter: Pick<DeviceAdapter, 'snapshotEndsRead' | 'lastPre
   return (tree, node) => {
     const left = PRESS_ANSWER_MS - (monotonicNow() - press.endedAt);
     if (left <= 0 || adapter.snapshotEndsRead?.(tree) !== true) return 0;
-    if (on === undefined || (!samePlaceAgain && at !== undefined && containsPoint(node.rect, at))) return left;
+    if (on === undefined || (!samePlaceAgain && at !== undefined && (containsPoint(node.rect, at) || pressedAs(on, at, node)))) return left;
     return treeFingerprint(tree) === (pressedOn ??= treeFingerprint(on)) ? left : 0;
   };
 }
