@@ -14,19 +14,19 @@ import { scenarioStalls, summarize, type Measured, type TimedRun } from './stats
  * the host: a host that warms or slows over the session then weighs on both builds nearly alike, where A, A, A, B, B, B
  * would show it as the change.
  *
- * A scenario is `faster` or `slower` only where all of these hold, and `not shown` otherwise:
+ * A scenario is `faster` or `slower` only where all of these hold, else `not shown` (or `withheld`, below):
  * - each side has at least MIN_BLOCKS blocks;
  * - every block after lies on the same side of every block before (their median walls);
  * - the pooled median changed by more than the largest gap between two blocks of one build, and by at least
  *   MIN_CHANGE_PCT of the median before.
- * Measured on 3 000 simulated sessions (20 scenarios, 5 repeats, three blocks a side; tests/perf/compare.test.ts draws
- * 300 of the same): an unchanged build whose runs vary by 2 % exits 1 in none, and in 5.5 % where whole blocks vary by
- * another 2 %; a real 15 % win is found in over 99.9 % of scenarios either way. So a lone `slower` near the limit on a
- * restless host is worth a second session.
- * That is a quiet host. Runs that vary by 5 % make it 11 %, and blocks that vary by 5 % about 32 %.
- * Where any block, of either build, lost an ok run of a scenario its verdict is `withheld`: its medians are over other
- * repeats than the rest, and a slowdown must not pass beside a flake. There is no tolerance: a call that fails once in
- * 200 withholds a verdict in most sessions. Read the row, mend the scenario or run again.
+ * How often an unchanged build exits 1, in 3 000 simulated sessions (20 scenarios, 5 repeats, three blocks a side;
+ * tests/perf/compare.test.ts draws 300 of the first two): never where runs vary by 2 %; in 5.5 % where blocks vary by 2 %
+ * besides, and about 32 % where they vary by 5 %; in 11 % where runs vary by 5 % and blocks do not. A real 15 % win is
+ * found in over 99.9 % of scenarios in the first two. So on a restless host a lone `slower` is worth a second session.
+ * Where any block, of either build, lost an ok run of a scenario, or has fewer than half of its runs to time beside the
+ * stalled ones, the verdict is `withheld`: a slowdown must not pass beside a flake. There is no tolerance: where every
+ * call fails once in 200, most sessions have a verdict withheld. Read the row, mend the scenario or run again. A
+ * scenario that never had an ok run on either side cannot run here (`ocr` with no recognizer): `not shown`.
  * There is no score over the scenarios: a mean hides the call that got slower.
  *
  * Walls are over the ok runs with no stalled screenshot where every block has some (D26, stats.ts#scenarioStalls; the
@@ -70,7 +70,7 @@ export type Verdict = 'faster' | 'slower' | 'not shown' | 'withheld';
 /** One scenario's runs of one build. */
 export interface Side {
   ok: number;
-  /** A block has fewer ok runs than the repeats asked for. */
+  /** A block has fewer ok runs than the repeats asked for, or its wall rests on fewer than half of them. */
   short: boolean;
   /** The runs asked for: a session that ended early made fewer. */
   planned: number;
@@ -135,12 +135,14 @@ type Runs = BlockJson['scenarios'][number]['runs'];
 const wallOf = (runs: Runs, stallFree: boolean): number | undefined => (stallFree ? scenarioStalls(runs).stallFreeWallMs : summarize(runs).wallMs)?.median;
 const change = (before: number | undefined, after: number | undefined) => (before === undefined || after === undefined ? undefined : after - before);
 
+const timedRuns = (runs: Runs, stallFree: boolean) => (stallFree ? scenarioStalls(runs).stallFreeRuns : runs.length);
+
 function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Side {
   const pooled = blocks.flat();
   const okRuns = (runs: Runs) => runs.filter((r) => r.status === 'ok').length;
   return {
     ok: okRuns(pooled),
-    short: blocks.some((runs) => okRuns(runs) < repeat),
+    short: blocks.some((runs) => okRuns(runs) < repeat || timedRuns(runs, stallFree) < repeat / 2),
     planned: repeat * blocks.length,
     blockWallMs: blocks.map((runs) => wallOf(runs, stallFree)),
     wallMs: wallOf(pooled, stallFree),
@@ -149,6 +151,7 @@ function sideOf(blocks: readonly Runs[], repeat: number, stallFree: boolean): Si
 
 /** Whether the blocks show a change (the module's comment has the rule). */
 function verdictOf(before: Side, after: Side): Verdict {
+  if (before.ok === 0 && after.ok === 0) return 'not shown';
   if (before.short || after.short) return 'withheld';
   // No block is short, so each has a wall and the pool has one.
   const [b, a] = [before, after].map((s) => s.blockWallMs as number[]);

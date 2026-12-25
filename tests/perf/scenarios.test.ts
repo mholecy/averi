@@ -20,7 +20,7 @@ const ids = (target: Partial<Target>, only?: string[]) => selectScenarios({ plat
 describe('which scenarios run where', () => {
   it('leaves out, through idb, what idb lists nothing to claim by', () => {
     const lost = (app: Target['app']) => ids({ app }).filter((s) => !ids({ app, treeSource: 'idb' }).includes(s));
-    expect([lost('native'), lost('react-native')]).toEqual([['fill-kbd-covered'], ['rn-fully-in-view']]);
+    expect([lost('native'), lost('react-native')]).toEqual([['fill-kbd-covered'], ['rn-fill', 'rn-fill-20', 'rn-fully-in-view']]);
     expect(ids({ treeSource: 'wda' })).toEqual(ids({}));
   });
   it('asks no tree source of Android, which has one', () => {

@@ -205,8 +205,8 @@ const everyScenario = (platform: Platform): Scenario[] => [
     ok: flowDone('pin_keypad_twice'),
   },
   { id: 'rn-tree', says: 'ui_snapshot of rn-field', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'ui_snapshot', args: {}, ok: answered },
-  { id: 'rn-fill', says: 'fill the empty single-line RN field with "Jan"', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: 'Jan' }, ok: claimsDone },
-  { id: 'rn-fill-20', says: 'fill the empty single-line RN field with 20 characters', app: 'react-native', setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: TWENTY }, ok: claimsDone },
+  { id: 'rn-fill', says: 'fill the empty single-line RN field with "Jan"', app: 'react-native', treeSources: THROUGH_WDA, setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: 'Jan' }, ok: claimsDone },
+  { id: 'rn-fill-20', says: 'fill the empty single-line RN field with 20 characters', app: 'react-native', treeSources: THROUGH_WDA, setup: { cell: 'rn-field' }, tool: 'type_text', args: { selector: id('rn-field', 'N.field'), text: TWENTY }, ok: claimsDone },
   { id: 'rn-tap-wrapper', says: 'tap rn-wrapper\'s H, its wrapper View listed beside it (A230)', app: 'react-native', setup: { cell: 'rn-wrapper' }, tool: 'tap', args: { selector: id('rn-wrapper', 'H') }, ok: claimsTap },
   {
     id: 'rn-fully-in-view',

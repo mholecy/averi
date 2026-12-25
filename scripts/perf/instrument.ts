@@ -183,13 +183,11 @@ function fetchLabel(input: unknown, init?: { method?: string }): string {
   return `wda ${method.toUpperCase()} ${path}`;
 }
 
-/** The methods a response's body is read with (averi's own reads: src/adapters/wda.ts, src/adapters/wda-runner.ts). */
-const BODY_READS = ['json', 'text', 'arrayBuffer'] as const;
-
 /**
  * fetch with every request recorded as a WebDriverAgent call — averi fetches nothing else. The headers answer at once
  * where a tree's body takes its time, so the call ends when the body has been read, or not ok where the reading failed;
- * a body nobody reads (a refused status) cost what its headers did, and the call ends there.
+ * a body nobody reads (a refused status) cost what its headers did, and the call ends there. averi reads a body with
+ * `json()` only (src/adapters/wda.ts, wda-runner.ts).
  */
 export function recordingFetch(original: typeof fetch, rec: Recorder): typeof fetch {
   return async (input, init) => {
@@ -197,22 +195,19 @@ export function recordingFetch(original: typeof fetch, rec: Recorder): typeof fe
     try {
       const r = await original(input, init);
       done(true);
-      for (const name of BODY_READS) {
-        const read = r[name].bind(r) as () => Promise<unknown>;
-        const timedRead = async () => {
-          done();
-          try {
-            const body = await read();
-            done(true);
-            return body;
-          } catch (e) {
-            done(false);
-            throw e;
-          }
-        };
-        Object.assign(r, { [name]: timedRead });
-      }
-      return r;
+      const read = r.json.bind(r) as () => Promise<unknown>;
+      const json = async () => {
+        done();
+        try {
+          const body = await read();
+          done(true);
+          return body;
+        } catch (e) {
+          done(false);
+          throw e;
+        }
+      };
+      return Object.assign(r, { json });
     } catch (e) {
       done(false);
       throw e;

@@ -14,8 +14,8 @@ import { allPassed } from '../../scripts/truth/replies.js';
 import type { CellTruth, LabApp } from '../../scripts/truth/schema.js';
 
 // Every scenario of the baseline whose cell has a committed capture, called on that capture through the fake device
-// with the arguments and the averi.yaml the baseline uses. The screen is still: a tap, an assert, a launch and a stop
-// with no swipe claim what they will on a device; a fill and a scroll cannot, and must get as far as a still screen
+// with the arguments and the averi.yaml the baseline uses. The screen is still: a tap, an assert, a launch (but
+// WebDriverAgent's, STILL_BY_SOURCE) and a stop with no swipe claim what they will on a device; a fill and a scroll cannot, and must get as far as a still screen
 // lets them — the field found, focused and typed into, the row found and stroked toward. A selector that stops matching
 // says "waiting for element … to appear" or "never appeared in the tree" instead, and fails here.
 
@@ -97,9 +97,7 @@ const TARGETS: Target[] = (['native', 'react-native'] as const).flatMap((app) =>
 ]);
 
 describe.each(TARGETS)('the baseline on $platform, $app, $treeSource', (target) => {
-  // idb's reads of the React Native cells list no id of a field: its fills are measured to fail there.
-  const unlisted = target.treeSource === 'idb' && target.app === 'react-native' ? ['rn-fill', 'rn-fill-20'] : [];
-  const scenarios = scenariosFor(target).filter((s) => !NOT_REPLAYED.includes(s.id) && !unlisted.includes(s.id));
+  const scenarios = scenariosFor(target).filter((s) => !NOT_REPLAYED.includes(s.id));
 
   it.each(scenarios.map((s) => [s.id, s] as const))('%s', async (id, s) => {
     const captures = capturesOf(target, cellFor(s));

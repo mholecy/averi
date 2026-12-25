@@ -129,6 +129,16 @@ describe('what the walls are measured on', () => {
     const s = tap([block([clean(1000), stalled(2000), stalled(2100)]), before(1010, 1010, 1010)], [block([clean(800), clean(810), stalled(1900)], AFTER), after(805, 805, 805)]);
     expect(s).toMatchObject({ stallFree: true, before: { blockWallMs: [1000, 1010] }, after: { blockWallMs: [805, 805] } });
   });
+  it('withheld where a block times fewer than half of its runs beside the stalled ones', () => {
+    const mostlyStalled = () => block([clean(1000), stalled(2000), stalled(2000)], AFTER);
+    expect(tap(flat(before, 1000, 1000, 1000), [mostlyStalled(), mostlyStalled(), mostlyStalled()])).toMatchObject({ stallFree: true, wallMs: 0, verdict: 'withheld' });
+  });
+  it('not shown where no build ever had an ok run: it cannot run here', () => {
+    const never = (of: Partial<BlockJson['meta']> = {}) => block([0, 0, 0].map(() => run(5, { status: 'failed' })), of);
+    const blocks = [[never(), never(), never()], [never(AFTER), never(AFTER), never(AFTER)]] as const;
+    expect(tap([...blocks[0]], [...blocks[1]]).verdict).toBe('not shown');
+    expect(exitCodeOf(compareBlocks(...blocks))).toBe(0);
+  });
   it('every ok run, on both sides, when a block has only stalled ones', () => {
     const s = tap([block([stalled(2000), stalled(2000), stalled(2000)]), before(1000, 1000, 1000)], [block([clean(800), stalled(1900), stalled(1900)], AFTER), after(800, 800, 800)]);
     expect(s).toMatchObject({ stallFree: false, before: { blockWallMs: [2000, 1000] }, after: { blockWallMs: [1900, 800] } });
