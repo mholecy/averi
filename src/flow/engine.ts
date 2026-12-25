@@ -582,7 +582,7 @@ export class FlowEngine {
    * - as a verdict, a `yes` only: the ladder's entry detect, its re-detect after a rung and a `wait:` (all three only
    *   on a condition that asks no absence), an `assert:` step's element asserts, an optional tap's presence probe;
    * - as the settle's first sample: a flow's tap and fill. These also take what a `fill:` and a `scroll_until:` offer
-   *   them alone: the read that proved the value, the read the scroll stopped on (`offerToSettle`).
+   *   them alone, on Android: the read that proved the value, the read the scroll stopped on (`offerToSettle`).
    * How each takes it, and that less is shared with a wipe ahead, is `handed`'s.
    * Nothing else is handed anything — the second look, the final wait, the salvage and recovery probes, a `branch:`
    * and a scroll read fresh.
@@ -1464,7 +1464,8 @@ export class FlowEngine {
       eyes: this.eyes,
       timeoutMs: timeout === undefined ? undefined : parseDuration(timeout),
     });
-    // The stop's read, for the next step's settle. It may show a fling still running: the fresh second read says so.
+    // The stop's read, for the next step's settle. It may show content still moving: the settle's fresh read differs
+    // where the content moved between the two.
     this.offerToSettle();
     // ⚠ for a clipped stop, and for one the `unlocated` row qualifies: the
     // input method says a keyboard is up that nothing could place, so "fully
@@ -1854,9 +1855,16 @@ export class FlowEngine {
     return this.wipes.noneAfterRunning();
   }
 
-  /** The step's last read, offered to the next step's settle and never to a verdict (ReadHandOff.offerToSettle). */
+  /**
+   * The step's last read, offered to the next step's settle and never to a verdict (ReadHandOff.offerToSettle), only
+   * where the tree read itself waits for a quiet screen (`treeReadSettles`: Android). What comes after a settle's last
+   * snapshot goes unseen, and the read saved moves that moment earlier. A dump takes about 2.3 s and snapshots after a
+   * second of quiet, so it still falls well after the typing or the stroke; a fast iOS read would put it 0.5 to 1.25 s
+   * after the typing, where a suggestion list, a late keyboard or a re-flow appears. To be weighed again if Android's
+   * reads become fast (backlog A251).
+   */
   private offerToSettle(): void {
-    if (this.sharesReads()) this.handOff.offerToSettle();
+    if (this.adapter.treeReadSettles === true && this.sharesReads()) this.handOff.offerToSettle();
   }
 
   /** A state's detect, by name — a SetupError for a name the config does not declare. */

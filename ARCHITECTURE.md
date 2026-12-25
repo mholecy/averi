@@ -155,7 +155,7 @@ question:
   is `PersistentReadError`, thrown at once, ADR 0036) and `pollTree`, the one owner of the deadline loop (its pause
   counts the read, with no floor under a settle where the read itself settles, ADR 0029; a `PollObserver` is told each
   fresh read's timing); `read-handoff.ts` (`ReadHandOff`: the last read handed to the next poll only as a first sample
-  or a positive verdict, which leaves it for the next verdict; a fill's and a scroll's only as a first sample, ADR 0030).
+  or a positive verdict, which leaves it for the next verdict; a fill's and a scroll's only as a first sample, on Android, ADR 0030).
 - **Two reads compared** — `screen-identity.ts`: what two reads say of each other, pure. Whether they are one screen
   (`screenIdentity`, `sameScreen`) and whether the strokes between them replaced it (`screenChangedUnder`,
   `ScreenChange`, ADR 0018's amendments: a screen frame's or a framework's id names no screen, a page swapped inside a

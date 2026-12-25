@@ -388,7 +388,7 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
 });
 
 // A249: a fill's landed read-back and the read a scroll_until stopped on are kept for the next step's settle, as its
-// first sample, and for nothing else. Counts are of the whole flow; a fill reads 4 times (settle 2,
+// first sample, and for nothing else; only where the tree read itself waits for a quiet screen (Android). Counts are of the whole flow; a fill reads 4 times (settle 2,
 // after focus 1, read-back 1).
 describe('FlowEngine — what a fill and a scroll_until hand on', () => {
   const flowOf = (...steps: string[]) =>
@@ -403,12 +403,12 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
   const runFlow = (fake: FakeAdapter, ...steps: string[]) =>
     FlowEngine.run(flowOf(...steps), fake, { ...OPTS, tapTimeoutMs: 2000, waitTimeoutMs: 20, optionalTimeoutMs: 0, session: new EngineSession() }, { flow: 'f' });
 
-  /** Two fields and a `go` button. `reads` counts; `after(n, fn)` changes the app by itself right after its n-th read. */
-  function form() {
+  /** Two fields and a `go` button, on Android unless `settles` is false. `reads` counts; `after(n, fn)` changes the app by itself right after its n-th read. */
+  function form({ settles = true } = {}) {
     const at = (y: number) => ({ x: 0, y, width: 200, height: 40 });
     const button = node({ role: 'button', identifier: 'go', label: 'go', rect: at(500) });
     const a = node({ role: 'textfield', identifier: 'a', rect: at(100) });
-    const fake = new FakeAdapter({ form: screen(a, node({ role: 'textfield', identifier: 'b', rect: at(200) }), node({ role: 'text', identifier: 'caption', label: 'caption', rect: at(300) }), button) }, 'form');
+    const fake = Object.assign(new FakeAdapter({ form: screen(a, node({ role: 'textfield', identifier: 'b', rect: at(200) }), node({ role: 'text', identifier: 'caption', label: 'caption', rect: at(300) }), button) }, 'form'), settles ? { treeReadSettles: true as const } : {});
     const later = new Map<number, () => void>();
     let reads = 0;
     const real = fake.uiTree.bind(fake);
@@ -444,6 +444,36 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
     await runFlow(fake, SCROLL_GO, TAP_GO);
     expect(fake.taps).toEqual(['go']);
     expect(reads()).toBe(2);
+  });
+
+  it('iOS, whose read waits for nothing, is offered nothing: the tap settles on two fresh reads, as it always did', async () => {
+    for (const [step, before] of [[FILL_A, 4], [SCROLL_GO, 1]] as const) {
+      const { fake, reads } = form({ settles: false });
+      await runFlow(fake, step, TAP_GO);
+      expect(fake.taps.at(-1)).toBe('go');
+      expect(reads()).toBe(before + 2);
+    }
+  });
+
+  // The residual (ADR 0030, amendment A249): what comes after the settle's one fresh read is not seen, as whatever came
+  // after its second one never was; it is reached one read sooner. On iOS the second fresh read still sees it.
+  it('a re-flow after the only fresh read is not seen: pressed at the old place; iOS\'s second fresh read sees it', async () => {
+    for (const [step, last] of [[FILL_A, 4], [SCROLL_GO, 1]] as const) {
+      const lastPress = async (settles: boolean): Promise<number | undefined> => {
+        const { fake, button, after } = form({ settles });
+        const presses: number[] = [];
+        const tap = fake.tap.bind(fake);
+        fake.tap = async (x, y) => {
+          presses.push(y);
+          await tap(x, y);
+        };
+        after(last + 1, () => (button.rect.y = 900));
+        await runFlow(fake, step, TAP_GO).catch(() => undefined); // the fake throws where nothing lies under the press
+        return presses.at(-1);
+      };
+      expect(await lastPress(true)).toBe(520);
+      expect(await lastPress(false)).toBe(920);
+    }
   });
 
   // The form re-flows when the keyboard goes, an autocomplete list pushes the button down, a fling still runs: the
@@ -520,7 +550,7 @@ flows:
   // iOS: the dismissal's own read is the last one, and it is not a fill's proof. It is never answered from the
   // read-back: a keyboard still on its way up when that read was taken would be left up.
   it('an in-tree keyboard that rises right after the read-back is still found by the dismissal', async () => {
-    const { fake, reads, after } = form();
+    const { fake, reads, after } = form({ settles: false });
     after(4, () => fake.live().children.push(node({ role: 'keyboard', rect: { x: 0, y: 1500, width: 1000, height: 500 } })));
     const trace = await runFlow(fake, 'fill: { id: a, value: one, dismissKeyboard: true }', TAP_GO);
     expect(trace.some((t) => t.detail?.includes('the soft keyboard is up and was left up'))).toBe(true);
