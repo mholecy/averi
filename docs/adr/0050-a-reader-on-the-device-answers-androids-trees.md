@@ -34,22 +34,25 @@ with it, the same read goes through `uiautomator dump`.**
    two reads of a poll, so a poll connects once. Short, because another tool started after averi's answer takes most of a
    second before it asks. One that asks within that second is refused, as beside any other holder. averi's own dump
    (another averi server on the same device) is tried once more after 1.2 s (`android-reader.ts#BUSY_WAIT_MS`), by when
-   a reader without a read has let go; other tools fail unless they try again.
+   a reader without a read has let go, with averi's reader off too; other tools fail unless they try again.
 4. **The dump's rule for "at rest", and never an earlier look than a dump's.** A read answers after 1 000 ms without an
    accessibility event, counted from the later of the last event and 1 000 ms past the end of averi's last action
    (`android-reader.ts#AFTER_ACTION_MS`): so 2 s after an action at the earliest, a launch included, and 1 s after an
-   event of the app's. It gives up at 10 s. The node cache is cleared first. The XML
-   goes through the parser the dump's goes through, so `treeReadSettles` stays true.
+   event of the app's. It gives up at 10 s. The node cache is cleared first. The XML goes through the parser the dump's
+   goes through, so `treeReadSettles` stays true.
 5. **Everything is an action unless it says it asks.** `AndroidAdapter` runs every adb command through one method. A
-   command counts as an action, from its start until it ENDED, unless its call says `asks`. A method added later is
-   therefore an action by default, and at worst makes a read wait 2 s. tests/adapters/android-reader-wiring.test.ts goes
-   through every member of the adapter's surface.
-6. **Falling back.** Reading is safe to repeat. A reader that does not start, dies, cuts its answer or does not answer is
-   ended first (asked, then killed on the device too: a dump cannot run while it holds `UiAutomation`), and that read is a
-   dump, with the dump's own diagnosis if it fails as well. Two such failures in a row turn it off for the adapter, and
+   command counts as an action, from its start until it ENDED, unless its call says `asks`. A read asked while another
+   call's action runs waits for its end, 10 s at most: an install takes minutes. A method added later is an action by
+   default. At worst that makes a read wait 2 s and holds a press that follows another to 4 s (below).
+   tests/adapters/android-reader-wiring.test.ts goes through every member of the adapter's surface.
+6. **Falling back.** Reading is safe to repeat. A reader that dies, cuts its answer or does not answer is ended first
+   (asked, then killed on the device too: a dump cannot run while it holds `UiAutomation`), and that read is a dump, with the dump's own diagnosis if it fails as well. Two such failures in a row turn it off for the adapter, and
    two reads without an answer turn it off for that device in the process, whatever was answered between them, with one
-   line on stderr. So the longest read, 34 s (1 s after an action, 15 s of reader, 3 s to end it, 15 s of dump), comes twice a device in a
-   process at most.
+   line on stderr. So the longest read, 34 s (1 s after an action, 15 s of reader, 3 s to end it, 15 s of dump), comes
+   twice a device in a process at most; another call's action still running adds up to 10 s.
+   - A reader that does not start counts as a failure too. One that never said hello has told no process id, so only its
+     stdin is closed, which ends it, and its `adb shell` killed. It holds no `UiAutomation`: it takes that at its first
+     read.
    - "Busy" does not count: the read waits 1.2 s, for another averi's reader to let go, and dumps.
    - `null-root` and `not-quiet` are answers: they become the words a dump prints for them.
    - A device that does not answer, or whose Android is not up yet (`sys.boot_completed`), gets no start and no count.
@@ -94,25 +97,30 @@ read is cheap now, and the offer moved the last look before a press earlier. A d
 the reader off) loses what A249 saved: one dump, about 2 s, in a tap or fill right after a fill or `scroll_until`. A247
 and A250 stay.
 
-**`swipeScreen`'s tree read** is unchanged.
+**`swipeScreen`'s tree read** stays: it is the only witness of which way up the screen is, and without it a swipe on a
+turned device is drawn over the wrong box. By the reader it costs little on a quiet screen.
 
 ## A press waits for the last one to be answered
 
 `tap go` sends a request and shows nothing; 2 to 4 s later a new screen comes with a `go` of its own. By dumps the next
-`tap go` took its last look about 3.7 s after the press by the estimate, before 4 s for certain, and mostly met the new screen. By the reader it would be done in
-2.5 s and press the first `go` again: a form sent twice.
+`tap go` took its last look about 3.7 s after the press by the estimate, before 4 s for certain, and mostly met the new
+screen. By the reader it would be done in 2.5 s and press the first `go` again: a form sent twice.
 
 So `resolve.ts#resolveSettled` gives a press's target only once 4 s (`PRESS_ANSWER_MS`: two dumps) have passed since the
 last press ended, while either holds:
 
 - (a) the settled tree lists the same as the tree the last press was made on (`screen-identity.ts#treeFingerprint`:
   role, texts, id, value and place of every node);
-- (b) the target is what was just pressed: it lies on the place, or has the role, id and label of a node the press fell
-  on, wherever it is now. A banner may have moved it.
+- (b) the target is what was just pressed: it lies on the place, or has the role and id of a node the press fell on (without an
+  id its role and label), wherever it is now. A banner may have moved it, and the press may have changed its label.
 
 Once the screen has changed and the target is another, two reads that agree are enough. While it waits it goes on
 reading by the reader, every 500 ms: each is a fresh look, so under (a) an answer ends the wait early, and the last
 one is no older than a dump's would be. A dump path is not held: its own length does this.
+
+The tree that gives the target is the one asked, also when it is the one read past the budget. So a `timeout` shorter than
+the hold does not cut it short: the point comes about 4 s after the press, past the timeout, as two dumps gave it. An
+answer that moves the target as the time runs out gets one more read to agree with.
 
 - **`type_pin`** takes (a) and not (b): a repeated digit is meant. A keypad that shows a dot for each digit stays fast;
   one that shows nothing is held after each.
@@ -129,15 +137,17 @@ one is no older than a dump's would be. A dump path is not held: its own length 
 tests/flow/press-answered.test.ts runs the case at delays from 0.5 to 3.5 s, for each way of pressing, by reader and dump.
 
 **Still exposed.** A change that is not the answer passes for one: a spinner, a ticker, a re-flow, while the old target
-elsewhere is still there and still works. By dumps such a target was looked at up to 4 s after the press, now from
-2.5 s. An answer later than 4 s is missed on both paths, as before. **iOS has the same exposure, and more of it**: its
-reads are fast and its presses are not held by this rule. That is unchanged here.
+elsewhere is still there and still works. A random comparison of the two paths found it: another target on a changed
+screen is pressed from about 2.5 s after the last press, against about 3.7 s by dumps. This is accepted. The app has
+visibly answered, and holding every press for 4 s would give up most of the gain. Where a flow's next target is on a
+screen that is still to come, a `wait:` for something of that screen between the two steps closes it. An answer later
+than 4 s is missed on both paths, as before. **iOS has the same exposure, and more of it**: its reads are fast and its
+presses are not held by this rule. That is unchanged here.
 
 ## Considered
 
 - **A dump as the second look after a press.** Rejected: waiting with fresh reads is as late and ends sooner when the
   screen answers.
-
 - **Keeping the wipe's reads on the reader, spaced as dumps were.** Rejected: a sum of pauses that has to equal a dump's
   length is easy to get wrong, and a wrong wipe costs the app's data. A warm ensure whose ladder can wipe therefore still
   starts with a dump. That is the known cost.

@@ -239,7 +239,7 @@ tests/adapters/ios-lab-disabled-spinner.test.ts (the lab's captures through both
 ## Amendment: with a wipe ahead Android reads by the dump (2026-12-25, A255)
 
 A state that arrives by itself saves the app from the wipe, so no read may end sooner than it did while each took 2 s.
-Android's reader (ADR 0050) answers in a second or less. So while `flow/wipes-ahead.ts#WipesAhead` says that a wipe is
+Android's reader (ADR 0050) answers 2 s after an action, and at once on a screen already quiet. So while `flow/wipes-ahead.ts#WipesAhead` says that a wipe is
 ahead, `flow/unhurried.ts#unhurriedBefore` asks every tree read of the flow as `unhurried`, and `AndroidAdapter` answers
 it with `uiautomator dump` itself. Here a ladder's own entry detect, its second look and its re-detects do count the
 rungs that follow them, and a `branch:`'s poll counts its arms. Nothing else of the timing changed:

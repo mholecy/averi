@@ -400,7 +400,8 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     openDeepLink(url): AppHolder
     screenshot(): Png
     capture?(): ScreenCapture         // Android's raw pixels (ADR 0035)
-    uiTree(opts?: {settle?}): UiNode  // normalized; `settle`: one re-read of an unreadable first read
+    uiTree(opts?: {settle?, unhurried?}): UiNode   // normalized; `settle`: one re-read of an unreadable first read;
+                                      // `unhurried`: Android by the dump, while a wipe is ahead (ADR 0033)
     viewport(opts?: {fresh?}): DeviceScreen   // memoized (adapters/viewport-memo.ts); `fresh` re-reads
     tap(x, y), longPress, swipe(from, to, durationMs?), typeText, clearText(count), pressKey(back|home|enter)
     typeable                          // which characters typeText can type (ADR 0037)
@@ -408,6 +409,7 @@ interface DeviceAdapter {             // bound to ONE device: the constructor re
     keyboard?: KeyboardOracle         // Android: state(), witness(), panels(band) — never throw
     keyboardAdvice?: string           // iOS: why this adapter cannot hide a keyboard, quoted verbatim
     dragSpeed?, treeReadSettles?, settleCadenceMs?, typingDelivery?   // measured platform facts
+    snapshotEndsRead?(tree), lastPress?()   // Android: did the reader give this tree; averi's last press (ADR 0050)
     logs(lastSeconds): string[]       // counted back on the device's clock (Android: one logcat, its sh does the sum)
     isAppRunning(appId): boolean      // the appAlive line (§8)
     dispose?()                        // the adapter's hop of the shutdown chain
@@ -443,14 +445,14 @@ byte for detectors.
 - Capture: raw RGBA gzipped on the device, PNG encoded on the host only where one leaves the process (ADR 0035);
   `screenshot-bytes.ts` judges any capture's bytes before anyone above sees them.
 - Tree: a reader kept on the device (`android-reader.ts#AndroidReader`, ADR 0050), or `uiautomator dump` where there is
-  none (API below 33, `AVERI_ANDROID_READER=off`), where it failed, and while a wipe is ahead. Both wait for the screen at
-  rest (`treeReadSettles`) and give the same XML. The adapter's one adb runner reports every command that does not say
-  it only asks as an action, and the reader's quiet second starts a second after the last one's end, so no
-  look is earlier than a dump's.
+  none (API below 33, `AVERI_ANDROID_READER=off`), where it failed, and while a wipe is ahead. Both wait for the screen
+  at rest (`treeReadSettles`) and give the same XML. The adapter's one adb runner reports every command that does not
+  say it only asks as an action, and the reader's quiet second starts a second after the last one's end, so no look is
+  earlier than a dump's.
   `android-reader-protocol.ts` is the host's side of the pipe, `android-reader-jar.ts` the generated jar of
   `android-reader/AveriReader.java` (`npm run build:android-reader`).
-- `press-memory.ts`: the last press, however it was sent. By the reader's fast reads the next one is held until the screen
-  has answered it (`interact/resolve.ts#PRESS_ANSWER_MS`, ADR 0050).
+- `press-memory.ts`: the last press, however it was sent. By the reader's fast reads the next one is held until the
+  screen has answered it (`interact/resolve.ts#PRESS_ANSWER_MS`, ADR 0050).
 - Input: `adb shell input`; `input text` types printable ASCII only (`typeable`), and `input-text.ts` says what it does
   with a control character.
 
