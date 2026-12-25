@@ -581,7 +581,8 @@ export class FlowEngine {
    * optional tap's presence probe, a `branch:`'s arm poll. TAKERS, each only as the hand-off's rules allow:
    * - as a verdict, a `yes` only: the ladder's entry detect, its re-detect after a rung and a `wait:` (all three only
    *   on a condition that asks no absence), an `assert:` step's element asserts, an optional tap's presence probe;
-   * - as the settle's first sample: a flow's tap and fill.
+   * - as the settle's first sample: a flow's tap and fill. These also take what a `fill:` and a `scroll_until:` offer
+   *   them alone: the read that proved the value, the read the scroll stopped on (`offerToSettle`).
    * How each takes it, and that less is shared with a wipe ahead, is `handed`'s.
    * Nothing else is handed anything — the second look, the final wait, the salvage and recovery probes, a `branch:`
    * and a scroll read fresh.
@@ -973,7 +974,7 @@ export class FlowEngine {
     try {
       // The read that found the state is the screen the next step meets, so it may be kept for it (ADR 0030).
       const reached = (): Promise<void> => this.waitFor({ state: name }, this.ensureTimeoutMs, `state ${name} after reach flows`);
-      await (this.finalWaitKeepsReads() ? this.handOff.producing(reached) : reached());
+      await (this.sharesReads() ? this.handOff.producing(reached) : reached());
     } catch (e) {
       // The mirror of the escalation above, and the other half of "idempotent
       // — call it freely". The ladder is one-shot and forward-only, so the
@@ -1463,6 +1464,8 @@ export class FlowEngine {
       eyes: this.eyes,
       timeoutMs: timeout === undefined ? undefined : parseDuration(timeout),
     });
+    // The stop's read, for the next step's settle. It may show a fling still running: the fresh second read says so.
+    this.offerToSettle();
     // ⚠ for a clipped stop, and for one the `unlocated` row qualifies: the
     // input method says a keyboard is up that nothing could place, so "fully
     // visible" is not established either — nor on a flush edge no
@@ -1497,6 +1500,10 @@ export class FlowEngine {
         // tests mock util/sleep instead of threading a test-only option here.
       }),
     );
+    // The read that proved the value, for the next step's settle alone. Offered before the dismissal below: whatever
+    // that sends or reads drops it. The dismissal does not take it as "no keyboard": a keyboard still on its way up when
+    // the value was read back would be left up (ADR 0030, amendment A249).
+    if (filled.readBack.kind === 'landed') this.offerToSettle();
     // The words and their layout are interact/fill-text.ts's, the MCP
     // reply's beside it: what was DONE, never what was asked —
     // `(cleared N characters first)` or `(N deletes sent)` only as
@@ -1834,16 +1841,22 @@ export class FlowEngine {
       case 'optional probe':
         return wipeAhead ? { ...sharedLook, afterHandedMiss: 'pause' } : sharedLook;
       case 'settle':
-        return { first: this.handOff, keepFloor: wipeAhead };
+        return { first: this.handOff.forSettle, keepFloor: wipeAhead };
     }
   }
 
   /**
-   * Whether the ladder's final wait keeps its reads for the next step (ADR 0030, amendment A247): not with a wipe
-   * ahead, for `handed`'s reason. It takes nothing itself: the last rung's re-detect has just refused the kept read.
+   * Whether a step that kept no read before reads were shared keeps one now: the ladder's final wait (ADR 0030,
+   * amendment A247), a fill and a scroll_until (`offerToSettle`). Not with a wipe ahead, for `handed`'s reason. The
+   * final wait takes nothing itself: the last rung's re-detect has just refused the kept read.
    */
-  private finalWaitKeepsReads(): boolean {
+  private sharesReads(): boolean {
     return this.wipes.noneAfterRunning();
+  }
+
+  /** The step's last read, offered to the next step's settle and never to a verdict (ReadHandOff.offerToSettle). */
+  private offerToSettle(): void {
+    if (this.sharesReads()) this.handOff.offerToSettle();
   }
 
   /** A state's detect, by name — a SetupError for a name the config does not declare. */

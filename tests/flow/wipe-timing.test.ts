@@ -34,6 +34,8 @@ const SHAPES: Record<string, { request: RunRequest; reach?: string; flows: strin
   'a rung that fails': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: { element: { id: never }, timeout: 1s } } ] }' },
   'a wait and a tap': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go }, { tap: { id: go } } ] }' },
   'a wait and a fill': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go }, { fill: { id: field, value: x } } ] }' },
+  'a fill, then a tap': { request: { state: 'home' }, flows: 'look: { steps: [ { fill: { id: field, value: x } }, { tap: { id: go } } ] }' },
+  'a scroll, then a tap': { request: { state: 'home' }, flows: 'look: { steps: [ { scroll_until: { element: { id: go } } }, { tap: { id: go } } ] }' },
   'the second look at a screen no read could see': { request: { state: 'home' }, flows: 'look: { steps: [ { wait: *go } ] }', reach: 'wipe', unread: 2 },
   "the request's flow, whose required state wipes": {
     request: { state: 's', flow: 'f' },

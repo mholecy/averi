@@ -386,3 +386,173 @@ ${steps.map((s) => `      - ${s}`).join('\n')}
     expect(fake.taps).toEqual(['home']);
   });
 });
+
+// A249: a fill's landed read-back and the read a scroll_until stopped on are kept for the next step's settle, as its
+// first sample, and for nothing else. Counts are of the whole flow; a fill reads 4 times (settle 2,
+// after focus 1, read-back 1).
+describe('FlowEngine — what a fill and a scroll_until hand on', () => {
+  const flowOf = (...steps: string[]) =>
+    parseConfig(`
+app:
+  android: { package: com.example.app }
+flows:
+  f:
+    steps:
+${steps.map((s) => `      - ${s}`).join('\n')}
+`);
+  const runFlow = (fake: FakeAdapter, ...steps: string[]) =>
+    FlowEngine.run(flowOf(...steps), fake, { ...OPTS, tapTimeoutMs: 2000, waitTimeoutMs: 20, optionalTimeoutMs: 0, session: new EngineSession() }, { flow: 'f' });
+
+  /** Two fields and a `go` button. `reads` counts; `after(n, fn)` changes the app by itself right after its n-th read. */
+  function form() {
+    const at = (y: number) => ({ x: 0, y, width: 200, height: 40 });
+    const button = node({ role: 'button', identifier: 'go', label: 'go', rect: at(500) });
+    const a = node({ role: 'textfield', identifier: 'a', rect: at(100) });
+    const fake = new FakeAdapter({ form: screen(a, node({ role: 'textfield', identifier: 'b', rect: at(200) }), node({ role: 'text', identifier: 'caption', label: 'caption', rect: at(300) }), button) }, 'form');
+    const later = new Map<number, () => void>();
+    let reads = 0;
+    const real = fake.uiTree.bind(fake);
+    fake.uiTree = async () => {
+      const tree = await real();
+      later.get(++reads)?.();
+      return tree;
+    };
+    return { fake, a, button, reads: () => reads, after: (n: number, fn: () => void) => void later.set(n, fn) };
+  }
+
+  const FILL_A = 'fill: { id: a, value: one }';
+  const TAP_GO = 'tap: { id: go }';
+  const SCROLL_GO = 'scroll_until: { element: { id: go } }';
+
+  it('fill → tap: the read-back is the settle\'s first sample — 5 reads (fill 4, settle 1)', async () => {
+    const { fake, reads } = form();
+    await runFlow(fake, FILL_A, TAP_GO);
+    expect(fake.taps).toEqual(['a', 'go']);
+    expect(reads()).toBe(5);
+  });
+
+  it('fill → fill → tap: 8 reads (4, 3, 1)', async () => {
+    const { fake, reads } = form();
+    await runFlow(fake, FILL_A, 'fill: { id: b, value: two }', TAP_GO);
+    expect(fake.taps).toEqual(['a', 'b', 'go']);
+    expect(fake.typed).toEqual(['one', 'two']);
+    expect(reads()).toBe(8);
+  });
+
+  it('scroll_until → tap: the stop\'s read is the settle\'s first sample — 2 reads (stop 1, settle 1)', async () => {
+    const { fake, reads } = form();
+    await runFlow(fake, SCROLL_GO, TAP_GO);
+    expect(fake.taps).toEqual(['go']);
+    expect(reads()).toBe(2);
+  });
+
+  // The form re-flows when the keyboard goes, an autocomplete list pushes the button down, a fling still runs: the
+  // fresh read disagrees with the kept one, and a second fresh read has to agree with it.
+  for (const [what, step, last] of [['fill', FILL_A, 4], ['scroll_until', SCROLL_GO, 1]] as const) {
+    it(`${what} → tap on a target that moved after the kept read: tapped where two fresh reads agree`, async () => {
+      const { fake, button, reads, after } = form();
+      after(last, () => (button.rect.y = 900));
+      await runFlow(fake, step, TAP_GO);
+      expect(fake.tapPoints.at(-1)).toEqual({ x: 100, y: 920 });
+      expect(reads()).toBe(last + 2);
+    });
+
+    it(`${what} → tap on a target still moving on the next read: never tapped where it no longer is`, async () => {
+      const { fake, button, reads, after } = form();
+      after(last, () => (button.rect.y = 700));
+      after(last + 1, () => (button.rect.y = 900));
+      await runFlow(fake, step, TAP_GO);
+      expect(fake.tapPoints.at(-1)).toEqual({ x: 100, y: 920 });
+      expect(reads()).toBe(last + 3);
+    });
+
+    // The app takes the thing away by itself right after the kept read: no verdict may pass on that read.
+    const verdicts: [string, string][] = [
+      ['a wait', 'wait: { element: { id: caption }, timeout: 20ms }'],
+      ['an assert', 'assert: [ { element: { id: caption } } ]'],
+    ];
+    for (const [who, verdict] of verdicts) {
+      it(`${what} → ${who}: judged on a fresh read, not on the kept one`, async () => {
+        const { fake, after } = form();
+        after(last, () => (fake.live().children = fake.live().children.filter((c) => c.identifier !== 'caption')));
+        await expect(runFlow(fake, step, verdict)).rejects.toBeInstanceOf(FlowError);
+      });
+    }
+
+    it(`${what} → optional tap: its probe reads fresh, and skips what has left`, async () => {
+      const { fake, reads, after } = form();
+      after(last, () => (fake.live().children = fake.live().children.filter((c) => c.identifier !== 'go')));
+      const trace = await runFlow(fake, step, 'optional: [ { tap: { id: go } } ]');
+      expect(fake.taps).not.toContain('go');
+      expect(trace).toContainEqual({ action: 'optional', detail: 'skipped id:"go" (not present)' });
+      expect(reads()).toBe(last + 1);
+    });
+  }
+
+  it('fill → assert on the value: an app that reverts it right after the read-back fails the assert', async () => {
+    const { fake, a, after } = form();
+    after(4, () => (a.value = ''));
+    await expect(runFlow(fake, FILL_A, 'assert: [ { element: { id: a, text: one } } ]')).rejects.toBeInstanceOf(FlowError);
+  });
+
+  it('a state whose rung ends in a fill is detected on a fresh read', async () => {
+    const { fake, reads } = form();
+    const cfg = parseConfig(`
+app:
+  android: { package: com.example.app }
+states:
+  filled: { detect: { element: { id: a, text: one } }, reach: [fill_a] }
+flows:
+  fill_a: { steps: [ { ${FILL_A} } ] }
+`);
+    await FlowEngine.run(cfg, fake, { ...OPTS, session: new EngineSession() }, { state: 'filled' });
+    expect(reads()).toBe(5); // entry 1 (the fill's first sample), settle 1, after focus 1, read-back 1, re-detect 1
+  });
+
+  it('a `back` that hides the keyboard after the fill drops the read: the tap settles on two fresh ones', async () => {
+    const { fake, reads } = form();
+    fake.attachKeyboard({ state: 'shown', frame: { x: 0, y: 1500, width: 1000, height: 500 } }, 'shown');
+    await runFlow(fake, 'fill: { id: a, value: one, dismissKeyboard: true }', TAP_GO);
+    expect(fake.keys).toEqual(['back']);
+    expect(reads()).toBe(6);
+  });
+
+  // iOS: the dismissal's own read is the last one, and it is not a fill's proof. It is never answered from the
+  // read-back: a keyboard still on its way up when that read was taken would be left up.
+  it('an in-tree keyboard that rises right after the read-back is still found by the dismissal', async () => {
+    const { fake, reads, after } = form();
+    after(4, () => fake.live().children.push(node({ role: 'keyboard', rect: { x: 0, y: 1500, width: 1000, height: 500 } })));
+    const trace = await runFlow(fake, 'fill: { id: a, value: one, dismissKeyboard: true }', TAP_GO);
+    expect(trace.some((t) => t.detail?.includes('the soft keyboard is up and was left up'))).toBe(true);
+    expect(reads()).toBe(7); // fill 4, dismissal 1, settle 2
+  });
+
+  it('a fill nothing proved hands nothing on: 2 fresh reads for the tap', async () => {
+    const { fake, reads } = form();
+    fake.typeText = async () => {};
+    const caption = fake.live().children.find((c) => c.identifier === 'caption')!;
+    caption.label = null; // no text of its own: the read-back has nothing to compare
+    const trace = await runFlow(fake, 'fill: { id: caption, value: one }');
+    expect(trace.map((t) => t.action)).toContain('⚠ fill');
+    const alone = reads();
+    await runFlow(fake, 'fill: { id: caption, value: one }', TAP_GO);
+    expect(reads()).toBe(2 * alone + 2);
+  });
+
+  it('nothing crosses runs: a fill, then a tap in a run of its own, settles on two fresh reads', async () => {
+    const { fake, reads } = form();
+    await runFlow(fake, FILL_A);
+    await runFlow(fake, TAP_GO);
+    expect(reads()).toBe(6);
+  });
+
+  it('with a wipe later in the flow neither hands anything on', async () => {
+    const wipe = 'launch: { clearState: true }';
+    for (const [step, before] of [[FILL_A, 4], [SCROLL_GO, 1]] as const) {
+      const { fake, reads } = form();
+      await runFlow(fake, step, TAP_GO, wipe);
+      expect(fake.launches).toHaveLength(1);
+      expect(reads()).toBe(before + 2);
+    }
+  });
+});

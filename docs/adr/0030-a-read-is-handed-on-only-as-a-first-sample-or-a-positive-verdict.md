@@ -10,6 +10,7 @@ Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the option
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
+Amended 2026-12-25 (A249): a fill and a scroll_until offer their last read to a settle only — see "Amendment: A249".
 
 ## Context
 
@@ -32,7 +33,7 @@ an absence.** `ui-tree/read-handoff.ts#ReadHandOff` keeps the last read; a poll 
   step, every `Verifier` assert — amended, A84: the optional tap's presence probe and `branch:`'s arm poll too); no
   action since the read STARTED; at most `HANDOFF_MAX_AGE_MS` (1 s) since it ENDED
   when taken. Any read outside a producer, and any failed read, empties the slot: what is kept is the last read or
-  nothing.
+  nothing (amended, A249: a fill's or a scroll_until's last read may be offered to a settle).
 - **Actions**: the adapter is wrapped (`ReadHandOff.watch`, a Proxy) and every DeviceAdapter member is classified in
   `ADAPTER_SURFACE`, an exhaustive `Record<keyof DeviceAdapter, …>` — a new member fails to compile until classified.
   `uiTree` is the kept read; `screenshot`, `viewport`, `focusedWindow`, `keyboard` (its oracle's queries), `logs`,
@@ -257,3 +258,36 @@ costs of a read, when each read starts and when the wipe comes, as measured befo
 **Accepted.** A blind step (`swipe`, `type`) after a `wait:` now goes out sooner by the reads the wait saved: up to a
 dump, ~2.3 s on Android. It never had a look of its own; a flow that leaned on the wait's slowness needs a `wait:` for
 what the step acts on.
+
+## Amendment: A249 — a fill and a scroll_until offer their last read to a settle (2026-12-25)
+
+From the same review. Counted in fakes; no device run yet.
+
+**Context.** A `fill:` ends on the read that showed the value, a `scroll_until:` on the read it stopped on. The next tap
+or fill then read the same screen twice more.
+
+**Decision.** A kept read now says whom it may serve. A producer's serves any take. The last read of a fill whose value
+landed, and of a scroll_until that found its target, is offered to the next SETTLE only
+(`ui-tree/read-handoff.ts#ReadHandOff.offerToSettle`), as the first of its two samples. No verdict gets it: not a
+detect, a `wait:`, an assert or an optional tap's probe. The app may put the old value back right after the read-back, and
+a verdict on that read would be false. A settle cannot be misled that way: a fresh read must show the target at the same
+place, and the tap point, the keyboard and what covers the target all come off the fresh read. So a list still running
+out after a scroll, or a form that moved when the keyboard went, costs one more read and never a tap at the old place.
+
+Nothing is offered by a fill with nothing to compare, by a step that failed, or with a wipe ahead: there a tap after a
+fill or a scroll reads as often, and as far apart, as before (two shapes added to tests/flow/wipe-timing.test.ts,
+measured on 75c8fe91). An action drops the offered read, a `back` that hides the keyboard included, and so does the tree
+read of the in-tree keyboard's dismissal. Two tool calls still share nothing.
+
+Reads after the step before: a tap after a fill 2 → 1, a tap after a scroll_until 2 → 1, a fill after a fill one less.
+
+**Left out: the dismissal taking the fill's read as "no keyboard here".** An app busy when the field is tapped can take
+the focus late: the text lands, the read-back shows it, and only then does the keyboard come up. That read says "none";
+the dismissal's own read, taken after it, can see the keyboard. Taking the first would leave the keyboard up without a
+word. It was measured that typing puts the iOS keyboard away, not that none can come up after it, so the dismissal still
+reads for itself.
+
+**Accepted.** The tap goes out one read sooner: about 2.3 s on Android, one read on iOS. Something that appears by itself
+in that time and covers the target without moving it, such as a slow autocomplete list, was seen by the read now saved
+and may not be seen now. It is R3's gap, no wider but reached earlier; a tap after a `wait:` has had it since D3. A flow
+that knows of such a list needs a `wait:` for it. A target the kept read does not show at its place costs C1's pause.
