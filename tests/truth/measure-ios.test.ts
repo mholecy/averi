@@ -136,8 +136,14 @@ interface Fake {
   listAt?: typeof rect;
   /** WDA's answer, as recorded. */
   wda?: unknown;
-  /** The status bar takes a tap above this y, and says so unless `mute`. */
-  bar?: { y: number; mute?: boolean };
+  /** The status bar takes a tap above this y, and says so unless `mute`; `leaves`: the first so many put another app in front. */
+  bar?: { y: number; mute?: boolean; leaves?: number };
+  /** WDA's word on the app in front, whatever is there. */
+  frontSaid?: string;
+  /** So many of WDA's first reads list SpringBoard. */
+  offReads?: number;
+  /** Whether a tap, sent at `x,y`, is lost. */
+  loses?: (at: string) => boolean;
   /** The full-bleed control starts here, not at the screen's top. */
   controlFrom?: number;
   /** The nested control takes no tap, nor does the target under it. */
@@ -153,14 +159,19 @@ const NESTED_FRAMES = Object.fromEntries(
 function fakeLeg(o: Fake = {}) {
   let s: LabState;
   let front = 'dev.averi.lab';
+  let [left, reads] = [0, 0];
   const files = new Map<string, string | Buffer>();
   const launches: string[] = [];
   const within = (f: typeof rect, x: number, y: number) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
   const tap = (tag: string) => s.events.push({ kind: 'tap', tag, at: 0 });
   /** A tap as the measured cells log it: the status bar's or the full-bleed control's, or a nested row's. */
   const press = (x: number, y: number) => {
+    if (front !== 'dev.averi.lab' || o.loses?.(`${x},${y}`)) return;
     if (TOP_CELLS.includes(s.cell) && o.bar !== undefined && y < o.bar.y) {
-      if (!o.bar.mute) s.events.push({ kind: 'statusbar', tag: '', at: 0 });
+      if (left < (o.bar.leaves ?? 0)) {
+        left++;
+        front = 'com.apple.springboard';
+      } else if (!o.bar.mute) s.events.push({ kind: 'statusbar', tag: '', at: 0 });
       return;
     }
     touch(x, y);
@@ -185,7 +196,7 @@ function fakeLeg(o: Fake = {}) {
   const title = () => (s.cell.includes('bare') ? 'Bare rows' : s.cell);
   const wdaTree = () => {
     if (o.wda !== undefined) return o.wda;
-    if (o.elsewhere) return { value: { type: 'Application', name: 'SpringBoard', rect, children: [] } };
+    if (o.elsewhere || reads++ < (o.offReads ?? 0)) return { value: { type: 'Application', name: 'SpringBoard', rect, children: [] } };
     const table = { type: 'Table', rect: list, children: o.rows === 'none' ? [] : [{ type: 'Cell', rect: { ...rect, y: 100, height: 88 }, ...(o.rows === 'named' ? { label: 'A row' } : {}), children: [] }] };
     return { value: { type: 'Application', rect, children: [{ type: 'StaticText', label: title(), rect }, table, ...nodes().map((n) => ({ type: 'SecureTextField', rawIdentifier: n.AXUniqueId, value: n.AXValue, rect })), ...nested().map((n) => ({ type: 'Button', rawIdentifier: n.id, name: n.id, label: n.id, rect: n.frame }))] } };
   };
@@ -236,7 +247,7 @@ function fakeLeg(o: Fake = {}) {
     lab: () => lab,
     wda: {
       source: async () => wdaTree(),
-      front: async () => front,
+      front: async () => o.frontSaid ?? front,
       async post(_route, body) {
         const { x, y } = (body as { actions: { actions: { x: number; y: number }[] }[] }).actions[0].actions[0];
         drag(x, y);
@@ -361,6 +372,16 @@ describe('the legs over a fake lab', () => {
     expect((a.readings as { drags: unknown[] }[]).map((x) => x.drags.length)).toEqual([12, 12]);
   });
 
+  it("a held cell's WDA tree of another screen is read again, once", async () => {
+    for (const leg of ['a219', 'a243']) {
+      const { leg: fake, files } = fakeLeg({ offReads: 1 });
+      const a = await measure(leg, fake, { apps: ['native'], drags: false });
+      expect(a.missing, leg).toEqual([]);
+      expect(String(files.get(leg === 'a219' ? 'insets.wda.json' : 'top-control.wda.json')), leg).not.toContain('SpringBoard');
+    }
+    expect((await measure('a219', fakeLeg({ offReads: 2 }).leg, { apps: ['native'], drags: false })).missing).toEqual(['insets wda tree: does not show the cell']);
+  });
+
   it('a219 without drags reads the insets alone; an unknown leg is refused', async () => {
     const a = await measure('a219', fakeLeg().leg, { apps: ['native'], drags: false });
     expect((a.readings as { drags: unknown[] }[]).map((r) => r.drags)).toEqual([[], []]);
@@ -393,6 +414,25 @@ describe('a245: which of two overlapping controls takes the tap', () => {
     expect(await run({ frameless: true })).toMatchObject({ readings: [], missing: NESTED_TAGS.map((t) => `nested-controls ${t}: the app reports no frame`) });
   });
 
+  it('a tap nothing logged is sent again, a bounded number of times; one that was logged never is', async () => {
+    const sent: string[] = [];
+    const firstLost = await run({ loses: (at) => sent.push(at) > 0 && sent.filter((x) => x === at).length === 1 });
+    expect(firstLost.missing).toEqual([]);
+    expect(sent).toHaveLength(NESTED_TAGS.length * 2 * 2);
+    const all: string[] = [];
+    expect((await run({ loses: (at) => all.push(at) > 0 })).missing).toHaveLength(NESTED_TAGS.length);
+    expect(all).toHaveLength(NESTED_TAGS.length * 3);
+    const dead: string[] = [];
+    await run({ dead: true, loses: (at) => dead.push(at) < 0 });
+    expect(dead).toHaveLength(NESTED_TAGS.length * 2);
+  });
+
+  it('a row not told is shown, a bounded number of them', async () => {
+    const { leg, files } = fakeLeg({ dead: true });
+    await measure('a245', leg, { apps: ['native'], drags: false });
+    expect([...files.keys()].filter((f) => f.includes('untold'))).toEqual(NESTED_TAGS.slice(0, 6).map((t) => `nested-controls.untold.${t}.png`));
+  });
+
   it('trees of another screen: missing, though what fired is kept', async () => {
     const a = await run({ elsewhere: true });
     expect(a.missing).toEqual([expect.stringMatching(/^nested-controls trees: the wda and idb trees do not show/)]);
@@ -423,6 +463,36 @@ describe("a243: whose is a tap at an iPad's top", () => {
     expect(missing).toHaveLength(2 * 3);
     expect(missing[0]).toMatch(/^top-control clock 36,4: neither/);
     expect(readings[0].taps.filter((t) => t.took === undefined)).toHaveLength(3);
+  });
+
+  it("another app said in front with the control still taking taps: not told, never 'left the app'", async () => {
+    const { missing, readings } = await run({ bar: { y: 5, mute: true }, frontSaid: 'com.apple.springboard' });
+    expect(readings.flatMap((r) => r.taps).filter((t) => t.took === undefined)).toHaveLength(2 * 3);
+    expect(missing).toHaveLength(2 * 3);
+    expect(missing[0]).toContain('com.apple.springboard');
+  });
+
+  it('left the app: only when both asks say so and the control takes no tap after either; asks that differ tell nothing', async () => {
+    const tops = (r: Held[]) => r[0].taps.slice(0, 3).map((t) => t.took);
+    const left = await run({ bar: { y: 5, leaves: 99 } });
+    expect(left.missing).toEqual([]);
+    expect(tops(left.readings)).toEqual(Array(3).fill('left the app'));
+    const once = await run({ bar: { y: 5, leaves: 1 } });
+    expect(once.missing).toHaveLength(1);
+    expect(tops(once.readings)).toEqual([undefined, 'the status bar', 'the status bar']);
+  });
+
+  it('the tap that tells the orientation, and the one that tells whether the control still takes taps, are sent again when lost', async () => {
+    let sent = 0;
+    expect((await run({ bar: { y: 24 }, loses: (at) => at === '100,150' && sent++ % 2 === 0 })).missing).toEqual([]);
+  });
+
+  it('a point not told is shown, a bounded number of them in each cell', async () => {
+    const { leg, files } = fakeLeg({ bar: { y: 24, mute: true } });
+    await measure('a243', leg, { apps: ['native'], drags: false });
+    const shots = [...files.keys()].filter((f) => f.includes('untold'));
+    expect(shots).toHaveLength(2 * 6);
+    expect(shots[0]).toBe('top-control.untold.clock-4.png');
   });
 
   it('a control that does not lie up to the top, or that never logs, is measured no further', async () => {
@@ -477,6 +547,13 @@ describe('the records kept in the repo', () => {
       expect(keepBetter(run('nine', 'answer.json', { missing: Array(9).fill('x'), readings: Array(9).fill(1) }), full, [])).toEqual({ files: 1 });
       expect(keepBetter(run('eight', 'answer.json', { missing: ['x'], readings: Array(8).fill(1) }), full, [])).toEqual({ files: 1 });
       expect(keepBetter(join(dir, 'nine'), full, [])).toHaveProperty('left');
+      // Where taps were read, how many of them were told counts before all else: a cell cut short is one thing missing.
+      const taps = join(dir, 'taps');
+      const tapped = (name: string, missing: string[], ...cells: number[]) => run(name, 'answer.json', { missing, readings: cells.map((n) => ({ taps: [...Array(n).fill({ took: 'both' }), {}] })) });
+      expect(keepBetter(tapped('t1', ['x', 'y'], 21, 19), taps, [])).toEqual({ files: 1 });
+      expect(keepBetter(tapped('t2', ['x'], 21, 0), taps, [])).toEqual({ left: expect.stringContaining('40 taps told') });
+      expect(keepBetter(run('t3', 'other.json', {}), taps, [])).toHaveProperty('left');
+      expect(keepBetter(tapped('t4', ['x', 'y', 'z'], 21, 20), taps, [])).toEqual({ files: 1 });
       // A capture's word is its manifest.
       const cap = join(dir, 'cap');
       expect(keepBetter(run('c1', 'manifest.json', { captures: [1, 2] }), cap, [])).toEqual({ files: 1 });

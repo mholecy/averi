@@ -36,8 +36,11 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
   return kept;
 }
 
-/** How much a leg's folder holds: what its answer, or its capture's manifest, says is missing and how many it read. */
-function measuredIn(dir: string): { missing: number; readings: number } {
+/**
+ * How much a leg's folder holds: what its answer, or its capture's manifest, says is missing, how many it read, and how
+ * many of the taps in its readings were told whose they were (measure-ios.ts's `a243`: a reading is a whole cell of them).
+ */
+function measuredIn(dir: string): { missing: number; readings: number; taps: number } {
   const said = (file: string) => {
     try {
       return JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, unknown[] | undefined>;
@@ -46,21 +49,27 @@ function measuredIn(dir: string): { missing: number; readings: number } {
     }
   };
   const answer = said('answer.json');
-  if (answer !== undefined) return { missing: answer.missing?.length ?? 0, readings: answer.readings?.length ?? 0 };
+  if (answer !== undefined) {
+    const taps = ((answer.readings ?? []) as { taps?: { took?: string }[] }[]).flatMap((r) => r.taps ?? []).filter((t) => t.took !== undefined).length;
+    return { missing: answer.missing?.length ?? 0, readings: answer.readings?.length ?? 0, taps };
+  }
   const manifest = said('manifest.json');
-  if (manifest !== undefined) return { missing: manifest.failed?.length ?? 0, readings: manifest.captures?.length ?? 0 };
-  return { missing: Infinity, readings: 0 };
+  if (manifest !== undefined) return { missing: manifest.failed?.length ?? 0, readings: manifest.captures?.length ?? 0, taps: 0 };
+  return { missing: Infinity, readings: 0, taps: 0 };
 }
 
 /** How the line of a leg whose earlier record was left in place begins, after its name. */
 export const LEFT = 'the earlier record left';
 
-/** `keep`, unless `to` holds a record with less missing or, as much missing, with more read: that one is left, and why. */
+/**
+ * `keep`, unless `to` holds a richer record: more taps told or, as many told, less missing or, as much missing, more
+ * read. That one is left, and why.
+ */
 export function keepBetter(from: string, to: string, subs: readonly Sub[]): { files: number } | { left: string } {
   const [now, had] = [measuredIn(from), measuredIn(to)];
-  const poorer = now.missing === had.missing ? now.readings < had.readings : now.missing > had.missing;
+  const poorer = now.taps !== had.taps ? now.taps < had.taps : now.missing === had.missing ? now.readings < had.readings : now.missing > had.missing;
   if (!poorer) return { files: keep(from, to, subs) };
-  const said = (m: typeof now) => (m.missing === Infinity ? 'cut short' : `${m.missing} missing, ${m.readings} read`);
+  const said = (m: typeof now) => (m.missing === Infinity ? 'cut short' : `${m.missing} missing, ${m.readings} read${m.taps > 0 ? `, ${m.taps} taps told` : ''}`);
   return { left: `${LEFT} (${said(had)}), this run's being poorer (${said(now)})` };
 }
 

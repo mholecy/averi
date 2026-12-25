@@ -331,7 +331,8 @@ goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outsi
 (`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243 and A245). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
-`answer.json` is read first, and a poorer run never replaces a richer record. idb and WebDriverAgent are tried on the
+`answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
+leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
 `a219-iphone-air`); A243's and A245's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.

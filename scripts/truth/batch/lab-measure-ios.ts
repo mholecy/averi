@@ -72,9 +72,10 @@ export const RN_APP_PATH = 'fixtures/apps/rn/ios/build/dd/Build/Products/Release
 export const LEGS: readonly string[] = ['a188', 'a192', ...DEVICE_ROWS.a219, 'a230', 'a245', ...DEVICE_ROWS.a243];
 export const MEASURE_BLOCK_IDS: readonly string[] = ['builds', ...LEGS, 'records'];
 /**
- * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes).
+ * Bounds in seconds: about three times a leg's expected length; `drivers` holds WebDriverAgent's first build too (src/adapters/wda.ts gives it 10 minutes), and `a243` every point asked twice with the
+ * cell launched again each time — a leg cut short leaves no answer.
  */
-const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1200 } as const;
+const LEG_SECS = { drivers: 1500, a188: 600, a192: 900, a219: 900, a230: 900, a245: 600, a243: 1800 } as const;
 const NODE_MAJOR = 22;
 
 const IPHONE = 'iphone';
@@ -270,7 +271,7 @@ export async function labMeasureIos(o: StandingOptions): Promise<StandingExit> {
     async run(ctx) {
       const catalog = JSON.parse(ctx.fs.read(join(ctx.config.repo, CATALOG_PATH)) ?? '{"cells":[]}') as { cells: { id: string }[] };
       const absent = RN_CELLS.filter((id) => !catalog.cells.some((c) => c.id === id));
-      if (absent.length > 0) return ctx.verdict('SKIP', `the catalog has no ${absent.join(', ')}: merge backlog A230's branch, then run ONLY=a230,records`);
+      if (absent.length > 0) return ctx.verdict('SKIP', `the catalog has no ${absent.join(', ')}: merge backlog A230's branch, then run ONLY=a230`);
       const unfit = await install(ctx, iphone!, 'react-native');
       if (unfit !== undefined) return ctx.verdict('FAIL', unfit);
       const dir = legDir(ctx.dir);
