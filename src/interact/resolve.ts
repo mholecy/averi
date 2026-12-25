@@ -7,6 +7,7 @@ import { KEYBOARD_UNLISTED, MissedError, missNote, missOf, missSawScreen, missUn
 import { pollTimeoutMessage, pollTree, readTreeOrMiss, type FirstSample, type PollOptions } from '../ui-tree/read-tree.js';
 import { findTarget, preferInteractive, withArea, type Target } from '../ui-tree/selectors.js';
 import { markedForMiss } from '../ui-tree/window-mark.js';
+import { sleep } from '../util/sleep.js';
 import { keyboardMayCoverText, keyboardUp } from './target-text.js';
 
 /**
@@ -210,8 +211,9 @@ export interface SettleOptions extends ResolveOptions {
    */
   afterHandedMiss?: PollOptions['afterHandedMiss'];
   /**
-   * Keep the 150 ms floor under resolveSettled's pause where the read itself settles too. Set by a flow with a wipe
-   * still ahead (flow/engine.ts#FlowEngine.handed): no pause saved brings that nearer.
+   * Keep the 150 ms floor under resolveSettled's pause where the read itself settles too, instead of the whole cadence.
+   * Set by a flow with a wipe still ahead (flow/engine.ts#FlowEngine.handed), whose reads are unhurried dumps
+   * (flow/unhurried.ts): each waits out its own second before it snapshots, so two are apart without the cadence.
    */
   keepFloor?: boolean;
 }
@@ -355,7 +357,7 @@ export async function resolveSettled(
     {
       timeoutMs,
       pollMs: settleCadence(adapter, opts),
-      noFloorWhereReadSettles: opts.keepFloor !== true,
+      fullPauseWhereReadSettles: opts.keepFloor !== true,
       ...(opts.first !== undefined && { first: opts.first }),
     },
   );
@@ -363,6 +365,9 @@ export async function resolveSettled(
   let { readError } = outcome;
   // A run of one: the last tree read saw it, the one before it did not.
   if (run === 1) {
+    // Where the read itself settles its snapshot is its end, and a second one on a quiet screen answers at once: the
+    // two are held as far apart as any two of this settle (PollOptions.fullPauseWhereReadSettles).
+    if (adapter.treeReadSettles === true && opts.keepFloor !== true) await sleep(settleCadence(adapter, opts));
     const late = await readTreeOrMiss(adapter);
     readError = late.error; // the late read is now the last one
     const resolved = late.tree === undefined ? undefined : resolveNow(late.tree, target, opts);

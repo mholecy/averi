@@ -6,7 +6,7 @@ import { readKeyboard, type KeyboardReading } from '../ui-tree/keyboard-cover.js
 import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { describeTarget, matchesToJudge, type Target } from './resolve.js';
-import { round, startRounds, type RoundSeen, type Rounds, type RoundStep } from './scroll-rounds.js';
+import { LATE_CONTENT_MS, round, startRounds, type RoundSeen, type Rounds, type RoundStep } from './scroll-rounds.js';
 import { scrollFailure, scrollResult, type ScrollUntilResult, type WithinRemedyForm } from './scroll-text.js';
 import { dragMs, screenBox, type Direction, type ScreenBox } from './swipe.js';
 import { checkWithin, type Within } from './within.js';
@@ -195,8 +195,8 @@ export type ScrollAdapter = Pick<
  *   -133. A target that moved is judged from the new read like any round;
  *   one that never holds still, or a stop at the deadline, is reported with
  *   `settled: false`. Where the tree read itself waits for the screen at
- *   rest (`DeviceAdapter.treeReadSettles`: uiautomator dump's second of
- *   quiet, ADR 0021 decision 7) the read after the stroke IS that further
+ *   rest (`DeviceAdapter.treeReadSettles`: a second without an
+ *   accessibility event, ADR 0021 decision 7) the read after the stroke IS that further
  *   read: the stop is reported on it, and no settle pause comes between.
  *   A fling that carried the target across the frame —
  *   beyond its far edge, after a read saw it short of that — turns the next
@@ -294,6 +294,8 @@ export async function scrollUntilVisible(
   };
   let state: Rounds = startRounds(rules, asBuilt);
   let drawn: Stroke | undefined;
+  let drawnAt = 0; // when that stroke ended
+  let heldFrom: number | undefined; // when the last confirming pause began
   // The window manager's word on the window read (ui-tree/window-mark.ts#CallWindow): asked before a stroke for a
   // target the read does not hold, once per window (twice when the first word marked nothing) — a Dialog's window
   // marked presented stops the call before any stroke onto it, as the parser's own mark does; the screen alone drops
@@ -307,7 +309,16 @@ export async function scrollUntilVisible(
     // as the content's fault.
     const readStarted = monotonicNow();
     const read = await readTreeOrMiss(adapter);
-    const readMs = monotonicNow() - readStarted;
+    const readEnded = monotonicNow();
+    const readMs = readEnded - readStarted;
+    // A read that settles answers at once on a quiet screen, so a confirming one can end before what it is to confirm
+    // had its time (LATE_CONTENT_MS): it is taken again, once.
+    const early = rules.readSettles && heldFrom !== undefined ? LATE_CONTENT_MS - (readEnded - heldFrom) : 0;
+    heldFrom = undefined;
+    if (early > 0) {
+      await sleep(early);
+      continue;
+    }
     const markedRead = read.tree === undefined ? read : { tree: await window.mark(read.tree, () => matched || matchesToJudge(read.tree, target).length > 0) };
     // The round's screen box (swipe.ts#screenBox), read once and handed to
     // the round whole (`RoundSeen.screen`): the frame it judges in and the
@@ -353,7 +364,10 @@ export async function scrollUntilVisible(
       };
     }
     if (screen !== undefined) seen.screen = screen.usable;
-    if (drawn !== undefined) seen.drawn = drawn;
+    if (drawn !== undefined) {
+      seen.drawn = drawn;
+      if (rules.readSettles) seen.sinceStrokeMs = readEnded - drawnAt;
+    }
     drawn = undefined;
     // The clock is stamped on every call, re-entry included: a witness that
     // waits out its timeout counts against the deadline the round consults
@@ -368,6 +382,12 @@ export async function scrollUntilVisible(
     }
     state = next.state;
     const step: Exclude<RoundStep, { do: 'ask' }> = next.step;
+    if (step.do === 'reread') {
+      drawn = seen.drawn;
+      await sleep(Math.max(0, LATE_CONTENT_MS - (monotonicNow() - drawnAt)));
+      drawnAt = -Infinity; // once for a stroke: the read after this pause is late enough
+      continue;
+    }
     if (step.do === 'stop') {
       const { outcome } = step;
       if (outcome.kind === 'visible') return scrollResult(outcome);
@@ -399,11 +419,14 @@ export async function scrollUntilVisible(
       if (durationMs !== undefined) await adapter.swipe(drawn.from, drawn.to, durationMs);
       else if (adapter.dragSpeed === undefined) await adapter.swipe(drawn.from, drawn.to);
       else await adapter.swipe(drawn.from, drawn.to, dragMs(drawn, adapter.dragSpeed, screen.usable.oriented));
-      // Where the tree read itself waits for the screen at rest (`rules.readSettles`, the adapter's treeReadSettles:
-      // the dump's second of quiet), the pause would only be spent before that wait: the read after the stroke is read at once.
-      // A confirming read still pauses first (below) — it is asked for when something other than the stroke's motion
-      // is awaited: a presented screen's hold, a read that failed, a probe's read that moved.
+      drawnAt = monotonicNow();
+      // Where the tree read itself waits for the screen at rest (`rules.readSettles`, the adapter's treeReadSettles: a
+      // second without an accessibility event), the pause would only be spent before that wait: read at once.
       if (rules.readSettles) continue;
+    } else {
+      // Something other than the stroke's motion is awaited: a presented screen's hold, a read that failed, a probe's
+      // read that moved. A failed read left nothing to confirm.
+      if (read.tree !== undefined) heldFrom = monotonicNow();
     }
     await sleep(settleMs);
   }

@@ -89,14 +89,14 @@ describe('after a handed read that did not answer', () => {
     expect(sleeps).toEqual([500 - READ_MS]);
   });
 
-  it('after a slow read a tap\'s settle keeps the 150 ms floor, but where the read itself settles (treeReadSettles)', async () => {
+  it('after a slow read a tap\'s settle keeps the 150 ms floor, and where the read itself settles (treeReadSettles) the whole cadence', async () => {
     await run(device(1e6, SLOW_READ_MS), { flow: 'tap_go' });
     expect(sleeps).toEqual([SETTLE_FLOOR_MS]);
     resetSleeps();
     const settles = Object.assign(device(1e6, SLOW_READ_MS), { treeReadSettles: true as const });
     await run(settles, { flow: 'tap_go' });
     expect(settles.taps).toEqual(['go']);
-    expect(sleeps).toEqual([0]);
+    expect(sleeps).toEqual([500]);
   });
 
   // Entry read to 100 ms, the rung's wait to 200 and failed; the state shows at 400. One look at 200–300 would hand the

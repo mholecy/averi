@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Point, UiNode } from '../../src/adapters/types.js';
+import { fillField } from '../../src/interact/fill.js';
+import { typeAndConfirm, type FieldIo, type TypingIntent } from '../../src/interact/fill-type.js';
+import { resolveSettled } from '../../src/interact/resolve.js';
+import { scrollUntilVisible } from '../../src/interact/scroll.js';
+import { NO_EYES } from '../helpers/eyes.js';
+import { FakeAdapter, node } from '../helpers/fake.js';
+import { useVirtualTime } from '../helpers/virtual-time.js';
+
+vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
+
+/**
+ * What a tree read faster than `uiautomator dump` must not take away (ADR 0050): the time a late character, a late
+ * delete, a list's next page and a moving element had while every read took 2 s. Each case runs with a read that takes
+ * as long as the reader's (a second after the last action, at once on a quiet screen) and with one as long as a dump.
+ */
+const spend = (ms: number): void => void vi.advanceTimersByTime(ms);
+const now = (): number => performance.now();
+beforeEach(useVirtualTime);
+afterEach(() => void vi.useRealTimers());
+
+/** A device whose tree read answers a second after its last action, at once when that is past; or as a dump does. */
+abstract class Timed extends FakeAdapter {
+  readonly treeReadSettles = true;
+  acted = -Infinity;
+  /** When each read's snapshot was taken. */
+  readonly snapshots: number[] = [];
+  constructor(tree: UiNode, private readonly by: 'reader' | 'dump') {
+    super({ s: tree }, 's');
+  }
+  protected abstract at(ms: number): UiNode;
+  override async uiTree(): Promise<UiNode> {
+    spend(this.by === 'dump' ? 1_700 : Math.max(20, this.acted + 1_000 - now()));
+    this.snapshots.push(now());
+    const tree = structuredClone(this.at(now()));
+    if (this.by === 'dump') spend(400);
+    return tree;
+  }
+}
+
+describe('scrollUntilVisible — a list that loads its next page while it is stroked at its end', () => {
+  const list = (rows: readonly string[]): UiNode =>
+    node({
+      role: 'container',
+      rect: { x: 0, y: 0, width: 1000, height: 2000 },
+      children: [node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: rows.map((label, i) => node({ role: 'button', label, rect: { x: 0, y: 100 + i * 300, width: 1000, height: 200 } })) })],
+    });
+  /** The page comes `after` ms from the first stroke's end; the list stands still until then. */
+  class Paged extends Timed {
+    first: number | undefined;
+    constructor(by: 'reader' | 'dump', private readonly after: number) {
+      super(list(['A', 'B']), by);
+    }
+    protected at(ms: number): UiNode {
+      return list(this.first !== undefined && ms >= this.first + this.after ? ['A', 'B', 'C'] : ['A', 'B']);
+    }
+    override async swipe(from: Point, to: Point, durationMs?: number): Promise<void> {
+      await super.swipe(from, to, durationMs);
+      spend(300);
+      this.acted = now();
+      this.first ??= now();
+    }
+  }
+  const scroll = (fake: Paged) => scrollUntilVisible(fake, 'text:"C"', { eyes: NO_EYES });
+
+  it.each(['reader', 'dump'] as const)('by the %s: a page 3.9 s after the first stroke is waited for, not "content exhausted"', async (by) => {
+    const fake = new Paged(by, 3_900);
+    expect(await scroll(fake)).toMatchObject({ visible: 1 });
+    expect(fake.swipes).toHaveLength(2);
+  });
+
+  it('by the reader: a list that is at its end is read again once a stroke before it says so', async () => {
+    const fake = new Paged('reader', Infinity);
+    await expect(scroll(fake)).rejects.toThrow(/after 2 swipes .*content exhausted/);
+    expect(fake.snapshots.length).toBeLessThanOrEqual(1 + 2 * 2);
+  });
+
+  it('by the dump: each stroke is read once, as it always was', async () => {
+    const fake = new Paged('dump', Infinity);
+    await expect(scroll(fake)).rejects.toThrow(/after 2 swipes .*content exhausted/);
+    expect(fake.snapshots).toHaveLength(1 + 2);
+  });
+});
+
+describe('typeAndConfirm — keys that may arrive late', () => {
+  /** When each read of a value that never comes started. */
+  async function starts(readMs: number, delivery: TypingIntent['delivery']): Promise<number[]> {
+    const at: number[] = [];
+    const field = node({ role: 'textfield', identifier: 'f', rect: { x: 0, y: 0, width: 100, height: 20 }, value: 'old' });
+    const io: FieldIo = {
+      type: async () => {},
+      wipe: async () => {},
+      read: async () => {
+        at.push(now());
+        spend(readMs);
+        return { node: field, tree: field };
+      },
+      screen: () => undefined,
+      reportDroppedTail: () => {},
+    };
+    await typeAndConfirm(io, { value: 'new', clear: false, isInput: true, resolvedValue: null, before: 'old', placeholder: undefined, held: 0, pollMs: 400, field, delivery });
+    return at.map((t) => t - at[0]!);
+  }
+
+  it.each([20, 1_000, 2_300])('reads of %i ms start 3 s apart: five of them span what five dumps did', async (readMs) => {
+    expect(await starts(readMs, 'may-arrive-late')).toEqual([0, 3_000, 6_000, 9_000, 12_000]);
+  });
+
+  it('a read longer than that is still followed by the poll\'s pause', async () => {
+    expect((await starts(4_000, 'may-arrive-late'))[1]).toBe(4_400);
+  });
+
+  it('typing that has arrived when its call returns is polled at the caller\'s pace', async () => {
+    expect(await starts(20, 'on-return')).toEqual([0, 420, 840, 1_260, 1_680]);
+  });
+});
+
+describe('fillField — deletes that arrive late', () => {
+  it.each(['reader', 'dump'] as const)('by the %s: deletes 3.5 s late are waited for before the clear gives up', async (by) => {
+    const field = (value: string | null): UiNode => node({ role: 'container', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [node({ role: 'textfield', identifier: 'f', rect: { x: 0, y: 100, width: 900, height: 100 }, value })] });
+    class Late extends Timed {
+      deletedAt = Infinity;
+      text: string | undefined;
+      override typingDelivery = 'may-arrive-late' as const;
+      protected at(ms: number): UiNode {
+        return field(this.text ?? (ms >= this.deletedAt + 3_500 ? null : 'old'));
+      }
+      override async clearText(): Promise<void> {
+        this.deletedAt = Math.min(this.deletedAt, now());
+        this.acted = now();
+      }
+      override async typeText(text: string): Promise<void> {
+        this.text = (this.text ?? '') + text;
+        this.acted = now();
+      }
+    }
+    const fake = new Late(field('old'), by);
+    expect(await fillField(fake, 'id:f', 'new', { eyes: NO_EYES, ambiguous: 'refuse', clear: true })).toMatchObject({ clear: { deletes: 3 } });
+    expect(fake.text).toBe('new');
+  });
+});
+
+describe('resolveSettled — two reads that agree', () => {
+  class Still extends Timed {
+    protected at(): UiNode {
+      return node({ role: 'container', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [node({ role: 'button', identifier: 'b', rect: { x: 0, y: 100, width: 100, height: 100 } })] });
+    }
+  }
+  it('are the whole cadence apart when each answers at once — and so is the one read after the budget', async () => {
+    for (const timeoutMs of [5_000, 10]) {
+      const fake = new Still(node({}), 'reader');
+      await resolveSettled(fake, 'id:b', { timeoutMs, ambiguous: 'refuse' });
+      expect(fake.snapshots).toHaveLength(2);
+      expect(fake.snapshots[1]! - fake.snapshots[0]!).toBeGreaterThanOrEqual(500);
+    }
+  });
+});

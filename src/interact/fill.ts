@@ -12,6 +12,7 @@ import { unreadWords, withReadAdvice } from '../ui-tree/miss.js';
 import { screenIdentity } from '../ui-tree/screen-identity.js';
 import { soleIdOf } from '../ui-tree/selectors.js';
 import { endingWith, errorMessage } from '../util/error-message.js';
+import { monotonicNow } from '../util/clock.js';
 import { sleep } from '../util/sleep.js';
 import { resolveClearOfKeyboard } from './keyboard.js';
 import type { TapOptions } from './tap.js';
@@ -22,7 +23,7 @@ import { heldText, measuredClear, shownText, type FieldRead, type FillFailure, t
 import { fieldRefetch } from './fill-refetch.js';
 import { clearStep, startClear } from './fill-clear.js';
 import { appendProvenBy, heldCountOf, postFocusReadOf } from './fill-landing.js';
-import { retypesTail, typeAndConfirm } from './fill-type.js';
+import { lateInputPause, retypesTail, typeAndConfirm } from './fill-type.js';
 
 /** Measured 2026-08-05: the keyboard needs about this long to come up after the focus tap. */
 export const DEFAULT_FOCUS_DELAY_MS = 350;
@@ -257,13 +258,17 @@ export async function fillField(
     clearResult = 'unmeasured';
   } else if (clear) {
     // Every rule of the clear is fill-clear.ts's (clearStep): this loop only
-    // performs the step it is given — the deletes, or the poll cadence's
-    // wait — and hands back what the next read saw, in that order.
+    // performs the step it is given — the deletes, or the wait for deletes
+    // that may arrive late — and hands back what the next read saw, in that
+    // order.
     let next = clearStep(startClear(placeholder), { value: current?.value ?? null });
+    let readMs = 0;
     while (next.step.do === 'delete' || next.step.do === 'reread') {
       if (next.step.do === 'delete') await deleteBack(next.step.count);
-      else await sleep(pollMs);
+      else await sleep(lateInputPause(delivery, pollMs, readMs));
+      const from = monotonicNow();
       const read = await readField();
+      readMs = monotonicNow() - from;
       current = read.node;
       next = clearStep(next.state, read.node === undefined ? { lost: read.lost } : { value: read.node.value });
     }

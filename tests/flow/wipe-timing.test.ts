@@ -72,14 +72,16 @@ flows:
   ${flows}
 `);
 
-/** Run `shape` on reads of `readMs`: when each read started and when the wipe came, in ms from the start. */
-async function timing(shape: (typeof SHAPES)[string], readMs: number, treeReadSettles: boolean): Promise<string> {
+/** Run `shape` on reads of `readMs`: when each read started and when the wipe came, in ms from the start; and how many of them were asked in a hurry. */
+async function timing(shape: (typeof SHAPES)[string], readMs: number, treeReadSettles: boolean): Promise<{ times: string; hurried: number }> {
   const part = (id: string, y: number) => node({ role: 'button', identifier: id, label: id, rect: { x: 0, y, width: 200, height: 40 } });
   const t0 = performance.now();
   const starts: number[] = [];
   let typed = '';
   const fake = Object.assign(new FakeAdapter({ start: screen() }, 'start'), treeReadSettles ? { treeReadSettles: true as const } : {});
-  fake.uiTree = async () => {
+  let hurried = 0;
+  fake.uiTree = async (opts) => {
+    if (wipeAt === undefined && opts?.unhurried !== true) hurried++;
     starts.push(performance.now() - t0);
     vi.advanceTimersByTime(readMs);
     if (starts.length <= (shape.unread ?? 0)) throw new Error('null root node');
@@ -99,16 +101,28 @@ async function timing(shape: (typeof SHAPES)[string], readMs: number, treeReadSe
   };
   await FlowEngine.run(configOf(shape), fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 3000 }, shape.request).catch(() => undefined);
   if (wipeAt === undefined) throw new Error('the shape never came to its wipe');
-  return `${starts.filter((s) => s < wipeAt!).join(' ')} | ${wipeAt}`;
+  return { times: `${starts.filter((s) => s < wipeAt!).join(' ')} | ${wipeAt}`, hurried };
 }
 
 describe('the reads before a wipe', () => {
+  it('with no wipe among the rungs or after them, no read is asked unhurried', async () => {
+    const fake = new FakeAdapter({ start: screen(node({ role: 'button', identifier: 'go', label: 'go', rect: { x: 0, y: 100, width: 200, height: 40 } })) }, 'start');
+    const read = vi.spyOn(fake, 'uiTree');
+    const shape = { request: { state: 'home' }, reach: 'look', flows: 'look: { steps: [ { wait: *go }, { tap: { id: go } } ] }' };
+    await FlowEngine.run(configOf(shape), fake, { env: {}, session: new EngineSession(), ensureTimeoutMs: 1000 }, shape.request).catch(() => undefined);
+    expect(read.mock.calls.length).toBeGreaterThan(4);
+    expect(read.mock.calls.filter(([opts]) => opts?.unhurried === true)).toEqual([]);
+  });
+
   for (const [name, shape] of Object.entries(SHAPES)) {
     it(`${name}: as many, as far apart`, async () => {
       for (const readMs of [50, 500, 2300]) {
         for (const settles of [false, true]) {
           const at = `reads of ${readMs} ms${settles ? ' that settle' : ''}`;
-          expect(`${at}: ${await timing(shape, readMs, settles)}`).toBe(`${at}: ${WIPE_TIMING[name]?.[readMs]}`);
+          const { times, hurried } = await timing(shape, readMs, settles);
+          expect(`${at}: ${times}`).toBe(`${at}: ${WIPE_TIMING[name]?.[readMs]}`);
+          // On Android each is then a dump of its own (ADR 0033, amendment A255): the reader would answer sooner.
+          expect(hurried).toBe(0);
         }
       }
     });

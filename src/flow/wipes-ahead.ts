@@ -29,6 +29,8 @@ export class WipesAhead {
   private enclosing = 0;
   /** How many of the flows and step lists being run have a wipe still to come outside every ladder. */
   private later = 0;
+  /** How many ladders are looking at the screen between their rungs with a wipe among those to come. */
+  private looking = 0;
 
   constructor(private readonly cfg: AveriConfig) {}
 
@@ -40,6 +42,26 @@ export class WipesAhead {
   /** No wipe can follow what is running now: none after the running rungs, none later in the flows and the request. */
   noneAfterRunning(): boolean {
     return this.enclosing === 0 && this.later === 0;
+  }
+
+  /**
+   * A wipe can follow the look being taken now, whoever would run it: what a tree read is asked `unhurried` for
+   * (flow/unhurried.ts). Wider than `noneAfterRunning` by a ladder's own looks (`lookingBefore`), which take what they
+   * take of a kept read by `noneAfterRung`.
+   */
+  isAhead(): boolean {
+    return this.looking > 0 || !this.noneAfterRunning();
+  }
+
+  /** Runs fn, a ladder's look at the screen with rungs[i..] still to run. Restores on throw. */
+  async lookingBefore<T>(rungs: readonly string[], i: number, fn: () => Promise<T>): Promise<T> {
+    const wipe = this.wipeAmong(rungs.slice(i));
+    if (wipe) this.looking++;
+    try {
+      return await fn();
+    } finally {
+      if (wipe) this.looking--;
+    }
   }
 
   /** `noneAfterRunning`, asked between rung i, which has ended, and the rungs after it. */

@@ -79,6 +79,8 @@ import { resolveWithin, type Within, type WithinRefusal } from './within.js';
  *   Android. Which read asks the witness is
  *   interact/scroll-read.ts#judgeRead's rule; the probe's late witness and
  *   `unlocated` are this module's.
+ * - `reread`: `state` comes back as it went in, and the driver calls `round`
+ *   again with a later read in this one's place, the same `drawn` with it.
  * - `confirm`: settle, read again, send nothing. `stroke`: draw the stroke
  *   the step describes and hand it back, as sent, in the next round's
  *   `drawn` — the "same stroke twice" identity is the points as sent
@@ -175,6 +177,8 @@ export interface RoundSeen {
   screen?: UsableScreen;
   /** The stroke the previous `stroke` step drew, as sent. Required after `stroke`, refused otherwise. */
   drawn?: Stroke;
+  /** ms from the end of `drawn` to the end of this read, where `RoundRules.readSettles` (LATE_CONTENT_MS). */
+  sinceStrokeMs?: number;
   /** The answer to `ask witness`: the round's keyboard reading's `corroborated()`. */
   corroborated?: boolean;
   /** The answer to `ask unlocated`: the round's keyboard reading's `unlocated()`. */
@@ -207,6 +211,8 @@ export type RoundStep =
   | { do: 'ask'; what: 'eyes'; question: EyesQuestion }
   /** Look (ui-tree/eyes.ts#Eyes.order): ask the eyes which of the target and a control the listing does not order is drawn on top, or whether a text in its touch margin paints over it — one screenshot — and call `round` again with the same seen and the answer (`order`); the state is unchanged. */
   | { do: 'ask'; what: 'order'; question: PairQuestion }
+  /** Read again LATE_CONTENT_MS after the last stroke, in this read's place: the state is unchanged, and the next round is given the same `drawn`. */
+  | { do: 'reread' }
   /** Settle, read again, send nothing — a confirming read (SETTLE_CONFIRM_READS), or a confirming read that did not read, read again. */
   | { do: 'confirm' }
   /**
@@ -554,6 +560,16 @@ export type Shortfall =
  * measures the stroke too, and gives the next nothing to compare with.
  */
 export const SETTLE_CONFIRM_READS = 3;
+
+/**
+ * How long after a stroke's end the read that says it moved nothing has to END, where the read after a stroke is the
+ * settled one (`RoundRules.readSettles`): a list that loads its next page as it is stroked at its end stands still, and
+ * raises no event, until the page is there. A sooner such read is taken again (`RoundStep`'s `reread`) before it counts
+ * toward stuck, exhausted or the end turn. A `uiautomator dump` ends about 2 s after its stroke, so it is
+ * seldom read twice for this; Android's reader (ADR 0050) ends one a second after. A confirming read has to end as long
+ * after the read it confirms, for the presented screen that may go meanwhile (interact/scroll.ts).
+ */
+export const LATE_CONTENT_MS = 2_000;
 
 /**
  * How many strokes in a row — the same stroke each time — must leave every match where it was before a target in the
@@ -1034,6 +1050,9 @@ export function round(state: Rounds, seen: RoundSeen): { state: Rounds; step: Ro
   const sighted = now === undefined || judged === undefined ? undefined : seeTarget(s.course, { since: current, judged: best, frames: judged.frames, uncutFrames: judged.uncutFrames, ...(heldBack !== undefined && { heldBackAt: heldBack.edge }) });
   if (sighted !== undefined) s.course = sighted.course;
   const observed = now === undefined || motion.moved === undefined ? undefined : observe(s, current, now, best, motion.moved, listed);
+  // A stroke that moved nothing, on a read too soon after it to say so (LATE_CONTENT_MS).
+  const stood = observed !== undefined && current === 'stroke' && Math.max(observed.streaks.judged, observed.streaks.all, observed.streaks.tree) > 0;
+  if (stood && (seen.sinceStrokeMs ?? Infinity) < LATE_CONTENT_MS && seen.elapsedMs < s.rules.timeoutMs) return { state, step: { do: 'reread' } };
   if (now !== undefined) s.detents = { first: s.detents === undefined ? now.facts.detent : s.detents.first, last: now.facts.detent };
   // `presentedHold` is this read's to set again (below).
   const presentedBefore = s.presentedHold !== undefined;
