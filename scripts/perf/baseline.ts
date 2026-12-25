@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { DEFAULT_IOS_TREE_SOURCE, IOS_TREE_SOURCE_SETTINGS, type IosTreeSourceSetting } from '../../src/adapters/ios-node.js';
 import type { Platform } from '../../src/adapters/types.js';
 import { errorMessage } from '../../src/util/error-message.js';
-import { AndroidLab, IosLab, LAB_APP, LAB_WDA_PORT } from '../truth/lab-device.js';
+import { AndroidLab, IosLab, LAB_APP, LAB_AVDS, LAB_WDA_PORT } from '../truth/lab-device.js';
 import { firstLine, isError } from '../truth/replies.js';
 import { parseLabApp, type LabApp } from '../truth/schema.js';
 import { installRecorder, Recorder } from './instrument.js';
@@ -40,8 +40,8 @@ import {
  *     [--wda-port 8120] [--app native|react-native] [--repeat 5] [--scenarios …] [--out <file.json>]
  *
  * `adb` (and on iOS `idb`, `xcrun`) must be on PATH, as for averi itself. The device must be the lab's — the
- * `averi_lab` AVD, a simulator named `averi-lab …` — or the run refuses before touching it (scripts/truth/lab-device.ts
- * guards); the lab app must be installed. iOS's tree source is the product's own default, `auto`
+ * `averi_lab` or `averi_lab37` AVD, a simulator named `averi-lab …` — or the run refuses before touching it
+ * (scripts/truth/lab-device.ts guards); the lab app must be installed. iOS's tree source is the product's own default, `auto`
  * (src/adapters/ios-node.ts#DEFAULT_IOS_TREE_SOURCE), unless `--tree-source` says; WDA runs on `--wda-port` (8120,
  * never device-check's 8100/8101) and builds into the lab's derived data, as scripts/truth/live.ts does.
  *
@@ -118,7 +118,7 @@ const MEASURED_ENV = ['AVERI_ANDROID_READER', 'AVERI_IDB_HELPER', 'AVERI_IOS_SCR
 
 // --- the device and the config ---
 
-const lab = platform === 'android' ? new AndroidLab(device, { app }) : new IosLab(device, { app, wdaPort });
+const lab = platform === 'android' ? new AndroidLab(device, { app, avds: LAB_AVDS }) : new IosLab(device, { app, wdaPort });
 const described = await lab.describe();
 console.error(`lab: ${described}`);
 

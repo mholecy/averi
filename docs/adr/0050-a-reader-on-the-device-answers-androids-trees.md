@@ -168,6 +168,8 @@ presses are not held by this rule. That is unchanged here.
 ## Unproven
 
 No device has run this. To prove: the shipped jar on API 33 and 37 through `npm run truth:measure:android-reader`; on
-API 33 the live groups through `npm run truth:lab` (from main) and `scripts/perf/baseline.ts` with the reader off and on.
-Those two take the `averi_lab` AVD only, so on API 37 the host's side (`AndroidReader`: its start, its fall back, its
-count of averi's actions) stays unproven by them; the measuring script talks to the jar through `ReaderSession` alone.
+API 33 the live groups through `npm run truth:lab` (from main); on both `scripts/perf/baseline.ts` on
+the build before this one and on this one (compare.ts refuses two sides whose `AVERI_ANDROID_READER` differs).
+The live groups take the `averi_lab` AVD only, so on API 37 the host's side (`AndroidReader`: its start, its fall back,
+its count of averi's actions) is proven by the harness alone; the measuring script talks to the jar through
+`ReaderSession`.
