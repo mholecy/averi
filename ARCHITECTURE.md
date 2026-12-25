@@ -445,7 +445,8 @@ byte for detectors.
 - Tree: a reader kept on the device (`android-reader.ts#AndroidReader`, ADR 0050), or `uiautomator dump` where there is
   none (API below 33, `AVERI_ANDROID_READER=off`), where it failed, and while a wipe is ahead. Both wait for the screen at
   rest (`treeReadSettles`) and give the same XML. The adapter's one adb runner reports every command that does not say
-  it only asks as an action, and the reader counts its quiet second from the last one's end.
+  it only asks as an action, and the reader's quiet second starts a second after the last one's end, so no
+  look is earlier than a dump's.
   `android-reader-protocol.ts` is the host's side of the pipe, `android-reader-jar.ts` the generated jar of
   `android-reader/AveriReader.java` (`npm run build:android-reader`).
 - `press-memory.ts`: the last press, however it was sent. By the reader's fast reads the next one is held until the screen
