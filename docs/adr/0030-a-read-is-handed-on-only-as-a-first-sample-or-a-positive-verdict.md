@@ -10,6 +10,7 @@ Amended 2026-12-01 (A84, the orchestrator on the owner's delegation): the option
 through `forVerdict`; `branch:` produces — see "Amendment: A84" below.
 Amended 2026-12-02 (A118: residual R3 stated; no behaviour change) — see "Residual accepted" below.
 Amended 2026-12-25 (A247): a verdict leaves the read kept — see "Amendment: A247" below.
+Amended 2026-12-25 (A250): pixel asserts share a settled frame — see "Amendment: A250" below.
 
 ## Context
 
@@ -257,3 +258,40 @@ costs of a read, when each read starts and when the wipe comes, as measured befo
 **Accepted.** A blind step (`swipe`, `type`) after a `wait:` now goes out sooner by the reads the wait saved: up to a
 dump, ~2.3 s on Android. It never had a look of its own; a flow that leaned on the wait's slowness needs a `wait:` for
 what the step acts on.
+
+## Amendment: A250 — pixel asserts share a settled frame (2026-12-25)
+
+From the same review. Counted in fakes; no device run yet.
+
+**What is handed on.** A `color` or `ocr` assert that passes on a frame whose whole screen held still leaves its round:
+the tree, the keyboard reading and the frame (`verify/frame-handoff.ts#FrameHandOff`, one per `Verifier`). The next
+`color` or `ocr` assert judges its element on it first. Only a pass counts. A miss, a cover or an error is dropped with
+everything it remembered, and the assert then polls as before, with its whole timeout and its own words. The round is
+at most `HANDOFF_MAX_AGE_MS` old, counted from the end of its last capture, and a pass on it does not extend that. A
+tree read, an action or another capture drops it. `screenshot`, `rect` and `absent` asserts neither take nor give.
+Nothing is captured up front.
+
+Reads: two or four passing colours, 1 tree and 2 captures instead of one tree and two captures each.
+
+**The keyboard.** Android's soft keyboard is in no tree, and the round read it before its frame. The next assert reads
+it once more and takes the frame only when both readings agree on the state and the area; an unread state never agrees.
+That costs what the round it replaces paid for its own reading.
+
+**Not handed on: a round whose assert waited.** The review's row would hand on every passing round. A round's tree is
+read before its frame, and a change in between leaves the two showing different screens. `[ocr of a late text, colour of
+a card]`: the text lands after the second read has its tree and pushes the card down. The text passes on the new frame.
+The card, looked up in the old tree, is measured where the text now is, and passes if the text's background has the
+colour asked for. An assert that waited for a change makes this likely, so its round is kept from the next assert when
+it read more than once, when it first missed on a round handed to it, or when its first two captures differed. The next
+assert then reads for itself.
+
+**`verify`'s last frame.** With no contract, a leg returns the frame its last pixel assert left, under the same age and
+the same drops, the round of an assert that waited included: a picture needs no tree. The app's health is still asked
+after it. With a contract the leg reads and captures as before.
+
+**The eyes** answer both questions of one tree from one screenshot. In a flow with a wipe ahead they take one each, as
+before, for A247's reason. A flow's `assert:` has no pixel asserts, so nothing else here can bring a wipe nearer.
+
+**Residual.** (R4) A change that lands unseen between the tree and the first capture of an assert that did not wait. It
+could always mislead that one assert; now it can mislead the ones that share its round, where each used to read for
+itself. On iOS this includes a keyboard that rises there, since the tree is its reading.
