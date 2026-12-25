@@ -21,8 +21,8 @@ Amended 2026-12-12 (A217: `activeAppInfo` asked while a start's session is being
 Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, nothing sent) — its section. Amended
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
 its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
-section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads; a start is looked at every 100 ms) — its
-section.
+section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads; a start is looked at every
+100 ms) — its section.
 
 ## Context
 

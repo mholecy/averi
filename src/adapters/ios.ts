@@ -336,8 +336,13 @@ export class IosAdapter implements DeviceAdapter {
     // The tree source's start first, awaited, so it never races the wipe or the launch (IosTreeSource.startBeforeLaunch,
     // ADR 0046's A41d amendment). Its failure fails the launch, nothing touched, in the source's own words.
     await this.treeSource.startBeforeLaunch?.(bundleId);
-    if (opts.clearState) await this.clearAppData(bundleId);
-    await this.prepareForOpen(`launching ${bundleId}`);
+    // The wipe beside the writes: it touches the app and its container, they the simulator's own com.apple.Accessibility
+    // domain (ADR 0047's A248 amendment). Both have ended before anything is thrown or launched; the wipe's error first.
+    const before = await Promise.allSettled([
+      opts.clearState ? this.clearAppData(bundleId) : undefined,
+      this.prepareForOpen(`launching ${bundleId}`),
+    ]);
+    for (const step of before) if (step.status === 'rejected') throw step.reason;
     await this.simctl(['launch', this.udid, bundleId]);
     this.front = { kind: 'launched', bundleId };
     // `simctl launch` returns before the app is in front: for ~1–2 s idb (and

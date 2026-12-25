@@ -1,7 +1,8 @@
 # 47. iOS `clearState` leaves a fresh install's folders
 
 Status: accepted 2026-11-12 (backlog row A44, docs/plans/2026-10-30-performance-backlog.md). Golden unchanged: no
-recording launches with `clearState`. Reply words unchanged.
+recording launches with `clearState`. Reply words unchanged. Amended 2026-12-25 (A248: the wipe runs beside the
+launch's accessibility writes) — its section.
 
 No earlier ADR covers `clearState`. Its contract is ARCHITECTURE.md §5's `launch_app` row: wipe first, count the wipe.
 This ADR records how iOS wipes.
@@ -77,3 +78,28 @@ path check.
 unproven cadence from a measured one. Its cadence child exited 0 with no trials, and the report block said PASS
 because no file was missing. That is fixed beside this decision, in scripts/perf and the lab-a41-ios batch, and
 recorded in ADR 0046.
+
+## Amendment: A248 — the wipe runs beside the accessibility writes (2026-12-25)
+
+**Decision.** `IosAdapter.launch` with `clearState` starts `clearAppData` and `prepareForOpen` together, waits until
+both have ended (`Promise.allSettled`), and only then launches. A failed wipe fails the launch with the wipe's own
+error. The tree source's start is still awaited before either (ADR 0046, A41d).
+
+**Why neither needs the other.**
+- `clearAppData` keeps its own order: terminate, look the container up, check its path, wipe it. It touches the app's
+  process and `…/data/Containers/Data/Application/<GUID>`.
+- On a launch `prepareForOpen` makes two `defaults write`s to `com.apple.Accessibility`. That is the simulator user's
+  own domain, not the app's, and not a file in the container. What they need is to land before the app's next process
+  starts, and the launch still waits for them. A plain launch already makes them with the app alive.
+
+**What moves.** A wipe that fails has the two writes made by then, where they were not before. They are idempotent, and
+every launch makes them. Its error comes once the writes have ended, 10 s at most.
+
+**Rejected.** Keeping the container's path between launches: a reinstall gives the app a new container, and a stale path
+that still exists would wipe the wrong folder and say it was wiped.
+
+**Residual.** `simctl terminate` and `get_app_container` beside two `simctl spawn`s, and the time saved, are unmeasured.
+The two spawns beside each other were measured (D23).
+
+Tests: tests/adapters/ios.test.ts (both begin before either ends; a failed wipe never launches, and fails only once the
+writes have ended; with both failed, the wipe's error is the launch's).
