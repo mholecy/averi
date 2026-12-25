@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeReaderChild } from '../helpers/reader-child.js';
 import { Frames, readerCommand, ReaderFailure, ReaderSession } from '../../src/adapters/android-reader-protocol.js';
@@ -81,5 +82,20 @@ describe('ReaderSession', () => {
 
   it('runs the reader in the shell’s own process, so the end of the shell is its end', () => {
     expect(readerCommand('/device/reader.jar', 400)).toBe('export CLASSPATH=/device/reader.jar; exec app_process / dev.averi.reader.AveriReader 400');
+  });
+
+  it('a write to a child that has gone is told by its end, not thrown at the server', async () => {
+    const thrown: unknown[] = [];
+    const heard = (e: unknown) => void thrown.push(e);
+    process.prependListener('uncaughtException', heard);
+    try {
+      // It closes its stdin and lives on for a moment: the write fails first (EPIPE), the end comes after.
+      const child = spawn(process.execPath, ['-e', "require('fs').closeSync(0); process.stdout.write('averi hello ok pid=7 sdk=33 bytes=0\\n\\n'); setTimeout(() => {}, 300)"], { stdio: 'pipe' });
+      const reader = await ReaderSession.over(child);
+      await expect(reader.read()).rejects.toMatchObject({ kind: 'gone' });
+      expect(thrown).toEqual([]);
+    } finally {
+      process.off('uncaughtException', heard);
+    }
   });
 });

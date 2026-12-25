@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AndroidReader } from '../../src/adapters/android-reader.js';
 import { AdapterRegistry, defaultFactory, defaultRegistryDeps, type AdapterOpts } from '../../src/mcp/registry.js';
 import { defaultDiscovery, discoveryOver } from '../../src/adapters/discovery.js';
 import { AndroidAdapter } from '../../src/adapters/android.js';
@@ -510,6 +511,11 @@ describe('defaultFactory — the wiring the injected factories above never see',
     resetWdaPortAllocatorForTests();
     defaultFactory('ios', 'AAAA-1111', { treeSource: 'idb' });
     expect(wdaPortFor('X')).toBe(8100);
+  });
+
+  it('an android adapter reads its trees through a reader of its own device (ADR 0050), no process started yet', () => {
+    const readers = ['S1', 'S2'].map((serial) => (defaultFactory('android', serial) as unknown as { reader?: { serial: string } }).reader);
+    expect(readers.map((r) => [r instanceof AndroidReader, r?.serial])).toEqual([[true, 'S1'], [true, 'S2']]);
   });
 
   it('an omitted setting is auto (A41a): it holds a WebDriverAgent source, so the port is allocated — no process yet', () => {

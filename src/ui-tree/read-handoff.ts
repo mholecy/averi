@@ -115,7 +115,6 @@ export class ReadHandOff implements FirstSample {
     return handed;
   }
 
-
   /**
    * The take of a poll that asks for a verdict (ADR 0030, amendments A84 and A247): the kept read under `take`'s
    * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
@@ -207,8 +206,8 @@ export const HANDOFF_MAX_AGE_MS = 1_000;
  *   constants. A few change once, at the adapter's first tree read, and are read as they stand when used: under iOS
  *   `treeSource: auto` (A41a) `typeable`, `settleCadenceMs` and `fallback` follow the source that read
  *   chose. Reading one asks the device nothing either way, which is all this record classifies.
- * `noteDroppedTail` is classed `reads`: it asks nothing of the device and changes nothing it shows (it tells the
- * adapter how to type from then on), so the kept read stands across it.
+ * `noteDroppedTail`, `snapshotEndsRead` and `lastPress` are classed `reads`: they ask nothing of the device and change
+ * nothing it shows (the first tells the adapter how to type from then on), so the kept read stands across them.
  */
 export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 'reads' | 'acts' | 'fact'> = {
   platform: 'fact',
@@ -231,6 +230,8 @@ export const ADAPTER_SURFACE: Record<keyof DeviceAdapter, 'tree' | 'frame' | 're
   dragSpeed: 'fact',
   treeReadSettles: 'fact',
   settleCadenceMs: 'fact',
+  snapshotEndsRead: 'reads',
+  lastPress: 'reads',
   typingDelivery: 'fact',
   typeable: 'fact',
   fallback: 'fact',

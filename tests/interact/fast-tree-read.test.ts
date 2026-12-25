@@ -6,6 +6,9 @@ import { resolveSettled } from '../../src/interact/resolve.js';
 import { scrollUntilVisible } from '../../src/interact/scroll.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { FakeAdapter, node } from '../helpers/fake.js';
+import { IPHONE, judged, list, sheet } from '../helpers/presented-trees.js';
+import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
+import { timedAndroid } from '../helpers/timed-android.js';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 
 vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'));
@@ -17,12 +20,13 @@ vi.mock('../../src/util/sleep.js', () => import('../helpers/sleep-recorder.js'))
  */
 const spend = (ms: number): void => void vi.advanceTimersByTime(ms);
 const now = (): number => performance.now();
-beforeEach(useVirtualTime);
+beforeEach(() => (useVirtualTime(), resetSleeps()));
 afterEach(() => void vi.useRealTimers());
 
 /** A device whose tree read answers a second after its last action, at once when that is past; or as a dump does. */
 abstract class Timed extends FakeAdapter {
   readonly treeReadSettles = true;
+  snapshotEndsRead = (): boolean => this.by === 'reader';
   acted = -Infinity;
   /** When each read's snapshot was taken. */
   readonly snapshots: number[] = [];
@@ -40,7 +44,7 @@ abstract class Timed extends FakeAdapter {
 }
 
 describe('scrollUntilVisible — a list that loads its next page while it is stroked at its end', () => {
-  const list = (rows: readonly string[]): UiNode =>
+  const rowsOf = (rows: readonly string[]): UiNode =>
     node({
       role: 'container',
       rect: { x: 0, y: 0, width: 1000, height: 2000 },
@@ -50,10 +54,10 @@ describe('scrollUntilVisible — a list that loads its next page while it is str
   class Paged extends Timed {
     first: number | undefined;
     constructor(by: 'reader' | 'dump', private readonly after: number) {
-      super(list(['A', 'B']), by);
+      super(rowsOf(['A', 'B']), by);
     }
     protected at(ms: number): UiNode {
-      return list(this.first !== undefined && ms >= this.first + this.after ? ['A', 'B', 'C'] : ['A', 'B']);
+      return rowsOf(this.first !== undefined && ms >= this.first + this.after ? ['A', 'B', 'C'] : ['A', 'B']);
     }
     override async swipe(from: Point, to: Point, durationMs?: number): Promise<void> {
       await super.swipe(from, to, durationMs);
@@ -138,13 +142,17 @@ describe('fillField — deletes that arrive late', () => {
     const fake = new Late(field('old'), by);
     expect(await fillField(fake, 'id:f', 'new', { eyes: NO_EYES, ambiguous: 'refuse', clear: true })).toMatchObject({ clear: { deletes: 3 } });
     expect(fake.text).toBe('new');
+    // The one more read starts 3 s after the first one after the deletes did, whatever that took (LATE_INPUT_MS).
+    expect(sleeps.map(Math.round)).toContain(by === 'dump' ? 900 : 2_000);
+    expect(sleeps.map(Math.round)).not.toContain(3_000);
   });
 });
 
 describe('resolveSettled — two reads that agree', () => {
+  const button = (y: number): UiNode => node({ role: 'container', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [node({ role: 'button', identifier: 'b', rect: { x: 0, y, width: 100, height: 100 } })] });
   class Still extends Timed {
     protected at(): UiNode {
-      return node({ role: 'container', rect: { x: 0, y: 0, width: 1000, height: 2000 }, children: [node({ role: 'button', identifier: 'b', rect: { x: 0, y: 100, width: 100, height: 100 } })] });
+      return button(100);
     }
   }
   it('are the whole cadence apart when each answers at once — and so is the one read after the budget', async () => {
@@ -154,5 +162,33 @@ describe('resolveSettled — two reads that agree', () => {
       expect(fake.snapshots).toHaveLength(2);
       expect(fake.snapshots[1]! - fake.snapshots[0]!).toBeGreaterThanOrEqual(500);
     }
+  });
+
+  it('by dumps come one right after the other, and a change 3 s in is settled at 6 s, not timed out', async () => {
+    for (const [changes, ends] of [[Infinity, 4_000], [3_000, 6_000]] as const) {
+      const from = now();
+      const { adapter } = timedAndroid('dump', (t) => ({ shown: [{ id: 'b', rect: { x: 0, y: t - from >= changes ? 800 : 100, width: 100, height: 100 } }], event: -Infinity }));
+      const { node: found } = await resolveSettled(adapter, 'id:b', { timeoutMs: 5_000, ambiguous: 'refuse' });
+      expect(found.rect.y).toBe(changes === Infinity ? 100 : 800);
+      expect(now() - from).toBe(ends);
+    }
+  });
+});
+
+describe('scrollUntilVisible — a stop under a presented screen', () => {
+  it.each([['reader', true], ['dump', false]] as const)('by the %s: the read that confirms it ends 2 s after the one it confirms, for a screen on its way out', async (by, again) => {
+    const [l, s] = [list(), sheet()];
+    class Leaving extends Timed {
+      protected at(ms: number): UiNode {
+        return ms >= 2_900 - (by === 'dump' ? 0 : 1_200) + this.from ? judged(l.layer) : judged(l.layer, s.layer);
+      }
+      from = now();
+      override async viewport() {
+        return { ...IPHONE, px: undefined } as never;
+      }
+    }
+    const fake = new Leaving(node({}), by);
+    expect(await scrollUntilVisible(fake, 'id:row', { eyes: NO_EYES })).toMatchObject({ swipes: 0 });
+    expect(fake.snapshots).toHaveLength(again ? 3 : 2);
   });
 });

@@ -402,27 +402,67 @@ describe('pollTree — the one deadline loop', () => {
       }
     });
 
-    // ADR 0050: such a read snapshots at its end, and the next one on a screen still quiet answers at once.
-    const forASettle = { fullPauseWhereReadSettles: true };
-    it('where the read itself settles (treeReadSettles), a settle pauses the whole cadence after a read of any length', async () => {
+    // A247: a dump waits out its own second of quiet before it snapshots, so a settle's two are apart without the floor.
+    const forASettle = { floorByRead: true };
+    it('where the read itself settles (treeReadSettles), a settle has no floor: a slow read is followed by the next at once', async () => {
       useVirtualTime();
       resetSleeps();
       try {
         const start = performance.now();
         const { adapter, starts } = timedAdapter(2300);
         await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 4000, pollMs: 500, ...forASettle });
-        expect(sleeps).toEqual([500]);
-        expect(starts.map((t) => t - start)).toEqual([0, 2800]);
+        expect(sleeps).toEqual([0]);
+        expect(starts.map((t) => t - start)).toEqual([0, 2300]);
         resetSleeps();
-        // The same after a handed read, less what has passed since it ended.
-        const handedRead = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() - 100 };
-        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => handedRead }, ...forASettle });
-        expect(sleeps).toEqual([400]);
+        // The same after a handed read, for a settle: 2300 ms long, it leaves nothing to wait out.
+        const dumped = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() };
+        await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => dumped }, ...forASettle });
+        expect(sleeps).toEqual([0]);
         resetSleeps();
         // Any other poll keeps the floor there, and a settle keeps it where the read does not settle.
         await pollTree({ ...adapter, treeReadSettles: true }, () => undefined, { timeoutMs: 2400, pollMs: 500 });
         await pollTree(adapter, () => undefined, { timeoutMs: 2400, pollMs: 500, ...forASettle });
-        expect(sleeps).toEqual([SETTLE_FLOOR_MS, SETTLE_FLOOR_MS]);
+        expect(sleeps).toEqual([150, 150]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    // ADR 0050: a read that snapshots at its end is followed by one that answers at once on a screen still quiet.
+    it('where the snapshot was the read\'s end (snapshotEndsRead), a settle pauses the whole cadence after a read of any length', async () => {
+      useVirtualTime();
+      resetSleeps();
+      try {
+        const { adapter } = timedAdapter(2300);
+        const quick = { ...adapter, treeReadSettles: true as const, snapshotEndsRead: () => true };
+        await pollTree(quick, () => undefined, { timeoutMs: 4000, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([500]);
+        resetSleeps();
+        // The same after a handed read, less what has passed since it ended.
+        const handedRead = { tree, startedAt: performance.now() - 2300, endedAt: performance.now() - 100 };
+        await pollTree(quick, () => undefined, { timeoutMs: 0, pollMs: 500, first: { take: () => handedRead }, ...forASettle });
+        expect(sleeps).toEqual([400]);
+        resetSleeps();
+        await pollTree(quick, () => undefined, { timeoutMs: 2400, pollMs: 500 });
+        expect(sleeps).toEqual([150]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('where the read itself settles, a read that fails fast still waits out the cadence: no hot loop on a device that is gone', async () => {
+      useVirtualTime();
+      resetSleeps();
+      try {
+        const adapter = {
+          treeReadSettles: true as const,
+          uiTree: async () => {
+            vi.advanceTimersByTime(50);
+            throw new Error('device offline');
+          },
+        };
+        await pollTree(adapter, () => undefined, { timeoutMs: 900, pollMs: 500, ...forASettle });
+        expect(sleeps).toEqual([450, 450]);
       } finally {
         vi.useRealTimers();
       }

@@ -1275,6 +1275,16 @@ export interface TreeSourceFallback {
   readonly note: string;
 }
 
+/**
+ * averi's last press on a device (DeviceAdapter.lastPress): when it ended (util/clock.ts#monotonicNow), where — absent for
+ * the enter key —, and the tree it was made on, absent when none had been read just before it.
+ */
+export interface LastPress {
+  readonly endedAt: number;
+  readonly at?: Point;
+  readonly on?: UiNode;
+}
+
 export interface DeviceAdapter {
   readonly platform: Platform;
   /** Reinstall triggers the app's login requirement — intentional. */
@@ -1463,8 +1473,8 @@ export interface DeviceAdapter {
    * so the read after a stroke shows where the stroke left the content, not a frame of it still moving. `scroll_until`
    * then takes that read as the settled one (interact/scroll-rounds.ts#RoundRules.readSettles, ADR 0021 decision 7):
    * a stop judged on it is reported at once, with no confirming read, and no settle pause is spent between the stroke
-   * and the read (interact/scroll.ts). A settle pauses its whole cadence between two such reads, however long the first
-   * took (ui-tree/read-tree.ts#PollOptions.fullPauseWhereReadSettles). A platform fact, so the adapter's — which tree
+   * and the read (interact/scroll.ts). A settle needs no floor under its pause after such a read
+   * (ui-tree/read-tree.ts#PollOptions.floorByRead; `snapshotEndsRead` has the exception). A platform fact, so the adapter's — which tree
    * source waits and how long the platform's strokes carry on are the platform's; the scroll is platform-agnostic.
    *
    * Set by Android only: `uiautomator dump` and averi's reader in its place (ADR 0050) snapshot only once the app has
@@ -1488,10 +1498,23 @@ export interface DeviceAdapter {
    * cadence). The fact is the tree SOURCE's — where in a read its snapshot falls — so IosAdapter forwards its source's
    * (ios-tree-source.ts#IosTreeSource.settleCadenceMs): idb's describe-all, 300 (IDB_SETTLE_CADENCE_MS); WDA's
    * /source, 300 (wda-tree-source.ts#WDA_SETTLE_CADENCE_MS). Android sets none: nothing was
-   * measured below the default, which its settle pauses whole after a read that waits for the screen itself
-   * (`treeReadSettles`; 150 ms in a flow with a wipe ahead: resolve.ts#SettleOptions).
+   * measured below the default, which its settle pauses whole after a read whose snapshot is its end
+   * (`snapshotEndsRead`).
    */
   readonly settleCadenceMs?: number;
+  /**
+   * Whether the read that gave `tree` took its snapshot at its END, having waited for the screen at rest: Android's
+   * reader (ADR 0050). The next one on a quiet screen then answers at once, so what compares two reads has to keep them
+   * apart itself (ui-tree/read-tree.ts#PollOptions.floorByRead, interact/resolve.ts#resolveSettled). Asked of the very
+   * object `uiTree` returned. Absent, and false of a `uiautomator dump`: the read's own length lies between two snapshots.
+   */
+  snapshotEndsRead?(tree: UiNode): boolean;
+  /**
+   * averi's last press on this device, by whichever way it was sent (a tap, a long press, the enter key; a flow's, a
+   * tool's, at a selector or at coordinates), until the app is launched, terminated or installed. What it is for:
+   * interact/resolve.ts#PRESS_ANSWER_MS. No device call. Absent: the next press is not held (iOS).
+   */
+  lastPress?(): LastPress | undefined;
   /**
    * When text sent by `typeText` has reached the focused field
    * (`TypingDelivery`) — the platform fact the fill's retype of a dropped

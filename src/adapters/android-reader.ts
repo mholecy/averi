@@ -16,11 +16,27 @@ export const androidReaderDisabled = (env: NodeJS.ProcessEnv = process.env): boo
  */
 export const IDLE_MS = 1_000;
 /** After another process was found holding UiAutomation: long enough for another averi's reader to have let go of it. */
-const BUSY_WAIT_MS = IDLE_MS + 200;
-/** After this many failures in a row the reader is off for the process; any answer resets the count. */
+export const BUSY_WAIT_MS = IDLE_MS + 200;
+/** After this many failures in a row the reader is off; any answer resets the count. */
 export const MAX_FAILURES_IN_A_ROW = 2;
 /** The oldest API level the reader was built for and measured on; an older device is read by the dump alone. */
 const MIN_SDK = 33;
+/**
+ * Reads of one device a reader may leave without an answer in a process, whatever it answers between them: each costs its
+ * whole bound. Counted per device beside its adapters, as a device selected again gets a new one.
+ */
+export const MAX_HANGS = 2;
+const hangs = new Map<string, number>();
+/**
+ * How long after a reader was found gone between two reads (the adb server or the emulator restarted) the next may
+ * start: doubled each time up to the longest, and from the shortest again once one has lived that long.
+ */
+const RESTART_MS = 1_000;
+const RESTART_MAX_MS = 60_000;
+/** The least time worth giving a dump that a bounded read falls back to: one takes about 2 s. */
+const LEAST_DUMP_MS = 2_000;
+/** What a bounded read keeps of its time for the walk and the way back. */
+const BOUNDED_WALK_MS = 500;
 
 const PROBE_TIMEOUT_MS = 5_000;
 const PUSH_TIMEOUT_MS = 20_000;
@@ -28,9 +44,9 @@ const PUSH_TIMEOUT_MS = 20_000;
 const END_MS = 1_000;
 const KILL_TIMEOUT_MS = 2_000;
 
-/** The reader's file on the device, named by its content: one that is there is the right one. */
+/** The reader's file on the device, named by its content and checked against it before each start. */
 export const READER_PATH = `/data/local/tmp/averi-reader-${READER_JAR_SHA256.slice(0, 16)}.jar`;
-const PROBE = `getprop ro.build.version.sdk; [ -f ${READER_PATH} ] && echo there || echo absent`;
+const PROBE = `getprop ro.build.version.sdk; [ "$(sha256sum ${READER_PATH} 2>/dev/null | cut -d ' ' -f 1)" = ${READER_JAR_SHA256} ] && echo there || echo absent`;
 /** The jar from stdin, under its name only once it is whole; read-only, as Android 14 loads no dex file its process could write. */
 const PUSH =
   `t=${READER_PATH}.$$; base64 -d > $t && [ "$(sha256sum $t | cut -d ' ' -f 1)" = ${READER_JAR_SHA256} ] && ` +
@@ -50,14 +66,20 @@ export interface AndroidReaderCall {
   ok?: boolean;
 }
 
-/** The dump a read falls back to: its output, as `uiautomator dump /dev/tty` printed it. */
-export type Dump = () => Promise<string>;
+/** The dump a read falls back to: its output, as `uiautomator dump /dev/tty` printed it; within its own bound, or `withinMs`. */
+export type Dump = (withinMs?: number) => Promise<string>;
+
+/** A read's answer: what a dump would have printed, and whether the reader said it, its snapshot the end of the read. */
+export interface TreeAnswer {
+  said: string;
+  byReader: boolean;
+}
 
 export interface TreeOptions {
   /** Read by the dump, the reader having let UiAutomation go first. */
   byDump?: boolean;
-  /** The longest wait for a quiet screen: MAX_WAIT_MS unless the caller has less time. */
-  waitMs?: number;
+  /** All the time the caller has, reader and dump together; a read that would take longer rejects. */
+  withinMs?: number;
 }
 
 /** Every live child, for the one `process.once('exit')` backstop all readers share. */
@@ -87,11 +109,15 @@ function unref(child: ReaderChild): void {
  * - The dump behind it. Until the reader is up (it starts at the first read, in the background, and delays none), when it
  *   dies, fails or gives no answer, and when another process holds UiAutomation, that same read is a dump. A dump cannot
  *   run while a reader holds UiAutomation, so the reader is ended first.
+ * - One found gone before it was asked is no failure: the read is a dump and another is started, not sooner than
+ *   RESTART_MS after, then twice that, and so on.
  * - One read at a time: a second one waits for the first, whichever way it goes.
- * - Off for the process after MAX_FAILURES_IN_A_ROW, said once on stderr. No failure: a holder that may let go, a device
- *   that does not answer (the dump says so), an API level below MIN_SDK (the dump alone, silently).
+ * - Off after MAX_FAILURES_IN_A_ROW, or MAX_HANGS reads without an answer in the process, said once on stderr. No
+ *   failure: a holder that may let go, a device that does not answer (the dump says so), an API level below MIN_SDK (the
+ *   dump alone, silently).
  *
- * The longest read, a reader that hangs and a dump that times out: 15 s, 3 s to end it, 15 s; twice in a process at most.
+ * The longest read, a reader that hangs and a dump that times out: 15 s, 3 s to end it, 15 s; MAX_HANGS times a device in
+ * a process at most.
  */
 export class AndroidReader {
   private readonly serial: string;
@@ -100,6 +126,11 @@ export class AndroidReader {
   private readonly log: (line: string) => void;
   private session: ReaderSession | undefined;
   private starting: Promise<void> | undefined;
+  private startedAt = 0;
+  private restartMs = RESTART_MS;
+  private startsFrom = -Infinity;
+  /** A reader being ended for a read that had no time to wait for it. */
+  private ending: Promise<void> | undefined;
   private off = false;
   private failures = 0;
   private queue: Promise<unknown> = Promise.resolve();
@@ -114,8 +145,9 @@ export class AndroidReader {
   }
 
   /** What `uiautomator dump` would print for the screen now: the XML, or its words for a screen it cannot read. */
-  tree(dump: Dump, opts: TreeOptions = {}): Promise<string> {
-    const read = this.queue.then(() => this.read(dump, opts));
+  tree(dump: Dump, opts: TreeOptions = {}): Promise<TreeAnswer> {
+    const until = opts.withinMs === undefined ? undefined : monotonicNow() + opts.withinMs;
+    const read = this.queue.then(() => this.read(dump, opts.byDump === true, until));
     this.queue = read.catch(() => undefined);
     return read;
   }
@@ -137,33 +169,56 @@ export class AndroidReader {
     await this.end();
   }
 
-  private async read(dump: Dump, { byDump, waitMs }: TreeOptions): Promise<string> {
-    if (this.off || androidReaderDisabled()) {
+  private async read(dump: Dump, byDump: boolean, until: number | undefined): Promise<TreeAnswer> {
+    const dumped = async (): Promise<TreeAnswer> => ({ said: await dump(until === undefined ? undefined : Math.max(1, Math.round(until - monotonicNow()))), byReader: false });
+    await this.ending;
+    if (this.off || androidReaderDisabled() || this.hung() >= MAX_HANGS) {
       await this.end();
-      return dump();
+      return dumped();
     }
+    if (this.session?.isGone === true) this.lost();
     const { session } = this;
     if (session === undefined) {
-      this.starting ??= this.start().finally(() => (this.starting = undefined));
-      return dump();
+      if (monotonicNow() >= this.startsFrom) this.starting ??= this.start().finally(() => (this.starting = undefined));
+      return dumped();
     }
     try {
       if (byDump) await session.release();
-      else return await this.ask(session, waitMs);
+      else return { said: await this.ask(session, until), byReader: true };
     } catch (e) {
       const { kind, message } = e instanceof ReaderFailure ? e : { kind: 'failed', message: String(e) };
-      await this.end();
+      if (kind !== 'busy') this.failed(kind, message);
+      const ended = this.end();
+      if (until !== undefined && until - monotonicNow() < LEAST_DUMP_MS) {
+        this.ending = ended;
+        throw e;
+      }
+      await ended;
       if (kind === 'busy') await sleep(BUSY_WAIT_MS);
-      else this.failed(message);
     }
-    return dump();
+    return dumped();
   }
 
-  private async ask(session: ReaderSession, waitMs = MAX_WAIT_MS): Promise<string> {
+  private hung(): number {
+    return hangs.get(this.serial) ?? 0;
+  }
+
+  /** The reader was gone before it was asked anything: the next starts after a pause, longer each time it happens soon. */
+  private lost(): void {
+    this.session = undefined;
+    const now = monotonicNow();
+    this.restartMs = now - this.startedAt >= RESTART_MAX_MS ? RESTART_MS : this.restartMs;
+    this.startsFrom = now + this.restartMs;
+    this.restartMs = Math.min(RESTART_MAX_MS, this.restartMs * 2);
+  }
+
+  private async ask(session: ReaderSession, until: number | undefined): Promise<string> {
+    const boundMs = until === undefined ? undefined : Math.max(1, Math.round(until - monotonicNow()));
+    const waitMs = boundMs === undefined ? MAX_WAIT_MS : Math.max(0, boundMs - BOUNDED_WALK_MS);
     const call: AndroidReaderCall = { ok: false };
     ANDROID_READER_CALL_START.publish(call);
     try {
-      const { xml } = await session.read(QUIET_MS, this.sinceAction(), waitMs);
+      const { xml } = await session.read(QUIET_MS, this.sinceAction(), waitMs, boundMs);
       call.ok = true;
       this.failures = 0;
       return xml;
@@ -202,9 +257,10 @@ export class AndroidReader {
       if (this.off) return;
       const session = await ReaderSession.over(this.child());
       this.session = session;
+      this.startedAt = monotonicNow();
       if (this.off) await this.end();
     } catch (e) {
-      if (!this.off) this.failed(e instanceof Error ? e.message : String(e));
+      if (!this.off) this.failed('start', e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -230,11 +286,14 @@ export class AndroidReader {
     await this.adb(`grep -q ${READER_PROCESS} /proc/${pid}/cmdline && kill -9 ${pid}`, KILL_TIMEOUT_MS).catch(() => undefined);
   }
 
-  private failed(why: string): void {
+  private failed(kind: string, why: string): void {
     this.failures++;
-    if (this.failures < MAX_FAILURES_IN_A_ROW || this.off) return;
+    if (kind === 'no-answer') hangs.set(this.serial, this.hung() + 1);
+    const hung = this.hung() >= MAX_HANGS;
+    if (this.off || (this.failures < MAX_FAILURES_IN_A_ROW && !hung)) return;
     this.off = true;
-    this.log(`averi: device ${this.serial}: android reader off for this process (${this.failures} failures in a row, the last: ${why.split('\n')[0]}): \`uiautomator dump\` serves every tree read`);
+    const how = hung ? `${this.hung()} reads without an answer` : `${this.failures} failures in a row`;
+    this.log(`averi: device ${this.serial}: android reader off for this process (${how}, the last: ${why.split('\n')[0]}): \`uiautomator dump\` serves every tree read`);
   }
 
   private adb(line: string, timeoutMs: number, stdin?: string) {

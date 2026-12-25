@@ -158,13 +158,19 @@ export class ReaderSession {
 
   /**
    * The tree once the screen has been quiet for `quietMs` (0 answers at once), counted from `sinceMs` ago at the
-   * earliest: the end of the host's last action, none by default. Gives up its wait after `maxMs`.
+   * earliest: the end of the host's last action, none by default. Gives up its wait after `maxMs`, and the reader after
+   * `boundMs`.
    */
-  async read(quietMs = QUIET_MS, sinceMs = -1, maxMs = MAX_WAIT_MS): Promise<TreeRead> {
+  async read(quietMs = QUIET_MS, sinceMs = -1, maxMs = MAX_WAIT_MS, boundMs = maxMs + READ_SLACK_MS): Promise<TreeRead> {
     const from = performance.now();
-    const { facts, body } = await this.ask('read', [quietMs, Math.floor(sinceMs), maxMs], maxMs + READ_SLACK_MS);
+    const { facts, body } = await this.ask('read', [quietMs, Math.floor(sinceMs), maxMs], boundMs);
     const n = (key: string) => Number(facts[key]);
     return { xml: body, connection: n('connection'), connect: n('connect'), quiet: n('quiet'), walk: n('walk'), during: n('during'), hostMs: Math.round(performance.now() - from) };
+  }
+
+  /** Whether its process has ended. */
+  get isGone(): boolean {
+    return this.gone !== undefined;
   }
 
   async release(): Promise<void> {

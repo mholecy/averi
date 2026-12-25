@@ -1425,7 +1425,7 @@ export class FlowEngine {
           const key: ElementSpec = id_pattern !== undefined
             ? { id: id_pattern.replace('{digit}', digit) }
             : { text: text_pattern!.replace('{digit}', digit) };
-          await this.tapSpec(key, this.tapTimeoutMs, true);
+          await this.tapSpec(key, this.tapTimeoutMs, { digit: true });
         }
       } else {
         // One keystroke at a time: auto-advancing multi-box inputs (OTP
@@ -1753,18 +1753,18 @@ export class FlowEngine {
    * in the MCP reply's words (interact/tap.ts#DISABLED_TAP), after the
    * keyboard's and the moved tap's; the tap was sent and the flow goes on.
    * On every tap through here — an optional step's and a type_pin keypad
-   * digit's too: `quiet` suppresses the tap line, not the warning, as it
+   * digit's too: `digit` suppresses the tap line, not the warning, as it
    * leaves the keyboard's `⚠ tap` line (a disabled keypad key is worth seeing).
    *
    * A control inside the target that the tap landed on (tap-judgement.ts#Aim.landsOn) is named in the tap line itself,
    * no `⚠`: a wrapper round its one control is tapped so on purpose.
    */
-  private async tapSpec(spec: ElementSpec, timeoutMs: number, quiet = false): Promise<void> {
+  private async tapSpec(spec: ElementSpec, timeoutMs: number, { digit = false }: { digit?: boolean } = {}): Promise<void> {
     const { disabled, landsOn } = await this.tracingDismissal('⚠ tap', describeElementSpec(spec), () =>
-      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, ...this.handed('settle') }),
+      tapElement(this.adapter, spec, { ...this.acting, timeoutMs, ...this.handed('settle'), ...(digit && { samePlaceAgain: true }) }),
     );
     if (disabled === true) this.log('⚠ tap', DISABLED_TAP);
-    if (!quiet) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
+    if (!digit) this.log('tap', `${describeElementSpec(spec)}${landsOn === undefined ? '' : ` (${landsOn.said})`}`);
   }
 
   /**

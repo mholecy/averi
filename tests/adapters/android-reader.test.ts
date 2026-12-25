@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 /** A device of API `sdk` with the reader's file `there` or not; each start takes the next of `children`. */
-function setup(o: { sdk?: number; there?: boolean; children?: (() => FakeReaderChild)[]; exec?: ExecFn } = {}) {
+function setup(o: { serial?: string; sdk?: number; there?: boolean; children?: (() => FakeReaderChild)[]; exec?: ExecFn } = {}) {
   const calls: string[] = [];
   const stdins: (string | undefined)[] = [];
   const said: string[] = [];
@@ -32,7 +32,7 @@ function setup(o: { sdk?: number; there?: boolean; children?: (() => FakeReaderC
     return { stdout: Buffer.from(args[3].startsWith('getprop') ? `${o.sdk ?? 33}\n${o.there === false ? 'absent' : 'there'}\n` : ''), stderr: '' };
   });
   const reader = new AndroidReader({
-    serial: 'S',
+    serial: o.serial ?? 'S',
     exec,
     spawn: () => {
       const child = children[Math.min(started.length, children.length - 1)]();
@@ -44,9 +44,11 @@ function setup(o: { sdk?: number; there?: boolean; children?: (() => FakeReaderC
   const dump = vi.fn(async () => 'dumped');
   /** A read, and what of the start or the end it set off. */
   const read = async (opts?: Parameters<AndroidReader['tree']>[1]) => {
-    const xml = reader.tree(dump, opts);
+    const answer = reader.tree(dump, opts);
     await vi.advanceTimersByTimeAsync(0);
-    return xml;
+    const { said, byReader } = await answer;
+    expect(byReader).toBe(said !== 'dumped');
+    return said;
   };
   return { reader, dump, read, calls, stdins, said, started };
 }
@@ -70,6 +72,8 @@ describe('the start', () => {
     await absent.read();
     expect(absent.calls).toHaveLength(2);
     expect(absent.stdins).toEqual([undefined, READER_JAR_BASE64]);
+    expect(there.calls[0]).toContain(`sha256sum ${READER_PATH}`);
+    expect(there.calls[0]).toContain(READER_JAR_SHA256);
     for (const word of ['base64 -d', READER_JAR_SHA256, 'chmod 444', `mv -f $t ${READER_PATH}`]) expect(absent.calls[1]).toContain(word);
     expect(READER_PATH).toContain(READER_JAR_SHA256.slice(0, 16));
   });
@@ -124,11 +128,83 @@ describe('a read', () => {
     expect(started[0].asked).toEqual(['r1 read 1000 0 10000', 'r2 read 1000 300 10000', 'r3 read 1000 20 10000']);
   });
 
-  it('gives a caller’s shorter wait', async () => {
+  it('keeps within a caller’s own time, reader and dump together', async () => {
     const { read, started } = setup();
     await read();
-    await read({ waitMs: 5_000 });
-    expect(started[0].asked).toEqual(['r1 read 1000 -1 5000']);
+    await read({ withinMs: 5_000 });
+    expect(started[0].asked).toEqual(['r1 read 1000 -1 4500']);
+
+    // No answer: over at 5 s, and the read after it waits for that reader's end.
+    const hung = setup({ serial: 'BOUNDED', children: [() => new FakeReaderChild({}, { deaf: true })] });
+    await hung.read();
+    const over = hung.reader.tree(hung.dump, { withinMs: 5_000 }).then(() => 'answered', (e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await over).toMatch(/^no-answer/);
+    expect(hung.dump).toHaveBeenCalledOnce();
+    const next = hung.reader.tree(hung.dump);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(hung.dump).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(200);
+    expect((await next).said).toBe('dumped');
+
+    // A failure with time left for one is a dump, told what is left.
+    const busy = setup({ children: [() => new FakeReaderChild({ read: failing('busy') })] });
+    await busy.read();
+    const late = busy.reader.tree(busy.dump, { withinMs: 5_000 });
+    await vi.advanceTimersByTimeAsync(1_300);
+    expect((await late).said).toBe('dumped');
+    expect(busy.dump).toHaveBeenLastCalledWith(3_800);
+  });
+
+  it('that finds the reader gone is a dump and no failure; the next starts after a pause that doubles', async () => {
+    const { read, started, said } = setup();
+    await read();
+    const startsAt = async (n: number) => {
+      const from = performance.now();
+      while (started.length < n) {
+        await vi.advanceTimersByTimeAsync(100);
+        await read();
+      }
+      return performance.now() - from;
+    };
+    for (const [i, pause] of [1_000, 2_000, 4_000, 8_000].entries()) {
+      started[i]!.emit('close', 255); // adb kill-server, the emulator restarted
+      expect(await read()).toBe('dumped');
+      expect(await startsAt(i + 2)).toBeCloseTo(pause, -1);
+      expect(await read()).toBe(XML);
+    }
+    expect(said).toEqual([]);
+    // One that lived a minute starts the pauses over.
+    await vi.advanceTimersByTimeAsync(60_000);
+    started[4]!.emit('close', 255);
+    await read();
+    expect(await startsAt(6)).toBeCloseTo(1_000, -1);
+  });
+
+  it('without an answer, twice in a process, turns it off whatever was answered between; for a new adapter of the device too', async () => {
+    const deaf = () => {
+      let n = 0;
+      const c = new FakeReaderChild({ read: answered }, { deaf: true });
+      const write = c.stdin.write;
+      c.stdin.write = (line: string) => (++n % 2 === 0 ? undefined : write(line));
+      return c;
+    };
+    const { reader, dump, started, said } = setup({ serial: 'HANGS', children: [deaf] });
+    const from = performance.now();
+    for (let i = 0; i < 12; i++) {
+      const answer = reader.tree(dump);
+      await vi.advanceTimersByTimeAsync(0);
+      let over = false;
+      void answer.then(() => (over = true));
+      while (!over) await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(performance.now() - from).toBeLessThanOrEqual(2 * (15_000 + 3_000) + 1_000);
+    expect(started).toHaveLength(2);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('(2 reads without an answer, the last: no-answer');
+    const again = setup({ serial: 'HANGS' });
+    for (let i = 0; i < 3; i++) expect(await again.read()).toBe('dumped');
+    expect(again.started).toEqual([]);
   });
 
   it('what the reader could not read is said in the dump’s words, and is no failure', async () => {
@@ -179,7 +255,7 @@ describe('a read', () => {
     await vi.advanceTimersByTimeAsync(14_900);
     expect(dump).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1_200);
-    expect(await hung).toBe('dumped');
+    expect((await hung).said).toBe('dumped');
     expect(started[0].signals).toEqual(['SIGKILL']);
     expect(calls.at(-1)).toBe('grep -q AveriReader /proc/41/cmdline && kill -9 41');
   });
@@ -193,7 +269,7 @@ describe('a read', () => {
       await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(dump).toHaveBeenCalledTimes(calls);
       await vi.advanceTimersByTimeAsync(500);
-      expect(await busy).toBe('dumped');
+      expect((await busy).said).toBe('dumped');
     }
     expect(started).toHaveLength(4);
     expect(said).toEqual([]);
@@ -211,10 +287,10 @@ describe('a read', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(started[0].asked).toHaveLength(1);
     dumped('dumped');
-    expect(await slow).toBe('dumped');
+    expect((await slow).said).toBe('dumped');
     await vi.advanceTimersByTimeAsync(0);
     started[0].say(`averi r2 ${answered}`);
-    expect(await next).toBe(XML);
+    expect((await next).said).toBe(XML);
   });
 
   it('rejects as its dump does, and the next is read', async () => {
@@ -254,6 +330,13 @@ describe('a read', () => {
 });
 
 describe('the end', () => {
+  it('neither the child nor its pipes keep the server from exiting', async () => {
+    const child = new FakeReaderChild({ read: answered });
+    const held = [child, child.stdin, child.stdout, child.stderr].map((o) => Object.assign(o, { unref: vi.fn() }));
+    await setup({ children: [() => child] }).read();
+    for (const o of held) expect(o.unref).toHaveBeenCalledOnce();
+  });
+
   it('AVERI_ANDROID_READER=off, read at each call: nothing is started, a reader that runs is ended before the dump', async () => {
     expect(androidReaderDisabled({ AVERI_ANDROID_READER: 'off' })).toBe(true);
     process.env.AVERI_ANDROID_READER = 'off';

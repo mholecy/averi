@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AndroidAdapter } from '../../src/adapters/android.js';
 import { AndroidReader } from '../../src/adapters/android-reader.js';
-import type { ExecFn } from '../../src/adapters/exec.js';
+import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import type { DeviceAdapter } from '../../src/adapters/types.js';
 import { ADAPTER_SURFACE } from '../../src/ui-tree/read-handoff.js';
 import { drawnOverStrip, UIAUTOMATOR_XML } from '../helpers/android-dumps.js';
@@ -83,6 +83,8 @@ const CALLS: Record<keyof DeviceAdapter, ((a: AndroidAdapter) => Promise<unknown
   dragSpeed: undefined,
   treeReadSettles: undefined,
   settleCadenceMs: undefined,
+  snapshotEndsRead: undefined,
+  lastPress: undefined,
   typingDelivery: undefined,
   typeable: undefined,
   fallback: undefined,
@@ -164,7 +166,36 @@ describe('the tree', () => {
     const { adapter, events, done } = setup({ answers: (c) => (c.includes('mCurrentFocus') ? CHOOSER_FOCUS : undefined) });
     await done(adapter.uiTree());
     expect(await done(adapter.openDeepLink('x://y'))).toMatchObject({ holder: 'chooser' });
-    expect(reads(events).at(-1)).toMatch(/^r1 read 1000 \d+ 5000$/);
+    expect(reads(events).at(-1)).toMatch(/^r1 read 1000 \d+ 4500$/);
+  });
+
+  it('says which trees the reader gave', async () => {
+    const { adapter, done } = setup();
+    const [dumped, read] = [await done(adapter.uiTree()), await done(adapter.uiTree())];
+    expect([dumped, read].map((t) => adapter.snapshotEndsRead(t))).toEqual([false, true]);
+  });
+
+  it('by a dump another process keeps out is dumped once more, 1.2 s later, however the refusal comes', async () => {
+    const refusal = 'java.lang.IllegalStateException: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient$Stub$Proxy@1 already registered!';
+    const said = async () => ({ stdout: Buffer.from(refusal), stderr: '' });
+    const thrown = async () => Promise.reject(new ExecError({ command: 'adb', exitCode: 1, stderr: refusal }));
+    for (const refused of [said, thrown]) {
+      for (const lasting of [false, true]) {
+        const at: number[] = [];
+        const exec: ExecFn = async (_cmd, args) => {
+          const command = args.slice(2).join(' ');
+          if (command !== DUMP) return { stdout: Buffer.from(command === 'get-state' ? 'device' : '32'), stderr: '' };
+          at.push(performance.now());
+          return at.length === 1 || lasting ? refused() : { stdout: Buffer.from(UIAUTOMATOR_XML), stderr: '' };
+        };
+        // The first read, a dump whatever the reader is.
+        const adapter = new AndroidAdapter({ serial: 'S', exec, drawnOverStrip, reader: new AndroidReader({ serial: 'S', exec }) });
+        const read = adapter.uiTree().then(() => 'read', () => 'failed');
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(await read).toBe(lasting ? 'failed' : 'read');
+        expect(at.map((t) => t - at[0]!)).toEqual([0, 1_200]);
+      }
+    }
   });
 
   it('dispose ends the reader, and an adapter without one has nothing to end', async () => {
