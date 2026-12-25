@@ -24,18 +24,19 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
  * What makes a read eligible, all three:
  * - It was taken inside `producing` — the steps whose reads are a look at a screen nothing has touched since: a
  *   `wait:`, an assert, the ladder's detect and its final wait, an optional tap's presence probe, a `branch:`'s arm
- *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is not kept, and it drops
- *   what was kept: the kept read is the LAST read or nothing.
+ *   poll. A read anywhere else (a tap's settle, a fill's read-back, a scroll's rounds) is handed to nobody, and it
+ *   drops what was kept: the kept read is the LAST read or nothing. One exception, for a settle alone: the step that
+ *   took the read offers it once it has succeeded (`offerToSettle`: a flow's fill and scroll_until).
  * - No action since it STARTED: `watch` wraps the adapter, and every method `ADAPTER_SURFACE` does not call a read
  *   bumps an epoch before and after it runs. A read that started before an action and ended after it carries the
  *   older epoch and is never handed on.
  * - At most `HANDOFF_MAX_AGE_MS` since it ENDED, when taken — elapsed time on util/clock.ts#monotonicNow, the clock
  *   `pollTree` times the handed read's span on, so a wall clock set back makes no stale read look fresh.
- * Two takes:
- * - `take`: handed on once. It empties the slot whatever it returns, so a second poll — the keyboard guard's re-look
- *   inside the same tap — reads fresh. A settle's first sample is taken so; and, in a flow with a wipe still ahead, so
- *   is the read for the ladder's re-detect and for an element assert, which then share none
- *   (flow/engine.ts#FlowEngine.handed says why).
+ * Three takes:
+ * - `forSettle`: a settle's first sample, handed on once. It empties the slot whatever it returns, so a second poll —
+ *   the keyboard guard's re-look inside the same tap — reads fresh. The only take an offered read answers.
+ * - `take`: a verdict's, once, emptying the slot the same way: in a flow with a wipe still ahead, the read for the
+ *   ladder's re-detect and for an element assert, which then share none (flow/engine.ts#FlowEngine.handed says why).
  * - `forVerdict`, for a poll that only a `yes` on the read may end: it leaves the slot as it was, so several verdicts,
  *   and the settle after them, may rest on one read (see there).
  *
@@ -46,7 +47,8 @@ import type { FirstSample, HandedLook, HandedRead } from './read-tree.js';
 export class ReadHandOff implements FirstSample {
   private epoch = 0;
   private depth = 0;
-  private kept: (HandedRead & { epoch: number }) | undefined;
+  /** The last read. `serves`: any take, a settle's alone, or none — nobody has offered it. */
+  private kept: (HandedRead & { epoch: number; serves: 'any' | 'settle' | 'none' }) | undefined;
   /** The proxies this hand-off made, so `watch` of one of them returns it as is. */
   private readonly watched = new WeakSet<object>();
 
@@ -90,7 +92,7 @@ export class ReadHandOff implements FirstSample {
     return { handOff, adapter: handOff.watch(adapter) };
   }
 
-  /** Run `fn` with its successful reads kept for the next `take` (nesting is fine). */
+  /** Run `fn` with its successful reads kept for the next take, a verdict's included (nesting is fine). */
   async producing<T>(fn: () => Promise<T>): Promise<T> {
     this.depth++;
     try {
@@ -100,9 +102,25 @@ export class ReadHandOff implements FirstSample {
     }
   }
 
-  /** The kept read, when it is still eligible — and the slot emptied either way: this take hands a read on once. */
+  /**
+   * Offer the last read to the next settle, and to nothing else (ADR 0030, amendment A249): for a step that acts and
+   * has succeeded on that read. The app may change by itself right after — revert the value a fill proved, run on
+   * after a scroll — so no verdict may rest on it; a settle's fresh second read has to agree with it. A read an action
+   * followed is gone already, and a producer's keeps serving any take.
+   */
+  offerToSettle(): void {
+    if (this.kept?.serves === 'none') this.kept.serves = 'settle';
+  }
+
+  /** A verdict's take: the kept read, when it is still eligible — and the slot emptied either way, so handed on once. */
   take(): HandedRead | undefined {
-    const handed = this.eligible();
+    return this.emptied(this.eligible('verdict'));
+  }
+
+  /** A settle's take, once like `take`: a read offered to a settle (`offerToSettle`) answers it too. */
+  readonly forSettle: FirstSample = { take: () => this.emptied(this.eligible('settle')) };
+
+  private emptied(handed: HandedRead | undefined): HandedRead | undefined {
     this.kept = undefined;
     return handed;
   }
@@ -112,12 +130,12 @@ export class ReadHandOff implements FirstSample {
    * checks, the slot left as it was. For a poll only a `yes` may end on the handed read: the optional tap's presence
    * probe (flow/engine.ts#FlowEngine.probedTap), the ladder's detect and a `wait:` (engine.ts#FlowEngine.handed), the
    * element assert (verify/assert.ts#Verifier.assert). Such a pass reads and sends nothing, so the read is still the
-   * last read for the next verdict, or for the settle whose `take` empties the slot. Any read or action in between
+   * last read for the next verdict, or for the settle whose `forSettle` empties the slot. Any read or action in between
    * empties or replaces it, and the age runs from the read's end whoever took it: no pass extends it. Never for a
    * settle, which must not meet one snapshot twice. With a wipe still ahead in a flow only the optional probe takes so:
    * the re-detect and the element assert use `take`, the entry detect and a `wait:` take nothing.
    */
-  readonly forVerdict: FirstSample = { take: () => this.eligible() };
+  readonly forVerdict: FirstSample = { take: () => this.eligible('verdict') };
 
   /**
    * How a verdict shares the kept read, for the flow engine and the Verifier alike: it leaves the read for the next
@@ -125,10 +143,14 @@ export class ReadHandOff implements FirstSample {
    */
   readonly sharedLook: HandedLook = { first: this.forVerdict, afterHandedMiss: 'read' };
 
-  /** The kept read when no action began or ended since it started and it ended at most HANDOFF_MAX_AGE_MS ago. */
-  private eligible(): HandedRead | undefined {
+  /**
+   * The kept read when it may serve `taker`, no action began or ended since it started and it ended at most
+   * HANDOFF_MAX_AGE_MS ago.
+   */
+  private eligible(taker: 'verdict' | 'settle'): HandedRead | undefined {
     const kept = this.kept;
     if (kept === undefined || kept.epoch !== this.epoch) return undefined;
+    if (kept.serves !== 'any' && kept.serves !== taker) return undefined;
     if (monotonicNow() - kept.endedAt > HANDOFF_MAX_AGE_MS) return undefined;
     return { tree: kept.tree, startedAt: kept.startedAt, endedAt: kept.endedAt };
   }
@@ -144,8 +166,8 @@ export class ReadHandOff implements FirstSample {
     const startedAt = monotonicNow();
     try {
       const tree = await fn();
-      // The epoch is the one at the read's START: `take` refuses it if any action began or ended since.
-      this.kept = producing ? { tree, startedAt, endedAt: monotonicNow(), epoch } : undefined;
+      // The epoch is the one at the read's START: every take refuses it if any action began or ended since.
+      this.kept = { tree, startedAt, endedAt: monotonicNow(), epoch, serves: producing ? 'any' : 'none' };
       return tree;
     } catch (e) {
       this.kept = undefined;
