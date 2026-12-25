@@ -367,6 +367,12 @@ async function launchHeld(leg: Leg, lab: MeasureLab, cell: string, sideways: boo
 
 const heldOf = (screen: Rect): 'sideways' | 'upright' => (screen.width > screen.height ? 'sideways' : 'upright');
 
+/** `cell` launched again to go on with: throws when it is not held as it was asked to be. */
+async function relaunchHeld(leg: Leg, lab: MeasureLab, cell: string, sideways: boolean): Promise<void> {
+  const held = heldOf((await launchHeld(leg, lab, cell, sideways)).state.screen);
+  if (held !== (sideways ? 'sideways' : 'upright')) throw new Error(`launched again, the screen is held ${held}`);
+}
+
 /** Both trees and the screenshot of a held cell, each by itself: one that fails is missing and leaves the others. */
 async function keepHeld(answer: Answer, leg: Leg, lab: MeasureLab, cell: string): Promise<void> {
   const dump = (source: 'wda' | 'idb', read: () => Promise<string>) =>
@@ -390,8 +396,8 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
   for (const cell of ['insets', 'insets-landscape']) {
     await attempt(answer, cell, async () => {
       const sideways = cell === 'insets-landscape';
-      const launch = () => launchHeld(leg, lab, cell, sideways);
-      const { state, turnedBy } = await launch();
+      const relaunch = () => relaunchHeld(leg, lab, cell, sideways);
+      const { state, turnedBy } = await launchHeld(leg, lab, cell, sideways);
       const { screen, safeArea } = state;
       const held = heldOf(screen);
       const band = iosGestureBand(screen);
@@ -403,10 +409,10 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
       if (safeArea === undefined) throw new Error('the app reports no safe area');
       if (!withDrags) return;
       const probe: XY = [100, 150];
-      const before = touchesOf(state).length;
-      await lab.tap(...probe);
-      await leg.wait(500);
-      const seen = touchesOf(await lab.state()).slice(before)[0];
+      // Its failure loses idb's drags alone.
+      const { logged, sends } = await loggedOf(leg, lab, probe).catch(() => ({ logged: [], sends: TAP_SENDS }));
+      if (sends > 1) await relaunch();
+      const seen = pointsOf(logged, 'touch').at(0);
       const forIdb = seen === undefined ? undefined : idbPointOf(screen, probe, seen);
       if (forIdb === undefined) answer.missing.push(`${cell}: idb's drags — its tap at ${probe.join(',')} was seen at ${seen?.join(',') ?? 'no point'}`);
       for (const driver of forIdb === undefined ? (['wda'] as const) : (['idb', 'wda'] as const)) {
@@ -434,7 +440,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
               if (leftApp || !control) leg.write(`${cell}.${driver}.${d.name}.png`, await lab.screenshot());
             } finally {
               // What a drag the app saw nothing of, or one upwards, left over the app (an iPad's Dock) is not the next one's.
-              if (leftApp || at === undefined || d.name.startsWith('up-')) await launch();
+              if (leftApp || at === undefined || d.name.startsWith('up-')) await relaunch();
             }
           });
         }
@@ -458,21 +464,22 @@ const CLEAR_OF_CONTROL = 30;
 const TAP_SENDS = 3;
 
 /**
- * What the app logged of a raw tap sent to idb as `sent`, sent again while it logged nothing, `sends` times in all;
- * throws when its state cannot be read.
+ * What the app logged of a raw tap sent to idb as `sent`, sent again while it logged nothing, `most` times in all, and
+ * how many were sent; throws when its state cannot be read. A send that logged nothing in time may yet log: after more
+ * than one, or none logged, only a cell launched again keeps that line out of the next tap's.
  */
-async function loggedOf(leg: Leg, lab: MeasureLab, sent: XY, sends = TAP_SENDS): Promise<ProbeEvent[]> {
+async function loggedOf(leg: Leg, lab: MeasureLab, sent: XY, most = TAP_SENDS): Promise<{ logged: ProbeEvent[]; sends: number }> {
   const events = async () => {
     const s = await lab.state();
     if (s === undefined) throw new Error("the app's state could not be read");
     return s.events;
   };
   const had = (await events()).length;
-  for (let n = 1; ; n++) {
+  for (let sends = 1; ; sends++) {
     await lab.tap(...sent);
     await leg.wait(TAP_SETTLE_MS);
     const logged = (await events()).slice(had);
-    if (logged.length > 0 || n >= sends) return logged;
+    if (logged.length > 0 || sends >= most) return { logged, sends };
   }
 }
 const saidOf = (logged: readonly ProbeEvent[]): string => logged.map((e) => `${e.kind} ${e.tag}`.trim()).join('; ') || 'nothing';
@@ -530,7 +537,8 @@ async function a245(leg: Leg): Promise<Answer> {
   const shots = untoldShots(leg, lab, cell);
   for (const tag of NESTED_TAGS) {
     await attempt(answer, `${cell} ${tag}`, async () => {
-      const { frames } = await retryOnce(leg, () => lab.launch(cell));
+      const launch = () => retryOnce(leg, () => lab.launch(cell));
+      const { frames } = await launch();
       const [target, over] = [frames[tag], frames[`${tag}.over`]];
       if (target === undefined || over === undefined) throw new Error('the app reports no frame');
       const untold = async (why: string): Promise<never> => {
@@ -538,10 +546,12 @@ async function a245(leg: Leg): Promise<Answer> {
         throw new Error(why);
       };
       const y = Math.round(target.y + target.height / 2);
-      const clear = await loggedOf(leg, lab, [Math.round(target.x) + CLEAR_OF_CONTROL, y]);
+      const { logged: clear } = await loggedOf(leg, lab, [Math.round(target.x) + CLEAR_OF_CONTROL, y]);
       if (tookTap(clear, tag) !== 'the target') await untold(`a tap on the target clear of the control was not the target's: the app logged ${saidOf(clear)}`);
       const at: XY = [Math.round(target.x + target.width / 2), y];
-      const logged = await loggedOf(leg, lab, at);
+      // Launched again: what a clear tap logs late is not the centre tap's.
+      await launch();
+      const { logged } = await loggedOf(leg, lab, at);
       const took = tookTap(logged, tag);
       if (took === undefined) await untold(`neither took the tap at ${at.join(',')}: the app logged ${saidOf(logged)}`);
       const id = labId(cell, tag);
@@ -600,8 +610,7 @@ async function a243(leg: Leg, upright: boolean): Promise<Answer> {
   for (const cell of [...(upright ? ['top-control'] : []), 'top-control-landscape']) {
     await attempt(answer, cell, async () => {
       const sideways = cell === 'top-control-landscape';
-      const launch = () => launchHeld(leg, lab, cell, sideways);
-      const { state, turnedBy } = await launch();
+      const { state, turnedBy } = await launchHeld(leg, lab, cell, sideways);
       const { screen, safeArea, frames } = state;
       const held = heldOf(screen);
       const reading = { cell, held, turnedBy, screen, safeArea: safeArea ?? null, control: frames.control ?? null, taps: [] as unknown[] };
@@ -611,27 +620,30 @@ async function a243(leg: Leg, upright: boolean): Promise<Answer> {
       if (safeArea === undefined) throw new Error('the app reports no safe area');
       const c = frames.control;
       if (c === undefined || c.x > 0 || c.y > 0 || c.x + c.width < screen.width) throw new Error(`the control does not lie across the screen's top: ${JSON.stringify(c)}`);
-      const first = await loggedOf(leg, lab, FAR_BELOW);
+      const { logged: first, sends } = await loggedOf(leg, lab, FAR_BELOW);
       const seen = pointsOf(first, 'tap').at(0);
       const forIdb = seen === undefined ? undefined : idbPointOf(screen, FAR_BELOW, seen);
       if (forIdb === undefined) throw new Error(`a tap at ${FAR_BELOW.join(',')} was not the control's, or elsewhere than any rotation puts it: the app logged ${saidOf(first)}`);
-      const controlTakes = async (): Promise<boolean> => pointsOf(await loggedOf(leg, lab, forIdb(FAR_BELOW)), 'tap').some((p) => touchesAt(p, FAR_BELOW));
       const shots = untoldShots(leg, lab, cell);
-      /** Whether the control was last seen to take taps: if not, the cell is launched again before the next one. */
-      let takes = true;
+      /** Whether every tap sent is accounted for and the control takes them: if not, the cell is launched again before the next one. */
+      let clean = sends === 1;
       const ask = async (at: XY) => {
-        if (!takes) await launch();
-        takes = true;
-        const logged = await loggedOf(leg, lab, forIdb(at), 1);
+        if (!clean) await relaunchHeld(leg, lab, cell, sideways);
+        clean = false;
+        const { logged } = await loggedOf(leg, lab, forIdb(at), 1);
         const told = bandTaker(logged, at, true);
         const said = { logged: logged.map(({ kind, tag }) => ({ kind, tag })) };
-        if (told === "the app's control") return { took: told, said };
+        if (told === "the app's control") {
+          clean = true;
+          return { took: told, said };
+        }
         const shot = told === undefined ? await shots.take() : undefined;
         const front = told === undefined ? await leg.wda.front().catch(() => undefined) : undefined;
-        const next = await controlTakes().catch(() => undefined);
-        takes = next === true;
-        // WebDriverAgent can name SpringBoard with the app up: its word holds only where the control takes no tap either.
-        const left = front !== undefined && front !== LAB_APP.native.bundle && next === false;
+        const after = await loggedOf(leg, lab, forIdb(FAR_BELOW)).catch(() => undefined);
+        const next = after && pointsOf(after.logged, 'tap').some((p) => touchesAt(p, FAR_BELOW));
+        clean = told !== undefined && next === true && after?.sends === 1;
+        // WebDriverAgent can name SpringBoard with the app up: its word holds only where the app logs no more either.
+        const left = front !== undefined && front !== LAB_APP.native.bundle && after?.logged.length === 0;
         return { took: bandTaker(logged, at, !left), shot, said: { ...said, ...(front !== undefined && { front }), ...(next !== undefined && { controlTakesTheNext: next }) } };
       };
       for (const { under, at } of bandPoints(screen, safeArea)) {

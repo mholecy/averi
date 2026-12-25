@@ -144,6 +144,10 @@ interface Fake {
   offReads?: number;
   /** Whether a tap, sent at `x,y`, is lost. */
   loses?: (at: string) => boolean;
+  /** How long after a tap, sent at `x,y`, the app logs it: at once unless said. */
+  lateBy?: (at: string) => number;
+  /** A cell launched again comes upright, and does not turn. */
+  staysUpright?: boolean;
   /** The full-bleed control starts here, not at the screen's top. */
   controlFrom?: number;
   /** The nested control takes no tap, nor does the target under it. */
@@ -159,13 +163,20 @@ const NESTED_FRAMES = Object.fromEntries(
 function fakeLeg(o: Fake = {}) {
   let s: LabState;
   let front = 'dev.averi.lab';
-  let [left, reads] = [0, 0];
+  let [left, reads, now] = [0, 0, 0];
+  let late: { due: number; events: LabState['events'] }[] = [];
   const files = new Map<string, string | Buffer>();
   const launches: string[] = [];
   const within = (f: typeof rect, x: number, y: number) => x >= f.x && x < f.x + f.width && y >= f.y && y < f.y + f.height;
   const tap = (tag: string) => s.events.push({ kind: 'tap', tag, at: 0 });
   /** A tap as the measured cells log it: the status bar's or the full-bleed control's, or a nested row's. */
   const press = (x: number, y: number) => {
+    const had = s.events.length;
+    pressNow(x, y);
+    const by = o.lateBy?.(`${x},${y}`) ?? 0;
+    if (by > 0) late.push({ due: now + by, events: s.events.splice(had) });
+  };
+  const pressNow = (x: number, y: number) => {
     if (front !== 'dev.averi.lab' || o.loses?.(`${x},${y}`)) return;
     if (TOP_CELLS.includes(s.cell) && o.bar !== undefined && y < o.bar.y) {
       if (left < (o.bar.leaves ?? 0)) {
@@ -209,8 +220,9 @@ function fakeLeg(o: Fake = {}) {
       launches.push(cell);
       if (o.cold && launches.length === 1) throw new Error('the app did not report ready within 10 s');
       front = 'dev.averi.lab';
+      late = [];
       const tags = Object.values(SECURE_CELLS).find((c) => c.cell === cell)?.tags ?? [];
-      const screen = cell.endsWith('-landscape') ? { ...rect, width: 874, height: 402 } : rect;
+      const screen = cell.endsWith('-landscape') && !(o.staysUpright && launches.filter((c) => c === cell).length > 1) ? { ...rect, width: 874, height: 402 } : rect;
       s = {
         cell,
         ready: true,
@@ -228,7 +240,11 @@ function fakeLeg(o: Fake = {}) {
       } as unknown as LabState;
       return s;
     },
-    state: async () => structuredClone(s),
+    async state() {
+      for (const l of late.filter((x) => x.due <= now)) s.events.push(...l.events);
+      late = late.filter((x) => x.due > now);
+      return structuredClone(s);
+    },
     describeAll,
     trees: async () => [
       { source: 'wda', suffix: '.wda.json', payload: JSON.stringify(wdaTree()) },
@@ -248,14 +264,15 @@ function fakeLeg(o: Fake = {}) {
     wda: {
       source: async () => wdaTree(),
       front: async () => o.frontSaid ?? front,
-      async post(_route, body) {
+      async post(route, body) {
+        if (route === '/orientation') return 200;
         const { x, y } = (body as { actions: { actions: { x: number; y: number }[] }[] }).actions[0].actions[0];
         drag(x, y);
         return 200;
       },
     },
     write: (f, d) => void files.set(f, d),
-    wait: async () => {},
+    wait: async (ms) => void (now += ms),
   };
   return { leg, files, launches };
 }
@@ -366,6 +383,15 @@ describe('the legs over a fake lab', () => {
     expect(turned.missing[0]).toBe('insets idb up-above: sent from 201,842, seen at 842,201');
   });
 
+  it("a219: the tap that tells idb's points is sent again when lost or late, its late line no drag's", async () => {
+    let sent = 0;
+    for (const o of [{ loses: () => sent++ % 2 === 0 }, { lateBy: () => 700 }]) {
+      const a = await measure('a219', fakeLeg(o).leg, { apps: ['native'], drags: true });
+      expect(a.missing).toEqual([]);
+      expect((a.readings as { drags: unknown[] }[]).map((x) => x.drags.length)).toEqual([12, 12]);
+    }
+  });
+
   it("a219: idb's read failing loses its tree alone, the insets and the drags are read", async () => {
     const a = await measure('a219', fakeLeg({ noIdb: true }).leg, { apps: ['native'], drags: true });
     expect(a.missing).toEqual(['insets', 'insets-landscape'].map((c) => `${c} idb tree: No translation object returned`));
@@ -427,6 +453,12 @@ describe('a245: which of two overlapping controls takes the tap', () => {
     expect(dead).toHaveLength(NESTED_TAGS.length * 2);
   });
 
+  it("a clear tap logged late and sent again is never the centre tap's", async () => {
+    const a = await run({ lateBy: (at) => (at.startsWith('81,') ? 700 : 0) });
+    expect(a.missing).toEqual([]);
+    expect((a.readings as { tag: string; took: string }[]).map((r) => r.took)).toEqual(NESTED_TAGS.map((t) => (t.endsWith('beneath') ? 'the target' : 'the control')));
+  });
+
   it('a row not told is shown, a bounded number of them', async () => {
     const { leg, files } = fakeLeg({ dead: true });
     await measure('a245', leg, { apps: ['native'], drags: false });
@@ -485,6 +517,31 @@ describe("a243: whose is a tap at an iPad's top", () => {
   it('the tap that tells the orientation, and the one that tells whether the control still takes taps, are sent again when lost', async () => {
     let sent = 0;
     expect((await run({ bar: { y: 24 }, loses: (at) => at === '100,150' && sent++ % 2 === 0 })).missing).toEqual([]);
+  });
+
+  it("a line logged late is never the next point's, and tells that the app was not left", async () => {
+    const bar = await run({ bar: { y: 24 }, lateBy: (at) => (Number(at.split(',')[1]) < 24 ? 1200 : 0) });
+    for (const t of bar.readings.flatMap((r) => r.taps)) expect(t.took, t.at.join()).toBe(t.at[1] < 24 ? undefined : "the app's control");
+    const all = await run({ lateBy: () => 700, frontSaid: 'com.apple.springboard' });
+    expect(all.readings.flatMap((r) => r.taps).filter((t) => t.took !== undefined)).toEqual([]);
+    expect(all.missing).toHaveLength(2 * 21);
+  });
+
+  it('launched again and held the other way, a cell is measured no further', async () => {
+    const { missing, readings } = await run({ bar: { y: 5, mute: true }, staysUpright: true }, false);
+    expect(readings[0].taps).toEqual([]);
+    expect(missing).toHaveLength(21);
+    expect(missing[20]).toContain('held upright');
+  });
+
+  it('a point whose tap threw has the cell launched again before the next', async () => {
+    const { leg, launches } = fakeLeg({ loses: (at) => {
+      if (at === '36,4') throw new Error('idb failed');
+      return false;
+    } });
+    const a = await measure('a243', leg, { apps: ['native'], drags: false, upright: true });
+    expect(a.missing[0]).toBe('top-control clock 36,4: idb failed');
+    expect(launches.filter((c) => c === 'top-control')).toHaveLength(2);
   });
 
   it('a point not told is shown, a bounded number of them in each cell', async () => {

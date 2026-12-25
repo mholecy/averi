@@ -38,7 +38,7 @@ export function keep(from: string, to: string, subs: readonly Sub[]): number {
 
 /**
  * How much a leg's folder holds: what its answer, or its capture's manifest, says is missing, how many it read, and how
- * many of the taps in its readings were told whose they were (measure-ios.ts's `a243`: a reading is a whole cell of them).
+ * many of the taps in its readings were told whose they were (`measure-ios.ts#a243`: a reading is a whole cell of them).
  */
 function measuredIn(dir: string): { missing: number; readings: number; taps: number } {
   const said = (file: string) => {
