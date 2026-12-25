@@ -288,11 +288,7 @@ async function runOnce(s: Scenario, r: number): Promise<Run> {
     return { repeat: r, status: 'failed', ...measure({ calls: [], sleeps: [] }, 0, 0), reply, window: { calls: [], sleeps: [] } };
   }
   const cpu = process.cpuUsage();
-  recorder.begin();
-  const t0 = performance.now();
-  const reply = await call(s.tool, s.args);
-  const wallMs = performance.now() - t0;
-  const window = recorder.end();
+  const { value: reply, window, wallMs } = await recorder.timed(() => call(s.tool, s.args));
   const used = process.cpuUsage(cpu);
   const status: Status = s.ok(reply) ? 'ok' : s.unavailable?.test(reply) === true ? 'unavailable' : 'failed';
   return { repeat: r, status, ...measure(window, wallMs, (used.user + used.system) / 1000), reply: reply.slice(0, 2_000), window };

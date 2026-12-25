@@ -7,7 +7,8 @@
  * query, `Promise.all` of `defaults write`): `deviceMs` is what the calls cost added up — the work a D row could remove —
  * and `deviceBusyMs` the wall-clock time during which at least one was open, which is what the agent waited for.
  * Slept time is the same union over averi's sleeps (src/util/sleep.ts): the wall-clock time during which a sleep was
- * pending, so two sleeps that overlap are not counted twice against the call's wall clock.
+ * pending, so two sleeps that overlap are not counted twice against the call's wall clock. What neither explains is
+ * `unaccountedMs`: the wall clock less the one union of calls and sleeps, since those overlap too.
  */
 
 /** A process or HTTP request averi started during a measured call, on the harness's clock (performance.now()). */
@@ -57,6 +58,12 @@ export interface Measured {
   hostMs: number;
   sleeps: number;
   sleptMs: number;
+  /**
+   * The wall clock with no call and no sleep open: averi's own work between them, and the MCP round trip. `cpuMs` is
+   * read beside it and never taken off it, for the process also computes while a call is open. Not clamped: a negative
+   * one says the window outran its wall clock (instrument.ts#Recorder.timed keeps it from that).
+   */
+  unaccountedMs: number;
 }
 
 export interface Spread {
@@ -78,6 +85,8 @@ export interface Summary {
   hostMs?: Spread;
   sleeps?: Spread;
   sleptMs?: Spread;
+  /** Undefined too in a results JSON written before it was measured. */
+  unaccountedMs?: Spread;
 }
 
 /** The length of the union of the intervals. */
@@ -125,10 +134,11 @@ export function measure(window: Window, wallMs: number, cpuMs: number): Measured
     hostMs: sum(host.map(length)),
     sleeps: window.sleeps.length,
     sleptMs: busyMs(window.sleeps),
+    unaccountedMs: wallMs - busyMs([...window.calls, ...window.sleeps]),
   };
 }
 
-const NUMBERS = ['wallMs', 'cpuMs', 'deviceCalls', 'deviceMs', 'deviceBusyMs', 'hostCalls', 'hostMs', 'sleeps', 'sleptMs'] as const;
+const NUMBERS = ['wallMs', 'cpuMs', 'deviceCalls', 'deviceMs', 'deviceBusyMs', 'hostCalls', 'hostMs', 'sleeps', 'sleptMs', 'unaccountedMs'] as const;
 
 /**
  * N runs of one scenario: how many ended how, and the median and range of each number over the ok runs — a failed

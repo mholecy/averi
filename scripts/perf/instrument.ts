@@ -16,7 +16,7 @@ import type { DeviceCall, Sleep, Window } from './stats.js';
  *   `syncBuiltinESMExports()` into every ESM `import { execFile }` of it — the technique
  *   scripts/differential/fake-device.ts uses to replace the device; here the real one is kept and only timed.
  * - WebDriverAgent: its HTTP goes through the global `fetch` (src/adapters/wda.ts#defaultFetch reads it per call);
- *   `recordingFetch` wraps that. The xcodebuild that serves WDA is a long-running `spawn`, a server and not a call, and
+ *   `recordingFetch` wraps that, and a request lasts until its body is read. The xcodebuild that serves WDA is a long-running `spawn`, a server and not a call, and
  *   is not counted.
  * - The idb helper (D7a): a call it serves is no process — it is published on src/adapters/idb.ts's diagnostics
  *   channels, and `recordHelperCalls` records it as the `idb` call it stands for (`idb ui describe-all`,
@@ -68,14 +68,28 @@ export class Recorder {
     };
   }
 
-  /** A call begins; the returned function ends it. Outside a window both do nothing. */
-  call(kind: string, label: string, via?: 'helper'): (ok: boolean) => void {
+  /**
+   * One measured run: what it gave, its window, and the wall clock from before the window opened to after it closed, so
+   * a call or sleep cut off at the window's end never outlasts the wall clock.
+   */
+  async timed<T>(run: () => Promise<T>): Promise<{ value: T; window: Window; wallMs: number }> {
+    const from = this.now();
+    this.begin();
+    const value = await run();
+    const window = this.end();
+    return { value, window, wallMs: this.now() - from };
+  }
+
+  /**
+   * A call begins; the returned function ends it, or with no outcome opens it again (a response whose body is now being
+   * read). The last end stands. Outside a window both do nothing.
+   */
+  call(kind: string, label: string, via?: 'helper'): (ok?: boolean) => void {
     if (!this.open) return () => undefined;
     const entry: OpenCall = { kind, label, startMs: this.now(), ...(via ? { via } : {}) };
     this.calls.push(entry);
     return (ok) => {
-      if (entry.endMs !== undefined) return;
-      entry.endMs = this.now();
+      entry.endMs = ok === undefined ? undefined : this.now();
       entry.ok = ok;
     };
   }
@@ -147,7 +161,7 @@ export function recordingExecFile(original: typeof ExecFileFn, rec: Recorder): t
  * returns the unsubscribe. The end is published with the start's own object, so that object keys the record.
  */
 export function recordHelperCalls(rec: Recorder): () => void {
-  const open = new WeakMap<object, (ok: boolean) => void>();
+  const open = new WeakMap<object, ReturnType<Recorder['call']>>();
   const onStart = (m: unknown) => {
     const { kind, label } = classify('idb', (m as IdbHelperCall).argv);
     open.set(m as object, rec.call(kind, label, 'helper'));
@@ -169,13 +183,35 @@ function fetchLabel(input: unknown, init?: { method?: string }): string {
   return `wda ${method.toUpperCase()} ${path}`;
 }
 
-/** fetch with every request recorded as a WebDriverAgent call — averi fetches nothing else. */
+/** The methods a response's body is read with (averi's own reads: src/adapters/wda.ts, src/adapters/wda-runner.ts). */
+const BODY_READS = ['json', 'text', 'arrayBuffer'] as const;
+
+/**
+ * fetch with every request recorded as a WebDriverAgent call — averi fetches nothing else. The headers answer at once
+ * where a tree's body takes its time, so the call ends when the body has been read, or not ok where the reading failed;
+ * a body nobody reads (a refused status) cost what its headers did, and the call ends there.
+ */
 export function recordingFetch(original: typeof fetch, rec: Recorder): typeof fetch {
   return async (input, init) => {
     const done = rec.call('wda', fetchLabel(input, init));
     try {
       const r = await original(input, init);
       done(true);
+      for (const name of BODY_READS) {
+        const read = r[name].bind(r) as () => Promise<unknown>;
+        const timedRead = async () => {
+          done();
+          try {
+            const body = await read();
+            done(true);
+            return body;
+          } catch (e) {
+            done(false);
+            throw e;
+          }
+        };
+        Object.assign(r, { [name]: timedRead });
+      }
       return r;
     } catch (e) {
       done(false);

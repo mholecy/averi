@@ -79,6 +79,7 @@ describe('reportTable — the text table under the run\'s header line', () => {
     hostMs: sp(0),
     sleeps: sp(1),
     sleptMs: sp(300),
+    unaccountedMs: sp(200),
   };
   const ocr: Summary = { runs: 1, statuses: { unavailable: 1 } };
   const none = { screenshots: 0, stalls: 0, failed: 0, stallFreeRuns: 1 };
@@ -93,10 +94,15 @@ describe('reportTable — the text table under the run\'s header line', () => {
         { thresholdMs: 900, screenshots: 0, stalls: 0, failed: 0, byLabel: {} },
       ),
     ).toEqual([
-      'scenario            ok/runs  wall ms med [min–max]  dev calls  dev ms  dev busy  slept ms  sleeps  host ms  cpu ms',
-      'tap            1/2 1 failed        1000 [900–1100]          3     600       500       300       1        0      50',
-      'ocr       0/1 1 unavailable                      —          —       —         —         —       —        —       —',
+      'scenario            ok/runs  wall ms med [min–max]  dev calls  dev ms  dev busy  slept ms  sleeps  host ms  cpu ms  unacc ms',
+      'tap            1/2 1 failed        1000 [900–1100]          3     600       500       300       1        0      50       200',
+      'ocr       0/1 1 unavailable                      —          —       —         —         —       —        —       —         —',
     ]);
+  });
+  it('dashes the unaccounted time of a JSON written before it was measured', () => {
+    const { unaccountedMs: _, ...older } = tap;
+    const [head, row] = reportTable([{ id: 'tap', summary: older, stalls: none }], { thresholdMs: 900, screenshots: 0, stalls: 0, failed: 0, byLabel: {} });
+    expect([head.endsWith('  cpu ms  unacc ms'), row.endsWith('      50         —')]).toEqual([true, true]);
   });
   it('adds the stall columns when screenshots were taken, even with no stall', () => {
     const [head] = reportTable([{ id: 'screenshot', summary: tap, stalls: { ...none, screenshots: 3 } }], { thresholdMs: 900, screenshots: 3, stalls: 0, failed: 0, byLabel: { 'idb screenshot': { screenshots: 3, stalls: 0, failed: 0 } } });
@@ -114,8 +120,8 @@ describe('reportTable — the text table under the run\'s header line', () => {
         byLabel: { 'simctl io screenshot': { screenshots: 10, stalls: 2, failed: 0, okMs: sp(400, 380, 420), stallMs: sp(1400, 1390, 1410) } },
       }),
     ).toEqual([
-      'scenario         ok/runs  wall ms med [min–max]  dev calls  dev ms  dev busy  slept ms  sleeps  host ms  cpu ms  shots/stalls  stall-free wall med (runs)',
-      'screenshot  1/2 1 failed        1000 [900–1100]          3     600       500       300       1        0      50          10/2                     950 (3)',
+      'scenario         ok/runs  wall ms med [min–max]  dev calls  dev ms  dev busy  slept ms  sleeps  host ms  cpu ms  unacc ms  shots/stalls  stall-free wall med (runs)',
+      'screenshot  1/2 1 failed        1000 [900–1100]          3     600       500       300       1        0      50       200          10/2                     950 (3)',
       'simctl io screenshot: 2 stalls (> 900 ms) in 10 calls, 20.0 % · ok calls 400 [380–420] ms · stalls 1400 [1390–1410] ms',
     ]);
   });

@@ -52,7 +52,22 @@ describe('measure — one window of one tool call', () => {
       hostMs: 200,
       sleeps: 2,
       sleptMs: 552,
+      // Open: 0–950 (a sleep spans 300–852, the calls the rest) and 1000–1200.
+      unaccountedMs: 150,
     });
+  });
+
+  const call = (startMs: number, endMs: number) => ({ kind: 'adb', label: 'adb shell', startMs, endMs, ok: true });
+  const sleep = (startMs: number, endMs: number) => ({ ms: endMs - startMs, caller: 'src/ui-tree/read-tree.ts:306', startMs, endMs });
+  it('counts a call and a sleep that overlap once in what is accounted for', () => {
+    // Open 0–400 and 500–600: 500 of the 1000.
+    expect(measure({ calls: [call(0, 300), call(500, 600)], sleeps: [sleep(200, 400)] }, 1000, 0)).toMatchObject({ deviceBusyMs: 400, sleptMs: 200, unaccountedMs: 500 });
+  });
+  it('leaves the CPU out of it: a tree parsed while a call was open is no time of its own', () => {
+    expect(measure({ calls: [call(0, 900)], sleeps: [] }, 1000, 400)).toMatchObject({ cpuMs: 400, unaccountedMs: 100 });
+  });
+  it('shows a window that outran its wall clock as negative, rather than hide the harness\'s fault', () => {
+    expect(measure({ calls: [call(0, 1010)], sleeps: [] }, 1000, 0).unaccountedMs).toBe(-10);
   });
 });
 
@@ -69,6 +84,7 @@ describe('summarize — N repeats of one scenario', () => {
     hostMs: 0,
     sleeps: 1,
     sleptMs,
+    unaccountedMs: wallMs / 10,
   });
 
   it('reports the median and the spread of the ok runs, and how many there were of each status', () => {
@@ -80,6 +96,7 @@ describe('summarize — N repeats of one scenario', () => {
       deviceCalls: { median: 4, min: 4, max: 5 },
       sleptMs: { median: 500, min: 500, max: 1000 },
       deviceMs: { median: 550 },
+      unaccountedMs: { median: 110, min: 100, max: 140 },
     });
   });
 
