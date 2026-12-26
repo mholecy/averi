@@ -338,7 +338,7 @@ describe('acquireLock — two real processes starting together (A193 review)', (
       for (let i = 1; i < TRIALS; i += 2) writeFileSync(join(dir, `lock-${i}`), JSON.stringify(holder({ token: `dead-${i}`, heartbeatAt: Date.now() - 10 * STALE_MS })));
       // Both processes past node's and tsx's start before the first trial.
       const first = Date.now() + 4_000;
-      const race = () => promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/helpers/lock-racer.ts', dir, String(first), String(TRIALS), '150', '60'], { cwd: ROOT });
+      const race = () => promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/helpers/lock-racer.ts', dir, String(first), String(TRIALS), '150'], { cwd: ROOT });
       const [a, b] = await Promise.all([race(), race()]);
       const ra = JSON.parse(a.stdout) as string[];
       const rb = JSON.parse(b.stdout) as string[];
