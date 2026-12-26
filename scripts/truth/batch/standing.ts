@@ -146,6 +146,14 @@ export function standingSelection<G extends string>(o: Pick<StandingOptions, 'ar
 /** cases.ts#stepOutcome's word for a rejudge that exited 1 having judged. */
 const REJUDGE_FAILED = 'DONE';
 
+const NONE_OK = /^# Live golden: (\d+) cases, 0 ok\b(?:.*, (\d+) skipped\b)?/;
+
+/** The cases judged where none came out ok, 0 where one did. */
+function judgedNoneOk(header: string | undefined): number {
+  const [, cases, skipped] = NONE_OK.exec(header ?? '') ?? [];
+  return cases === undefined ? 0 : Number(cases) - Number(skipped ?? 0);
+}
+
 /** The reasons file and the exit code must agree: one missing or at odds is INCONCLUSIVE, never a PASS. */
 export function liveVerdictLine(
   label: string,
@@ -164,6 +172,8 @@ export function liveVerdictLine(
   if (word !== 'OK' && word !== REJUDGE_FAILED) return line('INCONCLUSIVE', `main's rejudge ${o.rejudge.why}`);
   const code = word === 'OK' ? 0 : 1;
   if (failures === undefined) return line('INCONCLUSIVE', `main's rejudge exit ${code}, its failure reasons unread (${name}.rejudge.json): read ${name}.rejudge.txt`);
+  const noneOk = judgedNoneOk(header);
+  if (word === 'OK' && failures.length === 0 && noneOk > 0) return line('INCONCLUSIVE', `main's rejudge exit 0, but none of its ${noneOk} judged case(s) is ok${said}`);
   if (word === 'OK' && failures.length === 0) return line('PASS', `main's rejudge exit 0${said}`);
   if (word === REJUDGE_FAILED && failures.length > 0) return line('FAIL', `main's rejudge exit 1 — ${failures.join('; ')}${said}`);
   const named = failures.length === 0 ? 'none' : failures.join('; ');

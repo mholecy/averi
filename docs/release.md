@@ -176,9 +176,9 @@ line is a label, not a gate: record it.
 **A `loud` count above 0 does not fail a native block.** A LOUD case is one where the app's model does not hold what the
 case asked and averi said so (an error, or `NOT verified`): honest, not a pass of that case, and not counted against the
 run by `summarize`. `LOUD (no-refusal)` is an error that is no refusal averi words, where the case expects one: read its
-reply. Two LOUD kinds do fail it there: a case whose app wrote no state (class `no-state`, the `NO FIRST STATE` line)
-and the carousel's hedged ceiling when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): … fewer than …
-judged`) is a LOUD, said in the record.
+reply. A block with cases judged and none of them ok is INCONCLUSIVE, so the run exits 3. Two LOUD kinds do fail it
+there: a case whose app wrote no state (class `no-state`, the `NO FIRST STATE` line) and the carousel's hedged ceiling
+when it is a MISMATCH. Its unjudged form (`LOUD (hedged ceiling): … fewer than … judged`) is a LOUD, said in the record.
 
 **In the `react-native` block a LOUD fails the gate** unless live-known.ts lists it, as `tap:rn-wrapper.O` is (ADR 0015
 residual 6). A false refusal of a tap is a LOUD, and it is how that app's cases read when averi mistakes a View's own

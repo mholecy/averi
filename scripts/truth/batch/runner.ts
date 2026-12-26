@@ -56,7 +56,6 @@ export type Need = 'ios' | 'android' | (string & {});
 
 export interface NeedCtx {
   bounded: Run;
-  head: string;
   labDir: string;
   config: BatchConfig;
   fs: BatchFs;
@@ -105,7 +104,6 @@ export interface BlockCtx<K = unknown> {
   readonly id: string;
   readonly dir: string;
   readonly labDir: string;
-  readonly head: string;
   readonly config: BatchConfig;
   readonly fs: BatchFs;
   readonly knobs: K;
@@ -502,7 +500,7 @@ class BatchRun<K> {
       this.recordCall({ need, phase, at: timeOf(this.io.clock()), cmd, args, secs: call.secs, result });
       return result;
     };
-    return { bounded, head: this.startedOn, labDir: this.dirs[LAB], config: this.config, fs: this.io.fs, step: (w, t) => this.log.step(w, t) };
+    return { bounded, labDir: this.dirs[LAB], config: this.config, fs: this.io.fs, step: (w, t) => this.log.step(w, t) };
   }
 
   private recordCall(c: NeedCall): void {
@@ -548,7 +546,6 @@ class BatchRun<K> {
       id: b.id,
       dir,
       labDir: this.dirs[LAB],
-      head: this.startedOn,
       config: this.config,
       fs: io.fs,
       knobs: this.knobs,

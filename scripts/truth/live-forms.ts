@@ -212,7 +212,7 @@ export const judgeUnderSheet =
     const { said, times } = remedyUnderSheet(reply, source);
     if (times > 1) return { outcome: 'LOUD', kind, why: `not tapped, nothing fired, but "close it first" said ${times} times: ${short(reply)}` };
     if (said === undefined) return { outcome: 'LOUD', kind, why: `not tapped, nothing fired, but no "close it first": ${short(reply)}` };
-    return { outcome: 'ok', kind, why: `not tapped, nothing fired; ${said}: ${short(reply)}` };
+    return refusedOk(reply, { outcome: 'ok', kind, why: `not tapped, nothing fired; ${said}: ${short(reply)}` });
   };
 
 export const judgeMissUnderSheet =
@@ -230,7 +230,7 @@ export const judgeMissUnderSheet =
     const { said, times } = remedyUnderSheet(reply, source);
     if (times > 1) return { outcome: 'LOUD', kind, why: `failed, nothing fired, but "close it first" said ${times} times: ${firstLine(reply)}` };
     if (said === undefined) return { outcome: 'LOUD', kind, why: `failed, nothing fired, but no "close it first": ${firstLine(reply)}` };
-    return { outcome: 'ok', kind, why: `failed, nothing fired; ${said}: ${firstLine(reply)}` };
+    return refusedOk(reply, { outcome: 'ok', kind, why: `failed, nothing fired; ${said}: ${firstLine(reply)}` });
   };
 
 /**

@@ -22,7 +22,8 @@ Amended 2026-11-11 (A34: each live block of the standing lab batch a bound that 
 Amended 2026-11-13 (A35: this ADR's display rule, display 0's block, becomes every `dumpsys window` read's, proven on a
 real two-display capture; a dump with no display 0 now reads nothing; implemented on `feat/a35-two-display`).
 Amended 2026-12-23 (A234: Gate B's last block drives the React Native lab app, and a LOUD not filed fails it).
-Amended 2026-12-26 (the standing lab runs hold the checkout to the commit they started on).
+Amended 2026-12-26 (the standing lab runs hold the checkout to the commit they started on; an expected refusal must be
+one averi words, and a live block with no case ok is INCONCLUSIVE).
 
 ## Context
 
@@ -1035,3 +1036,12 @@ named.
 step. Once it is lost, the blocks not yet run are INCONCLUSIVE, the `checkout:` line is too, and the run exits 3; putting
 the commit back does not clear it. Verdicts already given stay in the SUMMARY. The other batches leave it off, for a
 measurement may rewrite its committed records. A change made and undone within one block is not seen.
+
+**The same day: a broken averi no longer reads as a refusal.** Where a case expects a refusal, the live judges took any
+reply that claimed nothing for one, so a crash passed. Now it must be a refusal averi words
+(`scripts/truth/replies.ts#refusalSaid`): a thrown call or an internal error is a MISMATCH (`harness-fault`), any other
+error a LOUD (`no-refusal`). A wait or an assert whose last tree read failed is no refusal either, as it would fail
+whatever lay on the screen. That re-judges four committed idb verdicts from ok to LOUD, all of runs where idb's
+describe-all did fail: k6 in ios-forms-r8-l2-1.json, and `tap:blur-menu.A` in ios-vis-r8-l4-3.json,
+ios-vis-r9-l4w-1.json and ios-vis-r9-final-1.json. A LOUD does not fail a native block, so a live block with cases judged
+and none ok is INCONCLUSIVE (`scripts/truth/batch/standing.ts#liveVerdictLine`).

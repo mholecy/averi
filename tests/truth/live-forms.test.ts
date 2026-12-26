@@ -1130,4 +1130,12 @@ describe('a broken averi where a forms case expects a refusal, the app left as t
     const { launched } = k('c1');
     expect(judgeUnderSheet('name')(launched, [FAULT], 'uiautomator', launched)).toMatchObject(fault);
   });
+
+  it('a miss beneath the sheet whose last tree read failed: LOUD no-refusal, though idb can say no more than not found', () => {
+    const { launched } = k('c1');
+    const unread = 'ERROR Timed out after 5000ms waiting for element id:"lab.form-picker.name" to appear\n  (last UI tree read failed: idb: no companion)';
+    for (const judge of [judgeUnderSheet('name'), judgeMissUnderSheet('name')]) {
+      expect(judge(launched, [unread], 'idb', launched)).toMatchObject({ outcome: 'LOUD', cls: 'no-refusal' });
+    }
+  });
 });

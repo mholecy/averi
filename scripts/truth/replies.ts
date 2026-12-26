@@ -301,12 +301,14 @@ const REFUSED = [
   /\bwas not tapped\b/,
   /\bNeither back nor the tap was sent\b/,
   /\bto hide the soft keyboard covering .*, but it is still up\b/,
-  /^ERROR Timed out after \d+ms(?::| waiting for element) /,
+  /^ERROR (?:After [^\n]*: )?Timed out after \d+ms(?::| waiting for element) /,
   /^ERROR fill: typed .* but the field shows /,
 ] as const;
 
+/** False where averi could not read the tree: such a wait or assert would fail whatever lies on the screen. */
 export const refusalSaid = (reply: string): boolean =>
-  ASSERTS_FAILED.test(reply) || scrollVerdictSaid(reply) || (isError(reply) && (refusedUnsentSaid(reply) || REFUSED.some((words) => words.test(reply))));
+  !reply.includes(READ_FAILED) &&
+  (ASSERTS_FAILED.test(reply) || scrollVerdictSaid(reply) || (isError(reply) && (refusedUnsentSaid(reply) || REFUSED.some((words) => words.test(reply)))));
 
 const UNTRIED_SIDES = EDGES.map(untriedSideText);
 export const untriedSideSaid = (reply: string) => UNTRIED_SIDES.some((words) => reply.includes(words));

@@ -177,7 +177,7 @@ describe('live.ts --rejudge over the committed visibility records', () => {
     ['android-rn-r7final-1.json', 'forms,visibility', { cases: 9, ok: 9, loud: 0, mismatches: 0 }],
     ['android-rn-r7final-2.json', 'forms,visibility', { cases: 9, ok: 9, loud: 0, mismatches: 0 }],
     ['android-rn-r7final-3.json', 'forms,visibility', { cases: 9, ok: 9, loud: 0, mismatches: 0 }],
-    ['ios-forms-r8-l2-1.json', 'forms', { cases: 4, ok: 4, loud: 0, mismatches: 0 }],
+    ['ios-forms-r8-l2-1.json', 'forms', { cases: 4, ok: 3, loud: 1, mismatches: 0 }],
     ['ios-forms-r8-l2-2.json', 'forms', { cases: 4, ok: 4, loud: 0, mismatches: 0 }],
     ['ios-forms-r8-l2-3.json', 'forms', { cases: 4, ok: 4, loud: 0, mismatches: 0 }],
     ['android-vis-r14-le1.json', 'visibility', { cases: 6, ok: 6, loud: 0, mismatches: 0 }],
@@ -582,33 +582,33 @@ describe('live.ts --rejudge over the committed iOS records of L4\'s fix before i
     expect(unknown.sort()).toEqual(['scroll:blur-menu.C', 'scroll:blur-menu.C', 'scroll:blur-menu-grouped.C', ...BLUR_WDA].sort());
     expect(code).toBe(1);
   });
-  it('ios-vis-r8-l4-3.json: idb\'s tap of A ok by a timeout, so FIXED; nothing else not ok unknown', { timeout: 60_000 }, async () => {
+  it('ios-vis-r8-l4-3.json: idb\'s tap of A LOUD, its last tree read failed; nothing else not ok unknown', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-vis-r8-l4-3.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 40 cases, 14 ok, 2 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
-    expect(out).toMatch(/^- ok tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
-    expect(out).toContain('FIXED, not intermittent — strike off live-known.ts: idb tap:blur-menu.A\n');
+    expect(out).toMatch(/^# Live golden: 40 cases, 13 ok, 3 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- LOUD \(no-refusal\) tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
+    expect(out).not.toContain('FIXED');
     expect(code).toBe(1);
   });
 });
 
 describe('live.ts --rejudge over the first committed iOS record of L4\'s remaining half', () => {
-  it('ios-vis-r9-l4w-1.json: idb\'s tap of A ok by a timeout, so FIXED; W tapped under both sources', { timeout: 60_000 }, async () => {
+  it('ios-vis-r9-l4w-1.json: idb\'s tap of A LOUD, its last tree read failed; W tapped under both sources', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-vis-r9-l4w-1.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 40 cases, 16 ok, 0 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
-    expect(out).toMatch(/^- ok tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
+    expect(out).toMatch(/^# Live golden: 40 cases, 15 ok, 1 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- LOUD \(no-refusal\) tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
     expect(out.match(/^- ok tap:blur-menu\.W blur-menu: tap W \(open\): fires it alone — Tapped id:"lab\.blur-menu\.W"$/gm)).toHaveLength(2);
-    expect(out).toContain('FIXED, not intermittent — strike off live-known.ts: idb tap:blur-menu.A\n');
+    expect(out).not.toContain('FIXED');
     expect(code).toBe(1);
   });
 });
 
 describe('live.ts --rejudge over the first committed iOS record of round 9\'s final device check', () => {
-  it('ios-vis-r9-final-1.json: idb\'s tap of A ok by a timeout, so FIXED; W tapped under both sources', { timeout: 60_000 }, async () => {
+  it('ios-vis-r9-final-1.json: idb\'s tap of A LOUD, its last tree read failed; W tapped under both sources', { timeout: 60_000 }, async () => {
     const { code, out } = await rejudgeInProcess('ios-vis-r9-final-1.json', 'visibility');
-    expect(out).toMatch(/^# Live golden: 40 cases, 16 ok, 0 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
-    expect(out).toMatch(/^- ok tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
+    expect(out).toMatch(/^# Live golden: 40 cases, 15 ok, 1 loud, 24 mismatches \(7 not known\), 0 skipped$/m);
+    expect(out).toMatch(/^- LOUD \(no-refusal\) tap:blur-menu\.A blur-menu: .*ERROR Timed out after 5000ms waiting for element id:"lab\.blur-menu\.A" to appear/m);
     expect(out.match(/^- ok tap:blur-menu\.W blur-menu: tap W \(open\): fires it alone — Tapped id:"lab\.blur-menu\.W"$/gm)).toHaveLength(2);
-    expect(out).toContain('FIXED, not intermittent — strike off live-known.ts: idb tap:blur-menu.A\n');
+    expect(out).not.toContain('FIXED');
     expect(code).toBe(1);
   });
 });
@@ -1135,9 +1135,26 @@ describe('a broken averi replayed over committed records, the app left as launch
     expect(lines.some((l) => l.startsWith('- MISMATCH (harness-fault) '))).toBe(true);
     expect(exitCode).toBe(1);
   });
-  it.each(RECORDS)('%s (--groups %s), every reply a failed host command: none ok, no refusal averi words', { timeout: 60_000 }, async (record, groups) => {
-    const { lines } = await broken(record, groups, 'ERROR Command failed (exit 1): idb ui tap 201 700');
+  it.each(RECORDS.flatMap(([record, groups]) => [
+    [record, groups, 'ERROR Command failed (exit 1): idb ui tap 201 700'],
+    [record, groups, 'ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear\n  (last UI tree read failed: Command failed (exit 1): idb ui describe-all)'],
+    [record, groups, '1/1 asserts FAILED\nFAIL  element id:"lab.x" exists — not found within 3 s (last UI tree read failed: idb: no companion)'],
+  ] as const))('%s (--groups %s), every reply %s: none ok, no refusal averi words', { timeout: 60_000 }, async (record, groups, reply) => {
+    const { lines } = await broken(record, groups, reply);
     expect(lines.filter((l) => l.startsWith('- ok') || l.includes('(harness-fault)'))).toEqual([]);
     expect(lines.some((l) => l.startsWith('- LOUD (no-refusal) '))).toBe(true);
+  });
+  it('the React Native record, one call each in turn a wait whose last tree read failed: every such run fails', { timeout: 60_000 }, async () => {
+    const recorded = JSON.parse(readFileSync(resolve(ROOT, pathOf('a234-react-native/android-rn.json')), 'utf8')) as RunRecord;
+    const reply = 'ERROR Timed out after 5000ms waiting for element id:"lab.x" to appear\n  (last UI tree read failed: Command failed (exit 1): adb exec-out uiautomator dump)';
+    const passed: string[] = [];
+    const single = recorded.results.filter((r) => r.skip === undefined && r.replies.length === 1);
+    expect(single.length).toBeGreaterThan(12);
+    for (const one of single) {
+      const results = recorded.results.map((r) => (r === one ? { ...r, replies: [reply], after: [], state: r.launched, late: undefined } : r));
+      const { exitCode } = await rejudgeRecord({ ...recorded, results }, 'x', { groups: ['forms', 'visibility', 'ensure', 'carousel'] });
+      if (exitCode === 0) passed.push(one.id);
+    }
+    expect(passed).toEqual([]);
   });
 });

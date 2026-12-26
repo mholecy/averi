@@ -10,7 +10,6 @@ import { GRADLE_STOP_SECS } from '../../../scripts/truth/batch/lab-build.js';
 import type { NeedCtx } from '../../../scripts/truth/batch/runner.js';
 import { CATALOG, LAB_SERIAL, labWorld, runOf, type LabWorld, type WorldOptions } from './lab-fakes.js';
 
-const HEAD = 'a'.repeat(40);
 let dir: string;
 let repo: string;
 let world: LabWorld;
@@ -28,17 +27,11 @@ afterEach(() => {
 });
 const fresh = (o: Omit<WorldOptions, 'dir'>) => (world = labWorld({ dir, ...o }));
 
-const lab = (head = HEAD, main = HEAD) => {
+const lab = () => {
   const run = runOf(world);
-  const all: Run = async (cmd, args, call) => {
-    if (cmd !== 'git') return run(cmd, args, call);
-    const said = args.join(' ');
-    const out = said.includes('--show-toplevel') ? `${repo}\n` : said.includes('refs/heads/main') ? `${main}\n` : said.includes('rev-parse') ? `${head}\n` : '';
-    return { code: 0, timedOut: false, signal: null, out, err: '' };
-  };
-  return { run: all, seen: run.seen };
+  return { run, seen: run.seen };
 };
-const ctx = (run: Run, env: Record<string, string> = {}): NeedCtx => ({ bounded: run, head: HEAD, labDir: join(dir, 'lab'), config: { out: join(dir, 'out'), repo, env, serial: LAB_SERIAL, androidHome: '/sdk' }, fs: nodeFs, step: () => {} });
+const ctx = (run: Run, env: Record<string, string> = {}): NeedCtx => ({ bounded: run, labDir: join(dir, 'lab'), config: { out: join(dir, 'out'), repo, env, serial: LAB_SERIAL, androidHome: '/sdk' }, fs: nodeFs, step: () => {} });
 const kit = () => androidRn({ open: androidLab({ settle: async () => {} }).open, secs: 1234, jvms: [] });
 type Spec = { check(c: NeedCtx): Promise<{ ok: boolean; why?: string }>; alive(c: NeedCtx): Promise<unknown> };
 const need = (k: ReturnType<typeof kit>) => k.need as Spec;
@@ -86,22 +79,10 @@ describe('nothing installed or built where it may not be', () => {
     expect(world.calls.every((c) => c.endsWith('emu avd name'))).toBe(true);
   });
 
-  it('the checkout moved off main since the run began', async () => {
-    const { run } = lab('b'.repeat(40));
-    expect(await need(kit()).check(ctx(run))).toMatchObject({ ok: false, why: expect.stringContaining("is not main's") });
-    expect(built()).toEqual([]);
-  });
-
   it('a stale catalog', async () => {
     fresh({ buildFails: 'catalog' });
     const { run } = lab();
     expect(await need(kit()).check(ctx(run))).toMatchObject({ ok: false, why: expect.stringContaining('stale or unchecked') });
-    expect(built()).toEqual([]);
-  });
-
-  it('main and the checkout both moved to another commit since the run began', async () => {
-    const { run } = lab('b'.repeat(40), 'b'.repeat(40));
-    expect(await need(kit()).check(ctx(run))).toEqual({ ok: false, why: "the checkout's HEAD (bbbbbbbb) is not the commit the run started on (aaaaaaaa) — rerun" });
     expect(built()).toEqual([]);
   });
 
