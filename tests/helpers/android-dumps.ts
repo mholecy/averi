@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import type { Round } from '../../scripts/perf/keyboard-rounds.js';
 import { parseUiautomatorXml } from '../../src/adapters/android-tree-dialect.js';
 import { panelsBeyond, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
 import type { KeyboardPanels, Rect, UiNode } from '../../src/adapters/types.js';
@@ -138,3 +140,18 @@ function screenXml(body: string): string {
 </node>
 </hierarchy>`;
 }
+
+/** The api36 fixture is a freshly booted AVD that has shown no keyboard, so its insets list has no ime entry. */
+export const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
+
+export const STATUS_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_STATUS_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
+export const STATUS_36 = (frame: string, visible = 'true') =>
+  `        InsetsSource id=ab460000 type=statusBars frame=${frame} visible=${visible} flags= sideHint=TOP boundingRects=null`;
+export const NAV_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_NAVIGATION_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
+export const STATUS_33_SHOWN = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
+export const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
+
+export const displaysLine = ([, state, band]: Round): string =>
+  state === 'shown' && band !== null
+    ? `        InsetsSource type=ITYPE_IME frame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visibleFrame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visible=true\n`
+    : '        InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false\n';

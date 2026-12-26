@@ -7,7 +7,7 @@ import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { treeScreen } from '../../src/ui-tree/usable-screen.js';
 import { seenOrderOf, type OrderSeen, type SeenOrder } from '../../src/ui-tree/seen-order.js';
-import { tagged } from '../helpers/covers.js';
+import { tagged, byId } from '../helpers/covers.js';
 import { iosTrees } from '../helpers/ios-trees.js';
 import { screenOf } from '../../src/ui-tree/geometry.js';
 import { node } from '../helpers/fake.js';
@@ -131,7 +131,6 @@ const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const truth = async (name: string) => readFile(new URL(`../fixtures/truth/ios-iphone17-ios27/${name}`, import.meta.url), 'utf8');
 const idb = async (name: string) => parseIdbDescribeAll(await truth(name));
 const wda = async (name: string) => parseWdaSource(await truth(name));
-const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
 const byLabel = (tree: UiNode, label: string) => [...everyNode(tree)].find((n) => n.label === label)!;
 const MODAL = JSON.parse(await readFile(new URL('../fixtures/idb-modal-listed-before-content.json', import.meta.url), 'utf8')) as { screens: Record<string, unknown[]> };
 

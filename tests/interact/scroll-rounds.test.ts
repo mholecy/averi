@@ -13,7 +13,7 @@ import { stackedLayers } from '../helpers/stacked-layers.js';
 import { emptyDialog, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { awaitingRender, readAdviceCarried } from '../../src/ui-tree/miss.js';
 import { containsPoint } from '../../src/ui-tree/geometry.js';
-import { BACK, coverOver, decided, drawnFor, failureOf, match, NO_BACK, play, resultOf, strokeCovers, strokesToward, treeOf, type Played, type Row } from '../helpers/rounds.js';
+import { BACK, coverOver, decided, drawnFor, failureOf, match, NO_BACK, play, resultOf, strokeCovers, strokesToward, treeOf, type Played, type Row, shifted } from '../helpers/rounds.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import type { KeyboardCover } from '../../src/ui-tree/keyboard-cover.js';
 
@@ -2390,8 +2390,6 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
   it('tabbar-floating under idb: the capture with T, R and F carried 1108 pt (as measured live) — the first stroke over the screen (699), the turned one touching down inside the list (391), where T and R were seen moving', () => {
     const LIST: Rect = { x: 0, y: 200, width: 402, height: 640 };
     const raw = readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/tabbar-floating.idb.json', import.meta.url), 'utf8');
-    const ROWS = new Set(['lab.tabbar-floating.T', 'lab.tabbar-floating.R', 'lab.tabbar-floating.F']);
-    const shifted = (n: UiNode, dy: number): UiNode => ({ ...n, ...(ROWS.has(n.identifier ?? '') && { rect: { ...n.rect, y: n.rect.y - dy } }), children: n.children.map((c) => shifted(c, dy)) });
     const idbRow = (offset: number): Row => {
       const tree = shifted(parseIdbDescribeAll(raw), offset);
       return { tree, found: [...everyNode(tree)].filter((n) => n.identifier === 'lab.tabbar-floating.R') };
@@ -2406,8 +2404,6 @@ describe('round — a WDA target\'s strokes go over its own scroll view', () => 
 
   describe('tabbar-floating under idb: R carried back under the header is no stop', () => {
     const raw = readFileSync(new URL('../fixtures/truth/ios-iphone17-ios27/tabbar-floating.idb.json', import.meta.url), 'utf8');
-    const ROWS = new Set(['lab.tabbar-floating.T', 'lab.tabbar-floating.R', 'lab.tabbar-floating.F']);
-    const shifted = (n: UiNode, dy: number): UiNode => ({ ...n, ...(ROWS.has(n.identifier ?? '') && { rect: { ...n.rect, y: n.rect.y - dy } }), children: n.children.map((c) => shifted(c, dy)) });
     const idbRow = (offset: number): Row => {
       const tree = shifted(parseIdbDescribeAll(raw), offset);
       return { tree, found: [...everyNode(tree)].filter((n) => n.identifier === 'lab.tabbar-floating.R') };

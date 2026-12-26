@@ -1,10 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { INPUT_SHOWN_COMMAND, TOUCHABLE_COMMAND, defaultDisplayFocus, panelsBeyond, parseFocusedWindow, parseImeInsets, parseInputShown, mayBeBackGesture, parseNavigationBand, parseSideGestureInsets, parseStatusBand, parseTouchableRegion, regionNotice, touchableRead, type TouchableRead } from '../../src/adapters/android-wm.js';
 import { inwardFromSideInset, type KeyboardWitness, type Rect } from '../../src/adapters/types.js';
 import { chooserInFocus } from '../../src/adapters/android-chooser.js';
-import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE } from '../helpers/android-dumps.js';
+import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, display, dumpsys, NAV_33, STATUS_33, STATUS_33_SHOWN, STATUS_36 } from '../helpers/android-dumps.js';
 
 const dumpOf = (cell: string): string => readFileSync(new URL(`../fixtures/truth/android-averi_lab-api33/${cell}.windows.txt`, import.meta.url), 'utf8');
 const SCREEN = { width: 1080, height: 2220 };
@@ -363,8 +362,6 @@ describe('the InsetsState readers: an entry with a token missing, a frame of no 
   });
 });
 
-const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
-
 describe('parseImeInsets — is a soft keyboard shown, and which rect does it cover (the parser AndroidAdapter.keyboard.state reads with)', () => {
   const STATUS_BAR_33 = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
   const STATUS_BAR_36 = '        InsetsSource id=ab460000 type=statusBars frame=[0,0][1080,66] visible=true flags= sideHint=TOP boundingRects=null';
@@ -483,9 +480,6 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
 });
 
 describe('parseStatusBand — the status band, out of `dumpsys window displays` (the parser AndroidAdapter.viewport reads with)', () => {
-  const STATUS_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_STATUS_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
-  const STATUS_36 = (frame: string, visible = 'true') =>
-    `        InsetsSource id=ab460000 type=statusBars frame=${frame} visible=${visible} flags= sideHint=TOP boundingRects=null`;
   const NAV_33 = '        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true insetsRoundedCornerFrame=false';
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
 
@@ -519,12 +513,9 @@ describe('parseStatusBand — the status band, out of `dumpsys window displays` 
 });
 
 describe('parseNavigationBand — the visible navigation bar\'s top, out of `dumpsys window displays`', () => {
-  const NAV_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_NAVIGATION_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
   const NAV_36 = (frame: string, visible = 'true') =>
     `        InsetsSource id=ab460001 type=navigationBars frame=${frame} visible=${visible} flags= sideHint=BOTTOM boundingRects=null`;
-  const STATUS_33 = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
   const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
-  const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
   const lines = (...l: string[]) => display(FRAMES(), ...l);
 
   it('the real API 33 dumps, keyboard hidden and shown: `DisplayFrames w=1080 h=2220 r=0` and `type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true` read 2154', async () => {
@@ -533,15 +524,15 @@ describe('parseNavigationBand — the visible navigation bar\'s top, out of `dum
   });
 
   it('API 34+\'s `type=navigationBars` reads alike; a taller 3-button bar reads its own top; the provider\'s `mSource=` copy is no second entry', () => {
-    expect(parseNavigationBand(lines(STATUS_33, NAV_36('[0,2154][1080,2220]')))).toBe(2154);
+    expect(parseNavigationBand(lines(STATUS_33_SHOWN, NAV_36('[0,2154][1080,2220]')))).toBe(2154);
     expect(parseNavigationBand(lines(NAV_36('[0,2094][1080,2220]')))).toBe(2094);
     expect(parseNavigationBand(`${lines(NAV_33('[0,2154][1080,2220]'))}        mSource=InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2000][1080,2220] visible=true\n`)).toBe(2154);
     expect(parseNavigationBand(display(FRAMES(1080, 2280), NAV_36('[0,2214][1080,2280]')))).toBe(2214);
   });
 
   it.each([
-    ['the bar hidden (an immersive app): visible=false', lines(STATUS_33, NAV_33('[0,2154][1080,2220]', 'false'))],
-    ['no navigation-bar entry at all', lines(STATUS_33)],
+    ['the bar hidden (an immersive app): visible=false', lines(STATUS_33_SHOWN, NAV_33('[0,2154][1080,2220]', 'false'))],
+    ['no navigation-bar entry at all', lines(STATUS_33_SHOWN)],
     ['an empty dump', ''],
     ['a frame that does not end at the display\'s bottom', lines(NAV_33('[0,2088][1080,2154]'))],
     ['a frame that ends at 2220 on a display 2280 tall', display(FRAMES(1080, 2280), NAV_33('[0,2154][1080,2220]'))],
@@ -576,7 +567,6 @@ describe('parseSideGestureInsets — Android\'s side gesture insets, out of `dum
   const LEFT = SIDE('LEFT', '[0,0][82,2220]');
   const RIGHT = SIDE('RIGHT', '[998,0][1080,2220]');
   const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
-  const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
   const lines = (...l: string[]) => display(FRAMES(), ...l);
   const BOTH = { left: 82, right: 998 };
   const SYS = (frame: string, visible = 'true') => `        InsetsSource id=ab460007 type=systemGestures frame=${frame} visible=${visible} flags= sideHint=NONE boundingRects=null`;

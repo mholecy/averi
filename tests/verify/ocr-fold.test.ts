@@ -449,13 +449,14 @@ describe('namePairs', () => {
   });
 });
 
+const timed = (pattern: string, read: string) => {
+  const start = performance.now();
+  const answer = readingMatch(pattern, read);
+  return { answer, ms: performance.now() - start };
+};
+
 describe('readingMatch — a folded class matches one way only', () => {
   const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
-  const timed = (pattern: string, read: string) => {
-    const start = performance.now();
-    const answer = readingMatch(pattern, read);
-    return { answer, ms: performance.now() - start };
-  };
 
   it('a long failing run of a character the class admits both as written and as a fold stays fast', () => {
     for (const [pattern, read] of [
@@ -523,11 +524,6 @@ describe('readingMatch — a `\\c` member, a hex escape and a negated range', ()
 
 describe('readingMatch — a fold inside a repeated group (A194)', () => {
   const pairsOf = (pattern: string, read: string) => readingMatch(pattern, read)?.folded?.pairs;
-  const timed = (pattern: string, read: string) => {
-    const start = performance.now();
-    const answer = readingMatch(pattern, read);
-    return { answer, ms: performance.now() - start };
-  };
 
   it('a failing reading stays fast where the fold would give a place two ways to match', () => {
     for (const [pattern, read] of [
@@ -665,12 +661,6 @@ describe('readingMatch — a `{…}` that matches once at most is no repeat', ()
 });
 
 describe("readingMatch — a user's own ambiguous pattern runs under the bound (A195, ADR 0048)", () => {
-  const timed = (pattern: string, read: string) => {
-    const start = performance.now();
-    const answer = readingMatch(pattern, read);
-    return { answer, ms: performance.now() - start };
-  };
-
   for (const [name, pattern, read] of [
     ['through the fold', String.raw`^(\w+\s?)+ – \d+$`, 'Prihlásiť sa do aplikácie teraz hneď – x'],
     ['on the fold-free path', String.raw`^(\w+\s?)+$`, `${'é'.repeat(30)}!`],

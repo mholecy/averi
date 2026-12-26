@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceScreen, UiNode } from '../../src/adapters/types.js';
 import { measuredFrameFor, pngRegion, type MeasuredFrame, type RgbaImage } from '../../src/verify/capture.js';
 import { sizeOnlyPng } from '../helpers/fake.js';
+import { thrownBy } from '../helpers/thrown-by.js';
 import {
   colorSampleRect,
   compareColorParity,
@@ -546,15 +547,6 @@ describe('normalizeHex', () => {
     expect(normalizeHex('#f2f7ff85')).toBe('#F2F7FF');
   });
 });
-
-const thrownBy = (run: () => unknown): string => {
-  try {
-    run();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  throw new Error('expected a throw');
-};
 
 describe('validateColorContract — the read-time diagnosis, without a capture', () => {
   it('a valid contract (hex, hex+alpha, token, both sample modes, a tolerance) has no problems', () => {

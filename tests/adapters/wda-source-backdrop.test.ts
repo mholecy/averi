@@ -7,6 +7,8 @@ import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { sceneOf, type PixelStanding, type Standing } from '../../src/ui-tree/standing.js';
 import { presentationOf } from '../../src/ui-tree/presentation.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
+import { flagless } from '../helpers/wda-captures.js';
+import { byId } from '../helpers/covers.js';
 
 // WDA lists siblings by their top, ties in the order they are drawn.
 
@@ -19,8 +21,6 @@ const TAP = { of: 'tap' } as const;
 
 const marks = (tree: UiNode): string[] =>
   [...everyNode(tree)].filter((n) => n.presentation !== undefined).map((n) => `${n.role} ${n.rect.x},${n.rect.y} ${n.rect.width}x${n.rect.height} ${n.presentation} children=${n.children.length}`);
-
-const byId = (tree: UiNode, id: string): UiNode => [...everyNode(tree)].find((n) => n.identifier === id)!;
 
 describe('inWindowBackdrops — the lab\'s captures (iPhone 17, iOS 27.0, WDA)', () => {
   it('blur-menu-grouped: the hidden backdrop listed after the screen beneath at its origin is the one presented node', async () => {
@@ -116,10 +116,6 @@ describe('inWindowBackdrops — each condition of the rule', () => {
     const app = payload(beneath(), hiddenBackdrop(), card());
     const [window] = app.children as Record<string, unknown>[];
     expect(parsed({ ...app, children: [el('Window', { children: [el('Other', { children: [button('Z', 10)] })] }), window] })).toEqual([]);
-    const flagless = (e: Record<string, unknown>): Record<string, unknown> => {
-      const { isVisible: _v, isAccessible: _a, children, ...rest } = e;
-      return { ...rest, children: ((children as Record<string, unknown>[]) ?? []).map(flagless) };
-    };
     expect(parsed(flagless(app))).toEqual([]);
   });
 

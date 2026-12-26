@@ -6,11 +6,10 @@ import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
 import { seenOrderOf } from '../../src/ui-tree/seen-order.js';
 import { parseDump } from '../helpers/android-dumps.js';
-import { tagged } from '../helpers/covers.js';
+import { tagged, byId } from '../helpers/covers.js';
 
 const IPHONE = { x: 0, y: 0, width: 402, height: 874 };
 const capture = async (name: string) => readFile(new URL(`../fixtures/truth/ios-rn-iphone17-ios27/${name}`, import.meta.url), 'utf8');
-const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
 const at = (tree: UiNode, tag: string) => [byId(tree, `lab.rn-banner.${tag}`), byId(tree, `lab.rn-banner.${tag}.cover`)] as const;
 
 describe('rn-banner under WDA: a later sibling drawn over the target is its cover, wherever the run lists it', () => {

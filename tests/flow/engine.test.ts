@@ -1,11 +1,10 @@
-import { typingExecError } from '../helpers/exec-error.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useVirtualTime } from '../helpers/virtual-time.js';
 import { everyNode, PersistentReadError, type AppHolder, type UiNode } from '../../src/adapters/types.js';
 import { parseConfig, type AveriConfig, type Step } from '../../src/flow/config.js';
 import { FlowEngine, FlowError, runRequestOf, stepSummary, waitTimeoutError, waitTimeoutHint, type EngineOptions, type RunRequest, type TraceEntry } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
-import { el, FakeAdapter, hidesKeyboardOn, idbFloatingLabelFake, iosLoginFake, lateTyping, node, resetLayout, screen } from '../helpers/fake.js';
+import { el, FakeAdapter, hidesKeyboardOn, idbFloatingLabelFake, iosLoginFake, lateTyping, node, resetLayout, screen, failingTree, formFake, NULL_ROOT } from '../helpers/fake.js';
 import { DEFAULT_FOCUS_DELAY_MS } from '../../src/interact/fill.js';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -1486,17 +1485,6 @@ flows:
 });
 
 describe('transient UI-tree read failures', () => {
-  const NULL_ROOT = 'uiautomator dump returned no XML: ERROR: null root node returned by UiTestAutomationBridge.';
-
-  const failingTree = (fake: FakeAdapter, failures: number) => {
-    const orig = fake.uiTree.bind(fake);
-    let remaining = failures;
-    fake.uiTree = async () => {
-      if (remaining-- > 0) throw new Error(NULL_ROOT);
-      return orig();
-    };
-  };
-
   const cfg = parseConfig(`
 app:
   android: { package: md.bank.app }
@@ -1579,25 +1567,17 @@ describe('secrets', () => {
     expect(dump).toContain('***');
   });
 
-  it('redacts secrets from error messages', async () => {
-    const screens = buildScreens();
-    const fake = new FakeAdapter(screens, 'fresh_login', (id, self) => {
-      if (id === 'login_submit') self.current = 'pin_setup';
+  it('redacts secrets from the error of a wait whose reads failed with one in their words', async () => {
+    const fake = new FakeAdapter(buildScreens(), 'fresh_login', (id, self) => {
+      if (id !== 'login_submit') return;
+      self.uiTree = async () => {
+        throw new Error('no tree: password_field holds hunter2secret');
+      };
     });
-    await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
-      .rejects.toThrow(/Timed out/);
-    await expect(FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }))
-      .rejects.not.toThrow(/hunter2secret/);
-  });
-
-  it('a typing that fails on part of a secret (ADR 0023\'s first key alone, a retyped tail, Android\'s one character) leaves no part of it: redaction matches only the whole', async () => {
-    const fake = new FakeAdapter(buildScreens(), 'fresh_login');
-    fake.typeText = async () => {
-      throw typingExecError('idb', ['ui', 'text', '--udid', 'U', '--', '2secret'], [5], 1, '');
-    };
     const failed = await FlowEngine.run(CONFIG, fake, FAST, { state: 'logged_in' }).then(() => undefined, (e: unknown) => e as Error);
-    expect(failed?.message).toContain('idb ui text --udid U -- <typed text>');
-    expect(failed?.message).not.toContain('2secret');
+    expect(failed?.message).toMatch(/Timed out/);
+    expect(failed?.message).toContain('no tree: password_field holds ***');
+    expect(failed?.message).not.toContain('hunter2secret');
   });
 
   it.each([
@@ -2004,18 +1984,6 @@ flows:
 });
 
 describe('fill step', () => {
-  function formFake(amountValue: string | null = null) {
-    resetLayout();
-    return new FakeAdapter(
-      {
-        form: screen(
-          el({ role: 'textfield', identifier: 'amount_input', value: amountValue }),
-          el({ role: 'button', identifier: 'submit_button' }),
-        ),
-      },
-      'form',
-    );
-  }
   const cfg = (fill: string) =>
     parseConfig(`
 app: { android: { package: md.bank.app } }

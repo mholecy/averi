@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { endChildren } from './proc-cleanup.js';
+import { endChildren, until, sleep } from './proc-cleanup.js';
 
 vi.setConfig({ testTimeout: 15_000, hookTimeout: 10_000 });
 
@@ -28,11 +28,6 @@ afterEach(async () => {
 
 const at = (name: string) => join(dir, name);
 const text = (name: string) => readFileSync(at(name), 'utf8');
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(ok: () => boolean, ms = 5000): Promise<boolean> {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (ok()) return true;
-  return ok();
-}
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);

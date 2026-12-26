@@ -1,13 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
+import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { parseIdbDescribeAll } from '../../src/adapters/ios-tree-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { wdaSourceRoot } from '../helpers/wda-source-root.js';
+import { capture } from '../helpers/wda-captures.js';
 
 // The rules: docs/adr/0019-wda-hidden-subtrees-and-parked-cell-content.md
-
-const capture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-${name}.json`, import.meta.url), 'utf8'));
 
 const all = (tree: UiNode): UiNode[] => [...everyNode(tree)];
 const byId = (tree: UiNode, id: string): UiNode[] => all(tree).filter((n) => n.identifier === id);

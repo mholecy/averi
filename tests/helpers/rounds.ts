@@ -1,9 +1,11 @@
-import type { DeviceScreen, Rect, Stroke, UiNode } from '../../src/adapters/types.js';
+import type { DeviceScreen, Rect, ScrollAxis, Stroke, UiNode } from '../../src/adapters/types.js';
 import type { EyesAnswer, PairQuestion } from '../../src/ui-tree/eyes.js';
 import type { OrderSeen } from '../../src/ui-tree/seen-order.js';
 import type { KeyboardCover } from '../../src/ui-tree/keyboard-cover.js';
-import type { KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
+import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
+import { sceneOf } from '../../src/ui-tree/standing.js';
 import { round, startRounds, type RoundRules, type RoundSeen, type RoundStep, type ScrollOutcome } from '../../src/interact/scroll-rounds.js';
+import { mainScrollerOf } from '../../src/interact/scroll-read.js';
 import { scrollFailure, scrollResult, type ScrollUntilResult } from '../../src/interact/scroll-text.js';
 import type { UsableScreen } from '../../src/ui-tree/usable-screen.js';
 import type { PlannedStroke, StrokePlan, StrokeRefusal } from '../../src/interact/stroke-plan.js';
@@ -160,3 +162,12 @@ export function sends(plan: StrokePlan): PlannedStroke {
 }
 
 export const refusal = (plan: StrokePlan): StrokeRefusal | undefined => (plan.of === 'refuse' ? plan.refused : undefined);
+
+export const factsOf = (tree: UiNode) => {
+  const scene = sceneOf(tree);
+  const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
+  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
+};
+
+const ROWS = new Set(['lab.tabbar-floating.T', 'lab.tabbar-floating.R', 'lab.tabbar-floating.F']);
+export const shifted = (n: UiNode, dy: number): UiNode => ({ ...n, ...(ROWS.has(n.identifier ?? '') && { rect: { ...n.rect, y: n.rect.y - dy } }), children: n.children.map((c) => shifted(c, dy)) });

@@ -8,11 +8,11 @@ import { acrossUnstroked, MIN_PRESS_LANE, MIN_STROKE_BOX, nameScrollView, planPr
 import { shortenStroke, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { clearForStrokes, clearOfSystemBands, containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { mainScrollerOf } from '../../src/interact/scroll-read.js';
-import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
+import { type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
-import { refusal, sends } from '../helpers/rounds.js';
+import { refusal, sends, factsOf } from '../helpers/rounds.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
 
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
@@ -25,12 +25,6 @@ const scroller = (rect: Rect, children: UiNode[] = []): UiNode => node({ role: '
 const cover = (rect: Rect, label = 'cover'): UiNode => node({ role: 'other', label, rect: { ...rect } });
 const screenOf = (children: UiNode[], extra: Partial<UiNode> = {}): UiNode => node({ role: 'container', rect: { ...BOX }, ...extra, children });
 const BACK: KeyboardRemedy = { dismissal: 'back' };
-
-const factsOf = (tree: UiNode) => {
-  const scene = sceneOf(tree);
-  const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
-  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
-};
 
 const sheetedFactsOf = (tree: UiNode) => {
   const scene = sceneOf(tree);
@@ -1056,7 +1050,7 @@ describe('the presented touch-down — asked of the scene at the points as sent'
     const tree = (await stackedLayers()).contactsSheet;
     const cell = [...everyNode(tree)].find((x) => x.role === 'container' && x.label === 'add url')!;
     const plan = planOn(tree, 'down', { target: cell, gesture: { x: 0, y: 0, width: 402, height: 874 } });
-    expect(sends(plan).points).toBeDefined();
+    expect(sends(plan)).toMatchObject({ box: { x: 0, y: 62, width: 402, height: 812 }, points: { from: { x: 201, y: 712 }, to: { x: 201, y: 224 } } });
   });
 });
 

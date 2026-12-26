@@ -10,7 +10,7 @@ import { worded } from '../helpers/app-holder.js';
 import { AndroidAdapter, LOGS_MAX_BACK_SECONDS } from '../../src/adapters/android.js';
 import { ExecError, type ExecFn, type ExecResult } from '../../src/adapters/exec.js';
 import { execErrorLikeExec, typingExecError } from '../helpers/exec-error.js';
-import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, UIAUTOMATOR_XML, drawnOverStrip } from '../helpers/android-dumps.js';
+import { GBOARD, GBOARD_PANEL, GBOARD_STRIP, INPUT_SHOWN_LINE, UIAUTOMATOR_XML, drawnOverStrip, display, dumpsys, NAV_33, STATUS_33, STATUS_33_SHOWN, STATUS_36 } from '../helpers/android-dumps.js';
 import { type DeviceAdapter } from '../../src/adapters/types.js';
 import { decodePng } from '../../src/verify/png.js';
 import { resetSleeps, sleeps } from '../helpers/sleep-recorder.js';
@@ -1082,9 +1082,6 @@ describe('typeText pacing (measured anti-flake behaviour)', () => {
   });
 });
 
-/** The api36 fixture is a freshly booted AVD that has shown no keyboard, so its insets list has no ime entry. */
-const dumpsys = (name: string) => readFile(new URL(`../fixtures/dumpsys-window-displays-${name}.txt`, import.meta.url), 'utf8');
-
 describe('AndroidAdapter.keyboard.state — is a soft keyboard shown, and which rect does it cover', () => {
   it('is exactly one adb call — `shell dumpsys window displays`, with a 2 s budget — and is asked afresh every time', async () => {
     const calls: { full: string; timeoutMs?: number }[] = [];
@@ -1114,9 +1111,6 @@ describe('AndroidAdapter.keyboard.state — is a soft keyboard shown, and which 
 });
 
 describe('AndroidAdapter.viewport — the status band, out of `dumpsys window displays`', () => {
-  const STATUS_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_STATUS_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
-  const STATUS_36 = (frame: string, visible = 'true') =>
-    `        InsetsSource id=ab460000 type=statusBars frame=${frame} visible=${visible} flags= sideHint=TOP boundingRects=null`;
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
 
   it('viewport reads wm size, then `dumpsys window displays` with a 2 s budget, and reports the bands with the screen — both memoized', async () => {
@@ -1359,10 +1353,7 @@ describe('AndroidAdapter.viewport — the status band, out of `dumpsys window di
 });
 
 describe('AndroidAdapter.viewport — the navigation band beside the status band, out of the same read', () => {
-  const NAV_33 = (frame: string, visible = 'true') => `        InsetsSource type=ITYPE_NAVIGATION_BAR frame=${frame} visible=${visible} insetsRoundedCornerFrame=false`;
-  const STATUS_33 = '        InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,66] visible=true insetsRoundedCornerFrame=false';
   const FRAMES = (w = 1080, h = 2220, r = 0) => `  DisplayFrames w=${w} h=${h} r=${r}`;
-  const display = (frames: string, ...l: string[]) => `${frames}\n    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
   const lines = (...l: string[]) => display(FRAMES(), ...l);
 
   it('viewport reports it beside the status band, out of the one `dumpsys window displays` call, memoized with it', async () => {
@@ -1370,7 +1361,7 @@ describe('AndroidAdapter.viewport — the navigation band beside the status band
     const fn: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
       calls.push(full);
-      return { stdout: Buffer.from(full.endsWith('wm size') ? 'Physical size: 1080x2220\n' : lines(STATUS_33, NAV_33('[0,2154][1080,2220]'))), stderr: '' };
+      return { stdout: Buffer.from(full.endsWith('wm size') ? 'Physical size: 1080x2220\n' : lines(STATUS_33_SHOWN, NAV_33('[0,2154][1080,2220]'))), stderr: '' };
     };
     const adapter = new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn });
     const screen = { width: 1080, height: 2220, windowsBesideSystemBars: true, statusBand: 66, navigationBand: 2154 };
@@ -1382,7 +1373,7 @@ describe('AndroidAdapter.viewport — the navigation band beside the status band
   it('viewport on a 1080x2280 display whose dump puts the bar\'s bottom at 2220: no band — the display\'s own height decides', async () => {
     const fn: ExecFn = async (cmd, args) => {
       const full = [cmd, ...args].join(' ');
-      return { stdout: Buffer.from(full.endsWith('wm size') ? 'Physical size: 1080x2280\n' : display(FRAMES(1080, 2280), STATUS_33, NAV_33('[0,2154][1080,2220]'))), stderr: '' };
+      return { stdout: Buffer.from(full.endsWith('wm size') ? 'Physical size: 1080x2280\n' : display(FRAMES(1080, 2280), STATUS_33_SHOWN, NAV_33('[0,2154][1080,2220]'))), stderr: '' };
     };
     expect(await new AndroidAdapter({ drawnOverStrip, serial: 'emulator-5554', exec: fn }).viewport()).toEqual({ width: 1080, height: 2280, windowsBesideSystemBars: true, statusBand: 66 });
   });

@@ -4,10 +4,11 @@ vi.mock('../../src/util/sleep.js', () => ({ sleep: () => new Promise((r) => setT
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { IdbTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { parseConfig } from '../../src/flow/config.js';
-import { FlowEngine, FlowError, type TraceEntry } from '../../src/flow/engine.js';
+import { FlowEngine, FlowError } from '../../src/flow/engine.js';
 import { EngineSession } from '../../src/flow/launch.js';
 import { el, FakeAdapter, resetLayout, screen } from '../helpers/fake.js';
 import { boundReads } from '../helpers/terminal-read.js';
+import { actions, clearStateLaunches, failure } from '../helpers/flow-ladder.js';
 
 const STUCK_PAYLOAD = JSON.stringify([
   { type: 'Application', AXLabel: 'dbosbanking', AXFrame: '{{0, 0}, {0, 0}}', frame: { x: 0, y: 0, width: 0, height: 0 } },
@@ -186,18 +187,6 @@ flows:
     expect(error.message).toContain(`never read the screen size, a second look included, so whether the app is in "pay_gone" is unknown — ${SAID}`);
   });
 });
-
-const failure = async (run: Promise<unknown>): Promise<FlowError> => {
-  const e = await run.then(
-    () => expect.unreachable('expected the call to fail'),
-    (err: unknown) => err,
-  );
-  expect(e).toBeInstanceOf(FlowError);
-  return e as FlowError;
-};
-
-const actions = (trace: TraceEntry[]) => trace.map((t) => t.action);
-const clearStateLaunches = (fake: FakeAdapter) => fake.launches.filter((l) => l.clearState === true);
 
 beforeEach(() => {
   resetLayout();

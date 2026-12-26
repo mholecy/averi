@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IosAdapter } from '../../src/adapters/ios.js';
 import { IdbTreeSource, type ApplicationLabel, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
@@ -469,25 +468,6 @@ describe('IosAdapter.launch on the WDA source waits until WebDriverAgent names t
     expect(d.asks()).toBe(3);
     expect(sleeps).toEqual([FOREGROUND_POLL_MS, FOREGROUND_POLL_MS]);
     expect(d.calls.filter((c) => c.includes('appinfo'))).toEqual([]);
-  });
-
-  // A record from before averi waited for the app: it pins the fixture, not the code.
-  it('the pre-fix record (batch-4 D48 Q2): the same "Launched" reply over Contacts\' tree 4/10 before; asked, and the lab\'s tree 10/10, after', () => {
-    type Run = { reply: string; root: string; labTree: boolean; warned: boolean; asks: number; treeHead: string };
-    const record = JSON.parse(readFileSync(new URL('../fixtures/ios-launch-d48-stale-reads-b4.json', import.meta.url), 'utf8')) as {
-      sides: Record<'before' | 'main', { commit: string; runs: Run[] }>;
-    };
-    const { before, main } = record.sides;
-    expect([before.commit, main.commit]).toEqual(['9d8b57dc', '7e6d2d47']);
-    for (const side of [before, main]) {
-      expect(side.runs).toHaveLength(10);
-      expect(new Set(side.runs.map((r) => r.reply))).toEqual(new Set(['Launched dev.averi.lab on ios']));
-      expect(side.runs.some((r) => r.warned)).toBe(false);
-    }
-    const stale = before.runs.filter((r) => !r.labTree);
-    expect(stale.map((r) => [r.root, r.asks])).toEqual(Array.from({ length: 4 }, () => ['"Contacts"', 0]));
-    for (const r of stale) expect(r.treeHead).toMatch(/^\{\n {2}"role": "container",\n {2}"label": "Contacts",/);
-    expect(main.runs.every((r) => r.labTree && r.root === '"AveriLab"' && r.asks >= 1)).toBe(true);
   });
 
   it('on the asks a switch like it gives (Contacts, then the lab): the wait, then batch-4 main\'s reply byte for byte', async () => {

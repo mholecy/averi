@@ -1,20 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Rect, UiNode, ScrollAxis } from '../../src/adapters/types.js';
+import type { Rect } from '../../src/adapters/types.js';
 import { nameScrollView, planStroke, seeRead, startStrokes } from '../../src/interact/stroke-plan.js';
 import { scrollFailure } from '../../src/interact/scroll-text.js';
 import { axisOf, type Direction } from '../../src/interact/swipe.js';
-import { mainScrollerOf } from '../../src/interact/scroll-read.js';
-import { keyboardSideNodes, type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
-import { sceneOf } from '../../src/ui-tree/standing.js';
+import { type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { node } from '../helpers/fake.js';
-import { BACK, NO_BACK, refusal } from '../helpers/rounds.js';
+import { BACK, NO_BACK, refusal, factsOf } from '../helpers/rounds.js';
 
 const BOX: Rect = { x: 0, y: 0, width: 1080, height: 2220 };
-const factsOf = (tree: UiNode) => {
-  const scene = sceneOf(tree);
-  const ofKeyboard = (n: UiNode): boolean => keyboardSideNodes(tree).has(n);
-  return { tree, scene, mainScroller: (along: ScrollAxis) => mainScrollerOf(tree, scene, ofKeyboard, along), reading: { ofKeyboard } };
-};
 const sideways = (toward: Direction): boolean => axisOf(toward) === 'horizontal';
 
 function said(named: Rect, toward: Direction, { over = [], keyboardTop, remedy = BACK, gesture = BOX }: { over?: Rect[]; keyboardTop?: number; remedy?: KeyboardRemedy; gesture?: Rect } = {}): string {

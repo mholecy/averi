@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AndroidAdapter } from '../../src/adapters/android.js';
 import type { ExecFn } from '../../src/adapters/exec.js';
 import { readKeyboard } from '../../src/ui-tree/keyboard-cover.js';
-import { INPUT_SHOWN_LINE, drawnOverStrip } from '../helpers/android-dumps.js';
+import { INPUT_SHOWN_LINE, drawnOverStrip, displaysLine } from '../helpers/android-dumps.js';
 
 type Word = 'shown' | 'hidden' | 'unknown';
 type Round = [number, Word, [number, number, number, number] | null, number, number, Word, number, number, Word];
@@ -14,11 +14,6 @@ const STATE = 'adb -s emulator-5554 shell dumpsys window displays';
 const WITNESS = 'adb -s emulator-5554 shell dumpsys input_method | grep -m1 -w mInputShown';
 const TOUCHABLE = "adb -s emulator-5554 shell dumpsys input_method | grep -m1 -w mInputShown; dumpsys window InputMethod | grep -F 'touchable region='; true";
 const DOCKED_BAND = { x: 0, y: 1398, width: 1080, height: 822 };
-
-const displaysLine = ([, state, band]: Round): string =>
-  state === 'shown' && band !== null
-    ? `        InsetsSource type=ITYPE_IME frame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visibleFrame=[${band[0]},${band[1]}][${band[0] + band[2]},${band[1] + band[3]}] visible=true\n`
-    : '        InsetsSource type=ITYPE_IME frame=[0,0][0,0] visibleFrame=[0,2088][1080,2220] visible=false\n';
 
 function replay(leg: Leg, round: Round): { adapter: AndroidAdapter; calls: string[] } {
   const calls: string[] = [];

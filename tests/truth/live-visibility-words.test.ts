@@ -9,7 +9,7 @@ import {
 import { selectCases } from '../../scripts/truth/live-cases.js';
 import { describeScrollResult } from '../../src/interact/scroll-text.js';
 import type { CellTruth, LabState, Stroke, TargetTruth } from '../../scripts/truth/schema.js';
-import { at, c, reached, SCREEN, state, stroke } from './live-visibility-fixtures.js';
+import { at, c, reached, SCREEN, state, stroke, android, longList as table, notFoundAfter as said, targetOf as target } from './live-visibility-fixtures.js';
 
 const tap = (tag: string) => ({ kind: 'tap' as const, tag, at });
 const touch = (tag: string) => ({ kind: 'touch' as const, tag, at });
@@ -239,8 +239,6 @@ describe('judgeScroll\'s verdicts, whole', () => {
 });
 
 describe('judgeAndroidTurn at its edges', () => {
-  const list = { x: 0, y: 220, width: 1080, height: 2000 };
-  const android = (over: Partial<LabState>): LabState => state({ screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 0, right: 0 }, scrollViews: { list }, ...over });
   const launched = android({ frames: { A: { x: 127, y: -11, width: 825, height: 176 } }, offsets: { list: 715 } });
   const after = (strokes: Stroke[]) => android({ frames: { A: { x: 127, y: -1784, width: 825, height: 176 } }, offsets: { list: 2488 }, strokes });
   const away = [stroke(715, 1984, 'list'), stroke(1984, 2488, 'list')];
@@ -304,7 +302,6 @@ describe('the presented layer\'s judges, whole', () => {
 
 describe('judgeAbsentAtEnd\'s verdicts, whole', () => {
   const launched = state();
-  const said = (swipes: number, cause: string) => `ERROR scroll_until id:"lab.scroll-top-edge-end.absent" failed after ${swipes} swipes (${cause}) — element never appeared in the tree`;
   const unchanged = 'the last 2, swiping down, did not change the screen: content exhausted';
   const still = state({ strokes: [stroke(1200, 1200), stroke(1200, 1200)] });
   it('ok after two unmoved swipes said so, nothing fired', () => {
@@ -379,10 +376,6 @@ describe('the special cases\' judges at their edges', () => {
   });
 
   describe('judgeCarry at its edges', () => {
-    const table = (over: Partial<LabState> = {}) => {
-      const offset = over.offsets?.list ?? 0;
-      return state({ frames: { L: { x: 0, y: 62 + 1920 - offset, width: 402, height: 64 } }, scrollViews: { list: { x: 0, y: 62, width: 402, height: 812 } }, offsets: undefined, ...over });
-    };
     const launched = table();
     const reply = 'Element id:"lab.sheet-long-list.L" visible after 2 swipes';
     const carried = (offset: number, strokes: Leg[], over: Partial<LabState> = {}) => table({ offsets: { list: offset }, strokes: strokes.map(([from, to]) => stroke(from, to, 'list')), ...over }) as LabState;
@@ -639,7 +632,6 @@ describe('the cases the live run asks of the committed static truth (tests/fixtu
 });
 
 describe('visibilityCases on truths the corpus does not hold', () => {
-  const target = (over: Partial<TargetTruth>): TargetTruth => ({ tag: 'T', id: 'lab.c.T', color: '#000000', declared: 'open', frame: { x: 51, y: -2, width: 300, height: 64 }, reached: false, probe: [], drawn: 1, seen: '#000000', ...over });
   const truth = (cell: string, targets: TargetTruth[], over: Partial<CellTruth> = {}): CellTruth => ({ cell, layer: 'none', device: 'd', screen: { width: 1080, height: 2220 }, scale: 1, targets, ...over });
   const ids = (t: CellTruth, platform: 'ios' | 'android' = 'android') => visibilityCases(t, platform).map((x) => x.id);
   it('a whole target its probe did not reach is asked nothing; one with no measured geometry, its tap alone', () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
 import { drawOrder } from '../../src/ui-tree/draw-order.js';
+import { flagless } from '../helpers/wda-captures.js';
 
 const SCREEN = { x: 0, y: 0, width: 402, height: 874 };
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -18,10 +19,6 @@ const el = (type: string, over: Record<string, unknown> = {}): Record<string, un
   ...over,
 });
 const hiddenAll = (e: Record<string, unknown>): Record<string, unknown> => ({ ...e, isVisible: '0', isAccessible: '0', children: ((e.children as Record<string, unknown>[]) ?? []).map(hiddenAll) });
-const flagless = (e: Record<string, unknown>): Record<string, unknown> => {
-  const { isVisible: _v, isAccessible: _a, children, ...rest } = e;
-  return { ...rest, children: ((children as Record<string, unknown>[]) ?? []).map(flagless) };
-};
 
 const app = (...windows: Record<string, unknown>[]) => el('Application', { label: 'Example', children: windows });
 const win = (...layers: Record<string, unknown>[]) => el('Window', { children: layers });

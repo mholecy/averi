@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Outcome } from '../../scripts/differential/differential.js';
 import { dismissalOf, expectations, formExpectations, type Expectation } from '../../scripts/differential/golden-spec.js';
 import { readDismissalProbe } from '../../scripts/truth/truth.js';
-import type { CellTruth, ControlTruth, FieldTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
+import type { CellTruth, ControlTruth, Rect, TargetTruth } from '../../scripts/truth/schema.js';
+import { field } from './field-truth.js';
 
 const rect = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 const out = (reply: string, device: string[] = []): Outcome => ({ reply, device });
@@ -47,18 +48,6 @@ describe('a text target on its own control (own-parts: #8, #18)', () => {
   });
 });
 
-const field = (tag: string, y: number, over: Partial<FieldTruth> = {}): FieldTruth => ({
-  tag,
-  id: `lab.f.${tag}`,
-  kind: 'text',
-  title: tag,
-  titleId: `lab.f.${tag}.title`,
-  frame: rect(20, y, 362, 34),
-  value: '',
-  focused: false,
-  error: null,
-  ...over,
-});
 const control = (tag: string, situation: ControlTruth['situation'], y: number): ControlTruth => ({
   tag,
   id: `lab.toolbar-dismiss.${tag}`,

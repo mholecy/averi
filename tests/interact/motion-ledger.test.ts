@@ -7,6 +7,7 @@ import type { Since } from '../../src/interact/scroll-read.js';
 import type { Direction } from '../../src/interact/swipe.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { node } from '../helpers/fake.js';
+import { shifted } from '../helpers/rounds.js';
 
 const PHONE: Rect = { x: 0, y: 0, width: 402, height: 874 };
 
@@ -238,9 +239,7 @@ describe('the card moves (D59: motion-ledger.ts#CardMove)', () => {
 });
 
 describe('the region the motion showed, and the last stroke drawn', () => {
-  const ROWS = new Set(['lab.tabbar-floating.T', 'lab.tabbar-floating.R', 'lab.tabbar-floating.F']);
   const load = async (): Promise<UiNode> => parseIdbDescribeAll(await readFile(new URL('../fixtures/truth/ios-iphone17-ios27/tabbar-floating.idb.json', import.meta.url), 'utf8'));
-  const shifted = (n: UiNode, dy: number): UiNode => ({ ...n, ...(ROWS.has(n.identifier ?? '') && { rect: { ...n.rect, y: n.rect.y - dy } }), children: n.children.map((c) => shifted(c, dy)) });
   const idbRead = (tree: UiNode): LedgerRead => {
     const r = [...everyNode(tree)].find((n) => n.identifier === 'lab.tabbar-floating.R');
     return { since: 'settle', found: r === undefined ? [] : [r], judged: r, facts: { tree, scene: sceneOf(tree), fingerprint: '', loading: false }, gesture: PHONE };

@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { ocrEngineFor, OcrUnavailableError, ocrUnavailableReason, VisionOcr, type OcrEngine } from '../../src/verify/ocr.js';
+import { onHost } from '../helpers/on-host.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs')>();
@@ -15,16 +16,6 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const real = await importOriginal<typeof import('node:fs/promises')>();
   return { ...real, writeFile: vi.fn(real.writeFile), lstat: vi.fn(real.lstat), stat: vi.fn(real.stat) };
 });
-
-const onHost = async (platform: string, body: () => void | Promise<void>) => {
-  const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
-  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
-  try {
-    await body();
-  } finally {
-    Object.defineProperty(process, 'platform', real);
-  }
-};
 
 const callKind = (cmd: string, args: readonly string[]): 'version' | 'compile' | 'run' =>
   cmd !== 'swiftc' ? 'run' : args[0] === '--version' ? 'version' : 'compile';

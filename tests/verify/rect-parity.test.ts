@@ -11,6 +11,7 @@ import {
 import { parseLayoutContract, problemsThrownBy, type LayoutContract } from '../../src/verify/layout-contract.js';
 import { windowWidth } from '../../src/verify/scale.js';
 import type { DeviceScreen, Platform, Rect, UiNode } from '../../src/adapters/types.js';
+import { thrownBy } from '../helpers/thrown-by.js';
 
 const screenOf = (tree: UiNode): DeviceScreen | undefined =>
   tree.rect.width > 0 && tree.rect.height > 0 ? { width: tree.rect.width, height: tree.rect.height } : undefined;
@@ -663,15 +664,6 @@ describe('rect parity on the iOS filter-sheet shape', () => {
     expect(detail).not.toContain('UNRELIABLE');
   });
 });
-
-const thrownBy = (run: () => unknown): string => {
-  try {
-    run();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  throw new Error('expected a throw');
-};
 
 describe('validateRectContract — the read-time diagnosis, without a tree', () => {
   it('a valid contract has no problems, with and without a tolerance_aspect_pct', () => {

@@ -13,7 +13,7 @@ import { COMPOSE, parseDump } from '../helpers/android-dumps.js';
 import { CLASSIC_VIEWS } from '../helpers/synthetic-android-trees.js';
 import { node as uiNode } from '../helpers/fake.js';
 import { stackedLayers } from '../helpers/stacked-layers.js';
-import { coverNodes, tagged } from '../helpers/covers.js';
+import { coverNodes, tagged, byId } from '../helpers/covers.js';
 
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
 
@@ -1943,7 +1943,6 @@ describe('exposure — a React Native field\'s floating label is its own field\'
   /** Parsed afresh per case: the negatives edit it. */
   const wda = async () => parseWdaSource(await readFile(new URL('../fixtures/wda-source-rn-field.json', import.meta.url), 'utf8'));
   const xml = async () => parseDump(await readFile(new URL('../fixtures/uiautomator-rn-field.xml', import.meta.url), 'utf8'));
-  const byId = (tree: UiNode, id: string) => [...everyNode(tree)].find((n) => n.identifier === id)!;
   const exposed = (tree: UiNode) => drawOrder(tree).exposure(byId(tree, 'lab.rn-field.N'), tree.rect);
   const wrapped = (tree: UiNode) => {
     const field = byId(tree, 'lab.rn-field.N.field');

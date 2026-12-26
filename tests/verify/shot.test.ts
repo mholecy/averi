@@ -50,15 +50,20 @@ describe('Shot', () => {
   });
 
   it("a PNG that does not decode throws decodePng's error on every ask, and `tryDecode()` is undefined", () => {
-    const shot = Shot.ofPng(Buffer.from('not a png'));
-    expect(() => shot.decode()).toThrow();
-    let again: unknown;
-    try {
-      shot.decode();
-    } catch (e) {
-      again = e;
-    }
-    expect(again).toBeInstanceOf(Error);
+    const bytes = Buffer.from('not a png');
+    const shot = Shot.ofPng(bytes);
+    const thrown = (decode: () => unknown): unknown => {
+      try {
+        decode();
+      } catch (e) {
+        return e;
+      }
+      return undefined;
+    };
+    const first = thrown(() => shot.decode());
+    expect(first).toBeInstanceOf(Error);
+    expect(first).toEqual(thrown(() => decodePng(bytes)));
+    expect(thrown(() => shot.decode())).toBe(first);
     expect(shot.tryDecode()).toBeUndefined();
   });
 });

@@ -14,10 +14,6 @@ const LIVE_ONLY: Readonly<Record<string, string>> = {
   '2026-10-16-lab-android-type-text-types-a-prefix-then-fails-on-non-ascii.md': '`input text` types a prefix, then fails on non-ASCII text: typing, live only',
 };
 
-const AWAITING_LIVE: Readonly<Record<string, { note: string; why: string }>> = {};
-
-const NOT_ON_THIS_BRANCH: readonly string[] = [];
-
 const partiallyOpen = (field: 'open' | 'openLive', note: string, key: string, tbl: Calibration = table): boolean =>
   tbl.notes.some((e) => e.note === note && e.status === 'calibrate' && e.partial !== undefined && (e[field] ?? []).includes(key));
 
@@ -27,7 +23,6 @@ function misfiled(entries: readonly { where: string; name: string }[], tbl: Cali
   const open = new Set(tbl.notes.filter((e) => expected(e) === 'OPEN-RED').map((e) => e.note));
   return entries
     .filter(({ where, name }) => !where.startsWith('calibration.json') && name.startsWith('bug:'))
-    .filter(({ where, name }) => !(where.startsWith('live ') && AWAITING_LIVE[where.slice('live '.length)]?.note === name.slice(4)))
     .filter(({ where, name }) => {
       const [ratchet, ...key] = where.split(' ');
       return !(ratchet in OPEN_FIELD && partiallyOpen(OPEN_FIELD[ratchet as keyof typeof OPEN_FIELD], name.slice(4), key.join(' '), tbl));
@@ -39,7 +34,6 @@ const named: readonly { where: string; name: string }[] = [
   ...Object.entries(KNOWN).flatMap(([k, v]) => (v.as === undefined ? [] : [{ where: `static ${k}`, name: v.as as string }])),
   ...Object.entries(LIVE_KNOWN).map(([k, v]) => ({ where: `live ${k}`, name: v.note })),
   ...[...table.notes, ...table.excluded]
-    .filter((e) => !NOT_ON_THIS_BRANCH.includes(e.note))
     .map((e) => ({ where: `calibration.json ${'n' in e ? `#${e.n}` : 'excluded'}`, name: `bug:${e.note}` })),
 ];
 
@@ -136,12 +130,6 @@ describe('calibration.json ↔ the KNOWN rows', () => {
     expect(misfiled([{ where: 'static android-averi_lab-api33/form-picker.xml name tap', name: `bug:${noteOf('L1')}` }], crossed)).toHaveLength(1);
   });
 
-  it('the notes calibration.json lists that this branch has not got: exactly NOT_ON_THIS_BRANCH, none open', () => {
-    const listed = [...table.notes, ...table.excluded];
-    expect(listed.map((e) => e.note).filter((f) => !existsSync(`${ROOT}docs/bugs/${f}`)).sort()).toEqual([...NOT_ON_THIS_BRANCH].sort());
-    expect(table.notes.filter((e) => NOT_ON_THIS_BRANCH.includes(e.note) && expected(e) === 'OPEN-RED').map((e) => e.n)).toEqual([]);
-  });
-
   it('every note expected OPEN-RED has rows, each a static KNOWN row filed as that note', () => {
     const open = table.notes.filter((e) => expected(e) === 'OPEN-RED');
     // Empty while no note is open: add a reopened note here, which arms the check below.
@@ -157,20 +145,8 @@ describe('calibration.json ↔ the KNOWN rows', () => {
     expect(bad).toEqual([]);
   });
 
-  it('every `bug:` a KNOWN row (static or live) is filed as is an open note of calibration.json, or live-only and excluded there, or a live entry awaiting its live record, or a static row or live entry a partial calibration leaves open', () => {
+  it('every `bug:` a KNOWN row (static or live) is filed as is an open note of calibration.json, or live-only and excluded there, or a static row or live entry a partial calibration leaves open', () => {
     expect(misfiled(named)).toEqual([]);
-  });
-
-  it('each live case awaiting its live record is a live KNOWN entry filed as its note, a note calibrated in calibration.json — no static row, no stale exemption', () => {
-    const calibrated = new Set(table.notes.filter((e) => e.status === 'calibrate').map((e) => e.note));
-    const statics = new Set(Object.values(KNOWN).map((v) => v.as));
-    const bad = Object.entries(AWAITING_LIVE).flatMap(([key, { note }]) => [
-      ...(LIVE_KNOWN[key] === undefined ? [`${key}: no live KNOWN entry — strike the exemption off`] : []),
-      ...(LIVE_KNOWN[key] !== undefined && LIVE_KNOWN[key].note !== `bug:${note}` ? [`${key}: filed as ${LIVE_KNOWN[key].note}, not ${note}`] : []),
-      ...(calibrated.has(note) ? [] : [`${key}: ${note} is not calibrated in calibration.json`]),
-      ...(statics.has(`bug:${note}`) ? [`${key}: a static row files ${note} — the replay still reads it red`] : []),
-    ]);
-    expect(bad).toEqual([]);
   });
 
   it('each live-only exemption is excluded from calibration.json and filed by a live KNOWN entry — no static row, no stale exemption', () => {

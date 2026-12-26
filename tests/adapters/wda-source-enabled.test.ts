@@ -1,9 +1,8 @@
-import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { parseWdaSource, parseWdaSourceValue } from '../../src/adapters/wda-source.js';
+import { parseWdaSourceValue } from '../../src/adapters/wda-source.js';
 import { everyNode, type UiNode } from '../../src/adapters/types.js';
+import { capture } from '../helpers/wda-captures.js';
 
-const capture = async (name: string): Promise<UiNode> => parseWdaSource(await readFile(new URL(`../fixtures/wda-capture-${name}.json`, import.meta.url), 'utf8'));
 const disabledIn = (tree: UiNode) => [...everyNode(tree)].filter((n) => n.disabled !== undefined).map((n) => [n.role, n.identifier, n.label, n.rect]);
 
 describe('WDA `isEnabled` "0" → `disabled: true`, on the real captures (D66)', () => {

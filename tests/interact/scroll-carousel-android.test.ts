@@ -284,6 +284,14 @@ describe('course.ts#unknownCentreNeeds — what one more stroke needs for a targ
   });
 });
 
+const replay = (rules: RoundRules & { screen: { width: number; height: number } }, rows: readonly Row[]): ReturnType<typeof play> => {
+  for (let i = 1; i <= rows.length; i++) {
+    const played = play(rules, rows.slice(0, i));
+    if (played.outcome !== undefined) return played;
+  }
+  throw new Error('replay: no stop');
+};
+
 describe('`fully: true` on a card as wide as a carousel of untold axis (D59): unfit once a stroke over it has moved the card along it', () => {
   const LAZY = readFileSync(new URL('../fixtures/uiautomator-lab-carousel-lazy-free-launch.xml', import.meta.url), 'utf8');
   const LC = 'lab.carousel-lazy-free.C';
@@ -302,13 +310,6 @@ describe('`fully: true` on a card as wide as a carousel of untold axis (D59): un
     const c = [...everyNode(tree)].find((n) => n.identifier === id);
     if (c === undefined) throw new Error('no C');
     return { tree, found: [c] };
-  };
-  const replay = (rules: RoundRules & { screen: { width: number; height: number } }, rows: readonly Row[]): ReturnType<typeof play> => {
-    for (let i = 1; i <= rows.length; i++) {
-      const played = play(rules, rows.slice(0, i));
-      if (played.outcome !== undefined) return played;
-    }
-    throw new Error('replay: no stop');
   };
 
   it('the record: C as wide as the carousel, which the round saw nearest and of no axis — run 0 maxSwipes after 6 strokes, 3 turns', () => {
@@ -481,13 +482,6 @@ describe('`fully: true` on a View-cut card no swipe can bring whole (D68): the s
     const c = [...everyNode(tree)].find((n) => n.identifier === RC);
     if (c === undefined) throw new Error('no C');
     return { tree, found: [c] };
-  };
-  const replay = (rules: RoundRules & { screen: { width: number; height: number } }, rows: readonly Row[]): ReturnType<typeof play> => {
-    for (let i = 1; i <= rows.length; i++) {
-      const played = play(rules, rows.slice(0, i));
-      if (played.outcome !== undefined) return played;
-    }
-    throw new Error('replay: no stop');
   };
   const run = (n: number) => B10.runs[n];
   const STOPPED = [1, 2, 3, 4, 7, 8, 9];

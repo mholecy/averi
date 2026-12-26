@@ -4,6 +4,8 @@ import { parseWdaSource } from '../../src/adapters/wda-source.js';
 import type { DeviceScreen, UiNode } from '../../src/adapters/types.js';
 import { measuredFrameFor, type MeasuredFrame, type TreeFrame, type Undecoded } from '../../src/verify/capture.js';
 import { sizeOnlyPng } from '../helpers/fake.js';
+import { thrownBy } from '../helpers/thrown-by.js';
+import { onHost } from '../helpers/on-host.js';
 import type { PollVerdict } from '../../src/verify/poll-verdict.js';
 import { windowWidth } from '../../src/verify/scale.js';
 import { escapeRegExp } from '../../src/util/regex.js';
@@ -721,15 +723,6 @@ describe('textMeasurement(...).measure — the text table\'s per-leg measurement
 });
 
 describe('textMeasurement — the text table\'s one run-level decision', () => {
-  const onHost = async (platform: string, body: () => void | Promise<void>) => {
-    const real = Object.getOwnPropertyDescriptor(process, 'platform')!;
-    Object.defineProperty(process, 'platform', { value: platform, configurable: true });
-    try {
-      await body();
-    } finally {
-      Object.defineProperty(process, 'platform', real);
-    }
-  };
   const c = contract([{ id: 'cta', text: 'CONTINUE' }]);
   const ios = root(402, [n({ identifier: 'cta', label: 'CONTINUE', rect: { x: 24, y: 780, width: 354, height: 44 } })]);
   const leg = (measured: MeasuredFrame): TreeFrame => ({ shot: Shot.ofPng(Buffer.from('png bytes')), stability: 'settled', settledOver: 'screen', captures: 2, measured });
@@ -1311,15 +1304,6 @@ describe('survivesIn — the UNREAD guard predicate', () => {
     expect(survivesIn('Select credit account', 'Select credit acc…')).toBe(true);
   });
 });
-
-const thrownBy = (run: () => unknown): string => {
-  try {
-    run();
-  } catch (e) {
-    return (e as Error).message;
-  }
-  throw new Error('expected a throw');
-};
 
 describe('validateTextContract — the read-time diagnosis, without a capture', () => {
   it('a valid contract (text, text_dynamic true and false, a tolerance, an anchor not opted in) has no problems', () => {

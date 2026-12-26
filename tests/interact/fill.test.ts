@@ -6,7 +6,7 @@ import { readAdviceCarried } from '../../src/ui-tree/miss.js';
 import type { ReadBack } from '../../src/interact/fill-facts.js';
 import { judgeFill } from '../../src/interact/fill-verdict.js';
 import { fillReply, fillStepText, wordingOf } from '../../src/interact/fill-text.js';
-import { el, FakeAdapter, idbFloatingLabelFake, node, PERMISSIVE, resetLayout, screen } from '../helpers/fake.js';
+import { el, FakeAdapter, idbFloatingLabelFake, node, PERMISSIVE, resetLayout, screen, formFake } from '../helpers/fake.js';
 import { WDA_TYPEABLE } from '../../src/adapters/ios-typing.js';
 import { NO_EYES } from '../helpers/eyes.js';
 import { parseDump } from '../helpers/android-dumps.js';
@@ -29,19 +29,6 @@ afterEach(() => {
 });
 
 const FAST = { eyes: NO_EYES, ambiguous: 'first' as const, timeoutMs: 200, pollMs: 2 };
-
-function formFake(amountValue: string | null = null) {
-  resetLayout();
-  return new FakeAdapter(
-    {
-      form: screen(
-        el({ role: 'textfield', identifier: 'amount_input', value: amountValue }),
-        el({ role: 'button', identifier: 'submit_button' }),
-      ),
-    },
-    'form',
-  );
-}
 
 const appendBullets = (fake: FakeAdapter, drop = 0) => {
   fake.typeText = async (text: string) => {
@@ -805,21 +792,22 @@ describe('fillField — resolution is the shared policy', () => {
   });
 });
 
+const recorded = (fake: FakeAdapter) => {
+  const calls: string[] = [];
+  const proxy = new Proxy(fake, {
+    get(target, prop, receiver) {
+      const v = Reflect.get(target, prop, receiver);
+      if (typeof v !== 'function') return v;
+      return (...args: unknown[]) => {
+        calls.push(String(prop));
+        return (v as (...a: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
+  return { proxy, calls };
+};
+
 describe('fillField refuses a control character before anything is sent', () => {
-  const recorded = (fake: FakeAdapter) => {
-    const calls: string[] = [];
-    const proxy = new Proxy(fake, {
-      get(target, prop, receiver) {
-        const v = Reflect.get(target, prop, receiver);
-        if (typeof v !== 'function') return v;
-        return (...args: unknown[]) => {
-          calls.push(String(prop));
-          return (v as (...a: unknown[]) => unknown).apply(target, args);
-        };
-      },
-    });
-    return { proxy, calls };
-  };
   const cases: [string, string][] = [
     ['\n', 'U+000A'],
     ['\r', 'U+000D'],
@@ -871,20 +859,6 @@ describe('fillField refuses a control character before anything is sent', () => 
 });
 
 describe('fillField refuses a character the adapter cannot type before anything is sent', () => {
-  const recorded = (fake: FakeAdapter) => {
-    const calls: string[] = [];
-    const proxy = new Proxy(fake, {
-      get(target, prop, receiver) {
-        const v = Reflect.get(target, prop, receiver);
-        if (typeof v !== 'function') return v;
-        return (...args: unknown[]) => {
-          calls.push(String(prop));
-          return (v as (...a: unknown[]) => unknown).apply(target, args);
-        };
-      },
-    });
-    return { proxy, calls };
-  };
   for (const platform of ['android', 'ios'] as const) {
     for (const clear of [false, true]) {
       it(`${platform}, clear: ${clear} — Š into a prefilled field: refused, no device call at all, the prefill kept`, async () => {
