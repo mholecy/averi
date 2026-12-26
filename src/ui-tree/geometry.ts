@@ -108,11 +108,12 @@ const isScreenShaped = (rect: Rect): boolean =>
  * A node starting at or past the right edge is an off-viewport sibling, which iOS keeps in the tree: no contradiction.
  */
 function overhangs(tree: UiNode, window: Rect): boolean {
-  const limit = window.width * MAX_OVERHANG;
+  const right = window.x + window.width;
+  const limit = window.x + window.width * MAX_OVERHANG;
   let found = false;
   const walk = (n: UiNode): void => {
     if (found) return;
-    if (onLayout(n.rect) && n.rect.x < window.width && n.rect.x + n.rect.width > limit) {
+    if (onLayout(n.rect) && n.rect.x < right && n.rect.x + n.rect.width > limit) {
       found = true;
       return;
     }
@@ -121,6 +122,9 @@ function overhangs(tree: UiNode, window: Rect): boolean {
   walk(tree);
   return found;
 }
+
+const widestRect = (rects: readonly Rect[]): Rect =>
+  rects.reduce((widest, r) => (r.width > widest.width || (r.width === widest.width && r.height > widest.height) ? r : widest));
 
 /**
  * The root has no rect in idb's flat list, a multi-window dump and some WDA sources. The widest child wins, so that a
@@ -131,10 +135,7 @@ function windowRect(tree: UiNode): { rect: Rect; leg: 'root' | 'child' } | undef
   if (hasArea(tree.rect)) return undefined;
   const candidates = tree.children.map((c) => c.rect).filter((r) => isWindow(r) && isScreenShaped(r));
   if (candidates.length === 0) return undefined;
-  const best = candidates.reduce((champion, r) =>
-    r.width > champion.width || (r.width === champion.width && r.height > champion.height) ? r : champion,
-  );
-  return { rect: best, leg: 'child' };
+  return { rect: widestRect(candidates), leg: 'child' };
 }
 
 function insetWindowRect(tree: UiNode): Rect | undefined {
@@ -142,21 +143,8 @@ function insetWindowRect(tree: UiNode): Rect | undefined {
   if (hasArea(tree.rect)) return shaped(tree.rect) ? tree.rect : undefined;
   const candidates = tree.children.map((c) => c.rect).filter(shaped);
   if (candidates.length === 0) return undefined;
-  const best = candidates.reduce((champion, r) =>
-    r.width > champion.width || (r.width === champion.width && r.height > champion.height) ? r : champion,
-  );
-  const right = best.x + best.width;
-  let contradicted = false;
-  const walk = (n: UiNode): void => {
-    if (contradicted) return;
-    if (onLayout(n.rect) && n.rect.x < right && n.rect.x + n.rect.width > best.x + best.width * MAX_OVERHANG) {
-      contradicted = true;
-      return;
-    }
-    n.children.forEach(walk);
-  };
-  walk(tree);
-  return contradicted ? undefined : best;
+  const best = widestRect(candidates);
+  return overhangs(tree, best) ? undefined : best;
 }
 
 export function collectRects(tree: UiNode): Map<string, Rect> {
