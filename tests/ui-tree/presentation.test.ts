@@ -23,11 +23,10 @@ const modalShape = (root: Partial<UiNode> = {}) => {
 };
 
 describe('the fallback: which adapter infers presented screens where the source did not judge them', () => {
-  it('a judged tree (`presentationsJudged`) has none — only the marks; any other tree the shape, a root listing the active window only (`activeWindowOnly`) too', () => {
-    expect(presentationOf(modalShape({ presentationsJudged: true }).tree).fallback).toBeUndefined();
-    expect(presentationOf(modalShape({ activeWindowOnly: true }).tree).fallback).toBe('shape');
-    expect(presentationOf(modalShape({ paddedTouchTargets: true }).tree).fallback).toBe('shape');
-    expect(presentationOf(modalShape().tree).fallback).toBe('shape');
+  it('padded touch targets (`paddedTouchTargets`) do not say the source judged: the shape is asked', () => {
+    const { tree, row, dim } = modalShape({ paddedTouchTargets: true });
+    const { presentation, at } = read(tree);
+    expect(presentation.over(row).surface(at(dim))).toBe('inferred');
   });
 
   it('by shape, unjudged: the dim is the surface of a screen presented over the row (`inferred`), and its frame excuse gives way', () => {

@@ -38,7 +38,7 @@ export interface FramesOver {
  * Only for an accessibility element: React Native lists a plain View's own content beside it, so a frame over one may
  * be content (docs/adr/0019).
  */
-export function framesOver(order: readonly Placed[], target: Placed, ancestry: boolean, draws: (p: Placed) => boolean): FramesOver {
+export function framesOver(order: readonly Placed[], screen: Rect, target: Placed, ancestry: boolean, draws: (p: Placed) => boolean): FramesOver {
   const { node, parent } = target;
   if (node.sourceVisible !== false || node.sourceAccessible !== true || parent === undefined) return NO_FRAMES_OVER;
   const run = inRunOf(order, target);
@@ -46,7 +46,7 @@ export function framesOver(order: readonly Placed[], target: Placed, ancestry: b
   const frames = new Set(shown.filter((p) => besideInRun(p, target, ancestry) && rectWithin(node.rect, p.node.rect) && !wrapsSibling(node, p.node, ROUNDING)));
   if (frames.size === 0) return NO_FRAMES_OVER;
   const centre = tapPoint(node);
-  let clipped = !containsPoint(order[0].node.rect, centre);
+  let clipped = !containsPoint(screen, centre);
   for (let p: Placed | undefined = target.scroller; p !== undefined; p = p.scroller) clipped ||= !containsPoint(p.node.rect, centre);
   const past = order.filter((p) => p.node.sourceVisible !== false && (p.node.role === KEYBOARD_ROLE || (p.at >= parent.end && draws(p))));
   const explained = clipped || coverAllOf(node.rect, [...shown.filter((p) => !frames.has(p)), ...past]);

@@ -28,23 +28,18 @@ export function nearShare(png: RgbaImage, bounds: EdgeBounds, ref: Rgb, within: 
 }
 
 export function nearCount(png: RgbaImage, bounds: EdgeBounds, ref: Rgb, within: number): { readonly near: number; readonly total: number } {
-  const { data, width } = png;
   const memo = new Map<number, boolean>();
   let total = 0;
   let near = 0;
-  for (let y = bounds.y0; y < bounds.y1; y++) {
-    for (let x = bounds.x0; x < bounds.x1; x++) {
-      const o = (y * width + x) * 4;
-      const key = (data[o]! << 16) | (data[o + 1]! << 8) | data[o + 2]!;
-      let hit = memo.get(key);
-      if (hit === undefined) {
-        hit = distance([data[o]!, data[o + 1]!, data[o + 2]!], ref) <= within;
-        memo.set(key, hit);
-      }
-      total++;
-      if (hit) near++;
+  eachPixel(png, bounds, (key) => {
+    let hit = memo.get(key);
+    if (hit === undefined) {
+      hit = distance(rgbOf(key), ref) <= within;
+      memo.set(key, hit);
     }
-  }
+    total++;
+    if (hit) near++;
+  });
   return { near, total };
 }
 

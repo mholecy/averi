@@ -190,6 +190,30 @@ describe('Scene.standing for the tap — measured cases, fixture × purpose → 
       expect(said(sceneOf(t).standing(r, EITHER_WAY, PLAIN))).toEqual({ kind: 'systemBar', at: { x: 201, y: 6 }, bar: { edge: 'top', bottom: 62 } });
       expect(said(sceneOf(t).standing(r, EITHER_WAY, FULLY))).toEqual({ kind: 'clipped', edges: ['top'] });
     });
+    describe('a centre in the first box\'s status band, clear of it in the turned one: the covers are judged where the centre is clear', () => {
+      const covered = (y: number, height: number, screen: UsableScreen = EITHER_WAY) => {
+        const go = node({ role: 'button', identifier: 'go', rect: { x: 50, y, width: 100, height } });
+        const banner = node({ role: 'button', identifier: 'banner', rect: { x: 0, y: 0, width: 874, height: 200 } });
+        const card = node({ role: 'text', label: 'Card', rect: { x: 800, y: 300, width: 400, height: 40 } });
+        const window = node({ role: 'container', rect: box(874, 402), children: [go, banner, card] });
+        return sceneOf(node({ role: 'container', rect: box(0, 0), children: [window] })).standing(go, screen, TAP);
+      };
+      it.each([[10, 40], [0, 30], [20, 80], [100, 40]])('at y %d, %d high, under a banner: covered, and what shows is counted there', (y, height) => {
+        const s = covered(y, height);
+        expect(said(s)).toMatchObject({ kind: 'covered', cover: 'banner' });
+        expect(s.facts.visible).toBe(1);
+        expect(s.facts.screen).toEqual(y === 100 ? { x: 0, y: 62, width: 402, height: 812 } : box(874, 402));
+      });
+      it('the turned box first, its own band sideways: judged in the box as built', () => {
+        const turnedFirst = usable({ box: box(874, 402), boxes: [box(874, 402), box(402, 874)], sidewaysStatusBand: 40 });
+        const s = covered(10, 40, turnedFirst);
+        expect(said(s)).toMatchObject({ kind: 'covered', cover: 'banner' });
+        expect(s.facts.screen).toEqual(box(402, 874));
+      });
+      it('in the band of both: under the status bar', () => {
+        expect(said(covered(0, 30, { ...EITHER_WAY, sidewaysStatusBand: 40 }))).toMatchObject({ kind: 'systemBar' });
+      });
+    });
     it('off both: off the screen, with the most of it inside either box', () => {
       const { t, r } = at(900, 900);
       expect(said(sceneOf(t).standing(r, EITHER_WAY, TAP))).toEqual({ kind: 'offScreen', at: { x: 900, y: 900 }, visible: 0 });

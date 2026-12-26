@@ -78,6 +78,15 @@ describe('inferScreenSize — the edges of the walk and of the window test', () 
     expect(inferScreenSize(rectless(nodeAt(child), nodeAt(rect(200, 100, 131, 50))))).toEqual({ width: 300, height: 400, reliable: false, trustworthyHeight: false, windowLeg: 'child' });
   });
 
+  it('a child window at x 0.5: the overhang is measured from where it lies, on both sides of its right edge', () => {
+    const child = rect(0.5, 0, 300, 400);
+    const reliableBeside = (beside: Rect) => inferScreenSize(rectless(nodeAt(child), nodeAt(beside))).reliable;
+    expect(reliableBeside(rect(200, 100, 130.5, 50))).toBe(true);
+    expect(reliableBeside(rect(200, 100, 130.6, 50))).toBe(false);
+    expect(reliableBeside(rect(300.4, 100, 100, 50))).toBe(false);
+    expect(reliableBeside(rect(300.5, 100, 100, 50))).toBe(true);
+  });
+
   it('a walked bar is corroborated by a screen-shaped rect reaching within 10 % of it; one reaching less leaves the width unreliable', () => {
     expect(inferScreenSize(rectless(nodeAt(rect(10, 0, 990, 1000)), nodeAt(rect(0, 0, 1100, 100))))).toEqual({ width: 1100, height: 1000, reliable: true, trustworthyHeight: false });
     expect(inferScreenSize(rectless(nodeAt(rect(10, 0, 990, 1000)), nodeAt(rect(0, 0, 1101, 100))))).toEqual({ width: 1101, height: 1000, reliable: false, trustworthyHeight: false });

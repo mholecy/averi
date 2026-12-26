@@ -81,6 +81,22 @@ describe('parseSelector', () => {
     expect(() => parseSelector('text:"a"b')).toThrow(/^Invalid selector at "b" — expected field:value or field~"regex" \(fields: id, text, role, label, value\)$/);
   });
 
+  it.each([
+    ['text:Updated 10:30', 'text:"Updated 10:30"'],
+    ['text:Meeting at 10:30', 'text:"Meeting at 10:30"'],
+    ['text:Meeting at 10:30 role:button', 'text:"Meeting at 10:30"'],
+    ['label:Between 10~15 EUR', 'label:"Between 10~15 EUR"'],
+    ['text~Open https://example.com/a now', 'text~"Open https://example.com/a now"'],
+  ])('a word of an unquoted value may hold a colon or a tilde: %s is hinted as %s', (written, meant) => {
+    expect(() => parseSelector(written)).toThrow(`did you mean ${meant}?`);
+  });
+
+  it('a word that reads as a condition of an unknown field is no part of the value, a dash or an underscore in its name included', () => {
+    expect(() => parseSelector('role:button resource-id:go')).not.toThrow(/double-quoted/);
+    expect(() => parseSelector('role:button content_desc~Go')).not.toThrow(/double-quoted/);
+    expect(() => parseSelector('text:Sign in resource-id:go')).toThrow('did you mean text:"Sign in"?');
+  });
+
   it('rejects unknown fields and garbage', () => {
     expect(() => parseSelector('bogus:x')).toThrow(/Invalid selector/);
     expect(() => parseSelector('bogus:x')).not.toThrow(/double-quoted/);

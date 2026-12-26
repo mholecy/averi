@@ -120,6 +120,16 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
     expect(ms).toBeLessThan(MATCH_BUDGET_MS + BOUND_MS);
   });
 
+  it('stopped on a budget earlier matches had drawn on: the message says so, and claims no whole budget', () => {
+    const re = userRegex(SLOW);
+    re.test('e');
+    const input = `${slowInput(30)}shared`;
+    const { error } = timedThrow(() => re.some([input], { remainingMs: 20 }));
+    expect(error).toBeInstanceOf(RegexTimeoutError);
+    expect((error as Error).message).toContain(` ran past what earlier matches had left of the ${MATCH_BUDGET_MS} ms they share on `);
+    expect((error as Error).message).toContain('was stopped, so there is no verdict either way. A lookahead,');
+  });
+
   it('calls that share a MatchBudget draw on it: what one took is gone for the next, and a spent one throws at once', () => {
     const re = userRegex(SLOW);
     re.test('e');
@@ -132,7 +142,10 @@ describe('userRegex: the measured blow-ups are bounded (A195)', () => {
     const worker = runningWorker();
     const { error, ms } = timedThrow(() => re.matchMap(['eee', 'fff'], budget));
     expect(error).toBeInstanceOf(RegexTimeoutError);
-    expect((error as Error).message).toContain('on one of 2 inputs (the longest: "eee")');
+    expect((error as Error).message).toBe(
+      `the pattern /${SLOW}/ was not run on one of 2 inputs (the longest: "eee"): earlier matches had spent the ` +
+        `${MATCH_BUDGET_MS} ms they share, so there is no verdict either way`,
+    );
     expect(ms).toBeLessThan(MATCH_BUDGET_MS / 2);
     expect(runningWorker()).toBe(worker);
     expect(() => re.matchMap(['ggg'], budget)).toThrow(RegexTimeoutError);

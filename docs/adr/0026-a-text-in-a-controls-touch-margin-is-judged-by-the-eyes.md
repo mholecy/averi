@@ -96,6 +96,9 @@ their relation, and rule 8, the cover carried with it ends the call — residual
    blended one `untold`), while the target and the text lie where they were seen — moved, asked again. So one
    screenshot per text while the two stay put, one more each time a stroke moves them; a text seen drawn over the
    target and carried with it costs one for the call.
+   *2026-12-26:* two texts may share identifier, label and size (two hints "Optional" under one field). Each keeps its
+   own answer: of the answers under one key the one that holds for the pair now is told (unmoved, or carried), here
+   and in rule 8, and an answer told on a read is not replaced by its twin's.
 7. **Replies.** After `clear`: `fully visible after 0 swipes — text "Variable symbol" (55,1406 258x56), drawn after it,
    overlaps its bottom 6 px with nothing a screenshot shows (Android dumps a control's touch target, past what it
    draws)` — the prefix unchanged, so scripts/truth/replies.ts still reads it as "fully visible". After `under`, the

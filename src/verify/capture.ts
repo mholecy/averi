@@ -295,27 +295,27 @@ interface SizedRegion extends StabilityRegion {
   size: TreeSize;
 }
 
-/** Undefined also when the question cannot be answered: such a pair is never called settled. */
+/** False also when the question cannot be answered: such a pair is never called settled. */
 async function regionSettled(
   adapter: Pick<DeviceAdapter, 'viewport'>,
   region: SizedRegion,
   earlier: RawImage | undefined,
   later: RawImage | undefined,
-): Promise<RawImage | undefined> {
-  if (earlier === undefined || later === undefined) return undefined;
-  if (earlier.width !== later.width || earlier.height !== later.height) return undefined;
+): Promise<boolean> {
+  if (earlier === undefined || later === undefined) return false;
+  if (earlier.width !== later.width || earlier.height !== later.height) return false;
   const screen = await witnessScreen(adapter);
   const scale = scaleFor(region.tree, later, screen, region.size);
-  if (scale.error !== undefined) return undefined;
+  if (scale.error !== undefined) return false;
   const bounds = pngRegion(region.rect, scale.scale, later);
-  if (bounds === undefined) return undefined;
+  if (bounds === undefined) return false;
   const stride = later.width * 4;
   for (let y = bounds.y0; y < bounds.y1; y++) {
     const from = y * stride + bounds.x0 * 4;
     const to = y * stride + bounds.x1 * 4;
-    if (Buffer.compare(earlier.data.subarray(from, to), later.data.subarray(from, to)) !== 0) return undefined;
+    if (Buffer.compare(earlier.data.subarray(from, to), later.data.subarray(from, to)) !== 0) return false;
   }
-  return later;
+  return true;
 }
 
 async function readTreeWithRetry(

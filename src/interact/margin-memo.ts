@@ -42,14 +42,15 @@ export type MarginKnown = { readonly ask: ClearQuestion } | { readonly told: rea
 export function seeMargin(memo: MarginMemo, question: ClearQuestion, answered: readonly OrderSeen[] | undefined, facts: TreeFacts): MarginKnown {
   const { node } = question;
   const scrollView = facts.scene.clips.cutChain(node)[0];
-  const kept = question.pairs.flatMap(({ peer }): OrderSeen[] => {
-    const seen = recall(memo, peer, { target: node.rect, peer: peer.rect, scrollView });
-    return seen === undefined ? [] : [{ peer, ...seen }];
+  const recalled = question.pairs.flatMap(({ peer }) => {
+    const answer = recall(memo, peer, { target: node.rect, peer: peer.rect, scrollView });
+    return answer === undefined ? [] : [{ peer, answer }];
   });
+  const kept = recalled.map(({ peer, answer }): OrderSeen => ({ peer, ...answer.seen }));
   const unasked = question.pairs.filter(({ peer }) => !kept.some((k) => k.peer === peer));
   if (answered === undefined && unasked.length > 0 && !kept.some((k) => k.seen !== 'clear')) return { ask: { ...question, pairs: unasked } };
   const now = answered ?? [];
-  return { told: [...kept, ...now], memo: remember(memo, now, node.rect, scrollView) };
+  return { told: [...kept, ...now], memo: remember(memo, new Set(recalled.map(({ answer }) => answer)), now, node.rect, scrollView) };
 }
 
 /**
@@ -58,10 +59,14 @@ export function seeMargin(memo: MarginMemo, question: ClearQuestion, answered: r
 export function carriedCover(memo: MarginMemo, best: Judged, facts: TreeFacts): Offset | undefined {
   if (best.standing.kind !== 'covered') return undefined;
   const cover = best.standing.cover.node;
-  const found = open(memo).find((kept) => about(kept, cover));
-  return found === undefined ? undefined : carriedSince(found, { target: best.node.rect, peer: cover.rect, scrollView: facts.scene.clips.cutChain(best.node)[0] });
+  const now: PairAt = { target: best.node.rect, peer: cover.rect, scrollView: facts.scene.clips.cutChain(best.node)[0] };
+  return open(memo)
+    .filter((kept) => about(kept, cover))
+    .map((kept) => carriedSince(kept, now))
+    .find((offset) => offset !== undefined);
 }
 
+/** Two texts may share all three (two rows' "Optional"): only where each was seen tells them apart. */
 function about(kept: MarginAnswer, peer: UiNode): boolean {
   return kept.peer.identifier === peer.identifier && kept.peer.label === peer.label && sameSizeWithinPixel(kept.peer.rect, peer.rect);
 }
@@ -83,15 +88,13 @@ function movedTogether(seen: PairAt, now: PairAt): Offset | undefined {
   return peerAlong && sameSizeWithinPixel(seen.target, now.target) && sameSizeWithinPixel(seen.peer, now.peer) ? { dx, dy } : undefined;
 }
 
-function recall(memo: MarginMemo, peer: UiNode, now: PairAt): PairSeen | undefined {
-  const found = open(memo).find((kept) => about(kept, peer));
-  if (found === undefined) return undefined;
-  const where = sameRectWithinPixel(found.where.peer, now.peer) && sameRectWithinPixel(found.where.target, now.target);
-  return where || carriedSince(found, now) !== undefined ? found.seen : undefined;
+function recall(memo: MarginMemo, peer: UiNode, now: PairAt): MarginAnswer | undefined {
+  const unmoved = ({ where }: MarginAnswer): boolean => sameRectWithinPixel(where.peer, now.peer) && sameRectWithinPixel(where.target, now.target);
+  return open(memo).find((kept) => about(kept, peer) && (unmoved(kept) || carriedSince(kept, now) !== undefined));
 }
 
-function remember(memo: MarginMemo, answered: readonly OrderSeen[], target: Rect, scrollView: Rect | undefined): MarginMemo {
+function remember(memo: MarginMemo, recalled: ReadonlySet<MarginAnswer>, answered: readonly OrderSeen[], target: Rect, scrollView: Rect | undefined): MarginMemo {
   const now = answered.map(({ peer, ...seen }): MarginAnswer => ({ peer: quoted(peer), where: { target: { ...target }, peer: { ...peer.rect }, scrollView }, seen }));
-  const before = open(memo).filter((kept) => !answered.some(({ peer }) => about(kept, peer)));
+  const before = open(memo).filter((kept) => recalled.has(kept) || !answered.some(({ peer }) => about(kept, peer)));
   return close([...before, ...now]);
 }

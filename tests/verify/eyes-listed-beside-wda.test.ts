@@ -62,6 +62,18 @@ describe('rn-wrapper under WDA', () => {
     expect(shots).not.toHaveBeenCalled();
   });
 
+  describe('its root zero-filled, as one WDA sends without a rect', () => {
+    const rectless = async (): Promise<UiNode> => ({ ...(await treeOf('rn-wrapper')), rect: { x: 0, y: 0, width: 0, height: 0 } });
+    const standing = (t: UiNode, tag: string) => sceneOf(t).standing(byId(t, `lab.rn-wrapper.${tag}`), USABLE, { of: 'tap' });
+    it.each(['K', 'V', 'I'])('%s under its cover: covered still', async (tag) => {
+      const s = standing(await rectless(), tag);
+      expect(s.kind === 'covered' && s.cover.node.identifier).toBe(`lab.rn-wrapper.${tag}.cover`);
+    });
+    it.each(['P', 'H', 'L', 'A', 'N', 'D', 'O', 'B'])('%s in its own wrapper: reachable still', async (tag) => {
+      expect(standing(await rectless(), tag).kind).toBe('reachable');
+    });
+  });
+
   it.each(['P', 'H', 'L', 'A', 'N', 'D', 'O', 'B'])('%s, in its own wrapper: tapped', async (tag) => {
     await expect(tap('rn-wrapper', tag)).resolves.toBeDefined();
   });
@@ -161,10 +173,10 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
   const box = (more: Partial<UiNode>): UiNode => node({ role: 'container', rect: BEYOND, sourceVisible: true, ...more });
   const HIDDEN: Partial<UiNode> = { sourceVisible: false, sourceAccessible: true };
   const FRAME = box({ identifier: 'f' });
-  const seen = ({ target = HIDDEN, before = [FRAME], after = [], root = [], list = {} }: { target?: Partial<UiNode>; before?: UiNode[]; after?: UiNode[]; root?: UiNode[]; list?: Partial<UiNode> } = {}) => {
+  const seen = ({ target = HIDDEN, before = [FRAME], after = [], root = [], list = {}, screen = IPHONE }: { target?: Partial<UiNode>; before?: UiNode[]; after?: UiNode[]; root?: UiNode[]; list?: Partial<UiNode>; screen?: UiNode['rect'] } = {}) => {
     const t = node({ role: 'container', identifier: 't', rect: TARGET, ...target });
     const run = node({ role: 'scrollable', rect: IPHONE, readingOrder: true, children: [...before, t, ...after], ...list });
-    const x = drawOrder(node({ role: 'application', rect: IPHONE, unclippedFrames: true, children: [run, ...root] })).exposure(t, IPHONE);
+    const x = drawOrder(node({ role: 'application', rect: screen, unclippedFrames: true, children: [run, ...root] })).exposure(t, IPHONE);
     return { covers: x.covers.map((c) => `${c.node.identifier ?? c.node.role} ${c.order.kind}`), tapAt: x.tapAt, clearOf: x.aimedClearOf.length };
   };
   const covers = (c: Parameters<typeof seen>[0]) => seen(c).covers;
@@ -221,6 +233,9 @@ describe('WDA\'s flags of a target and of a frame beside it', () => {
     it('its centre past the list\'s edge, or off the screen', () => {
       expect(covers({ list: { rect: { ...IPHONE, height: 673 } } })).toEqual([]);
       expect(covers({ list: { rect: { ...IPHONE, height: 676 } } })).toEqual(['f untold']);
+      const rectless = { x: 0, y: 0, width: 0, height: 0 };
+      expect(covers({ screen: rectless })).toEqual(['f untold']);
+      expect(covers({ screen: rectless, list: { rect: { ...IPHONE, height: 673 } } })).toEqual([]);
       const down = { y: 860 };
       expect(covers({ target: { ...HIDDEN, rect: at(down) }, before: [box({ identifier: 'f', rect: at({ y: 854 }, BEYOND) })], list: { rect: { ...IPHONE, height: 2000 } } })).toEqual([]);
     });

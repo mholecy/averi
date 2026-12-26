@@ -23,6 +23,8 @@ interface At {
   readonly grown?: number;
   readonly marked?: boolean;
   readonly nested?: boolean;
+  /** The hint shares the title's identifier, label and size: two rows' `Optional`. */
+  readonly twins?: boolean;
 }
 
 interface Read {
@@ -33,10 +35,11 @@ interface Read {
   readonly hint: UiNode;
 }
 
-function readAt({ dx = 0, dy = 0, peerDy = dy, listDy = 0, grown = 0, marked = true, nested = false }: At = {}): Read {
+function readAt({ dx = 0, dy = 0, peerDy = dy, listDy = 0, grown = 0, marked = true, nested = false, twins = false }: At = {}): Read {
   const field = node({ role: 'EditText', identifier: 'lab.form-keyboard.phone', rect: by(FIELD, dx, dy, grown) });
   const title = node({ role: 'TextView', identifier: 'lab.form-keyboard.vs.title', label: 'Variable symbol', rect: by(TITLE, dx, peerDy) });
   const hint = node({ role: 'TextView', identifier: 'lab.form-keyboard.vs.hint', label: 'Optional', rect: by(HINT, dx, peerDy) });
+  if (twins) Object.assign(hint, { identifier: title.identifier, label: title.label, rect: { ...hint.rect, width: title.rect.width } });
   const list = node({ role: 'scrollable', ...(marked && { clipsDescendants: true }), rect: by(LIST, 0, listDy), children: [field, hint, title] });
   const outer = node({ role: 'scrollable', clipsDescendants: true, rect: { x: 0, y: 100, width: 1080, height: 2000 }, children: [list] });
   const tree = node({ role: 'container', rect: SCREEN_BOX, children: [nested ? outer : list] });
@@ -120,11 +123,32 @@ describe('the margin memo — once per text where it lies (ADR 0026 rule 6)', ()
     expect(on(seenAt({ nested: true }, UNDER), { nested: true, dy: -300, listDy: -300 })).toEqual({ ask: ['Variable symbol', 'Optional'] });
   });
 
+  it('twins (two texts of one identifier, label and size): each keeps its own answer, so an unmoved read asks neither again', () => {
+    const memo = seenAt({ twins: true }, CLEAR, CLEAR);
+    const r = readAt({ twins: true });
+    const said = seeMargin(memo, r.question, undefined, r.facts);
+    expect('told' in said && said.told.map(({ peer, seen }) => [peer === r.title ? 'title' : 'hint', seen])).toEqual([['title', 'clear'], ['hint', 'clear']]);
+    if ('ask' in said) throw new Error('kept, yet asked');
+    expect('told' in seeMargin(said.memo, r.question, undefined, r.facts)).toBe(true);
+  });
+
+  it('one twin still where it was seen, the other asked again and answered: both are kept', () => {
+    const before = readAt({ twins: true });
+    const only = seeMargin(startMargin(), { ...before.question, pairs: [before.question.pairs[0]!] }, [{ peer: before.title, ...CLEAR }], before.facts);
+    if ('ask' in only) throw new Error('answered, yet asked');
+    const r = readAt({ twins: true });
+    const asked = seeMargin(only.memo, r.question, undefined, r.facts);
+    expect('ask' in asked && asked.ask.pairs.map(({ peer }) => peer === r.hint)).toEqual([true]);
+    const said = seeMargin(only.memo, r.question, [{ peer: r.hint, ...CLEAR }], r.facts);
+    expect('told' in said && 'told' in seeMargin(said.memo, r.question, undefined, r.facts)).toBe(true);
+  });
+
   it('a text asked again replaces its entry: the new answer told', () => {
     const r = readAt({ dy: -300, peerDy: 0 });
     const again = seeMargin(seenAt({}, UNDER), r.question, [{ peer: r.title, ...CLEAR }, { peer: r.hint, ...CLEAR }], r.facts);
     if ('ask' in again) throw new Error('answered, yet asked');
     expect(on(again.memo, { dy: -300, peerDy: 0 })).toEqual({ told: { 'Variable symbol': 'clear', Optional: 'clear' } });
+    expect(on(again.memo, { dy: -600 }), 'the answer it replaced would hold here').toEqual({ ask: ['Variable symbol', 'Optional'] });
   });
 });
 
@@ -133,6 +157,16 @@ describe('the margin memo — the cover carried with the target (ADR 0026 rule 8
 
   it('carried together, both 300 px up in a list that stayed where it was: that offset', () => {
     expect(carryAt(under, { dy: -300 })).toEqual({ dx: 0, dy: -300 });
+  });
+
+  it('its twin seen first, or seen last, and clear: the cover seen under is still told carried', () => {
+    const at = { dy: -300, twins: true };
+    const r = readAt(at);
+    if (r.best.standing.kind !== 'covered') throw new Error('not covered');
+    const under = (peer: UiNode): Judged => ({ ...r.best, standing: { ...r.best.standing, cover: { ...(r.best.standing as { cover: object }).cover, node: peer } } }) as Judged;
+    expect(carriedCover(seenAt({ twins: true }, CLEAR, UNDER), under(r.hint), r.facts)).toEqual({ dx: 0, dy: -300 });
+    expect(carriedCover(seenAt({ twins: true }, UNDER, CLEAR), under(r.title), r.facts)).toEqual({ dx: 0, dy: -300 });
+    expect(carriedCover(seenAt({ twins: true }, UNDER, CLEAR), under(r.hint), r.facts)).toBeUndefined();
   });
 
   it('carried across only: that offset', () => {

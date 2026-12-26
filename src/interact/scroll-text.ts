@@ -1,4 +1,4 @@
-import { sameRect, type DeviceScreen, type Point, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
+import { pointText, sameRect, type DeviceScreen, type Rect, type ScrollAxis, type UiNode } from '../adapters/types.js';
 import { axisOfEdge, containsPoint, frameText, OPPOSITE_EDGE, rectText, wholePast, type Edge } from '../ui-tree/geometry.js';
 import { coverText, labelWords, nodeText, outsideScrollViewText, quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { CLIP_LINE, type EyesFinding, type SurfaceFinding } from '../ui-tree/eyes.js';
@@ -311,8 +311,6 @@ export const touchDownText = (next: PresentedTouchDown | undefined): string => (
 const landingText = ({ touchDown, surface, reach }: PresentedTouchDown): string =>
   `${pointText(touchDown)} on ${containsPoint(reach, touchDown) ? '' : 'the dim outside '}${coverText(surface, reach)}`;
 
-const pointText = (p: Point): string => `(${p.x},${p.y})`;
-
 /** Only a failure with `absence` may become an ElementNotFoundError, which an `optional:` step skips as not present. */
 export function scrollFailure(o: Exclude<ScrollOutcome, { kind: 'visible' }>, describe: string, remedy: WithinRemedyForm = 'rect'): Error {
   const { message, absence, unread } = failureText(o, describe, WITHIN_REMEDY[remedy]);
@@ -522,42 +520,51 @@ function failureText(
     case 'within':
       return { message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${withinText(o.within, o.refused, remedy)}` };
     case 'across': {
-      const { judged, viewport, short } = o;
-      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
-      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
-      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      const { where, last, unread } = stoppedShort(o);
       const why = o.unfound === true ? acrossUnfoundText(o.across, o.toward, o.swipes, o.unread === true, remedy) : acrossStopText(o.across, o.toward, o.swipes, o.unread === true);
       return {
         message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${why}${last}`,
-        ...(judged === undefined || held ? quotedRead(short) : {}),
+        ...unread,
       };
     }
     case 'zone': {
-      const { judged, viewport, short } = o;
-      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
-      const where = judged === undefined || held ? shortText(short) : notInViewportText(judged, viewport);
-      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
+      const { where, last, unread } = stoppedShort(o);
       return {
         message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${zoneStopText(o.rect, o.toward, o.line, o.swipes)}${last}`,
-        ...(judged === undefined || held ? quotedRead(short) : {}),
+        ...unread,
       };
     }
     case 'clickable': {
-      const { judged, viewport, short } = o;
-      const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
-      const cut = judged === undefined || held || judged.standing.kind !== 'clipped' ? undefined : shortOf(judged);
+      const { shown, where: plainWhere, last, unread } = stoppedShort(o);
+      const cut = shown?.standing.kind === 'clipped' ? shortOf(shown) : undefined;
       const cause = o.unmoved !== undefined && cut?.of === 'clipped' ? cut.cause : undefined;
-      const words = judged !== undefined && cause?.of === 'scrollView' ? cutWords(cause.cut, judged.standing.facts.clipped) : undefined;
-      const where =
-        judged === undefined || held ? shortText(short) : words !== undefined ? clippedDrawn('in the viewport', words.at, judged.standing.facts) : notInViewportText(judged, viewport);
-      const last = judged === undefined || held ? '' : `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`;
-      const why = o.unmoved === undefined ? clickableStopText(o.node, o.toward, o.swipes, o.unsearched) : untoldPressText(o.unmoved, { judged, cause, rest: words?.rest, unsearched: o.unsearched });
+      const words = shown !== undefined && cause?.of === 'scrollView' ? cutWords(cause.cut, shown.standing.facts.clipped) : undefined;
+      const where = shown !== undefined && words !== undefined ? clippedDrawn('in the viewport', words.at, shown.standing.facts) : plainWhere;
+      const why = o.unmoved === undefined ? clickableStopText(o.node, o.toward, o.swipes, o.unsearched) : untoldPressText(o.unmoved, { judged: o.judged, cause, rest: words?.rest, unsearched: o.unsearched });
       return {
         message: `scroll_until ${describe} stopped ${stoppedWhen(o.swipes)} — ${where} — ${why}${last}`,
-        ...(judged === undefined || held ? quotedRead(short) : {}),
+        ...unread,
       };
     }
   }
+}
+
+interface StoppedShort {
+  readonly shown?: Judged;
+  readonly where: string;
+  readonly last: string;
+  readonly unread: { readonly unread?: Error };
+}
+
+function stoppedShort({ judged, viewport, short }: { readonly judged?: Judged; readonly viewport: Rect; readonly short: Shortfall }): StoppedShort {
+  const held = short.of === 'flushCut' || short.of === 'unlisted' || short.of === 'carriedUnder';
+  if (judged === undefined || held) return { where: shortText(short), last: '', unread: quotedRead(short) };
+  return {
+    shown: judged,
+    where: notInViewportText(judged, viewport),
+    last: `. Last rect ${JSON.stringify(judged.node.rect)} in a ${viewport.width}x${viewport.height} viewport`,
+    unread: {},
+  };
 }
 
 function zoneStopText(rect: Rect, toward: Direction, line: number, swipes: number): string {
