@@ -1043,5 +1043,6 @@ reply that claimed nothing for one, so a crash passed. Now it must be a refusal 
 error a LOUD (`no-refusal`). A wait or an assert whose last tree read failed is no refusal either, as it would fail
 whatever lay on the screen. That re-judges four committed idb verdicts from ok to LOUD, all of runs where idb's
 describe-all did fail: k6 in ios-forms-r8-l2-1.json, and `tap:blur-menu.A` in ios-vis-r8-l4-3.json,
-ios-vis-r9-l4w-1.json and ios-vis-r9-final-1.json. A LOUD does not fail a native block, so a live block with cases judged
-and none ok is INCONCLUSIVE (`scripts/truth/batch/standing.ts#liveVerdictLine`).
+ios-vis-r9-l4w-1.json and ios-vis-r9-final-1.json. Neither a LOUD nor most skips fail a native block, so a live block
+with no case ok is INCONCLUSIVE: it proves nothing, as the `dismissal` group would on a simulator that shows no soft
+keyboard (`scripts/truth/batch/standing.ts#liveVerdictLine`).
