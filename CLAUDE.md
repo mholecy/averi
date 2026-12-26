@@ -23,8 +23,8 @@ measurements, backlog ids and residuals: those go to the commit message, the ADR
 - Name code as `path.ts#symbol`, never by line.
 
 tests/docs/comments.test.ts and references.test.ts refuse the mechanical kinds (over five lines, missing paths, line
-pointers, names no code holds, review labels, caller phrases); need and truth are the reviewer's to check. Reasons:
-docs/adr/0051.
+pointers, names no code holds, review labels, caller phrases); need and truth are the reviewer's to check. A
+comment audit reads only the diff since the last record in docs/audits/. Reasons: docs/adr/0051.
 
 ## Releasing: binding
 

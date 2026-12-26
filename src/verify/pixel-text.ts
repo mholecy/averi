@@ -31,8 +31,6 @@ export function pixelMissText(standing: Exclude<PixelStanding, { readonly kind: 
       return `${where}, screen ${rectText(standing.box)}) — ${presentedOr(standing.remedy, 'pixel', () => 'scroll it on-screen: scroll_until the element first and re-run')}`;
     }
     case 'underKeyboard':
-      // No presented remedy reaches here today: idb's band is found only in a flat list, which holds no presented
-      // screen. The type allows it.
       return `${keyboardCovers(element.rect, standing.band)} — ${presentedOr(standing.remedy, 'pixel', () => hideKeyboard(keyboard))}`;
     case 'systemBar': {
       const bar = systemBarName(standing.bar.edge);

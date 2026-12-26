@@ -241,7 +241,7 @@ export class Verifier {
   }
 
   /**
-   * Only the element assert takes a handed-on read, and only as a pass:
+   * Of the tree asserts only the element assert takes a handed-on read, and only as a pass:
    * docs/adr/0030-a-read-is-handed-on-only-as-a-first-sample-or-a-positive-verdict.md
    */
   async assert(spec: AssertSpec, next?: AssertSpec): Promise<AssertResult> {

@@ -6,8 +6,6 @@ import { failedClosedUnchecked, readingOf, readSomething } from '../../truth/rep
 import { askedUnlistedBy, bandNamed } from '../../truth/target-contract.js';
 import { BUDGET_MS, classed, first, passed, passes, said, type Expectation } from './judges.js';
 
-/** Asked by the string: a text's identifier may sit on a node the tree folds into its control. */
-
 /**
  * A fail is classed by its reading, so a known one is pinned to it: another reading, or an empty one, fails the
  * ratchet.
@@ -31,6 +29,7 @@ export function ocrFailsClosed(platform: Platform, element: AssertElement, text:
   };
 }
 
+/** Asked by the string: a text's identifier may sit on a node the tree folds into its control. */
 export function textRows(platform: Platform, t: TargetTruth, judged: Geometry | undefined, cell: CellTruth | undefined, source?: SourceKind): Expectation[] {
   const text = t.text;
   if (text === undefined) return [];

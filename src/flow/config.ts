@@ -460,10 +460,6 @@ function bodyIsDestructive(flow: AveriConfig['flows'][string]): boolean {
   return flow.destructive === true || stepsAreDestructive(flow.steps);
 }
 
-/**
- * Every safe leaf is named and anything left over is destructive, so a step kind added without a case costs a skipped
- * recovery, never a second wipe.
- */
 type StepKind = Step extends infer S ? (S extends unknown ? keyof S : never) : never;
 /**
  * A new container goes here and in `childSteps`, never in `SAFE_LEAVES`: there a `clearState` nested in it would count
@@ -481,6 +477,10 @@ const SAFE_LEAVES = {
   wait: true,
 } as const satisfies Record<Exclude<StepKind, 'launch' | ContainerKind>, true>;
 
+/**
+ * Every safe leaf is named and anything left over is destructive, so a step kind added without a case costs a skipped
+ * recovery, never a second wipe.
+ */
 export function stepsAreDestructive(steps: Step[]): boolean {
   return steps.some((step) => {
     if ('launch' in step) return step.launch.clearState === true;

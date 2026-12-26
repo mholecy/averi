@@ -34,9 +34,10 @@ export function swipeVector(box: Rect, direction: Direction, meaning: SwipeMeani
 }
 
 /**
- * Only the touch-down is placed: a gesture belongs to the view the finger first touches. It is never higher than
- * without a keyboard: over the uncovered box alone it landed in an app's top bar and moved nothing. A stroke cut under
- * half its length is near a tap, hence the fallback. docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md
+ * Only the touch-down is placed: a gesture belongs to the view the finger first touches. It lies as low as without a
+ * keyboard, as far as the keyboard leaves room: over the uncovered box alone a downward drag began in an app's top bar
+ * and moved nothing. A stroke cut under half its length is near a tap, hence the fallback.
+ * docs/bugs/2026-10-08-scroll-until-ignores-android-soft-keyboard.md
  */
 export function swipeVectorAbove(box: Rect, keyboardTop: number, direction: Direction, meaning: SwipeMeaning): Stroke {
   const uncovered = { ...box, height: Math.min(box.height, keyboardTop - box.y) };

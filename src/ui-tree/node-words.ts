@@ -35,7 +35,8 @@ export const quoted = (n: NamedNode): QuotedNode => {
 };
 
 /**
- * An input labelled by its own text is said by that text's length: it may be a password typed a moment ago (ADR 0043).
+ * An input labelled by its own text is said by that text's length, as it may be a password typed a moment ago (ADR
+ * 0043); an assert's own subject only when masked.
  */
 function textWords(n: NamedNode, text: string | null, policy: TextPolicy): { readonly words: string; readonly byLength: boolean } {
   if (policy === 'every-label') return { words: text === null ? 'null' : `<${charactersText(text.trim().length)}>`, byLength: true };

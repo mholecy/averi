@@ -49,7 +49,10 @@ export const NO_READING_ORDER: ReadingOrder = {
   coversAfter: new Set<Placed>(),
 };
 
-/** A target pinned at the screen's bottom has none: it is drawn over what scrolls under it, wherever listed. */
+/**
+ * Where the source does not tell the draw order, a target pinned at the screen's bottom has none: it is drawn over
+ * what scrolls under it, wherever listed.
+ */
 export function readingOrderOf(
   order: readonly Placed[],
   about: ReadingOrderAbout,

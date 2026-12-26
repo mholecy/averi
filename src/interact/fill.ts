@@ -25,7 +25,10 @@ import { clearStep, startClear } from './fill-clear.js';
 import { appendProvenBy, heldCountOf, postFocusReadOf } from './fill-landing.js';
 import { lateInputPause, retypesTail, typeAndConfirm } from './fill-type.js';
 
-/** The keyboard needs about this long to come up after the focus tap (ADR 0028, amendment A259). */
+/**
+ * The keys alone need less: the read after the focus tap, and a dismissal after an empty fill, would come too early
+ * (ADR 0028, amendment A259).
+ */
 export const DEFAULT_FOCUS_DELAY_MS = 350;
 
 /** Not the settle poll's cadence (ADR 0040). */

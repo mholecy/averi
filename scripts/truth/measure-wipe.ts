@@ -7,7 +7,6 @@ import { pause, type AndroidLab } from './lab-device.js';
 import type { Judged, Reading } from './measure-reader.js';
 import { LAB_APPS, type LabApp } from './schema.js';
 
-/** Exit 0: safe and worth it; 1 a batched wipe lost a key; 2 refused; 3 it could not tell, or safe and not worth it. */
 export const WIPE_REPEAT = 20;
 /** In seconds, at WIPE_REPEAT. */
 const WIPE_SECS = 1200;

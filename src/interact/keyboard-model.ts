@@ -11,7 +11,8 @@ import { AmbiguityRefusal, resolveSettled, type Resolved, type ResolvedSettled, 
 import type { LandsOn } from './tap-judgement.js';
 
 /**
- * Android's IME insets still carry the keyboard's full frame about 0.4 s after `back`, while the hide animation runs.
+ * A floor, not the whole wait: the reads after it add theirs. Android's IME insets still carry the keyboard's full
+ * frame about 0.4 s after `back`, while the hide animation runs.
  */
 export const KEYBOARD_HIDE_DELAY_MS = 300;
 
@@ -50,7 +51,7 @@ export type KeyboardDismissal = { kind: 'tap'; target: Target } | { kind: 'acces
 export interface GuardOptions extends SettleOptions {
   /** In order of preference. Read by the in-tree model only. */
   dismissals?: readonly KeyboardDismissal[];
-  /** Required on purpose: a caller that forgot them would typecheck and leave the draw order untold (ADR 0024). */
+  /** Required on purpose: optional, a caller could forget them and leave the draw order untold (ADR 0024). */
   eyes: OrderEyes;
 }
 

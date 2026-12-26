@@ -82,11 +82,6 @@ export const sameScreen = (a: ScreenIdentity, b: ScreenIdentity): boolean => a.i
 const anotherScreen = (before: ScreenIdentity, after: ScreenIdentity): boolean =>
   before.ownIds.size > 0 && after.ownIds.size > 0 && ![...before.ownIds].some((id) => after.ownIds.has(id));
 
-/**
- * Ids alone do not tell a dismissed sheet from a fling that recycled every row: a touched node that persists tells the
- * fling.
- * docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md
- */
 export interface ScreenChange {
   readonly touchDowns: readonly Point[];
   readonly gone: readonly string[];
@@ -98,6 +93,11 @@ export interface IdentifiedRead {
   readonly identity: ScreenIdentity;
 }
 
+/**
+ * Ids alone do not tell a dismissed sheet from a fling that recycled every row: a touched node that persists tells the
+ * fling.
+ * docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md
+ */
 export function screenChangedUnder(before: IdentifiedRead, after: IdentifiedRead, touchDowns: readonly Point[]): ScreenChange | undefined {
   if (touchDowns.length === 0) return undefined;
   if (!anotherScreen(before.identity, after.identity)) return changedInside(before, after, touchDowns);

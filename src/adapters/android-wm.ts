@@ -239,7 +239,7 @@ const RIGHT_GESTURES_INSETS_TYPE = 'ITYPE_RIGHT_GESTURES';
 /** From Android 14 one type serves both sides, told apart by the frame alone. */
 const SYSTEM_GESTURES_INSETS_TYPE = 'systemGestures';
 const DISPLAY_FRAMES_RE = /^[ \t]*DisplayFrames w=(\d+) h=(\d+) r=(\d+)[ \t]*$/gm;
-/** Anchored: `frame=` is also the tail of `visibleFrame=`, which a hidden keyboard keeps non-empty. */
+/** Anchored on both sides: a longer key with the same ending, or a longer value, must not be read as this one. */
 const INSETS_TYPE_RE = /(?:^|\s)type=(\S+)/;
 const INSETS_FRAME_RE = new RegExp(String.raw`(?:^|\s)frame=(${BOUNDS_PATTERN})(?=\s|$)`);
 const INSETS_VISIBLE_RE = /(?:^|\s)visible=(true|false)(?=\s|$)/;
