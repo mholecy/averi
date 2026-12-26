@@ -1,3 +1,4 @@
+import { endingWith } from '../util/error-message.js';
 import { userRegex } from '../util/user-regex.js';
 import { redactedLog, type LogSecrets } from './log-secrets.js';
 
@@ -20,9 +21,19 @@ export function formatLogExcerpt(all: string[], grep: string | undefined, maxLin
   return [...header, ...tail].join('\n');
 }
 
-/** Redacted before the grep reads a line, so no pattern can probe what the stars hide. docs/adr/0043 */
+/**
+ * Redacted before the grep reads a line, so no pattern can probe what the stars hide; the count of hidden lines is the
+ * whole log's for the same reason. docs/adr/0043
+ */
 export function redactedLogExcerpt(all: string[], secrets: LogSecrets, grep: string | undefined, maxLines?: number): string {
-  const { lines, notRedacted } = redactedLog(all, secrets);
-  const excerpt = formatLogExcerpt(lines, grep, maxLines);
-  return notRedacted === undefined ? excerpt : `${notRedacted}\n${excerpt}`;
+  const lines = redactedLog(all, secrets);
+  const hidden = lines.filter((line, i) => line !== all[i]).length;
+  const header = secrets.notRedacted ?? (hidden > 0 ? `[*** hides configured credentials in ${hidden} of ${all.length} lines]` : undefined);
+  try {
+    const excerpt = formatLogExcerpt(lines, grep, maxLines);
+    return header === undefined ? excerpt : `${header}\n${excerpt}`;
+  } catch (e) {
+    // A stopped grep's error quotes a line of the log.
+    throw secrets.notRedacted === undefined ? e : endingWith(e, secrets.notRedacted);
+  }
 }

@@ -3,8 +3,10 @@ import { configuredSecrets, redactSecrets } from '../flow/credentials.js';
 import { loadProjectIfPresent, projectConfigPath, type ProjectConfig } from '../flow/load.js';
 import { errorHeadline } from '../util/error-message.js';
 
-/** `unread`: why it is not known what to hide. */
-export type LogSecrets = { readonly values: ReadonlySet<string>; readonly unread?: undefined } | { readonly unread: string };
+/** `notRedacted`: the line a reply says instead, where it is not known what to hide. */
+export type LogSecrets =
+  | { readonly values: ReadonlySet<string>; readonly notRedacted?: undefined }
+  | { readonly notRedacted: string };
 
 export const secretsOf = ({ cfg, env }: ProjectConfig): LogSecrets => ({ values: configuredSecrets(cfg, env) });
 
@@ -14,13 +16,11 @@ export async function readLogSecrets(configPath: string | undefined, cfg: AveriC
     const project = await loadProjectIfPresent(configPath, cfg);
     if (project !== undefined) return secretsOf(project);
   } catch (e) {
-    return { unread: errorHeadline(e).replace(/:$/, '') };
+    const why = errorHeadline(e).replace(/:$/, '');
+    return { notRedacted: `[not redacted: the configured credentials could not be read (${why}), so these lines may show them]` };
   }
-  return configPath === undefined ? { values: new Set() } : { unread: `no file at ${projectConfigPath(configPath)}` };
+  return { notRedacted: `[not redacted: no averi.yaml at ${projectConfigPath(configPath)}; pass the project's configPath if it has one]` };
 }
 
-export function redactedLog(lines: string[], secrets: LogSecrets): { lines: string[]; notRedacted?: string } {
-  if (secrets.unread === undefined) return { lines: lines.map((line) => redactSecrets(line, secrets.values)) };
-  const notRedacted = `[not redacted: the configured credentials could not be read (${secrets.unread}), so these lines may show them]`;
-  return { lines, notRedacted };
-}
+export const redactedLog = (lines: string[], secrets: LogSecrets): string[] =>
+  secrets.notRedacted === undefined ? lines.map((line) => redactSecrets(line, secrets.values)) : lines;

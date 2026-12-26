@@ -1593,6 +1593,7 @@ flows:
   ];
   const NOT_REDACTED = (why: string) =>
     `[not redacted: the configured credentials could not be read (${why}), so these lines may show them]`;
+  const NO_CONFIG = (path: string) => `[not redacted: no averi.yaml at ${path}; pass the project's configPath if it has one]`;
   const logsFor = async (platform: Platform, args: Record<string, unknown>) => {
     const { call, fakes } = await connect();
     fakes[platform]!.logLines = LOG;
@@ -1609,6 +1610,7 @@ flows:
     const result = await logsFor(platform, { configPath });
     expect(result.text).toBe(
       [
+        '[*** hides configured credentials in 3 of 4 lines]',
         LOG[0],
         '12-26 09:14:02.119  8123  8160 I okhttp.OkHttpClient: {"username":"***","password":"***"}',
         '12-26 09:14:02.480  8123  8160 I okhttp.OkHttpClient: {"username":"***","password":"***"}',
@@ -1620,8 +1622,8 @@ flows:
 
   it('a grep sees the redacted lines: it cannot probe what the stars hide', async () => {
     const configPath = await bankConfig();
-    expect((await logsFor('android', { configPath, grep: '"password":"Zlat0' })).text).toBe('[grep /"password":"Zlat0/i matched 0 of 4 lines]');
-    expect((await logsFor('android', { configPath, grep: 'otp=\\*{3}$' })).text).toMatch(/^\[grep .* matched 1 of 4 lines\]\n.*otp=\*\*\*$/);
+    expect((await logsFor('android', { configPath, grep: '"password":"Zlat0' })).text).toBe('[*** hides configured credentials in 3 of 4 lines]\n[grep /"password":"Zlat0/i matched 0 of 4 lines]');
+    expect((await logsFor('android', { configPath, grep: 'otp=\\*{3}$' })).text).toMatch(/\n\[grep .* matched 1 of 4 lines\]\n.*otp=\*\*\*$/);
   });
 
   it('android: an averi.yaml that is invalid fails no log read; the header says the lines are not redacted', async () => {
@@ -1644,11 +1646,18 @@ flows:
     expect(unreadable.isError).toBe(false);
     expect(unreadable.text).toMatch(/^\[not redacted: the configured credentials could not be read \(Cannot read .*\.env\.averi: .*\), so these lines may show them\]\n/);
     expect(unreadable.text.endsWith(LOG.join('\n'))).toBe(true);
-    expect((await logsFor(platform, { configPath: missing() })).text).toBe([NOT_REDACTED(`no file at ${missing()}`), ...LOG].join('\n'));
+    expect((await logsFor(platform, { configPath: missing() })).text).toBe([NO_CONFIG(missing()), ...LOG].join('\n'));
   });
 
-  it('a project without averi.yaml has no configured credential: the lines as logged, no header', async () => {
-    expect((await logsFor('android', {})).text).toBe(LOG.join('\n'));
+  it.each(['android', 'ios'] as const)('%s: no averi.yaml in the working directory and no configPath: the lines as logged, said in the header', async (platform) => {
+    const result = await logsFor(platform, {});
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe([NO_CONFIG(join(process.cwd(), 'averi.yaml')), ...LOG].join('\n'));
+  });
+
+  it('maxLines reaches the redacted excerpt', async () => {
+    const { text } = await logsFor('android', { configPath: await bankConfig(), maxLines: 1 });
+    expect(text.split('\n').slice(1)).toEqual(['[truncated: showing last 1 of 4 lines]', '12-26 09:14:03.001  8123  8123 D LoginViewModel: otp=***']);
   });
 
   it("assert, on a gone app: the crash excerpt is redacted, and .env.averi is read only then", async () => {

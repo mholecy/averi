@@ -357,7 +357,7 @@ describe('a run on both platforms whose parity compared nothing', () => {
   const NOTHING =
     "## parity\nFAILED: the contract's tables compared nothing — not one anchor was compared in any table, so this run says nothing about " +
     "parity; the platforms' own results above stand. Each table names its cause: for MISSING anchors check the contract's ids " +
-    'with ui_snapshot and end the run on their screen (state, flow); for a SKIPPED or FAILED table fix the reason it gives; then re-run.';
+    'with ui_snapshot and end the run on their screen (state, flow); for a SKIPPED or FAILED table fix the reason it gives, a platform that FAILED first; then re-run.';
   const headsOf = (sections: string[]): string[] => sections.map((s) => s.split('\n')[0]);
   const verify = (over: Parameters<typeof request>[0], adapters = { android: fake('android'), ios: fake('ios') }) =>
     runVerification(request(over), async (p) => adapters[p]);
@@ -400,6 +400,22 @@ describe('a run on both platforms whose parity compared nothing', () => {
     const out = await verify({ contract: contract([{ id: 'card', text_dynamic: true }]) });
     expect(headsOf(out.sections)).toEqual(['## android', '## ios', '## rect parity', '## text parity']);
     expect(out.sections[3]).not.toContain('MATCHES');
+  });
+
+  it.each([
+    ['colour', { bg: '#FFFFFF' }, 'color parity: 1 MISSING anchor(s)'],
+    ['text', { text: 'CONTINUE' }, 'text parity: 1 MISSING anchor(s)'],
+  ])('the %s table alone compared: an anchor on android only, against the contract', async (_table, pinned, verdict) => {
+    const ios = new FakeAdapter({ s: node({ role: 'container', rect: { x: 0, y: 0, width: 100, height: 200 } }) }, 's');
+    ios.platform = 'ios';
+    ios.nextScreenshot = whitePng();
+    const ocrEngine: OcrEngine = {
+      recognize: async (_png, regions) => regions.map(({ id }) => ({ id, lines: [{ text: 'CONTINUE', confidence: 1, x: 0, y: 0, w: 10, h: 10 }] })),
+    };
+    const out = await verify({ ocrEngine, contract: contract([{ id: 'card', ...pinned }]) }, { android: fake('android'), ios });
+    expect(out.sections[2]).toContain('rect parity: 1 MISSING anchor(s)');
+    expect(out.sections.at(-1)).toContain(verdict);
+    expect(out.sections).toHaveLength(4);
   });
 
   it('an anchor over its tolerance was compared', async () => {

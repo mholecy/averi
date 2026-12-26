@@ -140,7 +140,7 @@ const PARITY_COMPARED_NOTHING =
   "## parity\nFAILED: the contract's tables compared nothing — not one anchor was compared in any table, so this run says " +
   "nothing about parity; the platforms' own results above stand. Each table names its cause: for MISSING anchors check " +
   "the contract's ids with ui_snapshot and end the run on their screen (state, flow); for a SKIPPED or FAILED table fix " +
-  'the reason it gives; then re-run.';
+  'the reason it gives, a platform that FAILED first; then re-run.';
 
 const dimensionProblems = (d: ParityDimension, contract: LayoutContract): string[] =>
   d.produced(contract) ? d.validate(contract) : [];

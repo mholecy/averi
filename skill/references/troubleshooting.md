@@ -200,4 +200,5 @@ idb's tree cannot say whether the keyboard is up, so averi never hides it there 
 - **Launch opened LeakCanary (or another launcher)**: set `app.android.activity`.
 - **`Android started no activity in <package> for this intent`**: no exported activity matches the intent, or the matching one refused it. The quoted `am start said:` line tells which.
 - **`get_logs`**: always pass `grep`, a case-insensitive regex. Only the last `maxLines` (400) come back, and the header says how many matched. Narrow the regex before you widen the tail. Configured credentials show as `***`, and `grep` reads the lines so: do not grep for a credential's value.
-- **`[not redacted: the configured credentials could not be read (…) …]`** (`get_logs`, or under `appAlive: false`): the lines may show passwords. Do not quote them on; fix the file the reason names, or the `configPath`, and call again.
+- **`[not redacted: …]`** (`get_logs`, or under `appAlive: false`): the lines may show passwords. Do not quote them on. Fix the file the reason names, or pass the project's `configPath`, and call again. A project without an averi.yaml always gets it.
+- **`[*** hides configured credentials in N of M lines]`** and a grep that matched 0: the word you grep for may be part of a credential (a username that is also in the bundle id). Grep for another word of the line.

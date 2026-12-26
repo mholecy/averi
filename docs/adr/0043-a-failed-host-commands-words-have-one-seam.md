@@ -637,9 +637,14 @@ device's lines as they were, and an app may log what was typed into it. The owne
   which environment was typed, so it is every environment's. A variable of `.env.averi` that nothing refers to is not
   known to be a secret; a credential whose variable is unset has no value to hide.
 - **`get_logs` redacts before the grep**, as `ui_snapshot` masks before its filter: neither a match nor the match count
-  can probe what the stars hide.
+  can probe what the stars hide. The header counts the lines with stars over the whole log, not the matches: a credential
+  that is a word of the bundle id makes a grep for the app read `matched 0`, like a quiet device.
 - **The crash excerpt redacts after it is judged whose crash it is**: a credential may be a word of the app's id.
-- **Redaction fails no log read.** Where averi.yaml or `.env.averi` cannot be read, or no file is at the configPath given,
-  the reply says that its lines are not redacted, and why. An invalid averi.yaml still fails an iOS `get_logs`, which takes
-  the tree source from it, and still fails no Android one.
-- **Residual:** a secret the log prints in another form (URL-encoded, split over lines) is shown.
+- **Redaction fails no log read.** Where averi.yaml or `.env.averi` cannot be read, or there is no averi.yaml, given or by
+  default, the reply says that its lines are not redacted, and why; so does a stopped grep's error, which quotes a line.
+  An invalid averi.yaml still fails an iOS `get_logs`, which takes the tree source from it, and still fails no Android
+  one.
+- **A secret of several lines is hidden line by line**, as a log splits it. The trace needs none of it: a value with a
+  newline is refused before it is typed.
+- **Residuals.** A secret the log prints in another form (URL-encoded, split over lines) is shown. A short credential, or
+  a short line of a long one, stars every place its characters stand: one of a single digit stars the timestamps.

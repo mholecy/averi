@@ -52,6 +52,7 @@ export async function appHealth(
   // Redacted only once it is known whose crash it is: a credential may be a word of the app's id.
   const crash = crashExcerpt(lines, adapter.platform, appId);
   if (crash.lines.length === 0) return { state: 'gone', line: `${gone}\n${crash.heading}` };
-  const shown = redactedLog(crash.lines, await readSecrets());
-  return { state: 'gone', line: [gone, ...(shown.notRedacted === undefined ? [] : [shown.notRedacted]), crash.heading, ...shown.lines].join('\n') };
+  const secrets = await readSecrets();
+  const notice = secrets.notRedacted === undefined ? [] : [secrets.notRedacted];
+  return { state: 'gone', line: [gone, ...notice, crash.heading, ...redactedLog(crash.lines, secrets)].join('\n') };
 }

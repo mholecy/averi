@@ -638,7 +638,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     {
       description:
         'Device logs (logcat / os_log) since N seconds ago — scan for crashes and exceptions. Prefer grep (a case-insensitive JavaScript regex, e.g. "tpm|validation"): unfiltered pulls run to thousands of lines. ' +
-        'Only the LAST maxLines matching lines come back; the header reports how many matched against how many are shown. Configured credentials show as ***, for grep too; a "[not redacted: …]" header says they could not be read. An invalid grep is refused before any device is touched.',
+        'Only the LAST maxLines matching lines come back; the header reports how many matched against how many are shown. Configured credentials show as ***, for grep too; a "[not redacted: …]" header says why not. An invalid grep is refused before any device is touched.',
       inputSchema: {
         platform,
         sinceSeconds: z.number().default(60).describe('How far back to read'),

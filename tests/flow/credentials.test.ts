@@ -274,4 +274,22 @@ flows:
   it('a credential with no value leaves the others', () => {
     expect([...configuredSecrets(PROJECT, {})].sort()).toEqual(['St4ging-Pw', 'martha.key']);
   });
+
+  it("a PIN written as a step's own ${VAR} is hidden as written and as typed", () => {
+    const project = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+flows:
+  pin:
+    steps: [{ type_pin: { value: "\${PIN}" } }]
+`);
+    expect([...configuredSecrets(project, { PIN: '111-222' })].sort()).toEqual(['111-222', '111222']);
+  });
+
+  it('a secret of several lines is hidden line by line, as a log splits it', () => {
+    const project = parseConfig('app: {}\ncredentials:\n  password: |\n    hunter2\n  key: "first-half\\r\\n\\r\\n  \\nsecond-half"\n');
+    const secrets = configuredSecrets(project, {});
+    expect(redactSecrets('password=hunter2 key=first-half', secrets)).toBe('password=*** key=***');
+    expect(redactSecrets('  second-half', secrets)).toBe('  ***');
+  });
 });

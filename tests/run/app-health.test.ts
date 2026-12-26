@@ -350,11 +350,11 @@ describe('the secrets in a crash excerpt', () => {
   });
 
   it('are said to be shown as logged when the credentials could not be read', async () => {
-    const { line } = await appHealth(crashed(), CFG, () => ({ unread: 'Cannot read /p/.env.averi: EACCES' }));
+    const { line } = await appHealth(crashed(), CFG, () => ({ notRedacted: '[not redacted: Cannot read /p/.env.averi]' }));
     expect(line).toBe(
       [
         'appAlive: false — com.example.app is not running!',
-        '[not redacted: the configured credentials could not be read (Cannot read /p/.env.averi: EACCES), so these lines may show them]',
+        '[not redacted: Cannot read /p/.env.averi]',
         'Crash excerpt:',
         ...LOG,
       ].join('\n'),

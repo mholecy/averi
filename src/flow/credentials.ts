@@ -158,12 +158,18 @@ export const pinDigits = (value: string): string => value.replace(/\D/g, '');
 
 const withNested = (step: Step): Step[] => [step, ...(childSteps(step) ?? []).flatMap(withNested)];
 
-/** Of every environment, since a device log does not say which one was typed. One whose variable is unset has no value. */
+/**
+ * Of every environment, since a device log does not say which one was typed, and line by line, as a log splits it. One
+ * whose variable is unset has no value.
+ */
 export function configuredSecrets(cfg: AveriConfig, env: EnvValues): ReadonlySet<string> {
   const steps = Object.values(cfg.flows).flatMap((flow) => flow.steps).flatMap(withNested);
   const typed = steps.flatMap((s) => ('type' in s ? [s.type.value] : 'fill' in s ? [s.fill.value] : []));
   const pins = steps.flatMap((s) => ('type_pin' in s ? [s.type_pin.value] : []));
   const secrets = new Set<string>();
+  const add = (secret: string): void => {
+    for (const part of [secret, ...secret.split(/\r?\n/)]) if (part.trim() !== '') secrets.add(part);
+  };
   for (const environment of [undefined, ...Object.keys(cfg.environments ?? {})]) {
     const credentials = credentialsIn(cfg, env, environment);
     const secretIn = (raw: string): string[] => {
@@ -176,8 +182,8 @@ export function configuredSecrets(cfg: AveriConfig, env: EnvValues): ReadonlySet
       }
     };
     const declared = Object.keys(templatesIn(cfg, environment)).map((name) => `$${name}`);
-    for (const secret of [...declared, ...typed, ...pins].flatMap(secretIn)) secrets.add(secret);
-    for (const pin of pins.flatMap(secretIn)) secrets.add(pinDigits(pin));
+    for (const secret of [...declared, ...typed, ...pins].flatMap(secretIn)) add(secret);
+    for (const pin of pins.flatMap(secretIn)) add(pinDigits(pin));
   }
   return secrets;
 }
