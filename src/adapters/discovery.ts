@@ -81,7 +81,8 @@ export async function listIosDevices(exec: ExecFn = defaultExec): Promise<Device
   };
   const devices: Device[] = [];
   for (const [runtime, list] of Object.entries(parsed.devices)) {
-    const osVersion = runtime.match(/iOS-([\d-]+)/)?.[1]?.replace(/-/g, '.') ?? 'unknown';
+    if (!runtime.includes('SimRuntime.iOS-')) continue;
+    const osVersion = runtime.match(/iOS-(\d+(?:-\d+)*)/)?.[1]?.replace(/-/g, '.') ?? 'unknown';
     for (const d of list) {
       if (!d.isAvailable) continue;
       devices.push({
