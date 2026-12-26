@@ -14,6 +14,7 @@ import {
   refusedConnection,
   STATUS_PROBE_TIMEOUT_MS,
   WdaRunner,
+  WDA_HOST,
   type FetchFn,
   type SpawnFn,
 } from './wda-runner.js';
@@ -437,7 +438,7 @@ export class WdaServer {
   }
 
   private baseUrl(): string {
-    return `http://127.0.0.1:${this.port}`;
+    return `http://${WDA_HOST}:${this.port}`;
   }
 
   private async doEnsureRunning(): Promise<void> {

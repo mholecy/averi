@@ -12,6 +12,8 @@ import { errorHeadline } from '../util/error-message.js';
  */
 
 const WDA_BUNDLE_ID = 'com.facebook.WebDriverAgentRunner';
+/** An address, not `localhost`: WebDriverAgent binds this one alone, and `localhost` may resolve to ::1. */
+export const WDA_HOST = '127.0.0.1';
 export const STATUS_PROBE_TIMEOUT_MS = 1_000;
 /**
  * Shutdown awaits a drain, so its phases (600 + 150 + 300 + 300 ms) must stay under
@@ -137,7 +139,7 @@ export class WdaRunner {
   private async classify(timeoutMs: number): Promise<PortLook> {
     let res: Awaited<ReturnType<FetchFn>>;
     try {
-      res = await this.opts.fetchFn(`http://127.0.0.1:${this.opts.port}/status`, { signal: AbortSignal.timeout(timeoutMs) });
+      res = await this.opts.fetchFn(`http://${WDA_HOST}:${this.opts.port}/status`, { signal: AbortSignal.timeout(timeoutMs) });
     } catch (err) {
       return { kind: refusedConnection(err) ? 'refused' : 'held' };
     }
@@ -202,6 +204,9 @@ export class WdaRunner {
       ...developerEnv,
       // xcodebuild forwards TEST_RUNNER_* to the test runner.
       TEST_RUNNER_USE_PORT: String(port),
+      TEST_RUNNER_USE_IP: WDA_HOST,
+      // WebDriverAgent always serves its MJPEG screen stream on every interface: 1 % is too small to read. docs/adr/0046
+      TEST_RUNNER_MJPEG_SCALING_FACTOR: '1',
     };
     // Detached so the kill can signal xcodebuild's group. The runner in the simulator is launchd_sim's child and is not
     // in it.
