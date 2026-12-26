@@ -480,7 +480,7 @@ describe('parseImeInsets — is a soft keyboard shown, and which rect does it co
 });
 
 describe('parseStatusBand — the status band, out of `dumpsys window displays` (the parser AndroidAdapter.viewport reads with)', () => {
-  const NAV_33 = '        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true insetsRoundedCornerFrame=false';
+  const NAV_33_SHOWN = '        InsetsSource type=ITYPE_NAVIGATION_BAR frame=[0,2154][1080,2220] visible=true insetsRoundedCornerFrame=false';
   const lines = (...l: string[]) => `    mInsetsState:\n${l.join('\n')}\n    InsetsSourceProviders:\n`;
 
   it('the real dumps: API 33 `type=ITYPE_STATUS_BAR frame=[0,0][1080,66]` and API 36 `type=statusBars frame=[0,0][1080,66]` both read 66', async () => {
@@ -490,13 +490,13 @@ describe('parseStatusBand — the status band, out of `dumpsys window displays` 
   });
 
   it('the band is the frame\'s bottom — a taller bar (a display cutout) is read as it is; the provider\'s `mSource=InsetsSource …` copy is not a second entry', () => {
-    expect(parseStatusBand(lines(STATUS_36('[0,0][1080,145]'), NAV_33))).toBe(145);
+    expect(parseStatusBand(lines(STATUS_36('[0,0][1080,145]'), NAV_33_SHOWN))).toBe(145);
     expect(parseStatusBand(`${lines(STATUS_33('[0,0][1080,66]'))}        mSource=InsetsSource type=ITYPE_STATUS_BAR frame=[0,0][1080,99] visible=true\n`)).toBe(66);
   });
 
   it.each([
-    ['the bar hidden (an immersive or full-screen app): visible=false', lines(STATUS_33('[0,0][1080,66]', 'false'), NAV_33)],
-    ['no status-bar entry at all', lines(NAV_33)],
+    ['the bar hidden (an immersive or full-screen app): visible=false', lines(STATUS_33('[0,0][1080,66]', 'false'), NAV_33_SHOWN)],
+    ['no status-bar entry at all', lines(NAV_33_SHOWN)],
     ['an empty dump', ''],
     ['an entry that does not read fully (no visible=)', '        InsetsSource type=statusBars frame=[0,0][1080,66] flags=\n'],
     ['an empty frame', lines(STATUS_36('[0,0][0,0]'))],

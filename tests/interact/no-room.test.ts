@@ -3,7 +3,7 @@ import type { Rect } from '../../src/adapters/types.js';
 import { nameScrollView, planStroke, seeRead, startStrokes } from '../../src/interact/stroke-plan.js';
 import { scrollFailure } from '../../src/interact/scroll-text.js';
 import { axisOf, type Direction } from '../../src/interact/swipe.js';
-import { type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
+import type { KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { node } from '../helpers/fake.js';
 import { BACK, NO_BACK, refusal, factsOf } from '../helpers/rounds.js';
 

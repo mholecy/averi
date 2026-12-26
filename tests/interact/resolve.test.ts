@@ -199,6 +199,7 @@ describe('resolveSettled — appear AND hold still', () => {
   }
 
   it('returns the node only once its rect is identical in two consecutive reads', async () => {
+    useVirtualTime();
     const { fake, reads } = animated([100, 160, 220, 220, 220]);
     const { node: settled } = await resolveSettled(fake, { id: 'tab' }, FAST);
     expect(settled.rect.y).toBe(220);
@@ -206,6 +207,7 @@ describe('resolveSettled — appear AND hold still', () => {
   });
 
   it('a node that vanishes between reads must prove it holds still again', async () => {
+    useVirtualTime();
     resetLayout();
     const target = el({ role: 'button', identifier: 'tab' });
     const withTarget = screen(target);

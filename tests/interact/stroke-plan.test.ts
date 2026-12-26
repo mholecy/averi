@@ -8,7 +8,7 @@ import { acrossUnstroked, MIN_PRESS_LANE, MIN_STROKE_BOX, nameScrollView, planPr
 import { shortenStroke, SWIPE_REACH_FRACTION, swipeVector, swipeVectorAbove, TOUCH_SLOP, type Direction } from '../../src/interact/swipe.js';
 import { clearForStrokes, clearOfSystemBands, containsPoint, rectText } from '../../src/ui-tree/geometry.js';
 import { mainScrollerOf } from '../../src/interact/scroll-read.js';
-import { type KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
+import type { KeyboardRemedy } from '../../src/ui-tree/soft-keyboard.js';
 import { sceneOf } from '../../src/ui-tree/standing.js';
 import { parseDump } from '../helpers/android-dumps.js';
 import { node } from '../helpers/fake.js';
