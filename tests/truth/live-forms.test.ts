@@ -1171,6 +1171,7 @@ describe('a clear is proven only over a fill that landed', () => {
     const judge = (first: string) => c.judge(r.state, [first, ...r.replies.slice(1)], 'uiautomator', r.launched, []);
     expect(judge(r.replies[0])).toMatchObject({ outcome: 'ok' });
     expect(judge(FAILED_FILL)).toMatchObject({ outcome: 'LOUD', why: expect.stringContaining(FAILED_FILL) });
+    expect(judge(`${r.replies[0]}\n⚠ NOT verified: the field could not be read`)).toMatchObject({ outcome: 'LOUD', why: expect.stringMatching(/^the fill before the clear was not proven/) });
     expect(judge('ERROR (thrown) MCP error -32001: Request timed out')).toMatchObject({ outcome: 'MISMATCH', cls: 'harness-fault' });
   });
 });

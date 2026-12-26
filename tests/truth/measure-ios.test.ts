@@ -125,6 +125,8 @@ interface Fake {
   wda?: unknown;
   bar?: { y: number; mute?: boolean; leaves?: number };
   frontSaid?: string;
+  /** The first tap sent there brings the lab app back and is logged by none, as in the app switcher. */
+  comesBack?: boolean;
   /** A drag's touch is logged this much later, in ms. */
   lateDrags?: number;
   deadAfterDrag?: boolean;
@@ -157,6 +159,7 @@ function fakeLeg(o: Fake = {}) {
     if (by > 0) late.push({ due: now + by, events: s.events.splice(had) });
   };
   const pressNow = (x: number, y: number) => {
+    if (front !== 'dev.averi.lab' && o.comesBack) return void (front = 'dev.averi.lab');
     if (front !== 'dev.averi.lab' || (o.deadAfterDrag && dragged) || o.loses?.(`${x},${y}`)) return;
     if (TOP_CELLS.includes(s.cell) && o.bar !== undefined && y < o.bar.y) {
       if (left < (o.bar.leaves ?? 0)) {
@@ -359,6 +362,39 @@ describe('the legs over a fake lab', () => {
     await measure('a219', leg, { apps: ['native'], drags: true });
     expect(log.join(' ')).toContain('drag shot tap tap tap launch');
     expect(log.join(' ')).not.toMatch(/drag tap|tap tap tap shot/);
+  });
+
+  it("a219: a drag that left for a screen whose first tap brings the app back is missing, never 'stayed', its picture kept", async () => {
+    const { leg, files } = fakeLeg({ leaves: true, comesBack: true });
+    const a = await measure('a219', leg, { apps: ['native'], drags: true });
+    const untold = ['insets', 'insets-landscape'].flatMap((cell) => ['idb', 'wda'].flatMap((by) => ['up-edge', 'sideways-edge'].map((d) => `${cell} ${by} ${d}`)));
+    expect(a.missing).toEqual(untold.map((what) => `${what}: WebDriverAgent names com.apple.springboard in front, and no tap tells whether the app was left`));
+    expect((a.readings as { drags: { name: string }[] }[]).flatMap((r) => r.drags).filter((d) => d.name.endsWith('edge'))).toEqual([]);
+    for (const what of untold) expect([...files.keys()]).toContain(`${what.replaceAll(' ', '.')}.png`);
+  });
+
+  it('a219: where the picture before the telling tap failed, none is taken after it', async () => {
+    const { leg, files } = fakeLeg({ leaves: true });
+    const lab = leg.lab('native');
+    let gone = false;
+    const { front } = leg.wda;
+    leg.wda.front = async () => {
+      const f = await front();
+      gone = f !== 'dev.averi.lab';
+      return f;
+    };
+    leg.lab = () => ({
+      ...lab,
+      screenshot: async () => {
+        if (!gone) return lab.screenshot();
+        gone = false;
+        throw new Error('no picture');
+      },
+    });
+    const a = await measure('a219', leg, { apps: ['native'], drags: true });
+    expect(a.missing).toEqual([]);
+    const pictured = [...files.keys()].filter((f) => /^insets\..*-(above|middle|edge)\.png$/.test(f));
+    expect(pictured).toEqual(['idb', 'wda'].flatMap((by) => ['up', 'sideways'].map((d) => `insets.${by}.${d}-middle.png`)));
   });
 
   it("a219: another app said in front while the lab app still takes taps: stayed, never 'left the app'", async () => {
@@ -635,8 +671,12 @@ describe('the records kept in the repo', () => {
       expect(keepBetter(told('v2', 'INCONCLUSIVE', 60), judged, [])).toHaveProperty('left');
       expect(keepBetter(told('v3', 'FAIL', 60, ['x']), judged, [])).toEqual({ files: 1 });
       expect(keepBetter(told('v4', 'FAIL', 9, ['x']), judged, [])).toHaveProperty('left');
-      expect(keepBetter(told('v5', 'PASS', 9, ['x']), judged, [])).toHaveProperty('left');
-      expect(keepBetter(told('v6', 'PASS', 61), judged, [])).toEqual({ files: 1 });
+      expect(keepBetter(told('v5', 'INCONCLUSIVE', 59, ['x']), judged, [])).toHaveProperty('left');
+      expect(keepBetter(run('v6', 'answer.json', { missing: ['x'], readings: [1] }), judged, [])).toHaveProperty('left');
+      expect(keepBetter(run('v7', 'other.json', {}), judged, [])).toHaveProperty('left');
+      expect(keepBetter(told('v8', 'FAIL', 65), judged, [])).toEqual({ files: 1 });
+      expect(keepBetter(told('v9', 'PASS', 61), judged, [])).toEqual({ files: 1 });
+      expect(keepBetter(told('v10', 'PASS', 60), judged, [])).toHaveProperty('left');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

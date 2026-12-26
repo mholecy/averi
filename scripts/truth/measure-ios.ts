@@ -332,7 +332,8 @@ const FAR_BELOW: XY = [100, 150];
 async function leftTheApp(leg: Leg, lab: MeasureLab, front: string, tapAt: XY | undefined): Promise<boolean> {
   const next = tapAt && (await loggedOf(leg, lab, tapAt).catch(() => undefined));
   if (next?.logged.length === 0) return true;
-  if (next !== undefined && pointsOf(next.logged, 'touch').some((p) => touchesAt(p, FAR_BELOW))) return false;
+  // A tap sent again may have met the app that the one before it brought back.
+  if (next?.sends === 1 && pointsOf(next.logged, 'touch').some((p) => touchesAt(p, FAR_BELOW))) return false;
   throw new Error(`WebDriverAgent names ${front} in front, and no tap tells whether the app was left`);
 }
 
@@ -376,6 +377,8 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
             try {
               // Before the tap that tells whether the app was left: on the home screen that tap may open another app.
               const early = elsewhere ? await lab.screenshot().catch(() => undefined) : undefined;
+              const png = `${cell}.${driver}.${d.name}.png`;
+              if (early !== undefined) leg.write(png, early);
               const leftApp = elsewhere && (await leftTheApp(leg, lab, front, forIdb?.(FAR_BELOW)));
               const delivered = at !== undefined && touchesAt(at, d.from);
               const outcome: DragOutcome = leftApp ? 'left the app' : at === undefined ? 'stayed, no touch' : delivered ? 'stayed, touch seen' : 'stayed, touch seen elsewhere';
@@ -384,7 +387,7 @@ async function a219(leg: Leg, withDrags: boolean): Promise<Answer> {
               // Without its control a drag from the inset says nothing: it may never have been injected.
               if (at !== undefined && !delivered) answer.missing.push(`${what}: sent from ${d.from.join(',')}, seen at ${at.join(',')}`);
               else if (control && at === undefined) answer.missing.push(`${what}: the app saw no touch of the control drag sent from ${d.from.join(',')}`);
-              if (leftApp || !control) leg.write(`${cell}.${driver}.${d.name}.png`, early ?? (await lab.screenshot()));
+              if (!elsewhere && !control) leg.write(png, await lab.screenshot());
             } finally {
               // What a drag left over the app (an iPad's Dock) must not meet the next one.
               if (elsewhere || at === undefined || d.name.startsWith('up-')) await relaunch();
