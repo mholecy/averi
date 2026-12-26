@@ -6,7 +6,7 @@ import { turnsSaid } from '../../scripts/truth/replies.js';
 import type { CellTruth, LabState, Stroke, TargetTruth } from '../../scripts/truth/schema.js';
 import type { Rect } from '../../src/adapters/types.js';
 import { knownLive, LIVE_KNOWN } from '../../scripts/truth/live-known.js';
-import { at, c, reached, SCREEN, state, stroke } from './live-visibility-fixtures.js';
+import { at, c, reached, SCREEN, state, stroke, android, longList as table, notFoundAfter as said, targetOf as target } from './live-visibility-fixtures.js';
 
 describe('judgeTap: the app\'s tap log is the oracle', () => {
   const launched = state();
@@ -299,7 +299,6 @@ describe('the within cases — scroll-bounded\'s O and F, rows of `lower`, reach
 
 describe('judgeAbsentAtEnd — a row not there, on a list already at its end (ADR 0021 decision 6)', () => {
   const launched = state();
-  const said = (swipes: number, cause: string) => `ERROR scroll_until id:"lab.scroll-top-edge-end.absent" failed after ${swipes} swipes (${cause}) — element never appeared in the tree`;
   const unchanged = 'the last 2, swiping down, did not change the screen: content exhausted, still loading, or the swipes were not taken';
   it('a failure after the two strokes saying they changed nothing, nothing fired, the app logging no motion: ok', () => {
     expect(judgeAbsentAtEnd([said(2, unchanged)], state({ strokes: [stroke(1200, 1200), stroke(1200, 1200)] }), launched).outcome).toBe('ok');
@@ -330,7 +329,6 @@ describe('judgePresentedScroll', () => {
 });
 
 describe('visibilityCases', () => {
-  const target = (over: Partial<TargetTruth>): TargetTruth => ({ tag: 'T', id: 'lab.c.T', color: '#000000', declared: 'open', frame: { x: 51, y: -2, width: 300, height: 64 }, reached: false, probe: [], drawn: 1, seen: '#000000', ...over });
   const truth = (cell: string, targets: TargetTruth[]): CellTruth => ({ cell, layer: 'none', device: 'd', screen: { width: 402, height: 874 }, scale: 3, targets });
   it('a tap per target, a scroll toward each one not whole (fully too where it is cut or in a band), the turn-back cases', () => {
     const ids = visibilityCases(truth('scroll-top-edge-end', [target({ geometry: 'status-band', scrollView: 'page', visible: { x: 51, y: 0, width: 300, height: 62 } }), target({ tag: 'W', id: 'lab.c.W', geometry: 'whole', scrollView: 'page', reached: true })]), 'ios').map((c) => c.id);
@@ -358,10 +356,6 @@ describe('visibilityCases', () => {
 });
 
 describe('the long-list carry case: target L, row 30 of sheet-long-list, under WDA', () => {
-  const table = (over: Partial<LabState> = {}) => {
-    const offset = over.offsets?.list ?? 0;
-    return state({ frames: { L: { x: 0, y: 62 + 1920 - offset, width: 402, height: 64 } }, scrollViews: { list: { x: 0, y: 62, width: 402, height: 812 } }, offsets: undefined, ...over });
-  };
   const launched = table();
   const reply = 'Element id:"lab.sheet-long-list.L" visible after 2 swipes';
   it('a full stroke short of the window, then one cut to it: ok', () => {
@@ -602,9 +596,6 @@ describe('each rule names its class (what the live KNOWN pins)', () => {
 });
 
 describe('judgeAndroidTurn: no turn on uiautomator, a loud failure naming the way after the two-stroke stop', () => {
-  const list = { x: 0, y: 220, width: 1080, height: 2000 };
-  const android = (over: Partial<LabState>): LabState =>
-    state({ screen: { x: 0, y: 0, width: 1080, height: 2220 }, scale: 1, safeArea: { top: 66, left: 0, bottom: 0, right: 0 }, scrollViews: { list }, ...over });
   const launched = android({ frames: { A: { x: 127, y: -11, width: 825, height: 176 } }, offsets: { list: 715 } });
   const touches = (n: number) => Array.from({ length: n }, () => ({ kind: 'touch' as const, tag: '540,1820', at }));
   const after = (strokes: Stroke[], n: number) =>

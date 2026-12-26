@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { endChildren } from './proc-cleanup.js';
+import { endChildren, until, sleep } from './proc-cleanup.js';
 
 vi.setConfig({ testTimeout: 10_000, hookTimeout: 10_000 });
 import { Calls, NOT_STARTED, TIMED_OUT } from '../../../scripts/truth/batch/bounded.js';
@@ -31,11 +31,6 @@ const alive = (pid: number): boolean => {
     return false;
   }
 };
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(ok: () => boolean, ms = 3000): Promise<boolean> {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) if (ok()) return true;
-  return ok();
-}
 const pidsIn = async (file: string): Promise<number[]> => {
   expect(await until(() => existsSync(file) && readFileSync(file, 'utf8').trim() !== '')).toBe(true);
   const read = readFileSync(file, 'utf8').trim().split(' ').map(Number);

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -8,64 +8,19 @@ import { nodeFs } from '../../../scripts/truth/batch/io.js';
 import { iosCheck, iosLab, wdaWindow } from '../../../scripts/truth/batch/ios-lab.js';
 import { APK_PATH, labBlock, labBuild } from '../../../scripts/truth/batch/lab-build.js';
 import type { LiveCases, LiveTable } from '../../../scripts/truth/batch/live-table.js';
-import type { Ended, KillResult, ProcessSeam, StartOptions, Started } from '../../../scripts/truth/batch/proc.js';
+import type { StartOptions } from '../../../scripts/truth/batch/proc.js';
 import { runBatch, type Block } from '../../../scripts/truth/batch/runner.js';
 import { LIVE_GOLDEN_HEADER } from '../../../scripts/truth/batch/steps.js';
-import { CATALOG, LAB_SERIAL, LAB_UDID, labWorld, type LabWorld, type WorldOptions } from './lab-fakes.js';
+import { type Answer, CATALOG, FakeSeam, LAB_SERIAL, LAB_UDID, labWorld, type LabWorld, until, type WorldOptions } from './lab-fakes.js';
 
 const HEAD = 'a'.repeat(40);
 const ID = '20261105-094426-4242';
 const clock = () => new Date(2026, 10, 5, 9, 44, 26);
 
-class LabSeam implements ProcessSeam {
-  readonly words: string[] = [];
-  handlers: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void } | undefined;
-  readonly exits: number[] = [];
-  private nextPid = 100;
-  private readonly ends = new Map<number, (e: Ended) => void>();
-  private readonly ended = new Set<number>();
-  hang: string | undefined;
+class LabSeam extends FakeSeam {
   fails: string | undefined;
-  constructor(public world: LabWorld) {}
-  start(cmd: string, args: readonly string[], options: StartOptions): Started {
-    const said = `${cmd === process.execPath ? 'node' : cmd} ${args.join(' ')}`;
-    this.words.push(said);
-    const a = this.answer(cmd, args, options);
-    if (a === undefined) throw new Error(`no answer for ${said}`);
-    if (options.logFd !== undefined) writeSync(options.logFd, `${a.out}${a.err}`);
-    const pid = this.nextPid++;
-    let end!: (e: Ended) => void;
-    const exited = new Promise<Ended>((r) => (end = r));
-    this.ends.set(pid, (e) => (this.ended.add(pid), end(e)));
-    if (this.hang === undefined || !said.includes(this.hang)) this.ends.get(pid)!({ code: a.code, signal: null });
-    else this.hang = undefined;
-    return { pid, exited, closed: exited.then(() => {}), out: () => (options.logFd === undefined ? a.out : ''), err: () => (options.logFd === undefined ? a.err : ''), release: () => {} };
-  }
-  killGroup(pid: number, signal: NodeJS.Signals | 0): KillResult {
-    if (this.ended.has(pid)) return 'gone';
-    if (signal !== 0) this.ends.get(pid)?.({ code: null, signal });
-    return 'sent';
-  }
-  install(h: { signal(name: NodeJS.Signals): void; fatal(error: unknown): void }): void {
-    this.handlers = h;
-  }
-  readonly exitCodes: number[] = [];
-  setExitCode(code: number): void {
-    this.exitCodes.push(code);
-  }
-  exit(code: number): void {
-    this.exits.push(code);
-  }
-  stderr(): void {}
-
   private readonly asked = new Map<string, { cases: string[]; source: string }>();
-  private answer(cmd: string, args: readonly string[], options: StartOptions): { code: number; out: string; err: string } | undefined {
-    if (cmd === 'git') {
-      const said = args.slice(2).join(' ');
-      if (said === 'rev-parse --show-toplevel') return { code: 0, out: `${nodeFs.real(args[1])}\n`, err: '' };
-      if (said.startsWith('rev-parse --verify')) return { code: 0, out: `${HEAD}\n`, err: '' };
-      return { code: 0, out: '', err: '' };
-    }
+  protected answer(cmd: string, args: readonly string[], options: StartOptions): Answer | undefined {
     if (cmd === process.execPath && args.some((a) => a.endsWith('live.ts'))) {
       const at = (flag: string) => args[args.indexOf(flag) + 1];
       if (args.includes('--rejudge')) {
@@ -104,7 +59,7 @@ beforeEach(() => {
   for (const d of ['ios', 'android']) mkdirSync(join(repo, 'fixtures', 'apps', d), { recursive: true });
   writeFileSync(join(repo, 'fixtures', 'apps', 'cells.json'), CATALOG);
   world = labWorld({ dir: root });
-  seam = new LabSeam(world);
+  seam = new LabSeam(world, HEAD);
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
@@ -170,12 +125,6 @@ function go(b: ReturnType<typeof batch>, env: Record<string, string> = {}): Prom
     config: { ok: true, config: { out, repo, udid: LAB_UDID, serial: LAB_SERIAL, env } },
     io: { fs: nodeFs, seam, terminal: () => {}, clock, pid: 4242, table, graceMs: 5 },
   }).then((r) => r.exit);
-}
-
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-async function until(ok: () => boolean, ms = 1500): Promise<void> {
-  for (const end = Date.now() + ms; Date.now() < end; await tick(2)) if (ok()) return;
-  throw new Error('the condition never held');
 }
 
 describe('a fake lab batch under runBatch: the lab lines from the needs, the reads, the WDA window, the protected-key line (spec S6b)', () => {
