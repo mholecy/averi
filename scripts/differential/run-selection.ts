@@ -2,8 +2,6 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TOOLS, type RecordingResult, type ToolName } from './differential.js';
 
-/** What run.ts compares: a run that compared nothing, or not all it was asked to, would read as "no difference". */
-
 export function selectTrees<R extends { id: string }>(corpus: readonly R[], only: string | undefined): R[] {
   if (corpus.length === 0) throw new Error('differential: the corpus holds no tree');
   if (only === undefined) return [...corpus];

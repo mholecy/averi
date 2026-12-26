@@ -534,7 +534,7 @@ async function atLastPhase(g: Ground, lab: LegLab, launched: LabState): Promise<
 
 /**
  * The connection that held through the launch must read the tree: a new one has an empty cache and would hide a stale
- * tree. Where two dumps differ between themselves the cell changes by itself, and a second launch decides.
+ * tree. Two dumps that differ between themselves mean that the cell changes by itself.
  */
 async function trees(g: Ground): Promise<Reading> {
   const readings: unknown[] = [];
@@ -582,7 +582,9 @@ async function trees(g: Ground): Promise<Reading> {
 function judgeTrees({ readings, missing }: Reading): Judged {
   const rs = readings as { cell: string; equal: boolean; verbatim: boolean; attempts: Partial<Attempt>[] }[];
   const off = rs.filter((r) => !r.equal);
-  const [unprimed, differed] = [true, false].map((first) => rs.filter((r) => r.equal && r.attempts.length > 1 && (r.attempts[0].equal === true) === first).map((r) => r.cell));
+  const relaunched = rs.filter((r) => r.equal && r.attempts.length > 1);
+  const unprimed = relaunched.filter((r) => r.attempts[0].equal === true).map((r) => r.cell);
+  const differed = relaunched.filter((r) => r.attempts[0].equal !== true).map((r) => r.cell);
   const said = [
     `${rs.length - off.length} of ${rs.length} cells the same as averi reads them, ${rs.filter((r) => r.verbatim).length} character for character, by a reader that held through the launch`,
     ...(off.length === 0 ? [] : [`differ: ${off.map((r) => r.cell).join(', ')}`]),

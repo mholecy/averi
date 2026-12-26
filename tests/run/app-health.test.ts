@@ -233,7 +233,7 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     return (await appHealth(dead, BANK)).line.replace('appAlive: false — com.example.mobilebank is not running!\n', '');
   };
   const excerpt = (...lines: string[]) => `Crash excerpt:\n${lines.join('\n')}`;
-  const hedged = (...lines: string[]) => `Crash excerpt (part of it names no process, so may be another's):\n${lines.join('\n')}`;
+  const hedged = (...lines: string[]) => `Crash excerpt (part of it does not name the app, so may be another's):\n${lines.join('\n')}`;
   const NONE_OWN = "Crash lines from the device log (none says it is com.example.mobilebank's, may be another process):";
   const own = tombstone('com.example.mobilebank', { pid: 9001, dumper: 9050 });
 
@@ -290,6 +290,20 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     const exception = [line("*** Terminating app due to uncaught exception 'NSRangeException', reason: 'index 3 beyond bounds'"), ...Array.from({ length: 7 }, (_, i) => line(`${i} CoreFoundation frame`))];
     const named = '2026-12-26 15:40:01.200 Df SpringBoard[55:9] com.example.mobilebank: EXC_CRASH (SIGABRT)';
     expect(await healthOf([...exception, named], 'ios')).toBe(hedged(...exception, named));
+  });
+
+  it.each([
+    ['com.other.app', 'another'],
+    ['com.bank', 'another'],
+    ['mple.mobilebank', 'app'],
+    ['mobilebank:push', 'unnamed'],
+    ['obilebank2:push', 'another'],
+  ])("a Fatal signal of %s with no tombstone, beside the app's own line, is %s's", async (name, whose) => {
+    const signal = at(7001, 'F', 'libc    ', `Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR) in tid 7001 (main), pid 7001 (${name})`);
+    const pad = Array.from({ length: 7 }, (_, i) => at(1, 'I', 'x', `${i}`));
+    const end = finishing('com.example.mobilebank');
+    const shown = { app: excerpt(signal, ...pad, end), unnamed: hedged(signal, ...pad, end), another: excerpt(end) };
+    expect(await healthOf([signal, ...pad, end])).toBe(shown[whose as keyof typeof shown]);
   });
 
   it('no unnamed line is spoken of where the app\'s own fill the excerpt', async () => {

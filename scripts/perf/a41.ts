@@ -549,7 +549,7 @@ const foregroundJudged = (f: ForegroundLeg): boolean => f.n >= 5 && f.clearState
 
 type TableSource = 'idb' | 'wda';
 
-/** A measured `no` counts as proven. Three hit targets are unproven in every run, so the hit test is only when all are. */
+/** A measured `no` counts as proven. Some unproven hit targets are no fault: docs/adr/0046, "The A41c hit test". */
 export function unprovenOf(r: Pick<A41Report, 'cadence' | 'autoTap' | 'wdaCold' | 'hitTest'> & Partial<Pick<A41Report, 'table'>>, tablesRead: readonly TableSource[] = []): string[] {
   const out: string[] = [];
   const unmeasured = (r.table ?? []).flatMap((row) => tablesRead.filter((s) => row[s].warm === undefined).map((s) => `${row.scenario} on ${s}`));

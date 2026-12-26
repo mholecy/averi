@@ -43,7 +43,7 @@ for it by name, once.
   `uiTree` is the kept read; `screenshot`, `viewport`, `focusedWindow`, `keyboard` (its oracle's queries), `logs`,
   `isAppRunning` are reads that leave it standing (amended, A250: `screenshot` and `capture` are classed `frame`; they
   leave the kept read standing too, and are reported as the last capture); `install`, `launch`, `terminate`,
-  `openDeepLink`, `tap`, `longPress`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the
+  `openDeepLink`, `tap`, `swipe`, `typeText`, `clearText`, `pressKey`, `dispose` — and any method the
   interface does not declare — bump an epoch before and after they run.
 - **One-shot** (amended, A84 and A247: a verdict takes through `forVerdict`, which leaves the slot; with a wipe ahead the re-detect and the element assert still use `take`): `take` empties the slot
   whatever it returns. The keyboard guard's re-look inside the same tap and the late read of a run of one both read fresh.

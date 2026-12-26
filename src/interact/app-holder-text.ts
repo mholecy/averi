@@ -65,7 +65,7 @@ const ALERT_ADVICE =
   'every launch stays behind the alert until it is answered';
 
 const alertButtonsText = (alert: LinkAlert): string =>
-  `${alert.buttons.length === 1 ? 'button' : 'buttons'} ${alert.buttons.map((b) => `"${b.label}" at ${bracketedPoint(b.centre)}`).join(', ')}`;
+  `${alert.buttons.length === 1 ? 'button' : 'buttons'} ${alert.buttons.map((b) => `"${b.label}" at ${spacedPoint(b.centre)}`).join(', ')}`;
 
 /** "it asks" only for a link whose alert names its app: any other alert may belong to something earlier. */
 function alertText(subject: HeldSubject, alert: LinkAlert): string {
@@ -114,12 +114,12 @@ const adviceEnd = (never: string, defaultFor: string, drops: string): string =>
 
 function sheetSays(sheet: ChooserSheet): string {
   const title = sheet.title === undefined ? '' : ` "${sheet.title}"`;
-  const apps = sheet.apps.map((a) => `"${a.label}"${a.detail === undefined ? '' : ` ("${a.detail}")`} at ${bracketedPoint(a.centre)}`);
-  const button = (b: ChooserButton) => `"${b.label}" at ${bracketedPoint(b.centre)}${b.disabled ? ' (disabled)' : ''}`;
+  const apps = sheet.apps.map((a) => `"${a.label}"${a.detail === undefined ? '' : ` ("${a.detail}")`} at ${spacedPoint(a.centre)}`);
+  const button = (b: ChooserButton) => `"${b.label}" at ${spacedPoint(b.centre)}${b.disabled ? ' (disabled)' : ''}`;
   return (
     `Its sheet${title} lists the ${apps.length === 1 ? 'app' : 'apps'} ${apps.join(', ')} and the buttons ` +
     `${button(sheet.once)}, ${button(sheet.always)}`
   );
 }
 
-const bracketedPoint = (p: Point): string => `(${p.x}, ${p.y})`;
+const spacedPoint = (p: Point): string => `(${p.x}, ${p.y})`;

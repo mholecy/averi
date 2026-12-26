@@ -340,7 +340,8 @@ Composes the two engines; its own layer because it needs BOTH and neither may de
   resolved adapter (or a resolver) and the config its handler read, never a path.
 - `preflight.ts` — `preflight`: the request's state and flow names and its environment, refused before any adapter
   is resolved.
-- `app-health.ts` (`appHealth`, the `appAlive:` line, §8), `log-excerpt.ts` (`get_logs`' grep and tail),
+- `app-health.ts` (`appHealth`, the `appAlive:` line, §8), `crash-excerpt.ts` (whose crash the device log shows),
+  `log-excerpt.ts` (`get_logs`' grep and tail),
   `run-reply.ts` (the final frame, the asserts' verdict, and `legText`: the one line order of every run's reply, the
   health line last, before the caller's claim note), `claims.ts` (the claim note's `⚠` line on a reply that claims
   what it read, and on a failed engine run's error; ADR 0046) — leaves of the replies (A29).
@@ -399,7 +400,7 @@ The interface, in short (`adapters/types.ts#DeviceAdapter` is the contract):
 interface DeviceAdapter {             // bound to ONE device: the constructor requires the serial / UDID
     readonly platform: 'android' | 'ios'
     install(appPath)
-    launch(bundleId, opts?: {clearState?, activity?, intent?}): AppHolder   // activity/intent: Android only
+    launch(bundleId, opts?: {clearState?, onWiped?, activity?, intent?}): AppHolder   // activity/intent: Android only
     terminate(bundleId): Termination  // iOS: did it stop one, or was nothing running
     openDeepLink(url): AppHolder
     screenshot(): Png
@@ -724,7 +725,7 @@ only what the tool descriptions do not already say:
 - **Crash detection.** A successful `ensure_state` or `run_flow`, every returning `assert` and each completed `verify`
   leg ends with `appAlive: true | false | unknown` (`run/app-health.ts#appHealth`) when averi.yaml names the app:
   `false` with a crash excerpt from the last 60 s of logs (when a block is the app's, by process name or pid, that and
-  the blocks no process is named for, which the heading says; else every crash, headed as maybe another process's), or
+  the blocks that may be the app's, which the heading says; else every crash, headed as maybe another process's), or
   the reason those logs could not be read, `unknown` when the device could not be asked — deliberately not `false`. iOS asks the host's
   process list (ADR 0039).
 - **A failed host command's words have one seam** (ADR 0043, §3).
