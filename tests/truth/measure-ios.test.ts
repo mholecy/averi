@@ -125,6 +125,9 @@ interface Fake {
   wda?: unknown;
   bar?: { y: number; mute?: boolean; leaves?: number };
   frontSaid?: string;
+  /** A drag's touch is logged this much later, in ms. */
+  lateDrags?: number;
+  deadAfterDrag?: boolean;
   offReads?: number;
   loses?: (at: string) => boolean;
   lateBy?: (at: string) => number;
@@ -141,6 +144,7 @@ function fakeLeg(o: Fake = {}) {
   let s: LabState;
   let front = 'dev.averi.lab';
   let [left, reads, now] = [0, 0, 0];
+  let dragged = false;
   let late: { due: number; events: LabState['events'] }[] = [];
   const files = new Map<string, string | Buffer>();
   const launches: string[] = [];
@@ -153,7 +157,7 @@ function fakeLeg(o: Fake = {}) {
     if (by > 0) late.push({ due: now + by, events: s.events.splice(had) });
   };
   const pressNow = (x: number, y: number) => {
-    if (front !== 'dev.averi.lab' || o.loses?.(`${x},${y}`)) return;
+    if (front !== 'dev.averi.lab' || (o.deadAfterDrag && dragged) || o.loses?.(`${x},${y}`)) return;
     if (TOP_CELLS.includes(s.cell) && o.bar !== undefined && y < o.bar.y) {
       if (left < (o.bar.leaves ?? 0)) {
         left++;
@@ -175,8 +179,10 @@ function fakeLeg(o: Fake = {}) {
   const drag = (x: number, y: number) => {
     if (o.leaves && y > s.screen.height - 5) front = 'com.apple.springboard';
     if (o.drops === 'all' || (o.drops === 'inset' && y > s.screen.height - 20)) return;
+    dragged = true;
     if (o.turned) touch(y, x);
     else touch(x, y);
+    if (o.lateDrags !== undefined) late.push({ due: now + o.lateDrags, events: s.events.splice(-1) });
   };
   const nested = () => (s.cell === 'nested-controls' && !o.elsewhere ? Object.entries(NESTED_FRAMES).map(([t, frame]) => ({ id: labId(s.cell, t), frame })) : []);
   const nodes = () => Object.entries(s.fields ?? {}).map(([t, f]) => ({ AXUniqueId: labId(s.cell, t), AXValue: '••••', ...(f.value === '' ? { placeholder: '••••' } : {}), ...(f.focused ? { help: 'editing' } : {}) }));
@@ -196,7 +202,7 @@ function fakeLeg(o: Fake = {}) {
       launches.push(cell);
       if (o.cold && launches.length === 1) throw new Error('the app did not report ready within 10 s');
       front = 'dev.averi.lab';
-      late = [];
+      [late, dragged] = [[], false];
       const tags = Object.values(SECURE_CELLS).find((c) => c.cell === cell)?.tags ?? [];
       const screen = cell.endsWith('-landscape') && !(o.staysUpright && launches.filter((c) => c === cell).length > 1) ? { ...rect, width: 874, height: 402 } : rect;
       s = {
@@ -335,6 +341,45 @@ describe('the legs over a fake lab', () => {
     const readings = a.readings as { held: string; safeArea: { bottom: number }; drags: { driver: string; name: string; leftApp: boolean }[] }[];
     expect(readings.map((r) => [r.held, r.safeArea.bottom, r.drags.length])).toEqual([['upright', 20, 12], ['sideways', 20, 12]]);
     for (const d of readings.flatMap((r) => r.drags)) expect(d.leftApp, `${d.driver} ${d.name}`).toBe(d.name.endsWith('edge'));
+  });
+
+  it('a219: where another app is said in front, the picture is taken before the tap that tells, which may open another app', async () => {
+    const { leg } = fakeLeg({ leaves: true });
+    const lab = leg.lab('native');
+    const log: string[] = [];
+    leg.lab = () => ({
+      ...lab,
+      launch: async (cell) => (log.push('launch'), lab.launch(cell)),
+      idb: async (...args) => (log.push('drag'), lab.idb(...args)),
+      tap: async (x, y) => (log.push('tap'), lab.tap(x, y)),
+      screenshot: async () => (log.push('shot'), lab.screenshot()),
+    });
+    const { post } = leg.wda;
+    leg.wda.post = async (route, body) => (log.push('drag'), post(route, body));
+    await measure('a219', leg, { apps: ['native'], drags: true });
+    expect(log.join(' ')).toContain('drag shot tap tap tap launch');
+    expect(log.join(' ')).not.toMatch(/drag tap|tap tap tap shot/);
+  });
+
+  it("a219: another app said in front while the lab app still takes taps: stayed, never 'left the app'", async () => {
+    const { leg, launches } = fakeLeg({ frontSaid: 'com.apple.springboard' });
+    const a = await measure('a219', leg, { apps: ['native'], drags: true });
+    expect(a.missing).toEqual([]);
+    const drags = (a.readings as { drags: { outcome: string; front: string; leftApp: boolean; touches: unknown[] }[] }[]).flatMap((r) => r.drags);
+    expect(drags).toHaveLength(24);
+    for (const d of drags) expect(d).toMatchObject({ outcome: 'stayed, touch seen', front: 'com.apple.springboard', leftApp: false, touches: [expect.anything()] });
+    expect(launches.filter((c) => c === 'insets')).toHaveLength(1 + 12);
+  });
+
+  it("a219: another app said in front, and idb's points unknown or its tap logged elsewhere: missing, no outcome", async () => {
+    const blind = await measure('a219', fakeLeg({ loses: () => true, leaves: true }).leg, { apps: ['native'], drags: true });
+    const drags = (blind.readings as { drags: { name: string; outcome: string }[] }[]).flatMap((r) => r.drags);
+    expect(drags.filter((d) => d.outcome === 'left the app' || d.name.endsWith('edge'))).toEqual([]);
+    expect(drags).toHaveLength(2 * 4);
+    expect(blind.missing).toContain('insets wda up-edge: WebDriverAgent names com.apple.springboard in front, and no tap tells whether the app was left');
+    const late = await measure('a219', fakeLeg({ lateDrags: 1500, frontSaid: 'com.apple.springboard', deadAfterDrag: true }).leg, { apps: ['native'], drags: true });
+    expect((late.readings as { drags: unknown[] }[]).map((r) => r.drags)).toEqual([[], []]);
+    expect(late.missing).toHaveLength(24);
   });
 
   it('a219: a drag from the inset that the app saw nothing of is an outcome of its own, shown, and the app launched again', async () => {
@@ -584,6 +629,14 @@ describe('the records kept in the repo', () => {
       const cap = join(dir, 'cap');
       expect(keepBetter(run('c1', 'manifest.json', { captures: [1, 2] }), cap, [])).toEqual({ files: 1 });
       expect(keepBetter(run('c2', 'manifest.json', { captures: [1], failed: [{}] }), cap, [])).toHaveProperty('left');
+      const judged = join(dir, 'judged');
+      const told = (name: string, verdict: string, readings: number, missing: string[] = []) => run(name, 'answer.json', { judged: { verdict, why: '' }, missing, readings: Array(readings).fill(1) });
+      expect(keepBetter(told('v1', 'PASS', 61), judged, [])).toEqual({ files: 1 });
+      expect(keepBetter(told('v2', 'INCONCLUSIVE', 60), judged, [])).toHaveProperty('left');
+      expect(keepBetter(told('v3', 'FAIL', 60, ['x']), judged, [])).toEqual({ files: 1 });
+      expect(keepBetter(told('v4', 'FAIL', 9, ['x']), judged, [])).toHaveProperty('left');
+      expect(keepBetter(told('v5', 'PASS', 9, ['x']), judged, [])).toHaveProperty('left');
+      expect(keepBetter(told('v6', 'PASS', 61), judged, [])).toEqual({ files: 1 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

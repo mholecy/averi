@@ -540,7 +540,7 @@ async function trees(g: Ground): Promise<Reading> {
   await withReader(g, async (r) => {
     const attempt = async (lab: LegLab, cell: string): Promise<{ told: Attempt; dump: string; read: string }> => {
       const holding = Number((await r.ask('connect')).facts.connection);
-      const primed = await r.read(0).then(() => true, () => false);
+      const primed = await r.read(0).then(({ xml }) => treeText(xml) !== undefined, () => false);
       await atLastPhase(g, lab, await lab.launch(cell));
       const { xml: read, connection } = await r.read();
       if (connection !== holding) throw new Error(`read by connection ${connection}, the launch was held by ${holding}`);
@@ -565,8 +565,9 @@ async function trees(g: Ground): Promise<Reading> {
             g.write(`${cell}.${attempts.length}.dump.xml`, dump);
             g.write(`${cell}.${attempts.length}.reader.xml`, read);
           } while (attempts.at(-1)!.dumpsDiffer === true && attempts.length < 2);
-          const { equal, verbatim, dumpsDiffer } = attempts.at(-1)!;
+          const { equal, verbatim, dumpsDiffer, primed } = attempts.at(-1)!;
           if (dumpsDiffer === true) missing.push(`${cell}: its dumps differ between themselves, at two launches (${attempts.at(-1)!.differences[0]})`);
+          else if (equal && !primed) missing.push(`${cell}: no whole tree was read before the launch, so a stale one could not have shown`);
           else readings.push({ cell, app, equal, verbatim, attempts });
         } catch (e) {
           missing.push(`${cell}: ${why(e)}`);
@@ -577,15 +578,13 @@ async function trees(g: Ground): Promise<Reading> {
   return { readings, missing };
 }
 function judgeTrees({ readings, missing }: Reading): Judged {
-  const rs = readings as { cell: string; equal: boolean; verbatim: boolean; attempts: { primed: boolean }[] }[];
+  const rs = readings as { cell: string; equal: boolean; verbatim: boolean; attempts: unknown[] }[];
   const off = rs.filter((r) => !r.equal);
   const twice = rs.filter((r) => r.equal && r.attempts.length > 1);
-  const unprimed = rs.filter((r) => r.attempts.at(-1)?.primed !== true).length;
   const said = [
     `${rs.length - off.length} of ${rs.length} cells the same as averi reads them, ${rs.filter((r) => r.verbatim).length} character for character, by a reader that held through the launch`,
     ...(off.length === 0 ? [] : [`differ: ${off.map((r) => r.cell).join(', ')}`]),
     ...(twice.length === 0 ? [] : [`on a second launch, two dumps having differed: ${twice.map((r) => r.cell).join(', ')}`]),
-    ...(unprimed === 0 ? [] : [`${unprimed} with no tree read before the launch`]),
   ].join('; ');
   return judge(off.length, rs.length, rs.length + missing.length, said, rs.length === 0 && missing.length === 0 ? ['no cell of the catalog'] : missing);
 }

@@ -36,10 +36,17 @@ export function writeAnswer(dir: string, answer: object): void {
   renameSync(`${file}.part`, file);
 }
 
-function measuredIn(dir: string): { missing: number; readings: number; taps: number } {
+interface Measured {
+  missing: number;
+  readings: number;
+  taps: number;
+  failed?: true;
+}
+
+function measuredIn(dir: string): Measured {
   const said = (file: string) => {
     try {
-      return JSON.parse(readFileSync(join(dir, file), 'utf8')) as Record<string, unknown[] | undefined>;
+      return JSON.parse(readFileSync(join(dir, file), 'utf8')) as { judged?: { verdict?: unknown } } & Partial<Record<'missing' | 'readings' | 'captures' | 'failed', unknown[]>>;
     } catch {
       return undefined; // Not written: the leg was cut short, or it is the other kind.
     }
@@ -47,7 +54,7 @@ function measuredIn(dir: string): { missing: number; readings: number; taps: num
   const answer = said('answer.json');
   if (answer !== undefined) {
     const taps = ((answer.readings ?? []) as { taps?: { took?: string }[] }[]).flatMap((r) => r.taps ?? []).filter((t) => t.took !== undefined).length;
-    return { missing: answer.missing?.length ?? 0, readings: answer.readings?.length ?? 0, taps };
+    return { missing: answer.missing?.length ?? 0, readings: answer.readings?.length ?? 0, taps, ...(answer.judged?.verdict === 'FAIL' && { failed: true }) };
   }
   const manifest = said('manifest.json');
   if (manifest !== undefined) return { missing: manifest.failed?.length ?? 0, readings: manifest.captures?.length ?? 0, taps: 0 };
@@ -58,8 +65,9 @@ export const LEFT = 'the earlier record left';
 
 export function keepBetter(from: string, to: string, subs: readonly Sub[]): { files: number } | { left: string } {
   const [now, had] = [measuredIn(from), measuredIn(to)];
+  const newlyFailed = now.failed === true && had.failed !== true;
   const poorer = now.taps !== had.taps ? now.taps < had.taps : now.missing === had.missing ? now.readings < had.readings : now.missing > had.missing;
-  if (!poorer) return { files: keep(from, to, subs) };
+  if (newlyFailed || !poorer) return { files: keep(from, to, subs) };
   const said = (m: typeof now) => (m.missing === Infinity ? 'cut short' : `${m.missing} missing, ${m.readings} read${m.taps > 0 ? `, ${m.taps} taps told` : ''}`);
   return { left: `${LEFT} (${said(had)}), this run's being poorer (${said(now)})` };
 }

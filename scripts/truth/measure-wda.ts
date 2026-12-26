@@ -76,7 +76,10 @@ export function wdaGround(o: { lab: IosLab; work: string; write(file: string, da
         ...(own && { resolvePackage: () => join(o.work, build, 'package', 'package.json') }),
       });
       running = server;
-      const { sessionId } = (await server.source()) as { sessionId?: string };
+      const { sessionId } = (await server.source().catch(async (e: unknown) => {
+        await shutdown().catch(() => undefined);
+        throw e;
+      })) as { sessionId?: string };
       const ask = async (route: string, init?: RequestInit): Promise<{ sessionId?: string; value?: unknown }> => {
         const res = await fetch(`${base}${route}`, { ...init, signal: AbortSignal.timeout(45_000) });
         const body = (await res.json()) as { sessionId?: string; value?: unknown };
@@ -209,11 +212,12 @@ export function judgeActions(answer: WdaAnswer): WdaAnswer {
     if (size === 'big') worth = apart && share >= ACTIONS_GO.share && a - b >= ACTIONS_GO.ms;
     said.push(`${cell} (${with_[0].nodes} nodes) ${tenth(a)} ms with, ${tenth(b)} without: ${Math.round(share * 100)} %${apart ? '' : ', within the blocks\' spread'}`);
   }
+  const verdict = missing.length > 0 ? 'CANNOT TELL' : worth && unequal.length === 0 ? 'CHANGE averi' : 'LEAVE it';
   const bar = `${ACTIONS_GO.share * 100} % and ${ACTIONS_GO.ms} ms of the big read`;
   return {
     ...answer,
     missing,
-    ...(said.length > 0 && { said: `${worth ? 'CHANGE averi' : 'LEAVE it'} (bar: ${bar}): ${said.join('; ')}` }),
+    ...(said.length > 0 && { said: `${verdict} (bar: ${bar}): ${said.join('; ')}` }),
     ...(unequal.length > 0 && { wrong: `averi's tree is another one without customActions: ${unequal.join(', ')}` }),
   };
 }
