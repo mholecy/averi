@@ -40,8 +40,8 @@ export const PAIR_SECS = 1200;
 /** The time between the recording's last capture and those that prove it at rest. */
 const PROOF_MS = 400;
 const PROOFS = 3;
-/** Of each motion: with one of iOS's six lost, still what pair-replay.ts#GO asks. */
-const TRIALS = 12;
+/** Of each motion: with two of iOS's six lost, still what pair-replay.ts#GO asks. */
+const TRIALS = 15;
 /** Trials beyond TRIALS that a motion may take to be seen moving TRIALS times. */
 const EXTRA = 3;
 const GIVE_UP = 3;

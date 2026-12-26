@@ -131,9 +131,9 @@ describe('the leg over a fake screen', () => {
       const { g } = fake(motions);
       const { judged, answer } = await pairAnswer(g);
       expect([answer.missing, answer.thin, answer.notes, answer.uninformative]).toEqual([[], [], [], []]);
-      expect(answer.readings.length).toBe(12 * motions.length);
-      // One motion lost leaves enough.
-      expect(12 * (motions.length - 1)).toBeGreaterThanOrEqual(GO.trials);
+      expect(answer.readings.length).toBe(15 * motions.length);
+      // Two motions lost leave enough.
+      expect(15 * (motions.length - 2)).toBeGreaterThanOrEqual(GO.trials);
       expect(answer.readings.every((r) => r.seen === 'moved' && r.proof.length === 3 && r.captures.every((c) => /^\d+ \d+( [0-9a-f]+){3}$/.test(c)))).toBe(true);
       expect(answer.tallies).toHaveLength(2 * PAUSES.length);
       // A motion without a gap: even no pause sees it.
@@ -160,7 +160,7 @@ describe('the leg over a fake screen', () => {
     const dead = fake(KEYBOARD, { dead: 'form-keyboard' });
     const { thin, notes } = await pair(dead.g);
     expect(dead.did.slice(0, 6)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'launch form-keyboard', 'back', 'tap 5,10.5']);
-    expect(dead.did.filter((d) => d.startsWith('launch'))).toHaveLength(8);
+    expect(dead.did.filter((d) => d.startsWith('launch'))).toHaveLength(9);
     // One that outlasts its recording leaves an unknown screen: launched again at once.
     const restless = fake(KEYBOARD, { moves: 1e6 });
     await pair(restless.g);
@@ -174,7 +174,7 @@ describe('the leg over a fake screen', () => {
     const { trials, thin } = await pair(g);
     expect(did.filter((d) => d.startsWith('launch'))).toHaveLength(1);
     expect(thin).toEqual([]);
-    expect(trials).toHaveLength(15);
+    expect(trials).toHaveLength(18);
   });
 
   it('one motion lost: the others are judged, and it is named', async () => {
@@ -195,7 +195,7 @@ describe('the leg over a fake screen', () => {
         return answer;
       };
       const worse = await run('worse', { quick: 'back' });
-      expect([worse.readings.length, worse.uninformative.length]).toEqual([79, 8]);
+      expect([worse.readings.length, worse.uninformative.length]).toEqual([99, 9]);
       await run('clean', {});
       const to = join(dir, 'record');
       expect(keepBetter(join(dir, 'worse'), to, [])).toEqual({ files: 1 });
@@ -245,7 +245,7 @@ describe('the leg over a fake screen', () => {
     const { g } = fake(ANDROID_MOTIONS, { bound: 60_000 });
     const { thin, notes } = await pair(g);
     expect(thin.at(-1)).toMatch(/^spinner: 0 trials/);
-    expect(notes.at(-1)).toBe("spinner: 12 trials past the leg's bound");
+    expect(notes.at(-1)).toBe("spinner: 15 trials past the leg's bound");
   });
 });
 
