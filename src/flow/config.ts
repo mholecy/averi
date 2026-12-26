@@ -1,4 +1,3 @@
-import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import type { LaunchIntent, Platform, Rect } from '../adapters/types.js';
 import { DEFAULT_IOS_TREE_SOURCE, IOS_TREE_SOURCE_SETTINGS, type IosTreeSourceSetting } from '../adapters/ios-node.js';
@@ -14,6 +13,7 @@ import { recordRefusingProto } from '../util/record.js';
 import { elementAssertSchema, type ElementAssert } from '../verify/element-assert.js';
 import type { KeyboardDismissal } from '../interact/keyboard.js';
 import { conditionStateRefs, type Condition } from './condition.js';
+import { parseYamlText } from './yaml-text.js';
 
 export type { Condition } from './condition.js';
 
@@ -367,13 +367,7 @@ export function keyboardDismissals(cfg: AveriConfig | undefined): readonly Keybo
 }
 
 export function parseConfig(yamlText: string, source = 'averi.yaml'): AveriConfig {
-  let raw: unknown;
-  try {
-    raw = parseYaml(yamlText);
-  } catch (err) {
-    throw new Error(`Invalid ${source}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
-  }
-  const result = configSchema.safeParse(raw);
+  const result = configSchema.safeParse(parseYamlText(yamlText, source));
   if (!result.success) {
     const issues = result.error.issues
       .map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`)
