@@ -84,7 +84,6 @@ export function wordsOf(m: DismissalMove): MoveWords {
   };
 }
 
-
 const describeDismissal = (d: KeyboardDismissal): string => (d.kind === 'tap' ? `tap ${describeTarget(d.target)}` : 'accessory');
 
 function configuredStrategy(d: KeyboardDismissal): DismissalStrategy {
