@@ -152,7 +152,7 @@ describe('the leg over a fake screen', () => {
   }
 
   const KEYBOARD = ANDROID_MOTIONS.filter((m) => m.motion === 'keyboard');
-  it('two motions in turn on one launch; after two trials in a row that met none the cell is launched again, from its first', async () => {
+  it('two motions in turn on one launch; where neither is met the cell is launched again, from its first', async () => {
     const { g, did } = fake(KEYBOARD);
     await pair(g);
     expect(did.slice(0, 5)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'back', 'tap 5,10.5']);
@@ -167,6 +167,12 @@ describe('the leg over a fake screen', () => {
     expect(restless.did.slice(0, 4)).toEqual(['launch form-keyboard', 'back', 'launch form-keyboard', 'back']);
     expect(notes[0]).toBe('keyboard, trial 1: no capture met the motion');
     expect(thin).toEqual([expect.stringMatching(/^keyboard: 0 trials seen moving, at least 5 wanted/)]);
+  });
+
+  it('a second half that met nothing is launched again at once: the next first half would act on another screen', async () => {
+    const { g, did } = fake(KEYBOARD, { quick: 'tap' });
+    await pair(g);
+    expect(did.slice(0, 6)).toEqual(['launch form-keyboard', 'back', 'tap 5,10.5', 'launch form-keyboard', 'back', 'tap 5,10.5']);
   });
 
   it('a motion too quick to be met does not keep its counterpart from being met', async () => {

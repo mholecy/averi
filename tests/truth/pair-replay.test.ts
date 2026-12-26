@@ -113,7 +113,7 @@ describe('the verdict', () => {
     expect(shortestOf(all)).toBe(100);
     expect(constantOf(all, 100)).toBe(180);
     const two = tallies([...many(2, moving(800)), ...many(2, moving(800), 'late')]);
-    for (const t of two) t.wrong = t.pause === 300 ? { slide: 2, late: 0 } : { slide: 0, late: t.pause === 200 ? 1 : 0 };
+    for (const t of two) t.more = { slide: 0, late: t.pause === 200 ? 1 : 0 };
     expect(shortestOf(two)).toBe(250);
   });
 
@@ -133,7 +133,7 @@ describe('the verdict', () => {
 
   it('a longer pause that is wrong stops the search, however lucky a shorter one was', () => {
     const all = tallies(many(1, moving(800)));
-    all.find((t) => t.pause === 200 && t.compared === 'region')!.wrong.slide = 1;
+    all.find((t) => t.pause === 200 && t.compared === 'region')!.more.slide = 1;
     expect(shortestOf(all)).toBe(250);
   });
 
@@ -151,9 +151,21 @@ describe('the verdict', () => {
     expect(judgePair(many(GO.trials, late(230)), [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
     expect(judgePair([...clean, ...many(5, masked, 'launch')], [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
     const at = (pause: number) => tallies(many(2, masked)).find((t) => t.pause === pause && t.compared === 'screen')!;
-    // Each picture once a trial, however many starts meet it.
+    // Each still once a trial, however many starts meet it.
     expect([at(0), at(300)].map((t) => [t.wrong, t.wrongTrials])).toEqual([[{ slide: 4 }, { slide: 2 }], [{ slide: 2 }, { slide: 2 }]]);
     expect(at(0).wrongStarts).toBeGreaterThan(4);
+  });
+
+  it("300's own wrong stills excuse none of a shorter pause: not the same picture later, nor another in its stead", () => {
+    const clean = many(GO.trials, moving(800));
+    // The long still's picture comes back for 230 ms after a motion.
+    const twice = (ms: number) => (ms < 700 ? 'white' : ms < 1270 ? `m${ms}` : ms < 1500 ? 'white' : ms < 1600 ? `m${ms}` : 'rest');
+    // Five pictures in turn, in step with the capture 300 picks; then four stills of 230 ms, which it sees through.
+    const inStep = (ms: number) => (ms < 1400 ? `s${Math.floor((ms % 425) / 85)}` : ms < 1500 ? `m${ms}` : ms < 2420 ? `p${Math.floor((ms - 1500) / 230)}` : 'rest');
+    for (const at of [twice, inStep]) {
+      const odd = Array.from({ length: 15 }, () => trial(at, { motion: 'odd', ms: 5000 }));
+      expect(judgePair([...clean, ...odd], [])).toMatchObject({ verdict: 'PASS', why: expect.stringMatching(/^the pause can be 180 ms: /) });
+    }
   });
 
   it('a motion wrong at 300 in every trial tells nothing: named, and not among the 60', () => {

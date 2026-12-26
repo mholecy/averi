@@ -45,8 +45,6 @@ const TRIALS = 15;
 /** Trials beyond TRIALS that a motion may take to be seen moving TRIALS times. */
 const EXTRA = 3;
 const GIVE_UP = 3;
-/** Trials in a row that met no motion before the cell is launched again: one may be a motion too quick to be met. */
-const STILLS = 2;
 
 /** What a leg does to the lab app. */
 export interface Hands {
@@ -229,33 +227,38 @@ async function record(g: PairGround, m: Motion, s: LabState, element: Rect): Pro
   };
 }
 
-/** Each motion until TRIALS of it were seen moving; `thin` names those met too seldom, `notes` holds the trials that broke off or were not. */
+/**
+ * Each motion until TRIALS of it were seen moving; `thin` names those met too seldom, `notes` holds the trials that broke
+ * off or were not.
+ */
 export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: string[]; notes: string[] }> {
   const trials: PairTrial[] = [];
   const thin: string[] = [];
   const notes: string[] = [];
   for (const m of g.motions) {
     let s: LabState | undefined;
-    let [step, moved, broken, stills] = [0, 0, 0, 0];
+    let [step, moved, broken] = [0, 0, 0];
     for (let i = 0; i < TRIALS + EXTRA && moved < TRIALS && broken < GIVE_UP; i++) {
       if (g.over()) {
         notes.push(`${m.motion}: ${TRIALS - moved} trials past the leg's bound`);
         break;
       }
       try {
-        if (s === undefined) [s, step, stills] = [await g.hands.launch(m.cell), 0, 0];
+        if (s === undefined) [s, step] = [await g.hands.launch(m.cell), 0];
         const element = m.element(s, step);
         await m.start(g, s, step);
         const trial = await record(g, m, s, element);
         trials.push(trial);
         const seen = seenOf(trial);
         broken = 0;
-        stills = seen === 'still' ? stills + 1 : 0;
-        step++;
         if (seen === 'moved') moved++;
         else notes.push(`${m.motion}, trial ${i + 1}: ${seen === 'still' ? 'no capture met the motion' : 'still moving at its end'}`);
-        // Not as expected: the screen may be another one now, so it is launched again.
-        s = seen === 'unrested' || stills === STILLS ? undefined : m.moves === true ? ((await g.hands.state()) ?? s) : s;
+        // A first half that met nothing may have been too quick, and its second is still tried. After a second half that
+        // met nothing, or a motion without an end, the screen may be another one: a keyboard not raised again would let
+        // the next `back` leave the app.
+        const lost = seen === 'unrested' || (seen === 'still' && step % 2 === 1);
+        step++;
+        s = lost ? undefined : m.moves === true ? ((await g.hands.state()) ?? s) : s;
       } catch (e) {
         notes.push(`${m.motion}, trial ${i + 1}: ${firstLineOf(messageOf(e))}`);
         broken++;
@@ -271,7 +274,7 @@ export async function pair(g: PairGround): Promise<{ trials: PairTrial[]; thin: 
 const kept = (trials: readonly PairTrial[]) => trials.map((t) => ({ motion: t.motion, seen: seenOf(t), captures: t.frames.map((f) => `${f.start} ${f.end} ${f.screen} ${f.body} ${f.region}`), proof: t.proof.map((f) => `${f.body} ${f.region}`) }));
 
 /**
- * The verdict and the answer.json: `missing` why there is no answer, `thin` the motions it is without. `readings` holds
+ * The verdict and the answer.json: `missing` why there is no answer, `thin` the motions not met enough. `readings` holds
  * the informative trials alone, so that measure-records.ts#keepBetter counts no others.
  */
 export async function pairAnswer(g: PairGround) {
