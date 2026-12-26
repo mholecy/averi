@@ -63,8 +63,8 @@ export const selectorString = ({ orEmpty = false } = {}): z.ZodEffects<z.ZodStri
     }
   });
 
-/** A field name before the `:` or `~`: a time (10:30) or a URL is a word of the value. */
-const UNKNOWN_CONDITION = /^[A-Za-z][\w-]*[:~](?!\/\/)/;
+/** A field name and a value: a time (10:30), a URL or a word that ends in a colon belongs to the value before it. */
+const UNKNOWN_CONDITION = /^[A-Za-z][\w.-]*[:~](?=\S)(?!\/\/)/;
 
 /** Only when spaces are the defect: for `bogus:x` a hint on quoting would steer past the field list. */
 function unquotedSpaceHint(parsed: Condition[], gap: string, rest: string): string {

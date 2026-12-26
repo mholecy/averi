@@ -87,6 +87,9 @@ describe('parseSelector', () => {
     ['text:Meeting at 10:30 role:button', 'text:"Meeting at 10:30"'],
     ['label:Between 10~15 EUR', 'label:"Between 10~15 EUR"'],
     ['text~Open https://example.com/a now', 'text~"Open https://example.com/a now"'],
+    ['text:Total amount: 10 EUR', 'text:"Total amount: 10 EUR"'],
+    ['label:Due date:', 'label:"Due date:"'],
+    ['text:Sign in accessibility.id:go', 'text:"Sign in"'],
   ])('a word of an unquoted value may hold a colon or a tilde: %s is hinted as %s', (written, meant) => {
     expect(() => parseSelector(written)).toThrow(`did you mean ${meant}?`);
   });

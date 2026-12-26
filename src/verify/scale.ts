@@ -20,8 +20,6 @@ const TREE_SCALED =
  */
 const AMBIGUOUS_ROTATION = 1.25;
 
-
-
 /** png pixels per tree unit: 1 on Android, 2 to 3 on iOS. Outside the range is a note, not a refusal. */
 const PLAUSIBLE_SCALE_MIN = 0.5;
 const PLAUSIBLE_SCALE_MAX = 4.0;
