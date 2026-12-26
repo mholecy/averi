@@ -10,6 +10,8 @@ const CFG = parseConfig(
 
 const UNNAMED = 'Crash lines from the device log (none says it is com.example.app\'s, may be another process):\n';
 
+const noSecrets = () => ({ values: new Set<string>() });
+
 function fake(platform: Platform): FakeAdapter {
   const adapter = new FakeAdapter({ s: node({ identifier: 'root' }) }, 's');
   adapter.platform = platform;
@@ -18,7 +20,7 @@ function fake(platform: Platform): FakeAdapter {
 
 describe('appHealth', () => {
   it('reports a live app', async () => {
-    expect(await appHealth(fake('android'), CFG)).toEqual({ state: 'running', line: 'appAlive: true' });
+    expect(await appHealth(fake('android'), CFG, noSecrets)).toEqual({ state: 'running', line: 'appAlive: true' });
   });
 
   it('reports UNKNOWN, never dead, when the device cannot be asked', async () => {
@@ -26,7 +28,7 @@ describe('appHealth', () => {
     loaded.isAppRunning = async () => {
       throw new Error('Command timed out: adb -s emulator-5554 shell pidof com.example.app');
     };
-    const { state, line: health } = await appHealth(loaded, CFG);
+    const { state, line: health } = await appHealth(loaded, CFG, noSecrets);
     expect(state).toBe('unknown');
     expect(health).toContain('appAlive: unknown');
     expect(health).toContain('Command timed out');
@@ -39,7 +41,7 @@ describe('appHealth', () => {
     dead.appRunning = false;
     dead.logLines = ['FATAL EXCEPTION: main', 'at com.example.app.Main.onCreate(Main.kt:42)'];
 
-    const { state, line: health } = await appHealth(dead, CFG);
+    const { state, line: health } = await appHealth(dead, CFG, noSecrets);
     expect(state).toBe('gone');
     expect(health).toContain('appAlive: false — com.example.app is not running!');
     expect(health).toContain('Crash excerpt:');
@@ -54,7 +56,7 @@ describe('appHealth', () => {
           vi.setSystemTime(now);
           const dead = fake(platform);
           dead.appRunning = false;
-          await appHealth(dead, CFG);
+          await appHealth(dead, CFG, noSecrets);
           expect(dead.logReads).toEqual([60]);
         }
       }
@@ -68,12 +70,12 @@ describe('appHealth', () => {
     dead.appRunning = false;
     dead.logLines = ['nothing interesting here'];
 
-    expect((await appHealth(dead, CFG)).line).toContain('(no crash signature in the last 60s of logs)');
+    expect((await appHealth(dead, CFG, noSecrets)).line).toContain('(no crash signature in the last 60s of logs)');
   });
 
   it('is silent for a platform the config does not declare', async () => {
     const cfg = parseConfig('app:\n  android: { package: com.example.app }\n');
-    expect(await appHealth(fake('ios'), cfg)).toEqual({ state: 'unnamed', line: '' });
+    expect(await appHealth(fake('ios'), cfg, noSecrets)).toEqual({ state: 'unnamed', line: '' });
   });
 });
 
@@ -82,12 +84,12 @@ describe('crash scanning is platform-specific', () => {
     const dead = fake('ios');
     dead.appRunning = false;
     dead.logLines = ['Terminating app due to uncaught exception NSRangeException'];
-    expect((await appHealth(dead, CFG)).line).toContain(`${UNNAMED}Terminating app`);
+    expect((await appHealth(dead, CFG, noSecrets)).line).toContain(`${UNNAMED}Terminating app`);
 
     const other = fake('ios');
     other.appRunning = false;
     other.logLines = ['FATAL EXCEPTION: main'];
-    expect((await appHealth(other, CFG)).line).toContain('(no crash signature in the last 60s of logs)');
+    expect((await appHealth(other, CFG, noSecrets)).line).toContain('(no crash signature in the last 60s of logs)');
   });
 });
 
@@ -101,7 +103,7 @@ describe('the crash excerpt', () => {
       '07-08 11:00:01.001  5678  5678 E AndroidRuntime: java.lang.NullPointerException',
       '07-08 11:00:01.002  5678  5678 E AndroidRuntime:   at md.bank.app.MainActivity.onCreate',
     ];
-    expect((await appHealth(dead, CFG)).line).toBe(
+    expect((await appHealth(dead, CFG, noSecrets)).line).toBe(
       'appAlive: false — com.example.app is not running!\n' + UNNAMED + dead.logLines.slice(1).join('\n'),
     );
   });
@@ -110,7 +112,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 40 }, (_, i) => (i % 10 === 0 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).line.split(UNNAMED)[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG, noSecrets)).line.split(UNNAMED)[1].split('\n');
     expect(excerpt).toHaveLength(24);
     expect(excerpt.slice(0, 9)).toEqual([...dead.logLines.slice(0, 8), 'FATAL EXCEPTION 10']);
   });
@@ -119,7 +121,7 @@ describe('the crash excerpt', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = Array.from({ length: 16 }, (_, i) => (i === 0 || i === 7 ? `FATAL EXCEPTION ${i}` : `context ${i}`));
-    const excerpt = (await appHealth(dead, CFG)).line.split(UNNAMED)[1].split('\n');
+    const excerpt = (await appHealth(dead, CFG, noSecrets)).line.split(UNNAMED)[1].split('\n');
     expect(excerpt).toEqual(dead.logLines.slice(0, 8));
   });
 
@@ -127,7 +129,7 @@ describe('the crash excerpt', () => {
     const dead = fake('ios');
     dead.appRunning = false;
     dead.logLines = ['all quiet', 'Terminating app due to uncaught exception NSRangeException'];
-    expect((await appHealth(dead, CFG)).line).toBe(
+    expect((await appHealth(dead, CFG, noSecrets)).line).toBe(
       'appAlive: false — com.example.app is not running!\n' + UNNAMED +
         'Terminating app due to uncaught exception NSRangeException',
     );
@@ -144,7 +146,7 @@ describe('whose crash the excerpt shows', () => {
     const dead = fake('android');
     dead.appRunning = false;
     dead.logLines = logLines;
-    return (await appHealth(dead, CFG)).line.replace('appAlive: false — com.example.app is not running!\n', '');
+    return (await appHealth(dead, CFG, noSecrets)).line.replace('appAlive: false — com.example.app is not running!\n', '');
   };
 
   it("the app's own crash alone, though three other processes' would fill the 24 lines before it", async () => {
@@ -230,7 +232,7 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     const dead = fake(platform);
     dead.appRunning = false;
     dead.logLines = logLines;
-    return (await appHealth(dead, BANK)).line.replace('appAlive: false — com.example.mobilebank is not running!\n', '');
+    return (await appHealth(dead, BANK, noSecrets)).line.replace('appAlive: false — com.example.mobilebank is not running!\n', '');
   };
   const excerpt = (...lines: string[]) => `Crash excerpt:\n${lines.join('\n')}`;
   const hedged = (...lines: string[]) => `Crash excerpt (part of it does not name the app, so may be another's):\n${lines.join('\n')}`;
@@ -321,6 +323,53 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
   });
 });
 
+describe('the secrets in a crash excerpt', () => {
+  const LOG = [
+    '12-26 09:14:04.000  8123  8123 E AndroidRuntime: FATAL EXCEPTION: main',
+    '12-26 09:14:04.000  8123  8123 E AndroidRuntime: Process: com.example.app, PID: 8123',
+    '12-26 09:14:04.000  8123  8123 E AndroidRuntime: java.lang.IllegalStateException: login refused for example/Zlat0-Klas9',
+  ];
+  const crashed = () => {
+    const dead = fake('android');
+    dead.appRunning = false;
+    dead.logLines = LOG;
+    return dead;
+  };
+
+  it("are ***, and the crash stays the app's though a credential is a word of its id", async () => {
+    const { line } = await appHealth(crashed(), CFG, () => ({ values: new Set(['example', 'Zlat0-Klas9']) }));
+    expect(line).toBe(
+      [
+        'appAlive: false — com.example.app is not running!',
+        'Crash excerpt:',
+        LOG[0],
+        '12-26 09:14:04.000  8123  8123 E AndroidRuntime: Process: com.***.app, PID: 8123',
+        '12-26 09:14:04.000  8123  8123 E AndroidRuntime: java.lang.IllegalStateException: login refused for ***/***',
+      ].join('\n'),
+    );
+  });
+
+  it('are said to be shown as logged when the credentials could not be read', async () => {
+    const { line } = await appHealth(crashed(), CFG, () => ({ notRedacted: '[not redacted: Cannot read /p/.env.averi]' }));
+    expect(line).toBe(
+      [
+        'appAlive: false — com.example.app is not running!',
+        '[not redacted: Cannot read /p/.env.averi]',
+        'Crash excerpt:',
+        ...LOG,
+      ].join('\n'),
+    );
+  });
+
+  it('are not asked for where no log line is shown', async () => {
+    const dead = crashed();
+    dead.logLines = ['all quiet'];
+    const readSecrets = vi.fn(noSecrets);
+    expect((await appHealth(dead, CFG, readSecrets)).line).toContain('(no crash signature in the last 60s of logs)');
+    expect(readSecrets).not.toHaveBeenCalled();
+  });
+});
+
 describe('one failure policy: the device\'s failures are the line\'s, nothing else is caught', () => {
   it('a question the device cannot answer is `unknown`, on either platform, naming the platform\'s check', async () => {
     for (const [platform, check] of [
@@ -331,7 +380,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
       loaded.isAppRunning = async () => {
         throw new Error('Command timed out\nsecond line');
       };
-      expect((await appHealth(loaded, CFG)).line).toBe(
+      expect((await appHealth(loaded, CFG, noSecrets)).line).toBe(
         'appAlive: unknown — could not ask the device whether com.example.app runs (Command timed out); ' +
           `the device is unreachable or under load. NOT evidence that the app died — ${check}, then retry.`,
       );
@@ -344,7 +393,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     dead.logs = async () => {
       throw new Error('adb: device offline');
     };
-    expect((await appHealth(dead, CFG)).line).toBe(
+    expect((await appHealth(dead, CFG, noSecrets)).line).toBe(
       'appAlive: false — com.example.app is not running!\n' +
         '(could not read the last 60s of logs: adb: device offline; whether it crashed is unknown)',
     );
@@ -356,7 +405,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     dead.logs = () => {
       throw new Error('adb: device offline');
     };
-    expect((await appHealth(dead, CFG)).line).toBe(
+    expect((await appHealth(dead, CFG, noSecrets)).line).toBe(
       'appAlive: false — com.example.app is not running!\n' +
         '(could not read the last 60s of logs: adb: device offline; whether it crashed is unknown)',
     );
@@ -366,7 +415,7 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
     const dead = fake('android');
     dead.appRunning = false;
     dead.logs = async () => null as unknown as string[];
-    await expect(appHealth(dead, CFG)).rejects.toThrow(TypeError);
+    await expect(appHealth(dead, CFG, noSecrets)).rejects.toThrow(TypeError);
   });
 
   it('a `platform` that throws on read is a broken adapter: thrown, not worded', async () => {
@@ -376,6 +425,6 @@ describe('one failure policy: the device\'s failures are the line\'s, nothing el
         throw new Error('adapter gone');
       },
     });
-    await expect(appHealth(broken, CFG)).rejects.toThrow('adapter gone');
+    await expect(appHealth(broken, CFG, noSecrets)).rejects.toThrow('adapter gone');
   });
 });

@@ -15,6 +15,9 @@ needs no device and goes in with the D rows.
 `--against <base>` 0 changed). Then D0 (baseline on the lab devices), then the D rows chosen by what D0 measures, each
 measured before and after.
 
+**Gone:** the audits of 2026-11-12 and 2026-11-16 that rows A46 to A64 name were removed on 2026-12-26, all their
+findings being done; git has them at `5efed7d6`.
+
 ## Status
 
 | # | Item | Kind | Status |

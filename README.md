@@ -44,7 +44,7 @@ Three ideas make that reliable:
 
 - **One tree, one selector language.** Both platforms' accessibility trees are normalized into one model, so the same selectors (`id:`, `text:"…"`, `role:`) — and usually **one yaml** — drive both OSes, with per-platform overrides only where they differ.
 - **States over tap sequences.** `averi.yaml` declares *where the app can be* and *how to get there*. The agent says `ensure_state("logged_in")` and averi does the rest, deterministically.
-- **Credentials never in yaml.** `${ENV_VAR}` references resolve from a gitignored `.env.averi` (real env vars win, so CI works normally), and values are redacted (`***`) from every trace and error.
+- **Credentials never in yaml.** `${ENV_VAR}` references resolve from a gitignored `.env.averi` (real env vars win, so CI works normally), and values are redacted (`***`) from every trace and error, and from the device logs averi prints (as written there; not a URL-encoded or split form).
 
 ## How it works
 
@@ -106,7 +106,7 @@ The schema covers the real world: per-platform steps, PIN keypads without resour
 | 3 | baseline pixel-diff | Did anything visually regress since last time? |
 | 4 | `rect` / `color` / `ocr` asserts, layout contracts | Is the margin 24pt, the fill `#FDFDFD`, the rendered copy `CONTINUE`? Geometry and color are arithmetic — never eyeballed. |
 
-`verify` runs the same state/flow/asserts on **both platforms** and returns paired screenshots; with a layout contract it appends per-anchor geometry, color (CIEDE2000) and text/type-size parity tables. A flow or `ensure_state` that succeeds, every `assert` call (failed asserts included) and every `verify` leg whose state and flow completed report `appAlive` (when averi.yaml names the app for that platform) — `false` with a crash-log excerpt if the app died, `unknown` when the device could not be asked; a failed flow, state or leg carries its trace instead, so check `get_logs` for a crash. Full detail: [docs/verification.md](docs/verification.md).
+`verify` runs the same state/flow/asserts on **both platforms** and returns paired screenshots; with a layout contract it appends per-anchor geometry, color (CIEDE2000) and text/type-size parity tables, and a run on both platforms fails when they compared nothing. A flow or `ensure_state` that succeeds, every `assert` call (failed asserts included) and every `verify` leg whose state and flow completed report `appAlive` (when averi.yaml names the app for that platform) — `false` with a crash-log excerpt if the app died, `unknown` when the device could not be asked; a failed flow, state or leg carries its trace instead, so check `get_logs` for a crash. Full detail: [docs/verification.md](docs/verification.md).
 
 ### One habit that pays off immediately: stable ids
 

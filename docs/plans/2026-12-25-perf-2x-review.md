@@ -1,7 +1,6 @@
 # Review of the 2× performance plan (2026-12-25)
 
-The plan ([overview](2026-12-25-perf-2x-overview.md), [wave 0](2026-12-25-perf-2x-wave-0-harness.md),
-[wave 1](2026-12-25-perf-2x-wave-1-tactical.md), [wave 2](2026-12-25-perf-2x-wave-2-structural.md)) was read against
+The plan (an overview and waves 0 to 2, removed 2026-12-26 and kept in git history at `5efed7d6`) was read against
 the code at `e027c399`, the ADRs, the backlog and WebDriverAgent's source. No device was used. **Where this review and
 the plan differ, this review holds.** Rows A246 to A253 of the [backlog](2026-10-30-performance-backlog.md) carry the
 work.

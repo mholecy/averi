@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../../src/flow/config.js';
 import { SetupError } from '../../src/flow/config.js';
-import { redactSecrets, resolveCredentials } from '../../src/flow/credentials.js';
+import { configuredSecrets, redactSecrets, resolveCredentials } from '../../src/flow/credentials.js';
 
 const MULTI_ENV = `
 app:
@@ -234,5 +234,62 @@ credentials:
 describe('redactSecrets', () => {
   it.each(['CORP\\bob', 'pa"ss', 'tab\there', 'plain'])('masks %j as it is and as JSON quotes it', (secret) => {
     expect(redactSecrets(`typed ${secret}, the field holds ${JSON.stringify(secret)}`, [secret])).toBe('typed ***, the field holds "***"');
+  });
+});
+
+describe('configuredSecrets', () => {
+  const PROJECT = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+credentials:
+  username: martha.key
+  password: \${BASE_PASSWORD}
+  pin: \${PIN}
+  card: \${UNSET_CARD}
+  coupon: ""
+defaultEnvironment: dev
+environments:
+  dev:
+    credentials: { password: "\${DEV_PASSWORD}" }
+  staging:
+    credentials: { password: "St4ging-Pw", token: "tok-\${PIN}" }
+flows:
+  login:
+    steps:
+      - fill: { id: search, value: Accounts }
+      - branch:
+          - when: { element: { id: otp } }
+            do: [{ ios: { type: { value: "\${OTP}" } } }]
+      - optional: [{ fill: { id: memo, value: "memo \${MEMO}" } }]
+      - type_pin: { value: $pin }
+`);
+  const ENV = { AVERI_ENV: 'gone', BASE_PASSWORD: 'base-pw', DEV_PASSWORD: 'dev-pw', PIN: '111-222', OTP: '830517', MEMO: 'Zlatko', OTHER: 'unused' };
+
+  it("is what a flow would redact in any environment: every credential, a step's ${VAR}, a PIN also as typed", () => {
+    expect([...configuredSecrets(PROJECT, ENV)].sort()).toEqual(
+      ['martha.key', 'base-pw', 'dev-pw', 'St4ging-Pw', 'tok-111-222', '111-222', '111222', '830517', 'memo Zlatko'].sort(),
+    );
+  });
+
+  it('a credential with no value leaves the others', () => {
+    expect([...configuredSecrets(PROJECT, {})].sort()).toEqual(['St4ging-Pw', 'martha.key']);
+  });
+
+  it("a PIN written as a step's own ${VAR} is hidden as written and as typed", () => {
+    const project = parseConfig(`
+app:
+  ios: { bundleId: md.bank.app }
+flows:
+  pin:
+    steps: [{ type_pin: { value: "\${PIN}" } }]
+`);
+    expect([...configuredSecrets(project, { PIN: '111-222' })].sort()).toEqual(['111-222', '111222']);
+  });
+
+  it('a secret of several lines is hidden line by line, as a log splits it', () => {
+    const project = parseConfig('app: {}\ncredentials:\n  password: |\n    hunter2\n  key: "first-half\\r\\n\\r\\n  \\n  second-half  \\nthird"\n');
+    const secrets = configuredSecrets(project, {});
+    expect(redactSecrets('password=hunter2 key=first-half', secrets)).toBe('password=*** key=***');
+    expect(redactSecrets('trimmed by the logger: second-half', secrets)).toBe('trimmed by the logger: ***');
   });
 });

@@ -21,6 +21,7 @@ import {
   ocrRegionsFor,
   renderedTextFromTree,
   survivesIn,
+  textAnchorsCompared,
   textParityVerdict,
   textMeasurement,
   validateTextContract,
@@ -256,6 +257,16 @@ describe('compareTextParity — dynamic anchors', () => {
     });
     expect(r.rows[0].sizeDelta).toBeUndefined();
     expect(r.pass).toBe(true);
+  });
+});
+
+describe('textAnchorsCompared', () => {
+  it('counts an anchor whose copy drifted, not one that is missing, unread or dynamic', () => {
+    const c = contract([{ id: 'title', text: 'Pay' }, { id: 'gone', text: 'Close' }, { id: 'empty', text: 'Fee' }, { id: 'balance', text_dynamic: true }]);
+    const tree = root(1080, [text('title', 'Send'), text('empty', ''), text('balance', '1,121.00')]);
+    const r = compareTextParity(c, { android: { tree } });
+    expect(r.rows.map((row) => row.verdict)).toEqual(['FAIL', 'MISSING', 'OCCLUDED', '—']);
+    expect(textAnchorsCompared(r)).toBe(1);
   });
 });
 

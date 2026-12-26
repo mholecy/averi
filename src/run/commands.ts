@@ -6,6 +6,7 @@ import { preflight } from './preflight.js';
 import { FlowEngine, formatTrace, type EngineContext, type RunRequest } from '../flow/engine.js';
 import { DEFAULT_BASELINE_DIR, Verifier, type AssertSpec } from '../verify/assert.js';
 import { appHealth } from './app-health.js';
+import { secretsOf, type LogSecrets } from './log-secrets.js';
 import { finalFrame, legText } from './run-reply.js';
 import { claimed, claimedError } from './claims.js';
 
@@ -42,9 +43,9 @@ export async function runEnsureState(
   resolveAdapter: ResolveAdapterFor,
 ): Promise<{ text: string; shot?: Buffer }> {
   const { adapter, trace } = await runOnEngine(call, resolveAdapter, { state: call.state });
-  const { cfg } = call.project;
+  const { project } = call;
   // Side by side to save time: neither reads the other, and neither rejects for the device.
-  const [health, final] = await Promise.all([appHealth(adapter, cfg), finalFrame(adapter)]);
+  const [health, final] = await Promise.all([appHealth(adapter, project.cfg, () => secretsOf(project)), finalFrame(adapter)]);
   const text = claimed([adapter], legText({ trace, final, health: health.line }));
   return final.frame === undefined ? { text } : { text, shot: await final.frame.shot.png() };
 }
@@ -54,7 +55,9 @@ export async function runNamedFlow(
   resolveAdapter: ResolveAdapterFor,
 ): Promise<string> {
   const { adapter, trace } = await runOnEngine(call, resolveAdapter, { flow: call.flow });
-  return claimed([adapter], legText({ trace, health: (await appHealth(adapter, call.project.cfg)).line }));
+  const { project } = call;
+  const health = await appHealth(adapter, project.cfg, () => secretsOf(project));
+  return claimed([adapter], legText({ trace, health: health.line }));
 }
 
 export interface AssertCall {
@@ -63,11 +66,13 @@ export interface AssertCall {
   baselineDir: string;
   /** `undefined`: there is no averi.yaml, so no app to ask about. */
   cfg: AveriConfig | undefined;
+  /** Asked only when the app is gone and its log is shown. */
+  readSecrets: () => Promise<LogSecrets>;
 }
 
-export async function runAsserts({ adapter, specs, baselineDir, cfg }: AssertCall): Promise<string> {
+export async function runAsserts({ adapter, specs, baselineDir, cfg, readSecrets }: AssertCall): Promise<string> {
   // The reply is the assert results: an unreadable tree is each assert's FAIL line, not an error that drops them all.
   const results = await new Verifier(adapter, { baselineDir, persistentRead: 'fail' }).assertAll(specs);
-  const health = cfg === undefined ? '' : (await appHealth(adapter, cfg)).line;
+  const health = cfg === undefined ? '' : (await appHealth(adapter, cfg, readSecrets)).line;
   return claimed([adapter], legText({ asserts: results, health }));
 }

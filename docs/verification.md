@@ -22,7 +22,7 @@ A successful `ensure_state` or `run_flow`, every `assert`, and every `verify` le
 flow completed end with an `appAlive` line (when averi.yaml names the app for the platform) —
 `false` with a crash-log excerpt if the app died, `unknown` if the device could not be asked. A
 FAILED flow or leg carries no `appAlive` line: after a failure, check with `get_logs` (grep for
-the crash) or a `screenshot`.
+the crash) or a `screenshot`. Both print the log with every configured credential as `***`.
 
 ## Forms & validation
 
@@ -161,7 +161,9 @@ rows by id. Omitted fields are compared platform-to-platform only, never against
 The last line of each table (rect, color, text) counts only the anchors it compared, and names how
 many it did not: an anchor whose fields give nothing to judge, e.g. a token `bg` on a single-platform
 run, a `y` there without a previous anchor that has `y` and `h`, or `text_dynamic` on any run. A table
-that compared none says `NOTHING COMPARED` and does not fail the run: read it as no evidence.
+that compared none says `NOTHING COMPARED`: read it as no evidence. When a run on both platforms has no table
+that compared an anchor (missing anchors, SKIPPED and FAILED tables count as none), the run fails: its reply ends
+with `## parity` and `FAILED: the contract's tables compared nothing`. A single-platform run does not fail for it.
 
 ## Color parity
 

@@ -363,9 +363,11 @@ function judgedEntries(r: RectParityResult): { anchor: string; field: RectField 
 /** A threshold that judged nothing must not be announced. */
 const judgedFields = (r: RectParityResult): RectField[] => [...new Set(judgedEntries(r).map((e) => e.field))];
 
+export const rectAnchorsCompared = (r: RectParityResult): number => new Set(judgedEntries(r).map((e) => e.anchor)).size;
+
 export function rectParityVerdict(r: RectParityResult): string {
   if (r.pass) {
-    const compared = new Set(judgedEntries(r).map((e) => e.anchor)).size;
+    const compared = rectAnchorsCompared(r);
     if (compared === 0) return `rect parity: ${nothingCompared(r.anchorCount)}`;
     return `rect parity: WITHIN TOLERANCE (${thresholdLabel(r, judgedFields(r))}) ${comparedScope(compared, r.anchorCount)}.`;
   }

@@ -115,7 +115,8 @@ restart confirm you have 18 `averi` tools (`list_devices`, `select_device`, `ins
 Credential **values** never live in yaml — `averi.yaml` references them as `${ENV_VAR}` and the
 values come from a gitignored `.env.averi` next to it (auto-loaded; real env vars take
 precedence, so CI injects secrets normally). Values are redacted (`***`) from every trace and
-error — you will never see them.
+error, and from the device logs `get_logs` and a crash excerpt print, unless the app logged them in another form
+(URL-encoded, split over lines).
 
 `.env.averi` supplies `${VAR}` credential values and `AVERI_ENV` only. It is read into the
 run's own environment on every tool call and is never exported to the shell or to the child

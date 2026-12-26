@@ -51,7 +51,7 @@ import { holdTracker } from './hold-tracker.js';
 import { unhurriedBefore } from './unhurried.js';
 import { WipesAhead } from './wipes-ahead.js';
 import { launchApp, launchedLine, WIPE_LABEL, type EngineSession } from './launch.js';
-import { redactSecrets, resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
+import { pinDigits, redactSecrets, resolveCredentials, type Credentials, type EnvValues, type ResolvedValue } from './credentials.js';
 
 export interface TraceEntry {
   action: string;
@@ -668,8 +668,7 @@ export class FlowEngine {
 
   private async runTypePin(spec: StepPayload<'type_pin'>): Promise<void> {
     const { value: raw, secret } = this.resolveValue(spec.value);
-    // Formatting in the credential ("111-111-111") is display, not keystrokes.
-    const pin = raw.replace(/\D/g, '');
+    const pin = pinDigits(raw);
     // With no digits it would type nothing and pass. The value is not quoted: it may be a secret.
     if (pin === '') {
       throw new SetupError(
