@@ -387,6 +387,18 @@ export class WdaServer {
       // abandoned /source on WDA's main queue and a healthy server can miss one.
       const answersAsWda = async (): Promise<boolean> => (await this.runner.look(STATUS_PROBE_TIMEOUT_MS)).kind === 'wda';
       const alive = (await answersAsWda()) || (await answersAsWda());
+      // The probes then met another start or none, and stopping now would kill one that another read began. Nothing
+      // async between this and the stop below.
+      const replaced = this.ownStart() !== start;
+      if (replaced && !restarted) return this.sourceAttempt(true);
+      if (replaced && alive) {
+        throw new Error(
+          `WDA GET /source did not complete on port ${this.port} (udid ${this.udid}): ${reason} — the start of ` +
+            'WebDriverAgent it was sent on was replaced meanwhile, for the second time in this read, so it was not ' +
+            `sent again. Read again; xcodebuild log: ${this.logPath}`,
+          { cause: err },
+        );
+      }
       if (alive) {
         throw new Error(
           `WDA on port ${this.port} (udid ${this.udid}) answered /status but GET /source did not complete ` +

@@ -168,6 +168,31 @@ describe('listIosDevices', () => {
     expect(calls).toContain('xcrun --find simctl');
     expect(options[calls.indexOf('xcrun simctl list devices --json')]).not.toHaveProperty('timeoutMs');
   });
+
+  it.each([
+    ['iOS-27-2-iPhone19-4', '27.2'],
+    ['iOS-27-0-1', '27.0.1'],
+  ])('reads the OS version alone from the runtime %s', async (runtime, osVersion) => {
+    const list = { devices: { [`com.apple.CoreSimulator.SimRuntime.${runtime}`]: [{ udid: 'AAAA-1111', name: 'iPhone', state: 'Booted', isAvailable: true }] } };
+    const { fn } = fakeExec({ 'xcrun simctl list devices --json': JSON.stringify(list) });
+    expect(await listIosDevices(fn)).toMatchObject([{ id: 'AAAA-1111', osVersion }]);
+  });
+
+  it('lists no watch, TV or Vision simulator: a booted one is no iOS device to pick', async () => {
+    const booted = (udid: string, name: string) => [{ udid, name, state: 'Booted', isAvailable: true }];
+    const runtime = (name: string) => `com.apple.CoreSimulator.SimRuntime.${name}`;
+    const { fn } = fakeExec({
+      'xcrun simctl list devices --json': JSON.stringify({
+        devices: {
+          [runtime('watchOS-13-0')]: booted('WATCH', 'Apple Watch Series 11 (46mm)'),
+          [runtime('tvOS-27-0')]: booted('TV', 'Apple TV 4K'),
+          [runtime('xrOS-27-0')]: booted('VISION', 'Apple Vision Pro'),
+          [runtime('iOS-27-0')]: booted('PAD', 'iPad Pro 13-inch'),
+        },
+      }),
+    });
+    expect((await listIosDevices(fn)).map((d) => d.id)).toEqual(['PAD']);
+  });
 });
 
 describe('iosBootedFromDevicePlist — the bound simulator\'s own record, before simctl (D22)', () => {

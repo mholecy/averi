@@ -77,7 +77,6 @@ describe.skipIf(found === undefined)('the idb helper against the idb CLI (real f
   // After --, argparse takes a text that starts with - as the positional.
   it.each([
     ['ui', 'tap', '1', '1'],
-    ['ui', 'tap', '1', '1', '--duration', '0.8'],
     ['ui', 'swipe', '200', '700', '200', '176', '--duration', '0.3'],
     ['ui', 'text', '--', 'a'],
     ['ui', 'text', '--', 'Jan Nováček 😀'],

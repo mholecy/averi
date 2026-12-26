@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UiNode } from '../../src/adapters/types.js';
-import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from '../../src/mcp/tool-text.js';
+import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, terminateText, typedText } from '../../src/mcp/tool-text.js';
 import { emptyDialog, emptySheet, spinnerDialog, spinnerSheet } from '../helpers/bare-presented.js';
 import { el, node, screen } from '../helpers/fake.js';
 
@@ -102,6 +102,16 @@ describe('swipe response line', () => {
       expect(sideGestureNote(drag(1040, 1150, 760, 1150), { left: 82 })).toBeUndefined();
       expect(sideGestureNote(drag(1040, 1150, 760, 1150), { right: 998 })).toBeDefined();
     });
+  });
+});
+
+describe('terminate_app response line', () => {
+  it('says Terminated only of a stop the platform took', () => {
+    expect(terminateText('ios', 'md.bank.app', 'sent')).toBe('Terminated md.bank.app on ios');
+    expect(terminateText('android', 'md.bank.app', 'sent')).toBe('Terminated md.bank.app on android');
+    expect(terminateText('ios', 'md.bank.app', 'nothing-running')).toBe(
+      'Nothing to terminate on ios: md.bank.app was not running, or is not installed (simctl does not tell which)',
+    );
   });
 });
 

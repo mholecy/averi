@@ -14,7 +14,7 @@ import { ViewportMemo } from './viewport-memo.js';
 import { sleep } from '../util/sleep.js';
 import { monotonicNow } from '../util/clock.js';
 import { formatSeconds } from '../util/duration.js';
-import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LastPress, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SideGestureInsets, type SoftKeyboard, type Stroke, type UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type DeviceAdapter, type DeviceScreen, type DrawnOverStrip, type FocusedWindow, type Key, type KeyboardOracle, type KeyboardPanels, type KeyboardWitness, type AppHolder, type LastPress, type LaunchIntent, type LaunchOptions, type Point, type Rect, type ChooserSheet, type LinkChooser, type ScreenCapture, type SideGestureInsets, type SoftKeyboard, type Stroke, type Termination, type UiNode } from './types.js';
 
 const KEYCODES: Record<Key, string> = { back: '4', home: '3', enter: '66' };
 
@@ -241,9 +241,10 @@ export class AndroidAdapter implements DeviceAdapter {
     return this.chooserHolder();
   }
 
-  async terminate(packageName: string): Promise<void> {
+  async terminate(packageName: string): Promise<Termination> {
     await this.shell(['am', 'force-stop', packageName]);
     this.presses.forget();
+    return 'sent';
   }
 
   async openDeepLink(url: string): Promise<AppHolder> {
@@ -551,11 +552,6 @@ export class AndroidAdapter implements DeviceAdapter {
     } catch {
       return undefined;
     }
-  }
-
-  async longPress(x: number, y: number, durationMs = 800): Promise<void> {
-    await this.presses.pressing({ x, y }, () => this.shell(['input', 'swipe',
-      String(x), String(y), String(x), String(y), String(durationMs)]));
   }
 
   /**

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mkdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -1849,6 +1849,102 @@ describe('WdaServer — one server of ours, its port drained whenever we spawned
     server.stop();
     errSpy.mockRestore();
   }, 5_000);
+
+  it('a read sent twice whose second start was replaced too says so: the newer start answering /status is no deep tree of its own', async () => {
+    const { dd } = await tempDerivedData(true);
+    const spawner = fakeSpawn();
+    let stopped = 0;
+    const fetcher = fakeFetch((url): Reply =>
+      spawner.spawns.length === stopped ? 'refused' : url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: APP });
+    const reads: (() => void)[] = [];
+    const fetchFn: FetchFn = async (url, init) => {
+      if (!url.includes('/source')) return fetcher.fn(url, init);
+      await new Promise<void>((fail) => reads.push(fail));
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    };
+    const { exec, killProcess } = seams(() => [], []);
+    const server = new WdaServer({ udid: 'AAAA-1111', exec, fetchFn, spawnFn: spawner.fn, killProcess, derivedDataPath: dd, pollIntervalMs: 5 });
+    const read = server.source();
+    read.catch(() => undefined);
+    for (const start of [0, 1]) {
+      while (reads.length <= start) await new Promise((r) => setTimeout(r, 1));
+      server.stop();
+      stopped = spawner.spawns.length;
+      await server.ensureRunning();
+      reads[start]();
+    }
+    const failure = await read.then(() => undefined, (e: Error) => e);
+    expect(failure?.message).toMatch(/^WDA GET \/source did not complete on port \d+ \(udid AAAA-1111\): The operation was aborted due to timeout — /);
+    expect(failure?.message).toContain('the start of WebDriverAgent it was sent on was replaced meanwhile, for the second time in this read');
+    expect(failure?.message).toContain('Read again');
+    expect(failure?.message).not.toMatch(/deep tree|pkill/);
+    expect(spawner.spawns).toHaveLength(3);
+    server.stop();
+  }, 5_000);
+
+  describe('two reads in flight on a start that wedges', () => {
+    /** The first start answers until its first /source; each /source there fails, and the next start comes up, when the test says so. */
+    async function wedged() {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      onTestFinished(() => errSpy.mockRestore());
+      const { dd } = await tempDerivedData(true);
+      const spawner = fakeSpawn();
+      const failures: (() => void)[] = [];
+      let port: 'up' | 'wedged' | 'free' = 'up';
+      let newStartUp = false;
+      const fetcher = fakeFetch((url): Reply => {
+        if (spawner.spawns.length === 0) return 'refused';
+        if (spawner.spawns.length === 1 && port !== 'up') return port === 'wedged' ? 'timeout' : 'refused';
+        if (spawner.spawns.length > 1 && !newStartUp) return 'refused';
+        return url.endsWith('/status') ? { status: 200, body: WDA_STATUS } : { status: 200, body: APP };
+      });
+      const fetchFn: FetchFn = async (url, init) => {
+        if (spawner.spawns.length === 1 && url.includes('/source')) {
+          port = 'wedged';
+          await new Promise<void>((r) => failures.push(r));
+          throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+        }
+        return fetcher.fn(url, init);
+      };
+      const events: string[] = [];
+      const { exec } = seams(() => (port === 'wedged' ? [66260] : []), events);
+      const server = new WdaServer({
+        udid: 'AAAA-1111', exec, fetchFn, spawnFn: spawner.fn, derivedDataPath: dd, pollIntervalMs: 5,
+        killProcess: () => { port = 'free'; },
+      });
+      const first = server.source();
+      const second = server.source();
+      while (failures.length < 2) await new Promise((r) => setTimeout(r, 1));
+      return { server, spawns: spawner.spawns, first, second, failures, comesUp: () => { newStartUp = true; } };
+    }
+
+    it.each(['with the first', 'while the new start comes up'])('the later failure, %s, joins the one restart', async (when) => {
+      const { server, spawns, first, second, failures, comesUp } = await wedged();
+      failures[0]();
+      if (when !== 'with the first') while (spawns.length < 2) await new Promise((r) => setTimeout(r, 1));
+      failures[1]();
+      while (spawns.length < 2) await new Promise((r) => setTimeout(r, 1));
+      await new Promise((r) => setTimeout(r, 20));
+      comesUp();
+      expect(await Promise.allSettled([first, second])).toEqual([
+        { status: 'fulfilled', value: readOn(2) },
+        { status: 'fulfilled', value: readOn(2) },
+      ]);
+      expect(spawns).toHaveLength(2);
+      server.stop();
+    }, 5_000);
+
+    it('one that fails once the new start is up reads from it: that start answering /status says nothing of the old one', async () => {
+      const { server, spawns, first, second, failures, comesUp } = await wedged();
+      comesUp();
+      failures[0]();
+      await expect(first).resolves.toEqual(readOn(2));
+      failures[1]();
+      await expect(second).resolves.toEqual(readOn(2));
+      expect(spawns).toHaveLength(2);
+      server.stop();
+    }, 5_000);
+  });
 
   /** SIGKILL is asynchronous: the port frees lagMs later, or never when lsof cannot list the listener. */
   async function restartCase(opts: { lagMs: number; lsofFails?: boolean }) {

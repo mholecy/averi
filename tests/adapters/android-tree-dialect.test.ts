@@ -49,6 +49,14 @@ function androidField(start: string, opts: { hint?: string; keep?: (typed: strin
 describe('parseUiautomatorXml', () => {
   const tree = parseDump(UIAUTOMATOR_XML.slice(0, UIAUTOMATOR_XML.lastIndexOf('>') + 1));
 
+  it('reads a hierarchy nested deeper than the XML parser allows by default', () => {
+    const depth = 150;
+    const open = '<node class="android.view.ViewGroup" bounds="[0,0][100,100]">'.repeat(depth);
+    const root = parseDump(`<hierarchy>${open}<node class="android.widget.TextView" text="Deep" bounds="[0,0][100,100]" />${'</node>'.repeat(depth)}</hierarchy>`);
+    expect([...everyNode(root)]).toHaveLength(depth + 1);
+    expect(findAll(root, 'label:Deep')).toHaveLength(1);
+  });
+
   describe("a value's outer spaces (D72)", () => {
     it('an EditText holding `Jan ` reads value `Jan `, labelled `Jan`', () => {
       const field = parseDump('<hierarchy><node class="android.widget.EditText" text="Jan " bounds="[0,0][100,100]" /></hierarchy>');

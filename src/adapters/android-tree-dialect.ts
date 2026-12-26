@@ -62,6 +62,8 @@ export function parseUiautomatorXml(xml: string, drawnOverStrip: DrawnOverStrip)
     htmlEntities: true,
     // The parser's own trim would cut the outer spaces a text input's value really holds.
     trimValues: false,
+    // The parser's default, 100, throws on a deep hierarchy; at a few thousand the recursion here overflows the stack.
+    maxNestedTags: 1000,
     attributeValueProcessor: (name: string, value: string) => (name === 'text' || name === 'hint' ? value : trimOuter(value)),
     isArray: (name) => name === 'node',
   }).parse(xml);

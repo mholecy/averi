@@ -14,7 +14,7 @@ import { DEFAULT_MAX_SWIPES, DEFAULT_SCROLL_TIMEOUT_MS, describeScrollResult, HE
 import { eyesOn } from '../verify/eyes.js';
 import { MIN_DRAG_MS, SWIPE_REACH_FRACTION, swipeScreen } from '../interact/swipe.js';
 import { tapElement } from '../interact/tap.js';
-import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, typedText } from './tool-text.js';
+import { deepLinkText, gestureZoneNote, launchText, sideGestureNote, snapshotNote, swipeText, tapText, terminateText, typedText } from './tool-text.js';
 import { EngineSession, launchApp } from '../flow/launch.js';
 import { appBuildPath } from '../flow/load.js';
 import { iosToolSettings, loadForCall, type ConfigPolicy, type IosToolSettings } from '../flow/tool-config.js';
@@ -276,8 +276,7 @@ export function createAveriServer({ registry, version }: AveriServerDeps): McpSe
     },
     async ({ platform: p, appId, configPath: cp }) => {
       const { adapter } = await serve(p, TOOL_CONFIG.terminate_app(p), cp);
-      await adapter.terminate(appId);
-      return text(`Terminated ${appId} on ${p}`);
+      return text(terminateText(p, appId, await adapter.terminate(appId)));
     },
   );
 

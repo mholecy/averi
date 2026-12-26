@@ -245,6 +245,18 @@ const INSETS_FRAME_RE = new RegExp(String.raw`(?:^|\s)frame=(${BOUNDS_PATTERN})(
 const INSETS_VISIBLE_RE = /(?:^|\s)visible=(true|false)(?=\s|$)/;
 const IME_SHOWING_LINE_RE = /^[ \t]*mIsImeShowing=(true|false)[ \t]*$/gm;
 
+interface InsetsSource {
+  type?: string;
+  frame?: string;
+  visible?: string;
+}
+
+function* insetsSources(displayBlock: string): Generator<InsetsSource> {
+  for (const [, body] of displayBlock.matchAll(INSETS_SOURCE_LINE_RE)) {
+    yield { type: body.match(INSETS_TYPE_RE)?.[1], frame: body.match(INSETS_FRAME_RE)?.[1], visible: body.match(INSETS_VISIBLE_RE)?.[1] };
+  }
+}
+
 /**
  * `visible=` decides, never the frame: a keyboard animating out keeps its full frame. `unknown` whenever the dump is
  * incomplete or disagrees with itself: a false `shown` would press back and navigate, a false `hidden` switches the
@@ -256,10 +268,7 @@ export function parseImeInsets(dump: string): SoftKeyboard {
   if (block === undefined) return unknown;
   let recognised = 0;
   const entries = new Set<string>();
-  for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
-    const type = body.match(INSETS_TYPE_RE)?.[1];
-    const frame = body.match(INSETS_FRAME_RE)?.[1];
-    const visible = body.match(INSETS_VISIBLE_RE)?.[1];
+  for (const { type, frame, visible } of insetsSources(block)) {
     const reads = type !== undefined && frame !== undefined && visible !== undefined;
     if (reads) recognised++;
     if (type === undefined || !IME_INSETS_TYPES.has(type)) continue;
@@ -281,11 +290,8 @@ export function parseStatusBand(dump: string): number | undefined {
   const block = defaultDisplayBlock(dump);
   if (block === undefined) return undefined;
   const entries = new Set<number | 'none'>();
-  for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
-    const type = body.match(INSETS_TYPE_RE)?.[1];
+  for (const { type, frame, visible } of insetsSources(block)) {
     if (type === undefined || !STATUS_BAR_INSETS_TYPES.has(type)) continue;
-    const frame = body.match(INSETS_FRAME_RE)?.[1];
-    const visible = body.match(INSETS_VISIBLE_RE)?.[1];
     const rect = frame === undefined ? undefined : parseBounds(frame);
     entries.add(rect === undefined || visible !== 'true' || rect.y !== 0 || rect.width <= 0 || rect.height <= 0 ? 'none' : rect.height);
   }
@@ -304,11 +310,8 @@ export function parseNavigationBand(dump: string): number | undefined {
   if (size === undefined) return undefined;
   const { w, h } = size;
   const entries = new Set<number | 'none'>();
-  for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
-    const type = body.match(INSETS_TYPE_RE)?.[1];
+  for (const { type, frame, visible } of insetsSources(block)) {
     if (type === undefined || !NAVIGATION_BAR_INSETS_TYPES.has(type)) continue;
-    const frame = body.match(INSETS_FRAME_RE)?.[1];
-    const visible = body.match(INSETS_VISIBLE_RE)?.[1];
     const rect = frame === undefined ? undefined : parseBounds(frame);
     const acrossTheBottom = rect !== undefined && rect.x === 0 && rect.width === w && rect.y > 0 && rect.y + rect.height === h && rect.height > 0 && rect.height < rect.width;
     entries.add(rect === undefined || visible !== 'true' || !acrossTheBottom ? 'none' : rect.y);
@@ -336,10 +339,9 @@ export function parseSideGestureInsets(dump: string): SideGestureInsets {
   const { w, h } = size;
   const left = new Set<number | 'none'>();
   const right = new Set<number | 'none'>();
-  for (const [, body] of block.matchAll(INSETS_SOURCE_LINE_RE)) {
-    const type = body.match(INSETS_TYPE_RE)?.[1];
-    const rect = parseBounds(body.match(INSETS_FRAME_RE)?.[1]);
-    const shown = body.match(INSETS_VISIBLE_RE)?.[1] === 'true' && rect.y === 0 && rect.height === h && rect.width > 0 && 2 * rect.width < w;
+  for (const { type, frame, visible } of insetsSources(block)) {
+    const rect = parseBounds(frame);
+    const shown = visible === 'true' && rect.y === 0 && rect.height === h && rect.width > 0 && 2 * rect.width < w;
     const atLeft = shown && rect.x === 0;
     const atRight = shown && rect.x + rect.width === w;
     if (type === LEFT_GESTURES_INSETS_TYPE) left.add(atLeft ? rect.width : 'none');

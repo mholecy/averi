@@ -9,7 +9,7 @@ import { screenshotPng } from './screenshot-bytes.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
 import { errorHeadline } from '../util/error-message.js';
 import { DESCRIBE_ALL_TIMEOUT_MS, IdbEmptyTreeError, type IosTreeSource } from './ios-tree-source.js';
-import { SWIPE_DEFAULT_MS, type AppHolder, type DeepLinkOptions, type DeviceAdapter, type DeviceScreen, type Key, type LaunchOptions, type Point, type TreeSourceFallback, type UiNode } from './types.js';
+import { SWIPE_DEFAULT_MS, type AppHolder, type DeepLinkOptions, type DeviceAdapter, type DeviceScreen, type Key, type LaunchOptions, type Point, type Termination, type TreeSourceFallback, type UiNode } from './types.js';
 import { awaitForeground, type ForegroundCheck } from './ios-foreground.js';
 import { appInfoBundle, appInfoNames, type AppBinary } from './simctl-appinfo.js';
 import { noLinkHandler } from './ios-link-failure.js';
@@ -54,6 +54,11 @@ const DISAGREEMENTS_TO_GIVE_UP = 2;
 interface AppInfo extends AppBinary {
   names: readonly string[];
 }
+
+/** ESRCH, as simctl's own first line; the same code also stands beneath other errors, as `Underlying error`. */
+const NO_SUCH_PROCESS = /^An error was encountered processing the command \(domain=NSPOSIXErrorDomain, code=3\):$/m;
+
+const nothingRan = (e: unknown): boolean => e instanceof ExecError && !e.didNotAnswer && NO_SUCH_PROCESS.test(e.stderr);
 
 interface SchemeApproval {
   scheme: string;
@@ -290,10 +295,16 @@ export class IosAdapter implements DeviceAdapter {
     );
   }
 
-  async terminate(bundleId: string): Promise<void> {
-    // simctl fails when the app is not running
-    await this.simctl(['terminate', this.udid, bundleId]).catch(() => undefined);
+  async terminate(bundleId: string): Promise<Termination> {
+    const answer = await this.simctl(['terminate', this.udid, bundleId]).then(
+      () => 'sent' as const,
+      (e: unknown) => {
+        if (nothingRan(e)) return 'nothing-running' as const;
+        throw e;
+      },
+    );
     if (this.front.kind === 'launched' && this.front.bundleId === bundleId) this.front = { kind: 'forgotten' };
+    return answer;
   }
 
   /**
@@ -436,10 +447,6 @@ export class IosAdapter implements DeviceAdapter {
   /** In points. */
   viewport(opts?: { fresh?: boolean }): Promise<DeviceScreen> {
     return this.viewportMemo.get(opts);
-  }
-
-  async longPress(x: number, y: number, durationMs = 800): Promise<void> {
-    await this.idbUi(['tap', String(x), String(y), '--duration', String(durationMs / 1000)]);
   }
 
   async swipe(from: Point, to: Point, durationMs = SWIPE_DEFAULT_MS): Promise<void> {

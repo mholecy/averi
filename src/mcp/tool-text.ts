@@ -1,4 +1,4 @@
-import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type UiNode, inwardFromSideInset } from '../adapters/types.js';
+import { everyNode, type AppHolder, type DeviceScreen, type Platform, type SideGestureInsets, type Stroke, type Termination, type UiNode, inwardFromSideInset } from '../adapters/types.js';
 import { bareReadingOf, isBareTree, nodeCount, treeShape } from '../ui-tree/bare-tree.js';
 import { charactersText, countOf } from '../util/count.js';
 import { dialectOf } from '../ui-tree/dialect.js';
@@ -49,6 +49,11 @@ export const launchText = (platform: Platform, launched: Launched): string =>
   warnLine(launched.note) +
   adviceLine(launched.readAdvice) +
   (launched.wiped !== undefined ? `\n${WIPE_LABEL}: ${launched.wiped}` : '');
+
+export const terminateText = (platform: Platform, appId: string, answer: Termination): string =>
+  answer === 'sent'
+    ? `Terminated ${appId} on ${platform}`
+    : `Nothing to terminate on ${platform}: ${appId} was not running, or is not installed (simctl does not tell which)`;
 
 export const deepLinkText = (platform: Platform, url: string, answer: AppHolder): string => {
   const said = appHolderText({ link: url }, answer);

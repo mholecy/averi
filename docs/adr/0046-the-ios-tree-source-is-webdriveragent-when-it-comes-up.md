@@ -22,7 +22,8 @@ Amended 2026-12-12 (A224: `activeAppInfo` with no start up fails as not up, noth
 2026-12-12 (A216: A191's session measured on the lab simulator — live answers carry it, nothing refused, no cost) —
 its section. Amended 2026-12-23 (A237: SpringBoard's tree with an app in front is read again, then refused) — its
 section. Amended 2026-12-25 (A248: `/source` is asked without the attributes nothing reads; a start is looked at every
-100 ms) — its section. Amended 2026-12-26 (WebDriverAgent listens on loopback alone) — its section.
+100 ms) — its section. Amended 2026-12-26 (WebDriverAgent listens on loopback alone) — its section. Amended
+2026-12-26 (a failed `/source` restarts only the start it was sent on) — its section.
 
 ## Context
 
@@ -1072,3 +1073,13 @@ curl -s -m 3 http://127.0.0.1:9100/ | grep -a -m1 Content-Length
 
 The first must list `127.0.0.1:8100` and no `*:8100`, the second must answer, and the third must name a few kilobytes at
 most; a full frame is far larger. A second simulator has port 8101.
+
+## Amendment: a failed `/source` restarts only the start it was sent on (2026-12-26)
+
+With two reads in flight on a start that wedges, the later failure stopped the start the earlier one's restart was
+bringing up. Failing later still, it took the new start's `/status` answer for the old one's and reported a deep tree.
+
+So once its probes are done, a failed `/source` whose start is no longer the one up is sent once more, on the start that
+is, or that `ensureRunning` brings up. It stops and drains nothing. It counts as that read's one restart, so a read
+still asks at most twice; when the second start was replaced too, the read fails saying so. Held by tests on a fake WebDriverAgent ("two reads in flight on a start that wedges"); not
+yet seen on a simulator.

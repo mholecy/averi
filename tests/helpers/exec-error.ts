@@ -17,6 +17,19 @@ export const execErrorLikeExec = (
 ): ExecError =>
   new ExecError({ command: cmd, exitCode: code, stderr: stderr || `Command failed: ${cmd}\n`, timedOut: opts.timedOut, stdout: Buffer.from(opts.stdout ?? ''), signal: opts.signal });
 
+/** As simctl answered on iOS 27.0, with exit 3, for an app that is installed but not running and for one not installed. */
+export const nothingToTerminate = (udid: string, bundleId: string): ExecError =>
+  execErrorLikeExec(
+    `xcrun simctl terminate ${udid} ${bundleId}`,
+    3,
+    'An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):\n' +
+      `Simulator device failed to terminate ${bundleId}.\n` +
+      'found nothing to terminate\n' +
+      'Underlying error (domain=NSPOSIXErrorDomain, code=3):\n' +
+      `\tThe request to terminate "${bundleId}" failed. found nothing to terminate\n` +
+      '\tfound nothing to terminate\n',
+  );
+
 export const typingExecError = (
   cmd: string,
   args: readonly string[],

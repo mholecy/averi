@@ -7,7 +7,8 @@ import type { ChildProcess } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ExecError, type ExecFn } from '../../src/adapters/exec.js';
 import { IDB_HELPER_CALL_START, runIdb, type IdbHelperCall } from '../../src/adapters/idb.js';
-import { IdbHelper, IdbHelperTimeout, idbInterpreter, killIdbHelpersOnExit, MAX_FAILURES_IN_A_ROW, type IdbHelperSpawn } from '../../src/adapters/idb-helper.js';
+import { IdbHelper, IdbHelperTimeout, idbInterpreter, MAX_FAILURES_IN_A_ROW, type IdbHelperSpawn } from '../../src/adapters/idb-helper.js';
+import { killLiveChildren } from '../../src/adapters/exit-kill.js';
 import { IosAdapter } from '../../src/adapters/ios.js';
 import { createIosTreeSource, type IosTreeSource } from '../../src/adapters/ios-tree-source.js';
 import { SHUTDOWN_BUDGET_MS } from '../../src/mcp/lifecycle.js';
@@ -294,11 +295,11 @@ describe('runIdb with an IdbHelper', () => {
   });
 
   it('kills every child on process exit through ONE hook, however many helpers — the backstop for a dispose that never came', async () => {
-    const hooks = () => process.listeners('exit').filter((l) => l === killIdbHelpersOnExit).length;
+    const hooks = () => process.listeners('exit').filter((l) => l === killLiveChildren).length;
     const helpers = await Promise.all(Array.from({ length: 11 }, () => readyHelper()));
     expect(hooks()).toBe(1);
     expect(process.listenerCount('exit')).toBeLessThan(11);
-    killIdbHelpersOnExit();
+    killLiveChildren();
     for (const { s } of helpers) expect(s.children[0].signals).toEqual(['SIGKILL']);
   });
 
@@ -489,7 +490,6 @@ describe('runIdb with an IdbHelper — screenshot (D26b)', () => {
 
 const HID: readonly (readonly string[])[] = [
   ['ui', 'tap', '120', '640'],
-  ['ui', 'tap', '120', '640', '--duration', '0.8'],
   ['ui', 'swipe', '200', '700', '200', '176', '--duration', '0.3'],
   ['ui', 'text', '--', 'Jan Novak Bratislava'],
   ['ui', 'text', '--', 'J'],
@@ -550,6 +550,28 @@ describe('runIdb with an IdbHelper — input (D7b)', () => {
     s.children[0].die();
     expect((await tap).stdout.toString()).toBe('cli');
     expect(cli.idbCalls).toEqual([CLI_ARGV, ['ui', 'tap', '120', '640', '--udid', UDID]]);
+  });
+
+  it.each([
+    ['an input it never took', ['ui', 'tap', '120', '640'], false],
+    ['a read it died under', READ, true],
+  ])('the CLI after a helper that died late gets what is left of the one budget: %s', async (_, args, taken) => {
+    const { helper, s, cli } = await readyHelper();
+    const budgets: (number | undefined)[] = [];
+    const exec: ExecFn = (cmd, argv, opts) => {
+      if (cmd === 'idb') budgets.push(opts?.timeoutMs);
+      return cli.exec(cmd, argv, opts);
+    };
+    const call = runIdb(exec, UDID, args, { helper, timeoutMs: 1_000 });
+    await new Promise((r) => setTimeout(r, 200));
+    if (taken) s.children[0].ack();
+    await settle();
+    s.children[0].die();
+    expect((await call).stdout.toString()).toBe('cli');
+    expect(budgets).toHaveLength(1);
+    expect(budgets[0]).toBeGreaterThan(0);
+    expect(budgets[0]).toBeLessThanOrEqual(800);
+    expect(Number.isInteger(budgets[0])).toBe(true);
   });
 
   it('reads an acknowledgement that comes after the exit — fd 3 is drained before the input is judged unsent', async () => {

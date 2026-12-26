@@ -313,14 +313,13 @@ describe('recordHelperCalls — a call the idb helper serves is no process, and 
       const exec: ExecFn = async () => ({ stdout: Buffer.from('cli'), stderr: '' });
       const udid = 'D8DACDE6-6352-437C-AA22-86FB06275C3F';
       rec.begin();
-      for (const args of [['ui', 'tap', '1', '2'], ['ui', 'tap', '1', '2', '--duration', '0.8'], ['ui', 'swipe', '1', '2', '3', '4', '--duration', '0.3'],
+      for (const args of [['ui', 'tap', '1', '2'], ['ui', 'swipe', '1', '2', '3', '4', '--duration', '0.3'],
         ['ui', 'text', '--', 'Jan Novak'], ['ui', 'key', '40'], ['ui', 'key-sequence', '42', '42'], ['ui', 'button', 'HOME']]) {
         await runIdb(exec, udid, args, { helper });
       }
       const died = { run: () => Promise.resolve({ kind: 'died' }) } as unknown as IdbHelper;
       await runIdb(exec, udid, ['ui', 'tap', '1', '2'], { helper: died }).catch(() => undefined);
       expect(rec.end().calls.map((c) => [c.label, c.via, c.ok])).toEqual([
-        ['idb ui tap', 'helper', true],
         ['idb ui tap', 'helper', true],
         ['idb ui swipe', 'helper', true],
         ['idb ui text', 'helper', true],
