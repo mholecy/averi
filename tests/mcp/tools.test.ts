@@ -1349,7 +1349,7 @@ describe('every tool gets the project\'s adapter — one per simulator and confi
     expect(harness.bound()).toEqual([]);
   });
 
-  it.each(DEVICE_CALLS.filter((c) => c.tool !== 'launch_app'))('android $label: an INVALID averi.yaml is not read at all', async ({ tool, args, androidArgs }) => {
+  it.each(DEVICE_CALLS.filter((c) => c.tool !== 'launch_app' && c.tool !== 'get_logs'))('android $label: an INVALID averi.yaml is not read at all', async ({ tool, args, androidArgs }) => {
     const harness = await connect();
     const configPath = await invalidConfig();
     reads.paths.length = 0;
@@ -1564,6 +1564,130 @@ describe('get_logs asks the adapter for a duration', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the device logs show no configured secret', () => {
+  const BANK_CONFIG = `
+app:
+  android: { package: md.bank.app }
+  ios:     { bundleId: md.bank.app }
+credentials:
+  username: martha.key
+  password: \${LOG_TEST_PASSWORD}
+  card: \${LOG_TEST_UNSET}
+environments:
+  staging:
+    credentials: { password: "\${LOG_TEST_STAGING_PASSWORD}" }
+flows:
+  login:
+    steps:
+      - optional: [{ fill: { id: otp, value: "\${LOG_TEST_OTP}" } }]
+`;
+  const ENV_FILE = 'LOG_TEST_PASSWORD=Zlat0-Klas9\nLOG_TEST_STAGING_PASSWORD=St4ging-Pw\nLOG_TEST_OTP=830517\n';
+  const LOG = [
+    '12-26 09:14:02.118  8123  8160 I okhttp.OkHttpClient: --> POST https://api.bank.example/v1/login',
+    '12-26 09:14:02.119  8123  8160 I okhttp.OkHttpClient: {"username":"martha.key","password":"Zlat0-Klas9"}',
+    '12-26 09:14:02.480  8123  8160 I okhttp.OkHttpClient: {"username":"martha.key","password":"St4ging-Pw"}',
+    '12-26 09:14:03.001  8123  8123 D LoginViewModel: otp=830517',
+  ];
+  const NOT_REDACTED = (why: string) =>
+    `[not redacted: the configured credentials could not be read (${why}), so these lines may show them]`;
+  const NO_CONFIG = (path: string) => `[not redacted: no averi.yaml at ${path}; pass the project's configPath if it has one]`;
+  const logsFor = async (platform: Platform, args: Record<string, unknown>) => {
+    const { call, fakes } = await connect();
+    fakes[platform]!.logLines = LOG;
+    return call('get_logs', { platform, ...args });
+  };
+  const bankConfig = async () => {
+    await file('.env.averi', ENV_FILE);
+    return file('averi.yaml', BANK_CONFIG);
+  };
+
+  it.each(['android', 'ios'] as const)("%s: every environment's credentials and a step's ${VAR} are ***, an unset one hides nothing", async (platform) => {
+    const configPath = await bankConfig();
+    reads.paths.length = 0;
+    const result = await logsFor(platform, { configPath });
+    expect(result.text).toBe(
+      [
+        '[*** hides configured credentials in 3 of 4 lines]',
+        LOG[0],
+        '12-26 09:14:02.119  8123  8160 I okhttp.OkHttpClient: {"username":"***","password":"***"}',
+        '12-26 09:14:02.480  8123  8160 I okhttp.OkHttpClient: {"username":"***","password":"***"}',
+        '12-26 09:14:03.001  8123  8123 D LoginViewModel: otp=***',
+      ].join('\n'),
+    );
+    expect([configReads(configPath), envReads()]).toEqual([1, 1]);
+  });
+
+  it('a grep sees the redacted lines: it cannot probe what the stars hide', async () => {
+    const configPath = await bankConfig();
+    expect((await logsFor('android', { configPath, grep: '"password":"Zlat0' })).text).toBe('[*** hides configured credentials in 3 of 4 lines]\n[grep /"password":"Zlat0/i matched 0 of 4 lines]');
+    expect((await logsFor('android', { configPath, grep: 'otp=\\*{3}$' })).text).toMatch(/\n\[grep .* matched 1 of 4 lines\]\n.*otp=\*\*\*$/);
+  });
+
+  it('android: an averi.yaml that is invalid fails no log read; the header says the lines are not redacted', async () => {
+    const configPath = await invalidConfig();
+    const result = await logsFor('android', { configPath, grep: 'otp' });
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe([NOT_REDACTED(`Invalid ${configPath}`), '[grep /otp/i matched 1 of 4 lines]', LOG[3]].join('\n'));
+  });
+
+  it('ios: an invalid averi.yaml fails the call, as in every tool that reads the tree source from it', async () => {
+    const result = await logsFor('ios', { configPath: await invalidConfig() });
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('averi.yaml');
+  });
+
+  it.each(['android', 'ios'] as const)('%s: a .env.averi that cannot be read, or no file at the configPath given, is said', async (platform) => {
+    const configPath = await file('averi.yaml', BANK_CONFIG);
+    await mkdir(join(dir, '.env.averi'));
+    const unreadable = await logsFor(platform, { configPath });
+    expect(unreadable.isError).toBe(false);
+    expect(unreadable.text).toMatch(/^\[not redacted: the configured credentials could not be read \(Cannot read .*\.env\.averi: .*\), so these lines may show them\]\n/);
+    expect(unreadable.text.endsWith(LOG.join('\n'))).toBe(true);
+    expect((await logsFor(platform, { configPath: missing() })).text).toBe([NO_CONFIG(missing()), ...LOG].join('\n'));
+  });
+
+  it.each(['android', 'ios'] as const)('%s: no averi.yaml in the working directory and no configPath: the lines as logged, said in the header', async (platform) => {
+    const result = await logsFor(platform, {});
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe([NO_CONFIG(join(process.cwd(), 'averi.yaml')), ...LOG].join('\n'));
+  });
+
+  it('maxLines reaches the redacted excerpt', async () => {
+    const { text } = await logsFor('android', { configPath: await bankConfig(), maxLines: 1 });
+    expect(text.split('\n').slice(1)).toEqual(['[truncated: showing last 1 of 4 lines]', '12-26 09:14:03.001  8123  8123 D LoginViewModel: otp=***']);
+  });
+
+  it("assert, on a gone app: the crash excerpt is redacted, and .env.averi is read only then", async () => {
+    const configPath = await bankConfig();
+    const { call, fakes } = await connect();
+    const asserts = [{ element: { id: 'home_root' } }];
+    reads.paths.length = 0;
+    await call('assert', { platform: 'android', asserts, configPath });
+    expect(envReads()).toBe(0);
+    fakes.android!.appRunning = false;
+    fakes.android!.logLines = [
+      '12-26 09:14:04.000  8123  8123 E AndroidRuntime: FATAL EXCEPTION: main',
+      '12-26 09:14:04.000  8123  8123 E AndroidRuntime: Process: md.bank.app, PID: 8123',
+      '12-26 09:14:04.000  8123  8123 E AndroidRuntime: java.lang.IllegalStateException: login refused for martha.key/Zlat0-Klas9',
+    ];
+    const { text } = await call('assert', { platform: 'android', asserts, configPath });
+    expect(text).toMatch(/\nCrash excerpt:\n/);
+    expect(text).toMatch(/login refused for \*\*\*\/\*\*\*$/);
+    expect([configReads(configPath), envReads()]).toEqual([2, 1]);
+  });
+
+  it.each(['run_flow', 'ensure_state', 'verify'])("%s, on a gone app: the crash excerpt is redacted", async (tool) => {
+    await file('.env.averi', 'LOG_TEST_PASSWORD=Zlat0-Klas9\n');
+    const configPath = await file('averi.yaml', VALID_CONFIG.replace('username: plain-user', 'username: plain-user\n  password: ${LOG_TEST_PASSWORD}'));
+    const { call, fakes } = await connect();
+    fakes.android!.appRunning = false;
+    fakes.android!.logLines = ['Fatal signal 6 (SIGABRT), code -1 in tid 8123 (md.bank.app), pid 8123 (md.bank.app)', 'auth: Zlat0-Klas9'];
+    const { text } = await call(tool, { platform: 'android', platforms: ['android'], flow: 'touch_home', state: 'home', configPath });
+    expect(text).toContain('appAlive: false');
+    expect(text).toMatch(/\nauth: \*\*\*$/);
   });
 });
 
@@ -1890,6 +2014,17 @@ describe('verify', () => {
     expect(result.isError).toBe(false);
     expect(result.text).toContain('## color parity');
     expect(harness.bound().map((c) => c.platform).sort()).toEqual(['android', 'ios']);
+  });
+
+  it('both platforms and a contract whose anchors are on neither screen: the last section says FAILED, with both images, as a failed leg does', async () => {
+    const harness = await connect();
+    harness.fakes.android!.nextScreenshot = frame('android');
+    harness.fakes.ios!.nextScreenshot = frame('ios');
+    const contract = await file('layout-contract.json', JSON.stringify({ screen: 'transfer', anchors: [{ id: 'transfer_amount', x: 24, w: 345 }] }));
+    const result = await harness.call('verify', { configPath: await validConfig(), contract });
+    expect(result.isError).toBe(false);
+    expect(result.text).toMatch(/\n\n## parity\nFAILED: the contract's tables compared nothing — .*$/);
+    expect(result.images).toEqual([frame('android'), frame('ios')]);
   });
 
   it("control for the typo'd path: without the contract the same call reaches both devices", async () => {

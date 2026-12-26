@@ -309,10 +309,10 @@ line excepted: `interact/fill-text.ts`).
   the rule is the shape. A failing run carries its trace (`FlowError`); `formatTrace` is the one rendering.
 - `config.ts` — the schema, its types and the pure walks (references, `detect` cycles, the container and destructive
   rules, `stepsAreDestructive`, `appIdOf`); no I/O. `yaml-text.ts` — the YAML parse, whose errors give a code, a line
-  and a column and never quote the file, which may hold a credential. `load.ts` — everything that touches the file system;
-  `loadProjectConfig` is the one place `flow/` reads `process.env`, and nothing in `src/` writes it.
+  and a column and never quote the file, which may hold a credential. `load.ts` — everything that touches the file system,
+  and the one place `flow/` reads `process.env`, and nothing in `src/` writes it.
   `credentials.ts` — `$name`/`${VAR}` expansion, frozen per run; a secret is never empty, and text shows it as `***`
-  (`redactSecrets`, behind `FlowEngine#redact`).
+  (`redactSecrets`, behind `FlowEngine#redact`); `configuredSecrets` is every environment's, for a device log.
 - `condition.ts` — everything asked of a `Condition` (`evaluateCondition`, three-valued over `ui-tree/verdict.ts`).
 - `launch.ts` — the ONE launch (`launchApp`), the flow's `launch:` step and the `launch_app` tool alike;
   `EngineSession` counts wipes per server; `launchedLine` the one spelling.
@@ -334,14 +334,16 @@ Decisions: ADR 0030, ADR 0033; §4's design points.
 Composes the two engines; its own layer because it needs BOTH and neither may depend on the other.
 
 - `verify.ts` — the `verify` tool: per-platform legs run concurrently, sections and images always android-then-ios
-  (`mcp/platforms.ts#normalizePlatforms`), error containment, the parity tables (`paritySection`); `runVerification`
+  (`mcp/platforms.ts#normalizePlatforms`), error containment, the parity tables (`parityTable`; a run on
+  both platforms whose tables compared no anchor fails, ADR 0053); `runVerification`
   reads and validates the contract before resolving any adapter.
 - `commands.ts` — the single-platform compositions: one `ensure_state`, `run_flow` or `assert` call, each taking a
   resolved adapter (or a resolver) and the config its handler read, never a path.
 - `preflight.ts` — `preflight`: the request's state and flow names and its environment, refused before any adapter
   is resolved.
 - `app-health.ts` (`appHealth`, the `appAlive:` line, §8), `crash-excerpt.ts` (whose crash the device log shows),
-  `log-excerpt.ts` (`get_logs`' grep and tail),
+  `log-excerpt.ts` (`get_logs`' grep and tail), `log-secrets.ts` (the configured secrets hidden in both, or why they
+  could not be read; ADR 0043),
   `run-reply.ts` (the final frame, the asserts' verdict, and `legText`: the one line order of every run's reply, the
   health line last, before the caller's claim note), `claims.ts` (the claim note's `⚠` line on a reply that claims
   what it read, and on a failed engine run's error; ADR 0046) — leaves of the replies (A29).
@@ -621,8 +623,8 @@ Design points (each rule's owner holds its cases):
   `optional:` step never fails the flow on what the screen did, but a config refusal (an empty or undeclared credential,
   an unset `${VAR}`) fails it even there, and a present-but-refused element stops rather than escalating (the owner's
   decision; `flow/engine.ts`'s `OptionalNotSkipped` doc holds it).
-- **Secrets** are referenced (`$name` → `credentials:` → `${VAR}`), never stored, and redacted from traces, errors and
-  replies: the agent never sees the PIN, it calls the flow. Keychain URIs are not implemented (§10).
+- **Secrets** are referenced (`$name` → `credentials:` → `${VAR}`), never stored, and redacted from traces, errors,
+  replies and the device logs shown: the agent never sees the PIN, it calls the flow. Keychain URIs are not implemented (§10).
 - Platform overrides per step where needed: `ios: { tap: {...} }`. The same file documents the app's navigation for
   humans.
 
@@ -662,11 +664,14 @@ most one read of averi.yaml (and of `.env.averi`, where marked) per call, handed
 | `install_app` | required without `path`; none with one | required without `path`; optional (tree source) with one | no |
 | `launch_app` | optional — only with neither `activity` nor `intent` (the `app.android.activity` fallback) | optional (tree source) | no |
 | `ui_snapshot`, `tap`, `type_text`, `scroll_until`, `swipe` | none | optional (tree source; dismissals for `tap`/`type_text`) | no |
-| `terminate_app`, `open_deep_link`, `screenshot`, `press_key`, `get_logs` | none | optional (tree source) | no |
-| `assert` | optional (health line) | optional (tree source, health line) | no |
+| `terminate_app`, `open_deep_link`, `screenshot`, `press_key` | none | optional (tree source) | no |
+| `get_logs` | for redaction only | optional (tree source, redaction) | for redaction only |
+| `assert` | optional (health line) | optional (tree source, health line) | only for the crash excerpt of a gone app |
 | `ensure_state`, `run_flow`, `verify` | required | required | yes |
 | `list_devices`, `select_device` | none | none | no |
 
+- **for redaction only** — a file that is missing or cannot be read never fails the call; the reply says when its lines
+  are not redacted (`run/log-secrets.ts#readLogSecrets`).
 - **none** — the file is not read; a broken one is not the call's business.
 - **optional** — a MISSING file is no config and the call proceeds on the defaults.
 - **required** — a missing file fails the call.

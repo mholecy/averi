@@ -1,4 +1,4 @@
-import { defines, namesOf, SetupError, unknownLine, type AveriConfig } from './config.js';
+import { childSteps, defines, namesOf, SetupError, unknownLine, type AveriConfig, type Step } from './config.js';
 
 export type EnvValues = Readonly<Record<string, string | undefined>>;
 
@@ -57,17 +57,21 @@ export function unknownEnvironment(cfg: AveriConfig, env: EnvValues, requested?:
 
 export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?: string): Credentials {
   const selected = selectedEnvironment(cfg, env, requested);
-  const name = selected?.name;
-  const base = cfg.credentials ?? {};
-  let templates: Readonly<Record<string, string>> = base;
-  let overriddenNames: readonly string[] = [];
-  if (selected !== undefined) {
-    const environmentEntry = defines('environment', selected.name, cfg) ? cfg.environments?.[selected.name] : undefined;
-    if (environmentEntry === undefined) throw new SetupError(unknownSelected(cfg, selected));
-    templates = { ...base, ...environmentEntry.credentials };
-    overriddenNames = Object.freeze(Object.keys(environmentEntry.credentials ?? {}));
+  if (selected !== undefined && !defines('environment', selected.name, cfg)) {
+    throw new SetupError(unknownSelected(cfg, selected));
   }
-  const environment = name;
+  return credentialsIn(cfg, env, selected?.name);
+}
+
+function templatesIn(cfg: AveriConfig, environment: string | undefined): Readonly<Record<string, string>> {
+  return { ...cfg.credentials, ...(environment === undefined ? {} : cfg.environments?.[environment].credentials) };
+}
+
+function credentialsIn(cfg: AveriConfig, env: EnvValues, environment: string | undefined): Credentials {
+  const templates = templatesIn(cfg, environment);
+  const overriddenNames = Object.freeze(
+    environment === undefined ? [] : Object.keys(cfg.environments?.[environment].credentials ?? {}),
+  );
 
   const neededFor = (credential?: string): string =>
     credential ?
@@ -147,6 +151,41 @@ export function resolveCredentials(cfg: AveriConfig, env: EnvValues, requested?:
       return { value: raw, secret: false };
     },
   });
+}
+
+/** Formatting in the credential ("111-111-111") is display, not keystrokes. */
+export const pinDigits = (value: string): string => value.replace(/\D/g, '');
+
+const withNested = (step: Step): Step[] => [step, ...(childSteps(step) ?? []).flatMap(withNested)];
+
+/**
+ * Of every environment, since a device log does not say which one was typed, and line by line, as a log splits it. One
+ * whose variable is unset has no value.
+ */
+export function configuredSecrets(cfg: AveriConfig, env: EnvValues): ReadonlySet<string> {
+  const steps = Object.values(cfg.flows).flatMap((flow) => flow.steps).flatMap(withNested);
+  const typed = steps.flatMap((s) => ('type' in s ? [s.type.value] : 'fill' in s ? [s.fill.value] : []));
+  const pins = steps.flatMap((s) => ('type_pin' in s ? [s.type_pin.value] : []));
+  const secrets = new Set<string>();
+  const add = (secret: string): void => {
+    for (const part of [secret, ...secret.split(/\r?\n/)]) if (part.trim() !== '') secrets.add(part);
+  };
+  for (const environment of [undefined, ...Object.keys(cfg.environments ?? {})]) {
+    const credentials = credentialsIn(cfg, env, environment);
+    const secretIn = (raw: string): string[] => {
+      try {
+        const { value, secret } = credentials.resolve(raw);
+        return secret ? [value] : [];
+      } catch (e) {
+        if (e instanceof SetupError) return [];
+        throw e;
+      }
+    };
+    const declared = Object.keys(templatesIn(cfg, environment)).map((name) => `$${name}`);
+    for (const secret of [...declared, ...typed, ...pins].flatMap(secretIn)) add(secret);
+    for (const pin of pins.flatMap(secretIn)) add(pinDigits(pin));
+  }
+  return secrets;
 }
 
 /** Averi quotes what a node holds with JSON.stringify, which escapes a quote, a backslash and a control character. */

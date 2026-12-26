@@ -7,12 +7,14 @@ import { preflight } from './preflight.js';
 import { formatTrace, FlowEngine, runRequestOf, type EngineContext, type TraceEntry } from '../flow/engine.js';
 import { Verifier, type AssertResult, type AssertSpec } from '../verify/assert.js';
 import { appHealth } from './app-health.js';
+import { secretsOf } from './log-secrets.js';
 import { finalFrame, legText, type FinalFrame } from './run-reply.js';
 import { ReadHandOff } from '../ui-tree/read-handoff.js';
 import { errorMessage } from '../util/error-message.js';
 import { readFailure } from '../util/read-failure.js';
 import type { MeasuredFrame, TreeFrame } from '../verify/capture.js';
 import {
+  colorAnchorsCompared,
   compareColorParity,
   contractHasColorAnchors,
   formatColorParity,
@@ -24,6 +26,7 @@ import { ocrEngineFor, type OcrEngine } from '../verify/ocr.js';
 import {
   compareRectParity,
   formatRectParity,
+  rectAnchorsCompared,
   validateRectContract,
   type RectLeg,
 } from '../verify/rect-parity.js';
@@ -31,6 +34,7 @@ import {
   compareTextParity,
   contractHasTextAnchors,
   formatTextParity,
+  textAnchorsCompared,
   textMeasurement,
   validateTextContract,
 } from '../verify/text-parity.js';
@@ -132,6 +136,12 @@ const DIMENSIONS: { rect: ParityDimension; color: ParityDimension; text: ParityD
 
 const SKIPPED_NO_TREE = 'SKIPPED: no leg produced a UI tree.';
 
+const PARITY_COMPARED_NOTHING =
+  "## parity\nFAILED: the contract's tables compared nothing — not one anchor was compared in any table, so this run says " +
+  "nothing about parity; the platforms' own results above stand. Each table names its cause: for MISSING anchors check " +
+  "the contract's ids with ui_snapshot and end the run on their screen (state, flow); for a SKIPPED or FAILED table fix " +
+  'the reason it gives, a platform that FAILED first; then re-run.';
+
 const dimensionProblems = (d: ParityDimension, contract: LayoutContract): string[] =>
   d.produced(contract) ? d.validate(contract) : [];
 
@@ -221,7 +231,7 @@ export async function runVerification(
     // contract's tables need a tree, so only a run without one may reuse the frame the last assert left. docs/adr/0030
     const left = contract === undefined ? verifier.lastFrame() : undefined;
     let final = await finalFrame(adapter, { readTree: contract !== undefined, left });
-    const health = await appHealth(adapter, cfg);
+    const health = await appHealth(adapter, cfg, () => secretsOf({ cfg, env }));
     // The app may have gone after the frame the assert left: show what the screen shows now.
     if (left !== undefined && (health.state === 'gone' || health.state === 'unknown')) final = await finalFrame(adapter);
     return { trace, results, health: health.line, final };
@@ -251,61 +261,80 @@ export async function runVerification(
   });
 
   if (contract !== undefined) {
+    const tables: ParityTable[] = [];
     if (DIMENSIONS.rect.produced(contract)) {
-      sections.push(
-        await paritySection(DIMENSIONS.rect.title, platforms, runs, {
+      tables.push(
+        await parityTable(DIMENSIONS.rect.title, platforms, runs, {
           collect: rectLegOf,
           empty: SKIPPED_NO_TREE,
-          format: (trees) => formatRectParity(compareRectParity(contract, trees)),
+          compare: (trees) => {
+            const result = compareRectParity(contract, trees);
+            return { body: formatRectParity(result), anchorsCompared: rectAnchorsCompared(result) };
+          },
         }),
       );
     }
     if (DIMENSIONS.color.produced(contract)) {
-      sections.push(
-        await paritySection(DIMENSIONS.color.title, platforms, runs, {
+      tables.push(
+        await parityTable(DIMENSIONS.color.title, platforms, runs, {
           collect: measuredOf,
           empty: 'SKIPPED: no leg produced both a UI tree and a decodable screenshot.',
-          format: (captures) => formatColorParity(compareColorParity(contract, captures, COLOR_OPTIONS)),
+          compare: (captures) => {
+            const result = compareColorParity(contract, captures, COLOR_OPTIONS);
+            return { body: formatColorParity(result), anchorsCompared: colorAnchorsCompared(result) };
+          },
         }),
       );
     }
     if (DIMENSIONS.text.produced(contract)) {
       // Once for the table, not per leg: a host without OCR prints one caveat.
       const text = textMeasurement(contract, ocr);
-      sections.push(
-        await paritySection(DIMENSIONS.text.title, platforms, runs, {
+      tables.push(
+        await parityTable(DIMENSIONS.text.title, platforms, runs, {
           collect: (leg, p) => {
             const got = withTree(leg, p);
             return 'note' in got ? got : text.measure(p, got.value);
           },
           empty: SKIPPED_NO_TREE,
           runNotes: text.runNotes,
-          format: (captures) => formatTextParity(compareTextParity(contract, captures)),
+          compare: (captures) => {
+            const result = compareTextParity(contract, captures);
+            return { body: formatTextParity(result), anchorsCompared: textAnchorsCompared(result) };
+          },
         }),
       );
     }
+    sections.push(...tables.map((table) => table.section));
+    // On one platform an anchor without a pinned value has nothing to be compared with, by design.
+    const betweenPlatforms = platforms.length > 1;
+    if (betweenPlatforms && tables.every((table) => table.anchorsCompared === 0)) sections.push(PARITY_COMPARED_NOTHING);
   }
 
   sections.push(claimed(resolved, sections.pop() ?? ''));
   return { sections, screenshots: await Promise.all(screenshots) };
 }
 
-interface SectionBuild<T> {
+interface TableBuild<T> {
   collect: (leg: VerificationLeg, platform: Platform) => Contribution<T> | Promise<Contribution<T>>;
   empty: string;
   runNotes?: string[];
-  format: (collected: Partial<Record<Platform, T>>) => string;
+  compare: (collected: Partial<Record<Platform, T>>) => { body: string; anchorsCompared: number };
+}
+
+interface ParityTable {
+  section: string;
+  anchorsCompared: number;
 }
 
 /**
  * Contains every error: a table that throws must not discard the traces and results of a device run that took minutes.
  */
-export async function paritySection<T>(
+export async function parityTable<T>(
   title: string,
   platforms: Platform[],
   runs: PromiseSettledResult<VerificationLeg>[],
-  build: SectionBuild<T>,
-): Promise<string> {
+  build: TableBuild<T>,
+): Promise<ParityTable> {
   const collected: Partial<Record<Platform, T>> = {};
   const notes: string[] = [...(build.runNotes ?? [])];
   const contributions = await Promise.all(
@@ -329,12 +358,12 @@ export async function paritySection<T>(
     }
   });
   const note = notes.length > 0 ? notes.join('\n') + '\n' : '';
-  if (Object.keys(collected).length === 0) return `## ${title}\n${note}${build.empty}`;
-  let body: string;
+  const table = (body: string, anchorsCompared: number): ParityTable => ({ section: `## ${title}\n${note}${body}`, anchorsCompared });
+  if (Object.keys(collected).length === 0) return table(build.empty, 0);
   try {
-    body = build.format(collected);
+    const { body, anchorsCompared } = build.compare(collected);
+    return table(body, anchorsCompared);
   } catch (e) {
-    body = `FAILED: ${errorMessage(e)}`;
+    return table(`FAILED: ${errorMessage(e)}`, 0);
   }
-  return `## ${title}\n${note}${body}`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatLogExcerpt, LOG_MAX_LINES } from '../../src/run/log-excerpt.js';
+import { formatLogExcerpt, LOG_MAX_LINES, redactedLogExcerpt } from '../../src/run/log-excerpt.js';
 import { RegexTimeoutError } from '../../src/util/user-regex.js';
 
 describe('formatLogExcerpt', () => {
@@ -40,5 +40,31 @@ describe('formatLogExcerpt', () => {
     const slow = `${'e'.repeat(30)}!`;
     expect(() => formatLogExcerpt(['ok', slow], String.raw`^(\w+\s?)+$`)).toThrow(RegexTimeoutError);
     expect(() => formatLogExcerpt(['ok', slow], String.raw`^(\w+\s?)+$`)).toThrow(JSON.stringify(slow));
+  });
+});
+
+describe('redactedLogExcerpt', () => {
+  const LOG = [
+    'I ActivityManager: Start proc 8123:com.bank.demo/u0a190',
+    'E AndroidRuntime: Process: com.bank.demo, PID: 8123',
+    'I chatty: uid=1000 expire 3 lines',
+  ];
+
+  it('a grep for what a credential hides reads "matched 0", so the header counts the lines the stars are in', () => {
+    const secrets = { values: new Set(['demo']) };
+    expect(redactedLogExcerpt(LOG, secrets, 'com\\.bank\\.demo')).toBe(
+      '[*** hides configured credentials in 2 of 3 lines]\n[grep /com\\.bank\\.demo/i matched 0 of 3 lines]',
+    );
+    expect(redactedLogExcerpt(LOG, secrets, 'chatty')).toMatch(/^\[\*\*\* hides configured credentials in 2 of 3 lines\]\n/);
+    expect(redactedLogExcerpt(LOG, { values: new Set(['Zlat0']) }, undefined)).toBe(LOG.join('\n'));
+  });
+
+  it("a grep stopped at its bound quotes a log line: where that is not redacted, the error says so", () => {
+    const slow = [`${'e'.repeat(30)}!`];
+    const grep = String.raw`^(\w+\s?)+$`;
+    const notRedacted = '[not redacted: no averi.yaml at /p/averi.yaml]';
+    expect(() => redactedLogExcerpt(slow, { notRedacted }, grep)).toThrow(RegexTimeoutError);
+    expect(() => redactedLogExcerpt(slow, { notRedacted }, grep)).toThrow(`\n${notRedacted}`);
+    expect(() => redactedLogExcerpt(slow, { values: new Set() }, grep)).not.toThrow('not redacted');
   });
 });
