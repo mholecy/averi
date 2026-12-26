@@ -156,7 +156,7 @@ describe('a trial that breaks off', () => {
 });
 
 it('recordOf: a record for each repeat count, so that a longer run never yields to a shorter one', () => {
-  expect([recordOf('averi_lab, API 33', 20), recordOf('averi_lab, API 33', 60), recordOf('?', 60)]).toEqual(['a253-api33-r20', 'a253-api33-r60', 'a253-api-unknown-r60']);
+  expect([recordOf('33', 20), recordOf('33', 60)]).toEqual(['a253-api33-r20', 'a253-api33-r60']);
 });
 
 describe('the verdict at the go’s own count', () => {

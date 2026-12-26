@@ -328,17 +328,17 @@ D43 settings window, with the same exit codes.
 
 A question that needs iOS trees the agent's sandbox cannot read (it refuses the unix sockets of idb and WebDriverAgent)
 goes to the owner as one command, `npm run truth:measure:ios -- --out <dir outside the checkout>`
-(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245 and A252). It is a measurement and
+(`scripts/truth/batch/lab-measure-ios.ts`; its legs are backlog A188, A192, A219 and A230's iOS half, answered 2026-12-23, and A243, A245, A252 and A253's capture pair). It is a measurement and
 no gate: it takes no device, creates simulators named `averi-lab measure …` and deletes them at its end, on a Ctrl-C
 too, and leaves each leg's readings, scrubbed of host paths, uncommitted in `docs/truth/live-records/ios-measure/<leg>`;
 `answer.json` is read first, and a poorer run never replaces a richer record. A run that rewrites a committed record
 leaves the tree modified, and the next run is refused until that record is committed or restored (`git restore`). idb and WebDriverAgent are tried on the
 first simulator before the long builds. It needs node 22 or newer, xcodegen and CocoaPods; `ONLY=builds` builds
 everything ahead of it, and `ONLY=<leg>` repeats one leg and keeps its record (`a219` or `a243`, or one device of it, such as
-`a219-iphone-air`; `a252`, or one leg of it); A243's, A245's and A252's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
+`a219-iphone-air`; `a252`, or one leg of it; `a253-pair`); A243's, A245's, A252's and A253's legs need no React Native build, and one that cannot tell is INCONCLUSIVE (exit 3). Do not run it beside Gate C: both use the lab's WebDriverAgent build.
 
 Its Android counterpart is `npm run truth:measure:android -- --serial <lab emulator> --leg a192|a241 --out <dir>`, or
-`--leg a253 [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
+`--leg a253|a253-pair [--out <absolute dir>]` (`scripts/truth/measure-android.ts`): a measurement and no gate, on a lab emulator
 that is up with this checkout's lab apps installed; it starts no emulator and installs nothing. A lab app that is not
 the one built in the checkout is refused with the `adb install -r` line that puts it right. Where the checkout has no
 build, or an old one, the native app is compared by its cell catalog (other cells are refused too), and the React Native app
@@ -350,6 +350,14 @@ refused; 3: it cannot tell, or safe and not worth it. It leaves `answer.json` un
 uncommitted in the checkout, `docs/truth/live-records/android-measure/a253-api<level>-r<REPEAT>`; the line above the
 SUMMARY names both. A new record is an untracked file, which `npm run truth:measure:ios` allows; one that rewrites a
 committed record changes the tree, and that run is refused until it is committed or restored.
+
+`a253-pair`, a leg of both commands (`scripts/truth/measure-pair.ts`), asks how short the 300 ms between averi's two
+captures may be. It starts seven motions of the native lab app ten times each, captures each back to back by averi's own
+capture path, and replays averi's stability wait over the captures at 0 to 300 ms (`scripts/truth/pair-replay.ts` says
+the rule). About 8 minutes on Android and 9 on iOS, by the recordings' own lengths, bounded at 15; iOS adds its
+simulator and the app's build before them. The verdict names the pause that can replace 300, or says to leave it, with
+every pause's wrong stills and real gaps. On Android exit 0: shorter; 2: refused; 3: leave it, or it cannot tell
+(`android-measure/a253-pair-api<level>`). On iOS both answers are a PASS: read its line.
 
 For a batch author: `scripts/truth/batch/runner.ts#runBatch` returns the run's result, its `exit` among it, and
 leaves the process's exit to the batch. End the batch with `process.exit(result.exit)` right after it; a batch that
