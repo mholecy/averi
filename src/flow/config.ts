@@ -287,13 +287,19 @@ const step: z.ZodType<Step> = z
     return route.wrap(parsed.data);
   });
 
+const NAME_WITHOUT_VALUE =
+  'a name here has no value (not shown: it may be part of a password) — quote a value that holds a comma, or give the name its value';
+
 /** Copied into a null-prototype object: z.record drops an entry keyed `__proto__`. */
 const credentialSet: z.ZodType<Record<string, string>> = z
   .any()
   .transform((v: unknown, ctx): Record<string, string> => {
     const parsed = z.record(z.string()).safeParse(v);
     if (!parsed.success) {
-      for (const issue of parsed.error.issues) ctx.addIssue(issue);
+      const valueless = (issue: z.ZodIssue): boolean => issue.code === 'invalid_type' && issue.received === 'null' && issue.path.length > 0;
+      const { issues } = parsed.error;
+      for (const issue of issues) if (!valueless(issue)) ctx.addIssue(issue);
+      if (issues.some(valueless)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: NAME_WITHOUT_VALUE });
       return z.NEVER;
     }
     return Object.assign(Object.create(null) as Record<string, string>, v as Record<string, string>);

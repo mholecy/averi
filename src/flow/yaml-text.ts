@@ -40,7 +40,7 @@ function unresolvedAlias(doc: Document): number | undefined {
 
 export function parseYamlText(text: string, source: string): unknown {
   const lines = new LineCounter();
-  const doc = parseDocument(text, { prettyErrors: false, lineCounter: lines });
+  const doc = parseDocument(text, { prettyErrors: false, lineCounter: lines, logLevel: 'error' });
   if (doc.errors.length > 0) throw new Error(`Invalid ${source}: ${worded(doc.errors[0], lines)}`);
   for (const warning of doc.warnings) console.error(`averi: ${source}: ${worded(warning, lines)}`);
   try {

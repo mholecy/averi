@@ -128,6 +128,25 @@ flows:
       expect(thrownBy('&pw x\n  again: *pw\n  other: *S3cr3t').message).toContain('at line 6, column 10');
     });
 
+    it.each(['{{ Zq7hunter }}', '{[Zq7hunter]: 1}'])('a key that is itself a collection is not quoted on stderr: %s', (value) => {
+      const said = [vi.spyOn(process, 'emitWarning'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')].map((s) => s.mockImplementation(() => undefined));
+      try {
+        expect(thrownBy(value).message).toBe('Invalid averi.yaml:\n  credentials.password: Expected string, received object');
+        for (const s of said) expect(s).not.toHaveBeenCalled();
+      } finally {
+        for (const s of said) s.mockRestore();
+      }
+    });
+
+    it.each([
+      ['credentials', 'credentials: { user: me, password: ab,Zq7hunter,x9 }'],
+      ['environments.dev.credentials', 'environments: { dev: { credentials: { password: ab,Zq7hunter,x9 } } }'],
+    ])('%s: the rest of a password cut at its comma is not named, it reads as a name with no value', (path, yaml) => {
+      expect(() => parseConfig(`app: {}\n${yaml}\n`)).toThrow(
+        new Error(`Invalid averi.yaml:\n  ${path}: a name here has no value (not shown: it may be part of a password) — quote a value that holds a comma, or give the name its value`),
+      );
+    });
+
     it('a tag the parser only warns of is said on stderr without its name', () => {
       const stderr = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const warned = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
@@ -206,6 +225,7 @@ environments:
     expect(() => parseConfig('app: {}\ncredentials:\n  __proto__: 5\n')).toThrow(
       'Invalid averi.yaml:\n  credentials.__proto__: Expected string, received number',
     );
+    expect(() => parseConfig('app: {}\ncredentials:\n')).toThrow('Invalid averi.yaml:\n  credentials: Expected object, received null');
     expect(() => parseConfig('app: {}\ncredentials: [a]\n')).toThrow(
       'Invalid averi.yaml:\n  credentials: Expected object, received array',
     );
