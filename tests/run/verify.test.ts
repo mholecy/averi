@@ -397,7 +397,8 @@ describe('a run on both platforms whose parity compared nothing', () => {
   });
 
   it('one empty table beside one that compared fails nothing', async () => {
-    const out = await verify({ contract: contract([{ id: 'card', text_dynamic: true }]) });
+    const readsNothing: OcrEngine = { recognize: async (_png, regions) => regions.map(({ id }) => ({ id, lines: [] })) };
+    const out = await verify({ ocrEngine: readsNothing, contract: contract([{ id: 'card', text_dynamic: true }]) });
     expect(headsOf(out.sections)).toEqual(['## android', '## ios', '## rect parity', '## text parity']);
     expect(out.sections[3]).not.toContain('MATCHES');
   });
