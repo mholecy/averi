@@ -4,7 +4,7 @@ import { nearestOf, type ScrollAxes } from '../ui-tree/scroll-clips.js';
 import { quoted, type QuotedNode } from '../ui-tree/node-words.js';
 import { findTarget, parseSelector, withArea, type Target } from '../ui-tree/selectors.js';
 import type { TreeFacts } from './scroll-read.js';
-import type { NamedNoRoom } from './stroke-plan.js';
+import { axesAlong, type NamedNoRoom } from './stroke-plan.js';
 import { axisOf, type Direction } from './swipe.js';
 
 export type Within = Target | Rect;
@@ -57,7 +57,7 @@ export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading
   let axes: ScrollAxes | undefined;
   if (isRect(within)) {
     rect = { x: within.x, y: within.y, width: within.width, height: within.height };
-    axes = clips.axesOf(rect);
+    axes = axesAlong(facts, rect, direction);
     if (axes === undefined) {
       const listed = clips.scrollViewsOn(screen, facts.reading.ofKeyboard);
       const views = listed.filter((v) => v.axis === undefined || v.axis === way).map((v): OfferedScrollView => ({ node: quoted(v.node), ...(v.axis === undefined && { untold: true as const }) }));
@@ -71,7 +71,7 @@ export function resolveWithin(facts: Pick<TreeFacts, 'tree' | 'scene' | 'reading
     const [node] = found;
     // The match's very rect first: a wrapper or an overlay laid exactly over a list names that list.
     rect = { ...(clips.axesOf(node.rect) !== undefined ? node.rect : (nearestOf(clips.scrollViewsOf(node))?.rect ?? node.rect)) };
-    axes = clips.axesOf(rect);
+    axes = axesAlong(facts, rect, direction);
     if (axes === undefined) return { refused: { of: 'unscrolled', node: quoted(node) } };
   }
   const { axis, nested } = axes;

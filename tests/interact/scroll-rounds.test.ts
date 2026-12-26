@@ -2977,6 +2977,40 @@ describe('round — a read that lists none of the stroked scroll view\'s content
     expect(describeScrollResult(resultOf(played))).toMatch(/visible after 5 swipes/);
   });
 
+  describe.each(['androidx.recyclerview.widget.RecyclerView', 'androidx.core.widget.NestedScrollView'])('a ViewPager over a %s of its rect: the inner one takes the strokes', (inner) => {
+    const paged = (rows: readonly [number, number, string][]) => tabRead(tabDump('androidx.viewpager.widget.ViewPager', inner, rows));
+    const bare = (rows: readonly [number, number, string][]) => tabRead(tabDump(inner, undefined, rows));
+
+    it('at the list\'s end, the target absent: content exhausted, in the words the list alone gets', () => {
+      const rows: [number, number, string][] = [[300, 500, 'A'], [900, 1100, 'B']];
+      const failed = (read: Row) => failureOf(play(DEFAULTS, [read, read, read]), 'id:tgt').message;
+      expect(failed(paged(rows))).toContain('content exhausted');
+      expect(failed(paged(rows))).not.toMatch(/across|scrolls horizontally|did not go over/);
+      expect(failed(paged(rows))).toBe(failed(bare(rows)));
+    });
+
+    it('a carousel nested in the list: the strokes go over the list, not the carousel, to the same end', () => {
+      const played = (outer: string, nestedIn: string | undefined) => {
+        const tree = tabDump(outer, nestedIn, [[220, 420, 'A'], [1100, 1300, 'B']]);
+        const list = nestedIn === undefined ? tree.children[0]! : tree.children[0]!.children[0]!;
+        const at: Rect = { x: 0, y: 600, width: 1080, height: 400 };
+        list.children.push({ ...node({ role: 'scrollable', rect: at, children: [node({ role: 'image', label: 'card', rect: { ...at, width: 500 } })] }), clipsDescendants: true });
+        return play(DEFAULTS, [tabRead(tree), tabRead(tree), tabRead(tree)]);
+      };
+      const paged = played('androidx.viewpager.widget.ViewPager', inner);
+      expect(touchDowns(paged)).toEqual(touchDowns(played(inner, undefined)));
+      expect(paged.steps).toEqual(played(inner, undefined).steps);
+    });
+
+    it('fully: true, a row flush with the list\'s bottom: probed as in the list alone', () => {
+      const flush = paged([[300, 500, 'A'], [1800, 2000, 'F']]);
+      const alone = bare([[300, 500, 'A'], [1800, 2000, 'F']]);
+      const probes = (read: Row) => play({ ...DEFAULTS, fully: true }, [read, read]).steps;
+      expect(probes(flush)[0]).toMatchObject({ do: 'stroke', probe: true, toward: 'down' });
+      expect(probes(flush)).toEqual(probes(alone));
+    });
+  });
+
   it('a stroke across a vertical list of full-width rows (direction right): the list is told vertical (a ScrollView), so no stroke is sent across it before a read (D90) — the across stop at once', () => {
     const list = tabRead(tabDump('android.widget.ScrollView', undefined, [[300, 500, 'A'], [900, 1100, 'B']]));
     const played = play({ ...DEFAULTS, direction: 'right' }, [list]);

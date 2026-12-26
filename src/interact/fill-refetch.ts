@@ -1,4 +1,4 @@
-import { everyNode, sameRect, type DeviceAdapter, type UiNode } from '../adapters/types.js';
+import { everyNode, INPUT_ROLE, sameRect, STRUCTURAL_ROLES, type DeviceAdapter, type UiNode } from '../adapters/types.js';
 import { readTreeOrThrow } from '../ui-tree/read-tree.js';
 import { sameScreen, screenIdentity, type ScreenIdentity } from '../ui-tree/screen-identity.js';
 import type { FieldRead } from './fill-facts.js';
@@ -15,6 +15,13 @@ export function sameField(tree: UiNode, chosen: UiNode): UiNode | undefined {
   );
   return twins.length === 1 ? twins[0] : undefined;
 }
+
+/**
+ * A heading may repeat the field's text, and is the selector's only match once that text changes. A field may read as
+ * an input only once focused, and Android tells `other` from `container` by its children alone.
+ */
+const canBeField = (n: UiNode, chosen: UiNode): boolean =>
+  n.role === chosen.role || n.role === INPUT_ROLE || (STRUCTURAL_ROLES.has(n.role) && STRUCTURAL_ROLES.has(chosen.role));
 
 export function findAgain(tree: UiNode, bySelector: UiNode | undefined, chosen: UiNode, guard: TwinGuard): FieldRead {
   if (bySelector !== undefined) return { node: bySelector };
@@ -52,7 +59,7 @@ export interface RefetchOf {
 
 export function fieldRefetch({ adapter, target, resolve, chosen: atFocus, resolvedOn, unreadable }: RefetchOf): FieldRefetch {
   // After the focus tap a label may hold the field's text, so a refusal quotes none.
-  const policy: ResolveOptions = { ...resolve, naming: 'every-label' };
+  const policy: ResolveOptions = { ...resolve, naming: 'every-label', canBe: (match) => canBeField(match, chosen) };
   let last: UiNode | undefined;
   let guard: TwinGuard = { phase: 'before-typing' };
   // Keyboard avoidance moves a field on focus, so the identity follows the reads until typing starts.

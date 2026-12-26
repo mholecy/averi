@@ -37,6 +37,16 @@ describe('resolveWithin — a selector: the matched scroll view, or the nearest 
     expect(resolveWithin(factsOf(ANDROID), 'role:scrollable', 'down', ANDROID_SCREEN)).toEqual({ refused: { of: 'ambiguous', matches: [list(UPPER), list(LOWER)] } });
   });
 
+  it('a list inside a pager of its very rect: named by either or by the rect, along the list or along the pager', () => {
+    const at = 'enabled="true" package="x" content-desc="" text="" scrollable="true" bounds="[0,340][1080,2088]"';
+    const tab = parseDump(
+      `<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation="0"><node index="0" class="android.widget.FrameLayout" package="x" text="" content-desc="" resource-id="" enabled="true" bounds="[0,0][1080,2220]">` +
+        `<node index="0" resource-id="pager" class="androidx.viewpager.widget.ViewPager" ${at}><node index="0" resource-id="list" class="androidx.core.widget.NestedScrollView" ${at}/></node></node></hierarchy>`,
+    );
+    const rect = { x: 0, y: 340, width: 1080, height: 1748 };
+    for (const within of ['id:list', 'id:pager', rect]) for (const direction of ['down', 'left'] as const) expect(resolveWithin(factsOf(tab), within, direction, ANDROID_SCREEN)).toEqual({ rect });
+  });
+
   it('no match: refused', () => {
     expect(resolveWithin(factsOf(ANDROID), 'id:nope', 'down', ANDROID_SCREEN)).toEqual({ refused: { of: 'absent' } });
   });
