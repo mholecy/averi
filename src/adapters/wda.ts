@@ -43,7 +43,7 @@ export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * charac
 /** Must not force the software keyboard into view: it would change what the keyboard readings see. */
 const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
-export const POLL_INTERVAL_MS = 100;
+const POLL_INTERVAL_MS = 100;
 
 const defaultFetch: FetchFn = (url, init) => fetch(url, init);
 

@@ -431,7 +431,7 @@ findings being done; git has them at `5efed7d6`.
 | A265 | Low findings of that review, package 5: judging and wording: ui-tree, verify, interact (docs/plans/2026-12-26-low-findings.md) | fix | done 2026-12-26 (0e87f648, e537d69b); R54 not yet seen on a device |
 | A266 | Low findings of that review, package 6: tests that prove nothing, and copied helpers (docs/plans/2026-12-26-low-findings.md) | tests | done 2026-12-26 (2d9d7607, 54d37f7c) |
 | A267 | Low findings of that review, package 7: exports nothing else uses, alone and last (docs/plans/2026-12-26-low-findings.md) | code | done 2026-12-26 (7f131abc, 1322bc99: four more than R9 names) |
-| A268 | The crash excerpt under `appAlive: false` is the device log as it is: credentials that an app logs are not starred there, as they are in a flow's trace. `get_logs` prints the same log unredacted, so decide the two together | security | open |
+| A268 | The crash excerpt under `appAlive: false` is the device log as it is: credentials that an app logs are not starred there, as they are in a flow's trace. `get_logs` prints the same log unredacted, so decide the two together | security | done 2026-12-26 (f1bff04f, 7e7e2c97, cd5d7f89; ADR 0043's amendment): both hide the configured credentials, and `get_logs` says when it could not. For the next release record, with it: a two-platform `verify` whose tables compared nothing now fails (9cb9a91e, ADR 0053) |
 
 
 ## Notes
