@@ -31,7 +31,7 @@ interface SelectedEnvironment {
 }
 
 /** Precedence, most specific first. */
-export function selectedEnvironment(
+function selectedEnvironment(
   cfg: AveriConfig,
   env: EnvValues,
   requested?: string,

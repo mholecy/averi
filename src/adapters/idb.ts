@@ -52,10 +52,10 @@ function helperKind(args: readonly string[]): 'read' | 'input' | undefined {
   return undefined;
 }
 
-export const INPUT_LOST =
+const INPUT_LOST =
   'the idb helper exited during this input; it may or may not have reached the simulator — look at the screen before repeating it';
 
-export function inputLost(command: string): ExecError {
+function inputLost(command: string): ExecError {
   return new ExecError({ command, exitCode: null, stderr: INPUT_LOST });
 }
 

@@ -54,13 +54,13 @@ export const TIMEOUTS_IN_A_ROW = 2;
 
 const STDERR_TAIL = 2_000;
 
-export const READY_TIMEOUT_MS = 10_000;
+const READY_TIMEOUT_MS = 10_000;
 
 /**
  * The kernel closes fd 3 with the process; one still open after this is held by something else, and the request then
  * counts as possibly delivered.
  */
-export const DRAIN_MS = 1_000;
+const DRAIN_MS = 1_000;
 
 /**
  * Only a shebang that names a Python: under a guessed interpreter the import could load another fb-idb than the CLI

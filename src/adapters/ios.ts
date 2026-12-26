@@ -26,7 +26,7 @@ import { typingPathOf } from './ios-typing.js';
 /** A healthy idb had a tree 1 s after every measured launch; the empty transient was seen at 0.4 to 0.5 s. */
 export const IDB_EMPTY_RETRY_MS = 1_000;
 
-export const IDB_SCREENSHOT_TIMEOUT_MS = DESCRIBE_ALL_TIMEOUT_MS;
+const IDB_SCREENSHOT_TIMEOUT_MS = DESCRIBE_ALL_TIMEOUT_MS;
 
 const idbCaptureRemedy = (reboot?: string): string =>
   'check that `xcrun simctl list devices booted` lists the simulator and that its idb companion (idb_companion) is running; ' +
@@ -34,7 +34,7 @@ const idbCaptureRemedy = (reboot?: string): string =>
   (reboot === undefined ? '' : `, or ${reboot}`);
 const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function iosScreenshotViaSimctl(env: NodeJS.ProcessEnv = process.env): boolean {
+function iosScreenshotViaSimctl(env: NodeJS.ProcessEnv = process.env): boolean {
   return env.AVERI_IOS_SCREENSHOT === 'simctl';
 }
 

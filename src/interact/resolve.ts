@@ -83,7 +83,7 @@ export interface SettleOptions extends ResolveOptions {
  * A press on a screen that shows no answer to the last one may be that press again, a form sent twice.
  * docs/adr/0050-a-reader-on-the-device-answers-androids-trees.md
  */
-export const PRESS_ANSWER_MS = 4_000;
+const PRESS_ANSWER_MS = 4_000;
 
 /** By role and id, not by place: a banner may have moved the node since the press. */
 const pressedAs = (tree: UiNode, at: Point, node: UiNode): boolean =>

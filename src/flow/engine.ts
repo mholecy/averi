@@ -98,7 +98,7 @@ const describeUnreadCause = (cause: UnreadCause): string => {
  * A probe that read no tree, or only bare ones, does not know the app is outside the state, and a wipe cannot be
  * undone.
  */
-export class UnreadTreeRefusal extends Error {
+class UnreadTreeRefusal extends Error {
   readonly reason: string;
 
   constructor(state: string, rung: string, before: UnreadProbe, secondLook: UnreadProbe) {

@@ -41,7 +41,7 @@ const SESSION_TIMEOUT_MS = 10_000;
 /** About three times the measured time (300 ms + 16 ms a character). */
 export const keysTimeoutMs = (characters: number): number => 2_000 + 50 * characters;
 /** Must not force the software keyboard into view: it would change what the keyboard readings see. */
-export const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
+const KEYS_SESSION = { capabilities: { alwaysMatch: { forceSimulatorSoftwareKeyboardPresence: false }, firstMatch: [{}] } };
 const READY_TIMEOUT_MS = WDA_READY_TIMEOUT_MS;
 export const POLL_INTERVAL_MS = 100;
 

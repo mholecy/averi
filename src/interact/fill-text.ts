@@ -80,7 +80,7 @@ export function reformattedText(r: Reformat): string {
   return `the field shows them reformatted: ${parts.join(', ')}`;
 }
 
-export function retypedText(lengths: readonly number[]): string {
+function retypedText(lengths: readonly number[]): string {
   const last = (n: number) => (n === 1 ? 'the last character' : `the last ${n} characters`);
   const [first, ...then] = lengths;
   return `${last(first)} typed again after the field dropped ${first === 1 ? 'it' : 'them'}${then.map((n) => `, then ${last(n)}`).join('')}`;

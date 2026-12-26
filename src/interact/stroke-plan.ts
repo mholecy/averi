@@ -131,7 +131,7 @@ export type StrokeKind = 'full' | 'paced' | 'feeler';
 /**
  * Points and ms. A swipe-dismissable sheet springs back from this stroke, where the full one dismisses it (ADR 0018).
  */
-export const FEELER = { maxTravel: 160, durationMs: 600 } as const;
+const FEELER = { maxTravel: 160, durationMs: 600 } as const;
 
 /**
  * Unpaced, a full stroke flings idb's flat list past every row the read before listed, which reads as a changed screen

@@ -100,7 +100,7 @@ export async function pairsSeenBy(eyes: OrderEyes | undefined, question: PairQue
   return eyes === undefined ? [] : eyes.order(question);
 }
 
-export async function orderSeenBy(eyes: OrderEyes | undefined, question: PairQuestion): Promise<SeenOrder> {
+async function orderSeenBy(eyes: OrderEyes | undefined, question: PairQuestion): Promise<SeenOrder> {
   return seenOrderOf(question.node, await pairsSeenBy(eyes, question));
 }
 

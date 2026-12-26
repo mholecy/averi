@@ -140,7 +140,7 @@ const paddedOn = (control: Rect, parent: Rect, target: Rect): boolean => {
 };
 
 /** About 2 pt or dp on a phone, as a share of the shorter side: the tree does not tell its density (docs/adr/0014). */
-export const LABEL_OVERHANG_FRACTION = 0.005;
+const LABEL_OVERHANG_FRACTION = 0.005;
 
 export const labelOverhang = (screen: { readonly width: number; readonly height: number }): number => Math.round(LABEL_OVERHANG_FRACTION * Math.min(screen.width, screen.height));
 
@@ -373,12 +373,12 @@ function lowestTopsFrom(order: readonly Placed[], keys: ReadonlySet<Placed>): Fl
 }
 
 /** The bar's pill starts about 12 pt above its 64-pt items and is no node of any tree. */
-export const TAB_BAR_REACH_FRACTION = 0.2;
+const TAB_BAR_REACH_FRACTION = 0.2;
 
-export const TAB_BAR_WIDTH_FRACTION = 0.6;
+const TAB_BAR_WIDTH_FRACTION = 0.6;
 
 /** A floating bar's items end 55 pt above the bottom of an 874-pt screen. */
-export const TAB_BAR_BOTTOM_FRACTION = 0.1;
+const TAB_BAR_BOTTOM_FRACTION = 0.1;
 
 const TAB_BAR_MIN_ITEMS = 3;
 

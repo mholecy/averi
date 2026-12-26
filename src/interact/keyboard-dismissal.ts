@@ -151,21 +151,21 @@ function whyNotTapped(standing: TapStanding, node: UiNode): string | undefined {
  * Points: half the side of the square around the drag's start that must hold bare wrappers only, and the step between
  * the points tried.
  */
-export const BLANK_MARGIN = 8;
+const BLANK_MARGIN = 8;
 
 /** Points: clear of where iOS starts its edge gestures (the back swipe). */
-export const SCREEN_EDGE = 24;
+const SCREEN_EDGE = 24;
 
 /** Points per second: a scroll, not a flick, which would fling the target past where the drag lifts it. */
-export const DRAG_SPEED = 240;
+const DRAG_SPEED = 240;
 
-export const dismissalDragMs = (m: Extract<DismissalMove, { kind: 'drag' }>): number => Math.round((Math.abs(m.from.y - m.to.y) / DRAG_SPEED) * 1000);
+const dismissalDragMs = (m: Extract<DismissalMove, { kind: 'drag' }>): number => Math.round((Math.abs(m.from.y - m.to.y) / DRAG_SPEED) * 1000);
 
 /** Points: a drag of this length was measured to hide the keyboard (ADR 0022). */
 export const DRAG_LENGTH = 120;
 
 /** Points: a UIScrollView starts its pan only past a slop, so the content moves less than the finger (11 measured). */
-export const PAN_SLOP = 16;
+const PAN_SLOP = 16;
 
 /** Upward only: at the top of a sheet's scroll view a downward drag dismisses the sheet. */
 const THE_DRAG: DismissalStrategy = {

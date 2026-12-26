@@ -48,7 +48,7 @@ export function urlSchemes(json: string): string[] {
  * docs/adr/0032-a-persistent-idb-helper-runs-the-cli-in-process.md, amendment D58
  */
 export const SCHEME_APPROVAL_DOMAIN = 'com.apple.launchservices.schemeapproval';
-export const SIMCTL_OPENER = 'com.apple.CoreSimulator.CoreSimulatorBridge';
+const SIMCTL_OPENER = 'com.apple.CoreSimulator.CoreSimulatorBridge';
 
 export const schemeApprovalKey = (scheme: string): string => `${SIMCTL_OPENER}-->${scheme.toLowerCase()}`;
 

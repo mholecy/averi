@@ -74,7 +74,7 @@ export interface KeyboardRemedy {
   advice?: string;
 }
 
-export const CANNOT_HIDE = 'this adapter cannot hide it on its own';
+const CANNOT_HIDE = 'this adapter cannot hide it on its own';
 
 export function cannotHide(advice: string | undefined): string {
   return advice === undefined ? CANNOT_HIDE : `${CANNOT_HIDE} (${advice})`;

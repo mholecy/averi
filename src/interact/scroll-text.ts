@@ -645,7 +645,7 @@ function acrossStopText({ rect, axis, along }: StrokedAcross, toward: Direction,
   return `${view}, ${moves}; the tree shows ${nodeText(along.view)}, which scrolls ${way}ly, ${why} — ${directions}, or swipe inside that one (swipe, its coordinates), then scroll_until it`;
 }
 
-export const withinRect = ({ x, y, width, height }: Rect): string => JSON.stringify({ x, y, width, height });
+const withinRect = ({ x, y, width, height }: Rect): string => JSON.stringify({ x, y, width, height });
 
 const withinSaid = (within: Within): string => (isRect(within) ? withinRect(within) : describeTarget(within));
 

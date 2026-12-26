@@ -1,6 +1,6 @@
 import { zeroRect, type Rect, type UiNode } from './types.js';
 
-export const IOS_TREE_SOURCE_KINDS = ['idb', 'wda'] as const;
+const IOS_TREE_SOURCE_KINDS = ['idb', 'wda'] as const;
 export type IosTreeSourceKind = (typeof IOS_TREE_SOURCE_KINDS)[number];
 
 export const IOS_TREE_SOURCE_SETTINGS = ['auto', ...IOS_TREE_SOURCE_KINDS] as const;

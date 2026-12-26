@@ -68,14 +68,14 @@ const statusBarBottom = (nodes: readonly UiNode[], screen: Rect): number | undef
  */
 const CLOCK = /^(?:[\p{L}\p{M}]{1,3}\s?)?\p{Nd}{1,2}[:.]\p{Nd}{2}(?:\s?[\p{L}\p{M}]{1,8}\.?){0,2}$/u;
 
-export const DECORATION_ROLES: ReadonlySet<string> = new Set(['image', 'progress']);
+const DECORATION_ROLES: ReadonlySet<string> = new Set(['image', 'progress']);
 /**
  * A fraction, as iOS rects are points and Android's pixels. The clock of an iPhone 17 ends at 5 % of the screen's
  * height; a Dynamic Island's inset is 7.1 %.
  */
-export const CLOCK_BAND_FRACTION = 0.08;
+const CLOCK_BAND_FRACTION = 0.08;
 /** Room for a status item taller than the clock. */
-export const CLOCK_SLACK_FRACTION = 0.01;
+const CLOCK_SLACK_FRACTION = 0.01;
 
 const rolesPresent = (nodes: readonly UiNode[]): string => {
   const counts = new Map<string, number>();

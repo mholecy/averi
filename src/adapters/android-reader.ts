@@ -20,13 +20,13 @@ export const IDLE_MS = 1_000;
  */
 export const AFTER_ACTION_MS = 1_000;
 export const BUSY_WAIT_MS = IDLE_MS + 200;
-export const MAX_FAILURES_IN_A_ROW = 2;
+const MAX_FAILURES_IN_A_ROW = 2;
 const MIN_SDK = 33;
 /**
  * Counted per device for the process, not per reader: a device selected again gets a new reader, and each hang costs a
  * read its whole bound.
  */
-export const MAX_HANGS = 2;
+const MAX_HANGS = 2;
 const hangs = new Map<string, number>();
 const RESTART_MS = 1_000;
 const RESTART_MAX_MS = 60_000;

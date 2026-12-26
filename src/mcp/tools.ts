@@ -144,7 +144,7 @@ export const serverInstructions = (version: string): string => [
 export const REPOSITORY_URL = 'https://github.com/mholecy/averi';
 
 /** 404s until that version's tag exists. */
-export const toolsReferenceUrl = (version: string): string => `${REPOSITORY_URL}/blob/v${version}/skill/references/tools.md`;
+const toolsReferenceUrl = (version: string): string => `${REPOSITORY_URL}/blob/v${version}/skill/references/tools.md`;
 
 export interface AveriServerDeps {
   registry: AdapterRegistry;
