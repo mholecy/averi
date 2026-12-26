@@ -562,10 +562,10 @@ function clippedByScrollView({ scene, node }: Judged, box: Rect, facts: Standing
   const line = (r: Rect, edge: Edge): number => (edge === 'top' ? r.y : edge === 'bottom' ? r.y + r.height : edge === 'left' ? r.x : r.x + r.width);
   const edges = facts.clipped.filter((edge) => line(facts.screen, edge) === line(frame, edge) && line(box, edge) !== line(frame, edge));
   if (edges.length === 0) return undefined;
-  const across = (edge: Edge): boolean => axisOfEdge(edge) === 'vertical';
+  const isVertical = (edge: Edge): boolean => axisOfEdge(edge) === 'vertical';
   const shown = facts.screen;
   const longer =
-    edges.some(across) && node.rect.height > shown.height ? 'taller' : edges.some((e) => !across(e)) && node.rect.width > shown.width ? 'wider' : undefined;
+    edges.some(isVertical) && node.rect.height > shown.height ? 'taller' : edges.some((e) => !isVertical(e)) && node.rect.width > shown.width ? 'wider' : undefined;
   const stopsShort = edges.every((e) => e === 'bottom' || e === 'right') ? 'after' : edges.every((e) => e === 'top' || e === 'left') ? 'before' : 'both';
   return { edges, scroller: scrollerOf(drawn, (f) => !rectWithin(node.rect, f)), ...(longer !== undefined && { longer }), stopsShort };
 }

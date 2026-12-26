@@ -32,15 +32,6 @@ const capture = (cell: Cell): UiNode => {
 const PIXEL: DeviceScreen = { width: 1080, height: 2220, statusBand: 66 };
 const RULES = { direction: 'down', fully: false, maxSwipes: 5, timeoutMs: 30_000, screen: PIXEL } as const;
 
-describe('the presentation module asks the shape of a uiautomator root (it marks the listing, not a presentation)', () => {
-  it('the presentation module asks the shape of it, as of any tree whose source did not judge (not by `paddedTouchTargets`)', () => {
-    const tree = capture('open');
-    expect(presentationOf(tree).fallback).toBe('shape');
-    const { activeWindowOnly: _, ...unmarked } = tree;
-    expect(presentationOf(unmarked).fallback).toBe('shape');
-  });
-});
-
 describe('the presentation module: the presented window is listed alone', () => {
   it('`alone` names the dialog, and the sheet as a presented screen; nothing on a plain screen', () => {
     expect(presentationOf(capture('alert-dim')).alone).toEqual({ kind: 'dialog' });

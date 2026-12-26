@@ -105,6 +105,8 @@ export function rectText(r: Rect): string {
   return `${r.x},${r.y} ${r.width}x${r.height}`;
 }
 
+export const pointText = ({ x, y }: Point): string => `(${x},${y})`;
+
 /**
  * One unit, not exact: WDA rounds a frame's origin and size separately, so a node that did not move can read a whole
  * point apart.

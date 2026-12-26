@@ -96,10 +96,10 @@ function fieldValues(node: UiNode, field: Field): (string | null)[] {
   }
 }
 
-export const textsOf = (node: UiNode): string[] => fieldValues(node, 'text').filter((v): v is string => v !== null);
-
 const valuesOf = (node: UiNode, field: Field): string[] =>
   fieldValues(node, field).filter((v): v is string => v !== null);
+
+export const textsOf = (node: UiNode): string[] => valuesOf(node, 'text');
 
 /**
  * A pattern off the linear engine runs in one worker call over the nodes still kept: a call per node is slow, and the

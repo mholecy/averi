@@ -1,4 +1,4 @@
-import { everyNode, rectArea, rectIntersection, type DeviceAdapter, type Point, type Rect, type UiNode } from '../adapters/types.js';
+import { everyNode, pointText, rectArea, rectIntersection, type DeviceAdapter, type Point, type Rect, type UiNode } from '../adapters/types.js';
 import { dialectOf } from '../ui-tree/dialect.js';
 import { coverName, labelWords, outsideScrollViewText } from '../ui-tree/node-words.js';
 import type { Look } from '../ui-tree/look.js';
@@ -84,7 +84,6 @@ export function wordsOf(m: DismissalMove): MoveWords {
   };
 }
 
-const pointText = ({ x, y }: Point): string => `(${x},${y})`;
 
 const describeDismissal = (d: KeyboardDismissal): string => (d.kind === 'tap' ? `tap ${describeTarget(d.target)}` : 'accessory');
 

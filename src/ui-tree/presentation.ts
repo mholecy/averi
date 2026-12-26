@@ -9,7 +9,6 @@ import { scrolls } from './scroll-containers.js';
  * docs/adr/0018-a-later-stacked-screen-layer-covers-the-screen-beneath.md
  */
 export interface Presentation {
-  readonly fallback: 'shape' | undefined;
   /** The one layer the tree lists: the screen beneath it is not in the tree, so a target not found may lie there. */
   readonly alone: MarkedLayer | undefined;
   /** The root left out: a layer listed alone covers nothing of its own tree. */
@@ -63,10 +62,8 @@ export function presentationOf(tree: UiNode, order: readonly Placed[] = walkOf(t
   const screen = screenOf(tree);
   const screenArea = rectArea(screen);
   const dialect = dialectOf(tree);
-  const fallback = dialect.judgesPresentations ? undefined : ('shape' as const);
-  const adapters: readonly PresentationAdapter[] = [byMarks(order, screen, dialect.ancestry), ...(fallback === 'shape' ? [byShape(screenArea, dialect.ancestry)] : [])];
+  const adapters: readonly PresentationAdapter[] = [byMarks(order, screen, dialect.ancestry), ...(dialect.judgesPresentations ? [] : [byShape(screenArea, dialect.ancestry)])];
   return {
-    fallback,
     alone: firstOf(adapters, 'alone'),
     topmost: firstOf(adapters, 'topmost'),
     over(node) {
