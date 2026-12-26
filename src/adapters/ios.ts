@@ -7,7 +7,7 @@ import { runIdb, warmIdbHelper } from './idb.js';
 import type { IdbHelper } from './idb-helper.js';
 import { screenshotPng } from './screenshot-bytes.js';
 import { rebootSimulatorAdvice } from './simulator-reboot.js';
-import { errorHeadline } from '../util/error-message.js';
+import { endingWith, errorHeadline } from '../util/error-message.js';
 import { DESCRIBE_ALL_TIMEOUT_MS, IdbEmptyTreeError, type IosTreeSource } from './ios-tree-source.js';
 import { SWIPE_DEFAULT_MS, type AppHolder, type DeepLinkOptions, type DeviceAdapter, type DeviceScreen, type Key, type LaunchOptions, type Point, type Termination, type TreeSourceFallback, type UiNode } from './types.js';
 import { awaitForeground, type ForegroundCheck } from './ios-foreground.js';
@@ -594,7 +594,9 @@ export class IosAdapter implements DeviceAdapter {
   }
 
   private async clearAppData(bundleId: string): Promise<void> {
-    await this.terminate(bundleId);
+    await this.terminate(bundleId).catch((e: unknown) => {
+      throw endingWith(e, 'nothing was wiped or launched');
+    });
     const { stdout } = await this.simctl(['get_app_container', this.udid, bundleId, 'data']);
     const container = stdout.toString('utf8').trim();
     if (!isAppDataContainer(container, this.udid)) throw new Error(`Unexpected app container path: ${container}`);

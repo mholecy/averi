@@ -52,7 +52,7 @@ function reportedProcesses(lines: string[]): Map<string, string> {
 
 type Whose = 'app' | 'unnamed' | 'another';
 
-function whoseCrash(block: string[], appId: string, byPid: ReadonlyMap<string, string>): Whose {
+function whoseCrash(block: string[], appId: string, platform: Platform, byPid: ReadonlyMap<string, string>): Whose {
   const writer = logcatPid(block[0]);
   const signal = FATAL_SIGNAL_PROCESS.exec(block[0]);
   const reported = [writer, signal?.[1]].flatMap((pid) => (pid === undefined ? [] : (byPid.get(pid) ?? [])));
@@ -62,7 +62,9 @@ function whoseCrash(block: string[], appId: string, byPid: ReadonlyMap<string, s
   // The stack of a variant (`….dev`) holds the app's own classes, so a named process goes before a mention.
   if (ofThisWriter.length > 0 || reported.length > 0) return 'another';
   if (signal?.[2] === appId.slice(-LIBC_NAME_CHARS)) return 'app';
-  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-]|(?:\\.\\w+)+/)`);
+  // A stack on Android holds the app's classes, `<package>.Main`; on iOS what follows a dot is a longer bundle id.
+  const longerId = platform === 'android' ? '(?:\\.\\w+)+/' : '\\.\\w';
+  const mention = new RegExp(`(?<![\\w.-])${escapeRegExp(appId)}(?![\\w-]|${longerId})`);
   return block.some((line) => mention.test(line.replace(CODE_PATH_SUFFIX, '$1'))) ? 'app' : 'unnamed';
 }
 
@@ -83,16 +85,19 @@ function crashExcerpt(lines: string[], platform: Platform, appId: string): strin
   const blocks = crashBlocks(lines, platform);
   if (blocks.length === 0) return '(no crash signature in the last 60s of logs)';
   const byPid = reportedProcesses(lines);
-  const whose = new Map(blocks.map((block) => [block, whoseCrash(block, appId, byPid)]));
+  const whose = new Map(blocks.map((block) => [block, whoseCrash(block, appId, platform, byPid)]));
   const of = (wanted: Whose): string[][] => blocks.filter((block) => whose.get(block) === wanted);
   const own = of('app');
   // An unnamed block may be the app's too: iOS names the executable alone.
-  return own.length > 0
-    ? ['Crash excerpt:', ...fitted(blocks, [...own, ...of('unnamed')])].join('\n')
-    : [
-        `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
-        ...fitted(blocks, [...of('unnamed'), ...of('another')]),
-      ].join('\n');
+  const unnamed = own.flat().length < EXCERPT_LINES ? of('unnamed') : [];
+  if (own.length === 0) {
+    return [
+      `Crash lines from the device log (none says it is ${appId}'s, may be another process):`,
+      ...fitted(blocks, [...unnamed, ...of('another')]),
+    ].join('\n');
+  }
+  const heading = unnamed.length > 0 ? "Crash excerpt (part of it names no process, so may be another's):" : 'Crash excerpt:';
+  return [heading, ...fitted(blocks, [...own, ...unnamed])].join('\n');
 }
 
 export interface AppHealth {

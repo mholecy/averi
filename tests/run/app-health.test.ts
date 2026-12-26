@@ -233,6 +233,7 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     return (await appHealth(dead, BANK)).line.replace('appAlive: false — com.example.mobilebank is not running!\n', '');
   };
   const excerpt = (...lines: string[]) => `Crash excerpt:\n${lines.join('\n')}`;
+  const hedged = (...lines: string[]) => `Crash excerpt (part of it names no process, so may be another's):\n${lines.join('\n')}`;
   const NONE_OWN = "Crash lines from the device log (none says it is com.example.mobilebank's, may be another process):";
   const own = tombstone('com.example.mobilebank', { pid: 9001, dumper: 9050 });
 
@@ -260,8 +261,8 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
   it('a block that names no process stays beside the app\'s own, in the order of the log, and never crowds it out', async () => {
     const unnamed = Array.from({ length: 32 }, (_, i) => at(5000 + i, 'F', 'libc    ', i % 8 === 0 ? 'Fatal signal 6 (SIGABRT), code -1' : `line ${i}`));
     const end = finishing('com.example.mobilebank');
-    expect(await healthOf([...unnamed.slice(0, 8), end])).toBe(excerpt(...unnamed.slice(0, 8), end));
-    expect(await healthOf([...unnamed, end])).toBe(excerpt(...unnamed.slice(0, 23), end));
+    expect(await healthOf([...unnamed.slice(0, 8), end])).toBe(hedged(...unnamed.slice(0, 8), end));
+    expect(await healthOf([...unnamed, end])).toBe(hedged(...unnamed.slice(0, 23), end));
   });
 
   it.each([
@@ -275,7 +276,7 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
   it("another process's line that falls among an unnamed block's does not make it that process's", async () => {
     const mixed = [at(5000, 'F', 'libc    ', 'Fatal signal 6 (SIGABRT), code -1'), at(7050, 'F', 'DEBUG   ', 'Cmdline: com.other.app'), ...Array.from({ length: 6 }, (_, i) => at(5000, 'I', 'x', `${i}`))];
     const end = finishing('com.example.mobilebank');
-    expect(await healthOf([...mixed, end])).toBe(excerpt(...mixed, end));
+    expect(await healthOf([...mixed, end])).toBe(hedged(...mixed, end));
   });
 
   it("with none the app's, an unnamed block goes before those of another process", async () => {
@@ -288,7 +289,21 @@ describe("the app's own native crash (an Android 14 tombstone)", () => {
     const line = (text: string) => `2026-12-26 15:40:01.123 E  MobileBank[9001:1a2b] ${text}`;
     const exception = [line("*** Terminating app due to uncaught exception 'NSRangeException', reason: 'index 3 beyond bounds'"), ...Array.from({ length: 7 }, (_, i) => line(`${i} CoreFoundation frame`))];
     const named = '2026-12-26 15:40:01.200 Df SpringBoard[55:9] com.example.mobilebank: EXC_CRASH (SIGABRT)';
-    expect(await healthOf([...exception, named], 'ios')).toBe(excerpt(...exception, named));
+    expect(await healthOf([...exception, named], 'ios')).toBe(hedged(...exception, named));
+  });
+
+  it('no unnamed line is spoken of where the app\'s own fill the excerpt', async () => {
+    const ownBlock = (n: number) => Array.from({ length: 8 }, (_, i) => at(9001, 'E', 'AndroidRuntime', i === 0 ? 'FATAL EXCEPTION: main' : i === 1 ? 'Process: com.example.mobilebank, PID: 9001' : `frame ${n}.${i}`));
+    const unnamed = at(5000, 'F', 'libc    ', 'Fatal signal 6 (SIGABRT), code -1');
+    const three = [1, 2, 3].flatMap(ownBlock);
+    expect(await healthOf([...three, unnamed])).toBe(excerpt(...three));
+  });
+
+  it("iOS: a mention of the variant's bundle id is not the app's", async () => {
+    const dev = '2026-12-26 15:40:01.200 Df SpringBoard[55:9] com.example.mobilebank.dev: EXC_CRASH (SIGABRT)';
+    expect(await healthOf([dev], 'ios')).toBe(`${NONE_OWN}\n${dev}`);
+    const sentence = '2026-12-26 15:40:01.200 Df SpringBoard[55:9] EXC_CRASH (SIGABRT) in com.example.mobilebank.';
+    expect(await healthOf([sentence], 'ios')).toBe(excerpt(sentence));
   });
 });
 

@@ -703,6 +703,7 @@ describe('IosAdapter re-enables accessibility automation before every launch and
       const broken = execErrorLikeExec('xcrun simctl terminate AAAA-1111 com.app', null, '', { timedOut: true });
       const { failure, left, made } = await launchWith(broken);
       expect(failure).toBe(broken);
+      expect(broken.message.split('\n').at(-1)).toBe('nothing was wiped or launched');
       expect(left).toEqual(['x']);
       expect(made.filter((c) => /get_app_container|launch/.test(c))).toEqual([]);
     });
