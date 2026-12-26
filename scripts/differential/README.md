@@ -60,9 +60,11 @@ node --import tsx scripts/differential/run.ts --old e1384aa --corpus <corpus dir
      [--new <ref | path>] [--shards N] [--cap N] [--tools tap,scroll_until] [--only <regex on tree id>] [--worktrees <dir>] [--all]
 ```
 
-A run that would compare nothing fails (exit 1): an `--only` that matches no tree, an unknown `--tools` name, a `--cap`
+A run fails (exit 1) on an `--only` that matches no tree, an unknown `--tools` name, a `--cap`
 that is no whole number, a selected tree without a result. A tree neither side can read (`ui_snapshot` fails on both) is
-named in a WARNING; it is no failure, for a broken capture may be compared on purpose.
+named in a WARNING; it is no failure, for a broken capture may be compared on purpose. A `--tools` name no
+call was made for (`type_text` on trees with no text field) gets a WARNING too: each tree's first `ui_snapshot` is compared
+whatever `--tools` says, so the call count alone does not show it.
 
 `node --import tsx`, not `npx tsx`: tsx's CLI opens an IPC pipe some sandboxes refuse. Git worktrees and the child
 processes need a shell that may create them. The run writes `report.md` (counts per tool, unmodelled device commands,

@@ -53,3 +53,9 @@ export function unreadLine(results: readonly Pick<RecordingResult, 'recording' |
   if (unread.length === 0) return undefined;
   return `WARNING: ${unread.length} tree${unread.length === 1 ? '' : 's'} neither side could read (ui_snapshot failed on both), so no element of them was compared: ${unread.join(', ')}`;
 }
+
+export function uncalledLine(asked: ReadonlySet<ToolName> | undefined, called: Iterable<string>): string | undefined {
+  const made = new Set(called);
+  const uncalled = [...(asked ?? [])].filter((t) => !made.has(t));
+  return uncalled.length === 0 ? undefined : `WARNING: --tools ${uncalled.join(', ')}: no call made on the selected trees, so nothing was compared for it`;
+}

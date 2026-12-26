@@ -9,7 +9,7 @@ import { monotonicNow } from '../../src/util/clock.js';
 import { loadCorpus, runLines, type Recording } from './corpus.js';
 import { codeRoot } from './checkout.js';
 import { groupDiffs, type RecordingResult } from './differential.js';
-import { claim, parseCap, parseTools, refusePartial, selectTrees, unreadLine } from './run-selection.js';
+import { claim, parseCap, parseTools, refusePartial, selectTrees, uncalledLine, unreadLine } from './run-selection.js';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -73,7 +73,7 @@ async function parent(): Promise<void> {
   const shards = Number(values.shards ?? availableParallelism());
   const corpus: Recording[] = await loadCorpus(resolve(values.corpus));
   const selected = selectTrees(corpus, values.only);
-  parseTools(values.tools);
+  const tools = parseTools(values.tools);
   parseCap(values.cap);
   await mkdir(out, { recursive: true });
   await rm(join(out, 'claims'), { recursive: true, force: true });
@@ -121,9 +121,9 @@ async function parent(): Promise<void> {
   const sleeps = parts.reduce((a, p) => a + p.sleeps, 0);
   const unmodelled = new Map<string, number>();
   for (const r of results) for (const [k, v] of Object.entries(r.unmodelled)) unmodelled.set(k, (unmodelled.get(k) ?? 0) + v);
-  const unread = unreadLine(results);
+  const selectionWarnings = [unreadLine(results), uncalledLine(tools, byTool.keys())].filter((w) => w !== undefined);
   const warnings = [
-    ...(unread === undefined ? [] : [unread]),
+    ...selectionWarnings,
     ...(sleeps === 0 && calls > 0 ? [`WARNING: ${calls} calls and no virtual sleep — the sleep owner (src/util/sleep.ts, clock.ts) may have moved: waits ran in real time`] : []),
     ...(unmodelled.size > 0 ? [`WARNING: ${[...unmodelled.values()].reduce((a, b) => a + b, 0)} device commands the fake does not model (below)`] : []),
   ];
